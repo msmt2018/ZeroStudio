@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.service
+package com.zerostudio.idea.terminal.service
 
 import android.app.Service
 import android.content.Intent

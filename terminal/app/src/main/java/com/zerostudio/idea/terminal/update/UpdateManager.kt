@@ -1,9 +1,9 @@
-package com.zerostudio.idea.termux.update
+package com.zerostudio.idea.terminal.update
 
-import com.zerostudio.idea.termux.libcommons.application
-import com.zerostudio.idea.termux.libcommons.child
-import com.zerostudio.idea.termux.libcommons.createFileIfNot
-import com.zerostudio.idea.termux.libcommons.localBinDir
+import com.zerostudio.idea.terminal.libcommons.application
+import com.zerostudio.idea.terminal.libcommons.child
+import com.zerostudio.idea.terminal.libcommons.createFileIfNot
+import com.zerostudio.idea.terminal.libcommons.localBinDir
 import java.io.File
 
 class UpdateManager {

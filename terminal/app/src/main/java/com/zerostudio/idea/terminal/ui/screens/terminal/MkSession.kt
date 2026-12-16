@@ -1,36 +1,35 @@
-package com.zerostudio.idea.termux.ui.screens.terminal
+package com.zerostudio.idea.terminal.ui.screens.terminal
 
 import android.os.Environment
-import android.os.Build
-import com.zerostudio.idea.termux.libcommons.alpineDir
-import com.zerostudio.idea.termux.libcommons.alpineHomeDir
-import com.zerostudio.idea.termux.libcommons.archHomeDir
-import com.zerostudio.idea.termux.libcommons.application
-import com.zerostudio.idea.termux.libcommons.child
-import com.zerostudio.idea.termux.libcommons.createFileIfNot
-import com.zerostudio.idea.termux.libcommons.localBinDir
-import com.zerostudio.idea.termux.libcommons.localDir
-import com.zerostudio.idea.termux.libcommons.localLibDir
-import com.zerostudio.idea.termux.libcommons.pendingCommand
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.termux.App
-import com.zerostudio.idea.termux.App.Companion.getTempDir
-import com.zerostudio.idea.termux.BuildConfig
-import android.content.Context
-import com.zerostudio.idea.termux.model.WorkingMode
-import com.zerostudio.idea.termux.ui.screens.settings.ShellType
-import com.zerostudio.idea.terminal.terminal.TerminalEmulator
-import com.zerostudio.idea.terminal.terminal.TerminalSession
-import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
+import com.zerostudio.idea.terminal.libcommons.alpineDir
+import com.zerostudio.idea.terminal.libcommons.alpineHomeDir
+import com.zerostudio.idea.terminal.libcommons.archHomeDir
+import com.zerostudio.idea.terminal.libcommons.application
+import com.zerostudio.idea.terminal.libcommons.child
+import com.zerostudio.idea.terminal.libcommons.createFileIfNot
+import com.zerostudio.idea.terminal.libcommons.localBinDir
+import com.zerostudio.idea.terminal.libcommons.localDir
+import com.zerostudio.idea.terminal.libcommons.localLibDir
+import com.zerostudio.idea.terminal.libcommons.pendingCommand
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.App
+import com.zerostudio.idea.terminal.App.Companion.getTempDir
+import com.zerostudio.idea.terminal.core.BuildConfig
+import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
+import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.service.PulseAudioServer
+import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
+import com.termux.terminal.TerminalEmulator
+import com.termux.terminal.TerminalSession
+import com.termux.terminal.TerminalSessionClient
 import java.io.File
 import java.io.FileOutputStream
 
 object MkSession {
     fun createSession(
-        context: Context, sessionClient: TerminalSessionClient, session_id: String,workingMode:Int
+        activity: MainActivity, sessionClient: TerminalSessionClient, session_id: String,workingMode:Int
     ): TerminalSession {
-        with(context) {
-            Rootfs.ensureDevelopmentEnvironment()
+        with(activity) {
             val envVariables = mapOf(
                 "ANDROID_ART_ROOT" to System.getenv("ANDROID_ART_ROOT"),
                 "ANDROID_DATA" to System.getenv("ANDROID_DATA"),
@@ -43,15 +42,9 @@ object MkSession {
                 "EXTERNAL_STORAGE" to System.getenv("EXTERNAL_STORAGE")
             )
 
-            val ubuntuRootfsAbi = Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "armeabi-v7a" || it == "x86" }
-                ?.let { if (it == "arm64-v8a") "arm64" else if (it == "armeabi-v7a") "armhf" else "i386" }
-                ?: "unknown"
-            val ubuntuRootfsId = "ubuntu-${Settings.linux_distribution_version.lowercase().replace(" ", "-")}-$ubuntuRootfsAbi"
             val defaultWorkingDir = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> archHomeDir().path
-                WorkingMode.UBUNTU,
-                WorkingMode.UBUNTU_ROOT -> filesDir.path
                 else -> alpineHomeDir().path
             }
             val workingDir = pendingCommand?.workingDir ?: defaultWorkingDir
@@ -98,12 +91,6 @@ object MkSession {
                 setExecutable(true)
             }
 
-            localBinDir().child("init-ubuntu-host").apply {
-                createFileIfNot()
-                writeText(assets.open("init-ubuntu-host.sh").bufferedReader().use { it.readText() })
-                setExecutable(true)
-            }
-
 
             val sessionTmpDir = getTempDir().child(session_id).also {
                 if (it.exists()) {
@@ -122,8 +109,6 @@ object MkSession {
                 "BIN=${localBinDir()}",
                 "DEBUG=${BuildConfig.DEBUG}",
                 "PREFIX=${filesDir.parentFile!!.path}",
-                "TERMIX_ROOTFS_ID=$ubuntuRootfsId",
-                "TERMIX_ROOTFS_ARCHIVE=$ubuntuRootfsId.tar.gz",
                 "LD_LIBRARY_PATH=${localLibDir().absolutePath}",
                 "LINKER=${if(File("/system/bin/linker64").exists()){"/system/bin/linker64"}else{"/system/bin/linker"}}",
                 "NATIVE_LIB_DIR=${applicationInfo.nativeLibraryDir}",
@@ -167,14 +152,38 @@ object MkSession {
             val args: Array<String>
 
             val shell = if (pendingCommand == null) {
-                args = when (workingMode) {
-                    WorkingMode.ALPINE -> arrayOf("-c", initFile.absolutePath)
-                    WorkingMode.ALPINE_ROOT -> arrayOf("-c", localBinDir().child("init-root").absolutePath)
-                    WorkingMode.ARCH -> arrayOf("-c", localBinDir().child("init-arch-host").absolutePath)
-                    WorkingMode.ARCH_ROOT -> arrayOf("-c", localBinDir().child("init-arch-root").absolutePath)
-                    WorkingMode.UBUNTU,
-                    WorkingMode.UBUNTU_ROOT -> arrayOf("-c", localBinDir().child("init-ubuntu-host").absolutePath)
-                    else -> arrayOf()
+                val init = when (workingMode) {
+                    WorkingMode.ALPINE -> initFile
+                    WorkingMode.ALPINE_ROOT -> localBinDir().child("init-root")
+                    WorkingMode.ARCH -> localBinDir().child("init-arch-host")
+                    WorkingMode.ARCH_ROOT -> localBinDir().child("init-arch-root")
+                    else -> null
+                }
+                val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")
+                val pulseServer = if (PulseAudioServer.supportsMode(workingMode)) {
+                    PulseAudioServer.start(activity, readyFile)
+                } else {
+                    null
+                }
+                args = when {
+                    init == null -> emptyArray()
+                    pulseServer == null -> arrayOf("-c", init.absolutePath)
+                    else -> {
+                        // Wait off the UI thread while the service extracts and starts PulseAudio.
+                        arrayOf(
+                            "sh", "-c",
+                            """
+                            attempt=0
+                            while [ ! -f "${'$'}2" ] && [ "${'$'}attempt" -lt 20 ]; do
+                                sleep 0.1
+                                attempt=${'$'}((attempt + 1))
+                            done
+                            [ ! -f "${'$'}2" ] || export PULSE_SERVER="${'$'}3"
+                            exec /system/bin/sh "${'$'}1"
+                            """.trimIndent(),
+                            "sh", init.absolutePath, readyFile.absolutePath, pulseServer,
+                        )
+                    }
                 }
                 "/system/bin/sh"
             } else{

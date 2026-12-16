@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.theme
+package com.zerostudio.idea.terminal.ui.theme
 
 import android.app.Activity
 import android.os.Build
@@ -17,10 +17,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import com.zerostudio.idea.termux.libcommons.isDarkMode
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.termux.ui.theme.colorscheme.ColorSchemeManager
-import com.zerostudio.idea.termux.ui.theme.colorscheme.TerminalColorScheme
+import com.zerostudio.idea.terminal.libcommons.isDarkMode
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.ui.theme.colorscheme.ColorSchemeManager
+import com.zerostudio.idea.terminal.ui.theme.colorscheme.TerminalColorScheme
 
 /*
  * More Themes

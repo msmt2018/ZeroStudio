@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.zerostudio.idea.termux"
+    namespace = "com.zerostudio.idea.terminal"
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -16,6 +16,17 @@ android {
         buildConfig = true
         viewBinding = true
         compose = true
+    }
+        kotlinOptions {
+        jvmTarget = "17"
+    }
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.15"
+    }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 }
 
@@ -50,5 +61,13 @@ dependencies {
     // Other
     api(libs.common.utilcode)
     api(libs.okhttp)
-    api(libs.anrwatchdog)
+    api(libs.androidx.material.icons.core)
+    api(libs.androidx.palette)
+    api(libs.accompanist.systemuicontroller)
+
+    api(project(":terminal:components"))
+
+    androidTestImplementation(libs.ext.junit)
+    androidTestImplementation(libs.androidx.runner)
+
 }

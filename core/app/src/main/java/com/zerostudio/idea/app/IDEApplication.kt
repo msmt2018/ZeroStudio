@@ -55,8 +55,8 @@ import com.zerostudio.idea.terminal.shared.termux.shell.am.TermuxAmSocketServer
 import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import com.zerostudio.idea.terminal.shared.termux.theme.TermuxThemeUtils
 import com.whl.quickjs.android.QuickJSLoader
-import com.zerostudio.idea.termux.libcommons.application as termuxApplication
-import com.zerostudio.idea.termux.resources.Res as TermuxRes
+import com.zerostudio.idea.terminal.libcommons.application as termuxApplication
+import com.zerostudio.idea.terminal.resources.Res as TermuxRes
 import dagger.hilt.android.HiltAndroidApp
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import java.lang.Thread.UncaughtExceptionHandler
@@ -116,7 +116,7 @@ class IDEApplication : BaseApplication() {
 
     // 初始化 ZeroStudio-Terminal 模块的全局 Application 引用。
     // 该模块的 libcommons.application 和 resources.Res.application 两个全局变量
-    // 原本由 com.zerostudio.idea.termux.App.onCreate() 赋值, 但 App 类未注册到
+    // 原本由 com.zerostudio.idea.terminal.App.onCreate() 赋值, 但 App 类未注册到
     // 任何 AndroidManifest (最终 manifest 用的是 IDEApplication), 所以从未被
     // 实例化, application 一直是 null。
     // 当系统通过 AppComponentFactory 反射实例化 SessionService 时, SessionService

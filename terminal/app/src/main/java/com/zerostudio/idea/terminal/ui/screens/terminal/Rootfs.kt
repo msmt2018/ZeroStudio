@@ -1,26 +1,17 @@
-package com.zerostudio.idea.termux.ui.screens.terminal
+package com.zerostudio.idea.terminal.ui.screens.terminal
 
 import android.os.Environment
-import android.os.Build
 import androidx.compose.runtime.mutableStateOf
-import com.zerostudio.idea.termux.libcommons.application
-import com.zerostudio.idea.termux.libcommons.archDir
-import com.zerostudio.idea.termux.libcommons.child
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.termux.model.WorkingMode
-import com.zerostudio.idea.termux.App
+import com.zerostudio.idea.terminal.libcommons.application
+import com.zerostudio.idea.terminal.libcommons.archDir
+import com.zerostudio.idea.terminal.libcommons.child
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.App
 import java.io.File
 
 object Rootfs {
     val reTerminal = application!!.filesDir
-    /** One app-private toolchain directory shared by every PRoot rootfs. */
-    val developmentEnvironmentDir: File = reTerminal.parentFile!!.resolve("dev-environment")
-
-    fun ensureDevelopmentEnvironment() {
-        listOf("bin", "jdk", "android-sdk", "rustup", "cargo", "env.d").forEach { name ->
-            developmentEnvironmentDir.resolve(name).mkdirs()
-        }
-    }
 
     init {
         if (reTerminal.exists().not()){
@@ -34,22 +25,10 @@ object Rootfs {
         return workingMode != WorkingMode.ANDROID
     }
 
-    private fun ubuntuRootfsAbi(): String {
-        val abi = Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "armeabi-v7a" || it == "x86" }
-        return when (abi) {
-            "arm64-v8a" -> "arm64"
-            "armeabi-v7a" -> "armhf"
-            "x86" -> "i386"
-            else -> "unknown"
-        }
-    }
-
     private fun rootfsFileName(workingMode: Int): String {
         return when (workingMode) {
             WorkingMode.ARCH,
             WorkingMode.ARCH_ROOT -> "arch.tar.gz"
-            WorkingMode.UBUNTU,
-            WorkingMode.UBUNTU_ROOT -> "ubuntu-${Settings.linux_distribution_version.lowercase().replace(" ", "-")}-${ubuntuRootfsAbi()}.tar.gz"
             else -> "alpine.tar.gz"
         }
     }

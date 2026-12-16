@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.theme.colorscheme
+package com.zerostudio.idea.terminal.ui.theme.colorscheme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
@@ -6,11 +6,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
-import com.zerostudio.idea.termux.libcommons.application
-import com.zerostudio.idea.termux.libcommons.isDarkMode
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.terminal.terminal.TerminalColors
-import com.zerostudio.idea.terminal.view.TerminalView
+import com.zerostudio.idea.terminal.libcommons.application
+import com.zerostudio.idea.terminal.libcommons.isDarkMode
+import com.zerostudio.idea.terminal.settings.Settings
+import com.termux.terminal.TerminalColors
+import com.termux.view.TerminalView
 import java.lang.ref.WeakReference
 
 /**

@@ -57,7 +57,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.fragment.app.viewModels
 import com.zerostudio.idea.activities.MainActivity
 import com.zerostudio.idea.activities.PreferencesActivity
-import com.zerostudio.idea.termux.ui.activities.terminal.MainActivity as TerminalMainActivity
+import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity as TerminalMainActivity
 import com.zerostudio.idea.fragments.main.DeleteDialogState
 import com.zerostudio.idea.fragments.main.DeleteProjectConfirmDialog
 import com.zerostudio.idea.fragments.main.DeleteProjectProgressDialog

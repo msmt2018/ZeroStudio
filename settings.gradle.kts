@@ -212,6 +212,7 @@ include(
     ":logging:logger-bundle",
     ":terminal:am",
     ":terminal:app",
+    ":terminal:components",
     ":terminal:emulator",
     ":terminal:shared",
     ":terminal:view",

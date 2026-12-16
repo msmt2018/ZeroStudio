@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux
+package com.zerostudio.idea.terminal
 
 import android.content.ComponentName
 import android.content.Context
@@ -7,25 +7,27 @@ import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.graphics.Point
+import android.os.Build
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsProvider
 import android.util.Log
 import android.webkit.MimeTypeMap
-import com.zerostudio.idea.termux.libcommons.alpineHomeDir
-import com.zerostudio.idea.termux.libcommons.archHomeDir
-import com.zerostudio.idea.termux.resources.getString
-import com.zerostudio.idea.termux.resources.strings
-import com.zerostudio.idea.termux.settings.Settings
+import com.zerostudio.idea.terminal.libcommons.alpineHomeDir
+import com.zerostudio.idea.terminal.libcommons.archHomeDir
+import com.zerostudio.idea.terminal.migration.OreoMigrationActivity
+import com.zerostudio.idea.terminal.resources.getString
+import com.zerostudio.idea.terminal.resources.strings
+import com.zerostudio.idea.terminal.settings.Settings
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.Collections
 import java.util.LinkedList
 import java.util.Locale
-import com.zerostudio.idea.termux.R
-import com.zerostudio.idea.termux.model.WorkingMode
+import com.zerostudio.idea.terminal.core.R
+import com.zerostudio.idea.terminal.model.WorkingMode
 
 class AlpineDocumentProvider : DocumentsProvider() {
     override fun queryRoots(projection: Array<String>?): Cursor {
@@ -33,6 +35,7 @@ class AlpineDocumentProvider : DocumentsProvider() {
             projection
                 ?: DEFAULT_ROOT_PROJECTION
         )
+        if (isMigrationPending()) return result
         val applicationName = "Termix"
 
         val baseDir = getBaseDir()
@@ -47,7 +50,7 @@ class AlpineDocumentProvider : DocumentsProvider() {
         row.add(DocumentsContract.Root.COLUMN_TITLE, applicationName)
         row.add(DocumentsContract.Root.COLUMN_MIME_TYPES, ALL_MIME_TYPES)
         row.add(DocumentsContract.Root.COLUMN_AVAILABLE_BYTES, baseDir.freeSpace)
-        row.add(DocumentsContract.Root.COLUMN_ICON, R.drawable.terminal)
+        row.add(DocumentsContract.Root.COLUMN_ICON, R.mipmap.ic_launcher)
         return result
     }
 
@@ -107,6 +110,18 @@ class AlpineDocumentProvider : DocumentsProvider() {
 
     override fun onCreate(): Boolean {
         return true
+    }
+
+    private fun isMigrationPending(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            context?.let(OreoMigrationActivity::pending) == true
+
+    @Throws(FileNotFoundException::class)
+    private fun getFileForDocId(docId: String): File {
+        if (isMigrationPending()) throw FileNotFoundException("Termix data migration is in progress")
+        val file = File(docId)
+        if (!file.exists()) throw FileNotFoundException(file.absolutePath + " not found")
+        return file
     }
 
     @Throws(FileNotFoundException::class)
@@ -237,7 +252,7 @@ class AlpineDocumentProvider : DocumentsProvider() {
         row.add(DocumentsContract.Document.COLUMN_MIME_TYPE, mimeType)
         row.add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, file.lastModified())
         row.add(DocumentsContract.Document.COLUMN_FLAGS, flags)
-        row.add(DocumentsContract.Document.COLUMN_ICON, R.drawable.terminal)
+        row.add(DocumentsContract.Document.COLUMN_ICON, R.mipmap.ic_launcher)
     }
 
     companion object {
@@ -308,16 +323,6 @@ class AlpineDocumentProvider : DocumentsProvider() {
          */
         private fun getDocIdForFile(file: File): String {
             return file.absolutePath
-        }
-
-        /**
-         * Get the file given a document id (the reverse of [.getDocIdForFile]).
-         */
-        @Throws(FileNotFoundException::class)
-        private fun getFileForDocId(docId: String): File {
-            val f = File(docId)
-            if (!f.exists()) throw FileNotFoundException(f.absolutePath + " not found")
-            return f
         }
 
         private fun getMimeType(file: File): String {

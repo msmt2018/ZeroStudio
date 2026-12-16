@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.theme
+package com.zerostudio.idea.terminal.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

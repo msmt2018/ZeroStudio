@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.screens.terminal
+package com.zerostudio.idea.terminal.ui.screens.terminal
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -35,8 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalWindowInfo
-import com.zerostudio.idea.termux.resources.strings
-import com.zerostudio.idea.termux.settings.Settings
+import com.zerostudio.idea.terminal.resources.strings
+import com.zerostudio.idea.terminal.settings.Settings
 
 /**
  * Dialog that captures a keyboard shortcut combination from the user.

@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.components
+package com.zerostudio.idea.terminal.ui.components
 
 
 
@@ -16,7 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.termux.components.compose.preferences.base.PreferenceGroup
+import com.rk.components.compose.preferences.base.PreferenceGroup
 
 
 @Composable

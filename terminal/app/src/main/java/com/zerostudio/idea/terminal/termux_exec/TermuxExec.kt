@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.termux_exec
+package com.zerostudio.idea.terminal.termux_exec
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -9,12 +9,12 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.zerostudio.idea.termux.libcommons.TerminalCommand
-import com.zerostudio.idea.termux.libcommons.application
-import com.zerostudio.idea.termux.libcommons.pendingCommand
-import com.zerostudio.idea.termux.libcommons.toast
-import com.zerostudio.idea.termux.resources.getString
-import com.zerostudio.idea.termux.ui.activities.terminal.MainActivity
+import com.zerostudio.idea.terminal.libcommons.TerminalCommand
+import com.zerostudio.idea.terminal.libcommons.application
+import com.zerostudio.idea.terminal.libcommons.pendingCommand
+import com.zerostudio.idea.terminal.libcommons.toast
+import com.zerostudio.idea.terminal.resources.getString
+import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope

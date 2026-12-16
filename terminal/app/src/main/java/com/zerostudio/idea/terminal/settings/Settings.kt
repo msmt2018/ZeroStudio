@@ -1,16 +1,16 @@
-package com.zerostudio.idea.termux.settings
+package com.zerostudio.idea.terminal.settings
 
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
-import com.zerostudio.idea.termux.libcommons.application
-import com.zerostudio.idea.termux.model.WorkingMode
-import com.zerostudio.idea.termux.ui.screens.settings.InputMode
-import com.zerostudio.idea.termux.ui.screens.settings.LayoutMode
-import com.zerostudio.idea.termux.ui.screens.settings.CloseLastSessionBehavior
-import com.zerostudio.idea.termux.ui.screens.settings.ShellType
+import com.zerostudio.idea.terminal.libcommons.application
+import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.ui.screens.settings.InputMode
+import com.zerostudio.idea.terminal.ui.screens.settings.LayoutMode
+import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
+import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
 object Settings {
     //Boolean
     var amoled
@@ -47,12 +47,8 @@ object Settings {
         set(value) = Preference.setFloat(key = "wallTransparency",value)
 
     var working_Mode
-        get() = Preference.getInt(key = "workingMode", default = WorkingMode.UBUNTU)
+        get() = Preference.getInt(key = "workingMode", default = WorkingMode.ALPINE)
         set(value) = Preference.setInt(key = "workingMode",value)
-
-    var linux_distribution_version
-        get() = Preference.getString(key = "linux_distribution_version", default = "24.04")
-        set(value) = Preference.setString(key = "linux_distribution_version", value)
 
     var input_mode
         get() = Preference.getInt(key = "input_mode", default = InputMode.DEFAULT)
@@ -117,14 +113,14 @@ object Settings {
         set(value) = Preference.setBoolean(key = "shortcuts_enabled", value)
 
     /** Default modifier for number shortcuts: Alt+1 (only modifier flags are used) */
-    private val DEFAULT_NUMBER_SHORTCUT = com.zerostudio.idea.termux.ui.screens.terminal.ShortcutBinding(alt = true, keyCode = android.view.KeyEvent.KEYCODE_1)
+    private val DEFAULT_NUMBER_SHORTCUT = com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutBinding(alt = true, keyCode = android.view.KeyEvent.KEYCODE_1)
 
-    fun getNumberShortcutBinding(): com.zerostudio.idea.termux.ui.screens.terminal.ShortcutBinding {
+    fun getNumberShortcutBinding(): com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutBinding {
         val raw = Preference.getString(key = "number_shortcut_modifier", default = DEFAULT_NUMBER_SHORTCUT.serialize())
-        return com.zerostudio.idea.termux.ui.screens.terminal.ShortcutBinding.deserialize(raw)
+        return com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutBinding.deserialize(raw)
     }
 
-    fun setNumberShortcutBinding(binding: com.zerostudio.idea.termux.ui.screens.terminal.ShortcutBinding) {
+    fun setNumberShortcutBinding(binding: com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutBinding) {
         Preference.setString(key = "number_shortcut_modifier", value = binding.serialize())
     }
 
@@ -133,12 +129,12 @@ object Settings {
         get() = Preference.getString(key = "terminal_color_scheme", default = "default")
         set(value) = Preference.setString(key = "terminal_color_scheme", value)
 
-    fun getShortcutBinding(action: com.zerostudio.idea.termux.ui.screens.terminal.ShortcutAction): com.zerostudio.idea.termux.ui.screens.terminal.ShortcutBinding {
+    fun getShortcutBinding(action: com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutAction): com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutBinding {
         val raw = Preference.getString(key = action.prefKey, default = action.default.serialize())
-        return com.zerostudio.idea.termux.ui.screens.terminal.ShortcutBinding.deserialize(raw)
+        return com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutBinding.deserialize(raw)
     }
 
-    fun setShortcutBinding(action: com.zerostudio.idea.termux.ui.screens.terminal.ShortcutAction, binding: com.zerostudio.idea.termux.ui.screens.terminal.ShortcutBinding) {
+    fun setShortcutBinding(action: com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutAction, binding: com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutBinding) {
         Preference.setString(key = action.prefKey, value = binding.serialize())
     }
 

@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.animations
+package com.zerostudio.idea.terminal.ui.animations
 
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn

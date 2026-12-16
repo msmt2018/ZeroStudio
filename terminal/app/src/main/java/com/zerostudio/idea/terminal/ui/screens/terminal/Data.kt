@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.screens.terminal
+package com.zerostudio.idea.terminal.ui.screens.terminal
 
 const val hosts = """
 127.0.0.1   localhost.localdomain localhost

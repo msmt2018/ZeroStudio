@@ -1,7 +1,6 @@
-package com.zerostudio.idea.termux.service
+package com.zerostudio.idea.terminal.service
 
 import android.app.*
-import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Binder
@@ -11,18 +10,21 @@ import androidx.annotation.RequiresApi
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.app.NotificationCompat
-import com.zerostudio.idea.termux.resources.drawables
-import com.zerostudio.idea.termux.resources.strings
-import com.zerostudio.idea.termux.App.Companion.getTempDir
-import com.zerostudio.idea.termux.ui.activities.terminal.MainActivity
-import com.zerostudio.idea.termux.ui.screens.settings.Settings
-import com.zerostudio.idea.termux.ui.screens.terminal.MkSession
-import com.zerostudio.idea.termux.model.WorkingMode
-import com.zerostudio.idea.terminal.terminal.TerminalSession
-import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
+import com.zerostudio.idea.terminal.resources.drawables
+import com.zerostudio.idea.terminal.resources.strings
+import com.zerostudio.idea.terminal.App.Companion.getTempDir
+import com.zerostudio.idea.terminal.crashhandler.CrashHandler
+import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
+import com.zerostudio.idea.terminal.ui.screens.settings.Settings
+import com.zerostudio.idea.terminal.ui.screens.terminal.MkSession
+import com.zerostudio.idea.terminal.model.WorkingMode
+import com.termux.terminal.TerminalSession
+import com.termux.terminal.TerminalSessionClient
 
 class SessionService : Service() {
+    private val diagnosticId = Integer.toHexString(System.identityHashCode(this))
     private val sessions = linkedMapOf<String, TerminalSession>()
+    private var destroyed = false
     // Ordered list of session IDs for UI display
     val sessionOrder = mutableStateListOf<String>()
     // Map for storing workingMode per session
@@ -31,7 +33,7 @@ class SessionService : Service() {
     val sessionTitles = androidx.compose.runtime.mutableStateMapOf<String, String>()
     // Observable map for custom names - triggers UI recomposition
     val sessionCustomNames = androidx.compose.runtime.mutableStateMapOf<String, String>()
-    var currentSession = mutableStateOf(Pair("main",com.zerostudio.idea.termux.settings.Settings.working_Mode))
+    var currentSession = mutableStateOf(Pair("main",com.zerostudio.idea.terminal.settings.Settings.working_Mode))
 
     /**
      * Resolve display title with priority chain:
@@ -52,8 +54,6 @@ class SessionService : Service() {
             WorkingMode.ALPINE_ROOT -> "alpine (root)"
             WorkingMode.ARCH -> "arch"
             WorkingMode.ARCH_ROOT -> "arch (root)"
-            WorkingMode.UBUNTU -> "ubuntu"
-            WorkingMode.UBUNTU_ROOT -> "ubuntu (root)"
             else -> sessionId
         }
         return modeName
@@ -63,6 +63,15 @@ class SessionService : Service() {
         return sessionList[sessionId]
     }
 
+    internal fun stopAudioWhenUnused() {
+        if (destroyed) return
+        val hasLinuxSession = sessions.any { (id, session) ->
+            val mode = sessionList[id]
+            mode != null && PulseAudioServer.supportsMode(mode) && session.isRunning
+        }
+        if (!hasLinuxSession) PulseAudioServer.stop()
+    }
+
     fun updateTerminalTitle(sessionId: String, title: String) {
         sessionTitles[sessionId] = title
     }
@@ -70,10 +79,10 @@ class SessionService : Service() {
     fun setCustomName(sessionId: String, name: String) {
         if (name.isBlank()) {
             sessionCustomNames.remove(sessionId)
-            com.zerostudio.idea.termux.settings.Settings.removeCustomSessionName(sessionId)
+            com.zerostudio.idea.terminal.settings.Settings.removeCustomSessionName(sessionId)
         } else {
             sessionCustomNames[sessionId] = name
-            com.zerostudio.idea.termux.settings.Settings.setCustomSessionName(sessionId, name)
+            com.zerostudio.idea.terminal.settings.Settings.setCustomSessionName(sessionId, name)
         }
     }
     private fun cleanupSessionTemp(sessionId: String) {
@@ -93,25 +102,23 @@ class SessionService : Service() {
             sessions.values.forEach{
                 it.finishIfRunning()
             }
-            sessions.keys.toList().forEach { sessionId ->
-                com.zerostudio.idea.termux.settings.Settings.removeCustomSessionName(sessionId)
-                cleanupSessionTemp(sessionId)
-            }
+            sessions.keys.toList().forEach { cleanupSessionTemp(it) }
             sessions.clear()
             sessionOrder.clear()
             sessionList.clear()
             sessionTitles.clear()
             sessionCustomNames.clear()
+            PulseAudioServer.stop()
             updateNotification()
         }
-        fun createSession(id: String, client: TerminalSessionClient, context: Context,workingMode:Int): TerminalSession {
-            return MkSession.createSession(context, client, id, workingMode = workingMode).also {
+        fun createSession(id: String, client: TerminalSessionClient, activity: MainActivity,workingMode:Int): TerminalSession {
+            return MkSession.createSession(activity, client, id, workingMode = workingMode).also {
                 sessions[id] = it
                 sessionOrder.add(id)
                 sessionList[id] = workingMode
                 sessionTitles[id] = ""
                 // Restore persisted custom name if exists
-                com.zerostudio.idea.termux.settings.Settings.getCustomSessionName(id)?.let { name ->
+                com.zerostudio.idea.terminal.settings.Settings.getCustomSessionName(id)?.let { name ->
                     sessionCustomNames[id] = name
                 }
                 updateNotification()
@@ -120,7 +127,7 @@ class SessionService : Service() {
         fun getSession(id: String): TerminalSession? {
             return sessions[id]
         }
-        fun terminateSession(id: String, stopServiceWhenEmpty: Boolean = true) {
+        fun terminateSession(id: String) {
             runCatching {
                 //crash is here
                 sessions[id]?.apply {
@@ -132,16 +139,14 @@ class SessionService : Service() {
                 sessions.remove(id)
                 sessionOrder.remove(id)
                 sessionList.remove(id)
+                stopAudioWhenUnused()
                 sessionTitles.remove(id)
                 sessionCustomNames.remove(id)
-                com.zerostudio.idea.termux.settings.Settings.removeCustomSessionName(id)
+                com.zerostudio.idea.terminal.settings.Settings.removeCustomSessionName(id)
                 cleanupSessionTemp(id)
                 if (sessions.isEmpty()) {
-                    if (stopServiceWhenEmpty) {
-                        stopSelf()
-                    } else {
-                        updateNotification()
-                    }
+                    CrashHandler.event("SessionService[$diagnosticId].stopSelf reason=last_session_closed")
+                    stopSelf()
                 } else {
                     updateNotification()
                 }
@@ -160,40 +165,57 @@ class SessionService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder {
+        CrashHandler.event("SessionService[$diagnosticId].onBind")
         return binder
     }
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        CrashHandler.event("SessionService[$diagnosticId].onUnbind")
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
+        destroyed = true
+        CrashHandler.event("SessionService[$diagnosticId].onDestroy sessions=${sessions.size}")
         sessions.keys.toList().forEach { cleanupSessionTemp(it) }
         sessions.forEach { s -> s.value.finishIfRunning() }
+        PulseAudioServer.stop()
         super.onDestroy()
     }
 
     override fun onCreate() {
         super.onCreate()
+        CrashHandler.event("SessionService[$diagnosticId].onCreate")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             createNotificationChannel()
         }
+    }
+
+    private fun promoteToForeground() {
         val notification = createNotification()
+        CrashHandler.event("SessionService[$diagnosticId].foreground.request")
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(1, notification)
         }
+        CrashHandler.event("SessionService[$diagnosticId].foreground.started")
     }
 
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val exit = intent?.action == "ACTION_EXIT"
+        CrashHandler.event("SessionService[$diagnosticId].onStartCommand startId=$startId flags=$flags exit=$exit sessions=${sessions.size}")
         when (intent?.action) {
             "ACTION_EXIT" -> {
-                sessions.keys.toList().forEach { sessionId ->
-                    com.zerostudio.idea.termux.settings.Settings.removeCustomSessionName(sessionId)
-                    cleanupSessionTemp(sessionId)
-                }
+                sessions.keys.toList().forEach { cleanupSessionTemp(it) }
                 sessions.forEach { s -> s.value.finishIfRunning() }
+                PulseAudioServer.stop()
+                CrashHandler.event("SessionService[$diagnosticId].stopSelf reason=notification_exit startId=$startId")
                 stopSelf()
             }
+            else -> promoteToForeground()
         }
         return super.onStartCommand(intent, flags, startId)
     }
