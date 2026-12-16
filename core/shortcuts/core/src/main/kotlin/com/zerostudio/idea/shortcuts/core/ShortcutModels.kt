@@ -23,17 +23,24 @@ enum class ShortcutKey {
 enum class ShortcutKeyLocation { STANDARD, LEFT, RIGHT, NUMPAD, UNKNOWN }
 enum class ShortcutInputSource { HARDWARE, VIRTUAL, ACCESSIBILITY, PROGRAMMATIC }
 
-data class ShortcutStroke(
+class ShortcutStroke(
     val key: ShortcutKey,
-    val modifiers: Set<ShortcutModifier> = emptySet(),
+    modifiers: Collection<ShortcutModifier> = emptySet(),
     val location: ShortcutKeyLocation = ShortcutKeyLocation.STANDARD,
 ) {
+    val modifiers: Set<ShortcutModifier> =
+        Collections.unmodifiableSet(modifiers.toSortedSet(compareBy { it.ordinal }))
     init {
-        require(modifiers.size == modifiers.distinct().size)
-        require(!(ShortcutModifier.ALT_GRAPH in modifiers && ShortcutModifier.CTRL in modifiers)) {
+        require(this.modifiers.size == modifiers.size) { "A shortcut stroke cannot repeat a modifier" }
+        require(!(ShortcutModifier.ALT_GRAPH in this.modifiers && ShortcutModifier.CTRL in this.modifiers)) {
             "AltGraph must not be combined with Ctrl in one stroke"
         }
     }
+    override fun equals(other: Any?): Boolean =
+        other is ShortcutStroke && key == other.key && modifiers == other.modifiers && location == other.location
+    override fun hashCode(): Int = 31 * (31 * key.hashCode() + modifiers.hashCode()) + location.hashCode()
+    override fun toString(): String =
+        (modifiers.map { it.name } + key.name).joinToString("+")
 }
 
 class ShortcutScope private constructor(
