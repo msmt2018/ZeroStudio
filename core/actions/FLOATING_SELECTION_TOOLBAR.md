@@ -80,7 +80,7 @@ The template uses `SubcomposeLayout` to measure the toolbar and place it in the 
 
 ## 6. Presentation
 
-The renderer uses Material 3 Expressive `HorizontalFloatingToolbar` rather than a hand-built generic popup.
+The `ActionFloatingToolbar` renderer uses Material 3 Expressive `HorizontalFloatingToolbar` rather than a hand-built generic popup. It promotes matching contextual recommendations and folds remaining selection actions into a controlled overflow menu.
 
 - Compact icon-only Action buttons.
 - 48 dp minimum touch targets through the existing ActionIconButton.
@@ -118,6 +118,8 @@ The selection geometry stream must be updated atomically with the editor's autho
 - `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarPositioner.kt`
 - `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplate.kt`
 - `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionSelectionToolbar.kt`
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFloatingToolbar.kt`
+- `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/recommendation/rememberActionRecommendations.kt`
 - `core/actions/compose/src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionToolbar.kt`
 
 ### Editor binding
