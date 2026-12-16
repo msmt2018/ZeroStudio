@@ -76,7 +76,7 @@ fun ActionToolbar(
                             surface = surface,
                             iconContent = iconContent,
                         )
-                        ActionPresentationKind.CHIP -> ActionChip(
+                        node.definition.presentationKind == ActionPresentationKind.CHIP -> ActionChip(
                             node = node,
                             onClick = { onAction(node) },
                             ancestorsEnabled = entry.ancestorsEnabled,
