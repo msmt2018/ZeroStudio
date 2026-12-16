@@ -93,6 +93,7 @@ class ActionContext(
   val document: ActionDocumentSnapshot? = null,
   val selection: ActionSelectionSnapshot? = null,
   attributes: Map<String, ActionValue> = emptyMap(),
+  val semantic: ActionSemanticContext = ActionSemanticContext.Empty,
 ) {
   val currentFileUri: URI? = currentFileUri?.normalize()
   val attributes: Map<String, ActionValue> =
@@ -128,9 +129,9 @@ class ActionContext(
       projectId == other.projectId && editorSessionId == other.editorSessionId &&
       windowId == other.windowId && currentFileUri == other.currentFileUri &&
       languageId == other.languageId && document == other.document &&
-      selection == other.selection && attributes == other.attributes
+      selection == other.selection && attributes == other.attributes && semantic == other.semantic
 
   override fun hashCode(): Int =
     listOf(id, revision, projectId, editorSessionId, windowId, currentFileUri,
-      languageId, document, selection, attributes).hashCode()
+      languageId, document, selection, attributes, semantic).hashCode()
 }
