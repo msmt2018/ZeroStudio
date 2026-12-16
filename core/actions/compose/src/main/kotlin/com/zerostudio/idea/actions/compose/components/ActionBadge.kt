@@ -27,10 +27,8 @@ fun ActionBadge(
     status: ActionFeedbackStatus? = null,
     feedbackColors: ActionFeedbackColors? = null,
     countContentDescription: ((Int) -> String)? = null,
-    dotContentDescription: String = "Notification",
 ) {
     require(maxCount >= 1) { "Badge maxCount must be positive" }
-    require(dotContentDescription.isNotBlank()) { "Badge dot content description cannot be blank" }
     require(contentDescription == null || contentDescription.isNotBlank()) {
         "Badge content description cannot be blank"
     }
@@ -58,8 +56,8 @@ fun ActionBadge(
 
     val accessibleLabel = contentDescription ?: when (style) {
         ActionBadgeStyle.LABEL -> text!!
-        ActionBadgeStyle.COUNT -> countContentDescription?.invoke(count!!) ?: count!!.toString() + " notifications"
-        ActionBadgeStyle.DOT -> dotContentDescription
+        ActionBadgeStyle.COUNT -> countContentDescription?.invoke(count!!) ?: count!!.toString()
+        ActionBadgeStyle.DOT -> contentDescription!!
     }
     val palette = feedbackColors ?: actionFeedbackColors()
     val containerColor = status?.let(palette::containerColorFor) ?: BadgeDefaults.containerColor
