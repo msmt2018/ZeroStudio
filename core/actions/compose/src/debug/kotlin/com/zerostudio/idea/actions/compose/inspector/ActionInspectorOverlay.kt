@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.compose.inspector
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -61,11 +62,10 @@ fun ActionInspectorOverlay(
     Box(modifier.fillMaxSize()) {
         if (!expanded) {
             Surface(
-                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp).clickable { expanded = true },
                 shape = MaterialTheme.shapes.extraLarge,
                 color = MaterialTheme.colorScheme.tertiaryContainer,
                 shadowElevation = 6.dp,
-                onClick = { expanded = true },
             ) {
                 Text(
                     "Actions · " + running + " running · " + queued + " queued",
