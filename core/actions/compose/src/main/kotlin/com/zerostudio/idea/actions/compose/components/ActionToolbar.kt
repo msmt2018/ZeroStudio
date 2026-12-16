@@ -44,7 +44,11 @@ fun ActionToolbar(
         modifier = modifier
             .focusGroup()
             .horizontalScroll(rememberScrollState())
-            .semantics { this.contentDescription = contentDescription ?: "Actions toolbar" },
+            .then(
+                if (contentDescription == null) Modifier else Modifier.semantics {
+                    this.contentDescription = contentDescription
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(itemSpacing),
     ) {
@@ -59,7 +63,7 @@ fun ActionToolbar(
                     val node = entry.node
                     val state = if (entry.ancestorsEnabled) node.state else node.state.copy(
                         enabled = false,
-                        disabledReason = node.state.disabledReason ?: "Parent action group is disabled",
+                        disabledReason = node.state.disabledReason,
                     )
                     when (node.definition.presentationKind) {
                         ActionPresentationKind.ICON_BUTTON -> ActionIconButton(
