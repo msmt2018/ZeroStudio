@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - refactor/actions-gallery-final
     paths:
       - "core/actions/**"
       - "core/shortcuts/**"
