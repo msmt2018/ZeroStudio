@@ -161,10 +161,10 @@ private fun renderLevel(
                     enabledOverride = canOpen,
                     trailingContent = { Text(if (canOpen) "›" else "…") },
                     openSubmenuLabel = { title ->
-                        if (canOpen) "Open submenu " + title
-                        else "Submenu " + title + ", maximum depth reached"
+                        if (canOpen) openSubmenuLabel(title)
+                        else maximumDepthReachedLabel(title)
                     },
-                    disabledReason = if (canOpen) null else "Maximum submenu depth reached",
+                    disabledReason = if (canOpen) null else maximumDepthReachedLabel(node.title),
                 )
             }
             is ResolvedActionTreeNode.Separator -> HorizontalDivider()
