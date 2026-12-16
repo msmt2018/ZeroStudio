@@ -78,4 +78,20 @@ class ActionTaskTest {
 
     assertEquals(terminal, task.state.value)
   }
+
+  @Test
+  fun taskRecordsQueueStartAndCompletionBoundaries() {
+    val task = task("task.timing-boundaries")
+    val created = task.state.value.createdAt
+
+    task.markRunning()
+    val started = requireNotNull(task.state.value.startedAt)
+    assertTrue(started >= created)
+    assertTrue(task.complete(ActionResult.Success()))
+
+    val completed = requireNotNull(task.state.value.completedAt)
+    assertTrue(completed >= started)
+    assertEquals(completed, task.state.value.updatedAt)
+  }
+
 }

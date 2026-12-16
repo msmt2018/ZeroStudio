@@ -93,6 +93,7 @@ class ActionContext(
   val document: ActionDocumentSnapshot? = null,
   val selection: ActionSelectionSnapshot? = null,
   attributes: Map<String, ActionValue> = emptyMap(),
+  val semantic: ActionSemanticContext = ActionSemanticContext.Empty,
 ) {
   val currentFileUri: URI? = currentFileUri?.normalize()
   val attributes: Map<String, ActionValue> =
@@ -119,6 +120,38 @@ class ActionContext(
         "Action selection exceeds the document byte length"
       }
     }
+
+    semantic[ActionSemanticSlotKey.SELECTION_RANGE]?.let { slot ->
+      val range = slot as ActionSemanticSlot.SelectionRange
+      val documentSnapshot = requireNotNull(document) {
+        "A semantic selection range must be bound to a document snapshot"
+      }
+      require(range.documentId == documentSnapshot.documentId) {
+        "Semantic selection range document identity does not match its document snapshot"
+      }
+      require(range.documentVersion == documentSnapshot.version) {
+        "Semantic selection range version does not match its document snapshot"
+      }
+      require(range.endByteOffset <= documentSnapshot.byteLength) {
+        "Semantic selection range exceeds the document byte length"
+      }
+    }
+    semantic[ActionSemanticSlotKey.DIAGNOSTIC_ERROR]?.let { slot ->
+      val diagnostic = slot as ActionSemanticSlot.DiagnosticError
+      if (diagnostic.startByteOffset != null || diagnostic.endByteOffset != null) {
+        val documentSnapshot = requireNotNull(document) {
+          "A diagnostic range must be bound to a document snapshot"
+        }
+        require(
+          (diagnostic.startByteOffset == null ||
+            diagnostic.startByteOffset <= documentSnapshot.byteLength) &&
+            (diagnostic.endByteOffset == null ||
+              diagnostic.endByteOffset <= documentSnapshot.byteLength)
+        ) {
+          "Diagnostic range exceeds the document byte length"
+        }
+      }
+    }
   }
 
   fun attribute(key: String): ActionValue? = attributes[key]
@@ -128,9 +161,9 @@ class ActionContext(
       projectId == other.projectId && editorSessionId == other.editorSessionId &&
       windowId == other.windowId && currentFileUri == other.currentFileUri &&
       languageId == other.languageId && document == other.document &&
-      selection == other.selection && attributes == other.attributes
+      selection == other.selection && attributes == other.attributes && semantic == other.semantic
 
   override fun hashCode(): Int =
     listOf(id, revision, projectId, editorSessionId, windowId, currentFileUri,
-      languageId, document, selection, attributes).hashCode()
+      languageId, document, selection, attributes, semantic).hashCode()
 }

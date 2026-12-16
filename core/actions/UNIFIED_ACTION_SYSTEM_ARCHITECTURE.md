@@ -855,18 +855,20 @@ Action、Provider、ActionTree、Composable renderer 和模板由普通 Kotlin A
 
 具体控件范围、显式注册规则和验收要求见 [ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md](./ANDROID_WIDGET_EXTENSION_AND_ACTION_SURFACES.md)。
 
-## 15. Command Palette 与模糊搜索（已实现首版）
 
-命令面板是 Action 的统一发现入口，不拥有独立命令注册表。Core 的 `ActionSearchEngine` 从 `ActionDefinition` 与树投影元数据构造搜索文档；Compose 的 `ActionCommandPalette` 只消费当前 `ActionTreeSnapshot` 并向 Host 发出已解析 Action 节点。
+## Contextual recommendation and developer diagnostics
 
-- 搜索字段：title、subtitle、description、ActionId、aliases、keywords/tags、Group/Submenu 分类路径、pinyin initials、单词首字母和 camel-hump 缩写。
-- 匹配算法：多字段加权 subsequence fuzzy matching，结合连续字符、单词边界、前缀和精确命中加分；每个 query token 必须命中至少一个字段。
-- 排序：文本相关性 + capped logarithmic invocation-frequency bonus + exponential recency decay；默认历史半衰期为 7 天，所有权重可配置。
-- 过滤：精确分类路径和层级 `ShortcutScope`；scope 过滤沿用现有祖先 Scope 对活动 Scope 的覆盖规则。
-- 历史：Core 提供 `ActionHistory` 契约与有界线程安全内存实现；生产 Host 应使用持久化实现，并只在成功执行后记录，所有入口共用同一历史源。
-- 中文拼音：Core 不引入 Android/ICU 依赖；由 Host 注入 `ActionPinyinInitialsProvider` 或在 `ActionDefinition.pinyinInitials` 提供显式拼音首字母。
-- 快捷键：`ActionCommandPaletteShortcut` 通过现有 `ShortcutRegistry` 注册 Ctrl+Shift+P；冲突显式返回，不覆盖用户绑定。
-- Compose：支持实时搜索、高亮、分类/Scope 筛选、快捷键 `ActionBadge`、上下键导航、Enter 执行、Escape 关闭。执行、成功历史记录、导航和权限校验仍属于 Host。
+The unified Action model now has an optional typed `ActionSemanticContext` attached to
+`ActionContext`. Standard slots cover document-bound selection ranges, compiler/language
+diagnostics, AST node types and Git diff hunks. These slots are immutable bounded metadata and do
+not contain source text or framework objects.
 
-实现细节、复杂度边界、接入示例和测试覆盖见 [COMMAND_PALETTE_AND_SEARCH.md](COMMAND_PALETTE_AND_SEARCH.md)。这代表首版源码和测试已加入，不等同于 CI 已通过。
-\n\n## Keyboard shortcut ownership\n\n快捷键基础设施由 `core/shortcuts` 独立维护。它只识别通用 `ShortcutCommandId`，不依赖 ActionId 或 Action 执行。Actions 通过边界适配器把 ActionId 映射为命令 ID；插件、编辑器和其它功能模块可以直接使用 shortcuts API，而不依赖 Actions。\n
+A host may register one or more `ActionRecommender` implementations. The Core recommendation
+resolver applies bounded concurrency/timeouts, validates candidate Action IDs and returns a
+Context-revision-bound ranking snapshot. Recommendation affects presentation order only; all
+execution continues through ActionDispatcher.
+
+For developer diagnostics, `ActionTreeResolver` can optionally capture source-node visibility and
+enabled-state reasons alongside the normal visible ActionTreeSnapshot. The Compose debug variant
+provides ActionInspectorOverlay to inspect Context, Tree diagnostics, task timing/queue state and
+best-effort dispatcher events. Diagnostic capture is opt-in; release rendering remains unchanged.

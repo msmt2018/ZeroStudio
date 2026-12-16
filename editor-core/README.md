@@ -24,6 +24,10 @@ The 11-module consolidation is now physically present on main. The remaining pha
 | `editor-core` | Embeddable Compose integration and editor host. The migrated host is still transitional while native Compose input/rendering replaces the Sora AndroidView bridge. |
 | `sora-editor` | Isolated upstream Sora source and compatibility boundary; not the final rendering engine and not part of `editor-api`. |
 
+## Floating editor selection actions
+
+The active `:editor-core:editor-core` module exposes `EditorFloatingSelectionToolbar` and `EditorSelectionAnchorState`. `:editor-core:editor-presentation` provides `EditorSelectionAnchorGeometryMapper`, which derives root-local bounds from the exact versioned `EditorLayoutSnapshot` and grapheme-safe caret geometry. The native renderer must publish these bounds on selection, scroll and layout changes; byte offsets alone are not sufficient to position the toolbar. See [the complete Floating Selection Toolbar contract](../core/actions/FLOATING_SELECTION_TOOLBAR.md). The live geometry producer must be mounted by the active native Compose editor renderer; the deprecated root `editor/impl` tree is not an integration target.
+
 ## Architecture constraints
 
 - One authoritative Piece Tree; do not add a second Rope/Buffer.
@@ -41,3 +45,12 @@ The 11-module consolidation is now physically present on main. The remaining pha
 The module mapping and acceptance gates are maintained in [the consolidation plan](../docs/Development-Plan/editor/EDITOR_CORE_MODULE_CONSOLIDATION_PLAN.md). Current source inventory and validation state are in [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md).
 
 A source move or successful Gradle configuration is not proof of runtime completeness. The consolidation PR must pass the targeted Editor Core workflow; the 100 MiB byte-integrity, memory/performance and device acceptance suite remains a separate gate.
+
+
+## Contextual editor Actions and debug inspector
+
+- `EditorFloatingSelectionToolbar` binds the renderer-published, context-fenced selection anchor to the canonical selection Action tree and now renders `ActionFloatingToolbar` with deterministic semantic recommendations plus optional host/AI recommenders.
+- The toolbar uses the dedicated `ActionSource.SELECTION_TOOLBAR` dispatch source and continues to invoke through `ComposeActionHostScope` / `ActionDispatcher`.
+- Pass `debugOverlay = { ready -> EditorActionInspectorOverlay(runtime, ready) }` from a debug-only editor host to mount the live Context/Tree/Task/Event inspector. This automatically enables resolver diagnostics for that host.
+- `EditorActionInspectorOverlay` is under `editor-core/editor-core/src/debug/kotlin`; it is excluded from release builds. The editor renderer must still publish real geometry through `EditorSelectionAnchorState` using `EditorSelectionAnchorGeometryMapper`.
+- Full contracts and source map: `core/actions/CONTEXTUAL_ACTIONS_INSPECTOR_AND_FLOATING_TOOLBAR.md`.

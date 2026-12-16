@@ -91,6 +91,8 @@ class ActionRuntime(
   val actionSnapshots: StateFlow<RegistrySnapshot> = actionRegistry.snapshots
   val actionStateSnapshots: StateFlow<ActionStateSnapshot> = actionStateStore.snapshots
   val taskSnapshots: StateFlow<List<ActionTask>> = taskRegistry.tasks
+  val maxActiveTasks: Int get() = taskRegistry.maxActiveTasks
+  val activeTaskCount: Int get() = taskRegistry.activeCount
   val shortcutSnapshot get() = synchronized(lifecycleLock) {
     ensureOpen()
     shortcutRegistry.snapshot()
@@ -160,6 +162,7 @@ class ActionRuntime(
   suspend fun resolveTree(
     definition: ActionTreeDefinition,
     context: ActionContext,
+    captureDiagnostics: Boolean = false,
   ): ActionTreeSnapshot {
     val snapshots = synchronized(lifecycleLock) {
       ensureOpen()
@@ -173,6 +176,7 @@ class ActionRuntime(
       context = context,
       registry = snapshots.actions,
       dynamicProviders = snapshots.dynamicGroups,
+      captureDiagnostics = captureDiagnostics,
     )
   }
 

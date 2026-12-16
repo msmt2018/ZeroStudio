@@ -289,6 +289,12 @@ class ActionComponentCatalog private constructor(descriptors: Collection<ActionC
                         surfaces = setOf(ActionSurface.SELECTION_TOOLBAR),
                     ),
                     component(
+                        "action.floating-selection-toolbar", "ActionFloatingToolbar", ActionComponentCategory.SELECTION,
+                        "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionFloatingToolbar.kt",
+                        surfaces = setOf(ActionSurface.SELECTION_TOOLBAR),
+                        tests = listOf("src/androidTest/kotlin/com/zerostudio/idea/actions/compose/components/ActionFloatingToolbarTest.kt"),
+                    ),
+                    component(
                         "action.navigation-bar", "ActionNavigationBar", ActionComponentCategory.NAVIGATION,
                         "src/main/kotlin/com/zerostudio/idea/actions/compose/components/ActionNavigationBar.kt",
                         surfaces = setOf(ActionSurface.NAVIGATION),

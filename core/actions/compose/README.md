@@ -27,7 +27,7 @@ Implement `ActionIconContent` in the host application. Resolve Core `ActionIcon.
 - Buttons: `ActionButton`, `ActionIconButton`
 - Lists and menu rows: `ActionListItem`, `ActionMenuItem`, `ActionCheckboxMenuItem`, `ActionRadioMenuItem`, `ActionSwitchMenuItem`
 - Selection controls: `ActionSegmentedControl`, `ActionChip`
-- Surfaces: `ActionToolbar`, `ActionSelectionToolbar`, `ActionOverflowMenu`, `ActionDropdownMenu`, `ActionContextMenu`, `ActionNavigationBar`, `ActionNavigationRail`, `ActionNavigationDrawer`, `ActionCommandPalette`, `ActionDialog`, `ActionConfirmationDialog`, `ActionBottomSheet`
+- Surfaces: `ActionToolbar`, `ActionSelectionToolbar`, `ActionFloatingToolbar`, `ActionOverflowMenu`, `ActionDropdownMenu`, `ActionContextMenu`, `ActionNavigationBar`, `ActionNavigationRail`, `ActionNavigationDrawer`, `ActionCommandPalette`, `ActionDialog`, `ActionConfirmationDialog`, `ActionBottomSheet`
 
 All components consume resolved Core snapshots and remain stateless with respect to business behavior. Host-owned presentation state (expanded, selected navigation destination, DrawerState, sheet state, focus and pointer coordinates) is passed or hoisted explicitly. ActionNavigationDrawer supports modal, dismissible and permanent Material 3 layouts; the host selects the mode from its window-size policy and decides whether to close the drawer after navigation.
 
@@ -142,7 +142,11 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 
 ## Floating selection toolbar template
 
-`FloatingSelectionToolbarTemplate` composes the existing `ActionSelectionToolbar` above host content in a Material 3 elevated Surface. The host controls visibility, alignment and offset using its selection geometry and window collision policy; the template does not infer pointer coordinates or mutate selection state. It filters actions through the dedicated `SELECTION_TOOLBAR` surface and returns the original resolved Action node to the host callback. The base content remains composed while the selection toolbar is hidden.
+Full design and editor integration contract: [Floating Selection Toolbar](../FLOATING_SELECTION_TOOLBAR.md).
+
+`FloatingSelectionToolbarTemplate` composes the existing `ActionSelectionToolbar` inside Material 3 Expressive `HorizontalFloatingToolbar`. It receives a root-local pixel `anchorBounds`, measures the toolbar and uses `FloatingSelectionToolbarPositioner` to center it over the visible selection, prefer the space above, fall below near the top edge, and clamp to viewport insets when neither side fits. The selection and viewport rectangles must share one coordinate space. The template does not infer text geometry from offsets, inspect pointer coordinates, mutate selection state, own focus or dispatch handlers. It filters actions through `SELECTION_TOOLBAR`, renders compact icon buttons with accessible action labels and forwards the original resolved Action node. The host remains responsible for publishing fresh selection geometry on selection/layout/scroll changes.
+
+`EditorFloatingSelectionToolbar` in `:editor-core:editor-core` binds this template to `EditorActionSurfaceHost` and the canonical `EditorActionTrees.selectionToolbar`. `EditorSelectionAnchorSnapshot` fences geometry by editor session, context identity/revision, document identity/version and directional UTF-8 byte endpoints. A stale or collapsed selection cannot display the toolbar. Dispatch uses the existing Compose Action Host and Action Dispatcher; the editor renderer owns the `StateFlow` that publishes geometry. This is a geometry contract and host binding, not a claim that the unfinished native editor layout currently publishes it.
 
 
 ## Reusable Action badge, progress, status and submenu rows
@@ -350,18 +354,18 @@ During pointer drag, deltas accumulate from the ratio captured at gesture start 
 The Actions Core Validation #1280 compile exposed an invalid one-parameter Foundation `selectable` callback in `ActionDialogPicker` and an unsupported Compose `Role.Slider` reference in `ActionSplitPane`. Both are corrected in production source. Split-pane divider remains focusable and adjustable through progress range/state and semantic set-progress actions, without assigning a role not supported by this Compose version. Fresh exact-head CI remains pending; no pass is asserted.
 
 
-## Shared Action tree projection
+## Contextual floating selection actions
 
-`compose/tree/ActionTreeProjection.kt` is the shared Compose projection layer for resolved Action trees. `projectActionTree` applies visibility and `ActionSurface` / required-surface filtering, prunes empty groups and submenus, preserves dynamic continuations, and normalizes separators. `flattenActionTree` provides single-level surfaces with inherited ancestor-enabled state and optional group separators. Dropdown/Nested menus and toolbar/navigation surfaces must reuse these projections rather than defining local recursive collectors or normalizers. The projection is immutable: it preserves source Action nodes and never mutates Core state.
+- `ActionFloatingToolbar` renders the existing `SELECTION_TOOLBAR` Action surface in a Material 3 `HorizontalFloatingToolbar`, anchored to a host-provided selection rectangle.
+- Recommendations are accepted only when their Context ID/revision matches the displayed ActionTree snapshot. Recommended actions are promoted deterministically; the host controls the visible-action limit and overflow expansion.
+- Remaining actions are placed in a controlled overflow menu and dispatch the original resolved Action nodes through the existing host callback.
+- `rememberActionRecommendations` adapts Core recommenders to Compose state and cancels superseded context/tree calculations. AI-backed recommenders are host/provider integrations; Core does not embed credentials or transmit selected source text.
+- The floating positioner requires anchor and viewport rectangles in the same root-local pixel coordinate space. The editor layout engine supplies geometry; the toolbar never guesses coordinates from byte offsets.
 
+## Debug-only Action Inspector
 
-## Runnable Showcase and adaptive navigation
-
-- `catalog/ActionShowcaseScreen.kt` exposes `ActionShowcaseScreen` as a standalone Compose harness. It provides searchable Material component metadata, category navigation, live previews for Actions/Menus/Navigation/Selection/Inputs/Communication/Containment/Theme/Interaction, and expandable interactive template previews. Embed it from a sample Activity, Preview host or instrumentation test; it is not coupled to the production app navigation graph.
-- `components/ActionAdaptiveNavigationSuite.kt` wraps Material 3 `NavigationSuiteScaffold` and projects the host-published Action navigation snapshot through the shared remembered tree projection. Selection, destinations and back-stack remain host-owned.
-- The module explicitly depends on `androidx.compose.material3:material3-adaptive-navigation-suite:1.4.0` through the Version Catalog. `MaterialComponentCatalog` marks the entry implemented only when that separately versioned dependency is supplied; the UI test source is registered as `TEST_SOURCE_PRESENT`, not `CI_VERIFIED`.
-
-
-### Icon dependency policy
-
-The Compose renderer does not currently reference `androidx.compose.material:material-icons-core` or `material-icons-extended`. Those dependencies are intentionally not added merely to support fallback glyphs. Generic Action renderers accept host-provided `ActionIconContent`; lightweight text/glyph fallbacks remain non-authoritative presentation. Product surfaces should provide vector/image icons through the host when glyph coverage, font fallback or platform consistency matters. Add the icon artifacts only alongside actual `Icons.*` API usage, and prefer `material-icons-core` unless an extended icon is required.
+- `ActionInspectorOverlay` is defined under `src/debug/kotlin` and is compiled into the debug variant only.
+- It observes an immutable ActionContext, an optionally diagnostic ActionTreeSnapshot, dispatcher lifecycle events and task StateFlows. Tabs expose Context, Action Tree, Tasks and Events.
+- To show hidden-node reasons, mount `ComposeActionHost(captureDiagnostics = true)` in the debug editor host and pass its resolved snapshot to the overlay.
+- The overlay is read-only. It does not own ActionRuntime/ActionTaskOwner and does not invoke or cancel tasks.
+- See `core/actions/CONTEXTUAL_ACTIONS_INSPECTOR_AND_FLOATING_TOOLBAR.md` for the source map and integration contract.

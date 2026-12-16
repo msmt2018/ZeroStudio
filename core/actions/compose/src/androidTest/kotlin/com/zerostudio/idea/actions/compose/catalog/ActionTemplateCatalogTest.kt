@@ -58,8 +58,11 @@ class ActionTemplateCatalogTest {
         val floatingSelection = catalog.find(ActionTemplateId("menu.selection.floating"))!!
         assertEquals(ActionTemplateStatus.IMPLEMENTED, floatingSelection.status)
         assertTrue(floatingSelection.sourcePaths.any { it.endsWith("/ActionSelectionToolbar.kt") })
+        assertTrue(floatingSelection.sourcePaths.any { it.endsWith("/ActionFloatingToolbar.kt") })
+        assertTrue(floatingSelection.sourcePaths.any { it.endsWith("/FloatingSelectionToolbarPositioner.kt") })
         assertTrue(floatingSelection.sourcePaths.any { it.endsWith("/FloatingSelectionToolbarTemplate.kt") })
-        assertTrue(floatingSelection.testPaths.single().endsWith("/FloatingSelectionToolbarTemplateTest.kt"))
+        assertTrue(floatingSelection.testPaths.any { it.endsWith("/FloatingSelectionToolbarTemplateTest.kt") })
+        assertTrue(floatingSelection.testPaths.any { it.endsWith("/ActionFloatingToolbarTest.kt") })
         assertTrue(ActionSurface.SELECTION_TOOLBAR in floatingSelection.surfaces)
         assertEquals(ActionTemplateStatus.IMPLEMENTED, navigationTabs.status)
         assertTrue(navigationTabs.sourcePaths.any { it.endsWith("/ActionNavigationTabs.kt") })

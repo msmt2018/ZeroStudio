@@ -150,7 +150,7 @@ Action Navigation 与页面 Destination 分离：Navigation 控件消费 Destina
 ### 4.2 Action surfaces
 - ActionToolbar / ActionBottomBar / ActionOverflow
 - ActionDropdownMenu / ActionCascadingMenu / ActionContextMenu
-- ActionSelectionToolbar / ActionEditorGutterMenu
+- ActionSelectionToolbar / ActionFloatingToolbar / ActionEditorGutterMenu
 - ActionCommandPalette / ActionQuickActions
 - ActionNavigationBar / ActionNavigationRail / ActionNavigationDrawer
 - ActionTabBar / ActionTabContextMenu
@@ -597,10 +597,11 @@ Pointer deltas are accumulated from the gesture-start ratio, preventing event lo
 
 The Actions Core Validation #1280 compile exposed an invalid one-parameter Foundation `selectable` callback in `ActionDialogPicker` and an unsupported Compose `Role.Slider` reference in `ActionSplitPane`. Both are corrected in production source. Split-pane divider remains focusable and adjustable through progress range/state and semantic set-progress actions, without assigning a role not supported by this Compose version. Fresh exact-head CI remains pending; no pass is asserted.
 
-## Adaptive Navigation Suite implementation audit — 2026-12-16
 
-The earlier statement that Adaptive Navigation Suite was unimplemented is superseded. The repository now contains the production adapter `compose/components/ActionAdaptiveNavigationSuite.kt`, its instrumentation source `compose/src/androidTest/.../components/ActionAdaptiveNavigationSuiteTest.kt`, the Version Catalog entry `material3AdaptiveNavigationSuite = "1.4.0"`, and the `:core:actions:compose` implementation dependency. The adapter uses `NavigationSuiteScaffold` / `NavigationSuiteItem`, consumes the shared remembered Action tree projection, preserves host-owned destination selection and dispatch, and delegates compact/expanded presentation to Material's adaptive scaffold.
+### Contextual floating selection toolbar
 
-`MaterialComponentCatalog.standard(version)` marks `material3.adaptive-navigation` as `IMPLEMENTED` and `TEST_SOURCE_PRESENT` when `version.material3AdaptiveNavigationSuite` is supplied. An intentionally incomplete version object still yields `PLANNED`; this is a missing-version metadata state, not evidence that the adapter is absent. The catalog instrumentation test supplies the declared 1.4.0 version and asserts the implemented/test-source state and artifact coordinate.
-
-The first exact-head Actions Core Validation run exposed an unrelated Showcase source compile defect: `ActionShowcaseScreen.kt` used Material3 `Slider` twice without importing it. The missing import is now corrected. The adapter's instrumentation source exists, but it must not be called CI-verified until the refreshed exact-head Compose compile and instrumentation workflow succeeds.
+`ActionFloatingToolbar` is the selection-anchored Material 3 presentation of the existing
+`SELECTION_TOOLBAR` Action surface. The host supplies root-local selection/viewport geometry and
+the original Action dispatch callback. Context-matching `ActionRecommendationSnapshot` values
+promote relevant actions; remaining actions move into a controlled overflow menu. The renderer
+never derives geometry from byte offsets or executes handlers directly.
