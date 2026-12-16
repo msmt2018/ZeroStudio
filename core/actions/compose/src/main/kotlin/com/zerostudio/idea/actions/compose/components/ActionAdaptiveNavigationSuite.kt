@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.components
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.ExperimentalMaterial3AdaptiveNavigationSuiteApi
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
@@ -24,6 +25,7 @@ import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
  * current window adaptive information. The selected destination remains host-published in the
  * ActionTreeSnapshot; this renderer does not keep a parallel navigation selection or back stack.
  */
+@OptIn(ExperimentalMaterial3AdaptiveNavigationSuiteApi::class)
 @Composable
 fun ActionAdaptiveNavigationSuite(
     snapshot: ActionTreeSnapshot,
@@ -31,7 +33,6 @@ fun ActionAdaptiveNavigationSuite(
     content: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     iconContent: ActionIconContent? = null,
-    alwaysShowLabel: Boolean = true,
     primaryActionContent: (@Composable () -> Unit)? = null,
     navigationContentDescription: String? = null,
 ) {
@@ -79,7 +80,6 @@ fun ActionAdaptiveNavigationSuite(
                         }
                     },
                     label = { Text(definition.title) },
-                    alwaysShowLabel = alwaysShowLabel,
                     badge = node.state.badge?.takeIf(String::isNotBlank)?.let { badge ->
                         { Text(badge) }
                     },
