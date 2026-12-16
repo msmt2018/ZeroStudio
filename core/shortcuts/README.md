@@ -16,7 +16,7 @@ This is an independent keyboard infrastructure layer. It does not depend on Acti
 - ShortcutKey is a logical key. ShortcutKeyLocation preserves left/right/numpad distinctions where the platform exposes them.
 - PhysicalKeyCode stores USB HID page and usage; PhysicalKeyboardLayout resolves physical positions into logical keys. KeyboardLayoutProfile supports custom physical key, left/right modifier and virtual text translation tables, with a revisioned KeyboardLayoutRegistry.
 - VirtualKeyboardMapper translates logical and text/IME-originated keys into ShortcutStroke values. StandardVirtualKeyboardMapper covers common ASCII keys.
-- KeyboardLayoutProfileJsonCodec and KeyboardLayoutProfileStore persist custom physical/virtual layouts; Android provides a DataStore adapter.
+- KeyboardLayoutProfileJsonCodec and KeyboardLayoutProfileStore persist custom physical/virtual layouts and the active layout id; Android provides a DataStore adapter.
 - ShortcutScope models Global, Application, Project, Editor, Dialog and Component ownership. Ancestor bindings are visible in descendant scopes; sibling scopes remain isolated.
 - ShortcutRegistry publishes immutable snapshots and rejects exact collisions atomically. Successful registrations include non-fatal prefix-shadow warnings; auditConflicts() reports the current full audit. Registration handles are idempotent and generation-safe.
 - ShortcutSequenceResolver supports up to four strokes and deferred exact-match fallback when a shorter binding shares a prefix with a chord.
