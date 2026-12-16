@@ -55,10 +55,6 @@ fun ShortcutRecorder(
                         if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex)
                         true
                     }
-                    android.view.KeyEvent.KEYCODE_ENTER -> {
-                        if (strokes.isNotEmpty()) onRecorded(Shortcut(strokes.toList(), scope))
-                        true
-                    }
                     else -> {
                         val stroke = AndroidShortcutKeyMapper.map(native) ?: return@onPreviewKeyEvent false
                         if (strokes.size < maxStrokes) strokes += stroke
