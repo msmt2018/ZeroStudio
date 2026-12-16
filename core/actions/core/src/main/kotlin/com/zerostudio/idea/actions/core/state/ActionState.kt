@@ -16,8 +16,8 @@ data class ActionState(
   val subtitle: String? = null,
   val badge: String? = null,
   val disabledReason: String? = null,
-  val visibilityReason: String? = null,
   val revision: ActionRevision = ActionRevision(0L),
+  val visibilityReason: String? = null,
 ) {
   init {
     require(progress == null || (progress.isFinite() && progress in 0f..1f))
