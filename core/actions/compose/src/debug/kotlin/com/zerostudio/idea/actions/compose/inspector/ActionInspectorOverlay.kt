@@ -13,7 +13,8 @@ import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.execution.ActionDispatcher
 import com.zerostudio.idea.actions.core.execution.ActionExecutionEvent
-import com.zerostudio.idea.actions.core.task.ActionTaskRegistry
+import com.zerostudio.idea.actions.core.task.ActionTask
+import kotlinx.coroutines.flow.StateFlow
 import com.zerostudio.idea.actions.core.task.ActionTaskSnapshot
 import com.zerostudio.idea.actions.core.task.ActionTaskStatus
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
@@ -30,13 +31,13 @@ fun ActionInspectorOverlay(
     context: ActionContext,
     treeSnapshot: ActionTreeSnapshot,
     dispatcher: ActionDispatcher,
-    taskRegistry: ActionTaskRegistry,
+    taskSnapshots: StateFlow<List<ActionTask>>,
     modifier: Modifier = Modifier,
     initiallyExpanded: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(initiallyExpanded) }
     var tab by remember { mutableStateOf(InspectorTab.CONTEXT) }
-    val tasks by taskRegistry.tasks.collectAsState()
+    val tasks by taskSnapshots.collectAsState()
     val taskStates = remember { mutableStateMapOf<String, ActionTaskSnapshot>() }
     val events = remember { mutableStateListOf<ActionExecutionEvent>() }
 
@@ -46,7 +47,7 @@ fun ActionInspectorOverlay(
             while (events.size > 200) events.removeAt(0)
         }
     }
-    LaunchedEffect(taskRegistry, tasks) {
+    LaunchedEffect(taskSnapshots, tasks) {
         val ids = tasks.mapTo(HashSet()) { it.taskId.value }
         taskStates.keys.toList().filterNot(ids::contains).forEach(taskStates::remove)
         coroutineScope {
@@ -58,6 +59,7 @@ fun ActionInspectorOverlay(
 
     val queued = taskStates.values.count { it.status == ActionTaskStatus.QUEUED }
     val running = taskStates.values.count { it.status == ActionTaskStatus.RUNNING }
+    val activeCount = queued + running
 
     Box(modifier.fillMaxSize()) {
         if (!expanded) {
@@ -91,7 +93,7 @@ fun ActionInspectorOverlay(
                         Column(Modifier.weight(1f)) {
                             Text("Action Inspector", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Active " + taskRegistry.activeCount + " · Running " + running + " · Queued " + queued,
+                                "Active " + activeCount + " · Running " + running + " · Queued " + queued,
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
