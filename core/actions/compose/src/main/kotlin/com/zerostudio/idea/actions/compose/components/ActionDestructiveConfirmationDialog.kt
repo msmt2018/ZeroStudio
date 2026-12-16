@@ -58,12 +58,13 @@ fun ActionDestructiveConfirmationDialog(
     destructiveStatusLabel: String = "Destructive action",
     confirmationInstruction: (String) -> String = { "Type exactly: $it" },
     confirmationInputLabel: String = "Confirmation phrase",
+    defaultBusyMessage: String = "Working…",
     detailsContent: (@Composable () -> Unit)? = null,
     footer: (@Composable () -> Unit)? = null,
 ) {
     require(title.isNotBlank() && message.isNotBlank())
     require(confirmLabel.isNotBlank() && cancelLabel.isNotBlank())
-    require(destructiveStatusLabel.isNotBlank() && confirmationInputLabel.isNotBlank())
+    require(destructiveStatusLabel.isNotBlank() && confirmationInputLabel.isNotBlank() && defaultBusyMessage.isNotBlank())
     require(riskSummary == null || riskSummary.isNotBlank())
     require(confirmationPhrase == null || confirmationPhrase.isNotBlank())
     require(busyMessage == null || busyMessage.isNotBlank())
@@ -138,7 +139,7 @@ fun ActionDestructiveConfirmationDialog(
                             indicatorSize = 18.dp,
                             strokeWidth = 2.dp,
                         )
-                        Text(busyMessage ?: "Working…", style = MaterialTheme.typography.bodyMedium)
+                        Text(busyMessage ?: defaultBusyMessage, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 errorMessage?.let {
