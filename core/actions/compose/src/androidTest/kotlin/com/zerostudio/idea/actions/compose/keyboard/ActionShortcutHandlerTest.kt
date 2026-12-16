@@ -12,11 +12,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.key.Key
 import com.zerostudio.idea.actions.core.model.ActionId
-import com.zerostudio.idea.actions.core.shortcut.Shortcut
-import com.zerostudio.idea.actions.core.shortcut.ShortcutKey
-import com.zerostudio.idea.actions.core.shortcut.ShortcutRegistry
-import com.zerostudio.idea.actions.core.shortcut.ShortcutScope
-import com.zerostudio.idea.actions.core.shortcut.ShortcutStroke
+import com.zerostudio.idea.shortcuts.core.ShortcutCommandId
+import com.zerostudio.idea.shortcuts.core.Shortcut
+import com.zerostudio.idea.shortcuts.core.ShortcutKey
+import com.zerostudio.idea.shortcuts.core.ShortcutRegistry
+import com.zerostudio.idea.shortcuts.core.ShortcutScope
+import com.zerostudio.idea.shortcuts.core.ShortcutStroke
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -31,10 +32,10 @@ class ActionShortcutHandlerTest {
         val actionId = ActionId("editor.test.action")
         val scope = ShortcutScope.application("zerostudio")
         val registration = registry.register(
-            actionId,
+            ShortcutCommandId(actionId.value),
             Shortcut(listOf(ShortcutStroke(ShortcutKey.A)), scope),
         )
-        val snapshot = (registration as com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrationResult.Registered).snapshot
+        val snapshot = (registration as com.zerostudio.idea.shortcuts.core.ShortcutRegistrationResult.Registered).snapshot
         val observed = mutableStateOf<ActionId?>(null)
 
         val focusRequester = FocusRequester()
@@ -66,17 +67,17 @@ class ActionShortcutHandlerTest {
         val continuationActionId = ActionId("editor.test.continuation")
         val scope = ShortcutScope.application("zerostudio")
         registry.register(
-            fallbackActionId,
+            ShortcutCommandId(fallbackActionId.value),
             Shortcut(listOf(ShortcutStroke(ShortcutKey.A)), scope, priority = 1),
         )
         val registeredContinuation = registry.register(
-            continuationActionId,
+            ShortcutCommandId(continuationActionId.value),
             Shortcut(
                 listOf(ShortcutStroke(ShortcutKey.A), ShortcutStroke(ShortcutKey.B)),
                 scope,
             ),
         )
-        val snapshot = (registeredContinuation as com.zerostudio.idea.actions.core.shortcut.ShortcutRegistrationResult.Registered).snapshot
+        val snapshot = (registeredContinuation as com.zerostudio.idea.shortcuts.core.ShortcutRegistrationResult.Registered).snapshot
         val observed = mutableStateOf<ActionId?>(null)
         val focusRequester = FocusRequester()
 
