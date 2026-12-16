@@ -33,6 +33,23 @@ class ShortcutConflictDetector {
         return reports
     }
 
+    fun detectAgainst(
+        commandId: ShortcutCommandId,
+        shortcut: Shortcut,
+        existing: Collection<ShortcutBinding>,
+    ): List<ShortcutConflictReport> = existing.mapNotNull { binding ->
+        if (!shortcut.scope.overlaps(binding.shortcut.scope)) return@mapNotNull null
+        when {
+            shortcut.isPrefixOf(binding.shortcut) -> ShortcutConflictReport(
+                commandId, binding.commandId, shortcut, binding.shortcut, ShortcutConflictKind.PREFIX_SHADOW, true,
+            )
+            binding.shortcut.isPrefixOf(shortcut) -> ShortcutConflictReport(
+                binding.commandId, commandId, binding.shortcut, shortcut, ShortcutConflictKind.PREFIX_SHADOW, true,
+            )
+            else -> null
+        }
+    }
+
     fun detect(snapshot: ShortcutRegistrySnapshot): List<ShortcutConflictReport> =
         detect(snapshot.bindings.map { it.commandId to it.shortcut })
 }
