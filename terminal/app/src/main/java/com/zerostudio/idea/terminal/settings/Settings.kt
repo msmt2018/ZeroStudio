@@ -50,6 +50,11 @@ object Settings {
         get() = Preference.getInt(key = "workingMode", default = WorkingMode.ALPINE)
         set(value) = Preference.setInt(key = "workingMode",value)
 
+    /** Ubuntu release used to select the versioned rootfs archive. */
+    var linux_distribution_version
+        get() = Preference.getString(key = "linux_distribution_version", default = "24.04")
+        set(value) = Preference.setString(key = "linux_distribution_version", value)
+
     var input_mode
         get() = Preference.getInt(key = "input_mode", default = InputMode.DEFAULT)
         set(value) = Preference.setInt(key = "input_mode", value)
