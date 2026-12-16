@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
-import com.zerostudio.idea.actions.compose.tree.flattenActionTree
+import com.zerostudio.idea.actions.compose.tree.rememberFlattenedActionTree
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
@@ -39,7 +39,7 @@ fun ActionToolbar(
     contentDescription: String? = null,
     itemSpacing: Dp = 4.dp,
 ) {
-    val entries = flattenActionTree(snapshot.nodes, surface, insertGroupSeparators = true)
+    val entries = rememberFlattenedActionTree(snapshot, surface, insertGroupSeparators = true)
     Row(
         modifier = modifier
             .focusGroup()
