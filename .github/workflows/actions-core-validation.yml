@@ -7,7 +7,6 @@ on:
     paths:
       - "core/actions/**"
       - "core/shortcuts/**"
-      - "core/shortcuts/**"
       - "editor-core/editor-runtime/**"
       - "editor-core/editor-core/**"
       - "settings.gradle.kts"
