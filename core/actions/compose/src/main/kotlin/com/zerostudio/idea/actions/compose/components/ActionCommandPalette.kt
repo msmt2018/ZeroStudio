@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
@@ -138,6 +139,7 @@ fun ActionCommandPalette(
     }
     var selectedIndex by remember(snapshot.treeId) { mutableIntStateOf(0) }
     val focusRequester = remember { FocusRequester() }
+    val listState = rememberLazyListState()
 
     val filters = ActionSearchFilters(
         categoryPath = selectedCategory,
@@ -156,7 +158,10 @@ fun ActionCommandPalette(
         if (visible) focusRequester.requestFocus()
     }
     LaunchedEffect(query, selectedCategory, selectedScope, results.size) {
-        selectedIndex = 0
+        selectedIndex = results.indexOfFirst { it.action.enabled }.takeIf { it >= 0 } ?: 0
+    }
+    LaunchedEffect(selectedIndex, results.size) {
+        if (results.isNotEmpty()) listState.animateScrollToItem(selectedIndex.coerceIn(0, results.lastIndex))
     }
 
     Dialog(
@@ -180,7 +185,10 @@ fun ActionCommandPalette(
                         selectedIndex = selectedIndex,
                         onSelectedIndexChange = { selectedIndex = it },
                         onRun = { result ->
-                            if (result.action.enabled) onAction(result.action.node)
+                            if (result.action.enabled) {
+                                onAction(result.action.node)
+                                onDismissRequest()
+                            }
                         },
                         onDismiss = onDismissRequest,
                     ),
@@ -278,6 +286,7 @@ fun ActionCommandPalette(
                     )
                 } else {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.weight(1f, fill = false).heightIn(max = 420.dp),
                     ) {
                         items(results, key = { it.action.node.definition.id.value }) { result ->
@@ -288,7 +297,10 @@ fun ActionCommandPalette(
                                 shortcutLabel = shortcutLabel?.invoke(result.action.node.definition)
                                     ?: primaryShortcutLabel(result.action.node.definition.shortcuts.firstOrNull()),
                                 onClick = {
-                                    if (result.action.enabled) onAction(result.action.node)
+                                    if (result.action.enabled) {
+                                        onAction(result.action.node)
+                                        onDismissRequest()
+                                    }
                                 },
                             )
                         }
@@ -458,12 +470,12 @@ private fun Modifier.onPaletteKeyEvent(
     if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
     when (event.key) {
         Key.DirectionDown -> {
-            if (results.isNotEmpty()) onSelectedIndexChange((selectedIndex + 1).coerceAtMost(results.lastIndex))
-            true
+            nextInteractableIndex(results, selectedIndex, 1)?.let(onSelectedIndexChange)
+            results.isNotEmpty()
         }
         Key.DirectionUp -> {
-            if (results.isNotEmpty()) onSelectedIndexChange((selectedIndex - 1).coerceAtLeast(0))
-            true
+            nextInteractableIndex(results, selectedIndex, -1)?.let(onSelectedIndexChange)
+            results.isNotEmpty()
         }
         Key.Enter -> {
             results.getOrNull(selectedIndex)?.let(onRun)
@@ -475,4 +487,19 @@ private fun Modifier.onPaletteKeyEvent(
         }
         else -> false
     }
+}
+
+
+private fun nextInteractableIndex(
+    results: List<PaletteResult>,
+    currentIndex: Int,
+    direction: Int,
+): Int? {
+    if (results.isEmpty()) return null
+    require(direction == -1 || direction == 1)
+    for (step in 1..results.size) {
+        val candidate = (currentIndex + direction * step).mod(results.size)
+        if (results[candidate].action.enabled) return candidate
+    }
+    return null
 }
