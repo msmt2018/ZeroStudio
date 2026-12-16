@@ -50,6 +50,7 @@ fun FloatingSelectionToolbarTemplate(
     gap: Dp = 8.dp,
     edgeInset: Dp = 8.dp,
     iconContent: ActionIconContent? = null,
+    toolbarContent: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     require(gap >= 0.dp) { "gap must be non-negative" }
@@ -79,11 +80,15 @@ fun FloatingSelectionToolbarTemplate(
                     expanded = true,
                     modifier = Modifier.widthIn(max = with(density) { width.toDp() }),
                 ) {
-                    ActionSelectionToolbar(
-                        snapshot = snapshot,
-                        onAction = onAction,
-                        iconContent = iconContent,
-                    )
+                    if (toolbarContent != null) {
+                        toolbarContent()
+                    } else {
+                        ActionSelectionToolbar(
+                            snapshot = snapshot,
+                            onAction = onAction,
+                            iconContent = iconContent,
+                        )
+                    }
                 }
             }.single().measure(
                 Constraints(
