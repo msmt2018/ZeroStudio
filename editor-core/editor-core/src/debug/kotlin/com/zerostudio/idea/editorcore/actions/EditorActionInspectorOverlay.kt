@@ -25,6 +25,7 @@ fun EditorActionInspectorOverlay(
     treeSnapshot = host.snapshot,
     dispatcher = runtime.actions.dispatcher,
     taskSnapshots = runtime.actions.taskSnapshots,
+    maxActiveTasks = runtime.actions.maxActiveTasks,
     modifier = modifier,
     initiallyExpanded = initiallyExpanded,
   )
