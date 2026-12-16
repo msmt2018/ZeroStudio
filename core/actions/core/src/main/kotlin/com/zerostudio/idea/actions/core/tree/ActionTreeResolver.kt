@@ -790,7 +790,7 @@ class ActionTreeResolver(
           if (parentVisible && evaluated != null && !evaluated.state.visible) {
             reasons += ActionTreeDiagnosticReason(
               ActionTreeDiagnosticCode.ACTION_HIDDEN_BY_HANDLER,
-              "Handler evaluated this action as hidden",
+              evaluated.state.visibilityReason ?: "Handler evaluated this action as hidden",
             )
           }
           if (visible && !parentEnabled) reasons += ActionTreeDiagnosticReason(
