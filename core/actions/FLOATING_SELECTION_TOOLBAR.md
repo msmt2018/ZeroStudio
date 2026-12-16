@@ -58,7 +58,7 @@ The default gap and edge inset are 8 dp converted at the active density. `Subcom
 
 The renderer uses Material 3 Expressive `HorizontalFloatingToolbar`:
 
-- compact icon-only Action buttons;
+- up to four compact inline icon actions, with remaining actions in a Material 3 overflow menu;
 - existing 48 dp minimum touch targets;
 - accessible labels from ActionDefinition;
 - host-resolved icons through `ActionIconContent`;
