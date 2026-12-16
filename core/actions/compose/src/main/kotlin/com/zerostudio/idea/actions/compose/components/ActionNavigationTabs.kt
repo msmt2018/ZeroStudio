@@ -171,7 +171,7 @@ fun ActionNavigationTabs(
 
 @Composable
 private fun NavigationTab(
-    entry: NavigationTabEntry,
+    entry: ActionTreeProjectionEntry.Action,
     iconContent: ActionIconContent?,
     onAction: (ResolvedActionTreeNode.Action) -> Unit,
 ) {
