@@ -132,7 +132,7 @@ staging 校验失败时，旧 RootFS 保留；只有新目录通过校验后才�
 - 绑定 Android 的 `/dev`、`/proc`、`/sys`、`/data`、`/sdcard`、`/storage` 和可用系统运行时目录。
 - 将共享开发目录绑定到 Ubuntu 内部的 `/opt/zerostudio`。
 - 设置 `HOME=/root`、`LANG=C.UTF-8` 和 Ubuntu PATH。
-- 通过 guest `/bin/sh` 启动，再优先进入 Bash；不存在 Bash 时回退到 sh。
+- 通过 guest `/bin/sh` 启动；优先使用 `MkSession` 传入且在 RootFS 中可执行的 `TERMIX_SHELL`，否则回退到 Bash，再回退到 sh。
 
 `MkSession` 只从 Catalog 获取 `TERMIX_ROOTFS_ID` 和 `TERMIX_ROOTFS_ARCHIVE`，不再自己解析 ABI。
 
