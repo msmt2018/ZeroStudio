@@ -28,9 +28,9 @@ The toolbar dispatches the resolved Action through `ComposeActionHostScope.invok
 
 The renderer publishes `EditorSelectionAnchorSnapshot` through the session-owned `EditorSelectionAnchorState`.
 
-The snapshot binds geometry to editor session ID, ActionContext ID/revision, document ID/version, directional primary-selection UTF-8 byte endpoints and visible root-local pixel bounds. It contains no selected text, document snapshot, EditorSession, View, Activity or LayoutCoordinates.
+The snapshot binds geometry to editor session ID, ActionContext ID/revision, a monotonic geometry revision, document ID/version, directional primary-selection UTF-8 byte endpoints and visible root-local pixel bounds. The geometry revision orders scroll/layout updates within one unchanged ActionContext, so a delayed older layout callback cannot overwrite a newer position. It contains no selected text, document snapshot, EditorSession, View, Activity or LayoutCoordinates.
 
-The host accepts an anchor only when all identities, revisions, document versions and directional endpoints exactly match the current ActionContext. A collapsed selection is hidden. An older context revision cannot replace a newer anchor for the same editor session.
+The host accepts an anchor only when all identities, revisions, document versions and directional endpoints exactly match the current ActionContext. A collapsed selection is hidden. An older context revision cannot replace a newer anchor for the same editor session; within one context revision, an older geometry revision is also rejected.
 
 ## 4. Coordinate contract
 
@@ -81,7 +81,7 @@ No new Action execution state, selection text cache, editor focus owner or task 
 | Action dispatch rejected | Host receives ActionDispatchResult; no local success is fabricated |
 | Async action | Existing ActionTaskOwner retains task ownership |
 
-The geometry stream should be updated atomically with the editor's authoritative selection/context publication where possible. If the streams publish at different times, the toolbar remains hidden until revisions and endpoints agree.
+The geometry stream should be updated atomically with the editor's authoritative selection/context publication where possible. Each renderer layout/scroll publication must advance its geometry revision. If the streams publish at different times, the toolbar remains hidden until revisions and endpoints agree.
 
 ## 8. Implementation files
 
