@@ -96,7 +96,7 @@ private data class StrokeDto(val key: String, val modifiers: List<String> = empt
 private data class ScopeDto(val level: String, val id: String, val parent: ScopeDto? = null)
 
 object KeymapProfileJsonCodec {
-    private val json = Json { prettyPrint = true; ignoreUnknownKeys = false; explicitNulls = false }
+    private val json = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = false; explicitNulls = false }
 
     fun export(profile: KeymapProfile): String = json.encodeToString(profile.toDto())
 
