@@ -30,13 +30,13 @@ The renderer publishes `EditorSelectionAnchorSnapshot` through the session-owned
 
 The snapshot binds geometry to editor session ID, ActionContext ID/revision, a monotonic geometry revision, document ID/version, directional primary-selection UTF-8 byte endpoints and visible root-local pixel bounds. The geometry revision orders scroll/layout updates within one unchanged ActionContext, so a delayed older layout callback cannot overwrite a newer position. It contains no selected text, document snapshot, EditorSession, View, Activity or LayoutCoordinates.
 
-The host accepts an anchor only when all identities, revisions, document versions and directional endpoints exactly match the current ActionContext. A collapsed selection is hidden. An older context revision cannot replace a newer anchor for the same editor session; within one context revision, an older geometry revision is also rejected.
+The host accepts an anchor only when all identities, revisions, document versions and directional endpoints exactly match the current ActionContext. A collapsed selection is hidden. An older context revision cannot replace a newer anchor for the same editor session; within one context revision, an older geometry revision is also rejected. The publisher retains the last accepted freshness fence even when a collapsed selection clears the visible anchor, preventing a delayed old layout callback from resurrecting it.
 
 ## 4. Coordinate contract
 
 `boundsInRoot` and `viewportBounds` use the same root-local pixel coordinate space.
 
-`EditorSelectionAnchorGeometryMapper` reuses `EditorLayoutGeometryMapper` and exact grapheme-safe caret stops to union the measured selection fragments, then translates that union by the viewport's root-local origin. It rejects a layout/document version mismatch and returns null for collapsed or unmeasurable ranges.
+`EditorSelectionAnchorGeometryMapper` reuses `EditorLayoutGeometryMapper` and exact grapheme-safe caret stops to union the measured selection fragments, then translates that union by the viewport's root-local origin. It rejects both document-ID and document-version mismatches and returns null for collapsed or unmeasurable ranges.
 
 The renderer must derive geometry from its authoritative text layout, include wrapped/multi-line fragments, convert local coordinates exactly once, account for gutters/content padding, and publish updates after selection-handle movement, text edits, font/line-height changes, scrolling, viewport resize, folding and zoom. It must publish null when the selection is collapsed or has no visible intersection.
 
