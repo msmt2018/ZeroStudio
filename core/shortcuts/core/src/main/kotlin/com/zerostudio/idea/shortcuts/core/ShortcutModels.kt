@@ -124,6 +124,7 @@ data class PhysicalKeyCode(val page: Int, val usage: Int) {
 interface PhysicalKeyboardLayout {
     val id: String
     fun resolve(code: PhysicalKeyCode): ShortcutKey?
+    fun resolveModifier(code: PhysicalKeyCode): ShortcutModifier? = null
 }
 
 interface VirtualKeyboardMapper {
