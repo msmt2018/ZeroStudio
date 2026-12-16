@@ -9,9 +9,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
+import com.zerostudio.idea.actions.compose.tree.rememberFlattenedActionTree
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
@@ -100,14 +103,30 @@ fun ActionQuickActions(
         "maxItemsPerSection must be between 1 and 20"
     }
 
-    val entriesById = collectQuickActionEntries(snapshot.nodes)
-    val used = HashSet<ActionNodeId>()
-    val sections = listOf(
-        QuickActionSection(labels.pinned, resolveSection(ranking.pinned, entriesById, used, maxItemsPerSection)),
-        QuickActionSection(labels.recent, resolveSection(ranking.recent, entriesById, used, maxItemsPerSection)),
-        QuickActionSection(labels.frequent, resolveSection(ranking.frequent, entriesById, used, maxItemsPerSection)),
-        QuickActionSection(labels.suggested, resolveSection(ranking.suggested, entriesById, used, maxItemsPerSection)),
-    ).filter { it.entries.isNotEmpty() }
+    val projectedEntries = rememberFlattenedActionTree(snapshot, ActionSurface.QUICK_ACTIONS)
+        .filterIsInstance<ActionTreeProjectionEntry.Action>()
+    val entriesById = remember(projectedEntries) {
+        buildMap<ActionNodeId, QuickActionEntry>(projectedEntries.size) {
+            projectedEntries.forEach { entry ->
+                val previous = put(
+                    entry.node.id,
+                    QuickActionEntry(entry.node, entry.ancestorsEnabled),
+                )
+                require(previous == null) {
+                    "Quick Actions tree contains duplicate node identity '${entry.node.id}'"
+                }
+            }
+        }
+    }
+    val sections = remember(entriesById, ranking, labels, maxItemsPerSection) {
+        val used = HashSet<ActionNodeId>()
+        listOf(
+            QuickActionSection(labels.pinned, resolveSection(ranking.pinned, entriesById, used, maxItemsPerSection)),
+            QuickActionSection(labels.recent, resolveSection(ranking.recent, entriesById, used, maxItemsPerSection)),
+            QuickActionSection(labels.frequent, resolveSection(ranking.frequent, entriesById, used, maxItemsPerSection)),
+            QuickActionSection(labels.suggested, resolveSection(ranking.suggested, entriesById, used, maxItemsPerSection)),
+        ).filter { it.entries.isNotEmpty() }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -148,38 +167,6 @@ fun ActionQuickActions(
         }
         footer?.invoke(this)
     }
-}
-
-private fun collectQuickActionEntries(
-    nodes: List<ResolvedActionTreeNode>,
-    ancestorsEnabled: Boolean = true,
-): Map<ActionNodeId, QuickActionEntry> {
-    val result = LinkedHashMap<ActionNodeId, QuickActionEntry>()
-    fun visit(children: List<ResolvedActionTreeNode>, parentEnabled: Boolean) {
-        children.forEach { child ->
-            when (child) {
-                is ResolvedActionTreeNode.Action -> {
-                    if (child.state.visible && ActionSurface.QUICK_ACTIONS in child.definition.surfaces) {
-                        val previous = result.put(
-                            child.id,
-                            QuickActionEntry(child, parentEnabled),
-                        )
-                        require(previous == null) {
-                            "Quick Actions tree contains duplicate node identity '${child.id}'"
-                        }
-                    }
-                }
-                is ResolvedActionTreeNode.Group ->
-                    visit(child.children, parentEnabled && child.enabled)
-                is ResolvedActionTreeNode.Submenu ->
-                    visit(child.children, parentEnabled && child.enabled)
-                is ResolvedActionTreeNode.Separator,
-                is ResolvedActionTreeNode.Header -> Unit
-            }
-        }
-    }
-    visit(nodes, ancestorsEnabled)
-    return result
 }
 
 private fun resolveSection(
