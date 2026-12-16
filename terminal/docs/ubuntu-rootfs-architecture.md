@@ -9,7 +9,7 @@ ZeroStudio Terminal 的 Ubuntu 环境是 Android 宿主上的 PRoot 用户空间
 1. 设备 ABI 识别与 Ubuntu Base 发行版解析。
 2. PRoot / libtalloc 运行时下载与 SHA-256 校验。
 3. Ubuntu Base 下载、官方校验清单解析与归档完整性验证。
-4. 安装目录 staging、解包、RootFS 结构校验和原子切换。
+4. 安装目录 staging、解包、RootFS 结构校验、备份切换和失败回滚。
 5. 首次初始化、共享开发工具链目录准备。
 6. 会话环境变量、绑定挂载和交互 Shell 启动。
 7. 已安装状态检测、重试和失败恢复。
@@ -111,10 +111,10 @@ Ubuntu RootFS 是按版本和 ABI 隔离的；共享开发工具链位于 RootFS
 5. 修复 Ubuntu usr-merge 链接。
 6. 将 PRoot 产生的 `.l2s.*` hardlink 转换结果规范化为普通文件副本。
 7. 检查 `etc/`、`usr/bin/` 和可执行 Shell。
-8. 验证通过后才替换正式 RootFS 目录。
+8. 验证通过后将旧目录移入备份，再激活 staging；若激活或 marker 写入失败，尝试恢复旧目录。
 9. 写入 `.zerostudio-rootfs-ready` marker。
 
-staging 校验失败时，旧 RootFS 保留；正式目录不会在新归档验证通过前被替换。安装成功后 Kotlin 层再次检查 marker、目录和 Shell，防止仅凭脚本退出码误报成功。
+staging 校验失败时，旧 RootFS 保留；只有新目录通过校验后才进入切换阶段，切换失败时通过备份目录回滚。安装成功后 Kotlin 层再次检查 marker、目录和 Shell，防止仅凭脚本退出码误报成功。
 
 ## 7. 首次初始化与运行
 
