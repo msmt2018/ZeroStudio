@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.shortcuts.android.AndroidShortcutKeyMapper
 import com.zerostudio.idea.shortcuts.core.Shortcut
