@@ -2,11 +2,13 @@ package com.zerostudio.idea.actions.compose.components
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
@@ -57,7 +59,7 @@ class ActionFloatingToolbarTest {
             ),
         )
         var invoked: String? = null
-        var overflowExpanded = false
+        val overflowExpanded = mutableStateOf(false)
 
         composeRule.setContent {
             MaterialTheme {
@@ -65,8 +67,8 @@ class ActionFloatingToolbarTest {
                     snapshot = snapshot,
                     visible = true,
                     anchorBounds = Rect(100f, 100f, 200f, 120f),
-                    overflowExpanded = overflowExpanded,
-                    onOverflowExpandedChange = { overflowExpanded = it },
+                    overflowExpanded = overflowExpanded.value,
+                    onOverflowExpandedChange = { overflowExpanded.value = it },
                     onAction = { invoked = it.definition.id.value },
                     recommendations = recommendations,
                     maxVisibleActions = 2,
@@ -80,6 +82,9 @@ class ActionFloatingToolbarTest {
         composeRule.onNodeWithContentDescription("Quick Fix").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Rename").assertIsDisplayed()
         composeRule.onNodeWithText("⋯").assertIsDisplayed()
+        composeRule.onNodeWithText("⋯").performClick()
+        composeRule.onNodeWithText("Copy").assertIsDisplayed()
+        composeRule.onNodeWithText("Format").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(null, invoked) }
     }
 
