@@ -114,8 +114,9 @@ fun ActionCommandPalette(
             ActionSearchDocument(
                 definition = action.node.definition,
                 categoryPath = action.categoryPath,
-                aliases = action.node.definition.keywords,
+                aliases = action.node.definition.aliases,
                 tags = action.node.definition.keywords,
+                pinyinInitials = action.node.definition.pinyinInitials,
                 scopes = action.node.definition.shortcuts.map { it.scope },
             )
         }
