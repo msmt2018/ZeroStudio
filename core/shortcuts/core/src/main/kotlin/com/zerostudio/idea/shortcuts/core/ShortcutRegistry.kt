@@ -58,10 +58,7 @@ class ShortcutRegistry {
         bindings[id] = ShortcutBinding(commandId, shortcut, id, gen)
         revision++
         val snapshot = snapshotLocked()
-        val warnings = ShortcutConflictDetector().detect(snapshot).filter { report ->
-            (report.firstCommandId == commandId && report.first == shortcut) ||
-                (report.secondCommandId == commandId && report.second == shortcut)
-        }
+        val warnings = ShortcutConflictDetector().detectAgainst(commandId, shortcut, current)
         ShortcutRegistrationResult.Registered(
             ShortcutRegistrationHandle(this, id, gen), snapshot, Collections.unmodifiableList(warnings),
         )
