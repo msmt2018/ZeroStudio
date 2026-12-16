@@ -49,6 +49,8 @@ The snapshot contains no selected text, document snapshot, EditorSession, View, 
 
 `boundsInRoot` and `viewportBounds` are both expressed in the same root-local pixel coordinate space.
 
+The active `:editor-core:editor-presentation` module now provides `EditorSelectionAnchorGeometryMapper`. It reuses `EditorLayoutGeometryMapper` and exact grapheme-safe caret stops to union the measured selection fragments, then translates that union by the viewport's root-local origin. It rejects a layout/document version mismatch and returns null for collapsed or unmeasurable ranges.
+
 The renderer must:
 
 1. derive visual selection bounds from its authoritative text layout, not estimate them from character count;
@@ -121,6 +123,7 @@ The selection geometry stream must be updated atomically with the editor's autho
 ### Editor binding
 
 - `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorFloatingSelectionToolbar.kt`
+- `editor-core/editor-presentation/src/main/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionAnchorGeometryMapper.kt`
 - `editor-core/editor-core/src/main/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionSurfaceHost.kt`
 
 ### Tests
@@ -128,6 +131,7 @@ The selection geometry stream must be updated atomically with the editor's autho
 - `core/actions/compose/src/androidTest/kotlin/com/zerostudio/idea/actions/compose/templates/menu/FloatingSelectionToolbarTemplateTest.kt`
 - `core/actions/compose/src/androidTest/kotlin/com/zerostudio/idea/actions/compose/catalog/ActionTemplateCatalogTest.kt`
 - `editor-core/editor-core/src/test/kotlin/com/zerostudio/idea/editorcore/actions/EditorSelectionAnchorSnapshotTest.kt`
+- `editor-core/editor-presentation/src/test/kotlin/com/zerostudio/idea/editor/presentation/rendering/EditorSelectionAnchorGeometryMapperTest.kt`
 
 ## 9. Remaining editor-renderer integration gate
 
