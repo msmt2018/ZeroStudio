@@ -24,6 +24,10 @@ The 11-module consolidation is now physically present on main. The remaining pha
 | `editor-core` | Embeddable Compose integration and editor host. The migrated host is still transitional while native Compose input/rendering replaces the Sora AndroidView bridge. |
 | `sora-editor` | Isolated upstream Sora source and compatibility boundary; not the final rendering engine and not part of `editor-api`. |
 
+## Floating editor selection actions
+
+The active `:editor-core:editor-core` module exposes `EditorFloatingSelectionToolbar` and `EditorSelectionAnchorState`. `:editor-core:editor-presentation` provides `EditorSelectionAnchorGeometryMapper`, which derives root-local bounds from the exact versioned `EditorLayoutSnapshot` and grapheme-safe caret geometry. The native renderer must publish these bounds on selection, scroll and layout changes; byte offsets alone are not sufficient to position the toolbar. See [the complete Floating Selection Toolbar contract](../core/actions/FLOATING_SELECTION_TOOLBAR.md). The live geometry producer must be mounted by the active native Compose editor renderer; the deprecated root `editor/impl` tree is not an integration target.
+
 ## Architecture constraints
 
 - One authoritative Piece Tree; do not add a second Rope/Buffer.
