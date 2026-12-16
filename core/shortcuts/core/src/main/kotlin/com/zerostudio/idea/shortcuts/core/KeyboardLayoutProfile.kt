@@ -11,13 +11,16 @@ class KeyboardLayoutProfile(
     val name: String,
     physicalMappings: Map<PhysicalKeyCode, ShortcutKey> = emptyMap(),
     virtualMappings: Map<Char, ShortcutKey> = emptyMap(),
+    modifierMappings: Map<PhysicalKeyCode, ShortcutModifier> = emptyMap(),
 ) {
     val physicalMappings: Map<PhysicalKeyCode, ShortcutKey> = Collections.unmodifiableMap(physicalMappings.toMap())
     val virtualMappings: Map<Char, ShortcutKey> = Collections.unmodifiableMap(virtualMappings.toMap())
+    val modifierMappings: Map<PhysicalKeyCode, ShortcutModifier> = Collections.unmodifiableMap(modifierMappings.toMap())
     init { require(id.isNotBlank() && name.isNotBlank()) }
     fun physicalLayout(): PhysicalKeyboardLayout = object : PhysicalKeyboardLayout {
         override val id: String = this@KeyboardLayoutProfile.id
         override fun resolve(code: PhysicalKeyCode): ShortcutKey? = physicalMappings[code]
+        override fun resolveModifier(code: PhysicalKeyCode): ShortcutModifier? = modifierMappings[code]
     }
     fun virtualMapper(): VirtualKeyboardMapper = object : VirtualKeyboardMapper {
         override fun mapTextShortcut(character: Char, modifiers: Set<ShortcutModifier>): ShortcutStroke? =
