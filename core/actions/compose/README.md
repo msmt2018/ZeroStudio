@@ -164,7 +164,7 @@ The canonical template catalog entries are `view.empty.error`, `view.state.permi
 `CommandPaletteTemplate` is the canonical `menu.command.palette` entry point over `ActionCommandPalette`. Search is implemented by Core's precomputed `ActionSearchIndex`, not by Compose substring filtering.
 
 - Hosts can provide a persistent `ActionHistory`; the optional template fallback is in-memory only. Increment `historyRevision` when the host publishes a changed history snapshot.
-- Search covers title, aliases, tags/keywords, category path, subtitle, description, ActionId, explicit pinyin initials and host-generated pinyin initials. Word/camel-hump acronyms support queries such as `gcp` for `Git Commit & Push`.
+- Search covers title, aliases, tags/keywords, category path, subtitle, description, ActionId, explicit pinyin initials and Android ICU-generated pinyin initials (replaceable by a host provider). Word/camel-hump acronyms support queries such as `gcp` for `Git Commit & Push`.
 - History ranking combines capped logarithmic invocation frequency with exponential recency decay (7-day default half-life).
 - The UI supports live title highlighting, category-path chips, hierarchical `ShortcutScope` chips, right-side `ActionBadge` shortcut labels, Arrow Up/Down, Enter and Escape.
 - Only visible actions that opt into `supportsCommandPalette` and `ActionSurface.COMMAND_PALETTE` are indexed. Parent disabled state is inherited; disabled/busy commands cannot be dispatched.
