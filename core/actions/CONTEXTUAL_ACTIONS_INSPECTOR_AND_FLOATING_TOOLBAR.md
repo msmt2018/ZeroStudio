@@ -157,6 +157,7 @@ from UTF-8 offsets; the editor layout engine must provide the geometry.
 
 ### Debug only
 - `core/actions/compose/src/debug/kotlin/com/zerostudio/idea/actions/compose/inspector/ActionInspectorOverlay.kt`
+- `editor-core/editor-core/src/debug/kotlin/com/zerostudio/idea/editorcore/actions/EditorActionInspectorOverlay.kt`
 
 ## 6. Verification gates
 
