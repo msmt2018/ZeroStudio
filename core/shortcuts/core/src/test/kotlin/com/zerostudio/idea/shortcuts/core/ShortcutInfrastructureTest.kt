@@ -42,7 +42,12 @@ class ShortcutInfrastructureTest {
         val first = stroke(ShortcutKey.K, ShortcutModifier.CTRL)
         val second = stroke(ShortcutKey.S, ShortcutModifier.CTRL)
         registry.register(ShortcutCommandId("quick.open"), Shortcut(listOf(first), project))
-        registry.register(ShortcutCommandId("file.saveAll"), Shortcut(listOf(first, second), project))
+        val chordRegistration = registry.register(
+            ShortcutCommandId("file.saveAll"),
+            Shortcut(listOf(first, second), project),
+        ) as ShortcutRegistrationResult.Registered
+        assertEquals(1, chordRegistration.warnings.size)
+        assertEquals(ShortcutConflictKind.PREFIX_SHADOW, chordRegistration.warnings.single().kind)
         val match = ShortcutSequenceResolver().resolve(registry.snapshot(), listOf(first), editor)
         assertTrue(match is ShortcutSequenceMatch.Deferred)
         assertEquals("quick.open", (match as ShortcutSequenceMatch.Deferred).fallback.commandId.value)
