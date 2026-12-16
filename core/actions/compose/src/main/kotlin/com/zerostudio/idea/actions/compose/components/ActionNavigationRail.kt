@@ -12,8 +12,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticEvent
+import com.zerostudio.idea.actions.compose.interaction.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -50,7 +50,7 @@ fun ActionNavigationRail(
                 selected = entry.state.checked,
                 onClick = {
                     if (entry.state.isInteractable && !entry.state.checked) {
-                        haptics?.perform(ActionHapticType.SEGMENT_TICK)
+                        haptics?.perform(ActionHapticEvent.SELECTION_TICK)
                         onAction(entry.node)
                     }
                 },
