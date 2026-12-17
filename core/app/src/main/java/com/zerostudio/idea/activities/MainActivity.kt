@@ -27,14 +27,12 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.R
 import com.zerostudio.idea.activities.editor.EditorActivityKt
-import com.zerostudio.idea.app.BaseApplication
 import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
 import com.zerostudio.idea.app.traceStartupSection
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import com.zerostudio.idea.fragments.MainFragment
 import com.zerostudio.idea.fragments.TemplateDetailsFragment
 import com.zerostudio.idea.fragments.TemplateListFragment
-import com.zerostudio.idea.managers.ToolsManager
 import com.zerostudio.idea.templates.ITemplateProvider
 import com.zerostudio.idea.utils.DialogUtils
 import com.zerostudio.idea.utils.flashError
@@ -43,7 +41,6 @@ import com.zerostudio.idea.viewmodel.MainEvent
 import com.zerostudio.idea.viewmodel.MainViewModel
 import java.io.File
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * A modern MainActivity built with Compose + MVM architecture + Material3
@@ -151,9 +148,9 @@ class MainActivity : EdgeToEdgeIDEActivity() {
       viewModel.mainEvents.collect { event ->
         when (event) {
           is MainEvent.OpenProjectSuccess -> {
-            withContext(kotlinx.coroutines.Dispatchers.IO) {
-              ToolsManager.initIfNeeded(this@MainActivity.application as BaseApplication, null).join()
-            }
+            // Opening a project is not gated by optional toolchain discovery. The editor
+            // becomes interactive first; build/debug/language features bootstrap their
+            // own prerequisites when the corresponding feature is invoked.
             val intent =
                 Intent(this@MainActivity, EditorActivityKt::class.java).apply {
                   addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)

@@ -807,13 +807,11 @@ Sei sicuro di voler eliminare le cache?</string>
   <string name="od_sdk_fix_ndk">Correggi NDK</string>
   <string name="od_sdk_fix_cmake">Correggi CMake</string>
   <string name="od_sdk_github_mirror">Mirror GitHub</string>
-  <string name="od_sdk_offline_install">Installazione offline</string>
   <string name="od_sdk_reload">Ricarica</string>
   <string name="od_sdk_mirror_placeholder">https://gh.llkk.cc/</string>
   <string name="od_sdk_jdk_label">JDK %1$s</string>
   <string name="od_sdk_openjdk_17_recommended">OpenJDK 17 (Consigliato)</string>
   <string name="od_sdk_openjdk_21_experimental">OpenJDK 21 (Sperimentale)</string>
-  <string name="od_sdk_start_offline">Avvia installazione offline</string>
   <string name="od_sdk_start_setup">Avvia configurazione ambiente</string>
   <string name="od_sdk_confirm_installation">Conferma installazione</string>
   <string name="od_sdk_setup_completed">Configurazione completata</string>
@@ -828,11 +826,6 @@ Sei sicuro di voler eliminare le cache?</string>
   <string name="od_sdk_current_task">Current: %1$s</string>
   <string name="od_sdk_execute">Esegui</string>
   <string name="od_sdk_finish_launch">Termina e avvia</string>
-  <string name="od_sdk_offline_installation">Installazione offline</string>
-  <string name="od_sdk_offline_setup_completed">Configurazione offline completata</string>
-  <string name="od_sdk_select_offline_package">Seleziona il pacchetto risorse offline (sdkresources.tar.gz):</string>
-  <string name="od_sdk_content_placeholder">content://…</string>
-  <string name="od_sdk_select">Seleziona</string>
   <string name="od_sdk_log_configuring_package">Configuring package environment…</string>
   <string name="od_sdk_log_updating_pkg">» Updating pkg repositories…</string>
   <string name="od_sdk_log_installing_base">» Installing required base packages…</string>
@@ -851,10 +844,7 @@ Sei sicuro di voler eliminare le cache?</string>
   <string name="od_sdk_log_installing_node">Installing %1$s</string>
   <string name="od_sdk_log_install_node_failed">ERROR: Failed to install %1$s. Continuing next task.</string>
   <string name="od_sdk_log_all_tasks_completed">All tasks completed. Environment is ready!</string>
-  <string name="od_sdk_log_no_file_selected">ERR: No file selected!</string>
-  <string name="od_sdk_log_preparing_offline">Preparing offline package…</string>
   <string name="od_sdk_log_copying_file">» Copying selected file to HOME…</string>
   <string name="od_sdk_log_file_copied">» File copied. Installing tar &amp; dpkg…</string>
-  <string name="od_sdk_log_executing_offline">Executing offline installation…</string>
   <string name="od_sdk_log_error_with_msg">ERR: %1$s</string>
 </resources>

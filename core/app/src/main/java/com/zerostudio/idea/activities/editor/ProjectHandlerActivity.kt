@@ -352,8 +352,10 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
   fun initializeProject(buildVariants: Map<String, String>) {
     val manager = ProjectManagerImpl.getInstance()
     val projectDir = manager.projectDir
-    if (projectDir == null || !projectDir.exists()) {
-      log.error("GradleProject directory does not exist. Cannot initialize project")
+    // The tooling service performs the authoritative directory validation off the UI thread.
+    // Do not call File.exists() here: initializeProject() is commonly entered from UI actions.
+    if (projectDir == null) {
+      log.error("No project directory is selected. Cannot initialize project")
       return
     }
 
@@ -717,10 +719,8 @@ abstract class ProjectHandlerActivity : BaseEditorActivity() {
       val module = moduleDirs[i]
       val src = File(module, "src")
 
-      if (!module.exists() || !module.isDirectory || !src.exists() || !src.isDirectory) {
-        continue
-      }
-
+      // Keep this path-only. RecursiveFileSearcher performs directory checks and traversal
+      // on its background executor after the user starts the search.
       val check = CheckBox(this)
       check.text = module.name
       check.isChecked = true

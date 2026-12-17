@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Surface
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.zerostudio.idea.terminal.core.R
 import com.zerostudio.idea.terminal.crashhandler.CrashHandler
+import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.migration.OreoMigrationActivity
 import com.zerostudio.idea.terminal.service.SessionService
 import com.zerostudio.idea.terminal.ui.navHosts.MainActivityNavHost
@@ -56,6 +58,7 @@ import com.zerostudio.idea.terminal.update.AppUpdateState
 import com.zerostudio.idea.terminal.update.GitHubAppUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -137,15 +140,29 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (isFinishing) return
-        CrashHandler.event("MainActivity[$diagnosticId].onStart request=SessionService")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(Intent(this, SessionService::class.java))
-        }else{
-            startService(Intent(this, SessionService::class.java))
-        }
-        Intent(this, SessionService::class.java).also { intent ->
-            val accepted = bindService(intent, serviceConnection, BIND_AUTO_CREATE)
-            CrashHandler.event("MainActivity[$diagnosticId].bindService accepted=$accepted")
+        lifecycleScope.launch {
+            // Terminal is a feature dependency. Prepare its shared runtime before starting
+            // SessionService, without doing directory/property work on the UI thread.
+            val runtimeReady = runCatching {
+                withContext(Dispatchers.IO) {
+                    TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
+                }
+            }.onFailure { error ->
+                CrashHandler.event("MainActivity[$diagnosticId].terminalBootstrapFailed ${error.message}")
+                Toast.makeText(this@MainActivity, error.message ?: "Terminal initialization failed", Toast.LENGTH_LONG).show()
+            }.isSuccess
+            if (!runtimeReady || isFinishing || isDestroyed ||
+                !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            CrashHandler.event("MainActivity[$diagnosticId].onStart request=SessionService")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(Intent(this@MainActivity, SessionService::class.java))
+            } else {
+                startService(Intent(this@MainActivity, SessionService::class.java))
+            }
+            Intent(this@MainActivity, SessionService::class.java).also { intent ->
+                val accepted = bindService(intent, serviceConnection, BIND_AUTO_CREATE)
+                CrashHandler.event("MainActivity[$diagnosticId].bindService accepted=$accepted")
+            }
         }
     }
 
@@ -180,12 +197,21 @@ class MainActivity : ComponentActivity() {
     var isKeyboardVisible = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Set Termux's process references before any legacy Settings singleton can load.
+        TerminalRuntimeBootstrap.attach(applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && OreoMigrationActivity.pending(this)) {
             startActivity(Intent(this, OreoMigrationActivity::class.java))
             finish()
             return
         }
         enableEdgeToEdge()
+        setContent {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        }
         requestPermission()
 
         if (intent.hasExtra("awake_intent")){

@@ -1,9 +1,4 @@
-import java.net.URL
-import java.security.MessageDigest
-
-import com.android.build.api.dsl.LibraryExtension
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+@file:Suppress("DEPRECATION")
 
 plugins {
     alias(libs.plugins.android.library)
@@ -79,8 +74,7 @@ extensions.configure<LibraryExtension> {
         viewBinding = true
         compose = true
     }
-
-    packaging {
+packaging {
         jniLibs {
             useLegacyPackaging = true
         }

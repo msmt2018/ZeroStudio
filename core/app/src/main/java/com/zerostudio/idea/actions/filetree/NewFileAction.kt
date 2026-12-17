@@ -19,6 +19,8 @@ package com.zerostudio.idea.actions.filetree
 
 import android.content.Context
 import android.view.LayoutInflater
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.view.filetree.interfaces.FileObject
 import com.zerostudio.idea.view.filetree.model.Node
 import androidx.core.view.isVisible
@@ -31,13 +33,15 @@ import com.zerostudio.idea.preferences.databinding.LayoutDialogTextInputBinding
 import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.resources.R
 import com.zerostudio.idea.utils.DialogUtils
-import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.ProjectWriter
 import com.zerostudio.idea.utils.SingleTextWatcher
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.flashSuccess
 import java.io.File
 import java.util.Objects
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.regex.Pattern
 import jdkx.lang.model.SourceVersion
 import org.greenrobot.eventbus.EventBus
@@ -193,46 +197,20 @@ class NewFileAction(context: Context, override val order: Int) :
     val id: Int = binding.typeGroup.checkedButtonId
     val javaName = if (name.endsWith(".java")) name else "$name.java"
     val className = if (!name.contains(".")) name else name.substring(0, name.lastIndexOf("."))
-    val created =
-        when (id) {
-          binding.typeClass.id ->
-              createFile(
-                  context,
-                  node,
-                  file,
-                  javaName,
-                  ProjectWriter.createJavaClass(pkgName, className),
-              )
-          binding.typeInterface.id ->
-              createFile(
-                  context,
-                  node,
-                  file,
-                  javaName,
-                  ProjectWriter.createJavaInterface(pkgName, className),
-              )
-          binding.typeEnum.id ->
-              createFile(
-                  context,
-                  node,
-                  file,
-                  javaName,
-                  ProjectWriter.createJavaEnum(pkgName, className),
-              )
-          binding.typeActivity.id ->
-              createFile(
-                  context,
-                  node,
-                  file,
-                  javaName,
-                  ProjectWriter.createActivity(pkgName, className),
-              )
-          else -> createFile(context, node, file, name, "")
-        }
-
-    if (created && autoLayout) {
-      val packagePath = pkgName.toString().replace(".", "/")
-      createAutoLayout(context, file, name, packagePath)
+    val packagePath = pkgName.toString().replace(".", "/")
+    val onCreated: () -> Unit = {
+      if (autoLayout) createAutoLayout(context, file, name, packagePath)
+    }
+    when (id) {
+      binding.typeClass.id ->
+          createFile(context, node, file, javaName, ProjectWriter.createJavaClass(pkgName, className), onCreated)
+      binding.typeInterface.id ->
+          createFile(context, node, file, javaName, ProjectWriter.createJavaInterface(pkgName, className), onCreated)
+      binding.typeEnum.id ->
+          createFile(context, node, file, javaName, ProjectWriter.createJavaEnum(pkgName, className), onCreated)
+      binding.typeActivity.id ->
+          createFile(context, node, file, javaName, ProjectWriter.createActivity(pkgName, className), onCreated)
+      else -> createFile(context, node, file, name, "", onCreated)
     }
   }
 
@@ -240,31 +218,32 @@ class NewFileAction(context: Context, override val order: Int) :
       s == null || !SourceVersion.isName(s) || SourceVersion.isKeyword(s)
 
   private fun createLayoutRes(context: Context, node: Node<FileObject>?, file: File) =
-      createNewFileWithContent(
-          context,
-          node,
-          Environment.mkdirIfNotExits(file),
-          ProjectWriter.createLayout(),
-          ".xml",
-      )
+      ensureDirectoryThenCreate(context, node, file, ProjectWriter.createLayout())
 
   private fun createMenuRes(context: Context, node: Node<FileObject>?, file: File) =
-      createNewFileWithContent(
-          context,
-          node,
-          Environment.mkdirIfNotExits(file),
-          ProjectWriter.createMenu(),
-          ".xml",
-      )
+      ensureDirectoryThenCreate(context, node, file, ProjectWriter.createMenu())
 
   private fun createDrawableRes(context: Context, node: Node<FileObject>?, file: File) =
-      createNewFileWithContent(
-          context,
-          node,
-          Environment.mkdirIfNotExits(file),
-          ProjectWriter.createDrawable(),
-          ".xml",
-      )
+      ensureDirectoryThenCreate(context, node, file, ProjectWriter.createDrawable())
+
+  private fun ensureDirectoryThenCreate(
+      context: Context,
+      node: Node<FileObject>?,
+      directory: File,
+      content: String,
+  ) {
+    val activity = context as? FragmentActivity ?: return
+    activity.lifecycleScope.launch {
+      val prepared = withContext(Dispatchers.IO) {
+        directory.isDirectory || directory.mkdirs() || directory.isDirectory
+      }
+      if (!prepared) {
+        flashError("Unable to create directory: ${directory.absolutePath}")
+        return@launch
+      }
+      createNewFileWithContent(context, node, directory, content, ".xml")
+    }
+  }
 
   private fun createNewEmptyFile(context: Context, node: Node<FileObject>?, file: File) =
       createNewFileWithContent(context, node, file, "")
@@ -275,18 +254,27 @@ class NewFileAction(context: Context, override val order: Int) :
       fileName: String,
       packagePath: String,
   ) {
+    val activity = context as? FragmentActivity ?: return
     val dir = directory.toString().replace("java/$packagePath", "res/layout/")
     val layoutName = ProjectWriter.createLayoutName(fileName.replace(".java", ".xml"))
     val newFileLayout = File(dir, layoutName)
-    if (newFileLayout.exists()) {
-      flashError(R.string.msg_layout_file_exists)
-      return
+    activity.lifecycleScope.launch {
+      val result = withContext(Dispatchers.IO) {
+        when {
+          newFileLayout.exists() -> 1
+          FileIOUtils.writeFileFromString(newFileLayout, ProjectWriter.createLayout()) -> 0
+          else -> -1
+        }
+      }
+      if (result != 0) {
+        flashError(
+            if (result == 1) R.string.msg_layout_file_exists
+            else R.string.msg_layout_file_creation_failed
+        )
+        return@launch
+      }
+      notifyFileCreated(newFileLayout, context)
     }
-    if (!FileIOUtils.writeFileFromString(newFileLayout, ProjectWriter.createLayout())) {
-      flashError(R.string.msg_layout_file_creation_failed)
-      return
-    }
-    notifyFileCreated(newFileLayout, context)
   }
 
   private fun createNewResource(context: Context, node: Node<FileObject>?, file: File) {
@@ -358,24 +346,34 @@ class NewFileAction(context: Context, override val order: Int) :
       directory: File,
       name: String,
       content: String,
+      onCreated: () -> Unit = {},
   ): Boolean {
     if (name.length !in 1..40 || name.startsWith("/")) {
       flashError(R.string.msg_invalid_name)
       return false
     }
+    val activity = context as? FragmentActivity ?: return false
     val newFile = File(directory, name)
-    if (newFile.exists()) {
-      flashError(R.string.msg_file_exists)
-      return false
+    activity.lifecycleScope.launch {
+      val created = withContext(Dispatchers.IO) {
+        when {
+          newFile.exists() -> 1
+          FileIOUtils.writeFileFromString(newFile, content) -> 0
+          else -> -1
+        }
+      }
+      if (created != 0) {
+        flashError(
+            if (created == 1) R.string.msg_file_exists
+            else R.string.msg_file_creation_failed
+        )
+        return@launch
+      }
+      notifyFileCreated(newFile, context)
+      flashSuccess(R.string.msg_file_created)
+      requestFileListing()
+      onCreated()
     }
-    if (!FileIOUtils.writeFileFromString(newFile, content)) {
-      flashError(R.string.msg_file_creation_failed)
-      return false
-    }
-
-    notifyFileCreated(newFile, context)
-    flashSuccess(R.string.msg_file_created)
-    requestFileListing()
     return true
   }
 

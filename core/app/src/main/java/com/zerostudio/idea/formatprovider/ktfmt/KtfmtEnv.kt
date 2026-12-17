@@ -33,21 +33,26 @@ object KtfmtEnv {
 
   // Path descriptor only. Directory creation belongs to the IO download/install stage.
   val KTFMT_DIR: File by lazy {
-    File(Environment.ANDROIDIDE_HOME, "ideplugin/ktfmt")
+    File(File(Environment.ANDROIDIDE_HOME, "ideplugin"), "ktfmt")
   }
 
   val KTFMT_JAR: File by lazy { File(KTFMT_DIR, KTFMT_JAR_NAME) }
 
-  fun isInstalled(): Boolean {
-    return KTFMT_JAR.exists() && KTFMT_JAR.length() > 0
+  @Volatile private var installedCache: Boolean? = null
+
+  /** Filesystem validation is asynchronous and must not run from an editor/UI callback. */
+  suspend fun isInstalledAsync(): Boolean = withContext(Dispatchers.IO) {
+    (KTFMT_JAR.isFile && KTFMT_JAR.length() > 0).also { installedCache = it }
   }
+
+  /** Non-I/O cache read for the synchronous formatter interface. */
+  fun isInstalledCached(): Boolean = installedCache == true
 
   /** 协程环境下下载 JAR */
   suspend fun downloadJar(onProgress: (Float) -> Unit): Boolean =
       withContext(Dispatchers.IO) {
-        Environment.prepareBaseDirectoriesAsync().join()
-        if (!KTFMT_DIR.mkdirs() && !KTFMT_DIR.isDirectory) {
-          throw IllegalStateException("Unable to create ktfmt directory: ${KTFMT_DIR.absolutePath}")
+        if (!KTFMT_DIR.exists() && !KTFMT_DIR.mkdirs() && !KTFMT_DIR.isDirectory) {
+          return@withContext false
         }
         val tempFile = File(Environment.TMP_DIR, "ktfmt_temp_${System.currentTimeMillis()}.jar")
         try {
@@ -81,7 +86,8 @@ object KtfmtEnv {
           input.close()
 
           FileUtils.move(tempFile, KTFMT_JAR)
-          return@withContext true
+          installedCache = KTFMT_JAR.isFile && KTFMT_JAR.length() > 0
+          return@withContext installedCache == true
         } catch (e: Exception) {
           e.printStackTrace()
           tempFile.delete()

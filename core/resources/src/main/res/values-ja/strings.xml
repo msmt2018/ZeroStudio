@@ -805,13 +805,11 @@
   <string name="od_sdk_fix_ndk">NDK を修正</string>
   <string name="od_sdk_fix_cmake">CMake を修正</string>
   <string name="od_sdk_github_mirror">GitHub ミラー</string>
-  <string name="od_sdk_offline_install">オフラインインストール</string>
   <string name="od_sdk_reload">再読載</string>
   <string name="od_sdk_mirror_placeholder">https://gh.llkk.cc/</string>
   <string name="od_sdk_jdk_label">JDK %1$s</string>
   <string name="od_sdk_openjdk_17_recommended">OpenJDK 17 (推奨)</string>
   <string name="od_sdk_openjdk_21_experimental">OpenJDK 21 (導入験証中)</string>
-  <string name="od_sdk_start_offline">オフラインインストールを開始</string>
   <string name="od_sdk_start_setup">エンバイロンメント設定を開始</string>
   <string name="od_sdk_confirm_installation">インストールを確認</string>
   <string name="od_sdk_setup_completed">設定完了</string>
@@ -826,11 +824,6 @@
   <string name="od_sdk_current_task">Current: %1$s</string>
   <string name="od_sdk_execute">実行</string>
   <string name="od_sdk_finish_launch">終了 &amp; 起動</string>
-  <string name="od_sdk_offline_installation">オフラインインストール</string>
-  <string name="od_sdk_offline_setup_completed">オフライン設定完了</string>
-  <string name="od_sdk_select_offline_package">オフラインリソースパッケージ (sdkresources.tar.gz) を選択してください:</string>
-  <string name="od_sdk_content_placeholder">content://…</string>
-  <string name="od_sdk_select">選択</string>
   <string name="od_sdk_log_configuring_package">Configuring package environment…</string>
   <string name="od_sdk_log_updating_pkg">» Updating pkg repositories…</string>
   <string name="od_sdk_log_installing_base">» Installing required base packages…</string>
@@ -849,10 +842,7 @@
   <string name="od_sdk_log_installing_node">Installing %1$s</string>
   <string name="od_sdk_log_install_node_failed">ERROR: Failed to install %1$s. Continuing next task.</string>
   <string name="od_sdk_log_all_tasks_completed">All tasks completed. Environment is ready!</string>
-  <string name="od_sdk_log_no_file_selected">ERR: No file selected!</string>
-  <string name="od_sdk_log_preparing_offline">Preparing offline package…</string>
   <string name="od_sdk_log_copying_file">» Copying selected file to HOME…</string>
   <string name="od_sdk_log_file_copied">» File copied. Installing tar &amp; dpkg…</string>
-  <string name="od_sdk_log_executing_offline">Executing offline installation…</string>
   <string name="od_sdk_log_error_with_msg">ERR: %1$s</string>
 </resources>

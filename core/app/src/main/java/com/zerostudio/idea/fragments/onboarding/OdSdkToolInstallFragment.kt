@@ -23,14 +23,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -61,7 +58,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Memory
@@ -111,27 +107,62 @@ import com.zerostudio.idea.flow.event.contracts.network.NetworkTransportType
 import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
-import com.zerostudio.idea.repository.sdkmanager.services.SdkInstallerManager
+import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
+import com.zerostudio.idea.environment.EnvironmentInstallWorker
 import com.zerostudio.idea.utils.ConnectionInfo
 import com.zerostudio.idea.utils.Environment
-import com.zerostudio.idea.utils.executioncommand.TermuxCommand
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.getConnectionInfo
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+
+private suspend fun awaitEnvironmentWork(
+    context: Context,
+    uniqueName: String,
+    progressKey: String?,
+    logKey: String,
+    onProgress: (Float) -> Unit,
+    onLog: (String) -> Unit,
+): Boolean {
+  var lastLog = ""
+  val info =
+      WorkManager.getInstance(context.applicationContext)
+          .getWorkInfosForUniqueWorkFlow(uniqueName)
+          .first { workInfos ->
+            val current = workInfos.firstOrNull() ?: return@first false
+            val progress = progressKey?.let { current.progress.getFloat(it, 0f) }
+            val log = current.progress.getString(logKey).orEmpty()
+            withContext(Dispatchers.Main.immediate) {
+              progress?.let(onProgress)
+              if (log.isNotBlank() && log != lastLog) {
+                lastLog = log
+                onLog(log)
+              }
+            }
+            current.state.isFinished
+          }
+          .firstOrNull()
+  info?.outputData?.getString(logKey)?.takeIf { it.isNotBlank() && it != lastLog }?.let {
+    withContext(Dispatchers.Main.immediate) { onLog(it) }
+  }
+  return info?.state == WorkInfo.State.SUCCEEDED
+}
+
 /**
- * 全新精简版 SDK 与环境安装 Fragment。 支持在线下载解压配置，以及本地离线包 (sdkresources.tar.gz) 自动布署。
+ * SDK 与环境安装引导页。仅提供在线 SDK 组件下载、解压和配置。
  *
  * @author android_zero
  */
@@ -255,13 +286,11 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     var installSsh by remember { mutableStateOf(true) }
     var applyNdkFix by remember { mutableStateOf(true) }
     var applyCmakePatch by remember { mutableStateOf(true) }
-    var installOffline by remember { mutableStateOf(false) }
 
     var useGithubMirror by remember { mutableStateOf(false) }
     var githubMirrorUrl by remember { mutableStateOf("https://gh.llkk.cc/") }
 
     var showActionDialog by remember { mutableStateOf(false) }
-    var showOfflineDialog by remember { mutableStateOf(false) }
     var selectedJdk by remember { mutableStateOf("17") }
     var jdkExpanded by remember { mutableStateOf(false) }
 
@@ -381,8 +410,6 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             onApplyCmakePatchChange = { applyCmakePatch = it },
             useGithubMirror = useGithubMirror,
             onUseGithubMirrorChange = { useGithubMirror = it },
-            installOffline = installOffline,
-            onInstallOfflineChange = { installOffline = it },
             githubMirrorUrl = githubMirrorUrl,
             onGithubMirrorUrlChange = { githubMirrorUrl = it },
             onReload = { setupViewModel.loadData(getValidMirror()) },
@@ -390,14 +417,8 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
 
         // 4. 底部 CTA
         OdStickyActionBar(
-            enabled = installOffline || hasPendingChanges || installGit || installSsh,
-            installOffline = installOffline,
-            onClick = {
-              val activity = requireActivity()
-              activity.runOnUiThread {
-                if (installOffline) showOfflineDialog = true else showActionDialog = true
-              }
-            },
+            enabled = hasPendingChanges || installGit || installSsh,
+            onClick = { showActionDialog = true },
         )
       }
     }
@@ -416,13 +437,6 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             showActionDialog = false
             setupViewModel.loadData(getValidMirror())
           },
-          onSuccess = { (requireActivity() as? OnboardingActivity)?.onSetupCompleted() },
-      )
-    }
-
-    if (showOfflineDialog) {
-      OfflineConfirmAndRunDialog(
-          onDismiss = { showOfflineDialog = false },
           onSuccess = { (requireActivity() as? OnboardingActivity)?.onSetupCompleted() },
       )
     }
@@ -1326,8 +1340,6 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
       onApplyCmakePatchChange: (Boolean) -> Unit,
       useGithubMirror: Boolean,
       onUseGithubMirrorChange: (Boolean) -> Unit,
-      installOffline: Boolean,
-      onInstallOfflineChange: (Boolean) -> Unit,
       githubMirrorUrl: String,
       onGithubMirrorUrlChange: (String) -> Unit,
       onReload: () -> Unit,
@@ -1360,7 +1372,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
         )
       }
 
-      // 第一行: Git / SSH / NDK Fix / CMake Patch / 镜像 / 离线
+      // 第一行: Git / SSH / NDK Fix / CMake Patch
       Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1406,18 +1418,10 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             onCheckedChange = onUseGithubMirrorChange,
             modifier = Modifier.weight(1.4f),
         )
-        OdConfigChip(
-            label = stringResource(R.string.od_sdk_offline_install),
-            icon = Icons.Filled.Lock,
-            checked = installOffline,
-            onCheckedChange = onInstallOfflineChange,
-            highlight = true,
-            modifier = Modifier.weight(1f),
-        )
       }
 
       // 镜像 URL 行 (仅启用时显示)
-      AnimatedVisibility(visible = useGithubMirror && !installOffline) {
+      AnimatedVisibility(visible = useGithubMirror) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1632,7 +1636,6 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
   @Composable
   private fun OdStickyActionBar(
       enabled: Boolean,
-      installOffline: Boolean,
       onClick: () -> Unit,
   ) {
     val colors = LocalOdSdkColors.current
@@ -1644,9 +1647,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Restart),
             label = "cta-pulse-alpha",
         )
-    val label =
-        if (installOffline) stringResource(R.string.od_sdk_start_offline)
-        else stringResource(R.string.od_sdk_start_setup)
+    val label = stringResource(R.string.od_sdk_start_setup)
     Box(
         modifier =
             Modifier.fillMaxWidth()
@@ -1733,6 +1734,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
 
     var isRunning by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
+    var cancellationRequested by remember { mutableStateOf(false) }
     var currentProgress by remember { mutableStateOf(0f) }
     var currentTaskName by remember { mutableStateOf("") }
     val consoleLogs = remember { mutableStateListOf<String>() }
@@ -1808,7 +1810,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
               }
             }
 
-            if (isRunning || isFinished) {
+            if (isRunning || isFinished || consoleLogs.isNotEmpty()) {
               Text(
                   text = stringResource(R.string.od_sdk_current_task, currentTaskName),
                   style = MaterialTheme.typography.labelSmall,
@@ -1855,143 +1857,83 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             Button(
                 onClick = {
                   isRunning = true
+                  cancellationRequested = false
                   coroutineScope.launch(Dispatchers.IO) {
                     Environment.prepareBaseDirectoriesAsync().join()
 
-                    // 系统依赖与包管理器更新
-                    currentTaskName = context.getString(R.string.od_sdk_log_configuring_package)
-                    currentProgress = -1f
-                    addLog(context.getString(R.string.od_sdk_log_updating_pkg))
-                    TermuxCommand.run(context) {
-                          executable("sh")
-                          args("-c", "pkg update -y && pkg upgrade -y")
-                        }
-                        .also { if (it.stdout.isNotBlank()) addLog(it.stdout) }
-
-                    // 安装基础包和解压工具
-                    addLog(context.getString(R.string.od_sdk_log_installing_base))
-                    TermuxCommand.run(context) {
-                          executable("sh")
-                          args(
-                              "-c",
-                              "pkg install -y bash curl wget jq tar unzip p7zip xz-utils patch sed grep coreutils findutils diffutils",
-                          )
-                        }
-                        .also { if (it.stdout.isNotBlank()) addLog(it.stdout) }
-
-                    currentTaskName = context.getString(R.string.od_sdk_log_checking_tools)
-                    addLog(context.getString(R.string.od_sdk_log_verifying_tools))
-                    TermuxCommand.run(context) {
-                          executable("sh")
-                          args(
-                              "-c",
-                              "command -v unzip && command -v 7z && command -v tar && command -v xz",
-                          )
-                        }
-                        .also {
-                          if (it.stdout.isNotBlank()) addLog(it.stdout)
-                          if (!it.isSuccess && it.stderr.isNotBlank())
-                              addLog(
-                                  context.getString(
-                                      R.string.od_sdk_log_warn_err_tools,
-                                      it.stderr,
-                                  )
-                              )
-                        }
-
-                    // Git 和 OpenSSH
-                    if (installGit) {
-                      currentTaskName =
-                          context.getString(R.string.od_sdk_log_installing_git).removePrefix("» ")
-                      addLog(context.getString(R.string.od_sdk_log_installing_git))
-                      TermuxCommand.run(context) {
-                        executable("sh")
-                        args("-c", "pkg install -y git")
-                      }
+                    withContext(Dispatchers.Main.immediate) {
+                      currentTaskName = context.getString(R.string.od_sdk_log_configuring_package)
+                      currentProgress = -1f
+                      addLog(context.getString(R.string.od_sdk_log_updating_pkg))
                     }
-                    if (installSsh) {
-                      currentTaskName =
-                          context.getString(R.string.od_sdk_log_installing_openssh).removePrefix("» ")
-                      addLog(context.getString(R.string.od_sdk_log_installing_openssh))
-                      TermuxCommand.run(context) {
-                        executable("sh")
-                        args("-c", "pkg install -y openssh")
-                      }
-                    }
-
-                    // 安装 JDK
-                    currentTaskName =
-                        context.getString(
-                            R.string.od_sdk_log_installing_openjdk_task,
-                            jdkVersion,
+                    val bootstrapName = "environment-bootstrap-jdk-$jdkVersion"
+                    EnvironmentBootstrapWorker.enqueue(context, jdkVersion, installGit, installSsh)
+                    val bootstrapSucceeded =
+                        awaitEnvironmentWork(
+                            context,
+                            bootstrapName,
+                            null,
+                            EnvironmentBootstrapWorker.KEY_LOG,
+                            onProgress = { currentProgress = it },
+                            onLog = ::addLog,
                         )
-                    addLog(
-                        context.getString(
-                            R.string.od_sdk_log_installing_pkg_openjdk,
-                            jdkVersion,
+
+                    if (!bootstrapSucceeded && !cancellationRequested) {
+                      withContext(Dispatchers.Main.immediate) {
+                        addLog("ERROR: Termux/JDK bootstrap failed. Check the persistent work log and retry.")
+                      }
+                    } else if (bootstrapSucceeded && !cancellationRequested) {
+                      withContext(Dispatchers.Main.immediate) {
+                        addLog(context.getString(R.string.od_sdk_log_jdk_installed, jdkVersion))
+                      }
+                      for (node in toInstall) {
+                        if (cancellationRequested) break
+                        withContext(Dispatchers.Main.immediate) {
+                          currentTaskName =
+                              context.getString(R.string.od_sdk_log_installing_node, node.name)
+                          currentProgress = 0f
+                        }
+                        val uniqueId = "${node.componentType}-${node.revision}"
+                        EnvironmentInstallWorker.enqueue(
+                            context = context,
+                            name = node.name,
+                            revision = node.revision,
+                            url = node.downloadUrl,
+                            component = node.componentType,
+                            applyNdkFix = applyNdkFix,
+                            applyCmakePatch = applyCmakePatch,
+                            uniqueId = uniqueId,
                         )
-                    )
-                    TermuxCommand.run(context) {
-                          executable("sh")
-                          args("-c", "pkg install -y openjdk-$jdkVersion")
-                        }
-                        .also {
-                          addLog(
-                              context.getString(
-                                  R.string.od_sdk_log_jdk_installed,
-                                  jdkVersion,
-                              )
-                          )
-                        }
-
-                    addLog(context.getString(R.string.od_sdk_log_updating_properties))
-                    val jdkDir = "${Environment.PREFIX.absolutePath}/opt/openjdk"
-                    val propsDir = File(Environment.PREFIX, "etc")
-                    if (!propsDir.exists()) propsDir.mkdirs()
-                    val propsFile = File(propsDir, "ide-environment.properties")
-                    try {
-                      propsFile.writeText("JAVA_HOME=$jdkDir\n")
-                      addLog(
-                          context.getString(R.string.od_sdk_log_java_home, jdkDir)
-                      )
-                      addLog(context.getString(R.string.od_sdk_log_properties_updated))
-                    } catch (e: Exception) {
-                      addLog(
-                          context.getString(
-                              R.string.od_sdk_log_properties_failed,
-                              e.message ?: "",
-                          )
-                      )
-                    }
-
-                    // 执行 SDK/NDK/CMake 安装
-                    for (node in toInstall) {
-                      currentTaskName =
-                          context.getString(R.string.od_sdk_log_installing_node, node.name)
-                      currentProgress = 0f
-                      val success =
-                          SdkInstallerManager.downloadAndInstall(
-                              context = context,
-                              node = node,
-                              applyNdkFix = applyNdkFix,
-                              applyCmakePatch = applyCmakePatch,
-                              onProgress = { currentProgress = it },
-                              onLog = ::addLog,
-                          )
-                      if (!success) {
-                        addLog(
-                            context.getString(
-                                R.string.od_sdk_log_install_node_failed,
-                                node.name,
+                        val success =
+                            awaitEnvironmentWork(
+                                context,
+                                "environment-install-$uniqueId",
+                                EnvironmentInstallWorker.KEY_PROGRESS,
+                                EnvironmentInstallWorker.KEY_LOG,
+                                onProgress = { currentProgress = it },
+                                onLog = ::addLog,
                             )
-                        )
+                        if (!success) {
+                          withContext(Dispatchers.Main.immediate) {
+                            addLog(
+                                context.getString(
+                                    R.string.od_sdk_log_install_node_failed,
+                                    node.name,
+                                )
+                            )
+                          }
+                        }
                       }
                     }
 
-                    isFinished = true
-                    isRunning = false
-                    currentTaskName = context.getString(R.string.od_sdk_log_all_tasks_completed)
-                    currentProgress = 1f
+                    withContext(Dispatchers.Main.immediate) {
+                      isFinished = true
+                      isRunning = false
+                      currentTaskName =
+                          if (cancellationRequested) "Installation cancelled"
+                          else context.getString(R.string.od_sdk_log_all_tasks_completed)
+                      currentProgress = if (bootstrapSucceeded && !cancellationRequested) 1f else 0f
+                    }
                   }
                 },
                 enabled = !isRunning,
@@ -2005,261 +1947,26 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
           }
         },
         dismissButton = {
-          if (!isRunning && !isFinished) {
-            TextButton(onClick = onDismiss) {
-              Text(stringResource(R.string.cancel_button), fontSize = 13.sp)
-            }
-          }
-        },
-    )
-  }
-
-  @Composable
-  fun OfflineConfirmAndRunDialog(onDismiss: () -> Unit, onSuccess: () -> Unit) {
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    var isRunning by remember { mutableStateOf(false) }
-    var isFinished by remember { mutableStateOf(false) }
-    var currentProgress by remember { mutableStateOf(0f) }
-    var currentTaskName by remember { mutableStateOf("") }
-
-    val consoleLogs = remember { mutableStateListOf<String>() }
-    fun addLog(msg: String) {
-      consoleLogs.add(msg)
-    }
-
-    var offlineUriStr by remember { mutableStateOf("") }
-
-    val launcher =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-          if (uri != null) {
-            offlineUriStr = uri.toString()
-          }
-        }
-
-    AlertDialog(
-        onDismissRequest = { if (!isRunning) onDismiss() },
-        properties =
-            DialogProperties(dismissOnBackPress = !isRunning, dismissOnClickOutside = !isRunning),
-        title = {
-          Text(
-              if (isFinished) stringResource(R.string.od_sdk_offline_setup_completed)
-              else stringResource(R.string.od_sdk_offline_installation),
-              fontSize = 16.sp,
-          )
-        },
-        text = {
-          Column(modifier = Modifier.fillMaxWidth()) {
-            if (!isRunning && !isFinished) {
-              Text(
-                  stringResource(R.string.od_sdk_select_offline_package),
-                  fontSize = 13.sp,
-              )
-              Spacer(modifier = Modifier.height(8.dp))
-
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = offlineUriStr,
-                    onValueChange = { offlineUriStr = it },
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    textStyle = LocalTextStyle.current.copy(fontSize = 11.sp),
-                    singleLine = true,
-                    placeholder = {
-                      Text(stringResource(R.string.od_sdk_content_placeholder), fontSize = 11.sp)
-                    },
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = { launcher.launch("application/*") }) {
-                  Text(stringResource(R.string.od_sdk_select))
-                }
-              }
-            }
-
-            if (isRunning || isFinished) {
-              Text(
-                  text = stringResource(R.string.od_sdk_current_task, currentTaskName),
-                  style = MaterialTheme.typography.labelSmall,
-              )
-              LinearProgressIndicator(
-                  progress = { currentProgress },
-                  modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-              )
-
-              val listState = rememberLazyListState()
-              LaunchedEffect(consoleLogs.size) {
-                if (consoleLogs.isNotEmpty()) listState.animateScrollToItem(consoleLogs.lastIndex)
-              }
-              Box(
-                  modifier =
-                      Modifier.fillMaxWidth()
-                          .height(180.dp)
-                          .background(Color(0xFF1E1E1E), shape = MaterialTheme.shapes.small)
-                          .padding(6.dp)
-              ) {
-                LazyColumn(state = listState) {
-                  items(consoleLogs) { msg ->
-                    val textColor =
-                        when {
-                          msg.startsWith("ERR") || msg.startsWith("WARN") -> Color(0xFFFF5252)
-                          msg.startsWith(">>") -> Color(0xFF64B5F6)
-                          else -> Color(0xFFA5D6A7)
-                        }
-                    Text(
-                        text = msg,
-                        color = textColor,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        lineHeight = 12.sp,
+          if (isRunning) {
+            TextButton(
+                onClick = {
+                  cancellationRequested = true
+                  EnvironmentBootstrapWorker.cancel(context, jdkVersion)
+                  toInstall.forEach { node ->
+                    EnvironmentInstallWorker.cancel(
+                        context,
+                        "${node.componentType}-${node.revision}",
                     )
                   }
+                  isRunning = false
+                  isFinished = true
+                  currentTaskName = "Installation cancelled"
+                  addLog("Installation cancelled. WorkManager has been asked to stop active work.")
                 }
-              }
-            }
-          }
-        },
-        confirmButton = {
-          if (!isFinished) {
-            Button(
-                onClick = {
-                  if (offlineUriStr.isBlank()) {
-                    addLog(context.getString(R.string.od_sdk_log_no_file_selected))
-                    return@Button
-                  }
-                  isRunning = true
-                  coroutineScope.launch(Dispatchers.IO) {
-                    Environment.prepareBaseDirectoriesAsync().join()
-                    currentTaskName = context.getString(R.string.od_sdk_log_preparing_offline)
-                    currentProgress = -1f
-                    try {
-                      val homeDir = Environment.HOME
-                      val targetArchive = File(homeDir, "sdkresources.tar.gz")
-
-                      addLog(context.getString(R.string.od_sdk_log_copying_file))
-                      val uri = Uri.parse(offlineUriStr)
-                      context.contentResolver.openInputStream(uri)?.use { input ->
-                        targetArchive.outputStream().use { output -> input.copyTo(output) }
-                      }
-
-                      addLog(context.getString(R.string.od_sdk_log_file_copied))
-                      TermuxCommand.run(context) {
-                        executable("sh")
-                        args("-c", "pkg install tar dpkg -y")
-                      }
-
-                      val scriptFile = File(Environment.TMP_DIR, "offline_install.sh")
-                      val script =
-                          """
-                                        #!/system/bin/sh
-                                        set -e
-                                        HOME_DIR="${homeDir.absolutePath}"
-                                        CACHE_DIR="${'$'}HOME_DIR/Installcache"
-                                        PKG_DIR="${'$'}CACHE_DIR/packages"
-
-                                        cd "${'$'}HOME_DIR"
-                                        echo ">> Extracting sdkresources.tar.gz to Installcache..."
-                                        mkdir -p "${'$'}CACHE_DIR"
-                                        tar -xzf sdkresources.tar.gz -C "${'$'}CACHE_DIR"
-
-                                        echo ">> Extracting android-sdk.tar.gz to HOME..."
-                                        cd "${'$'}CACHE_DIR"
-                                        if [ -f "android-sdk.tar.gz" ]; then
-                                            tar -xzf android-sdk.tar.gz -C "${'$'}HOME_DIR"
-                                        else
-                                            echo "WARN: android-sdk.tar.gz not found!"
-                                        fi
-
-                                        echo ">> Extracting packages.tar.gz..."
-                                        mkdir -p "${'$'}PKG_DIR"
-                                        if [ -f "packages.tar.gz" ]; then
-                                            tar -xzf packages.tar.gz -C "${'$'}PKG_DIR"
-                                            echo ">> Installing deb packages..."
-                                            cd "${'$'}PKG_DIR"
-                                            for deb in *.deb; do
-                                                if [ -f "${'$'}deb" ]; then
-                                                    dpkg -i "${'$'}deb" || apt install -y "${'$'}deb" || true
-                                                fi
-                                            done
-                                        else
-                                            echo "WARN: packages.tar.gz not found!"
-                                        fi
-
-                                        echo ">> Updating ide-environment.properties..."
-                                        PROPS_DIR="${Environment.PREFIX.absolutePath}/etc"
-                                        mkdir -p "${'$'}PROPS_DIR"
-                                        PROPS_FILE="${'$'}PROPS_DIR/ide-environment.properties"
-
-                                        JDK_DIR=""
-                                        if [ -d "${Environment.PREFIX.absolutePath}/lib/jvm" ]; then
-                                            JDK_DIR=${'$'}(find "${Environment.PREFIX.absolutePath}/lib/jvm" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-                                        fi
-                                        if [ -z "${'$'}JDK_DIR" ] && [ -d "${Environment.PREFIX.absolutePath}/opt" ]; then
-                                            JDK_DIR=${'$'}(find "${Environment.PREFIX.absolutePath}/opt" -mindepth 1 -maxdepth 1 -type d -name "openjdk*" | head -n 1)
-                                        fi
-
-                                        if [ -n "${'$'}JDK_DIR" ]; then
-                                            echo "JAVA_HOME=${'$'}JDK_DIR" > "${'$'}PROPS_FILE"
-                                            echo ">> JAVA_HOME=${'$'}JDK_DIR"
-                                        else
-                                            echo "WARN: Could not find JDK installation directory!"
-                                        fi
-
-                                        echo ">> Cleaning up temporary files..."
-                                        cd "${'$'}HOME_DIR"
-                                        rm -rf "${'$'}CACHE_DIR"
-                                        rm -f sdkresources.tar.gz
-
-                                        echo ">> Offline installation completed."
-                                    """
-                              .trimIndent()
-
-                      scriptFile.writeText(script)
-                      scriptFile.setExecutable(true)
-
-                      currentTaskName = context.getString(R.string.od_sdk_log_executing_offline)
-                      val cmdResult =
-                          TermuxCommand.run(context) {
-                            label("Offline_Installer")
-                            executable("sh")
-                            args(scriptFile.absolutePath)
-                          }
-
-                      if (cmdResult.stdout.isNotBlank()) addLog(cmdResult.stdout)
-                      if (cmdResult.stderr.isNotBlank())
-                          addLog(
-                              context.getString(
-                                  R.string.od_sdk_log_error_with_msg,
-                                  cmdResult.stderr,
-                              )
-                          )
-
-                      scriptFile.delete()
-                    } catch (e: Exception) {
-                      addLog(
-                          context.getString(
-                              R.string.od_sdk_log_error_with_msg,
-                              e.message ?: "",
-                          )
-                      )
-                    }
-
-                    isFinished = true
-                    isRunning = false
-                    currentTaskName = context.getString(R.string.od_sdk_log_all_tasks_completed)
-                    currentProgress = 1f
-                  }
-                },
-                enabled = !isRunning,
             ) {
-              Text(stringResource(R.string.od_sdk_execute), fontSize = 13.sp)
+              Text(stringResource(R.string.cancel_button), fontSize = 13.sp)
             }
-          } else {
-            Button(onClick = onSuccess) {
-              Text(stringResource(R.string.od_sdk_finish_launch), fontSize = 13.sp)
-            }
-          }
-        },
-        dismissButton = {
-          if (!isRunning && !isFinished) {
+          } else if (!isFinished) {
             TextButton(onClick = onDismiss) {
               Text(stringResource(R.string.cancel_button), fontSize = 13.sp)
             }
@@ -2267,6 +1974,8 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
         },
     )
   }
+
+
 }
 
 /** 专门针对引导页的精简版 ViewModel (支持 GitHub 镜像参数) */

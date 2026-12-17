@@ -44,15 +44,13 @@ import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.resources.localization.LocaleProvider
-import com.zerostudio.idea.syntax.colorschemes.SchemeAndroidIDE
 import com.zerostudio.idea.ui.themes.IDETheme
 import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.RecyclableObjectPool
 import com.zerostudio.idea.utils.flashError
-import com.zerostudio.idea.terminal.runtime.TerminalRuntimeInitializer
-import com.whl.quickjs.android.QuickJSLoader
 import dagger.hilt.android.HiltAndroidApp
-import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
+import java.lang.Thread.UncaughtExceptionHandler
+import kotlin.system.exitProcess
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -66,16 +64,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onJoin
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
-import me.rerere.rikkahub.di.appModule
-import me.rerere.rikkahub.di.dataSourceModule
-import me.rerere.rikkahub.di.repositoryModule
-import me.rerere.rikkahub.di.viewModelModule
 import org.greenrobot.eventbus.EventBus
-import org.koin.android.ext.koin.androidContext
-import org.koin.android.ext.koin.androidLogger
-import org.koin.androidx.workmanager.koin.workManagerFactory
-import org.koin.core.context.GlobalContext
-import org.koin.core.context.startKoin
 import org.slf4j.LoggerFactory
 
 /**
@@ -114,60 +103,10 @@ class IDEApplication : BaseApplication() {
     val bootStart = System.currentTimeMillis()
 
     instance = this
-    traceStartupSection("App.Base.onCreate") { super.onCreate() }
-    traceStartupSection("App.TerminalRuntime") { initializeTermuxRuntime() }
+    super.onCreate()
 
-    // 初始化 ZeroStudio-Terminal 模块的全局 Application 引用。
-    // 该模块的 libcommons.application 和 resources.Res.application 两个全局变量
-    // 原本由 com.zerostudio.idea.terminal.App.onCreate() 赋值, 但 App 类未注册到
-    // 任何 AndroidManifest (最终 manifest 用的是 IDEApplication), 所以从未被
-    // 实例化, application 一直是 null。
-    // 当系统通过 AppComponentFactory 反射实例化 SessionService 时, SessionService
-    // 构造函数会访问 Settings.working_Mode, 触发 Preference object 的 <clinit>,
-    // 其中 `application!!.getSharedPreferences(...)` 会因 application 为 null 抛
-    // NullPointerException -> ExceptionInInitializerError, 导致 SessionService
-    // 创建失败。在 super.onCreate() 之后立即赋值, 保证后续所有代码路径都能拿到。
-    traceStartupSection("App.TerminalGlobals") {
-      termuxApplication = this
-      TermuxRes.application = this
-    }
-
-    traceStartupSection("App.Locale") { applyPersistedLocale() }
-
-    // 启动 chatai 模块的 Koin 容器。
-    // 原本是 me.rerere.rikkahub.RikkaHubRuntime.ensureKoinStarted(this),
-    // 但 RikkaHubRuntime 已被移除, 而 chatai 模块的 Application 类
-    // (RikkaHubApp) 没有被注册到 AndroidManifest (manifest 里只有 IDEApplication),
-    // 所以原来这条链路下 Koin 根本不会启动, chatai 的 Compose UI
-    // (RouteFragment -> RikkahubTheme -> rememberUserSettingsState) 第一次
-    // 访问 Koin 就会抛 "KoinApplication has not been started"。
-    // 把 startKoin 直接放在这里, 用 chatai 模块的 4 个 module 装配。
-    // Robolectric creates a fresh Application instance for multiple tests while the
-    // process-wide Koin GlobalContext survives between them. Avoid starting Koin twice.
-    traceStartupSection("App.Koin") {
-      if (GlobalContext.getOrNull() == null) {
-        startKoin {
-          androidLogger()
-          androidContext(this@IDEApplication)
-          workManagerFactory()
-          modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
-        }
-      }
-    }
-
-    // 初始化 QuickJS 原生库。
-    // chatai 模块的 Highlighter / CustomJsSearchService / LocalTools 等会在运行时
-    // 通过 QuickJSContext.create() 创建 JS 运行时, 而 create() 要求 .so 已加载,
-    // 否则抛出 "The so library must be initialized before createContext!"。
-    // 原本这行在 RikkaHubApp.onCreate() 中, 但 RikkaHubApp 未注册到 manifest
-    // (manifest 里只有 IDEApplication), 所以这条初始化链路被漏掉了。
-    // 放在 startKoin 之后、其他业务初始化之前执行。
-    // QuickJS native binaries are not loaded in the local JVM/Robolectric test runtime.
-    traceStartupSection("App.QuickJS") {
-      if (android.os.Build.FINGERPRINT != "robolectric") {
-        QuickJSLoader.init()
-      }
-    }
+    // ChatAI's Koin graph and QuickJS native runtime are owned by
+    // RikkaHubRuntime and are started when a ChatAI entry point is opened.
 
     traceStartupSection("App.CrashHandler") {
       uncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
@@ -192,57 +131,27 @@ class IDEApplication : BaseApplication() {
       }
     }
 
-    traceStartupSection("App.EventBus") {
-      EventBus.builder()
-          .addIndex(AppEventsIndex())
-          .addIndex(EditorEventsIndex())
-          .installDefaultEventBus(true)
+    EventBus.builder()
+        .addIndex(AppEventsIndex())
+        .addIndex(EditorEventsIndex())
+        .installDefaultEventBus(true)
 
-/*    flowEventScope.launch {
-      try {
-        startFlowEventRuntime()
-      } catch (failure: kotlinx.coroutines.CancellationException) {
-        throw failure
-      } catch (failure: Throwable) {
-        log.error("Flow Event application startup failed; completed startup steps were rolled back", failure)
-      }
+    flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
+      settingsEventBridge.run(
+        setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
+        onEvent = ::onSettingsEvent,
+      )
     }
-*/
-    traceStartupSection("App.FlowEventBridge") {
-      flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
-        settingsEventBridge.run(
-          setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
-          onEvent = ::onSettingsEvent,
-        )
-      }
-      flowEventScope.launch { connectivityEventBridge.run() }
+    flowEventScope.launch { connectivityEventBridge.run() }
+
+    AppCompatDelegate.setDefaultNightMode(GeneralPreferences.uiMode)
+
+    if (IThemeManager.getInstance().getCurrentTheme() == IDETheme.MATERIAL_YOU) {
+      DynamicColors.applyToActivitiesIfAvailable(this)
     }
 
-    traceStartupSection("App.Theme") {
-      AppCompatDelegate.setDefaultNightMode(GeneralPreferences.uiMode)
-      if (IThemeManager.getInstance().getCurrentTheme() == IDETheme.MATERIAL_YOU) {
-        DynamicColors.applyToActivitiesIfAvailable(this)
-      }
-    }
-
-    traceStartupSection("App.EditorColorScheme") {
-      EditorColorScheme.setDefault(SchemeAndroidIDE.newInstance(null))
-    }
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
-  }
-
-  /**
-   * Reads the saved locale key and applies it globally to prevent the system from resetting the app
-   * language to the device default on cold start.
-   */
-  private fun applyPersistedLocale() {
-    val selectedLocaleKey = GeneralPreferences.selectedLocale
-    val localeListCompat =
-        selectedLocaleKey?.let { key ->
-          LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
-        } ?: LocaleListCompat.getEmptyLocaleList()
-    AppCompatDelegate.setApplicationLocales(localeListCompat)
   }
 
   fun showChangelog() {
@@ -457,7 +366,6 @@ class IDEApplication : BaseApplication() {
 
   companion object {
     private val log = LoggerFactory.getLogger(IDEApplication::class.java)
-
     @JvmStatic
     lateinit var instance: IDEApplication
       private set

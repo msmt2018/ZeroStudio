@@ -1145,13 +1145,11 @@ SHA256：%9$s</string>
   <string name="od_sdk_fix_ndk">修复 NDK</string>
   <string name="od_sdk_fix_cmake">修复 CMake</string>
   <string name="od_sdk_github_mirror">GitHub 镜像</string>
-  <string name="od_sdk_offline_install">离线安装</string>
   <string name="od_sdk_reload">重新加载</string>
   <string name="od_sdk_mirror_placeholder">https://gh.llkk.cc/</string>
   <string name="od_sdk_jdk_label">JDK %1$s</string>
   <string name="od_sdk_openjdk_17_recommended">OpenJDK 17 (推荐)</string>
   <string name="od_sdk_openjdk_21_experimental">OpenJDK 21 (实验)</string>
-  <string name="od_sdk_start_offline">开始离线安装</string>
   <string name="od_sdk_start_setup">开始环境配置</string>
   <string name="od_sdk_confirm_installation">确认安装</string>
   <string name="od_sdk_setup_completed">配置完成</string>
@@ -1166,11 +1164,6 @@ SHA256：%9$s</string>
   <string name="od_sdk_current_task">当前: %1$s</string>
   <string name="od_sdk_execute">执行</string>
   <string name="od_sdk_finish_launch">完成并启动</string>
-  <string name="od_sdk_offline_installation">离线安装</string>
-  <string name="od_sdk_offline_setup_completed">离线配置完成</string>
-  <string name="od_sdk_select_offline_package">请选择离线资源包 (sdkresources.tar.gz):</string>
-  <string name="od_sdk_content_placeholder">content://…</string>
-  <string name="od_sdk_select">选择</string>
   <string name="od_sdk_log_configuring_package">正在配置包环境…</string>
   <string name="od_sdk_log_updating_pkg">» 正在更新 pkg 源…</string>
   <string name="od_sdk_log_installing_base">» 正在安装必需的基础包…</string>
@@ -1189,10 +1182,7 @@ SHA256：%9$s</string>
   <string name="od_sdk_log_installing_node">正在安装 %1$s</string>
   <string name="od_sdk_log_install_node_failed">ERROR: 安装 %1$s 失败, 继续下一项任务。</string>
   <string name="od_sdk_log_all_tasks_completed">所有任务已完成, 环境已就绪!</string>
-  <string name="od_sdk_log_no_file_selected">ERR: 尚未选择文件!</string>
-  <string name="od_sdk_log_preparing_offline">正在准备离线包…</string>
   <string name="od_sdk_log_copying_file">» 正在将选中文件复制到 HOME…</string>
   <string name="od_sdk_log_file_copied">» 文件已复制, 正在安装 tar 与 dpkg…</string>
-  <string name="od_sdk_log_executing_offline">正在执行离线安装…</string>
   <string name="od_sdk_log_error_with_msg">ERR: %1$s</string>
 </resources>

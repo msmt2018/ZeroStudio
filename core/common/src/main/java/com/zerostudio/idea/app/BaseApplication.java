@@ -50,7 +50,7 @@ public class BaseApplication extends Application {
   public static final String EMAIL = BaseConstants.EMAIL;
 
   private static BaseApplication instance;
-  private PreferenceManager mPrefsManager;
+  private volatile PreferenceManager mPrefsManager;
   
   private Object kotlinProcessManager;
   private CountDownLatch serverStartLatch;
@@ -66,22 +66,13 @@ public class BaseApplication extends Application {
 
     super.onCreate();
 
-    // Publish the Environment path table only. No directory creation, executable
-    // metadata probes, permission repair or toolchain property scan is started here.
-    // Features request their own preparation stage and await it on a worker thread.
-    Trace.beginSection("BaseApp.Environment.init");
-    try {
-      Environment.init(this);
-    } finally {
-      Trace.endSection();
-    }
-
-    Trace.beginSection("BaseApp.PreferenceManager");
-    try {
-      mPrefsManager = new PreferenceManager(this);
-    } finally {
-      Trace.endSection();
-    }
+    // Environment.init() must run as early as possible so that all downstream
+    // tools (build service, document provider, logback layout, etc.) see a
+    // fully-initialized static path table. The call is idempotent and
+    // thread-safe, so explicit init in IDEDocumentsProvider / test rules
+    // can stay as a defensive measure for contexts that fire before
+    // Application.onCreate().
+    Environment.init(this);
   }
 
   public void writeException(Throwable th) {
@@ -90,6 +81,13 @@ public class BaseApplication extends Application {
   }
 
   public PreferenceManager getPrefManager() {
+    if (mPrefsManager == null) {
+      synchronized (this) {
+        if (mPrefsManager == null) {
+          mPrefsManager = new PreferenceManager(this);
+        }
+      }
+    }
     return mPrefsManager;
   }
 

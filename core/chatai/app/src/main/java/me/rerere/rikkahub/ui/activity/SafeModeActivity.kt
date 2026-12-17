@@ -49,6 +49,8 @@ import me.rerere.rikkahub.data.datastore.getCurrentAssistant
 import me.rerere.rikkahub.ui.hooks.writeStringPreference
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.rikkahub.RouteActivity
+import me.rerere.rikkahub.RikkaHubRuntime
+import me.rerere.rikkahub.utils.CrashHandler
 import org.koin.android.ext.android.inject
 import kotlin.uuid.Uuid
 
@@ -58,6 +60,9 @@ class SafeModeActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        RikkaHubRuntime.ensureStarted(this)
+        val stackTrace = CrashHandler.getStackTrace(this)
+        CrashHandler.clearCrashed(this)
         enableEdgeToEdge()
         setContent {
             RikkahubTheme {

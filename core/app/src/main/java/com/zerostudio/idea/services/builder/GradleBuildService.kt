@@ -1070,6 +1070,23 @@ dependencies {
   }
 
   internal fun startToolingServer(listener: OnServerStartListener?) {
+    // Gradle toolchain preparation is a feature dependency, not an application-startup
+    // dependency. Start it only when the build feature actually requests a tooling server.
+    val application = BaseApplication.getBaseInstance()
+    if (application == null) {
+      log.error("Application is unavailable; cannot initialize Gradle tooling.")
+      return
+    }
+    ToolsManager.initIfNeeded(application, null).whenComplete { _, error ->
+      if (error != null) {
+        log.error("Gradle feature bootstrap failed.", error)
+        return@whenComplete
+      }
+      startToolingServerAfterBootstrap(listener)
+    }
+  }
+
+  private fun startToolingServerAfterBootstrap(listener: OnServerStartListener?) {
     if (!ToolsManager.ensureToolingApiReady()) {
       log.error("Tooling API jar is missing or corrupted. Skip starting tooling server.")
       return

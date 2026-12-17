@@ -53,23 +53,7 @@ import com.zerostudio.idea.app.BaseApplication;
 public final class Environment {
   // Publishes the path table only. Filesystem work is scheduled separately.
   private static volatile boolean INITIALIZED = false;
-  private static final ExecutorService PREPARATION_EXECUTOR =
-      Executors.newSingleThreadExecutor(
-          runnable -> {
-            Thread thread =
-                new Thread(
-                    () -> {
-                      android.os.Process.setThreadPriority(
-                          android.os.Process.THREAD_PRIORITY_BACKGROUND);
-                      runnable.run();
-                    },
-                    "Environment-Preparation");
-            thread.setDaemon(true);
-            return thread;
-          });
-  private static volatile CompletableFuture<Void> DIRECTORY_PREPARATION;
-  private static volatile CompletableFuture<Void> BASE_PREPARATION;
-  private static volatile CompletableFuture<Void> SECONDARY_PREPARATION;
+  private static volatile EnvironmentPaths PATHS;
 
   public static final String PROJECTS_FOLDER = "AndroidIDEProjects";
   private static final Logger LOG = LoggerFactory.getLogger(Environment.class);
@@ -392,15 +376,91 @@ public final class Environment {
         throw new IllegalStateException(
             "Unable to create environment file: " + file.getAbsolutePath());
       }
-    } catch (IOException error) {
-      throw new java.io.UncheckedIOException(error);
-    }
-  }
+      // Resolve an immutable path snapshot only. Directory creation and filesystem
+      // validation belong to EnvironmentManager on Dispatchers.IO.
+      ROOT = new File(context.getApplicationInfo().dataDir, "files");
+      PROJECTS_DIR = new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER);
+      PATHS = new EnvironmentPaths(ROOT, PROJECTS_DIR);
+      PREFIX = PATHS.prefix;
+      HOME = PATHS.home;
+      ANDROIDIDE_HOME = PATHS.androidIdeHome;
+      TMP_DIR = PATHS.tmpDir;
+      BIN_DIR = PATHS.binDir;
+      LIB_DIR = PATHS.libDir;
+      PROJETS_JAVA2KOTLIN_BAK = new File(PROJECTS_FOLDER, ".j2k_bak");
+      ANDROID_JAR = PATHS.androidJar;
+      TOOLING_API_JAR = PATHS.toolingApiJar;
+      AAPT2 = PATHS.aapt2;
+      ANDROIDIDE_UI = PATHS.androidIdeUi;
+      REALM_DB_DIR = PATHS.realmDbDir;
+      COMPOSE_HOME = PATHS.composeHome;
 
-  private static void repairExecutable(File file) {
-    if (file == null || !file.isFile() || file.canExecute()) return;
-    if (!file.setExecutable(true)) {
-      LOG.warn("Unable to set executable permission: {}", file.getAbsolutePath());
+      INIT_SCRIPT = PATHS.initScript;
+      GRADLE_USER_HOME = PATHS.gradleUserHome;
+      MAVEN_REPOSITORY = PATHS.mavenRepository;
+
+
+       File java17Home = new File(PREFIX, "lib/jvm/java-17-openjdk");
+       File java21Home = new File(PREFIX, "lib/jvm/java-21-openjdk");
+
+
+      ANDROID_HOME = PATHS.androidHome;
+
+      // 交叉编译变量环境
+      ANDROID_NDK_HOME = PATHS.androidNdkHome;
+      NDK_HOME = ANDROID_NDK_HOME;
+      CMAKE_HOME = PATHS.cmakeHome;
+      CMAKE_BIN = PATHS.cmakeBin;
+      // Protobuf (protoc) 路径
+      PROTOC_BIN = PATHS.protocBin;
+
+
+      KOTLINC_HOME = PATHS.kotlincHome;
+
+      //plugin
+      PLUGIN_HOME = PATHS.pluginHome;
+
+      KOTLIN_LSP_HOME = PATHS.kotlinLspHome;
+      KOTLIN_LSP_LAUNCHER = PATHS.kotlinLspLauncher;
+      KOTLIN_LSP_LIBS_JAR_DIR = PATHS.kotlinLspLibsJarDir;
+      SERVERS_KOTLIN_DIR = KOTLIN_LSP_HOME;
+      SERVER_CONFIG_DIR = PATHS.serverConfigDir;
+      //格式化插件
+      FORMAT_KOTLIN_KTFMT = PATHS.ktfmtHome;
+
+      JAVA_HOME = PATHS.javaHome;
+      ANDROIDIDE = PATHS.androidIdeProperties;
+
+           // SHELL_KOTLIN_LSP = new File(KOTLIN_LSP_HOME, "bin/kotlin-language-server");
+      JAVA = PATHS.javaBinary;
+      BASH_SHELL = PATHS.bashShell;
+      LOGIN_SHELL = PATHS.loginShell;
+
+      // Executable-bit repair is intentionally deferred to asynchronous capability
+      // preparation. Environment.init() must remain path-only and safe during startup.
+
+      // 设置 Java System Properties (供 JVM 内部使用)
+      System.setProperty("user.home", HOME.getAbsolutePath());
+      System.setProperty("android.home", ANDROID_HOME.getAbsolutePath());
+      System.setProperty("ANDROID_HOME", ANDROID_HOME.getAbsolutePath());
+      System.setProperty("ANDROID_NDK", ANDROID_NDK_HOME.getAbsolutePath());
+      System.setProperty("ANDROID_NDK_ROOT", ANDROID_NDK_HOME.getAbsolutePath());
+      System.setProperty("ANDROID_NDK_HOME", ANDROID_NDK_HOME.getAbsolutePath());
+      System.setProperty("NDK_HOME", ANDROID_NDK_HOME.getAbsolutePath());
+      System.setProperty("cmake.dir", CMAKE_HOME.getAbsolutePath());
+      System.setProperty("CMAKE_HOME", CMAKE_HOME.getAbsolutePath());
+      // 如果使用了 Proto 插件，有时需要指定 protoc 路径
+      System.setProperty("protoc", new File(PROTOC_BIN, "protoc").getAbsolutePath());
+      System.setProperty("gradle.user.home", GRADLE_USER_HOME.getAbsolutePath());
+      System.setProperty("kotlin.home", KOTLINC_HOME.getAbsolutePath());
+      System.setProperty("kotlin.lsp.home", KOTLIN_LSP_HOME.getAbsolutePath());
+      System.setProperty("java.io.tmpdir", TMP_DIR.getAbsolutePath());
+
+      // 关键：在释放 synchronized 锁之前置位 INITIALIZED。
+      // 任何并发调用的 ensureInitialized() / putEnvironment() 等都会看到 INITIALIZED == true，
+      // 立即短路返回，避免重复执行 init() 体内的 setProperty / mkdir / setExecutable 等
+      // 副作用。彻底消除了 1.5-4s 冷启动黑屏的根因（曾经的 inject 递归链）。
+      INITIALIZED = true;
     }
   }
 
@@ -422,12 +482,18 @@ public final class Environment {
     }
   }
 
-  /** Backwards-compatible fire-and-forget entry point; never performs disk I/O inline. */
+  /**
+   * @deprecated Directory preparation is asynchronous and owned by EnvironmentManager.
+   * This compatibility method intentionally performs no filesystem I/O.
+   */
+  @Deprecated
   public static void initSecondaryDirs() {
-    prepareSecondaryDirectoriesAsync();
+    ensureInitialized();
+    LOG.warn("initSecondaryDirs() no longer creates directories; use EnvironmentManager.");
   }
 
-  /** Synchronous filesystem helper. Call only from an I/O/worker thread. */
+  /** @deprecated Call from an IO/worker context only; prefer EnvironmentManager preparation APIs. */
+  @Deprecated
   @WorkerThread
   public static File mkdirIfNotExits(File in) {
     if (in != null && !in.exists()) {
@@ -437,29 +503,10 @@ public final class Environment {
     return in;
   }
 
-    /** Synchronous filesystem helper. Call only from an I/O/worker thread. */
-    @WorkerThread
-    public static File createFileIfNotExists(File in) {
-        if (in != null && !in.exists()) {
-            FileUtils.createOrExistsFile(in);
-        }
-        return in;
-    }
-
-  /** Synchronous permission repair. Call only from an I/O/worker thread. */
-  @WorkerThread
-  public static void setExecutable(@NonNull final File file) {
-    if (!file.exists() || !file.isFile()) {
-      return;
-    }
-    if (!file.canExecute() && !file.setExecutable(true)) {
-      LOG.error("Unable to set executable permissions to file: {}", file);
-    }
-  }
-
   public static void setProjectDir(@NonNull File file) {
     ensureInitialized();
     PROJECTS_DIR = new File(file.getAbsolutePath());
+    PATHS = new EnvironmentPaths(ROOT, PROJECTS_DIR);
     // 项目的 PROJECTS 环境变量由 putEnvironment() 在调用方显式构建；
     // 这里不再 setenv 到 native 进程（与 injectNativeEnvironment 移除保持一致）。
   }
@@ -589,6 +636,13 @@ public final class Environment {
     return PROJECTS_DIR;
   }
 
+  /** Returns the immutable path snapshot. It performs no filesystem I/O. */
+  @NonNull
+  public static EnvironmentPaths getPaths() {
+    ensureInitialized();
+    return PATHS;
+  }
+
   public static File getProjectCacheDir(File projectDir) {
     return new File(projectDir, ".androidide");
   }
@@ -596,6 +650,7 @@ public final class Environment {
   /** Performs a filesystem collision check; call only from an I/O/worker thread. */
   @WorkerThread
   @NonNull
+  @WorkerThread
   public static File createTempFile() {
     var file = newTempFile();
     while (file.exists()) {
