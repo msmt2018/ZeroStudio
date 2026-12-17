@@ -27,6 +27,7 @@ import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalScreen
+import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsDownloader
@@ -77,7 +78,7 @@ fun Downloader(
     val needsRootfsBackend = Settings.working_Mode == WorkingMode.UBUNTU ||
         Settings.working_Mode == WorkingMode.UBUNTU_ROOT
     var selectedBackend by remember {
-        mutableStateOf(Settings.rootfs_execution_backend.takeIf { it == "proroot" && Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a") } ?: "proot")
+        mutableStateOf(RootfsRuntimeBackend.resolve(Settings.rootfs_execution_backend).id)
     }
     var backendConfirmed by remember { mutableStateOf(!needsRootfsBackend) }
 
@@ -245,7 +246,7 @@ fun Downloader(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(
                             selected = selectedBackend == "proroot",
-                            enabled = Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a"),
+                            enabled = RootfsRuntimeBackend.isSupported(RootfsRuntimeBackend.PROROOT),
                             onClick = { selectedBackend = "proroot" },
                         )
                         Column {
