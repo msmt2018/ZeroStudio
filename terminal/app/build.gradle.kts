@@ -1,10 +1,14 @@
+import com.android.build.api.dsl.LibraryExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
 }
 
-android {
+extensions.configure<LibraryExtension> {
     namespace = "com.zerostudio.idea.terminal"
 
     defaultConfig {
@@ -17,12 +21,7 @@ android {
         viewBinding = true
         compose = true
     }
-        kotlinOptions {
-        jvmTarget = "17"
-    }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.15"
-    }
+
     packaging {
         jniLibs {
             useLegacyPackaging = true
@@ -30,9 +29,12 @@ android {
     }
 }
 
+tasks.withType<KotlinCompile>().configureEach {
+    compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
+}
+
 dependencies {
     implementation(project(":core:rootfs-catalog"))
-    // AndroidX
     api(libs.androidx.appcompat)
     api(libs.google.material)
     api(libs.androidx.constraintlayout)
@@ -44,7 +46,6 @@ dependencies {
     api(libs.androidx.lifecycle.viewmodel.ktx)
     api(libs.androidx.lifecycle.runtime.ktx)
 
-    // Compose
     api(libs.androidx.activity.compose)
     api(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.ui)
@@ -55,11 +56,8 @@ dependencies {
     api(libs.androidx.palette.ktx)
     api(libs.com.google.accompanist.systemuicontroller)
 
-    // Project modules
     api(project(":terminal:view"))
     api(project(":terminal:emulator"))
-
-    // Other
     api(libs.common.utilcode)
     api(libs.okhttp)
     implementation(libs.common.org.tukaani.tarxzip)
@@ -68,5 +66,4 @@ dependencies {
     testImplementation(libs.tests.junit)
     androidTestImplementation(libs.tests.androidx.junit)
     androidTestImplementation(libs.tests.androidx.test.runner)
-
 }
