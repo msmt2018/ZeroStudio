@@ -3,6 +3,7 @@ package com.zerostudio.idea.terminal.rootfs
 import android.content.Context
 import java.io.File
 import java.util.concurrent.TimeUnit
+import org.tukaani.xz.XZInputStream
 
 /**
  * Executes the same Ubuntu bootstrap script used by terminal sessions, but in
@@ -35,6 +36,20 @@ object UbuntuRootfsInstaller {
 
         val localLib = File(prefix, "local/lib")
         val tempDir = File(prefix, "tmp/ubuntu-install").apply { mkdirs() }
+        val downloadedArchive = File(filesDir, artifact.localArchiveFileName)
+        val installArchive = if (
+            downloadedArchive.name.endsWith(".tar.xz", ignoreCase = true) ||
+            downloadedArchive.name.endsWith(".txz", ignoreCase = true)
+        ) {
+            val decompressed = File(filesDir, "${artifact.rootfsId}.tar")
+            onLog("Decompressing XZ Rootfs archive")
+            XZInputStream(downloadedArchive.inputStream().buffered()).use { input ->
+                decompressed.outputStream().buffered().use { output -> input.copyTo(output) }
+            }
+            decompressed
+        } else {
+            downloadedArchive
+        }
         val linker = if (File("/system/bin/linker64").isFile) {
             "/system/bin/linker64"
         } else {
@@ -47,7 +62,7 @@ object UbuntuRootfsInstaller {
         processBuilder.environment().apply {
             put("PREFIX", prefix.absolutePath)
             put("TERMIX_ROOTFS_ID", artifact.rootfsId)
-            put("TERMIX_ROOTFS_ARCHIVE", artifact.localArchiveFileName)
+            put("TERMIX_ROOTFS_ARCHIVE", installArchive.name)
             put("TERMIX_INSTALL_ONLY", "1")
             put("LINKER", linker)
             put("PROOT_TMP_DIR", tempDir.absolutePath)
@@ -98,6 +113,7 @@ object UbuntuRootfsInstaller {
             }
             onLog("Linux Rootfs ${artifact.release} installed and validated")
         } finally {
+            if (installArchive != downloadedArchive) installArchive.delete()
             if (tempDir.exists()) tempDir.deleteRecursively()
         }
     }
