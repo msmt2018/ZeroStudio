@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.project
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.BuildId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -20,7 +22,7 @@ public sealed interface ProjectBuildEvent : Event
  */
 public object ProjectBuildTopics {
   public val events: EventTopic<ProjectBuildEvent> =
-    EventTopic.of<ProjectBuildEvent>("zerostudio.project-build.events", schemaVersion = 1)
+    EventTopic.of<ProjectBuildEvent>("zerostudio.project-build.events", schemaVersion = ContractSchemaVersions.PROJECT_BUILD)
 }
 
 /**
