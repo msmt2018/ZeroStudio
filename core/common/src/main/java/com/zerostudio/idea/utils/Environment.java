@@ -309,10 +309,12 @@ public final class Environment {
       BASE_PREPARATION = task;
       task.whenComplete(
           (unused, error) -> {
+            // Cache only in-flight validation. A later tool-install/repair request must be able
+            // to re-check executable metadata without forcing a full directory rescan.
+            synchronized (Environment.class) {
+              if (BASE_PREPARATION == task) BASE_PREPARATION = null;
+            }
             if (error != null) {
-              synchronized (Environment.class) {
-                if (BASE_PREPARATION == task) BASE_PREPARATION = null;
-              }
               LOG.error("Environment toolchain validation failed; it can be retried", error);
             }
           });
