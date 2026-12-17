@@ -17,6 +17,10 @@ import com.zerostudio.idea.terminal.view.TerminalView
 import com.zerostudio.idea.terminal.view.TerminalViewClient
 import me.rerere.rikkahub.data.files.FileFolders
 import me.rerere.workspace.RootfsPatchOptions
+import me.rerere.workspace.WorkspaceRuntimeBackend
+import me.rerere.workspace.WorkspaceRuntimeConfig
+import me.rerere.workspace.WorkspaceRuntimeMount
+import me.rerere.workspace.ChrootLaunchCommandBuilder
 import me.rerere.workspace.RootfsPatcher
 import java.io.File
 
@@ -24,6 +28,8 @@ internal fun createWorkspaceTerminalSession(
     context: Context,
     root: String,
     client: TerminalSessionClient,
+    backend: WorkspaceRuntimeBackend = WorkspaceRuntimeBackend.PROOT,
+    suBinary: File? = null,
 ): TerminalSession {
     val appContext = context.applicationContext
     val workspaceDir = File(File(appContext.filesDir, "workspaces"), root)
@@ -32,59 +38,74 @@ internal fun createWorkspaceTerminalSession(
     val tempDir = File(workspaceDir, "tmp")
     val skillsDir = File(appContext.filesDir, FileFolders.SKILLS).apply { mkdirs() }
     val nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir)
-    val proot = File(nativeLibraryDir, "libproot_exec.so")
-    val loader = File(nativeLibraryDir, "libproot_loader.so")
 
-    val args = mutableListOf(
-        "--root-id",
-        "--link2symlink",
-        "--kill-on-exit",
-        "-r",
-        linuxDir.absolutePath,
-        "-w",
-        WORKSPACE_DIR,
-        "-b",
-        "${filesDir.absolutePath}:$WORKSPACE_DIR",
-        "-b",
-        "${skillsDir.absolutePath}:$SKILLS_DIR",
-    )
-    listOf("/dev", "/proc", "/sys").forEach { path ->
-        if (File(path).exists()) {
-            args += "-b"
-            args += path
+    val executable: File
+    val args: Array<String>
+    val env: Array<String>
+    when (backend) {
+        WorkspaceRuntimeBackend.PROOT -> {
+            val proot = File(nativeLibraryDir, "libproot_exec.so")
+            val loader = File(nativeLibraryDir, "libproot_loader.so")
+            check(proot.isFile && proot.canExecute()) { "PRoot executable is unavailable" }
+            check(loader.isFile) { "PRoot loader is unavailable" }
+            val command = mutableListOf(
+                "--root-id", "--link2symlink", "--kill-on-exit",
+                "-r", linuxDir.absolutePath, "-w", WORKSPACE_DIR,
+                "-b", "${filesDir.absolutePath}:$WORKSPACE_DIR",
+                "-b", "${skillsDir.absolutePath}:$SKILLS_DIR",
+            )
+            listOf("/dev", "/proc", "/sys").forEach { path ->
+                if (File(path).exists()) command.addAll(listOf("-b", path))
+            }
+            command += listOf(
+                "/usr/bin/env", "-i",
+                "HOME=/root",
+                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                "TERM=xterm-256color", "LANG=C.UTF-8", "LC_ALL=C.UTF-8",
+                "USER=root", "SHELL=/bin/bash", "/bin/bash",
+            )
+            executable = proot
+            args = command.toTypedArray()
+            env = arrayOf(
+                "PROOT_LOADER=${loader.absolutePath}",
+                "PROOT_TMP_DIR=${tempDir.absolutePath}",
+                "TMPDIR=${tempDir.absolutePath}",
+            )
+        }
+        WorkspaceRuntimeBackend.CHROOT -> {
+            val su = requireNotNull(suBinary) { "Root capability was not verified; chroot cannot start" }
+            val config = WorkspaceRuntimeConfig(
+                backend = WorkspaceRuntimeBackend.CHROOT,
+                workingDirectory = WORKSPACE_DIR,
+                mounts = listOf(
+                    WorkspaceRuntimeMount(filesDir, WORKSPACE_DIR),
+                    WorkspaceRuntimeMount(skillsDir, SKILLS_DIR),
+                ),
+            )
+            val plan = ChrootLaunchCommandBuilder().build(
+                suBinary = su,
+                rootfs = linuxDir,
+                hostWorkingDirectory = filesDir,
+                mounts = emptyList(),
+                config = config,
+            )
+            executable = plan.executable
+            args = plan.arguments.toTypedArray()
+            env = emptyArray()
         }
     }
-    args += listOf(
-        "/usr/bin/env",
-        "-i",
-        "HOME=/root",
-        "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-        "TERM=xterm-256color",
-        "LANG=C.UTF-8",
-        "LC_ALL=C.UTF-8",
-        "USER=root",
-        "SHELL=/bin/bash",
-        "/bin/bash",
-    )
-
-    val env = arrayOf(
-        "PROOT_LOADER=${loader.absolutePath}",
-        "PROOT_TMP_DIR=${tempDir.absolutePath}",
-        "TMPDIR=${tempDir.absolutePath}",
-    )
 
     return TerminalSession(
-        proot.absolutePath,
+        executable.absolutePath,
         filesDir.absolutePath,
-        args.toTypedArray(),
+        args,
         env,
         2_000,
         client,
     ).apply {
-        mSessionName = root
+        mSessionName = "$root (${backend.name.lowercase()})"
     }
 }
-
 internal fun prepareWorkspaceTerminalSession(context: Context, root: String) {
     val appContext = context.applicationContext
     val workspaceDir = File(File(appContext.filesDir, "workspaces"), root)
