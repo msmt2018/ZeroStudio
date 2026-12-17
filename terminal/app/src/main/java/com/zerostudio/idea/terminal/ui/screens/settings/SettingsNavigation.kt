@@ -322,6 +322,8 @@ private fun TerminalSettings() {
                                             title = version,
                                             summary = when {
                                                 version == linuxVersion -> "当前 Rootfs 版本"
+                                                version.startsWith("Debian ") && version.contains("Cloud") -> "Debian LXC Cloud 用户态；首次安装会初始化 APT 软件包"
+                                                version.startsWith("Debian ") -> "Debian LXC Default 标准用户态；首次安装会初始化 APT 软件包"
                                                 version.endsWith("-minimal") || version.endsWith("-daily") -> "Ubuntu Base 最小版；首次安装会下载并初始化 APT 软件包"
                                                 version.endsWith("-wsl") || version == "22.04" || version == "24.04" -> "Ubuntu WSL 标准用户态"
                                                 else -> "Ubuntu Base 用户态"
