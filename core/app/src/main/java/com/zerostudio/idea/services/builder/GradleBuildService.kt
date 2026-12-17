@@ -580,7 +580,6 @@ dependencies {
     val extraArgs = ArrayList<String>()
 
     if (DevOpsPreferences.logsenderEnabled) {
-      injectLoggerForCurrentBuild()
       if (!isReleaseVariant) {
         val initScriptPath = System.getProperty("ide.logger.init.script")
         if (initScriptPath != null) {
@@ -746,7 +745,7 @@ dependencies {
     val tasksList = tasks.toList()
     isReleaseVariant = false
 
-    val injectLogger = isDebugBuild(tasksList)
+    val injectLogger = isDebugBuild(tasksList) && DevOpsPreferences.logsenderEnabled
     if (injectLogger) {
       log.info("Debug build detected; logger plugin preparation is queued with the build worker")
     } else {
