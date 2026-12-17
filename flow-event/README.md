@@ -353,3 +353,8 @@ All 18 aggregate domain topics now pin schemaVersion explicitly rather than rely
 
  
 The Core observation boundary is an optional public Core capability (CoreEventBusDiagnostics), not a Runtime dependency on the Core internal implementation package. InMemoryEventBus implements that capability and returns CoreEventBusSnapshot aggregate counters. Other Core backends may implement the same contract; a backend without diagnostic counters need not claim the capability.
+
+
+### Canonical Contracts schema registry
+
+All 18 aggregate Topics now reference `contracts/common/ContractSchemaVersions.kt` rather than embedding numeric schema literals. The registry preserves the current baseline (17 domains at version 1; Network at version 2). It centralizes version ownership only; serialization, persisted-event migration, wire compatibility and producer/consumer integration remain separate capabilities and acceptance gates. No test source or test plan was added.
