@@ -5,7 +5,7 @@
 > Repository: msmt2018/ZeroStudio
 > Module: :flow-event:flow-event-runtime
 > Package: com.zerostudio.idea.flow.event.runtime
-> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`; audit reference PR head `de1440d8c4ea185be8c9e8988fac85545534b449`（2026-12-17）
+> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`; audit reference PR head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`（2026-12-17）
 >
 > 状态标记：
 > - [x] 文件存在于 PR base/main。
@@ -298,7 +298,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 6. Runtime plan 与 Contracts plan 的依赖关系变化时同步更新父计划。
 
 
-> **Validation status (2026-12-17, audit reference head `de1440d8c4ea185be8c9e8988fac85545534b449`):** the last complete Actions set is on older head `62fa6e1c5e06bab180f5076087c282ec242cfcd5`: Actions Core passed; Flow Event Core had 3 failing tests; Editor Core/Flow Event dependency resolution failed on Maven HTTP 429; Editor Renderer production compilation failed; APK compile and Actions unit tests failed. No Actions runs are associated with the current audit head, so no exact-head BUILD / TEST pass is recorded. R8 readiness/failure/rollback/close boundaries remain open; R9 source implementation is present but not Accepted.
+> **Validation status (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** the last complete Actions set is on older head `62fa6e1c5e06bab180f5076087c282ec242cfcd5`: Actions Core passed; Flow Event Core had 3 failing tests; Editor Core/Flow Event dependency resolution failed on Maven HTTP 429; Editor Renderer production compilation failed; APK compile and Actions unit tests failed. No Actions runs are associated with the current audit head, so no exact-head BUILD / TEST pass is recorded. R8 readiness/failure/rollback/close boundaries remain open; R9 source implementation is present but not Accepted.
 
 ## 9. Current implementation gate
 
@@ -337,7 +337,7 @@ The production tree and file table include all ten `monitoring/` files. Correct 
 
 `RuntimeStartupCompensation.verify()` is a pre-commit readiness check. `RuntimeStartupTransaction.start()` verifies all completed steps before STARTED, preserving the failed step ID for rollback reporting. `IDEApplication.startEventBridge` verifies the bridge Job is active and reports early normal/exceptional completion. This does not supervise bridge termination after startup commit; R8 remains not Accepted. No test source or test plan was added.
 
-> **R9 bounded-memory follow-up (2026-12-17, audit reference head `de1440d8c4ea185be8c9e8988fac85545534b449`):** `RuntimeEventObservation.topicId` is limited to 256 characters and rejects ISO control characters. `FlowEventHub.observe` now isolates both observation construction and observer callback Exceptions, preventing invalid optional metadata from masking a business operation. Trace capacity is hard-bounded to 1..4096 entries (default 256). `RuntimeEventObserver.NONE` is explicitly documented as the stateless shared no-op exception; stateful observers remain per-Hub owned. Periodic sampling, Core queue/backpressure observation, Diagnostics export, post-commit bridge supervision and exact-head validation remain open. No test source or test plan was added.
+> **R9 bounded-memory follow-up (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** `RuntimeEventObservation.topicId` is limited to 256 characters and rejects ISO control characters. `FlowEventHub.observe` now isolates both observation construction and observer callback Exceptions, preventing invalid optional metadata from masking a business operation. Trace capacity is hard-bounded to 1..4096 entries (default 256). `RuntimeEventObserver.NONE` is explicitly documented as the stateless shared no-op exception; stateful observers remain per-Hub owned. Periodic sampling, Core queue/backpressure observation, Diagnostics export, post-commit bridge supervision and exact-head validation remain open. No test source or test plan was added.
 
 ## 15. Monitoring bounded-memory follow-up — 2026-12-17
 
@@ -352,14 +352,20 @@ The production tree and file table include all ten `monitoring/` files. Correct 
 `RuntimeEventDeliveryOutcome` maps `ScopedDeliveryResult` to four fixed-cardinality values. `EventDomain.publish` and `tryPublish` pass the result kind to `FlowEventHub.observe`; `EventMetrics` exposes saturating per-kind counters. No rejection reason, subscriber identity or payload is retained. Correct Runtime inventory is now 53 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). No test source or test plan was added.
 
 
-> **R9 delivery outcome source-map reconciliation (2026-12-17):** Runtime inventory is 53 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). The monitoring tree/table now includes `RuntimeEventDeliveryOutcome.kt`; publish admission counters are separate from thrown-operation success/failure counts. The current audit reference head before this documentation commit is `de1440d8c4ea185be8c9e8988fac85545534b449`. No test source was added.
+> **R9 delivery outcome source-map reconciliation (2026-12-17):** Runtime inventory is 53 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). The monitoring tree/table now includes `RuntimeEventDeliveryOutcome.kt`; publish admission counters are separate from thrown-operation success/failure counts. The current audit reference head before this documentation commit is `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`. No test source was added.
 
-> **R9 delivery-admission telemetry checkpoint (2026-12-17, audit reference head `de1440d8c4ea185be8c9e8988fac85545534b449`):** Publish and tryPublish results are now recorded as four fixed-cardinality admission outcomes, independently from thrown-operation failures. Runtime inventory remains 53 production Kotlin files (35 base + 18 branch-only, including 10 Monitoring files). No exact-head Actions run exists; no build/test pass is claimed. No Flow Event test source was added.
+> **R9 delivery-admission telemetry checkpoint (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** Publish and tryPublish results are now recorded as four fixed-cardinality admission outcomes, independently from thrown-operation failures. Runtime inventory remains 53 production Kotlin files (35 base + 18 branch-only, including 10 Monitoring files). No exact-head Actions run exists; no build/test pass is claimed. No Flow Event test source was added.
 
 
-> **Current source-map audit head (2026-12-17):** `de1440d8c4ea185be8c9e8988fac85545534b449`. Inventory is 53 production Kotlin files. R9 delivery admission outcomes are included in the monitoring table and snapshot model; no current-head Actions run is present.
+> **Current source-map audit head (2026-12-17):** `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`. Inventory is 53 production Kotlin files. R9 delivery admission outcomes are included in the monitoring table and snapshot model; no current-head Actions run is present.
 
 > **R8 post-commit bridge supervision (2026-12-17):** The application now retains the Settings and Connectivity bridge Jobs after the startup transaction commits. A supervisor waits for the first unexpected normal/exceptional bridge completion, cancels sibling bridge Jobs, and closes `ApplicationEventRuntime` in a NonCancellable cleanup block. The pre-commit `verify()` barrier still routes early termination through reverse-order transaction rollback. This is fail-closed Runtime teardown, not app-process termination. R8 remains not Accepted until fault-injection, parent-cancellation, rollback aggregation, close-failure and exact-head build evidence are complete; no test source or test plan was added.
+
+## 17. Post-commit bridge supervisor source checkpoint — 2026-12-17
+
+`IDEApplication.startFlowEventRuntime` collects the two `StartedEventBridge` handles and starts `superviseEventBridges` only after the startup transaction commits. The supervisor selects the first completed bridge, cancels its siblings and closes `ApplicationEventRuntime` in `NonCancellable`. This covers post-commit lifetime loss; it does not yet prove failure aggregation, parent-cancellation or close-failure behavior. No test source was added.
+
+> **R8 post-commit bridge lifetime checkpoint (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** `IDEApplication` now retains the Settings and Connectivity bridge Jobs after startup commit. A supervisor waits for the first unexpected normal/exceptional completion, cancels sibling bridges, and closes `ApplicationEventRuntime` under `NonCancellable`. Pre-commit early termination remains covered by `RuntimeStartupCompensation.verify()` and reverse-order transaction rollback. This is fail-closed Runtime teardown, not app-process termination. R8 remains not Accepted until fault-injection, parent-cancellation, rollback aggregation, close-failure and exact-head build evidence are complete. No Flow Event test source or test plan was added.
 
 ## 17. Post-commit bridge supervisor source checkpoint — 2026-12-17
 
