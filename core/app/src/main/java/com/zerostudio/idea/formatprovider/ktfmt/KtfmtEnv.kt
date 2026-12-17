@@ -24,7 +24,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withContext
 
 object KtfmtEnv {
   const val KTFMT_VERSION = "0.62"
