@@ -220,7 +220,7 @@ private fun WorkspaceTerminalContent(
                     text = stringResource(R.string.workspace_terminal_not_installed),
                     style = MaterialTheme.typography.bodyLarge,
                 )
-                is TerminalSessionUiState.BackendUnavailable -> ChrootSimulationPanel(root, currentState.capability)
+                is TerminalSessionUiState.BackendUnavailable -> ChrootSimulationPanel(root, currentState.capability, settings.copy(backend = backend))
                 else -> Text(
                     text = stringResource(R.string.workspace_terminal_loading),
                     style = MaterialTheme.typography.bodyLarge,
@@ -427,7 +427,7 @@ private fun RuntimeConfigToggle(label: String, checked: Boolean, onCheckedChange
 }
 
 @Composable
-private fun ChrootSimulationPanel(root: String?, capability: WorkspaceRuntimeCapability?) {
+private fun ChrootSimulationPanel(root: String?, capability: WorkspaceRuntimeCapability?, settings: WorkspaceTerminalSettings) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -441,10 +441,17 @@ private fun ChrootSimulationPanel(root: String?, capability: WorkspaceRuntimeCap
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text("Rootfs：files/workspaces/${root.orEmpty()}/linux", style = MaterialTheme.typography.bodySmall)
-            Text("挂载：/dev、/proc、/sys", style = MaterialTheme.typography.bodySmall)
-            Text("共享目录：app/files → /workspace；skills → /skills", style = MaterialTheme.typography.bodySmall)
+            val mounts = buildList {
+                if (settings.bindDev) add("/dev")
+                if (settings.bindProc) add("/proc")
+                if (settings.bindSys) add("/sys")
+                add("app/files → /workspace")
+                add("skills → /skills")
+            }
+            Text("挂载：${mounts.joinToString("、")}", style = MaterialTheme.typography.bodySmall)
             Text("环境：HOME=/root · TERM=xterm-256color · LANG=C.UTF-8", style = MaterialTheme.typography.bodySmall)
-            Text("Shell：/bin/bash --login · 工作目录：/workspace", style = MaterialTheme.typography.bodySmall)
+            Text("Shell：${settings.shell}${if (settings.loginShell) " -l" else ""} · 工作目录：${settings.workingDirectory}", style = MaterialTheme.typography.bodySmall)
+            Text("自定义环境变量：${settings.environmentText.ifBlank { "无" }}", style = MaterialTheme.typography.bodySmall)
             Text(
                 capability?.details?.joinToString("\n").orEmpty().ifBlank { "未检测到可用的 su 授权。" },
                 style = MaterialTheme.typography.labelSmall,
