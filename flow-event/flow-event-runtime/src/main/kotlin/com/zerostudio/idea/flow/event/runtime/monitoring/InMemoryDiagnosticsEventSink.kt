@@ -41,7 +41,7 @@ public class InMemoryDiagnosticsEventSink(
 
   private fun pruneLocked(nowNanos: Long) {
     val cutoff = (nowNanos - policy.maxAgeNanos).coerceAtLeast(0L)
-    while (entries.isNotEmpty() && entries.first.capturedAtNanos < cutoff) {
+    while (entries.isNotEmpty() && entries.peekFirst().capturedAtNanos < cutoff) {
       entries.removeFirst()
     }
   }
