@@ -34,6 +34,8 @@ class EnvironmentBootstrapWorker(
 
     return try {
       TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
+      val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
+      manager.prepareBaseDirectories().getOrThrow()
       val packages = mutableListOf(
           "bash", "curl", "wget", "jq", "tar", "unzip", "p7zip", "xz-utils",
           "patch", "sed", "grep", "coreutils", "findutils", "diffutils",
@@ -52,7 +54,6 @@ class EnvironmentBootstrapWorker(
         else Result.failure(workDataOf(KEY_LOG to "Termux package bootstrap failed (${result.exitCode})."))
       }
 
-      val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
       val javaState = manager.verify(EnvironmentCapability.JAVA, force = true)
       if (javaState.isReady) Result.success()
       else if (runAttemptCount < MAX_RETRIES) Result.retry()
