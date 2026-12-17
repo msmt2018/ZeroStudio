@@ -6,15 +6,10 @@ Terminal uses `com.zerostudio.idea.utils.Environment` from `:core:common` as the
 
 The shared environment includes:
 
-- `JAVA_HOME`
-- `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_USER_HOME`
-- `ANDROID_NDK_HOME`, `ANDROID_NDK_ROOT`, `ANDROID_NDK`, `NDK_HOME`
-- `CMAKE_HOME`, `CMAKE_ROOT`
-- `KOTLINC_HOME`, `KOTLIN_LSP_HOME`
-- `GRADLE_USER_HOME`
-- `PROJECTS`
-- `TMPDIR`
-- `LD_LIBRARY_PATH` (host Android shell only; Linux guest sessions replace it)
+- Core compiler/build variables: `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_USER_HOME`, `ANDROID_NDK_HOME`, `ANDROID_NDK_ROOT`, `ANDROID_NDK`, `NDK_HOME`, `CMAKE_HOME`, `CMAKE_ROOT`, `CMAKE_BIN`, `PROTOC_HOME`, `PROTOC_BIN`, `KOTLINC_HOME`, `KOTLIN_LSP_HOME`, `GRADLE_USER_HOME`.
+- Project/storage variables: `PROJECTS`, `PROJECTS_DIR`, `ANDROIDIDE_ROOT`, `ANDROIDIDE_PREFIX`, `ANDROIDIDE_HOME_DIR`, `ANDROIDIDE_TMPDIR`, `ANDROIDIDE_BIN_DIR`, `ANDROIDIDE_LIB_DIR`, `REALM_DB_DIR`, `MAVEN_REPOSITORY`, `PROJECTS_JAVA2KOTLIN_BAK`.
+- IDE/runtime paths: `ANDROIDIDE_HOME`, `ANDROIDIDE_UI`, `COMPOSE_HOME`, `PLUGIN_HOME`, `ANDROID_JAR`, `TOOLING_API_JAR`, `INIT_SCRIPT`, `AAPT2`, `JAVA`, `BASH_SHELL`, `LOGIN_SHELL`, Kotlin LSP launcher/library/configuration paths, `ANDROIDIDE_PROPERTIES`, `FORMAT_KOTLIN_KTFMT`, and `PLUGIN_API_JAR`.
+- Host-only aliases: `ANDROIDIDE_HOST_HOME`, `ANDROIDIDE_HOST_TMPDIR`, `ANDROIDIDE_HOST_LD_LIBRARY_PATH`. `LD_LIBRARY_PATH` remains scoped to the Android host/PRoot helper and is cleared inside Linux guests.
 
 Call `Environment.init(applicationContext)` before reading these paths. `Environment.putEnvironment(map, failsafe)` copies the canonical values into a per-process environment map. It does not mutate the Android process environment with `setenv`.
 
