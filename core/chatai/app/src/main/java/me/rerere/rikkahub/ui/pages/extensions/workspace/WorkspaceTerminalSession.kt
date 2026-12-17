@@ -57,9 +57,9 @@ internal fun createWorkspaceTerminalSession(
                 "-b", "${skillsDir.absolutePath}:$SKILLS_DIR",
             )
             listOf(
-                Triple("/dev", settings.bindDev),
-                Triple("/proc", settings.bindProc),
-                Triple("/sys", settings.bindSys),
+                Pair("/dev", settings.bindDev),
+                Pair("/proc", settings.bindProc),
+                Pair("/sys", settings.bindSys),
             ).forEach { (path, enabled) ->
                 if (enabled && File(path).exists()) command.addAll(listOf("-b", path))
             }
@@ -72,7 +72,7 @@ internal fun createWorkspaceTerminalSession(
             )
             customEnvironment.forEach { (key, value) -> command += "$key=$value" }
             command += settings.shell
-            if (settings.loginShell) command += "--login"
+            if (settings.loginShell) command += "-l"
             executable = proot
             args = command.toTypedArray()
             env = arrayOf(
