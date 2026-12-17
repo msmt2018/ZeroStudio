@@ -1977,7 +1977,25 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
           }
         },
         dismissButton = {
-          if (!isRunning && !isFinished) {
+          if (isRunning) {
+            TextButton(
+                onClick = {
+                  EnvironmentBootstrapWorker.cancel(context, jdkVersion)
+                  toInstall.forEach { node ->
+                    EnvironmentInstallWorker.cancel(
+                        context,
+                        "${node.componentType}-${node.revision}",
+                    )
+                  }
+                  isRunning = false
+                  isFinished = true
+                  currentTaskName = "Installation cancelled"
+                  addLog("Installation cancelled. WorkManager has been asked to stop active work.")
+                }
+            ) {
+              Text(stringResource(R.string.cancel_button), fontSize = 13.sp)
+            }
+          } else if (!isFinished) {
             TextButton(onClick = onDismiss) {
               Text(stringResource(R.string.cancel_button), fontSize = 13.sp)
             }
