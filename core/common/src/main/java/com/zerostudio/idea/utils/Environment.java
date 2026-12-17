@@ -309,10 +309,63 @@ public final class Environment {
     env.put("LD_LIBRARY_PATH", LIB_DIR.getAbsolutePath() + ":" + 
                 new File(JAVA_HOME, "lib").getAbsolutePath());
  
-    // add user envs for non-failsafe sessions
-    if (!forFailsafe) {
+    // Export every initialized IDE path as an explicit process variable. Keep
+    // AndroidIDE-prefixed aliases for HOME/PREFIX/TMPDIR so terminal RootFS
+    // launchers can preserve host locations while restoring guest-native values.
+    putFileEnvironment(env, "ANDROIDIDE_ROOT", ROOT);
+    putFileEnvironment(env, "ANDROIDIDE_PREFIX", PREFIX);
+    putFileEnvironment(env, "ANDROIDIDE_HOME_DIR", HOME);
+    putFileEnvironment(env, "ANDROIDIDE_HOME", ANDROIDIDE_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_UI", ANDROIDIDE_UI);
+    putFileEnvironment(env, "ANDROIDIDE_NDK_HOME", ANDROID_NDK_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_JAVA_HOME", JAVA_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_ANDROID_HOME", ANDROID_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_KOTLINC_HOME", KOTLINC_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_KOTLIN_LSP_HOME", KOTLIN_LSP_HOME);
+    putFileEnvironment(env, "COMPOSE_HOME", COMPOSE_HOME);
+    putFileEnvironment(env, "PLUGIN_HOME", PLUGIN_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_TMPDIR", TMP_DIR);
+    putFileEnvironment(env, "ANDROIDIDE_BIN_DIR", BIN_DIR);
+    putFileEnvironment(env, "ANDROIDIDE_LIB_DIR", LIB_DIR);
+    putFileEnvironment(env, "PROJECTS_DIR", PROJECTS_DIR);
+    putFileEnvironment(env, "REALM_DB_DIR", REALM_DB_DIR);
+    putFileEnvironment(env, "MAVEN_REPOSITORY", MAVEN_REPOSITORY);
+    putFileEnvironment(env, "PROJECTS_JAVA2KOTLIN_BAK", PROJETS_JAVA2KOTLIN_BAK);
+    putFileEnvironment(env, "PROTOC_BIN", PROTOC_BIN);
+    putFileEnvironment(env, "CMAKE_BIN", CMAKE_BIN);
+    putFileEnvironment(env, "ANDROID_JAR", ANDROID_JAR);
+    putFileEnvironment(env, "TOOLING_API_JAR", TOOLING_API_JAR);
+    putFileEnvironment(env, "INIT_SCRIPT", INIT_SCRIPT);
+    putFileEnvironment(env, "AAPT2", AAPT2);
+    putFileEnvironment(env, "JAVA", JAVA);
+    putFileEnvironment(env, "BASH_SHELL", BASH_SHELL);
+    putFileEnvironment(env, "LOGIN_SHELL", LOGIN_SHELL);
+    putFileEnvironment(env, "KOTLIN_LSP_LIBS_JAR_DIR", KOTLIN_LSP_LIBS_JAR_DIR);
+    putFileEnvironment(env, "KOTLIN_LSP_LAUNCHER", KOTLIN_LSP_LAUNCHER);
+    putFileEnvironment(env, "SERVERS_DIR", SERVERS_DIR);
+    putFileEnvironment(env, "SERVERS_C_CPP_DIR", SERVERS_C_CPP_DIR);
+    putFileEnvironment(env, "SERVERS_KOTLIN_DIR", SERVERS_KOTLIN_DIR);
+    putFileEnvironment(env, "SERVER_CONFIG_DIR", SERVER_CONFIG_DIR);
+    putFileEnvironment(env, "ANDROIDIDE_PROPERTIES", ANDROIDIDE);
+    putFileEnvironment(env, "FORMAT_KOTLIN_KTFMT", FORMAT_KOTLIN_KTFMT);
+    putFileEnvironment(env, "PLUGIN_API_JAR", new File(ANDROIDIDE_HOME, PLUGIN_API_JAR_RELATIVE_PATH));
+
+    // Preserve original host-only paths when a guest needs to replace generic
+    // HOME/TMPDIR/LD_LIBRARY_PATH with its own filesystem/runtime values.
+    env.put("ANDROIDIDE_HOST_HOME", HOME.getAbsolutePath());
+    env.put("ANDROIDIDE_HOST_TMPDIR", TMP_DIR.getAbsolutePath());
+    env.put("ANDROIDIDE_HOST_LD_LIBRARY_PATH", LIB_DIR.getAbsolutePath() + ":" +
+        new File(JAVA_HOME, "lib").getAbsolutePath());
+
+    // add user envs for non-failsafe sessions    if (!forFailsafe) {
       // No mirror select
       env.put("TERMUX_PKG_NO_MIRROR_SELECT", "true");
+    }
+  }
+
+  private static void putFileEnvironment(Map<String, String> env, String key, File value) {
+    if (value != null) {
+      env.put(key, value.getAbsolutePath());
     }
   }
 
