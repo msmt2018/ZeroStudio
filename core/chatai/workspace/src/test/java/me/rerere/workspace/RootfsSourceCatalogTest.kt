@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RootfsSourceCatalogTest {
@@ -51,4 +52,34 @@ class RootfsSourceCatalogTest {
             RootfsSourceCatalog.validateArchiveUrl("http://example.org/rootfs.tar.gz")
         }
     }
+
+    @Test
+    fun groupsSourcesAndKeepsAllVersionsVisible() {
+        assertEquals(
+            listOf("ubuntu-wsl-standard", "ubuntu-base-minimal", "debian-lxc-default", "debian-lxc-cloud"),
+            RootfsSourceCatalog.sources.map { it.id },
+        )
+        assertTrue(RootfsSourceCatalog.versions("ubuntu-base-minimal").any { it.id == "ubuntu-24.04-base-arm64" })
+        assertTrue(RootfsSourceCatalog.versions("ubuntu-base-minimal").any { it.id == "ubuntu-22.04-base-arm64" })
+        assertTrue(RootfsSourceCatalog.versions("debian-lxc-default").any { it.id == "debian-13-trixie-default-arm64" })
+    }
+
+    @Test
+    fun recommendsUbuntu2404MinimalForArm64() {
+        val recommended = RootfsSourceCatalog.recommended("ubuntu-base-minimal", arrayOf("arm64-v8a"))
+
+        assertNotNull(recommended)
+        assertEquals("ubuntu-24.04-base-arm64", recommended!!.id)
+        assertTrue(recommended.recommended)
+        assertEquals("arm64", recommended.architecture)
+    }
+
+    @Test
+    fun doesNotRecommendWrongArchitecture() {
+        assertEquals(
+            null,
+            RootfsSourceCatalog.recommended("ubuntu-base-minimal", arrayOf("x86")),
+        )
+    }
+
 }
