@@ -14,12 +14,12 @@ export PROOT_TMP_DIR=${PROOT_TMP_DIR:-$PREFIX/tmp}
 mkdir -p "$ROOTFS_DIR" "$PREFIX/local/bin" "$LIB_DIR" "$PREFIX/tmp"
 
 run_rootfs_runtime() {
-  if [ "\${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
+  if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
     if [ ! -x "$PROROOT_BIN" ]; then
       echo "Selected proroot runtime is not installed: $PROROOT_BIN" >&2
       return 127
     fi
-    PROROOT_TMP_DIR="\${PROROOT_TMP_DIR:-$PREFIX/tmp}" "$PROROOT_BIN" "$@"
+    PROROOT_TMP_DIR="${PROROOT_TMP_DIR:-$PREFIX/tmp}" "$PROROOT_BIN" "$@"
   else
     "$LINKER" "$PROOT_BIN" --kill-on-exit "$@"
   fi
@@ -265,7 +265,7 @@ extract_ubuntu_rootfs() {
   # symlinks during extraction. -p preserves executable bits where tar supports it.
   EXTRACT_ARGS="--kill-on-exit -0 --link2symlink -r / -w /"
   EXTRACT_ARGS="$EXTRACT_ARGS -b /dev -b /proc -b /sys -b /data -b $PREFIX"
-  if [ "\${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
+  if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
     run_rootfs_runtime -r / -w / -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
       /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
   else
@@ -429,7 +429,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Start through the guest shell instead of /usr/bin/env. Ubuntu 25.10+ may ship
 # coreutils as hardlinked multicall applets; after link2symlink extraction, env can
 # reject the .l2s.* backing name even though the rootfs is otherwise usable.
-if [ "\${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
+if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
   # Use only proroot's documented CLI options; unsupported PRoot-only switches
   # such as --sysvipc, -E and --kill-on-exit are intentionally omitted.
   unset LD_LIBRARY_PATH
@@ -438,6 +438,6 @@ if [ "\${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
     -b "$PREFIX" -b "$DEV_ENV_DIR:/opt/zerostudio" \
     -b "$ROOTFS_DIR/tmp:/dev/shm" \
     -b /proc/self/fd:/dev/fd \
-    "$GUEST_SH" -lc 'export HOME=/root TERM="\${TERM:-xterm-256color}" LANG="\${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "\${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
+    "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
 fi
-exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="\${TERM:-xterm-256color}" LANG="\${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "\${TERMIX_SHELL:-}" ] && [ -x "\$TERMIX_SHELL" ]; then exec "\$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
+exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "\$TERMIX_SHELL" ]; then exec "\$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
