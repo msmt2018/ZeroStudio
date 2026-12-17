@@ -163,7 +163,7 @@ object UbuntuRootfsCatalog {
     private fun resolveCustom(url: String, architecture: RootfsArchitecture): UbuntuRootfsArtifact? {
         val value = url.trim()
         val uri = runCatching { URI(value) }.getOrNull() ?: return null
-        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) return null
+        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null) return null
         val path = uri.path.orEmpty().lowercase()
         if (!(path.endsWith(".tar.gz") || path.endsWith(".tgz") ||
                 path.endsWith(".tar.xz") || path.endsWith(".txz") || path.endsWith(".wsl")
