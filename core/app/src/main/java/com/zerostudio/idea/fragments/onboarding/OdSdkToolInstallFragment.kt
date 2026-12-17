@@ -116,10 +116,8 @@ import com.zerostudio.idea.environment.EnvironmentInstallWorker
 import com.zerostudio.idea.environment.EnvironmentOfflineInstallWorker
 import com.zerostudio.idea.utils.ConnectionInfo
 import com.zerostudio.idea.utils.Environment
-import com.zerostudio.idea.utils.executioncommand.TermuxCommand
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.getConnectionInfo
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import dagger.hilt.android.AndroidEntryPoint
@@ -1847,7 +1845,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
               }
             }
 
-            if (isRunning || isFinished) {
+            if (isRunning || isFinished || consoleLogs.isNotEmpty()) {
               Text(
                   text = stringResource(R.string.od_sdk_current_task, currentTaskName),
                   style = MaterialTheme.typography.labelSmall,
@@ -2067,7 +2065,8 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
               Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = offlineUriStr,
-                    onValueChange = { offlineUriStr = it },
+                    onValueChange = {},
+                    readOnly = true,
                     modifier = Modifier.weight(1f).height(50.dp),
                     textStyle = LocalTextStyle.current.copy(fontSize = 11.sp),
                     singleLine = true,
