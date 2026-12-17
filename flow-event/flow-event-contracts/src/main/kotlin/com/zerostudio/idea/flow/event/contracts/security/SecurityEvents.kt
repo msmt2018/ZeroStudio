@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.security
 
+import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.AccountId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.NotificationId
@@ -71,7 +72,7 @@ public data class SecurityWarningRaised(
   public val resourceId: ResourceId? = null,
 ) : SecurityEvent {
   init {
-    require(warningCode.isNotBlank()) { "warningCode must not be blank" }
+    requireStableId(warningCode, "warningCode")
   }
 }
 

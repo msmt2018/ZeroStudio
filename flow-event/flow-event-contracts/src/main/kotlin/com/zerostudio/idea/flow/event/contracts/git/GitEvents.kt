@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.git
 
+import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.ConflictId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
@@ -47,8 +48,9 @@ public data class BranchChanged(
   public val previousBranchId: String? = null,
 ) : GitEvent {
   init {
-    require(branchId.isNotBlank()) { "branchId must not be blank" }
-    require(previousBranchId != branchId) { "A branch cannot change to itself" }
+    requireStableId(branchId, "branchId")
+    require(previousBranchId == null || previousBranchId != branchId) { "A branch cannot change to itself" }
+    previousBranchId?.let { requireStableId(it, "previousBranchId") }
   }
 }
 
@@ -107,6 +109,6 @@ public data class StashChanged(
   public val transition: StashTransition,
 ) : GitEvent {
   init {
-    require(stashId.isNotBlank()) { "stashId must not be blank" }
+    requireStableId(stashId, "stashId")
   }
 }

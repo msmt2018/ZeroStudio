@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.interaction
 
+import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.WindowId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.core.api.Event
@@ -30,7 +31,7 @@ public data class ActionTriggered(
   public val correlationId: CorrelationId? = null,
 ) : InteractionEvent {
   init {
-    require(actionId.isNotBlank()) { "actionId must not be blank" }
+    requireStableId(actionId, "actionId")
   }
 }
 
@@ -45,7 +46,7 @@ public data class NavigationRequested(
   public val correlationId: CorrelationId? = null,
 ) : InteractionEvent {
   init {
-    require(routeId.isNotBlank()) { "routeId must not be blank" }
+    requireStableId(routeId, "routeId")
   }
 }
 
@@ -82,7 +83,7 @@ public data class DialogCompleted(
   public val windowId: WindowId,
 ) : InteractionEvent {
   init {
-    require(dialogId.isNotBlank()) { "dialogId must not be blank" }
+    requireStableId(dialogId, "dialogId")
   }
 }
 
@@ -96,7 +97,7 @@ public data class TabSelected(
   public val tabId: String,
 ) : InteractionEvent {
   init {
-    require(tabId.isNotBlank()) { "tabId must not be blank" }
+    requireStableId(tabId, "tabId")
   }
 }
 
@@ -111,8 +112,8 @@ public data class MenuActionTriggered(
   public val windowId: WindowId,
 ) : InteractionEvent {
   init {
-    require(menuId.isNotBlank()) { "menuId must not be blank" }
-    require(actionId.isNotBlank()) { "actionId must not be blank" }
+    requireStableId(menuId, "menuId")
+    requireStableId(actionId, "actionId")
   }
 }
 
@@ -129,7 +130,7 @@ public data class SelectionState(
   public val revision: EventVersion,
 ) {
   init {
-    require(ownerId.isNotBlank()) { "ownerId must not be blank" }
+    requireStableId(ownerId, "ownerId")
     require(selectedCount >= 0) { "selectedCount must be non-negative" }
     require(selectedCount == 0 == (selection == null)) {
       "A selected resource is required when the selection is non-empty"

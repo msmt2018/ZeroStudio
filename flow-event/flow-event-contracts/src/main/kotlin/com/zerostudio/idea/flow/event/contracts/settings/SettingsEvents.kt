@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.settings
 
+import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.ContractRevision
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.SettingKey
@@ -57,7 +58,7 @@ public data class ThemeChanged(
   public val revision: ContractRevision,
 ) : SettingsEvent {
   init {
-    require(themeId.isNotBlank()) { "themeId must not be blank" }
+    requireStableId(themeId, "themeId")
   }
 }
 
@@ -72,7 +73,7 @@ public data class ConfigurationRejected(
   public val revision: ContractRevision?,
 ) : SettingsEvent {
   init {
-    require(configurationId.isNotBlank()) { "configurationId must not be blank" }
+    requireStableId(configurationId, "configurationId")
   }
 }
 
@@ -87,7 +88,7 @@ public data class FeatureFlagChanged(
   public val revision: ContractRevision,
 ) : SettingsEvent {
   init {
-    require(flagId.isNotBlank()) { "flagId must not be blank" }
+    requireStableId(flagId, "flagId")
   }
 }
 
@@ -101,6 +102,6 @@ public data class ConfigurationLoaded(
   public val revision: ContractRevision,
 ) : SettingsEvent {
   init {
-    require(configurationId.isNotBlank()) { "configurationId must not be blank" }
+    requireStableId(configurationId, "configurationId")
   }
 }

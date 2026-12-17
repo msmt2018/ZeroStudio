@@ -59,9 +59,13 @@ public data class ConnectivityChanged(
   public val hasInternetCapability: Boolean = connectivity == Connectivity.CONNECTED,
   public val isValidated: Boolean = connectivity == Connectivity.CONNECTED,
   public val isMetered: Boolean = false,
+  /** All applicable transports; may contain multiple simultaneous transport types. */
   public val transports: Set<NetworkTransportType> = emptySet(),
 ) : NetworkEvent {
   init {
+    require(networkType == null || networkType.isNotBlank() && networkType.length <= 256) {
+      "networkType must be non-blank and at most 256 characters when provided"
+    }
     require(!isValidated || hasInternetCapability) {
       "A validated network must advertise internet capability"
     }

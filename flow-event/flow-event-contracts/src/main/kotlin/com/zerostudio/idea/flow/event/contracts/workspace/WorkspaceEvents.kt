@@ -55,7 +55,9 @@ public data class FileChanged(
   public val workspaceId: WorkspaceId,
   public val fileId: FileId,
   public val transition: FileTransition,
+  /** Workspace-relative lexical path; never carries file content or a platform File object. */
   public val path: WorkspacePath,
+  /** Previous workspace-relative path, present only for move and rename transitions. */
   public val previousPath: WorkspacePath? = null,
   public val metadataRevision: EventVersion,
 ) : WorkspaceEvent {

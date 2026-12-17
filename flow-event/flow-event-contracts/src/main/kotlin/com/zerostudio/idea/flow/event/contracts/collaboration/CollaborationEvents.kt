@@ -90,6 +90,7 @@ public data class SynchronizationChanged(
   public val sessionId: SessionId,
   public val operationId: OperationId,
   public val status: SyncStatus,
+  /** Aggregate progress counters only; operation payloads and remote document content are excluded. */
   public val progress: ProgressSnapshot? = null,
   public val failureCode: FailureCode? = null,
   public val conflictId: ConflictId? = null,

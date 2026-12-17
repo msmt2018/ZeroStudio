@@ -101,6 +101,7 @@ public enum class SystemPressure { NORMAL, MEMORY_PRESSURE, LOW_STORAGE, PROCESS
  */
 public data class SystemPressureChanged(
   public val pressure: SystemPressure,
+  /** Normalized pressure severity in the inclusive range 0..100. */
   public val severity: Int,
 ) : LifecycleEvent {
   init {

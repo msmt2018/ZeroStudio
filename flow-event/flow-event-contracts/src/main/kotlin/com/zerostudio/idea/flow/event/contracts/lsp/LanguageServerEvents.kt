@@ -86,6 +86,7 @@ public data class DiagnosticsRevisionPublished(
   public val serverId: ServerId,
   public val documentId: DocumentId,
   public val documentRevision: ContractRevision,
+  /** Count only; diagnostic messages, ranges and source text remain on the diagnostics API. */
   public val diagnosticCount: Int,
 ) : LanguageServerEvent {
   init {

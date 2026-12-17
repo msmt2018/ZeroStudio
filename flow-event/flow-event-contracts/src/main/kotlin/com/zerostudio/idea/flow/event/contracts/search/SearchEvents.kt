@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.search
 
+import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
@@ -61,6 +62,7 @@ public data class SearchResultPageAvailable(
   init {
     require(offset >= 0L) { "offset must be non-negative" }
     require(resultCount >= 0) { "resultCount must be non-negative" }
+    require(offset <= Long.MAX_VALUE - resultCount.toLong()) { "result page range overflow" }
   }
 }
 
@@ -102,6 +104,6 @@ public data class SymbolIndexChanged(
   public val removed: Boolean,
 ) : SearchEvent {
   init {
-    require(symbolId.isNotBlank()) { "symbolId must not be blank" }
+    requireStableId(symbolId, "symbolId")
   }
 }

@@ -36,6 +36,7 @@ public data class DocumentLifecycleChanged(
   public val documentId: DocumentId,
   public val projectId: ProjectId,
   public val transition: DocumentTransition,
+  /** Optional committed document revision; absent when the lifecycle fact precedes a content revision. */
   public val revision: ContractRevision? = null,
 ) : EditorEvent
 

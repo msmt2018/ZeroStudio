@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.plugin
 
+import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.CapabilityId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.PluginId
@@ -61,7 +62,7 @@ public data class ExtensionLifecycleChanged(
   public val transition: ExtensionTransition,
 ) : PluginEvent {
   init {
-    require(extensionId.isNotBlank()) { "extensionId must not be blank" }
+    requireStableId(extensionId, "extensionId")
   }
 }
 

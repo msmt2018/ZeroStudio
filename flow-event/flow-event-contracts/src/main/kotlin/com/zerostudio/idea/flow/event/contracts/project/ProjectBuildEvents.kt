@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.project
 
+import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.BuildId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
@@ -57,7 +58,7 @@ public data class ModuleChanged(
   public val revision: EventVersion,
 ) : ProjectBuildEvent {
   init {
-    require(moduleId.isNotBlank()) { "moduleId must not be blank" }
+    requireStableId(moduleId, "moduleId")
   }
 }
 
@@ -135,7 +136,7 @@ public data class DependencyResolutionChanged(
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
   init {
-    require(coordinate.isNotBlank()) { "coordinate must not be blank" }
+    requireStableId(coordinate, "coordinate")
     require(status == DependencyStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed dependency resolution"
     }
@@ -187,7 +188,7 @@ public data class ArtifactChanged(
   public val transition: ArtifactTransition,
 ) : ProjectBuildEvent {
   init {
-    require(artifactId.isNotBlank()) { "artifactId must not be blank" }
+    requireStableId(artifactId, "artifactId")
   }
 }
 
@@ -201,7 +202,13 @@ public data class BuildState(
   public val projectId: ProjectId,
   public val status: BuildStatus,
   public val progress: ProgressSnapshot? = null,
-)
+) {
+  init {
+    require(status == BuildStatus.PROGRESS == (progress != null)) {
+      "Progress data is required exactly for in-progress build snapshots"
+    }
+  }
+}
 
 /**
  * Terminal outcomes reported by the owning operation in the Project / Build domain.

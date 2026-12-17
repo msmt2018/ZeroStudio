@@ -34,7 +34,9 @@ public enum class StorageAvailability { AVAILABLE, UNAVAILABLE, FULL, PERMISSION
 public data class StorageStateChanged(
   public val storageId: ResourceId,
   public val availability: StorageAvailability,
+  /** Total storage capacity when the platform can report it. */
   public val capacityBytes: Long? = null,
+  /** Used bytes from the same storage observation as [capacityBytes]. */
   public val usedBytes: Long? = null,
 ) : StorageEvent {
   init {

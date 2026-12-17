@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.debugger
 
+import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.BreakpointId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
@@ -80,7 +81,7 @@ public data class InspectionLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : DebuggerEvent {
   init {
-    require(operationId.isNotBlank()) { "operationId must not be blank" }
+    requireStableId(operationId, "operationId")
     require(status == InspectionStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for inspection progress"
     }
@@ -159,7 +160,7 @@ public data class PerformanceThresholdExceeded(
   public val observed: Long,
 ) : DebuggerEvent {
   init {
-    require(metricId.isNotBlank()) { "metricId must not be blank" }
+    requireStableId(metricId, "metricId")
     require(threshold >= 0L && observed >= 0L) { "metric values must be non-negative" }
     require(observed > threshold) { "observed must exceed threshold" }
   }

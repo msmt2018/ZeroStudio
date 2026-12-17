@@ -48,6 +48,7 @@ public data class TerminalLifecycleChanged(
 public data class TerminalSessionChanged(
   public val sessionId: SessionId,
   public val transition: SessionTransition,
+  /** Process exit status; present only after the session reaches EXITED. */
   public val exitCode: Int? = null,
 ) : TerminalEvent {
   init {
@@ -108,7 +109,9 @@ public data class TerminalOutputAvailable(
   public val sessionId: SessionId,
   public val channel: OutputChannel,
   public val chunk: ResourceId,
+  /** Monotonic output-chunk sequence within this terminal session and channel. */
   public val sequence: Long,
+  /** Exact byte length of the referenced bounded chunk, not the chunk contents. */
   public val byteCount: Int,
   public val truncated: Boolean = false,
 ) : TerminalEvent {
