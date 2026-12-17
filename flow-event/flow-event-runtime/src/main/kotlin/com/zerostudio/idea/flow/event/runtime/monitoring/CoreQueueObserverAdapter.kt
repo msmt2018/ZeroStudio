@@ -1,6 +1,6 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
-import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
+import com.zerostudio.idea.flow.event.core.api.CoreEventBusDiagnostics
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import java.util.Collections
 
@@ -35,7 +35,7 @@ public data class CoreQueueSnapshot(
  * per scope. The adapter stores a bounded immutable copy and exports only aggregate totals.
  */
 public class CoreQueueObserverAdapter(
-  private val bus: InMemoryEventBus,
+  private val bus: CoreEventBusDiagnostics,
   scopes: Collection<ScopeId>,
   maxScopes: Int = DEFAULT_MAX_SCOPES,
 ) {
@@ -53,18 +53,14 @@ public class CoreQueueObserverAdapter(
   }
 
   public fun snapshot(): CoreQueueSnapshot {
-    var publishers = 0L
-    for (scopeId in scopes) {
-      val count = bus.activePublisherCount(scopeId).toLong()
-      publishers = if (Long.MAX_VALUE - publishers < count) Long.MAX_VALUE else publishers + count
-    }
+    val core = bus.snapshot(scopes)
     return CoreQueueSnapshot(
       sampledAtNanos = System.nanoTime().coerceAtLeast(0L),
       sampledScopeCount = scopes.size,
-      activeUpstreamCollectors = bus.activeUpstreamCount,
-      activePartitions = bus.activePartitionCount,
-      retainedSequenceCounters = bus.retainedSequenceCount,
-      activePublishers = publishers,
+      activeUpstreamCollectors = core.activeUpstreamCollectors,
+      activePartitions = core.activePartitions,
+      retainedSequenceCounters = core.retainedSequenceCounters,
+      activePublishers = core.activePublishers,
     )
   }
 
