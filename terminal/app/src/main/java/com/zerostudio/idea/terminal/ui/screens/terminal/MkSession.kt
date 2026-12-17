@@ -19,6 +19,7 @@ import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.ProRootRuntime
+import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.service.PulseAudioServer
 import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
@@ -56,18 +57,11 @@ object MkSession {
             } else {
                 null
             }
-            val useProRoot = ubuntuArtifact != null && when (Settings.rootfs_execution_backend) {
-                "proot" -> false
-                "proroot" -> {
-                    check(ProRootRuntime.isSupported()) {
-                        "proroot requires Android 8.0+ and arm64-v8a; switch to PRoot in Terminal settings."
-                    }
-                    true
-                }
-                "chroot" -> throw IllegalStateException(
-                    "The chroot backend is not available yet. Select PRoot or proroot in Terminal settings."
-                )
-                else -> false
+            val selectedBackend = RootfsRuntimeBackend.resolve(Settings.rootfs_execution_backend)
+            val useProRoot = ubuntuArtifact != null &&
+                selectedBackend == RootfsRuntimeBackend.PROROOT
+            check(!useProRoot || ProRootRuntime.isSupported()) {
+                "proroot requires Android 8.0+ and arm64-v8a; switch to PRoot in Terminal settings."
             }
             if (useProRoot) {
                 ProRootRuntime.installFromPackage(this)
