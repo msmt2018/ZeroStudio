@@ -31,6 +31,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:rootfs-catalog"))
     // AndroidX
     api(libs.androidx.appcompat)
     api(libs.google.material)
