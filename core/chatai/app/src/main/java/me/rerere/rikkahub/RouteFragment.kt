@@ -1,5 +1,6 @@
 package me.rerere.rikkahub
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -133,6 +134,11 @@ import org.koin.compose.koinInject
 import kotlin.uuid.Uuid
 
 class RouteFragment : Fragment() {
+
+    override fun onAttach(context: Context) {
+        super.onAttach(context)
+        RikkaHubRuntime.ensureStarted(context)
+    }
 
     private val highlighter by inject<Highlighter>()
     private val okHttpClient by inject<OkHttpClient>()
