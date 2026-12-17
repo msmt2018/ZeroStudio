@@ -23,7 +23,7 @@ public class EnvironmentPreparationTest {
     Context context = RuntimeEnvironment.getApplication();
     Environment.init(context);
 
-    // init publishes path metadata and schedules work; callers can obtain the shared future
+    // init publishes path metadata only; this feature explicitly requests the worker pipeline
     // instead of doing mkdirs/stat/chmod inline.
     CompletableFuture<Void> preparation = Environment.prepareBaseDirectoriesAsync();
     preparation.get(10, TimeUnit.SECONDS);
