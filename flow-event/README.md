@@ -358,3 +358,16 @@ The Core observation boundary is an optional public Core capability (CoreEventBu
 ### Canonical Contracts schema registry
 
 All 18 aggregate Topics now reference `contracts/common/ContractSchemaVersions.kt` rather than embedding numeric schema literals. The registry preserves the current baseline (17 domains at version 1; Network at version 2). It centralizes version ownership only; serialization, persisted-event migration, wire compatibility and producer/consumer integration remain separate capabilities and acceptance gates. No test source or test plan was added.
+
+
+## Application diagnostics composition — 2026-12-18
+
+R9 now has production source wiring from the Runtime Hub to the application composition root. Hilt provides a consent-aware observer, sampling policy, Diagnostics exporter, bounded in-memory sink and application controller. IDEApplication starts sampling only after the Application Domain and Settings/Connectivity bridges have passed startup readiness/commit.
+
+- Consent defaults to **off**. EventMonitor is created lazily only after explicit consent.
+- Sampling defaults to 60 seconds (minimum 30 seconds), with one-interval initial delay and at most 64 sampled scopes (hard maximum 256).
+- Export contains fixed-cardinality metrics, latency buckets and aggregate Hub/Core counters only. It excludes trace/topic/scope identifiers, event payloads, Throwable data, paths and account identities.
+- Retention is memory-only: at most 12 snapshots for one hour by default. No disk, database, log or network persistence is implemented.
+- Revocation is serialized with in-flight export, then sampling is cancelled/joined and retained monitor/sink memory is cleared.
+
+The Settings-facing `setExportConsent` API exists, but no user-facing Settings control calls it yet. `samplingDurationNanos` currently covers Core projection time, not sink latency. Exact-head build/API verification and target-device cost evidence remain open; this is SOURCE wiring, not R9 acceptance. No test source or test plan was added.
