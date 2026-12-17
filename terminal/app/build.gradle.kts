@@ -61,7 +61,7 @@ val downloadProRootBinaries by tasks.registering {
 
 
 extensions.configure<LibraryExtension> {
-    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)\n    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
+    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
     sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
     namespace = "com.zerostudio.idea.terminal"
 
