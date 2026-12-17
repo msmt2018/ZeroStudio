@@ -305,9 +305,22 @@ public final class Environment {
     env.put("PROJECTS", PROJECTS_DIR.getAbsolutePath());
     env.put("TMPDIR", TMP_DIR.getAbsolutePath());
 
+    // Terminal's Android-side PRoot runtime directories are also canonicalized
+    // here so terminal:app does not reconstruct PREFIX/bin/lib paths independently.
+    final File terminalPrefix = ROOT.getParentFile();
+    final File terminalBinDir = new File(terminalPrefix, "local/bin");
+    final File terminalLibDir = new File(terminalPrefix, "local/lib");
+    env.put("ANDROIDIDE_TERMINAL_PREFIX", terminalPrefix.getAbsolutePath());
+    env.put("ANDROIDIDE_TERMINAL_BIN_DIR", terminalBinDir.getAbsolutePath());
+    env.put("ANDROIDIDE_TERMINAL_LIB_DIR", terminalLibDir.getAbsolutePath());
+    env.put("ANDROIDIDE_TERMINAL_LD_LIBRARY_PATH", terminalLibDir.getAbsolutePath());
+    env.put("ANDROIDIDE_TERMINAL_INSTALLER_LD_LIBRARY_PATH",
+        ROOT.getAbsolutePath() + ":" + terminalLibDir.getAbsolutePath());
+
     // Canonical PATH composition for every Android-hosted IDE process.
     // RootFS launchers append this toolchain segment to the guest's own system PATH.
     final String toolchainPath =
+        terminalBinDir.getAbsolutePath() + ":" +
         BIN_DIR.getAbsolutePath() + ":" +
         new File(JAVA_HOME, "bin").getAbsolutePath() + ":" +
         new File(ANDROID_HOME, "cmdline-tools/latest/bin").getAbsolutePath() + ":" +
