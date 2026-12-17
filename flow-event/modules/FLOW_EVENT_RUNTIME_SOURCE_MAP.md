@@ -39,7 +39,7 @@ Runtime 当前 Gradle 配置：
 
 ## 2. Runtime 当前生产源码树
 
-PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 18 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction + 10 个 Monitoring），分支合计 53 个生产 Kotlin 文件：
+PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 19 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction + 11 个 Monitoring），分支合计 54 个生产 Kotlin 文件：
 
 ```text
 flow-event-runtime/
@@ -63,6 +63,7 @@ flow-event-runtime/
     ├── internal/
     │   └── JobOwnership.kt
     ├── monitoring/
+    │   ├── ImmutableSnapshot.kt                 # [branch]
     │   ├── EventDropCounter.kt                  # [branch]
     │   ├── EventLatencyTracker.kt                # [branch]
     │   ├── EventMetrics.kt                       # [branch]
@@ -352,7 +353,7 @@ The production tree and file table include all ten `monitoring/` files. Correct 
 `RuntimeEventDeliveryOutcome` maps `ScopedDeliveryResult` to four fixed-cardinality values. `EventDomain.publish` and `tryPublish` pass the result kind to `FlowEventHub.observe`; `EventMetrics` exposes saturating per-kind counters. No rejection reason, subscriber identity or payload is retained. Correct Runtime inventory is now 53 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). No test source or test plan was added.
 
 
-> **R9 delivery outcome source-map reconciliation (2026-12-17):** Runtime inventory is 53 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). The monitoring tree/table now includes `RuntimeEventDeliveryOutcome.kt`; publish admission counters are separate from thrown-operation success/failure counts. The current audit reference head before this documentation commit is `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`. No test source was added.
+> **R9 delivery outcome source-map reconciliation (2026-12-17):** Runtime inventory is 54 production Kotlin files: 35 base + 19 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). The monitoring tree/table now includes `RuntimeEventDeliveryOutcome.kt`; publish admission counters are separate from thrown-operation success/failure counts. The current audit reference head before this documentation commit is `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`. No test source was added.
 
 > **R9 delivery-admission telemetry checkpoint (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** Publish and tryPublish results are now recorded as four fixed-cardinality admission outcomes, independently from thrown-operation failures. Runtime inventory remains 53 production Kotlin files (35 base + 18 branch-only, including 10 Monitoring files). No exact-head Actions run exists; no build/test pass is claimed. No Flow Event test source was added.
 
@@ -371,11 +372,11 @@ The production tree and file table include all ten `monitoring/` files. Correct 
 
 `IDEApplication.startFlowEventRuntime` collects the two `StartedEventBridge` handles and starts `superviseEventBridges` only after the startup transaction commits. The supervisor selects the first completed bridge, cancels its siblings and closes `ApplicationEventRuntime` in `NonCancellable`. This covers post-commit lifetime loss; it does not yet prove failure aggregation, parent-cancellation or close-failure behavior. No test source was added.
 
-> **PR #644 current audit checkpoint (2026-12-17, branch `docs/flow-event-editor-mainline-audit`, HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`):** Runtime inventory is 53 production Kotlin files (35 base + 18 branch-only); Contracts inventory is 19 production Kotlin files (18 domain aggregates + common identifiers). R8 now has pre-commit verification and post-commit fail-closed bridge supervision. R9 has bounded observer/metrics/trace/latency/drop counters and fixed-cardinality publish admission outcomes; periodic sampling, Core queue/backpressure integration and Diagnostics export remain open. C1 field-level KDoc and stable-ID validation are partial; collection immutability, full state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open. No current-HEAD Actions run exists; no BUILD/TEST pass is claimed. The latest complete workflow set is on old SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`. Flow Event Core's three failing test cases were identified as test assumptions/logic defects and remain unmodified under the source-first gate. The unrelated `core/actions` revision assertion was corrected; Editor Core HTTP 429 and Editor Renderer compilation failures remain unresolved. PR is open and unmerged.
+> **PR #644 current audit checkpoint (2026-12-17, branch `docs/flow-event-editor-mainline-audit`, HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`):** Runtime inventory is 54 production Kotlin files (35 base + 19 branch-only); Contracts inventory is 19 production Kotlin files (18 domain aggregates + common identifiers). R8 now has pre-commit verification and post-commit fail-closed bridge supervision. R9 has bounded observer/metrics/trace/latency/drop counters and fixed-cardinality publish admission outcomes; periodic sampling, Core queue/backpressure integration and Diagnostics export remain open. C1 field-level KDoc and stable-ID validation are partial; collection immutability, full state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open. No current-HEAD Actions run exists; no BUILD/TEST pass is claimed. The latest complete workflow set is on old SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`. Flow Event Core's three failing test cases were identified as test assumptions/logic defects and remain unmodified under the source-first gate. The unrelated `core/actions` revision assertion was corrected; Editor Core HTTP 429 and Editor Renderer compilation failures remain unresolved. PR is open and unmerged.
 
 ## 18. Current PR audit checkpoint — 2026-12-17
 
-Audit HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`; runtime production tree contains 53 Kotlin files. R8 includes pre-commit compensation verification and post-commit bridge supervision. R9 includes bounded trace, bounded topic IDs, fixed-cardinality delivery outcome counters. The current head has no Actions runs; no BUILD/TEST pass is recorded. No Runtime test source or test plan was added.
+Audit HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`; runtime production tree contains 54 Kotlin files. R8 includes pre-commit compensation verification and post-commit bridge supervision. R9 includes bounded trace, bounded topic IDs, fixed-cardinality delivery outcome counters. The current head has no Actions runs; no BUILD/TEST pass is recorded. No Runtime test source or test plan was added.
 
 ## 19. Monitor snapshot consistency and lifecycle barrier — 2026-12-18
 
@@ -387,3 +388,10 @@ The monitor's three returned collection views are defensive unmodifiable snapsho
 - `EventLatencyTracker.snapshot()` returns unmodifiable copies of bucket bounds and counts.
 
 This is source-level consistency hardening only. It does not add periodic sampling, Core queue/backpressure observation, Diagnostics export, or test evidence. No test source or test plan was added.
+
+
+## 20. Intrinsically immutable Runtime snapshot value objects — 2026-12-18
+
+Added `monitoring/ImmutableSnapshot.kt` as the shared defensive collection snapshot helper. `EventMonitorSnapshot`, `EventTraceSnapshot` and `EventLatencySnapshot` now own immutable list copies even when constructed directly or recreated through `copy`; their value semantics are retained through explicit destructuring, copy, equality, hash-code and string methods. Trace capacity, histogram bounds/count shape, non-negative counts and unique metric dimensions are validated at snapshot construction.
+
+Runtime production inventory is now **54 Kotlin files**: 35 base + 19 branch-only (3 Health Snapshot + 5 Startup Transaction + 11 Monitoring). These changes remain unverified by exact-head compilation; no test source or test plan was added.
