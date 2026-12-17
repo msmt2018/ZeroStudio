@@ -85,7 +85,7 @@ class EnvironmentInstallWorker(
         return Result.failure()
       }
 
-      val state = manager.verify(capability, force = true)
+      val state = manager.verify(capability)
       if (state.isReady) Result.success()
       else if (runAttemptCount < MAX_RETRIES) Result.retry()
       else Result.failure(workDataOf(KEY_LOG to (state.detail ?: "Post-install validation failed.")))
