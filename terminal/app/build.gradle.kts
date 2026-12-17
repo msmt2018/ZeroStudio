@@ -61,6 +61,7 @@ dependencies {
     // Other
     api(libs.common.utilcode)
     api(libs.okhttp)
+    implementation(libs.common.org.tukaani.tarxzip)
     api(project(":terminal:components"))
 
     testImplementation(libs.tests.junit)
