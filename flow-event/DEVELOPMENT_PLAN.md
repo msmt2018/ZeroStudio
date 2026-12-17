@@ -1354,3 +1354,14 @@ The production sources `CommittedTransactionCallbackSource.kt` and `LifecycleCom
 ## Contracts schema-version registry — 2026-12-18
 
 The 18 aggregate domain Topic declarations now reference the canonical compile-time constants in `contracts/common/ContractSchemaVersions.kt`. The registry pins Interaction, Editor, Workspace, Project/Build, Terminal, Debugger, Storage, Settings, Plugin, Language Server, Git, Search, Assistant, Security, Preview, Lifecycle and Collaboration at schema version 1; Network remains at version 2. The registry is the single source for the declared current versions, not a serializer, migration engine, wire-compatibility guarantee or proof of producer/consumer integration. Incompatible payload changes require an explicit version increment and a producer/consumer migration review. No test source or test plan was added; the production-first gate remains closed.
+
+
+## Runtime R9 application diagnostics composition — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open; PR #644 branch `docs/flow-event-editor-mainline-audit`.**
+
+The Runtime diagnostics path is now connected to the real application composition root. Hilt wires a consent-aware RuntimeEventObserver into ApplicationEventRuntime, a Diagnostics exporter and bounded in-memory sink, a 60-second default sampling policy, and an ApplicationDiagnosticsController. IDEApplication starts sampling only after Application Domain, Settings bridge and Connectivity bridge have passed the startup transaction readiness/commit barrier.
+
+Operational limits are explicit: consent defaults off; monitor creation is lazy and consent-gated; sampling has a 30-second hard minimum, 60-second default and one-interval initial delay; scope aggregation defaults to 64 and is hard-capped at 256; local retention is limited to 12 snapshots/one hour; no disk/database/log/network export exists. Revocation serializes against an in-flight sink write, then cancels/joins the sampler and clears monitor/sink memory. Exported snapshots omit trace, Topic/Scope IDs, payloads, Throwable data, paths and account identities.
+
+Open work: connect a user-facing Settings control to `setExportConsent`; measure Core projection and sink callback cost on target devices; verify application startup/revocation/close paths; obtain exact-head Gradle/API CI. Core counters remain best-effort lifecycle diagnostics, not queue depth or admission guarantees. R8 and R9 remain not Accepted. No test source or test plan was added. Contracts C1 remains partial: full per-domain invariants, producer/consumer call-site evidence, Scope mapping, rate/burst/payload bounds, privacy and schema evolution are still open.
