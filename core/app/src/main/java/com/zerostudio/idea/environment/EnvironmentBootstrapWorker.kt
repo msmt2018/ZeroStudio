@@ -16,7 +16,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.utils.EnvironmentCapability
-import com.zerostudio.idea.utils.EnvironmentPaths
 import com.zerostudio.idea.utils.executioncommand.TermuxCommand
 import java.util.concurrent.TimeUnit
 
@@ -31,7 +30,7 @@ class EnvironmentBootstrapWorker(
         ?: return Result.failure()
     val installGit = inputData.getBoolean(KEY_INSTALL_GIT, false)
     val installSsh = inputData.getBoolean(KEY_INSTALL_SSH, false)
-    val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
+    val manager = EnvironmentManagerProvider.get(applicationContext)
 
     return try {
       TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
