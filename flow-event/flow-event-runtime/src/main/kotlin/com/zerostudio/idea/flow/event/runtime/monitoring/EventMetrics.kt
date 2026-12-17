@@ -11,7 +11,6 @@ public data class RuntimeEventMetricSnapshot(
   public val totalDurationNanos: Long,
   public val maxDurationNanos: Long,
   /** Number of publish calls accepted by every matching partition. */
-  /** Completed without a thrown exception; admission is reported by the delivery counters below. */
   public val acceptedDeliveryCount: Long = 0L,
   /** Number of non-suspending fan-outs accepted by some but not all matching partitions. */
   public val partiallyAcceptedDeliveryCount: Long = 0L,
