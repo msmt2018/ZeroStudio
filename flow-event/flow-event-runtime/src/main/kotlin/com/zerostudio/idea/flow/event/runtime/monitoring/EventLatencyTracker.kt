@@ -15,6 +15,12 @@ public class EventLatencySnapshot(
     require(this.upperBoundsNanos.zipWithNext().all { (left, right) -> left < right })
     require(this.bucketCounts.size == this.upperBoundsNanos.size + 1)
     require(this.bucketCounts.all { it >= 0L && it <= sampleCount })
+    val bucketSampleCount = this.bucketCounts.fold(0L) { total, count ->
+      if (Long.MAX_VALUE - total < count) Long.MAX_VALUE else total + count
+    }
+    require(bucketSampleCount == sampleCount) {
+      "bucket counts must account for every latency sample"
+    }
   }
 
   public operator fun component1(): List<Long> = upperBoundsNanos

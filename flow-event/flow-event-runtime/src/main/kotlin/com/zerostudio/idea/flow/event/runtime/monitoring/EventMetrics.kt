@@ -1,5 +1,8 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
+private fun saturatedMetricSum(left: Long, right: Long): Long =
+  if (Long.MAX_VALUE - left < right) Long.MAX_VALUE else left + right
+
 /** Immutable aggregate for one fixed Runtime operation kind. */
 public data class RuntimeEventMetricSnapshot(
   public val kind: RuntimeEventKind,
@@ -29,6 +32,20 @@ public data class RuntimeEventMetricSnapshot(
     require(partiallyAcceptedDeliveryCount <= totalCount)
     require(noSubscriberCount <= totalCount)
     require(rejectedDeliveryCount <= totalCount)
+    require(saturatedMetricSum(successCount, failureCount) == totalCount) {
+      "successCount and failureCount must account for every recorded operation"
+    }
+    val deliveryCount = saturatedMetricSum(
+      saturatedMetricSum(acceptedDeliveryCount, partiallyAcceptedDeliveryCount),
+      saturatedMetricSum(noSubscriberCount, rejectedDeliveryCount),
+    )
+    require(deliveryCount <= totalCount) {
+      "delivery outcome counters cannot exceed total operation count"
+    }
+    require(deliveryCount == 0L || kind == RuntimeEventKind.PUBLISH ||
+      kind == RuntimeEventKind.TRY_PUBLISH) {
+      "delivery outcome counters are valid only for publish operations"
+    }
   }
 }
 

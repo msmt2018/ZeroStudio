@@ -271,3 +271,7 @@ The remaining C1 review is unchanged for all other open dimensions: complete dom
 ## 16. Current Contracts production status — 2026-12-18
 
 C1 remains partial. Defensive ownership of the Network transport collection is now source-implemented; the remaining domain state-machine invariants, producer/consumer evidence, Scope mapping, rate/burst and payload budgets, privacy/redaction, schema evolution and source/binary compatibility still require review. Existing test inventory remains unchanged; no test source or test plan was added.
+
+## 17. Connectivity snapshot invariant — 2026-12-17
+
+C1 source hardening now enforces the KDoc rule that `ConnectivityChanged.networkType` may be populated only when exactly one transport is present. The app bridge uses `singleOrNull()`, so its current producer follows the invariant. The transport set remains authoritative for multi-transport snapshots. This closes only this specific network-field invariant; it does not close the remaining per-domain state machine, Scope, cadence/burst, privacy, compatibility or integration gates. No tests or test planning were added.

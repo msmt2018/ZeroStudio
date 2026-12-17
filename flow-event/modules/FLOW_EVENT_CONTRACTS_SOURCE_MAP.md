@@ -267,3 +267,7 @@ This closes the collection-ownership item for the only collection-valued field f
 ## 13. Current Contracts production status — 2026-12-18
 
 The 18 aggregate domain files and common identifiers remain the 19-file production inventory. `ConnectivityChanged.transports` now has defensive immutable collection ownership. Its source-level value surface is explicitly retained, but exact compiler/API compatibility has not been verified. All other C1 open items remain open: full state invariants, authoritative producer/consumer call sites, Scope mapping, event cadence/burst and payload bounds, privacy/redaction and schema evolution. No Contracts test source or test plan was added.
+
+## 16. Connectivity snapshot invariant — 2026-12-17
+
+`ConnectivityChanged.networkType` is an optional bounded platform label. When present, exactly one transport must be reported; when multiple transports apply, the `transports` set remains authoritative and `networkType` must be null. The app bridge already derives the label with `singleOrNull()`; the public contract now rejects inconsistent external construction as well.

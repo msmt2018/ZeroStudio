@@ -134,6 +134,9 @@ public class ConnectivityChanged(
       networkType.none(Character::isISOControl))) {
       "networkType must be non-blank and at most 256 characters when provided"
     }
+    require(networkType == null || transports.size == 1) {
+      "networkType may be populated only when exactly one transport is reported"
+    }
     require(hasNetwork || (!hasInternetCapability && !isValidated)) {
       "A disconnected network cannot advertise internet capability or validation"
     }

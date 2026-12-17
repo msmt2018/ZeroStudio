@@ -334,3 +334,7 @@ Monitor, trace and latency snapshot models defensively copy every collection at 
 The current production tranche modifies 20 files: 375 additions and 49 deletions. Runtime monitoring now has coherent observation/snapshot/close serialization, intrinsically immutable metric/trace/latency snapshot value objects, histogram/trace/metric invariants, defensive Hub/Registry health lists and shorter Hub mutex scope during Domain health sampling. Contracts Network transport metadata is defensively immutable while retaining its source-level value API.
 
 No tests or test plans were added because the production-first gate remains closed. The exact current PR head has no associated Actions run; compilation, binary API compatibility and runtime behavior are not claimed as verified. Runtime periodic sampling, Core queue/backpressure and Diagnostics export remain outstanding.
+
+### Production hardening checkpoint — 2026-12-17
+
+The PR branch now has 55 Runtime production Kotlin files. Runtime-owned Hub/resource/startup identifiers share bounded validation; startup rollback snapshots are Java-level unmodifiable. Monitoring snapshots enforce count, histogram and cross-snapshot consistency invariants. Contracts additionally validates that a platform network label is present only for a single reported transport. These changes remain SOURCE status until exact-head CI and downstream compatibility review; no test source was added.

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - "docs/flow-event-editor-mainline-audit"
     paths:
       - "core/actions/**"
       - "settings.gradle.kts"

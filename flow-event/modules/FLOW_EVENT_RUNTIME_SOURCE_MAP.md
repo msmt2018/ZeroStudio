@@ -39,7 +39,7 @@ Runtime 当前 Gradle 配置：
 
 ## 2. Runtime 当前生产源码树
 
-PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 19 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction + 11 个 Monitoring），分支合计 54 个生产 Kotlin 文件：
+PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 19 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction + 11 个 Monitoring），分支合计 55 个生产 Kotlin 文件：
 
 ```text
 flow-event-runtime/
@@ -61,7 +61,8 @@ flow-event-runtime/
     │   ├── DomainState.kt
     │   └── EventDomain.kt
     ├── internal/
-    │   └── JobOwnership.kt
+    ├── RuntimeIdentifierValidation.kt # [branch]
+    └── JobOwnership.kt
     ├── monitoring/
     │   ├── ImmutableSnapshot.kt                 # [branch]
     │   ├── EventDropCounter.kt                  # [branch]
@@ -146,6 +147,7 @@ flow-event-runtime/
 | resource/ResourceLease.kt | 单个资源租约及幂等释放状态 | [x] |
 | resource/ResourceLeaseRegistry.kt | Lease 登记、重复项处理、逆序释放、失败聚合 | [x] |
 | resource/ResourceLeaseState.kt | Lease 生命周期状态 | [x] |
+| internal/RuntimeIdentifierValidation.kt | 统一校验 Runtime 自有 opaque ID：非空、最大 256 字符、无 ISO 控制字符，不做规范化 | [branch] |
 | internal/JobOwnership.kt | 判断/校验受管理 Job 的归属，保护自连接关闭路径 | [x] |
 
 ### 3.4 Operation
@@ -413,3 +415,12 @@ No tests or test plans were added.
 Current PR branch: `docs/flow-event-editor-mainline-audit`. Runtime production inventory: **54 Kotlin files** (35 base + 19 branch-only). The 11 Monitoring files include the immutable snapshot helper. R9 source now includes coherent monitor lifecycle snapshots, immutable snapshot value models, validated metric/histogram/trace state, defensive Hub/Registry snapshot lists and out-of-lock Domain sampling.
 
 Remaining R9 work: opt-in periodic sampling, Core queue/backpressure observation, Diagnostics export, and exact-head compile/API verification. R8 remains not Accepted pending fault-injection and startup/teardown failure evidence. No Runtime test source or test plan was added.
+
+## 20. Runtime identity and snapshot invariant hardening — 2026-12-17
+
+- Added `internal/RuntimeIdentifierValidation.kt` and applied it to EventHubId, ResourceLeaseRegistry IDs, startup step IDs, failed startup step IDs and rollback step IDs.
+- The shared policy rejects blank values, values over 256 characters and ISO control characters. It does not trim or normalize identifiers; EventHubId retains its existing explicit boundary-whitespace rejection.
+- Hub and Registry health snapshot lists and Runtime startup rollback failure lists use the existing Java-level unmodifiable snapshot helper.
+- Metric snapshots require success + failure counters to equal totalCount (with saturating arithmetic), combined delivery outcomes not to exceed totalCount, and delivery outcomes only on publish kinds.
+- Latency bucket counts must sum to sampleCount; monitor metric totals must agree with the latency histogram sample count, and retained trace size cannot exceed it.
+- Runtime production inventory increases from 54 to 55. No test source or test plan was added; exact-head CI remains the acceptance gate.

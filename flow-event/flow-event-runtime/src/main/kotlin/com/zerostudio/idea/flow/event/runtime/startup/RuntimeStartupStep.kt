@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.startup
 
+import com.zerostudio.idea.flow.event.runtime.internal.requireRuntimeIdentifier
+
 /**
  * One ordered startup action and the compensation returned after it succeeds.
  *
@@ -11,6 +13,6 @@ public class RuntimeStartupStep(
   public val start: suspend () -> RuntimeStartupCompensation,
 ) {
   init {
-    require(id.isNotBlank()) { "Startup step id must not be blank" }
+    requireRuntimeIdentifier(id, "Startup step id")
   }
 }

@@ -6,6 +6,7 @@ on:
       - main
       - "feat/flow-event-*"
       - "fix/flow-event-*"
+      - "docs/flow-event-editor-mainline-audit"
     paths:
       - "flow-event/**"
       - "settings.gradle.kts"

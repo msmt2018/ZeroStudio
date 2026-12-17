@@ -597,3 +597,13 @@ Exact-head compilation and concurrency evidence remain pending. No test source o
 ## 21. Current production status — 2026-12-18
 
 Runtime source inventory is 54 production Kotlin files (35 base + 19 PR-only). R9 has additional SOURCE implementation for monitor lifecycle consistency, immutable snapshot value models, metric/histogram/trace invariant validation and health snapshot lock-scope reduction. Periodic sampling, Core queue/backpressure observation and Diagnostics export remain unimplemented. R8 remains SOURCE / INTEGRATION, not Accepted. No exact-head Actions run exists for the current branch head; BUILD / TEST / API compatibility are not marked passed. The production-first gate remains active; no test source or test plan was added.
+
+## 20. Runtime identity and observability invariant hardening — 2026-12-17
+
+Runtime-owned identifiers (Hub, resource lease, startup step, failed step and rollback step) use one non-normalizing validator: non-blank, at most 256 characters, and no ISO control characters. EventHubId additionally preserves its explicit no-leading/trailing-whitespace rule. Resource/Hub/startup identifiers remain opaque identities and are not rewritten.
+
+Health snapshot lists and startup rollback failure lists must be detached Java-level unmodifiable snapshots, not merely Kotlin read-only views. The existing monitoring snapshot value objects already take defensive copies; this increment extends the same rule to startup surfaces.
+
+Monitoring DTO invariants are enforced at construction: success/failure counters account for total operations; delivery outcomes are bounded and restricted to publish kinds; latency bucket counts account for sampleCount with saturating arithmetic; aggregate metric totals equal the latency histogram sample count; retained trace size cannot exceed total samples. These are structural counter invariants, not evidence that the observer has Core queue/backpressure coverage.
+
+No test source or test plan was added. R8 failure injection/parent-cancellation/close-failure acceptance and R9 Core queue/backpressure/Diagnostics integration remain open.

@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.startup
 
+import com.zerostudio.idea.flow.event.runtime.internal.requireRuntimeIdentifier
+import com.zerostudio.idea.flow.event.runtime.monitoring.immutableSnapshotList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -85,6 +87,7 @@ public class RuntimeStartupTransaction {
   private fun validateSteps(steps: List<RuntimeStartupStep>) {
     val ids = HashSet<String>(steps.size)
     for (step in steps) {
+      requireRuntimeIdentifier(step.id, "Startup step id")
       require(ids.add(step.id)) { "Duplicate startup step id '${step.id}'" }
     }
   }
@@ -102,6 +105,6 @@ public class RuntimeStartupTransaction {
         }
       }
     }
-    return failures.toList()
+    return immutableSnapshotList(failures)
   }
 }

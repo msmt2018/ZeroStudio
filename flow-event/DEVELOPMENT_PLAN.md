@@ -1335,3 +1335,12 @@ The production sources `CommittedTransactionCallbackSource.kt` and `LifecycleCom
 > **Runtime immutable snapshot value models (2026-12-18, PR #644):** Added a shared immutable collection snapshot helper and hardened EventMonitorSnapshot, EventTraceSnapshot and EventLatencySnapshot so their constructors and copy methods cannot expose mutable collection aliases. Snapshot models validate histogram shape/counts, trace capacity, metric non-negativity and unique metric dimensions while retaining destructuring/copy/value semantics. Runtime inventory is now 54 production Kotlin files (35 base + 19 PR-only). This is source-level implementation only; exact-head compile, binary API verification, periodic sampling, Core queue/backpressure and Diagnostics export remain open. No test source or test plan was added.
 
 > **Runtime health snapshot lock-scope audit (2026-12-18, PR #644):** `FlowEventHub.healthSnapshot()` now captures the Domain reference list under the Hub mutex and samples Domain counters after releasing it, avoiding child sampling inside the Hub registry critical section. Hub/Registry snapshot collections now use Java-enforced unmodifiable defensive copies. These snapshots remain best-effort diagnostics, not transactional or synchronization primitives. Exact-head compile remains unverified; no test source or test plan was added.
+
+## PR #644 — Runtime identity / observability and Contracts invariant increment (2026-12-17)
+
+- Runtime adds one production source file, `internal/RuntimeIdentifierValidation.kt`; current PR Runtime production inventory is 55 Kotlin files.
+- Runtime Hub, resource lease and startup identities share bounded control-character validation without silent normalization. Startup rollback collections are Java-level unmodifiable snapshots.
+- Runtime monitoring DTOs enforce saturating counter consistency, publish-only delivery outcome counts, latency histogram totals, aggregate metric/latency agreement and trace/sample bounds.
+- Contracts now enforces the documented `ConnectivityChanged.networkType` single-transport rule; the existing Android bridge uses `singleOrNull()`.
+- Flow Event and Actions Core validation workflows include the dedicated PR branch in push filters.
+- No tests or test plans were added. R8/R9 and Contracts C1 remain partially open; no exact-head build/test success is claimed.

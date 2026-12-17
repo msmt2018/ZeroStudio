@@ -15,6 +15,15 @@ public class EventMonitorSnapshot(
     require(this.metrics.map { it.kind } == RuntimeEventKind.entries) {
       "metrics must contain every RuntimeEventKind exactly once in declaration order"
     }
+    val metricSampleCount = this.metrics.fold(0L) { total, metric ->
+      if (Long.MAX_VALUE - total < metric.totalCount) Long.MAX_VALUE else total + metric.totalCount
+    }
+    require(metricSampleCount == latency.sampleCount) {
+      "metric totals must agree with the latency histogram sample count"
+    }
+    require(trace.observations.size.toLong() <= latency.sampleCount) {
+      "retained trace observations cannot exceed the total observed sample count"
+    }
   }
 
   public operator fun component1(): List<RuntimeEventMetricSnapshot> = metrics
