@@ -368,12 +368,17 @@ public final class Environment {
       if (value != null && !value.isBlank()) env.put(name, value);
     }
 
-    env.put("PATH", buildPath(
-        System.getenv("PATH"), "/sbin", BIN_DIR.getAbsolutePath(),
+    String toolchainPath = buildPath(
         new File(JAVA_HOME, "bin").getAbsolutePath(),
         new File(ANDROID_HOME, "cmdline-tools/latest/bin").getAbsolutePath(),
-        new File(ANDROID_HOME, "platform-tools").getAbsolutePath(),
-        CMAKE_BIN.getAbsolutePath(), PROTOC_BIN.getAbsolutePath()));
+        CMAKE_BIN.getAbsolutePath(),
+        PROTOC_BIN.getAbsolutePath(),
+        new File(KOTLINC_HOME, "bin").getAbsolutePath(),
+        new File(KOTLIN_LSP_HOME, "bin").getAbsolutePath());
+    env.put("ANDROIDIDE_TOOLCHAIN_PATH", toolchainPath);
+    env.put("PATH", buildPath(
+        System.getenv("PATH"), "/sbin", BIN_DIR.getAbsolutePath(),
+        toolchainPath, new File(ANDROID_HOME, "platform-tools").getAbsolutePath()));
 
     // add user envs for non-failsafe sessions
     if (!forFailsafe) {
