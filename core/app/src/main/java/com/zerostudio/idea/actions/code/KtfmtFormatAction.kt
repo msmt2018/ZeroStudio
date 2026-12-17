@@ -63,7 +63,7 @@ class KtfmtFormatAction(private val context: Context, override val order: Int) :
     val file = data.get(File::class.java) ?: return false
     val activity = data.getActivity() ?: return false
 
-    if (!KtfmtEnv.isInstalled()) {
+    if (!KtfmtEnv.isInstalledAsync()) {
       val lifecycleOwner = activity.window.decorView.findViewTreeLifecycleOwner() ?: activity
 
       lifecycleOwner.lifecycleScope.launchAsyncWithProgress(
