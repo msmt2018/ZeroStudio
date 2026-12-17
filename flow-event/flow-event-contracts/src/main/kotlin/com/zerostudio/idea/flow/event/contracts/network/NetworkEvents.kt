@@ -54,6 +54,8 @@ public enum class NetworkTransportType {
  */
 public data class ConnectivityChanged(
   public val connectivity: Connectivity,
+  /** Bounded platform network classification label; no URL or request payload is included.
+   */
   public val networkType: String? = null,
   public val hasNetwork: Boolean = connectivity != Connectivity.DISCONNECTED,
   public val hasInternetCapability: Boolean = connectivity == Connectivity.CONNECTED,
@@ -63,8 +65,12 @@ public data class ConnectivityChanged(
   public val transports: Set<NetworkTransportType> = emptySet(),
 ) : NetworkEvent {
   init {
-    require(networkType == null || networkType.isNotBlank() && networkType.length <= 256) {
+    require(networkType == null || (networkType.isNotBlank() && networkType.length <= 256 &&
+      networkType.none(Character::isISOControl))) {
       "networkType must be non-blank and at most 256 characters when provided"
+    }
+    require(hasNetwork || (!hasInternetCapability && !isValidated)) {
+      "A disconnected network cannot advertise internet capability or validation"
     }
     require(!isValidated || hasInternetCapability) {
       "A validated network must advertise internet capability"
@@ -112,6 +118,8 @@ public enum class RequestOutcome { COMPLETED, FAILED, CANCELLED }
 public data class HttpRequestFinished(
   public val requestId: RequestId,
   public val outcome: RequestOutcome,
+  /** HTTP response status when one was received; absent when the request ended before a response.
+   */
   public val statusCode: Int? = null,
   public val failureCode: FailureCode? = null,
 ) : NetworkEvent {
@@ -143,6 +151,8 @@ public data class TransferLifecycleChanged(
   public val transferId: TransferId,
   public val direction: TransferDirection,
   public val status: TransferStatus,
+  /** Aggregate transfer counters only; transferred bytes and content are not embedded.
+   */
   public val progress: ProgressSnapshot? = null,
   public val failureCode: FailureCode? = null,
 ) : NetworkEvent {
@@ -170,6 +180,8 @@ public enum class WebSocketStatus { CONNECTED, DISCONNECTED, MESSAGE_AVAILABLE, 
 public data class WebSocketChanged(
   public val connectionId: ResourceId,
   public val status: WebSocketStatus,
+  /** Opaque reference to a bounded WebSocket message; message content remains external.
+   */
   public val message: ResourceId? = null,
   public val failureCode: FailureCode? = null,
 ) : NetworkEvent {

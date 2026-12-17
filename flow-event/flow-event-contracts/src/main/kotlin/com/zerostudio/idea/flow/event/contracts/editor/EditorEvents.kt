@@ -33,6 +33,8 @@ public enum class DocumentTransition { CREATED, OPENED, CLOSED, RENAMED, DELETED
  * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
  */
 public data class DocumentLifecycleChanged(
+  /** Stable identity of the document whose lifecycle or save state changed.
+   */
   public val documentId: DocumentId,
   public val projectId: ProjectId,
   public val transition: DocumentTransition,
@@ -46,6 +48,8 @@ public data class DocumentLifecycleChanged(
  * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
  */
 public data class DocumentDirtyChanged(
+  /** Stable identity of the document whose lifecycle or save state changed.
+   */
   public val documentId: DocumentId,
   public val revision: ContractRevision,
   public val dirty: Boolean,
@@ -63,7 +67,11 @@ public enum class SaveOutcome { SAVED, FAILED, CANCELLED }
  * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
  */
 public data class DocumentSaveCompleted(
+  /** Correlation identity for the save request; it does not carry document content.
+   */
   public val requestId: RequestId,
+  /** Stable identity of the document whose lifecycle or save state changed.
+   */
   public val documentId: DocumentId,
   public val outcome: SaveOutcome,
   public val failureCode: FailureCode? = null,
@@ -88,6 +96,8 @@ public enum class EditorInstanceTransition { CREATED, DISPOSED, FOCUSED, BLURRED
  */
 public data class EditorInstanceLifecycleChanged(
   public val editorInstanceId: EditorInstanceId,
+  /** Stable identity of the document whose lifecycle or save state changed.
+   */
   public val documentId: DocumentId,
   public val transition: EditorInstanceTransition,
 ) : EditorEvent
@@ -99,6 +109,8 @@ public data class EditorInstanceLifecycleChanged(
  * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
  */
 public data class DocumentState(
+  /** Stable identity of the document whose lifecycle or save state changed.
+   */
   public val documentId: DocumentId,
   public val revision: ContractRevision,
   public val dirty: Boolean,

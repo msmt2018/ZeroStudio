@@ -46,6 +46,8 @@ public data class TerminalLifecycleChanged(
  * outside Contracts. Runtime adapters assign the routing scope.
  */
 public data class TerminalSessionChanged(
+  /** Identity of the terminal session that owns this event.
+   */
   public val sessionId: SessionId,
   public val transition: SessionTransition,
   /** Process exit status; present only after the session reaches EXITED. */
@@ -70,7 +72,11 @@ public enum class CommandStatus { SUBMITTED, STARTED, COMPLETED, FAILED, CANCELL
  * outside Contracts. Runtime adapters assign the routing scope.
  */
 public data class CommandLifecycleChanged(
+  /** Identity of the terminal session that owns this event.
+   */
   public val sessionId: SessionId,
+  /** Identity of the submitted command operation, stable across its lifecycle events.
+   */
   public val operationId: OperationId,
   public val status: CommandStatus,
   public val exitCode: Int? = null,
@@ -106,13 +112,19 @@ public enum class OutputChannel { STDOUT, STDERR }
  * terminal stream owner. It is not a transport for stdout/stderr content.
  */
 public data class TerminalOutputAvailable(
+  /** Identity of the terminal session that owns this event.
+   */
   public val sessionId: SessionId,
   public val channel: OutputChannel,
+  /** Opaque reference to a bounded output chunk; stdout/stderr bytes are not embedded.
+   */
   public val chunk: ResourceId,
   /** Monotonic output-chunk sequence within this terminal session and channel. */
   public val sequence: Long,
   /** Exact byte length of the referenced bounded chunk, not the chunk contents. */
   public val byteCount: Int,
+  /** True when the producer truncated the referenced output chunk to its configured bound.
+   */
   public val truncated: Boolean = false,
 ) : TerminalEvent {
   init {
@@ -127,6 +139,8 @@ public data class TerminalOutputAvailable(
  * outside Contracts. Runtime adapters assign the routing scope.
  */
 public data class PtyFailure(
+  /** Identity of the terminal session that owns this event.
+   */
   public val sessionId: SessionId,
   public val failureCode: FailureCode,
 ) : TerminalEvent
@@ -143,6 +157,8 @@ public enum class PtyTransition { CREATED, STARTED, RESIZED, EXITED, ERROR, CLOS
  * outside Contracts. Runtime adapters assign the routing scope.
  */
 public data class PtyLifecycleChanged(
+  /** Identity of the terminal session that owns this event.
+   */
   public val sessionId: SessionId,
   public val ptyId: ResourceId,
   public val transition: PtyTransition,
@@ -167,9 +183,13 @@ public enum class DeviceBridgeStatus { CONNECTED, DISCONNECTED, COMMAND_STARTED,
  * outside Contracts. Runtime adapters assign the routing scope.
  */
 public data class DeviceBridgeChanged(
+  /** Identity of the terminal session that owns this event.
+   */
   public val sessionId: SessionId,
   public val deviceId: ResourceId,
   public val status: DeviceBridgeStatus,
+  /** Identity of the submitted command operation, stable across its lifecycle events.
+   */
   public val operationId: OperationId? = null,
   public val failureCode: FailureCode? = null,
 ) : TerminalEvent {

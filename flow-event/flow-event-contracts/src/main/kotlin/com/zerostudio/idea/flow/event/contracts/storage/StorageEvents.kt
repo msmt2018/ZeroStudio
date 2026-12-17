@@ -32,6 +32,8 @@ public enum class StorageAvailability { AVAILABLE, UNAVAILABLE, FULL, PERMISSION
  * use its stable identifiers/revisions for coordination. storage availability, operation, cache and snapshot outcome facts; transaction contents and database/platform handles are excluded.
  */
 public data class StorageStateChanged(
+  /** Opaque storage-volume/provider identity; it is not a filesystem path.
+   */
   public val storageId: ResourceId,
   public val availability: StorageAvailability,
   /** Total storage capacity when the platform can report it. */
@@ -72,6 +74,8 @@ public data class StorageOperationChanged(
   public val kind: StorageOperationKind,
   public val status: StorageOperationStatus,
   public val failureCode: FailureCode? = null,
+  /** Opaque reference to the conflict record; conflict content remains in the storage API.
+   */
   public val conflictId: ConflictId? = null,
 ) : StorageEvent {
   init {
@@ -98,6 +102,8 @@ public enum class CacheTransition { HIT, MISS, INVALIDATED, CLEARED }
 public data class CacheChanged(
   public val cacheId: ResourceId,
   public val transition: CacheTransition,
+  /** Revision of the corresponding cache or storage state.
+   */
   public val revision: EventVersion,
 ) : StorageEvent
 
@@ -107,6 +113,10 @@ public data class CacheChanged(
  * use its stable identifiers/revisions for coordination. storage availability, operation, cache and snapshot outcome facts; transaction contents and database/platform handles are excluded.
  */
 public data class SnapshotRestored(
+  /** Identity of the materialized snapshot that was restored.
+   */
   public val snapshotId: ResourceId,
+  /** Revision of the corresponding cache or storage state.
+   */
   public val revision: EventVersion,
 ) : StorageEvent

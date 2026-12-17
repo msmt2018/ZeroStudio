@@ -59,6 +59,8 @@ public data class FileChanged(
   public val path: WorkspacePath,
   /** Previous workspace-relative path, present only for move and rename transitions. */
   public val previousPath: WorkspacePath? = null,
+  /** Revision of file metadata; it is distinct from the document content revision.
+   */
   public val metadataRevision: EventVersion,
 ) : WorkspaceEvent {
   init {
@@ -87,9 +89,13 @@ public enum class FileOperationStatus { STARTED, PROGRESS, COMPLETED, FAILED, CA
  */
 public data class FileOperationChanged(
   public val workspaceId: WorkspaceId,
+  /** Owner-issued identity for this file operation, stable for its lifetime.
+   */
   public val operationId: OperationId,
   public val kind: FileOperationKind,
   public val status: FileOperationStatus,
+  /** Aggregate work counters for this operation; file bytes and file content are not embedded.
+   */
   public val progress: ProgressSnapshot? = null,
   public val failureCode: FailureCode? = null,
 ) : WorkspaceEvent {
@@ -181,8 +187,12 @@ public data class RecentFileChanged(
  */
 public data class FileTreeState(
   public val workspaceId: WorkspaceId,
+  /** Opaque reference to a bounded file-tree snapshot; the tree contents are resolved separately.
+   */
   public val snapshot: ResourceId,
   public val selectedFileId: FileId?,
+  /** Number of expanded nodes represented by the file-tree state.
+   */
   public val expandedNodeCount: Int,
   public val revision: EventVersion,
 ) {

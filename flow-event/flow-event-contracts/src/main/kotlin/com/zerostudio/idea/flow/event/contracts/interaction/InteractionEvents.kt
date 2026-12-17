@@ -26,6 +26,8 @@ public object InteractionTopics {
  * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
  */
 public data class ActionTriggered(
+  /** Stable action identifier emitted by the action owner; it is not a display label.
+   */
   public val actionId: String,
   public val windowId: WindowId? = null,
   public val correlationId: CorrelationId? = null,
@@ -41,6 +43,8 @@ public data class ActionTriggered(
  * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
  */
 public data class NavigationRequested(
+  /** Stable route identifier resolved by the navigation owner; route arguments are not embedded.
+   */
   public val routeId: String,
   public val windowId: WindowId,
   public val correlationId: CorrelationId? = null,
@@ -78,6 +82,8 @@ public enum class DialogOutcome { OPENED, CLOSED, CONFIRMED, CANCELLED, DISMISSE
  * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
  */
 public data class DialogCompleted(
+  /** Stable dialog identity; dialog text and view references are not embedded.
+   */
   public val dialogId: String,
   public val outcome: DialogOutcome,
   public val windowId: WindowId,
@@ -94,6 +100,8 @@ public data class DialogCompleted(
  */
 public data class TabSelected(
   public val windowId: WindowId,
+  /** Stable identity of the selected tab, not its visible title.
+   */
   public val tabId: String,
 ) : InteractionEvent {
   init {
@@ -107,7 +115,11 @@ public data class TabSelected(
  * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
  */
 public data class MenuActionTriggered(
+  /** Stable menu identifier; menu contents and UI objects are not embedded.
+   */
   public val menuId: String,
+  /** Stable action identifier emitted by the action owner; it is not a display label.
+   */
   public val actionId: String,
   public val windowId: WindowId,
 ) : InteractionEvent {
@@ -124,9 +136,17 @@ public data class MenuActionTriggered(
  * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
  */
 public data class SelectionState(
+  /** Stable identity of the selection owner; it is not an authorization principal.
+   */
   public val ownerId: String,
+  /** Opaque handle to the selected resource; null exactly when selectedCount is zero.
+   */
   public val selection: ResourceId?,
+  /** Number of selected resources represented by this state snapshot.
+   */
   public val selectedCount: Int,
+  /** Revision of this owner's selection state; consumers compare only within the same owner.
+   */
   public val revision: EventVersion,
 ) {
   init {

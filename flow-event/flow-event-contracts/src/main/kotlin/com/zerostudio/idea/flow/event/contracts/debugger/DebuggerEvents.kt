@@ -74,9 +74,13 @@ public enum class InspectionStatus { STARTED, PROGRESS, COMPLETED, FAILED }
  */
 public data class InspectionLifecycleChanged(
   public val sessionId: SessionId,
+  /** Stable identity of the inspection operation.
+   */
   public val operationId: String,
   public val status: InspectionStatus,
   public val progress: ProgressSnapshot? = null,
+  /** Count of inspection findings only; finding text and source ranges are not embedded.
+   */
   public val findingCount: Int? = null,
   public val failureCode: FailureCode? = null,
 ) : DebuggerEvent {
@@ -109,8 +113,14 @@ public enum class ProfileSampleKind { CPU, MEMORY, NETWORK, FRAME }
 public data class ProfileSampleBatchAvailable(
   public val sessionId: SessionId,
   public val kind: ProfileSampleKind,
+  /** Opaque reference to a bounded profiler sample batch; sample payloads remain external.
+   */
   public val batch: ResourceId,
+  /** Sequence number of the first sample, scoped to this session and profile kind.
+   */
   public val firstSequence: Long,
+  /** Number of samples represented by the referenced batch.
+   */
   public val sampleCount: Int,
 ) : DebuggerEvent {
   init {
@@ -155,6 +165,8 @@ public data class RuntimeProcessChanged(
  */
 public data class PerformanceThresholdExceeded(
   public val sessionId: SessionId,
+  /** Stable metric identifier, not a user-facing metric label.
+   */
   public val metricId: String,
   public val threshold: Long,
   public val observed: Long,
@@ -180,6 +192,8 @@ public enum class MemoryPressure { NORMAL, LOW, CRITICAL }
 public data class MemoryPressureChanged(
   public val sessionId: SessionId,
   public val pressure: MemoryPressure,
+  /** Optional memory quantity observed by the pressure monitor, expressed in bytes.
+   */
   public val observedBytes: Long? = null,
 ) : DebuggerEvent {
   init {

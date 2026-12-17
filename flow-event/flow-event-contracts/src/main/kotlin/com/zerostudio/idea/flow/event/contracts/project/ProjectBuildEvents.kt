@@ -53,6 +53,8 @@ public enum class ModuleTransition { ADDED, REMOVED, CHANGED, SYNC_STARTED, SYNC
  */
 public data class ModuleChanged(
   public val projectId: ProjectId,
+  /** Stable module identity within the owning project; not a display name.
+   */
   public val moduleId: String,
   public val transition: ModuleTransition,
   public val revision: EventVersion,
@@ -77,6 +79,8 @@ public data class BuildLifecycleChanged(
   public val buildId: BuildId,
   public val projectId: ProjectId,
   public val status: BuildStatus,
+  /** Aggregate completed/total work counters for the reported build or task operation.
+   */
   public val progress: ProgressSnapshot? = null,
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
@@ -105,6 +109,8 @@ public data class TaskLifecycleChanged(
   public val taskId: TaskId,
   public val buildId: BuildId,
   public val status: TaskStatus,
+  /** Aggregate completed/total work counters for the reported build or task operation.
+   */
   public val progress: ProgressSnapshot? = null,
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
@@ -131,6 +137,8 @@ public enum class DependencyStatus { RESOLVED, FAILED, CHANGED }
  */
 public data class DependencyResolutionChanged(
   public val projectId: ProjectId,
+  /** Dependency coordinate used by the resolver; resolved artifact bytes are not embedded.
+   */
   public val coordinate: String,
   public val status: DependencyStatus,
   public val failureCode: FailureCode? = null,
@@ -158,6 +166,8 @@ public data class GradleSyncChanged(
   public val projectId: ProjectId,
   public val operationId: OperationId,
   public val status: GradleSyncStatus,
+  /** Aggregate completed/total work counters for the reported build or task operation.
+   */
   public val progress: ProgressSnapshot? = null,
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
@@ -184,6 +194,8 @@ public enum class ArtifactTransition { CREATED, UPDATED, DELETED }
  */
 public data class ArtifactChanged(
   public val projectId: ProjectId,
+  /** Stable artifact identity; artifact contents remain outside the event payload.
+   */
   public val artifactId: String,
   public val transition: ArtifactTransition,
 ) : ProjectBuildEvent {
@@ -201,6 +213,8 @@ public data class BuildState(
   public val buildId: BuildId,
   public val projectId: ProjectId,
   public val status: BuildStatus,
+  /** Aggregate completed/total work counters for the reported build or task operation.
+   */
   public val progress: ProgressSnapshot? = null,
 ) {
   init {
