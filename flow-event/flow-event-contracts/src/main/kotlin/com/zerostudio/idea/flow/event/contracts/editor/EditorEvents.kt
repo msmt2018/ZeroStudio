@@ -18,7 +18,7 @@ public sealed interface EditorEvent : Event
  */
 public object EditorTopics {
   public val events: EventTopic<EditorEvent> =
-    EventTopic.of<EditorEvent>("zerostudio.editor.events")
+    EventTopic.of<EditorEvent>("zerostudio.editor.events", schemaVersion = 1)
 }
 
 /**
