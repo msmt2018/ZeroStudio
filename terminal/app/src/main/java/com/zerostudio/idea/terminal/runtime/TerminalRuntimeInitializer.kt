@@ -21,15 +21,15 @@ import com.zerostudio.idea.terminal.shared.termux.theme.TermuxThemeUtils
  */
 object TerminalRuntimeInitializer {
     @Volatile
-    private var initialized = false
+    private var initializedApplication: Application? = null
 
     @Synchronized
     fun initialize(application: Application) {
-        if (initialized) return
-
-        // Terminal's legacy Settings and storage facades resolve this application.
+        // Always refresh these globals: Robolectric and process recreation can
+        // supply a new Application instance while this object remains loaded.
         terminalApplication = application
         TerminalResources.application = application
+        if (initializedApplication === application) return
 
         val context = application.applicationContext
         Logger.setDefaultLogTag(TermuxConstants.TERMUX_APP_NAME)
@@ -72,7 +72,7 @@ object TerminalRuntimeInitializer {
             TermuxShellEnvironment.writeEnvironmentToFile(application)
         }
 
-        initialized = true
+        initializedApplication = application
     }
 
     private const val TERMUX_LOG_TAG = "ZeroStudio-Terminal"
