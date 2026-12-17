@@ -41,6 +41,7 @@ import com.zerostudio.idea.fragments.onboarding.OnboardingInfoFragment
 import com.zerostudio.idea.fragments.onboarding.PermissionsFragment
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
+import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.*
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
@@ -222,6 +223,9 @@ class OnboardingActivity : AppIntro2() {
 
   private fun tryNavigateToMainIfSetupIsCompleted(): Boolean {
     if (isSetupCompleted()) {
+      // Persist completion and the exact JDK/SDK anchors only after all onboarding
+      // requirements pass. The normal launcher path will not rescan these trees.
+      if (!StartupStateStore.markSetupComplete(this)) return false
       startActivity(Intent(this, MainActivity::class.java))
       finish()
       return true
