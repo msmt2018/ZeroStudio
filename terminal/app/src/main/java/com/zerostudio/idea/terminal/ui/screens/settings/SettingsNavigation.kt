@@ -361,8 +361,29 @@ private fun TerminalSettings() {
                             Text(stringResource(terminalEnvironmentDescriptionRes(environment, root)))
                             TerminalEnvironmentSegmentedSelector(
                                 selectedEnvironment = environment,
-                                onSelected = {
-                                    mode = terminalEnvironmentToWorkingMode(it, root)
+                                onSelected = { selected ->
+                                    mode = terminalEnvironmentToWorkingMode(selected, root)
+                                    when (selected) {
+                                        TerminalEnvironmentOption.DEBIAN -> {
+                                            if (rootfsSourceId != RootfsCatalog.DEBIAN_LXC_DEFAULT &&
+                                                rootfsSourceId != RootfsCatalog.DEBIAN_LXC_CLOUD
+                                            ) rootfsSourceId = RootfsCatalog.DEBIAN_LXC_DEFAULT
+                                        }
+                                        TerminalEnvironmentOption.UBUNTU -> {
+                                            if (rootfsSourceId == RootfsCatalog.DEBIAN_LXC_DEFAULT ||
+                                                rootfsSourceId == RootfsCatalog.DEBIAN_LXC_CLOUD
+                                            ) rootfsSourceId = RootfsCatalog.UBUNTU_WSL_STANDARD
+                                        }
+                                        else -> Unit
+                                    }
+                                    if (selected == TerminalEnvironmentOption.DEBIAN || selected == TerminalEnvironmentOption.UBUNTU) {
+                                        val recommended = RootfsCatalog.recommended(catalogEntries, rootfsSourceId, Build.SUPPORTED_ABIS)
+                                        if (recommended != null) {
+                                            selectedVersionKey = recommended.versionKey
+                                            linuxVersion = recommended.url
+                                            Settings.linux_distribution_version = recommended.url
+                                        }
+                                    }
                                     Settings.working_Mode = mode
                                 },
                             )
