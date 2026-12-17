@@ -520,12 +520,12 @@ util/
 
 Gradle project：:flow-event:flow-event-contracts；package：com.zerostudio.idea.flow.event.contracts。
 
-当前 main 已有 19 个生产 Kotlin 文件（18 个业务域聚合文件 + common/Identifiers.kt）和 1 个 Contracts 测试文件。18 个 Topic root 已存在，但不等于 18 个领域均已接入业务 Producer/Consumer。
+当前 PR #644 Contracts 树有 20 个生产 Kotlin 文件（18 个业务域聚合文件 + common/Identifiers.kt + common/ContractSchemaVersions.kt）和 1 个既有 Contracts 测试文件。18 个 Topic root 已存在，但不等于 18 个领域均已接入业务 Producer/Consumer。
 
 - [Contracts 生产级开发计划](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)
 - [Contracts 独立源码文件地图](./modules/FLOW_EVENT_CONTRACTS_SOURCE_MAP.md)
 
-开发计划定义 Fact / State / Progress / Request / Terminal Outcome、Topic/schema、ID/revision、payload/privacy、producer/consumer 准入、API 兼容、测试和实施门禁。源码地图逐项记录当前 19 个生产文件、1 个测试文件、契约族和条件性拆分候选。
+开发计划定义 Fact / State / Progress / Request / Terminal Outcome、Topic/schema、ID/revision、payload/privacy、producer/consumer 准入、API 兼容、测试和实施门禁。源码地图逐项记录当前 PR 分支 20 个生产文件、1 个既有测试文件、契约族和条件性拆分候选。
 
 当前已确认的业务接线主要是 Settings 与 Network connectivity 的 app bridges；其余领域仍需真实调用点审计。Contracts 依赖 Core；Runtime 依赖 Core + Contracts，依赖方向不得反转。文件存在、业务接入、测试通过和模块 Accepted 必须分开标记。
 
@@ -863,7 +863,7 @@ include(
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | 旧 EventBus 三模块仍 include；app/common/projects/preferences 及 annotation processor 仍有依赖或索引配置；P0 文档明确本地 exhaustive scan、generated source、构建和逐调用点生命周期核验未完成。 |
 | P1 — Core | **生产源码存在；当前 main exact-head Flow Event 验证待补** | Core 已有完整生产/测试源码。最近可定位的 Flow Event Modules Verification #49383409420 在旧 head 2bcecc0b 失败于 Core compile（重复声明 activeUpstreamCount）；当前 main SHA f29baf6b745d816a4e55c054bead59c2a4348a9c 未找到 Flow Event 专项 run，不能将旧 run 当作当前 head 结果。 |
-| P2 — Contracts | **首批源码已在 main；真实业务闭环和验收未完成** | 19 个生产 Kotlin 文件、1 个测试文件；18 个 typed Topic roots。已确认 Settings / Network app bridge 使用，其他域不能仅凭 Topic 声明标记已集成。 |
+| P2 — Contracts | **首批源码已在 main；真实业务闭环和验收未完成** | PR #644 当前 20 个生产 Kotlin 文件、1 个既有测试文件；18 个 typed Topic roots。已确认 Settings / Network app bridge 使用，其他域不能仅凭 Topic 声明标记已集成。 |
 | P3 — Android | **模块源码已存在；exact-head 验收待补** | flow-event-android 已存在 Lifecycle、Compose、dispatcher、callback/listener adapters 和测试；不代表 app bridge 或 Android module 当前 exact-head CI 已通过。 |
 | P4 — Editor | **部分实现** | editor-core/editor-runtime 有 Editor-specific typed events/adapters；文档与实际 editor source map 描述的 document/session producer 接线仍需逐项核对，不能当作通用 Runtime。 |
 | P5 — Runtime | **基础实现已存在；模块验收未完成** | 35 个生产 Kotlin 文件、8 个模块测试文件；Hub/Domain/Scope managers、SubscriptionGroup、Resource Lease、Operation lifecycle、Pending Request 已实现。Settings / Network 两条 app bridge 已接入。Recovery、Health/Monitoring、Startup Rollback、domain facade 和其他业务域接入仍待开发。 |
