@@ -31,7 +31,7 @@ import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsDownloader
-import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsInstaller
+import com.zerostudio.idea.terminal.rootfs.RootfsInstaller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -703,7 +703,7 @@ private suspend fun setupEnvironment(
                 val artifact = rootfsArtifact
                     ?: throw IllegalStateException("RootFS artifact was not resolved before installation")
                 runOnUiThread { onStatus("Installing ${artifact.distribution.replaceFirstChar(Char::uppercase)} ${artifact.release}") }
-                UbuntuRootfsInstaller.install(application!!, artifact) { line ->
+                RootfsInstaller.install(application!!, artifact) { line ->
                     runOnUiThread { onInstallLog(line) }
                 }
             }
