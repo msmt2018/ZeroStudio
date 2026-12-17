@@ -38,7 +38,7 @@ object UbuntuRootfsDownloader {
     }
 
     suspend fun download(
-        artifact: UbuntuRootfsArtifact,
+        artifact: RootfsArtifact,
         destination: File,
         onProgress: (UbuntuRootfsDownloadProgress) -> Unit = {},
     ): UbuntuRootfsDownloadResult = withContext(Dispatchers.IO) {
@@ -132,7 +132,7 @@ object UbuntuRootfsDownloader {
     }
 
     private fun resolveExpectedSha256(
-        artifact: UbuntuRootfsArtifact,
+        artifact: RootfsArtifact,
         archiveDirectory: File,
     ): String? {
         val checksumDirectory = File(archiveDirectory, ".checksums")
