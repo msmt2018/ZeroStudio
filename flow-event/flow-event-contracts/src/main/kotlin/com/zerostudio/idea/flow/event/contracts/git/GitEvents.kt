@@ -18,7 +18,7 @@ public sealed interface GitEvent : Event
  */
 public object GitTopics {
   public val events: EventTopic<GitEvent> =
-    EventTopic.of<GitEvent>("zerostudio.git.events")
+    EventTopic.of<GitEvent>("zerostudio.git.events", schemaVersion = 1)
 }
 
 /**
