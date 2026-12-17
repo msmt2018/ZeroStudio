@@ -329,6 +329,12 @@ private fun TerminalSettings() {
                 }
             }
         }
+        Text(
+            "proroot © coderred · upstream v1.2.8 · Proprietary binary license. See terminal/docs/proroot-runtime.md.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 
     PreferenceGroup(heading = stringResource(strings.settings_sessions)) {
