@@ -765,6 +765,10 @@ dependencies {
 
     return performBuildTasks(
         CompletableFuture.supplyAsync {
+          // This future can start before performBuildTasks' preflight stage completes.
+          // Establish the filesystem/toolchain barrier inside the actual build worker too.
+          Environment.prepareBaseDirectoriesAsync().join()
+
           // Logger init-script creation touches the filesystem. Keep it on this worker,
           // never on the Activity thread that invokes executeTasks().
           if (injectLogger) {
