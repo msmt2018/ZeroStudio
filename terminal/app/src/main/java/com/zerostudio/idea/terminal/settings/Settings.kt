@@ -50,6 +50,11 @@ object Settings {
         get() = Preference.getInt(key = "workingMode", default = WorkingMode.ALPINE)
         set(value) = Preference.setInt(key = "workingMode",value)
 
+    /** Linux userspace execution backend: auto, proot, proroot, or chroot. */
+    var rootfs_execution_backend
+        get() = Preference.getString(key = "rootfs_execution_backend", default = "auto")
+        set(value) = Preference.setString(key = "rootfs_execution_backend", value)
+
     /** Ubuntu release used to select the versioned rootfs archive. */
     var linux_distribution_version
         get() = Preference.getString(key = "linux_distribution_version", default = "24.04")
