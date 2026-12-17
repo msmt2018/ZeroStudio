@@ -16,7 +16,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.slf4j.LoggerFactory
 
 /**
  * Terminal process runtime. This is invoked by the terminal entry point, never by
@@ -25,7 +24,6 @@ import org.slf4j.LoggerFactory
 object TerminalRuntimeBootstrap {
     private val mutex = Mutex()
     @Volatile private var initialized = false
-    private val log = LoggerFactory.getLogger(TerminalRuntimeBootstrap::class.java)
 
     /** Assigns Termux's process references without touching the filesystem. */
     fun attach(context: Context) {
@@ -59,10 +57,16 @@ object TerminalRuntimeBootstrap {
                     if (appsError == null) {
                         TermuxAmSocketServer.setupTermuxAmSocketServer(app)
                     } else {
-                        log.error("Unable to prepare apps/termux-app directory: {}", appsError)
+                        Logger.logErrorExtended(
+                            TermuxConstants.TERMUX_APP_NAME,
+                            "Unable to prepare apps/termux-app directory\n$appsError",
+                        )
                     }
                 } else {
-                    log.error("Termux files directory is not accessible: {}", filesError)
+                    Logger.logErrorExtended(
+                        TermuxConstants.TERMUX_APP_NAME,
+                        "Termux files directory is not accessible\n$filesError",
+                    )
                 }
 
                 TermuxShellEnvironment.init(app)
