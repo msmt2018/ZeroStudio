@@ -54,7 +54,7 @@ object Rootfs {
                 WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT,
             )
         ) return null
-        return if (Settings.use_custom_rootfs_url) {
+        val resolved = if (Settings.use_custom_rootfs_url) {
             UbuntuRootfsCatalog.resolveCustom(
                 url = Settings.custom_rootfs_url,
                 supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
@@ -63,6 +63,16 @@ object Rootfs {
             UbuntuRootfsCatalog.resolve(
                 version = Settings.linux_distribution_version,
                 supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
+            )
+        }
+        return resolved?.let { artifact ->
+            if (artifact.distribution != "custom") artifact
+            else artifact.copy(
+                distribution = if (workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT) {
+                    "debian"
+                } else {
+                    "ubuntu"
+                },
             )
         }
     }
