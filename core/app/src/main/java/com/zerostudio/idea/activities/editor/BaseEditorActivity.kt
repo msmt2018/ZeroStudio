@@ -84,6 +84,7 @@ import com.zerostudio.idea.preferences.internal.BuildPreferences
 import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.tasks.cancelIfActive
 import com.zerostudio.idea.tasks.runOnUiThread
+import com.zerostudio.idea.syntax.colorschemes.SchemeAndroidIDE
 import com.zerostudio.idea.ui.SoraSymbolTextDocument
 import com.zerostudio.idea.ui.CodeEditorView
 import com.zerostudio.idea.ui.ContentTranslatingDrawerLayout
@@ -108,6 +109,7 @@ import com.zerostudio.idea.widget.editor.symbolinput.v2.model.ClipboardOperation
 import com.zerostudio.idea.xml.resources.ResourceTableRegistry
 import com.zerostudio.idea.xml.versions.ApiVersionsRegistry
 import com.zerostudio.idea.xml.widgets.WidgetTableRegistry
+import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.event.SubscriptionReceipt
 import java.io.File
@@ -443,6 +445,9 @@ abstract class BaseEditorActivity :
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+
+    // Editor-only color scheme initialization is deferred until the editor feature is entered.
+    EditorColorScheme.setDefault(SchemeAndroidIDE.newInstance(null))
 
     this.optionsMenuInvalidator = Runnable {
       if (!isDestroying && !isFinishing) super.invalidateOptionsMenu()
