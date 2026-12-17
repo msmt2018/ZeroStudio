@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.preview
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ComponentId
@@ -18,7 +20,7 @@ public sealed interface PreviewEvent : Event
  */
 public object PreviewTopics {
   public val events: EventTopic<PreviewEvent> =
-    EventTopic.of<PreviewEvent>("zerostudio.preview.events", schemaVersion = 1)
+    EventTopic.of<PreviewEvent>("zerostudio.preview.events", schemaVersion = ContractSchemaVersions.PREVIEW)
 }
 
 /**
