@@ -51,6 +51,7 @@ ARGS="$ARGS -b /data"
 ARGS="$ARGS -b /dev/urandom:/dev/random"
 ARGS="$ARGS -b /proc"
 ARGS="$ARGS -b $TERMIX_PREFIX"
+ARGS="$ARGS -b $TERMIX_PREFIX/dev-environment:/opt/zerostudio"
 ARGS="$ARGS -b $TERMIX_PREFIX/local/stat:/proc/stat"
 ARGS="$ARGS -b $TERMIX_PREFIX/local/vmstat:/proc/vmstat"
 
