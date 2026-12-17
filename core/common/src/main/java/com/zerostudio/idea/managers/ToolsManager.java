@@ -91,6 +91,11 @@ public class ToolsManager {
       final ExecutorService initExecutor = getOrCreateInitExecutor();
 
       INIT_FUTURE = CompletableFuture.runAsync(() -> {
+        // Environment publishes paths during process startup, but directory creation and
+        // executable metadata work are asynchronous. Tool installation is an explicit
+        // feature operation, so wait for its directory prerequisites on this worker thread.
+        Environment.prepareSecondaryDirectoriesAsync().join();
+
         // Load installed JDK distributions only when tooling is actually initialized.
         IJdkDistributionProvider.getInstance().loadDistributions();
 
