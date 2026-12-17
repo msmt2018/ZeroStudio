@@ -18,7 +18,6 @@ package com.zerostudio.idea.utils;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.os.Build;
 import android.os.Trace;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
@@ -128,7 +127,6 @@ public final class Environment {
     
   public static File ANDROIDIDE;
 
-  /** Initializes path metadata and asynchronously schedules environment preparation. */
   /**
    * Publishes the path table without performing filesystem probes, mkdirs, chmod or directory
    * enumeration on the caller thread. The small property publication is kept synchronous because
