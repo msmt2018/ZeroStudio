@@ -162,7 +162,7 @@ class RootfsInstaller(
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun download(
+    internal fun download(
         url: String,
         target: File,
         onProgress: (RootfsInstallProgress) -> Unit,
