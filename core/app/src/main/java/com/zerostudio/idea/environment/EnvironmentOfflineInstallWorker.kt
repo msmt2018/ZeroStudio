@@ -46,6 +46,8 @@ class EnvironmentOfflineInstallWorker(
     return try {
       TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
       manager.prepareBaseDirectories().getOrThrow()
+      manager.markPreparing(EnvironmentCapability.JAVA, "Installing offline SDK bundle")
+      manager.markPreparing(EnvironmentCapability.ANDROID_SDK, "Installing offline SDK bundle")
       withContext(Dispatchers.IO) {
         archive.parentFile?.let {
           if (!it.isDirectory && !it.mkdirs()) throw IOException("Unable to create offline install directory: $it")
