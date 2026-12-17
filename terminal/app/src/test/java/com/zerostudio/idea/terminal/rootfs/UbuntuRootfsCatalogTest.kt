@@ -91,4 +91,19 @@ class UbuntuRootfsCatalogTest {
     fun rejectsUnknownUbuntuRelease() {
         assertNull(UbuntuRootfsCatalog.resolve("24.10", "arm64-v8a"))
     }
+
+    @Test
+    fun groupsVersionsBySelectedDownloadSource() {
+        assertTrue(UbuntuRootfsCatalog.versions("ubuntu-wsl-standard").contains("24.04"))
+        assertTrue(UbuntuRootfsCatalog.versions("ubuntu-base-minimal").contains("24.04-minimal"))
+        assertTrue(UbuntuRootfsCatalog.versions("debian-lxc-default").contains("Debian 13 Trixie"))
+        assertTrue(UbuntuRootfsCatalog.versions("debian-lxc-cloud").contains("Debian 13 Trixie Cloud"))
+    }
+
+    @Test
+    fun marksUbuntu2404MinimalAndDebianStableAsRecommended() {
+        assertTrue(UbuntuRootfsCatalog.isRecommended("24.04-minimal"))
+        assertTrue(UbuntuRootfsCatalog.isRecommended("Debian 13 Trixie"))
+    }
+
 }
