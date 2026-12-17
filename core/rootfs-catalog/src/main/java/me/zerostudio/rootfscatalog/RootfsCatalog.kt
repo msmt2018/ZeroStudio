@@ -90,7 +90,10 @@ object RootfsCatalog {
             .groupBy { it.versionKey }
             .map { (key, builds) ->
                 val ordered = builds.sortedWith(
-                    compareByDescending<RootfsCatalogEntry> { buildSortKey(it) }
+                    compareByDescending<RootfsCatalogEntry> {
+                        it.sourceId != UBUNTU_BASE_MINIMAL || it.release != "noble" ||
+                            it.url.contains("/releases/noble/release/")
+                    }.thenByDescending { buildSortKey(it) }
                         .thenByDescending { it.url }
                 )
                 val first = ordered.first()
