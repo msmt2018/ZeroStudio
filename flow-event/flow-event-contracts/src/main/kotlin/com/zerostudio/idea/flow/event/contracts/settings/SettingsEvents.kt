@@ -16,7 +16,7 @@ public sealed interface SettingsEvent : Event
  */
 public object SettingsTopics {
   public val events: EventTopic<SettingsEvent> =
-    EventTopic.of<SettingsEvent>("zerostudio.settings.events")
+    EventTopic.of<SettingsEvent>("zerostudio.settings.events", schemaVersion = 1)
 }
 
 /**
