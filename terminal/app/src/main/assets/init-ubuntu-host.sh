@@ -204,6 +204,18 @@ if [ -d /opt/zerostudio/env.d ]; then
     [ -f "$env_file" ] && . "$env_file"
   done
 fi
+# Environment.java describes Android-host paths. Keep those toolchain variables,
+# but restore Ubuntu's own HOME, temporary directory and dynamic-linker scope.
+export HOME=/root
+export TMPDIR=/tmp
+unset LD_LIBRARY_PATH
+PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+[ -n "${JAVA_HOME:-}" ] && PATH="$JAVA_HOME/bin:$PATH"
+[ -n "${ANDROID_HOME:-}" ] && PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+[ -n "${ANDROID_HOME:-}" ] && PATH="$ANDROID_HOME/platform-tools:$PATH"
+[ -n "${CMAKE_HOME:-}" ] && PATH="$CMAKE_HOME/bin:$PATH"
+[ -n "${PROTOC_HOME:-}" ] && PATH="$PROTOC_HOME:$PATH"
+export PATH
 DEVENV
 fi
 chmod 1777 "$ROOTFS_DIR/tmp" 2>/dev/null || true
