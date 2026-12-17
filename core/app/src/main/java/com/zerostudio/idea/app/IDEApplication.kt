@@ -43,18 +43,8 @@ import com.zerostudio.idea.ui.themes.IDETheme
 import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.RecyclableObjectPool
 import com.zerostudio.idea.utils.flashError
-import com.zerostudio.idea.terminal.shared.logger.Logger
-import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
-import com.zerostudio.idea.terminal.shared.termux.file.TermuxFileUtils
-import com.zerostudio.idea.terminal.shared.termux.settings.preferences.TermuxAppSharedPreferences
-import com.zerostudio.idea.terminal.shared.termux.settings.properties.TermuxAppSharedProperties
-import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
-import com.zerostudio.idea.terminal.shared.termux.shell.am.TermuxAmSocketServer
-import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
-import com.zerostudio.idea.terminal.shared.termux.theme.TermuxThemeUtils
+import com.zerostudio.idea.terminal.runtime.TerminalRuntimeInitializer
 import com.whl.quickjs.android.QuickJSLoader
-import com.zerostudio.idea.terminal.libcommons.application as termuxApplication
-import com.zerostudio.idea.terminal.resources.Res as TermuxRes
 import dagger.hilt.android.HiltAndroidApp
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import javax.inject.Inject
@@ -107,20 +97,8 @@ class IDEApplication : BaseApplication() {
 
     instance = this
     super.onCreate()
-    initializeTermuxRuntime()
+    TerminalRuntimeInitializer.initialize(this)
 
-    // 初始化 ZeroStudio-Terminal 模块的全局 Application 引用。
-    // 该模块的 libcommons.application 和 resources.Res.application 两个全局变量
-    // 原本由 com.zerostudio.idea.terminal.App.onCreate() 赋值, 但 App 类未注册到
-    // 任何 AndroidManifest (最终 manifest 用的是 IDEApplication), 所以从未被
-    // 实例化, application 一直是 null。
-    // 当系统通过 AppComponentFactory 反射实例化 SessionService 时, SessionService
-    // 构造函数会访问 Settings.working_Mode, 触发 Preference object 的 <clinit>,
-    // 其中 `application!!.getSharedPreferences(...)` 会因 application 为 null 抛
-    // NullPointerException -> ExceptionInInitializerError, 导致 SessionService
-    // 创建失败。在 super.onCreate() 之后立即赋值, 保证后续所有代码路径都能拿到。
-    termuxApplication = this
-    TermuxRes.application = this
 
     applyPersistedLocale()
 
@@ -195,55 +173,6 @@ class IDEApplication : BaseApplication() {
     EditorColorScheme.setDefault(SchemeAndroidIDE.newInstance(null))
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
-  }
-
-  /**
-   * Initializes the Termux shared runtime services required by ZeroStudio's
-   * terminal integration. Terminal UI and session lifecycle are owned by
-   * :terminal:app; this class initializes shared shell/environment services.
-   */
-  private fun initializeTermuxRuntime() {
-    val context = applicationContext
-
-    Logger.setDefaultLogTag(TermuxConstants.TERMUX_APP_NAME)
-    Logger.logDebug("Starting Application")
-
-    TermuxAppSharedPreferences.build(context)?.let { preferences ->
-      preferences.setLogLevel(null, preferences.logLevel)
-    }
-
-    val properties = TermuxAppSharedProperties.init(context)
-    TermuxShellManager.init(context)
-    TermuxThemeUtils.setAppNightMode(properties.nightMode)
-
-    val filesDirectoryError =
-        TermuxFileUtils.isTermuxFilesDirectoryAccessible(this, true, true)
-    val isTermuxFilesDirectoryAccessible = filesDirectoryError == null
-
-    if (isTermuxFilesDirectoryAccessible) {
-      Logger.logInfo(TERMUX_LOG_TAG, "Termux files directory is accessible")
-
-      val appsDirectoryError = TermuxFileUtils.isAppsTermuxAppDirectoryAccessible(true, true)
-      if (appsDirectoryError != null) {
-        Logger.logErrorExtended(
-            TERMUX_LOG_TAG,
-            "Create apps/termux-app directory failed\n$appsDirectoryError",
-        )
-        return
-      }
-
-      TermuxAmSocketServer.setupTermuxAmSocketServer(context)
-    } else {
-      Logger.logErrorExtended(
-          TERMUX_LOG_TAG,
-          "Termux files directory is not accessible\n$filesDirectoryError",
-      )
-    }
-
-    TermuxShellEnvironment.init(this)
-    if (isTermuxFilesDirectoryAccessible) {
-      TermuxShellEnvironment.writeEnvironmentToFile(this)
-    }
   }
 
   /**
@@ -350,7 +279,6 @@ class IDEApplication : BaseApplication() {
 
   companion object {
     private val log = LoggerFactory.getLogger(IDEApplication::class.java)
-    private const val TERMUX_LOG_TAG = "ZeroStudio-Terminal"
 
     @JvmStatic
     lateinit var instance: IDEApplication
