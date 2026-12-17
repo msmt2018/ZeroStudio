@@ -31,9 +31,9 @@ object KtfmtEnv {
   const val DOWNLOAD_URL =
       "https://github.com/facebook/ktfmt/releases/download/v$KTFMT_VERSION/$KTFMT_JAR_NAME"
 
+  // Path descriptor only. Directory creation belongs to the IO download/install stage.
   val KTFMT_DIR: File by lazy {
-    val pluginDir = File(Environment.ANDROIDIDE_HOME, "ideplugin")
-    Environment.mkdirIfNotExits(File(pluginDir, "ktfmt"))
+    File(Environment.ANDROIDIDE_HOME, "ideplugin/ktfmt")
   }
 
   val KTFMT_JAR: File by lazy { File(KTFMT_DIR, KTFMT_JAR_NAME) }
@@ -45,6 +45,10 @@ object KtfmtEnv {
   /** 协程环境下下载 JAR */
   suspend fun downloadJar(onProgress: (Float) -> Unit): Boolean =
       withContext(Dispatchers.IO) {
+        Environment.prepareBaseDirectoriesAsync().join()
+        if (!KTFMT_DIR.mkdirs() && !KTFMT_DIR.isDirectory) {
+          throw IllegalStateException("Unable to create ktfmt directory: ${KTFMT_DIR.absolutePath}")
+        }
         val tempFile = File(Environment.TMP_DIR, "ktfmt_temp_${System.currentTimeMillis()}.jar")
         try {
           FileUtils.createOrExistsFile(tempFile)
