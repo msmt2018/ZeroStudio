@@ -55,7 +55,7 @@ class RootfsBootstrapper(
 
     private companion object {
         private const val BOOTSTRAP_SCRIPT_NAME = ".zerostudio-rootfs-bootstrap.sh"
-        private const val BOOTSTRAP_TIMEOUT_MS = 20 * 60 * 1000L
+        private const val BOOTSTRAP_TIMEOUT_MS = 45 * 60 * 1000L
         private const val MAX_ERROR_CHARS = 12 * 1024
         private val SUPPORTED_APT_DISTRIBUTIONS = setOf("ubuntu", "debian")
         private val OS_ID_REGEX = Regex("(?m)^ID=[\"']?([^\"'\\r\\n]+)")
