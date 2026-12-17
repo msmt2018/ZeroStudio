@@ -10,11 +10,19 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** Search and index facts reference bounded result pages instead of embedding result sets. */
 public sealed interface SearchEvent : Event
 
+/**
+ * Stable typed topic definitions for the Search / Index contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object SearchTopics {
   public val events: EventTopic<SearchEvent> =
     EventTopic.of<SearchEvent>("zerostudio.search.events")
 }
 
+/**
+ * Reported lifecycle or progress states in the Search / Index domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class SearchStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
 /**
@@ -56,6 +64,10 @@ public data class SearchResultPageAvailable(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Search / Index domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class IndexStatus { BUILD_STARTED, BUILD_PROGRESS, BUILD_COMPLETED, BUILD_FAILED, INVALIDATED }
 
 /**

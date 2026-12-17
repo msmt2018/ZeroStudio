@@ -12,11 +12,19 @@ import com.zerostudio.idea.flow.event.core.model.CorrelationId
 /** AI lifecycle metadata only; prompts, completions, tokens and private context are excluded. */
 public sealed interface AssistantEvent : Event
 
+/**
+ * Stable typed topic definitions for the AI Assistant contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object AssistantTopics {
   public val events: EventTopic<AssistantEvent> =
     EventTopic.of<AssistantEvent>("zerostudio.assistant.events")
 }
 
+/**
+ * Reported transition labels in the AI Assistant domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ConversationTransition { CREATED, CLOSED, SELECTED }
 
 /**
@@ -29,6 +37,10 @@ public data class ConversationChanged(
   public val transition: ConversationTransition,
 ) : AssistantEvent
 
+/**
+ * Reported transition labels in the AI Assistant domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class MessageTransition { SUBMITTED, RECEIVED, UPDATED, FAILED }
 
 /**
@@ -50,6 +62,10 @@ public data class MessageLifecycleChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the AI Assistant domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ToolCallStatus { STARTED, COMPLETED, FAILED, CANCELLED, APPROVAL_REQUESTED }
 
 /**
@@ -72,6 +88,10 @@ public data class ToolCallChanged(
   }
 }
 
+/**
+ * Finite classification values used by domain event payloads in the AI Assistant domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ApprovalDecision { GRANTED, DENIED }
 
 /**
@@ -101,6 +121,10 @@ public data class ModelStreamProgress(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the AI Assistant domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class AgentStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
 /**
@@ -124,6 +148,10 @@ public data class AgentLifecycleChanged(
   }
 }
 
+/**
+ * Terminal outcomes reported by the owning operation in the AI Assistant domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class StreamOutcome { COMPLETED, FAILED, CANCELLED }
 
 /**

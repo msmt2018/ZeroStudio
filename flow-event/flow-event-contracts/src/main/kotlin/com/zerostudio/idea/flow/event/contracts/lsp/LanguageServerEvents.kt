@@ -11,11 +11,19 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** LSP coordination facts correlate requests to document revisions without carrying source text. */
 public sealed interface LanguageServerEvent : Event
 
+/**
+ * Stable typed topic definitions for the Language Server contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object LanguageServerTopics {
   public val events: EventTopic<LanguageServerEvent> =
     EventTopic.of<LanguageServerEvent>("zerostudio.language-server.events")
 }
 
+/**
+ * Reported transition labels in the Language Server domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ServerTransition { STARTED, STOPPED, CRASHED, RESTARTED, INITIALIZED }
 
 /**
@@ -35,7 +43,15 @@ public data class LanguageServerStateChanged(
   }
 }
 
+/**
+ * Terminal outcomes reported by the owning operation in the Language Server domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class LanguageRequestOutcome { COMPLETED, FAILED, CANCELLED }
+/**
+ * Finite classification values used by domain event payloads in the Language Server domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class LanguageFeature {
   COMPLETION, HOVER, DEFINITION, REFERENCES, RENAME, CODE_ACTION, FORMATTING, SEMANTIC_TOKENS,
 }

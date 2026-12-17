@@ -11,11 +11,19 @@ import com.zerostudio.idea.flow.event.core.model.EventVersion
 /** Preview and design facts use stable IDs and never retain renderer or WebView objects. */
 public sealed interface PreviewEvent : Event
 
+/**
+ * Stable typed topic definitions for the Preview / Design contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object PreviewTopics {
   public val events: EventTopic<PreviewEvent> =
     EventTopic.of<PreviewEvent>("zerostudio.preview.events")
 }
 
+/**
+ * Reported lifecycle or progress states in the Preview / Design domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class PreviewStatus { STARTED, UPDATED, STOPPED, FAILED, RELOADED }
 
 /**
@@ -35,6 +43,10 @@ public data class PreviewLifecycleChanged(
   }
 }
 
+/**
+ * Terminal outcomes reported by the owning operation in the Preview / Design domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class NavigationOutcome { LOADED, FAILED }
 
 /**
@@ -85,6 +97,10 @@ public data class PreviewResourceChanged(
   }
 }
 
+/**
+ * Mode values carried by domain state events in the Preview / Design domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class DesignMode { ENABLED, DISABLED }
 
 /**

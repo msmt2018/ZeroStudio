@@ -11,11 +11,19 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** Git facts use repository and operation IDs; remote URLs and credentials are excluded. */
 public sealed interface GitEvent : Event
 
+/**
+ * Stable typed topic definitions for the Git contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object GitTopics {
   public val events: EventTopic<GitEvent> =
     EventTopic.of<GitEvent>("zerostudio.git.events")
 }
 
+/**
+ * Reported transition labels in the Git domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class RepositoryTransition { OPENED, CLOSED, DISCOVERED }
 
 /**
@@ -44,7 +52,15 @@ public data class BranchChanged(
   }
 }
 
+/**
+ * Category labels for the corresponding domain operation or resource in the Git domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class GitOperationKind { COMMIT, FETCH, PULL, PUSH, MERGE, REBASE, STASH }
+/**
+ * Reported lifecycle or progress states in the Git domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class GitOperationStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED, CONFLICT }
 
 /**
@@ -74,6 +90,10 @@ public data class GitOperationChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Git domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class StashTransition { CREATED, APPLIED, DROPPED }
 
 /**

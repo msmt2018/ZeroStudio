@@ -10,11 +10,19 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** Plugin facts carry stable IDs only, never plugin instances, class loaders, or credentials. */
 public sealed interface PluginEvent : Event
 
+/**
+ * Stable typed topic definitions for the Plugin contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object PluginTopics {
   public val events: EventTopic<PluginEvent> =
     EventTopic.of<PluginEvent>("zerostudio.plugin.events")
 }
 
+/**
+ * Reported transition labels in the Plugin domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class PluginTransition {
   INSTALLED, UNINSTALLED, ENABLED, DISABLED, LOADED, UNLOADED, INITIALIZATION_FAILED,
 }
@@ -36,6 +44,10 @@ public data class PluginLifecycleChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Plugin domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ExtensionTransition { REGISTERED, UNREGISTERED, ACTIVATED, DEACTIVATED }
 
 /**
@@ -53,6 +65,10 @@ public data class ExtensionLifecycleChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Plugin domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class CapabilityTransition { REGISTERED, REVOKED, CHANGED }
 
 /**
@@ -66,6 +82,10 @@ public data class CapabilityChanged(
   public val transition: CapabilityTransition,
 ) : PluginEvent
 
+/**
+ * Reported transition labels in the Plugin domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ProviderTransition { REGISTERED, REMOVED, CONNECTED, DISCONNECTED, FAILED }
 
 /**
@@ -85,6 +105,10 @@ public data class ProviderLifecycleChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Plugin domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ServiceTransition { STARTED, STOPPED, RESTARTED, UNAVAILABLE }
 
 /**

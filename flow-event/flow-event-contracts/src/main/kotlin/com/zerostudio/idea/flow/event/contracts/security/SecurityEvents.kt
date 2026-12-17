@@ -12,11 +12,19 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** Security facts contain safe identifiers and reason codes only, never secrets or raw PII. */
 public sealed interface SecurityEvent : Event
 
+/**
+ * Stable typed topic definitions for the Security / Notification contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object SecurityTopics {
   public val events: EventTopic<SecurityEvent> =
     EventTopic.of<SecurityEvent>("zerostudio.security.events")
 }
 
+/**
+ * Finite classification values used by domain event payloads in the Security / Notification domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class PermissionDecision { REQUESTED, GRANTED, DENIED, REVOKED }
 
 /**
@@ -30,6 +38,10 @@ public data class PermissionChanged(
   public val requestId: RequestId,
 ) : SecurityEvent
 
+/**
+ * Terminal outcomes reported by the owning operation in the Security / Notification domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class AuthenticationOutcome { REQUIRED, SUCCEEDED, FAILED, EXPIRED }
 
 /**
@@ -73,6 +85,10 @@ public data class AccountSessionChanged(
   public val sessionActive: Boolean,
 ) : SecurityEvent
 
+/**
+ * Reported transition labels in the Security / Notification domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class NotificationTransition { CREATED, UPDATED, DISMISSED, ACTION_INVOKED }
 
 /**
