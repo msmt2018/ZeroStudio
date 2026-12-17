@@ -24,6 +24,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withContext
 
 object KtfmtEnv {
   const val KTFMT_VERSION = "0.62"
@@ -32,19 +33,27 @@ object KtfmtEnv {
       "https://github.com/facebook/ktfmt/releases/download/v$KTFMT_VERSION/$KTFMT_JAR_NAME"
 
   val KTFMT_DIR: File by lazy {
-    val pluginDir = File(Environment.ANDROIDIDE_HOME, "ideplugin")
-    Environment.mkdirIfNotExits(File(pluginDir, "ktfmt"))
+    File(File(Environment.ANDROIDIDE_HOME, "ideplugin"), "ktfmt")
   }
 
   val KTFMT_JAR: File by lazy { File(KTFMT_DIR, KTFMT_JAR_NAME) }
 
-  fun isInstalled(): Boolean {
-    return KTFMT_JAR.exists() && KTFMT_JAR.length() > 0
+  @Volatile private var installedCache: Boolean? = null
+
+  /** Filesystem validation is asynchronous and must not run from an editor/UI callback. */
+  suspend fun isInstalledAsync(): Boolean = withContext(Dispatchers.IO) {
+    (KTFMT_JAR.isFile && KTFMT_JAR.length() > 0).also { installedCache = it }
   }
+
+  /** Non-I/O cache read for the synchronous formatter interface. */
+  fun isInstalledCached(): Boolean = installedCache == true
 
   /** 协程环境下下载 JAR */
   suspend fun downloadJar(onProgress: (Float) -> Unit): Boolean =
       withContext(Dispatchers.IO) {
+        if (!KTFMT_DIR.exists() && !KTFMT_DIR.mkdirs() && !KTFMT_DIR.isDirectory) {
+          return@withContext false
+        }
         val tempFile = File(Environment.TMP_DIR, "ktfmt_temp_${System.currentTimeMillis()}.jar")
         try {
           FileUtils.createOrExistsFile(tempFile)
@@ -77,7 +86,8 @@ object KtfmtEnv {
           input.close()
 
           FileUtils.move(tempFile, KTFMT_JAR)
-          return@withContext true
+          installedCache = KTFMT_JAR.isFile && KTFMT_JAR.length() > 0
+          return@withContext installedCache == true
         } catch (e: Exception) {
           e.printStackTrace()
           tempFile.delete()
