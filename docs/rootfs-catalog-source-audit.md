@@ -55,3 +55,13 @@ Generated from the supplied `merged_ubuntu_base_all_files.csv`.
 ## Outstanding repository repair
 
 The repository's `rootfs-source-urls.json.gz` was found to have a non-GZIP header, while `rootfs-archives.json.gz` was a valid GZIP stream. The generated source URL index from this input is expected to contain exactly 5,445 unique URLs. The committed binary resource still needs to be replaced with that generated stream and verified by the Rootfs Catalog CI job.
+## Rebuilt asset checksums
+
+The assets were regenerated locally from the supplied CSV with deterministic GZIP headers (mtime=0) and decompressed successfully before packaging.
+
+| Asset | Size | SHA-256 |
+|---|---:|---|
+| `rootfs-archives.json.gz` | 9,618 bytes | `b3eefe27ac7089133a19524b30eab2c3e824fad87ba61d09bcc831597fef852e` |
+| `rootfs-source-urls.json.gz` | 18,714 bytes | `f9083a88c603f4e86866afa35d2d57932bd3cec974e00dbe149fcc3b89f2f4ab` |
+
+The downloadable replacement bundle contains both assets and the machine-readable audit summary. These checksums identify the exact locally generated payloads; the repository's broken binary source-index asset has not yet been replaced.
