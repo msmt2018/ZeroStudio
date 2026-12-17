@@ -23,15 +23,18 @@ enum class StartupRoute {
  */
 class StartupCoordinator(
     private val environmentManager: EnvironmentManager,
-    private val isOnboardingCompleted: suspend () -> Boolean,
+    private val hasRequiredPermissions: suspend () -> Boolean,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
   suspend fun resolve(): StartupRoute = withContext(ioDispatcher) {
-    if (!isOnboardingCompleted()) return@withContext StartupRoute.ONBOARDING
     environmentManager.loadPersistedIndex()
     val states = environmentManager.verifyRequired()
     val javaReady = states[EnvironmentCapability.JAVA]?.isReady == true
     val sdkReady = states[EnvironmentCapability.ANDROID_SDK]?.isReady == true
-    if (javaReady && sdkReady) StartupRoute.MAIN else StartupRoute.ENVIRONMENT_REPAIR
+    when {
+      !javaReady || !sdkReady -> StartupRoute.ENVIRONMENT_REPAIR
+      !hasRequiredPermissions() -> StartupRoute.ONBOARDING
+      else -> StartupRoute.MAIN
+    }
   }
 }
