@@ -46,29 +46,29 @@ public class ApplicationDiagnosticsController @Inject constructor(
         intervalMillis = policy.intervalMillis,
         initialDelayMillis = policy.initialDelayMillis,
         onSample = { hub ->
-          if (!consent.isGranted()) {
+          if (consent.isGranted()) {
+            val startedAt = System.nanoTime()
+            val scopes = hub.domains
+              .asSequence()
+              .take(policy.maxScopeCount)
+              .map { it.scopeId }
+              .toList()
+            val coreSnapshot =
+              CoreQueueObserverAdapter(
+                bus = bus,
+                scopes = scopes,
+                maxScopes = policy.maxScopeCount,
+              ).snapshot()
+            val projectionDuration = (System.nanoTime() - startedAt).coerceAtLeast(0L)
+            exporter.export(
+              hub = hub,
+              coreQueue = coreSnapshot,
+              samplingDurationNanos = projectionDuration,
+            )
+          } else {
             observer.clear()
             sink.clear()
-            return@startPeriodicSampling
           }
-          val startedAt = System.nanoTime()
-          val scopes = hub.domains
-            .asSequence()
-            .take(policy.maxScopeCount)
-            .map { it.scopeId }
-            .toList()
-          val coreSnapshot =
-            CoreQueueObserverAdapter(
-              bus = bus,
-              scopes = scopes,
-              maxScopes = policy.maxScopeCount,
-            ).snapshot()
-          val duration = (System.nanoTime() - startedAt).coerceAtLeast(0L)
-          exporter.export(
-            hub = hub,
-            coreQueue = coreSnapshot,
-            samplingDurationNanos = duration,
-          )
         },
         onFailure = {
           failedSamples.updateAndGet { current ->
