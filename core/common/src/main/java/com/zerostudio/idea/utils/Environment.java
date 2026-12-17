@@ -21,6 +21,7 @@ import android.content.Context;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.WorkerThread;
 
 import com.blankj.utilcode.util.FileUtils;
 
@@ -248,6 +249,9 @@ public final class Environment {
     LOG.warn("initSecondaryDirs() no longer creates directories; use EnvironmentManager.");
   }
 
+  /** @deprecated Call from an IO/worker context only; prefer EnvironmentManager preparation APIs. */
+  @Deprecated
+  @WorkerThread
   public static File mkdirIfNotExits(File in) {
     if (in != null && !in.exists()) {
       FileUtils.createOrExistsDir(in);
@@ -315,6 +319,7 @@ public final class Environment {
   }
 
   @NonNull
+  @WorkerThread
   public static File createTempFile() {
     var file = newTempFile();
     while (file.exists()) {
