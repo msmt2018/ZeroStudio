@@ -47,9 +47,23 @@ class RootfsInstaller(
             stagingDir.deleteRecursively()
             stagingDir.mkdirs()
             download(archiveUrl, archive, onProgress)
-            verifyChecksumIfAvailable(archiveUrl, archive)
-            extractTar(archive, stagingDir, format, onProgress)
-            validateRootfsLayout(stagingDir)
+            try {
+                verifyChecksumIfAvailable(archiveUrl, archive)
+            } catch (failure: IllegalStateException) {
+                if (failure.message.orEmpty().let {
+                    it.contains("SHA-256 mismatch") || it.contains("does not contain")
+                }) {
+                    archive.delete()
+                }
+                throw failure
+            }
+            try {
+                extractTar(archive, stagingDir, format, onProgress)
+                validateRootfsLayout(stagingDir)
+            } catch (failure: Throwable) {
+                if (failure !is InterruptedException) archive.delete()
+                throw failure
+            }
 
             backupDir.deleteRecursively()
             if (linuxDir.exists()) {
