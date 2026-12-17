@@ -46,7 +46,15 @@ def classify(name: str, url: str) -> dict:
         "format": None, "checksumUrl": None,
         "reason": "supporting-file-or-unsupported-format",
     }
-    if parsed.scheme != "https" or not parsed.hostname:
+    try:
+        invalid_authority = (
+            parsed.username is not None or parsed.password is not None
+            or (parsed.port is not None and parsed.port != 443)
+            or parsed.fragment != ""
+        )
+    except ValueError:
+        invalid_authority = True
+    if parsed.scheme.lower() != "https" or not parsed.hostname or invalid_authority:
         out["reason"] = "non-https-or-invalid-url"
         return out
 
@@ -133,9 +141,21 @@ def main() -> None:
             })
 
     rootfs = [entry for entry in entries if entry["installable"]]
+    host_counts: dict[str, int] = {}
+    for entry in entries:
+        host = urlparse(entry["url"]).hostname or "unknown"
+        host_counts[host] = host_counts.get(host, 0) + 1
+    archive_counts: dict[str, int] = {}
+    for entry in rootfs:
+        source_id = entry["sourceId"]
+        archive_counts[source_id] = archive_counts.get(source_id, 0) + 1
     document = {
         "schemaVersion": 2, "sourceFile": args.input.name,
         "entryCount": len(entries), "rootfsArchiveCount": len(rootfs),
+        "sourceStats": {
+            "hostCounts": dict(sorted(host_counts.items())),
+            "archiveCounts": dict(sorted(archive_counts.items())),
+        },
         "sources": [
             {"id": "ubuntu-wsl-standard", "title": "Ubuntu WSL · 标准版"},
             {"id": "ubuntu-base-minimal", "title": "Ubuntu Base · 最小版"},
