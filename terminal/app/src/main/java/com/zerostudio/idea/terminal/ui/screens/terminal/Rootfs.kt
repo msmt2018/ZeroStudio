@@ -14,7 +14,7 @@ import java.io.File
 /**
  * Compatibility facade for the terminal's environment state.
  *
- * Ubuntu artifact identity and ABI resolution are owned by UbuntuRootfsCatalog;
+ * Ubuntu/Debian artifact identity and ABI resolution are owned by the shared catalog;
  * this class only exposes app storage paths and readiness checks to existing UI.
  */
 object Rootfs {
