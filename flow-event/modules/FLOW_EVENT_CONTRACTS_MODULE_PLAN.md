@@ -293,3 +293,16 @@ Explicit topic version declarations establish a baseline only. They do not imply
 ## 14. Canonical schema-version registry — 2026-12-18
 
 Added `common/ContractSchemaVersions.kt` as the single compile-time source for the 18 aggregate Topic schema versions. All 18 Topic declarations now reference their named constant; 17 remain version 1 and Network remains version 2. A schema bump must be deliberate and accompanied by producer/consumer compatibility review. The registry does not implement serialization or migration and does not close C1 compatibility acceptance. Contracts production inventory increases from 19 to 20 Kotlin files. No tests or test plans were added.
+
+
+## Schema evolution compatibility policy — 2026-12-18
+
+**Policy baseline; compatibility acceptance remains open.**
+
+1. Every public payload shape or semantic change must be reviewed against the current `ContractSchemaVersions` constant for its Topic. A change must never silently reuse a schema version for a different payload meaning.
+2. Field removal/rename, type change, requiredness change, enum semantic reinterpretation, invariant tightening that rejects previously valid payloads, and changed ordering/identity semantics are treated as incompatible and require an explicit version increment.
+3. An additive optional/defaulted field is not automatically compatible. It may retain the current version only after the actual serialization format is identified and unknown-field behavior, default handling and every real consumer are verified. No serializer is currently established by the schema registry itself.
+4. A schema increment is necessary but not sufficient: producer and consumer migration order, mixed-version behavior, persisted-event handling (if introduced), and rollback strategy must be documented before release.
+5. The current integer `EventTopic.schemaVersion` is a local contract identity/check, not a wire protocol version, serialization guarantee or migration engine. The 17×1 / Network×2 baseline remains declaration-only until source/binary and producer/consumer verification completes.
+
+This policy closes the documentation baseline for schema evolution, not the C1 acceptance gate. Real producer/consumer call sites, per-domain state invariants, Scope mapping, cadence/burst and payload bounds, privacy/redaction and exact compiler/API compatibility remain open. No test source or test plan was added.
