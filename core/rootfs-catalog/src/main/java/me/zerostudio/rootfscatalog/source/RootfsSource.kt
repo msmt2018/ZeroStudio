@@ -23,7 +23,17 @@ data class RootfsSource(
         require(archiveFormats.isNotEmpty())
     }
 
-    fun owns(uri: URI): Boolean =
-        uri.scheme == "https" && uri.host.equals(baseUri.host, ignoreCase = true) &&
-            (uri.path == baseUri.path.trimEnd('/') || uri.path.startsWith(baseUri.path.trimEnd('/') + "/"))
+    fun owns(uri: URI): Boolean {
+        if (!enabled || uri.scheme != "https" ||
+            !uri.host.equals(baseUri.host, ignoreCase = true)) return false
+        val prefix = baseUri.path.trimEnd('/')
+        if (uri.path != prefix && !uri.path.startsWith("$prefix/")) return false
+        val segments = uri.path.split('/').filter(String::isNotBlank)
+        return when (profile) {
+            RootfsSourceProfile.BASE_MINIMAL -> "ubuntu-base" in segments
+            RootfsSourceProfile.WSL_STANDARD -> "wsl" in segments
+            RootfsSourceProfile.LXC_DEFAULT -> "debian" in segments && "default" in segments
+            RootfsSourceProfile.LXC_CLOUD -> "debian" in segments && "cloud" in segments
+        }
+    }
 }
