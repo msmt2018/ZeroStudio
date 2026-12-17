@@ -376,9 +376,11 @@ public final class Environment {
         new File(KOTLINC_HOME, "bin").getAbsolutePath(),
         new File(KOTLIN_LSP_HOME, "bin").getAbsolutePath());
     env.put("ANDROIDIDE_TOOLCHAIN_PATH", toolchainPath);
-    env.put("PATH", buildPath(
+    String hostPath = buildPath(
         System.getenv("PATH"), "/sbin", BIN_DIR.getAbsolutePath(),
-        toolchainPath, new File(ANDROID_HOME, "platform-tools").getAbsolutePath()));
+        toolchainPath, new File(ANDROID_HOME, "platform-tools").getAbsolutePath());
+    env.put("PATH", hostPath);
+    env.put("ANDROIDIDE_HOST_PATH", hostPath);
 
     // add user envs for non-failsafe sessions
     if (!forFailsafe) {
