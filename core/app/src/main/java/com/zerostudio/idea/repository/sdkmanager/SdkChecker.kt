@@ -5,8 +5,8 @@
 package com.zerostudio.idea.repository.sdkmanager
 
 import com.zerostudio.idea.app.BaseApplication
+import com.zerostudio.idea.environment.EnvironmentManager
 import com.zerostudio.idea.environment.EnvironmentManagerProvider
-import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.EnvironmentCapability
 
 /**
@@ -16,7 +16,7 @@ import com.zerostudio.idea.utils.EnvironmentCapability
  * callers must collect/await the result from a lifecycle or feature coroutine.
  */
 object SdkChecker {
-  private fun manager(): com.zerostudio.idea.environment.EnvironmentManager {
+  private fun manager(): EnvironmentManager {
     val application = BaseApplication.getBaseInstance()
         ?: error("Application has not been created")
     return EnvironmentManagerProvider.get(application)
