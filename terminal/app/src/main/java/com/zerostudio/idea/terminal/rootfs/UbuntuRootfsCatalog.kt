@@ -260,13 +260,22 @@ object UbuntuRootfsCatalog {
         val value = url.trim()
         val uri = runCatching { URI(value) }.getOrNull() ?: return null
         if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank() || uri.userInfo != null) return null
-        val path = uri.path.orEmpty().lowercase()
+        val archivePath = uri.path.orEmpty()
+        val path = archivePath.lowercase()
         if (!(path.endsWith(".tar.gz") || path.endsWith(".tgz") ||
-                path.endsWith(".tar.xz") || path.endsWith(".txz") || path.endsWith(".wsl")
+                path.endsWith(".tar.xz") || path.endsWith(".txz")
             )
         ) return null
-        val archiveFileName = uri.path.substringAfterLast('/')
-        if (archiveFileName.isBlank()) return null
+        val archiveFileName = archivePath.substringAfterLast('/')
+        if (archiveFileName.isBlank() || archiveFileName == "." || archiveFileName == "..") return null
+
+        // A custom URL must identify the guest architecture explicitly. Inferring
+        // it only from the Android host ABI can silently install an incompatible
+        // userspace archive (especially for generic names such as rootfs.tar.xz).
+        val declaredArchitecture = Regex(
+            "(?i)(?:^|[^a-z0-9])(arm64|armhf|amd64|i386)(?:[^a-z0-9]|$)"
+        ).find(archivePath)?.groupValues?.getOrNull(1)?.lowercase() ?: return null
+        if (declaredArchitecture != architecture.ubuntuArchiveAbi) return null
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(value.toByteArray())
             .take(8)
@@ -284,7 +293,9 @@ object UbuntuRootfsCatalog {
             downloadUrl = value,
             checksumUrl = "$releaseUrl/SHA256SUMS",
             rootfsId = "$localVersion-${architecture.ubuntuArchiveAbi}",
-            checksumRequired = false,
+            // Custom origins are allowed, but archives are never installed
+            // without a matching SHA256SUMS entry from that origin.
+            checksumRequired = true,
         )
     }
 
