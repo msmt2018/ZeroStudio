@@ -32,7 +32,7 @@ data class RootfsCatalogEntry(
     val isRecommendedRelease: Boolean
         get() = distribution == "ubuntu" && profile == "minimal" && release == "noble" ||
             distribution == "ubuntu" && profile == "standard" && release == "noble" ||
-            distribution == "debian" && release == "trixie" && (profile == "default" || profile == "cloud")
+            distribution == "debian" && release == "bookworm" && (profile == "default" || profile == "cloud")
 }
 
 data class RootfsCatalogVersion(
@@ -100,6 +100,7 @@ object RootfsCatalog {
         val preferredArch = androidAbis.firstNotNullOfOrNull(::archiveArchitecture)
         return entries.asSequence()
             .filter { it.sourceId == sourceId }
+            .filter { it.distribution != "debian" || it.release == "bookworm" }
             .groupBy { it.versionKey }
             .map { (key, builds) ->
                 val ordered = builds.sortedWith(
@@ -129,7 +130,10 @@ object RootfsCatalog {
         androidAbis: Array<String>,
     ): RootfsCatalogEntry? {
         val arch = androidAbis.firstNotNullOfOrNull(::archiveArchitecture) ?: return null
-        val candidates = entries.filter { it.sourceId == sourceId && it.architecture == arch }
+        val candidates = entries.filter {
+            it.sourceId == sourceId && it.architecture == arch &&
+                (it.distribution != "debian" || it.release == "bookworm")
+        }
         val preferred = when (sourceId) {
             UBUNTU_BASE_MINIMAL -> candidates.filter {
                 it.distribution == "ubuntu" && it.release == "noble" && it.profile == "minimal" &&
@@ -139,10 +143,10 @@ object RootfsCatalog {
                 it.distribution == "ubuntu" && it.release == "noble" && it.profile == "standard"
             }
             DEBIAN_LXC_DEFAULT -> candidates.filter {
-                it.distribution == "debian" && it.release == "trixie" && it.profile == "default"
+                it.distribution == "debian" && it.release == "bookworm" && it.profile == "default"
             }
             DEBIAN_LXC_CLOUD -> candidates.filter {
-                it.distribution == "debian" && it.release == "trixie" && it.profile == "cloud"
+                it.distribution == "debian" && it.release == "bookworm" && it.profile == "cloud"
             }
             else -> emptyList()
         }
