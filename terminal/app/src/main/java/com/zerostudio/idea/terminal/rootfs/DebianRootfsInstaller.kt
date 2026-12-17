@@ -56,7 +56,7 @@ object DebianRootfsInstaller {
 
         val command = "mkdir -p ${shellQuote(stagingDir.absolutePath)} && " +
             "cd ${shellQuote(stagingDir.absolutePath)} && " +
-            "tar -xpf - --strip-components=1 && chmod 1777 ${shellQuote(File(stagingDir, \"tmp\").absolutePath)}"
+            "tar -xpf - --strip-components=1 && chmod 1777 ${shellQuote(File(stagingDir, "tmp").absolutePath)}"
         val processBuilder = ProcessBuilder(
             linker,
             proot.absolutePath,
@@ -206,11 +206,14 @@ object DebianRootfsInstaller {
             delete()
             writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
         }
-        File(etc, "hostname").writeText("zerostudio\n")
-        File(etc, "hosts").writeText(
-            "127.0.0.1 localhost.localdomain localhost zerostudio\n" +
-                "::1 localhost.localdomain localhost ip6-localhost ip6-loopback\n"
-        )
+        File(etc, "hostname").apply { delete(); writeText("zerostudio\n") }
+        File(etc, "hosts").apply {
+            delete()
+            writeText(
+                "127.0.0.1 localhost.localdomain localhost zerostudio\n" +
+                    "::1 localhost.localdomain localhost ip6-localhost ip6-loopback\n"
+            )
+        }
     }
 
     private fun File.sha256(): String {
