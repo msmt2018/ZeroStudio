@@ -35,6 +35,7 @@ import com.zerostudio.idea.flow.event.contracts.settings.PreferenceRemoved
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsSnapshotChanged
 import com.zerostudio.idea.flow.event.di.FlowEventApplicationScope
+import com.zerostudio.idea.flow.event.diagnostics.ApplicationDiagnosticsController
 import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
 import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupCompensation
 import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupStep
@@ -111,6 +112,8 @@ class IDEApplication : BaseApplication() {
   @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
 
   @Inject lateinit var flowEventRuntime: ApplicationEventRuntime
+
+  @Inject lateinit var diagnosticsController: ApplicationDiagnosticsController
 
 
   @Inject
@@ -328,6 +331,11 @@ class IDEApplication : BaseApplication() {
     // The transaction verifies readiness before commit. This second owner watches the
     // long-lived bridge lifetime after commit and tears down the Runtime if one exits.
     superviseEventBridges(startedBridges.toList())
+    try {
+      diagnosticsController.startIfConsented()
+    } catch (failure: Exception) {
+      log.warn("Flow Event diagnostics sampling could not be started", failure)
+    }
   }
 
   /**
