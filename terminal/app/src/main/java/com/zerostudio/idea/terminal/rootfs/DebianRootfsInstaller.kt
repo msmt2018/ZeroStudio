@@ -56,7 +56,7 @@ object DebianRootfsInstaller {
 
         val command = "mkdir -p ${shellQuote(stagingDir.absolutePath)} && " +
             "cd ${shellQuote(stagingDir.absolutePath)} && " +
-            "tar -xpf - --strip-components=1"
+            "tar -xpf - --strip-components=1 && chmod 1777 ${shellQuote(File(stagingDir, \"tmp\").absolutePath)}"
         val processBuilder = ProcessBuilder(
             linker,
             proot.absolutePath,
@@ -203,6 +203,7 @@ object DebianRootfsInstaller {
         val etc = File(rootfs, "etc")
         File(etc, "resolv.conf").apply {
             parentFile?.mkdirs()
+            delete()
             writeText("nameserver 1.1.1.1\nnameserver 8.8.8.8\n")
         }
         File(etc, "hostname").writeText("zerostudio\n")
