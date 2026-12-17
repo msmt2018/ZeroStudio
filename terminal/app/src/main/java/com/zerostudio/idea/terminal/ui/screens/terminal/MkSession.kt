@@ -131,7 +131,17 @@ object MkSession {
 
                 // Android host / PRoot runtime variables. These deliberately override
                 // colliding core defaults without discarding the remaining toolchain map.
-                put("PATH", "${System.getenv("PATH") ?: "/system/bin:/system/xbin"}:/sbin:${localBinDir().absolutePath}")
+                val hostPath = listOf(
+                    System.getenv("PATH") ?: "/system/bin:/system/xbin",
+                    "/sbin",
+                    localBinDir().absolutePath,
+                    File(Environment.JAVA_HOME, "bin").absolutePath,
+                    File(Environment.ANDROID_HOME, "cmdline-tools/latest/bin").absolutePath,
+                    File(Environment.ANDROID_HOME, "platform-tools").absolutePath,
+                    Environment.CMAKE_BIN.absolutePath,
+                    Environment.PROTOC_BIN.absolutePath,
+                ).joinToString(":")
+                put("PATH", hostPath)
                 put("HOME", "/sdcard")
                 put("PUBLIC_HOME", getExternalFilesDir(null)?.absolutePath.orEmpty())
                 put("COLORTERM", "truecolor")
