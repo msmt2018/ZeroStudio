@@ -53,9 +53,9 @@ object Settings {
     /** Linux userspace execution backend. Unknown/legacy values migrate to PRoot. */
     var rootfs_execution_backend
         get() = Preference.getString(key = "rootfs_execution_backend", default = "proot")
-            .takeIf { it in setOf("proot", "proroot", "chroot") } ?: "proot"
+            .takeIf { it in setOf("proot", "proroot") } ?: "proot"
         set(value) {
-            require(value in setOf("proot", "proroot", "chroot")) {
+            require(value in setOf("proot", "proroot")) {
                 "Unsupported Rootfs execution backend: $value"
             }
             Preference.setString(key = "rootfs_execution_backend", value)
