@@ -59,31 +59,36 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun rootfsInstallerDownloadsAndExtractsTarGz() {
+    fun rootfsInstallerResumesAnInterruptedArchiveDownload() {
         val baseDir = Files.createTempDirectory("workspace-manager-test").toFile()
         val manager = WorkspaceManager(baseDir)
         val installer = RootfsInstaller(manager)
-        val archive = tarGz(
-            TarTestEntry("bin/", type = '5'),
-            TarTestEntry("bin/hello", content = "echo hello\n".toByteArray(), mode = 493),
-            TarTestEntry("usr/bin/hello-link", type = '2', linkName = "../../bin/hello"),
-        )
+        val tempDir = manager.tempDir("test-workspace")
+        val partial = File(tempDir, "rootfs.tar.gz.part")
+        partial.writeText("first-")
+
         val server = ServerSocket(0)
         val serverThread = Thread {
             server.accept().use { client ->
                 val reader = BufferedReader(InputStreamReader(client.getInputStream()))
-                while (reader.readLine()?.isNotEmpty() == true) {
-                    // Consume request headers before sending the archive response.
+                val requestHeaders = mutableListOf<String>()
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (line.isEmpty()) break
+                    requestHeaders += line
                 }
+                check(requestHeaders.any { it.equals("Range: bytes=6-", ignoreCase = true) })
+                val body = "second".toByteArray()
                 val headers = (
-                    "HTTP/1.1 200 OK\r\n" +
-                        "Content-Type: application/gzip\r\n" +
-                        "Content-Length: ${archive.size}\r\n" +
+                    "HTTP/1.1 206 Partial Content\r\n" +
+                        "Content-Type: application/octet-stream\r\n" +
+                        "Content-Range: bytes 6-11/12\r\n" +
+                        "Content-Length: \${body.size}\r\n" +
                         "Connection: close\r\n\r\n"
-                ).toByteArray(Charsets.US_ASCII)
+                    ).toByteArray(Charsets.US_ASCII)
                 client.getOutputStream().apply {
                     write(headers)
-                    write(archive)
+                    write(body)
                     flush()
                 }
             }
@@ -91,14 +96,10 @@ class ExampleUnitTest {
             isDaemon = true
             start()
         }
-        try {
-            val root = "test-workspace"
-            installer.install(root, "http://127.0.0.1:${server.localPort}/rootfs.tar.gz")
 
-            val linuxDir = manager.linuxDir(root)
-            assertEquals("echo hello\\n", File(linuxDir, "bin/hello").readText())
-            assertTrue(File(linuxDir, "bin/hello").canExecute())
-            assertTrue(Files.isSymbolicLink(File(linuxDir, "usr/bin/hello-link").toPath()))
+        try {
+            installer.download("http://127.0.0.1:\${server.localPort}/rootfs.tar.gz", partial) {}
+            assertEquals("first-second", partial.readText())
         } finally {
             server.close()
             serverThread.join(5_000)
