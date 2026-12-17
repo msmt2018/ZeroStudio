@@ -27,7 +27,7 @@ enum class RootfsArchitecture(
 }
 
 /** Immutable, fully resolved Ubuntu Base artifact. */
-data class UbuntuRootfsArtifact(
+data class RootfsArtifact(
     val release: String,
     val archiveVersion: String,
     val releasePath: String,
@@ -48,8 +48,10 @@ data class UbuntuRootfsArtifact(
         get() = ".zerostudio-rootfs-ready"
 }
 
+typealias UbuntuRootfsArtifact = RootfsArtifact
+
 /**
- * Ubuntu Rootfs catalogue.
+ * Ubuntu and Debian Rootfs catalogue.
  *
  * LTS versions prefer Canonical's standard WSL userland. Ubuntu Base minimal
  * releases and daily snapshots remain selectable explicitly. SHA256SUMS is
