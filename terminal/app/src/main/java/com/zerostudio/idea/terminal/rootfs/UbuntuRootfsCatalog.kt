@@ -74,6 +74,8 @@ object UbuntuRootfsCatalog {
         RootfsArchitecture.AMD64,
     )
 
+    private val debianArchitectures = setOf(RootfsArchitecture.ARM64)
+
     private val releases = listOf(
         // Standard WSL userlands are the default for supported LTS releases.
         Release("22.04", "jammy", "wsl/releases/jammy/current", wslArchitectures),
@@ -105,6 +107,15 @@ object UbuntuRootfsCatalog {
         Release("resolute-daily", "resolute", "resolute/daily/current", allArchitectures),
         Release("stonking-daily", "stonking", "stonking/daily/current", allArchitectures),
         Release("tenacious-daily", "tenacious", "tenacious/daily/current", allArchitectures),
+
+        // Debian LXC Rootfs archives. Date-stamped paths are taken from the
+        // merged source index; each archive is a rootfs.tar.xz file.
+        Release("Debian 13 Trixie", "13", "debian/trixie/arm64/default/20261213_05%3A24", debianArchitectures),
+        Release("Debian 13 Trixie Cloud", "13", "debian/trixie/arm64/cloud/20261213_05%3A24", debianArchitectures),
+        Release("Debian 12 Bookworm", "12", "debian/bookworm/arm64/default/20261213_05%3A24", debianArchitectures),
+        Release("Debian 12 Bookworm Cloud", "12", "debian/bookworm/arm64/cloud/20261213_05%3A24", debianArchitectures),
+        Release("Debian 13 Forky", "13", "debian/forky/arm64/default/20261213_05%3A24", debianArchitectures),
+        Release("Debian 13 Forky Cloud", "13", "debian/forky/arm64/cloud/20261213_05%3A24", debianArchitectures),
     )
 
     val supportedVersions: List<String> = releases.map(Release::id)
@@ -186,7 +197,9 @@ object UbuntuRootfsCatalog {
         architecture: RootfsArchitecture,
     ): UbuntuRootfsArtifact {
         val isWsl = release.path.startsWith("wsl/")
+        val isDebian = release.path.startsWith("debian/")
         val archiveFileName = when {
+            isDebian -> "rootfs.tar.xz"
             isWsl && release.archiveVersion == "noble" ->
                 "ubuntu-noble-wsl-${architecture.ubuntuArchiveAbi}-24.04lts.rootfs.tar.gz"
             isWsl ->
@@ -196,15 +209,32 @@ object UbuntuRootfsCatalog {
             else ->
                 "ubuntu-base-${release.archiveVersion}-base-${architecture.ubuntuArchiveAbi}.tar.gz"
         }
-        val localVersion = release.id.trim().lowercase().replace(Regex("\\s+"), "-")
-        val profile = if (isWsl) "standard" else "minimal"
-        val profileSuffix = if (localVersion.endsWith("-minimal")) "" else "-$profile"
-        val localArchiveFileName = "ubuntu-$localVersion$profileSuffix-${architecture.ubuntuArchiveAbi}.tar.gz"
-        val rootfsId = "ubuntu-$localVersion$profileSuffix-${architecture.ubuntuArchiveAbi}"
-        val releaseUrl = if (isWsl) {
-            "https://cloud-images.ubuntu.com/${release.path}"
+        val localVersion = if (isDebian) {
+            release.id.removePrefix("Debian ").trim().lowercase().replace(Regex("\\s+"), "-")
         } else {
-            "$BASE_URL/${release.path}"
+            release.id.trim().lowercase().replace(Regex("\\s+"), "-")
+        }
+        val profile = when {
+            isWsl -> "standard"
+            isDebian && release.path.contains("/cloud/") -> "cloud"
+            isDebian -> "default"
+            else -> "minimal"
+        }
+        val profileSuffix = when {
+            isDebian || isWsl -> "-$profile"
+            localVersion.endsWith("-minimal") -> ""
+            else -> "-$profile"
+        }
+        val distroPrefix = if (isDebian) "debian" else "ubuntu"
+        val extension = if (isDebian) "tar.xz" else "tar.gz"
+        val localArchiveFileName =
+            "$distroPrefix-$localVersion$profileSuffix-${architecture.ubuntuArchiveAbi}.$extension"
+        val rootfsId =
+            "$distroPrefix-$localVersion$profileSuffix-${architecture.ubuntuArchiveAbi}"
+        val releaseUrl = when {
+            isWsl -> "https://cloud-images.ubuntu.com/${release.path}"
+            isDebian -> "https://images.linuxcontainers.org/images/${release.path}"
+            else -> "$BASE_URL/${release.path}"
         }
 
         return UbuntuRootfsArtifact(
@@ -219,4 +249,5 @@ object UbuntuRootfsCatalog {
             rootfsId = rootfsId,
         )
     }
+}
 }
