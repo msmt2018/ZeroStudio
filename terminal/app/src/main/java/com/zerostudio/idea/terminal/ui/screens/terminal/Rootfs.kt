@@ -111,7 +111,7 @@ object Rootfs {
             WorkingMode.DEBIAN,
             WorkingMode.DEBIAN_ROOT -> {
                 val artifact = rootfsArtifact(workingMode) ?: return false
-                isUbuntuInstalled(artifact)
+                isRootfsInstalled(artifact)
             }
 
             else -> reTerminal.child("alpine.tar.gz").isFile
