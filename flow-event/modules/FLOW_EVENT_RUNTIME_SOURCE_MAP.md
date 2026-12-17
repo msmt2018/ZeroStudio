@@ -5,7 +5,7 @@
 > Repository: msmt2018/ZeroStudio
 > Module: :flow-event:flow-event-runtime
 > Package: com.zerostudio.idea.flow.event.runtime
-> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`; audit reference PR head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`（2026-12-17）
+> Baseline: PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`; current branch status reconciled on 2026-12-18 in the final sections below.
 >
 > 状态标记：
 > - [x] 文件存在于 PR base/main。
@@ -254,6 +254,9 @@ src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 | core/app/.../flow/event/settings/SettingsEventBridge.kt | Preference sink → Settings Topic；revision、bounded queue、overflow snapshot、subscription lifecycle | [x] |
 | core/app/.../flow/event/settings/SettingsEventRevisionClock.kt | 进程内递增 ContractRevision 与事件构造 | [x] |
 | core/app/.../flow/event/network/ConnectivityEventBridge.kt | ConnectivityMonitor → Network Topic；subscriber-first、StateFlow projection、bounded retry | [x] |
+| core/app/.../flow/event/diagnostics/SharedPreferencesDiagnosticsExportConsent.kt | Default-off consent preference；序列化 export 与 revocation | [branch] |
+| core/app/.../flow/event/diagnostics/ConsentAwareRuntimeEventObserver.kt | 仅 consent granted 时懒创建 EventMonitor；revoke 清除内存 trace/metrics | [branch] |
+| core/app/.../flow/event/diagnostics/ApplicationDiagnosticsController.kt | 启动后 opt-in sampling、Core aggregate projection、revoke stop/join/clear | [branch] |
 | core/common/.../managers/PreferenceFlowEventSink.java | value-free preference mutation sink interface | [x] |
 | core/common/.../managers/PreferenceManager.java | 旧 EventBus 与新 Flow sink 并行通知 | [~] 兼容期 |
 | core/app/.../app/IDEApplication.kt | application-scope RuntimeStartupTransaction；按序启动 Application Domain、Settings/Connectivity bridge；ready 后启动已同意的 Diagnostics sampler | [x] startup transaction 与 opt-in diagnostics start 已接线；旧 EventBus 仍并行 |
