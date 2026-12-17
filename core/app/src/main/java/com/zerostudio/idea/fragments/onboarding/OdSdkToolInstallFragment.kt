@@ -23,7 +23,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.LayoutInflater
@@ -113,7 +112,6 @@ import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
 import com.zerostudio.idea.environment.EnvironmentInstallWorker
-import com.zerostudio.idea.environment.EnvironmentOfflineInstallWorker
 import com.zerostudio.idea.utils.ConnectionInfo
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.flashError
@@ -291,13 +289,11 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     var installSsh by remember { mutableStateOf(true) }
     var applyNdkFix by remember { mutableStateOf(true) }
     var applyCmakePatch by remember { mutableStateOf(true) }
-    var installOffline by remember { mutableStateOf(false) }
 
     var useGithubMirror by remember { mutableStateOf(false) }
     var githubMirrorUrl by remember { mutableStateOf("https://gh.llkk.cc/") }
 
     var showActionDialog by remember { mutableStateOf(false) }
-    var showOfflineDialog by remember { mutableStateOf(false) }
     var selectedJdk by remember { mutableStateOf("17") }
     var jdkExpanded by remember { mutableStateOf(false) }
 
@@ -417,8 +413,6 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             onApplyCmakePatchChange = { applyCmakePatch = it },
             useGithubMirror = useGithubMirror,
             onUseGithubMirrorChange = { useGithubMirror = it },
-            installOffline = installOffline,
-            onInstallOfflineChange = { installOffline = it },
             githubMirrorUrl = githubMirrorUrl,
             onGithubMirrorUrlChange = { githubMirrorUrl = it },
             onReload = { setupViewModel.loadData(getValidMirror()) },
@@ -426,14 +420,8 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
 
         // 4. 底部 CTA
         OdStickyActionBar(
-            enabled = installOffline || hasPendingChanges || installGit || installSsh,
-            installOffline = installOffline,
-            onClick = {
-              val activity = requireActivity()
-              activity.runOnUiThread {
-                if (installOffline) showOfflineDialog = true else showActionDialog = true
-              }
-            },
+            enabled = hasPendingChanges || installGit || installSsh,
+            onClick = { showActionDialog = true },
         )
       }
     }
@@ -452,13 +440,6 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             showActionDialog = false
             setupViewModel.loadData(getValidMirror())
           },
-          onSuccess = { (requireActivity() as? OnboardingActivity)?.onSetupCompleted() },
-      )
-    }
-
-    if (showOfflineDialog) {
-      OfflineConfirmAndRunDialog(
-          onDismiss = { showOfflineDialog = false },
           onSuccess = { (requireActivity() as? OnboardingActivity)?.onSetupCompleted() },
       )
     }
@@ -1362,8 +1343,6 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
       onApplyCmakePatchChange: (Boolean) -> Unit,
       useGithubMirror: Boolean,
       onUseGithubMirrorChange: (Boolean) -> Unit,
-      installOffline: Boolean,
-      onInstallOfflineChange: (Boolean) -> Unit,
       githubMirrorUrl: String,
       onGithubMirrorUrlChange: (String) -> Unit,
       onReload: () -> Unit,
@@ -1396,7 +1375,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
         )
       }
 
-      // 第一行: Git / SSH / NDK Fix / CMake Patch / 镜像 / 离线
+      // 第一行: Git / SSH / NDK Fix / CMake Patch
       Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1442,18 +1421,10 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             onCheckedChange = onUseGithubMirrorChange,
             modifier = Modifier.weight(1.4f),
         )
-        OdConfigChip(
-            label = stringResource(R.string.od_sdk_offline_install),
-            icon = Icons.Filled.Lock,
-            checked = installOffline,
-            onCheckedChange = onInstallOfflineChange,
-            highlight = true,
-            modifier = Modifier.weight(1f),
-        )
       }
 
       // 镜像 URL 行 (仅启用时显示)
-      AnimatedVisibility(visible = useGithubMirror && !installOffline) {
+      AnimatedVisibility(visible = useGithubMirror) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1668,7 +1639,6 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
   @Composable
   private fun OdStickyActionBar(
       enabled: Boolean,
-      installOffline: Boolean,
       onClick: () -> Unit,
   ) {
     val colors = LocalOdSdkColors.current
@@ -1680,9 +1650,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             animationSpec = infiniteRepeatable(tween(1800), RepeatMode.Restart),
             label = "cta-pulse-alpha",
         )
-    val label =
-        if (installOffline) stringResource(R.string.od_sdk_start_offline)
-        else stringResource(R.string.od_sdk_start_setup)
+    val label = stringResource(R.string.od_sdk_start_setup)
     Box(
         modifier =
             Modifier.fillMaxWidth()
@@ -2009,182 +1977,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     )
   }
 
-  @Composable
-  fun OfflineConfirmAndRunDialog(onDismiss: () -> Unit, onSuccess: () -> Unit) {
-    val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    var isRunning by remember { mutableStateOf(false) }
-    var isFinished by remember { mutableStateOf(false) }
-    var currentProgress by remember { mutableStateOf(0f) }
-    var currentTaskName by remember { mutableStateOf("") }
 
-    val consoleLogs = remember { mutableStateListOf<String>() }
-    fun addLog(msg: String) {
-      consoleLogs.add(msg)
-    }
-
-    var offlineUriStr by remember { mutableStateOf("") }
-    var offlineUri by remember { mutableStateOf<Uri?>(null) }
-
-    val launcher =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-          if (uri != null) {
-            try {
-              context.contentResolver.takePersistableUriPermission(
-                  uri,
-                  Intent.FLAG_GRANT_READ_URI_PERMISSION,
-              )
-              offlineUri = uri
-              offlineUriStr = uri.toString()
-            } catch (error: SecurityException) {
-              addLog("The document provider did not grant persistent read access: ${error.message}")
-            }
-          }
-        }
-
-    AlertDialog(
-        onDismissRequest = { if (!isRunning) onDismiss() },
-        properties =
-            DialogProperties(dismissOnBackPress = !isRunning, dismissOnClickOutside = !isRunning),
-        title = {
-          Text(
-              if (isFinished) stringResource(R.string.od_sdk_offline_setup_completed)
-              else stringResource(R.string.od_sdk_offline_installation),
-              fontSize = 16.sp,
-          )
-        },
-        text = {
-          Column(modifier = Modifier.fillMaxWidth()) {
-            if (!isRunning && !isFinished) {
-              Text(
-                  stringResource(R.string.od_sdk_select_offline_package),
-                  fontSize = 13.sp,
-              )
-              Spacer(modifier = Modifier.height(8.dp))
-
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = offlineUriStr,
-                    onValueChange = {},
-                    readOnly = true,
-                    modifier = Modifier.weight(1f).height(50.dp),
-                    textStyle = LocalTextStyle.current.copy(fontSize = 11.sp),
-                    singleLine = true,
-                    placeholder = {
-                      Text(stringResource(R.string.od_sdk_content_placeholder), fontSize = 11.sp)
-                    },
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = { launcher.launch(arrayOf("*/*")) }) {
-                  Text(stringResource(R.string.od_sdk_select))
-                }
-              }
-            }
-
-            if (isRunning || isFinished) {
-              Text(
-                  text = stringResource(R.string.od_sdk_current_task, currentTaskName),
-                  style = MaterialTheme.typography.labelSmall,
-              )
-              LinearProgressIndicator(
-                  progress = { currentProgress },
-                  modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-              )
-
-              val listState = rememberLazyListState()
-              LaunchedEffect(consoleLogs.size) {
-                if (consoleLogs.isNotEmpty()) listState.animateScrollToItem(consoleLogs.lastIndex)
-              }
-              Box(
-                  modifier =
-                      Modifier.fillMaxWidth()
-                          .height(180.dp)
-                          .background(Color(0xFF1E1E1E), shape = MaterialTheme.shapes.small)
-                          .padding(6.dp)
-              ) {
-                LazyColumn(state = listState) {
-                  items(consoleLogs) { msg ->
-                    val textColor =
-                        when {
-                          msg.startsWith("ERR") || msg.startsWith("WARN") -> Color(0xFFFF5252)
-                          msg.startsWith(">>") -> Color(0xFF64B5F6)
-                          else -> Color(0xFFA5D6A7)
-                        }
-                    Text(
-                        text = msg,
-                        color = textColor,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        lineHeight = 12.sp,
-                    )
-                  }
-                }
-              }
-            }
-          }
-        },
-        confirmButton = {
-          if (!isFinished) {
-            Button(
-                onClick = {
-                  val selectedUri = offlineUri
-                  if (selectedUri == null) {
-                    addLog(context.getString(R.string.od_sdk_log_no_file_selected))
-                    return@Button
-                  }
-                  isRunning = true
-                  currentTaskName = context.getString(R.string.od_sdk_log_preparing_offline)
-                  currentProgress = 0f
-                  EnvironmentOfflineInstallWorker.enqueue(context, selectedUri)
-                  coroutineScope.launch {
-                    val success =
-                        awaitEnvironmentWork(
-                            context = context,
-                            uniqueName = "environment-offline-install",
-                            progressKey = EnvironmentOfflineInstallWorker.KEY_PROGRESS,
-                            logKey = EnvironmentOfflineInstallWorker.KEY_LOG,
-                            onProgress = { currentProgress = it },
-                            onLog = ::addLog,
-                        )
-                    isFinished = true
-                    isRunning = false
-                    currentTaskName =
-                        if (success) context.getString(R.string.od_sdk_log_all_tasks_completed)
-                        else "Offline installation failed. Review the worker log and retry."
-                    if (!success) currentProgress = 0f
-                  }
-                },
-                enabled = !isRunning,
-            ) {
-              Text(stringResource(R.string.od_sdk_execute), fontSize = 13.sp)
-            }
-          } else {
-            Button(onClick = onSuccess) {
-              Text(stringResource(R.string.od_sdk_finish_launch), fontSize = 13.sp)
-            }
-          }
-        },
-        dismissButton = {
-          if (isRunning) {
-            TextButton(
-                onClick = {
-                  EnvironmentOfflineInstallWorker.cancel(context)
-                  isRunning = false
-                  isFinished = true
-                  currentTaskName = "Installation cancelled"
-                  addLog("Cancellation requested. WorkManager will stop the offline installation.")
-                }
-            ) {
-              Text(stringResource(R.string.cancel_button), fontSize = 13.sp)
-            }
-          } else if (!isFinished) {
-            TextButton(onClick = onDismiss) {
-              Text(stringResource(R.string.cancel_button), fontSize = 13.sp)
-            }
-          }
-        },
-    )
-  }
 }
 
 /** 专门针对引导页的精简版 ViewModel (支持 GitHub 镜像参数) */
