@@ -54,7 +54,6 @@ import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
 import com.zerostudio.idea.terminal.shared.termux.shell.am.TermuxAmSocketServer
 import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import com.zerostudio.idea.terminal.shared.termux.theme.TermuxThemeUtils
-import com.whl.quickjs.android.QuickJSLoader
 import com.zerostudio.idea.terminal.libcommons.application as termuxApplication
 import com.zerostudio.idea.terminal.resources.Res as TermuxRes
 import dagger.hilt.android.HiltAndroidApp
@@ -67,16 +66,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.rerere.rikkahub.di.appModule
-import me.rerere.rikkahub.di.dataSourceModule
-import me.rerere.rikkahub.di.repositoryModule
-import me.rerere.rikkahub.di.viewModelModule
 import org.greenrobot.eventbus.EventBus
-import org.koin.android.ext.koin.androidContext
-import org.koin.android.ext.koin.androidLogger
-import org.koin.androidx.workmanager.koin.workManagerFactory
-import org.koin.core.context.GlobalContext
-import org.koin.core.context.startKoin
 import org.slf4j.LoggerFactory
 
 /**
@@ -112,7 +102,6 @@ class IDEApplication : BaseApplication() {
 
     instance = this
     super.onCreate()
-    initializeTermuxRuntime()
 
     // 初始化 ZeroStudio-Terminal 模块的全局 Application 引用。
     // 该模块的 libcommons.application 和 resources.Res.application 两个全局变量
@@ -129,36 +118,8 @@ class IDEApplication : BaseApplication() {
 
     applyPersistedLocale()
 
-    // 启动 chatai 模块的 Koin 容器。
-    // 原本是 me.rerere.rikkahub.RikkaHubRuntime.ensureKoinStarted(this),
-    // 但 RikkaHubRuntime 已被移除, 而 chatai 模块的 Application 类
-    // (RikkaHubApp) 没有被注册到 AndroidManifest (manifest 里只有 IDEApplication),
-    // 所以原来这条链路下 Koin 根本不会启动, chatai 的 Compose UI
-    // (RouteFragment -> RikkahubTheme -> rememberUserSettingsState) 第一次
-    // 访问 Koin 就会抛 "KoinApplication has not been started"。
-    // 把 startKoin 直接放在这里, 用 chatai 模块的 4 个 module 装配。
-    // Robolectric creates a fresh Application instance for multiple tests while the
-    // process-wide Koin GlobalContext survives between them. Avoid starting Koin twice.
-    if (GlobalContext.getOrNull() == null) {
-      startKoin {
-        androidLogger()
-        androidContext(this@IDEApplication)
-        workManagerFactory()
-        modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
-      }
-    }
-
-    // 初始化 QuickJS 原生库。
-    // chatai 模块的 Highlighter / CustomJsSearchService / LocalTools 等会在运行时
-    // 通过 QuickJSContext.create() 创建 JS 运行时, 而 create() 要求 .so 已加载,
-    // 否则抛出 "The so library must be initialized before createContext!"。
-    // 原本这行在 RikkaHubApp.onCreate() 中, 但 RikkaHubApp 未注册到 manifest
-    // (manifest 里只有 IDEApplication), 所以这条初始化链路被漏掉了。
-    // 放在 startKoin 之后、其他业务初始化之前执行。
-    // QuickJS native binaries are not loaded in the local JVM/Robolectric test runtime.
-    if (android.os.Build.FINGERPRINT != "robolectric") {
-      QuickJSLoader.init()
-    }
+    // ChatAI's Koin graph and QuickJS native runtime are owned by
+    // RikkaHubRuntime and are started when a ChatAI entry point is opened.
 
     uncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, th -> handleCrash(thread, th) }
