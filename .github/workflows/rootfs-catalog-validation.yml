@@ -71,6 +71,7 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
             :core:rootfs-catalog:testDebugUnitTest \
             :core:rootfs-catalog:assembleDebug \
+            :core:chatai:workspace:testDebugUnitTest \
             :core:chatai:workspace:assembleDebug \
             :terminal:app:assembleDebug \
             :core:chatai:app:compileDebugKotlin
