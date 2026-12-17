@@ -1,8 +1,6 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
-import java.util.concurrent.atomic.AtomicBoolean
-
-/** Immutable view of the optional Runtime monitor. */
+/** Immutable view returned by [EventMonitor.snapshot]. */
 public data class EventMonitorSnapshot(
   public val metrics: List<RuntimeEventMetricSnapshot>,
   public val latency: EventLatencySnapshot,
@@ -16,27 +14,34 @@ public data class EventMonitorSnapshot(
  *
  * Metric dimensions are a fixed enum; latency storage is a fixed histogram; trace storage has a
  * caller-configured hard capacity. This component starts no coroutine, timer, collector, or I/O.
+ *
+ * Observation admission, snapshot creation and close are serialized by one owner lock. A snapshot
+ * therefore cannot combine counters from one observation with a trace that predates that same
+ * observation, and close is a barrier after which no later observation mutates retained state.
  */
 public class EventMonitor(
   traceCapacity: Int = DEFAULT_TRACE_CAPACITY,
 ) : RuntimeEventObserver {
-  private val closed = AtomicBoolean(false)
+  private val lock = Any()
+  private var closed = false
   private val metrics = EventMetrics()
   private val latency = EventLatencyTracker()
   private val trace = EventTrace(traceCapacity)
   private val dropped = EventDropCounter()
 
   override fun onObservation(observation: RuntimeEventObservation) {
-    if (closed.get()) {
-      dropped.increment()
-      return
+    synchronized(lock) {
+      if (closed) {
+        dropped.increment()
+        return
+      }
+      metrics.record(observation)
+      latency.record(observation.durationNanos)
+      trace.append(observation)
     }
-    metrics.record(observation)
-    latency.record(observation.durationNanos)
-    trace.append(observation)
   }
 
-  public fun snapshot(): EventMonitorSnapshot {
+  public fun snapshot(): EventMonitorSnapshot = synchronized(lock) {
     val traceDrops = trace.droppedCount
     val ownDrops = dropped.value
     val combinedDrops = if (Long.MAX_VALUE - ownDrops < traceDrops) {
@@ -44,17 +49,19 @@ public class EventMonitor(
     } else {
       ownDrops + traceDrops
     }
-    return EventMonitorSnapshot(
+    EventMonitorSnapshot(
       metrics = metrics.snapshot(),
       latency = latency.snapshot(),
       trace = trace.snapshot(),
       droppedObservationCount = combinedDrops,
-      closed = closed.get(),
+      closed = closed,
     )
   }
 
   override fun close() {
-    closed.set(true)
+    synchronized(lock) {
+      closed = true
+    }
   }
 
   public companion object {
