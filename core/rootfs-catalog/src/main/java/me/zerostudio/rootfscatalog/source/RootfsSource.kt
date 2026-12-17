@@ -24,11 +24,14 @@ data class RootfsSource(
     }
 
     fun owns(uri: URI): Boolean {
-        if (!enabled || uri.scheme != "https" ||
-            uri.host?.equals(baseUri.host, ignoreCase = true) != true) return false
+        if (!enabled || !uri.scheme.equals("https", ignoreCase = true) ||
+            uri.host?.equals(baseUri.host, ignoreCase = true) != true ||
+            uri.userInfo != null || (uri.port != -1 && uri.port != 443)
+        ) return false
+        val path = uri.path ?: return false
         val prefix = baseUri.path.trimEnd('/')
-        if (uri.path != prefix && !uri.path.startsWith("$prefix/")) return false
-        val segments = uri.path.split('/').filter(String::isNotBlank)
+        if (path != prefix && !path.startsWith("$prefix/")) return false
+        val segments = path.split('/').filter(String::isNotBlank)
         return when (profile) {
             RootfsSourceProfile.BASE_MINIMAL -> "ubuntu-base" in segments
             RootfsSourceProfile.WSL_STANDARD -> "wsl" in segments
