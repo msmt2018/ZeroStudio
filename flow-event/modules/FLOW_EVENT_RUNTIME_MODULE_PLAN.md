@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态（PR #644 branch；本轮核对参考 HEAD `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 19 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction + 11 个 Monitoring），合计 54 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency、drop/failure counters 和 publish admission outcome counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。最近完整 Actions 运行属于旧 SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`：Actions Core 通过；Flow Event Core 有 3 个测试失败；Editor Core 依赖解析遇到 HTTP 429；Editor Renderer 生产编译失败；APK 编译与 Actions 单元测试失败。当前核对 HEAD `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5` 没有关联 Actions run，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
+> 当前状态（PR #644 branch；本轮核对 HEAD `ed406d08dfc264fdfb69a6e5c63a21e4915ee653`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件；当前分支有 63 个 Runtime 生产 Kotlin 文件（35 base + 28 branch-only，Monitoring 20 个）。R8 one-shot startup transaction 与 bridge post-commit supervision 已接入 IDEApplication，但故障注入/关闭失败/parent cancellation 仍未 Accepted。R9 的周期采样、Core 聚合诊断、allow-listed exporter 和 Application Hilt composition source 已实现；consent 默认关闭，monitor 按 consent 懒创建，采样默认 60s（硬下限 30s）、初始延迟一个 interval、Scope 最多 64（硬上限 256），内存保留默认 12 snapshots / 1h，无磁盘或网络持久化。用户设置 UI 尚未调用 setExportConsent；精确构建/API 与 callback-cost/device 证据仍未完成。当前 exact-head 无 Actions run/status，不记为 BUILD/TEST 通过。未新增测试源码或测试计划。
 
 ## 1. 目标与模块定位
 
@@ -443,7 +443,7 @@ Metrics/observer 已落地首个有界、可关闭、脱敏的同步采样切片
 | R6 Scope isolation | Account/Workspace/Project/Window/Document/Session 组合 | 多账号多窗口隔离测试通过 |
 | R7 Domain facade | 仅为已审计的真实领域创建薄 facade | 无重复执行逻辑；每个 facade 有双端调用点 |
 | R8 Startup rollback | [~] one-shot RuntimeStartupTransaction 已接入 IDEApplication composition root；Application Domain、Settings bridge、Connectivity bridge 按序启动，补偿按逆序 cancel/join，失败后关闭 Runtime | 故障注入覆盖每个 startup step、多个 rollback failure、调用方 cancellation、bridge 提前终止/readiness、Runtime close failure；exact-head compile/CI 通过后再评估 Accepted |
-| R9 Health / Monitoring | [~] 按需 health snapshot + 可选 closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency、drop/failure counters 已有生产源码；周期采样、Core queue/backpressure observer、Diagnostics exporter 未完成 | observer per-Hub ownership/close；无 payload/PII；固定内存与维度；callback failure 不影响投递；snapshot 不作为同步信号 |
+| R9 Health / Monitoring | [~] Hub-owned periodic sampler、Core aggregate diagnostics adapter、consent-gated Diagnostics exporter、Hilt Application composition wiring、default-off consent、bounded in-memory retention 已有生产源码；Settings UI consent consumer 与 exact-head/device budget evidence 未完成 | per-Hub ownership/close；no payload/PII/trace export；30s minimum cadence；12 snapshots/1h memory retention；revocation clears monitor/sink and joins sampler；snapshot 不作为同步信号 |
 | R10 Recovery | snapshot resync、retry/idempotency adapter、durable capability probing | 真实 authoritative state/storage adapter 接入后才验收 |
 | R11 Migration | 逐域旧 EventBus / 专用流桥接和替换 | P0 audit 完成、双端行为对等、无重复投递 |
 | R12 Release | API review、docs/source map、CI、兼容性与压力验证 | Definition of Done 全部满足 |
@@ -623,3 +623,18 @@ Remaining R9 acceptance: exact-head compile/API verification; owner wiring for t
 ### Core diagnostics dependency boundary
 
 The Runtime adapter must depend on CoreEventBusDiagnostics in the Core public API, not on InMemoryEventBus or any Core internal package. The Core backend supplies CoreEventBusSnapshot aggregate counters; Runtime owns bounded ScopeId selection and presentation. A backend may omit the optional capability if it cannot report the counters. These values must not be used as admission, synchronization or delivery guarantees.
+
+
+## R9 application diagnostics composition and operational policy — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- `ApplicationEventRuntime.startPeriodicSampling` exposes the Hub-owned sampler without exposing Hub internals. Hub shutdown remains the lifecycle authority and cancels/joins the sampler before Domain teardown.
+- The Hilt composition root injects a consent-aware observer into ApplicationEventRuntime and provides the Diagnostics exporter, sink, policy and controller. IDEApplication calls `startIfConsented` only after the startup transaction commits and both long-lived bridges are ready.
+- Consent is stored as one default-false SharedPreferences boolean. The consent port serializes export sink writes and revocation; revocation waits for an in-flight export, then the controller stops/joins sampling and clears observer and sink memory.
+- The observer creates EventMonitor lazily only while consent is granted. Topic IDs may exist in its bounded in-memory trace while opted in, but trace is never projected into DiagnosticsEventSnapshot. Exported snapshots contain fixed metric dimensions, latency buckets, Hub/Core aggregate counts and sample duration only; no Scope/Topic IDs, trace entries, payloads, Throwable objects/messages, paths or account identities.
+- Sampling defaults to 60 seconds, initial delay one interval, minimum 30 seconds, maximum 24 hours and at most 64 sampled scopes (hard maximum 256). Core scope aggregation is input-only; global Core lifecycle counters remain best-effort, not queue depth/admission guarantees.
+- The in-memory sink retains at most 12 snapshots for one hour by default. There is no disk/database/log/network persistence. The settings-facing `setExportConsent` API exists, but no user-facing Settings control currently invokes it.
+- `samplingDurationNanos` measures Core scope projection work only; it does not include exporter/sink latency. Callback-cost profiling and device evidence remain open.
+
+R9 is not Accepted until the Settings consent control is connected, exact-head Gradle compile/API verification passes, sampling and sink cost are measured on target devices, and lifecycle/revocation behavior is reviewed. No test source or test plan was added.
