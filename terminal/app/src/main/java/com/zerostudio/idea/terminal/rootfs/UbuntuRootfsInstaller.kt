@@ -47,7 +47,7 @@ object RootfsInstaller {
         }
 
         val localLib = File(prefix, "local/lib")
-        val tempDir = File(prefix, "tmp/ubuntu-install").apply { mkdirs() }
+        val tempDir = File(prefix, "tmp/rootfs-install").apply { mkdirs() }
         val downloadedArchive = File(filesDir, artifact.localArchiveFileName)
         val installArchive = if (
             downloadedArchive.name.endsWith(".tar.xz", ignoreCase = true) ||
