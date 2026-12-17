@@ -4,8 +4,13 @@ import android.content.Context
 import android.net.ConnectivityManager
 import com.zerostudio.idea.flow.event.android.connectivity.AndroidConnectivityPlatform
 import com.zerostudio.idea.flow.event.android.connectivity.ConnectivityMonitor
+import com.zerostudio.idea.flow.event.diagnostics.ConsentAwareRuntimeEventObserver
+import com.zerostudio.idea.flow.event.diagnostics.SharedPreferencesDiagnosticsExportConsent
 import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
 import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
+import com.zerostudio.idea.flow.event.runtime.monitoring.DiagnosticsEventExporter
+import com.zerostudio.idea.flow.event.runtime.monitoring.DiagnosticsSamplingPolicy
+import com.zerostudio.idea.flow.event.runtime.monitoring.InMemoryDiagnosticsEventSink
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -44,11 +49,33 @@ public object FlowEventRuntimeModule {
   fun provideApplicationEventRuntime(
     bus: InMemoryEventBus,
     @FlowEventApplicationScope parentScope: CoroutineScope,
+    observer: ConsentAwareRuntimeEventObserver,
   ): ApplicationEventRuntime =
     ApplicationEventRuntime(
       bus = bus,
       parentScope = parentScope,
       shutdownBus = { bus.close() },
       releaseScope = { scopeId -> bus.releaseScope(scopeId) },
+      observer = observer,
     )
+
+  @Provides
+  @Singleton
+  fun provideDiagnosticsSamplingPolicy(): DiagnosticsSamplingPolicy = DiagnosticsSamplingPolicy()
+
+  @Provides
+  @Singleton
+  fun provideDiagnosticsSink(): InMemoryDiagnosticsEventSink = InMemoryDiagnosticsEventSink()
+
+  @Provides
+  @Singleton
+  fun provideDiagnosticsExporter(
+    observer: ConsentAwareRuntimeEventObserver,
+    sink: InMemoryDiagnosticsEventSink,
+    consent: SharedPreferencesDiagnosticsExportConsent,
+  ): DiagnosticsEventExporter = DiagnosticsEventExporter(
+    monitor = observer,
+    sink = sink,
+    consent = consent,
+  )
 }
