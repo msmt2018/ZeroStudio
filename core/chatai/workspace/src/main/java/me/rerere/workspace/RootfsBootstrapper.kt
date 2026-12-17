@@ -35,7 +35,9 @@ class RootfsBootstrapper(
         )
 
         val script = File(manager.filesDir(root), BOOTSTRAP_SCRIPT_NAME)
-        script.parentFile?.let { directory ->\n            check(directory.isDirectory || directory.mkdirs()) { "Unable to create bootstrap script directory" }\n        }
+        script.parentFile?.let { directory ->
+            check(directory.isDirectory || directory.mkdirs()) { "Unable to create bootstrap script directory" }
+        }
         script.writeText(BOOTSTRAP_SCRIPT)
         try {
             val result = manager.executeCommand(
