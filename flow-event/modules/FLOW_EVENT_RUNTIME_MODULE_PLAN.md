@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态（PR #644 branch；本轮核对 HEAD `ed406d08dfc264fdfb69a6e5c63a21e4915ee653`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件；当前分支有 63 个 Runtime 生产 Kotlin 文件（35 base + 28 branch-only，Monitoring 20 个）。R8 one-shot startup transaction 与 bridge post-commit supervision 已接入 IDEApplication，但故障注入/关闭失败/parent cancellation 仍未 Accepted。R9 的周期采样、Core 聚合诊断、allow-listed exporter 和 Application Hilt composition source 已实现；consent 默认关闭，monitor 按 consent 懒创建，采样默认 60s（硬下限 30s）、初始延迟一个 interval、Scope 最多 64（硬上限 256），内存保留默认 12 snapshots / 1h，无磁盘或网络持久化。用户设置 UI 尚未调用 setExportConsent；精确构建/API 与 callback-cost/device 证据仍未完成。当前 exact-head 无 Actions run/status，不记为 BUILD/TEST 通过。未新增测试源码或测试计划。
+> 当前状态（PR #644 branch；2026-12-18 最终源码核对）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件；当前分支有 63 个 Runtime 生产 Kotlin 文件（35 base + 28 branch-only，Monitoring 20 个）。R8 one-shot startup transaction 与 bridge post-commit supervision 已接入 IDEApplication，但故障注入/关闭失败/parent cancellation 仍未 Accepted。R9 的周期采样、Core 聚合诊断、allow-listed exporter 和 Application Hilt composition source 已实现；consent 默认关闭，monitor 按 consent 懒创建，采样默认 60s（硬下限 30s）、初始延迟一个 interval、Scope 最多 64（硬上限 256），内存保留默认 12 snapshots / 1h，无磁盘或网络持久化。用户设置 UI 尚未调用 setExportConsent；精确构建/API 与 callback-cost/device 证据仍未完成。最新 exact-head 没有 Actions run/status，不记为 BUILD/TEST 通过。未新增测试源码或测试计划。
 
 ## 1. 目标与模块定位
 
