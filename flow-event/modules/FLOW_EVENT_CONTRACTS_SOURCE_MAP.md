@@ -271,3 +271,30 @@ The 18 aggregate domain files and common identifiers remain the 19-file producti
 ## 16. Connectivity snapshot invariant — 2026-12-17
 
 `ConnectivityChanged.networkType` is an optional bounded platform label. When present, exactly one transport must be reported; when multiple transports apply, the `transports` set remains authoritative and `networkType` must be null. The app bridge already derives the label with `singleOrNull()`; the public contract now rejects inconsistent external construction as well.
+
+## 14. Explicit topic schema baseline — 2026-12-18
+
+All 18 aggregate domain topic declarations now pass an explicit schemaVersion to EventTopic.of rather than inheriting the default. The current baseline is:
+
+| Topic | Schema version |
+|---|---:|
+| Interaction | 1 |
+| Editor | 1 |
+| Workspace | 1 |
+| Project/Build | 1 |
+| Terminal | 1 |
+| Debugger/Profiler | 1 |
+| Network | 2 (existing version retained) |
+| Storage | 1 |
+| Settings | 1 |
+| Plugin | 1 |
+| Language Server | 1 |
+| Git | 1 |
+| Search | 1 |
+| AI Assistant | 1 |
+| Security | 1 |
+| Preview/Design | 1 |
+| Application/Lifecycle | 1 |
+| Collaboration | 1 |
+
+This makes the current compatibility baseline explicit; it does not prove binary compatibility, wire compatibility, producer/consumer integration or schema migration support. A payload-incompatible change must deliberately advance the corresponding topic schema version and be reviewed with every real producer/consumer. C1 remains partial; Scope mapping, per-domain state invariants, cadence/burst and payload bounds, privacy/redaction and integration evidence remain open. No test source or test plan was added.
