@@ -56,7 +56,7 @@ class EnvironmentBootstrapWorker(
         return Result.failure(workDataOf(KEY_LOG to "Termux package bootstrap failed (${result.exitCode})."))
       }
 
-      val javaState = manager.verify(EnvironmentCapability.JAVA, force = true)
+      val javaState = manager.verify(EnvironmentCapability.JAVA)
       if (javaState.isReady) Result.success()
       else if (runAttemptCount < MAX_RETRIES) Result.retry()
       else Result.failure(workDataOf(KEY_LOG to (javaState.detail ?: "JDK validation failed.")))
