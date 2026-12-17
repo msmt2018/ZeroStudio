@@ -664,6 +664,7 @@ private fun InstallRootfsDialog(
                                             text = {
                                                 Text(
                                                     listOfNotNull(
+                                                        build.name,
                                                         build.lastModified ?: build.build,
                                                         build.size,
                                                     ).joinToString(" · ").ifBlank { "Rootfs archive" },
