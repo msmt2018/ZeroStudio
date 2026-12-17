@@ -47,10 +47,11 @@ data class UbuntuRootfsArtifact(
 }
 
 /**
- * Ubuntu Base release catalogue.
+ * Ubuntu Rootfs catalogue.
  *
- * Release paths and archive names follow the official cdimage Ubuntu Base
- * directory layout. SHA256SUMS is downloaded from the same release directory.
+ * LTS versions prefer Canonical's standard WSL userland. Ubuntu Base minimal
+ * releases and daily snapshots remain selectable explicitly. SHA256SUMS is
+ * resolved from the same official release directory.
  */
 object UbuntuRootfsCatalog {
     private const val BASE_URL = "https://cdimage.ubuntu.com/ubuntu-base/releases"
@@ -82,7 +83,7 @@ object UbuntuRootfsCatalog {
         Release("mantic-wsl", "mantic", "wsl/mantic/current", wslArchitectures),
 
         // Minimal Ubuntu Base archives remain selectable explicitly.
-        Release("14.04", "14.04.6", "14.04.1/release", allArchitectures),
+        Release("14.04.6", "14.04.6", "14.04.6/release", allArchitectures),
         Release("16.04", "16.04.6", "16.04/release", allArchitectures),
         Release("18.04", "18.04.5", "18.04/release", allArchitectures),
         Release("20.04", "20.04.5", "20.04/release", allArchitectures),
