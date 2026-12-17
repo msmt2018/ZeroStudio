@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -270,6 +271,8 @@ private fun TerminalSettings() {
     var closeBehavior by remember { mutableIntStateOf(Settings.close_last_session_behavior) }
     var scrollback by remember { mutableIntStateOf(Settings.scrollback_lines) }
     var linuxVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
+    var useCustomRootfsUrl by remember { mutableStateOf(Settings.use_custom_rootfs_url) }
+    var customRootfsUrl by remember { mutableStateOf(Settings.custom_rootfs_url) }
     val environment = terminalEnvironmentFromWorkingMode(mode)
     val root = workingModeIsRoot(mode)
     val environmentName = stringResource(environment.labelRes)
@@ -317,7 +320,12 @@ private fun TerminalSettings() {
                                     for (version in environment.versions) {
                                         SettingsChoice(
                                             title = version,
-                                            summary = if (version == linuxVersion) "当前 Ubuntu Rootfs 版本" else "Ubuntu Base Rootfs",
+                                            summary = when {
+                                                version == linuxVersion -> "当前 Rootfs 版本"
+                                                version.endsWith("-minimal") || version.endsWith("-daily") -> "Ubuntu Base 最小版；首次安装会下载并初始化 APT 软件包"
+                                                version.endsWith("-wsl") || version == "22.04" || version == "24.04" -> "Ubuntu WSL 标准用户态"
+                                                else -> "Ubuntu Base 用户态"
+                                            },
                                             selected = linuxVersion == version,
                                         ) {
                                             linuxVersion = version
@@ -325,6 +333,35 @@ private fun TerminalSettings() {
                                         }
                                     }
                                 }
+                            }
+                            PreferenceSwitch(
+                                checked = useCustomRootfsUrl,
+                                onCheckedChange = {
+                                    useCustomRootfsUrl = it
+                                    Settings.use_custom_rootfs_url = it
+                                },
+                                label = "自定义 Rootfs 下载 URL",
+                                description = "启用后使用下方 HTTPS Rootfs 归档直链，覆盖预设发行版来源。",
+                                onClick = {
+                                    useCustomRootfsUrl = !useCustomRootfsUrl
+                                    Settings.use_custom_rootfs_url = useCustomRootfsUrl
+                                },
+                            )
+                            if (useCustomRootfsUrl) {
+                                OutlinedTextField(
+                                    value = customRootfsUrl,
+                                    onValueChange = {
+                                        customRootfsUrl = it
+                                        Settings.custom_rootfs_url = it
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Rootfs 下载 URL") },
+                                    placeholder = { Text("https://.../rootfs.tar.gz") },
+                                    supportingText = {
+                                        Text("仅支持 HTTPS 直接归档：.tar.gz、.tgz 或 .wsl；普通网页和磁盘镜像不接受。")
+                                    },
+                                    maxLines = 4,
+                                )
                             }
                             if (environment.supportsRoot) {
                                 val changeRoot: (Boolean) -> Unit = {
