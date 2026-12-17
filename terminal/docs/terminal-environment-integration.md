@@ -40,7 +40,7 @@ On Android 7 and later, `LD_LIBRARY_PATH` remains unset for normal Termux sessio
 
 ### Terminal app sessions
 
-`MkSession` starts from `Environment.putEnvironment()`, then overlays the existing Terminal/PRoot runtime contract:
+`MkSession` in `terminal:app` is the authoritative integration point for terminal sessions. It starts from `Environment.putEnvironment()`, then overlays the existing Terminal/PRoot runtime contract. The final map is serialized to the `TerminalSession` process environment and also written to `dev-environment/env.d/terminal-session.sh` for the guest login shell:
 
 - Android runtime and package metadata
 - Terminal `PREFIX`, local helper binary directory and PRoot linker
@@ -49,6 +49,14 @@ On Android 7 and later, `LD_LIBRARY_PATH` remains unset for normal Termux sessio
 - RootFS identity and pending-command overrides
 
 The final environment is serialized from a keyed map, so a later layer replaces an earlier value instead of creating duplicate `NAME=value` entries.
+
+### RootFS propagation
+
+- Alpine, Alpine Root, Arch, Arch Root and Ubuntu sessions all mount the same app-owned `dev-environment` directory at `/opt/zerostudio`.
+- `MkSession` regenerates `env.d/terminal-session.sh` for each new session from the complete Environment-backed session map, using shell-safe single-quote escaping.
+- Alpine and Arch source that file from their guest init scripts. Ubuntu's existing `activate.sh` loads every `env.d/*.sh` file, so it consumes the same generated file without a distro-specific copy.
+- The init scripts are refreshed from the APK assets on each session creation; an older on-disk launcher cannot silently bypass the new environment integration.
+- The generated file imports all core variables, then restores guest-native `HOME=/root`, `TMPDIR=/tmp`, and guest `LD_LIBRARY_PATH` behavior. The original host paths remain available as toolchain variables; Android loader paths are not allowed to replace the Linux guest loader path.
 
 ## 3. Host / guest isolation
 
@@ -73,5 +81,5 @@ Host paths exposed to a guest are usable only where the corresponding host direc
 - Verify Termux PATH ordering and that normal Android 7+ sessions do not receive `LD_LIBRARY_PATH`.
 - Verify failsafe Termux sessions do not receive the non-failsafe PATH/TMPDIR overrides.
 - Verify Android mode PATH includes available IDE toolchain binaries.
-- Verify Ubuntu starts with guest `HOME=/root`, guest PATH and its own runtime libraries.
+- Verify every RootFS (Alpine/Arch/Ubuntu, root and non-root) loads `env.d/terminal-session.sh`, retains all core toolchain variables, and restores guest `HOME`, `TMPDIR`, PATH and loader semantics.
 - Verify Alpine/Arch startup scripts still execute and pending command variables override defaults exactly once.
