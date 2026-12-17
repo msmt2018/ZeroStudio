@@ -54,9 +54,12 @@ suffixes:
 A directory listing, HTML page, package URL, `.qcow2`, `.squashfs`, or local
 filesystem path is not a valid custom Rootfs URL.
 
-When a sibling `SHA256SUMS` manifest is published, the Workspace installer
-verifies the archive against it. Custom mirrors without a checksum manifest
-remain importable, but do not receive cryptographic checksum verification.
+Workspace custom mirrors may be imported without a checksum manifest,
+but those imports do not receive cryptographic checksum verification. Terminal's
+custom Rootfs installer currently requires a matching `SHA256SUMS` entry and
+rejects a custom archive when that verification data is unavailable. In both
+cases, a checksum proves archive integrity relative to the selected publisher;
+it does not independently establish publisher trust.
 
 ## 4. Minimal Rootfs bootstrap
 
