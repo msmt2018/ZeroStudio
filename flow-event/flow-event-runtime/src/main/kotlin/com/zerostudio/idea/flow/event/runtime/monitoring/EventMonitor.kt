@@ -1,13 +1,56 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
 /** Immutable view returned by [EventMonitor.snapshot]. */
-public data class EventMonitorSnapshot(
-  public val metrics: List<RuntimeEventMetricSnapshot>,
+public class EventMonitorSnapshot(
+  metrics: List<RuntimeEventMetricSnapshot>,
   public val latency: EventLatencySnapshot,
   public val trace: EventTraceSnapshot,
   public val droppedObservationCount: Long,
   public val closed: Boolean,
-)
+) {
+  public val metrics: List<RuntimeEventMetricSnapshot> = immutableSnapshotList(metrics)
+
+  init {
+    require(droppedObservationCount >= 0L)
+    require(this.metrics.map { it.kind }.distinct().size == this.metrics.size)
+  }
+
+  public operator fun component1(): List<RuntimeEventMetricSnapshot> = metrics
+  public operator fun component2(): EventLatencySnapshot = latency
+  public operator fun component3(): EventTraceSnapshot = trace
+  public operator fun component4(): Long = droppedObservationCount
+  public operator fun component5(): Boolean = closed
+
+  public fun copy(
+    metrics: List<RuntimeEventMetricSnapshot> = this.metrics,
+    latency: EventLatencySnapshot = this.latency,
+    trace: EventTraceSnapshot = this.trace,
+    droppedObservationCount: Long = this.droppedObservationCount,
+    closed: Boolean = this.closed,
+  ): EventMonitorSnapshot =
+    EventMonitorSnapshot(metrics, latency, trace, droppedObservationCount, closed)
+
+  override fun equals(other: Any?): Boolean =
+    this === other || (other is EventMonitorSnapshot &&
+      metrics == other.metrics &&
+      latency == other.latency &&
+      trace == other.trace &&
+      droppedObservationCount == other.droppedObservationCount &&
+      closed == other.closed)
+
+  override fun hashCode(): Int {
+    var result = metrics.hashCode()
+    result = 31 * result + latency.hashCode()
+    result = 31 * result + trace.hashCode()
+    result = 31 * result + droppedObservationCount.hashCode()
+    result = 31 * result + closed.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "EventMonitorSnapshot(metrics=$metrics, latency=$latency, trace=$trace, " +
+      "droppedObservationCount=$droppedObservationCount, closed=$closed)"
+}
 
 /**
  * Bounded, payload-free Runtime observer.
