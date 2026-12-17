@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
+import java.util.Collections
+
 /** Immutable aggregate for one fixed Runtime operation kind. */
 public data class RuntimeEventMetricSnapshot(
   public val kind: RuntimeEventKind,
@@ -60,7 +62,7 @@ internal class EventMetrics {
   }
 
   fun snapshot(): List<RuntimeEventMetricSnapshot> = synchronized(lock) {
-    RuntimeEventKind.entries.map { kind ->
+    Collections.unmodifiableList(RuntimeEventKind.entries.map { kind ->
       val metric = metrics.getValue(kind)
       RuntimeEventMetricSnapshot(
         kind = kind,
@@ -74,7 +76,7 @@ internal class EventMetrics {
         noSubscriberCount = metric.noSubscribers,
         rejectedDeliveryCount = metric.rejected,
       )
-    }
+    })
   }
 
   private fun increment(value: Long): Long =
