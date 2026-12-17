@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态（PR #644 branch；本轮核对参考 HEAD `8d3aeca22b7e97bc26335d2668fe39a6e1ba11f2`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 17 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction + 9 个 Monitoring），合计 52 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency 与 drop counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。最近完整 Actions 运行属于旧 SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`：Actions Core 通过；Flow Event Core 有 3 个测试失败；Editor Core 依赖解析遇到 HTTP 429；Editor Renderer 生产编译失败；APK 编译与 Actions 单元测试失败。当前核对 HEAD `8d3aeca22b7e97bc26335d2668fe39a6e1ba11f2` 没有关联 Actions run，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
+> 当前状态（PR #644 branch；本轮核对参考 HEAD `36f421570c659838336c88f37d723916df3cbd8e`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 17 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction + 9 个 Monitoring），合计 52 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency 与 drop counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。最近完整 Actions 运行属于旧 SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`：Actions Core 通过；Flow Event Core 有 3 个测试失败；Editor Core 依赖解析遇到 HTTP 429；Editor Renderer 生产编译失败；APK 编译与 Actions 单元测试失败。当前核对 HEAD `36f421570c659838336c88f37d723916df3cbd8e` 没有关联 Actions run，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
 
 ## 1. 目标与模块定位
 
@@ -515,3 +515,13 @@ Settings and Connectivity bridge KDocs state their authoritative input boundarie
 ## 14. Startup resource verification checkpoint — 2026-12-17
 
 Startup compensations now expose a default no-op verification hook. The transaction verifies all acquired steps before committing STARTED; the Settings/Connectivity bridge compensation verifies that its Job is still active and reports early normal/exceptional termination so the transaction rolls back. Fatal JVM Error is preserved after rollback. Post-commit supervision and fault-injection/CI acceptance remain open.
+
+> **R9 bounded-memory follow-up (2026-12-17, audit reference head `36f421570c659838336c88f37d723916df3cbd8e`):** `RuntimeEventObservation.topicId` is limited to 256 characters and rejects ISO control characters. `FlowEventHub.observe` now isolates both observation construction and observer callback Exceptions, preventing invalid optional metadata from masking a business operation. Trace capacity is hard-bounded to 1..4096 entries (default 256). `RuntimeEventObserver.NONE` is explicitly documented as the stateless shared no-op exception; stateful observers remain per-Hub owned. Periodic sampling, Core queue/backpressure observation, Diagnostics export, post-commit bridge supervision and exact-head validation remain open. No test source or test plan was added.
+
+## 15. R9 fixed-memory boundary checkpoint — 2026-12-17
+
+- [x] Trace capacity is bounded to 1..4096 records; default 256.
+- [x] Optional topic ID retained in an observation is non-blank, at most 256 characters and control-character-free.
+- [x] Observation construction and observer callback are inside the same Exception-isolation boundary, so monitoring cannot mask business results.
+- [x] Shared `RuntimeEventObserver.NONE` is documented as stateless and safe to share; stateful observers remain per-Hub owned.
+- [ ] Periodic sampling, Core queue/backpressure observation, Diagnostics export and exact-head verification remain open; R9 is not Accepted.
