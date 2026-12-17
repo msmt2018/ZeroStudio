@@ -2,6 +2,8 @@ package com.zerostudio.idea.flow.event.runtime.startup
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
 
@@ -44,6 +46,13 @@ public class RuntimeStartupTransaction {
         val compensation = step.start()
         completed += step.id to compensation
       }
+      // A long-lived resource may terminate after signaling readiness but before the full
+      // startup sequence commits. Verify every acquired resource before exposing STARTED.
+      for ((stepId, compensation) in completed) {
+        activeStepId = stepId
+        compensation.verify()
+      }
+      currentCoroutineContext().ensureActive()
       stateRef.set(RuntimeStartupState.STARTED)
     } catch (startupCause: Throwable) {
       stateRef.set(RuntimeStartupState.ROLLING_BACK)
@@ -58,7 +67,7 @@ public class RuntimeStartupTransaction {
           stateRef.set(RuntimeStartupState.ROLLBACK_FAILED)
       }
 
-      if (startupCause is CancellationException) {
+      if (startupCause is CancellationException || startupCause is Error) {
         rollbackFailures.forEach { failure ->
           if (failure.cause !== startupCause) startupCause.addSuppressed(failure.cause)
         }

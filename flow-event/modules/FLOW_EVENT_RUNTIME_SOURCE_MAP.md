@@ -328,3 +328,9 @@ The monitor stores no event payload, scope instance ID, correlation ID, exceptio
 ## 13. Runtime inventory reconciliation — 2026-12-17
 
 The production tree and file table include all nine `monitoring/` files. Correct inventory is 52 production Kotlin files: 35 base + 17 branch-only (3 Health Snapshot + 5 Startup Transaction + 9 Monitoring). Earlier statements of 43 files / 8 branch-only and R9 snapshot-only are historical and superseded. The 8 Runtime test files remain baseline inventory only; no test source or test plan was added.
+
+> **R8 startup readiness verification (2026-12-17):** `RuntimeStartupCompensation` now has a default no-op `verify()` hook. `RuntimeStartupTransaction` invokes every completed step's verification after the ordered start sequence and before marking STARTED, then checks caller cancellation. The Application Settings/Connectivity bridge compensation verifies that its long-lived Job is still active and surfaces normal or exceptional termination before startup commit, allowing the existing transaction to roll back in reverse order. Fatal JVM `Error` is rethrown unchanged after rollback rather than wrapped in `RuntimeStartupException`. This closes only the pre-commit early-termination window; post-commit bridge supervision, full fault-injection evidence and exact-head verification remain open. No test source or test plan was added.
+
+## 14. Startup verification source checkpoint — 2026-12-17
+
+`RuntimeStartupCompensation.verify()` is a pre-commit readiness check. `RuntimeStartupTransaction.start()` verifies all completed steps before STARTED, preserving the failed step ID for rollback reporting. `IDEApplication.startEventBridge` verifies the bridge Job is active and reports early normal/exceptional completion. This does not supervise bridge termination after startup commit; R8 remains not Accepted. No test source or test plan was added.

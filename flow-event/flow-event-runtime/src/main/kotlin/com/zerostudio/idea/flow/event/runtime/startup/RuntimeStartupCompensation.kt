@@ -8,5 +8,8 @@ package com.zerostudio.idea.flow.event.runtime.startup
  * later startup steps were completed.
  */
 public fun interface RuntimeStartupCompensation {
+  /** Verifies that the resource acquired by this step is still ready before startup commits. */
+  public suspend fun verify() = Unit
+
   public suspend fun rollback()
 }

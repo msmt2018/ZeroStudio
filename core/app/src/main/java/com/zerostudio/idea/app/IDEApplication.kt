@@ -109,7 +109,6 @@ class IDEApplication : BaseApplication() {
 
   @Inject lateinit var flowEventRuntime: ApplicationEventRuntime
 
-  private var flowEventStartupTransaction: RuntimeStartupTransaction? = null
 
   @Inject
   @FlowEventApplicationScope
@@ -300,7 +299,6 @@ class IDEApplication : BaseApplication() {
   /** Starts the application event domain and its long-lived bridges as one rollback unit. */
   private suspend fun startFlowEventRuntime() {
     val transaction = RuntimeStartupTransaction()
-    flowEventStartupTransaction = transaction
     transaction.start(
       listOf(
         RuntimeStartupStep("application-domain") {
@@ -335,11 +333,15 @@ class IDEApplication : BaseApplication() {
     run: suspend (onStarted: () -> Unit) -> Unit,
   ): RuntimeStartupCompensation {
     val ready = CompletableDeferred<Unit>()
+    val termination = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
     val job =
       flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
         run { ready.complete(Unit) }
       }
     job.invokeOnCompletion { cause ->
+      val terminalCause =
+        cause ?: IllegalStateException("$name event bridge completed normally")
+      termination.set(terminalCause)
       if (!ready.isCompleted) {
         ready.completeExceptionally(
           cause ?: IllegalStateException("$name event bridge completed before becoming ready")
@@ -354,7 +356,19 @@ class IDEApplication : BaseApplication() {
       throw failure
     }
 
-    return RuntimeStartupCompensation { job.cancelAndJoin() }
+    return object : RuntimeStartupCompensation {
+      override suspend fun verify() {
+        val cause = termination.get()
+        if (cause != null) {
+          throw IllegalStateException("$name event bridge terminated before startup committed", cause)
+        }
+        check(job.isActive) { "$name event bridge is not active at startup commit" }
+      }
+
+      override suspend fun rollback() {
+        job.cancelAndJoin()
+      }
+    }
   }
 
   private suspend fun onSettingsEvent(event: SettingsEvent) {
