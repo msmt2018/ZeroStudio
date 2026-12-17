@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.network
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
 import com.zerostudio.idea.flow.event.contracts.common.RequestId
@@ -19,7 +21,7 @@ public sealed interface NetworkEvent : Event
  */
 public object NetworkTopics {
   public val events: EventTopic<NetworkEvent> =
-    EventTopic.of<NetworkEvent>("zerostudio.network.events", schemaVersion = 2)
+    EventTopic.of<NetworkEvent>("zerostudio.network.events", schemaVersion = ContractSchemaVersions.NETWORK)
 }
 
 /**
