@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHubFactory
 import com.zerostudio.idea.flow.event.runtime.hub.HubState
 import com.zerostudio.idea.flow.event.runtime.hub.HubHealthSnapshot
 import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventObserver
+import com.zerostudio.idea.flow.event.runtime.monitoring.PeriodicEventSampler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -48,6 +49,23 @@ public class ApplicationEventRuntime(
 
   /** Returns payload-free resource and optional monitor snapshots. */
   public suspend fun healthSnapshot(): HubHealthSnapshot = hub.healthSnapshot()
+
+  /**
+   * Starts the single Hub-owned, non-overlapping periodic sampling loop.
+   * The Hub cancels and joins the sampler before releasing Domain and bus resources.
+   */
+  public suspend fun startPeriodicSampling(
+    intervalMillis: Long,
+    initialDelayMillis: Long = 0L,
+    onSample: suspend (HubHealthSnapshot) -> Unit,
+    onFailure: (Exception) -> Unit = {},
+  ): PeriodicEventSampler =
+    hub.startPeriodicSampling(
+      intervalMillis = intervalMillis,
+      initialDelayMillis = initialDelayMillis,
+      onSample = onSample,
+      onFailure = onFailure,
+    )
 
   public suspend fun applicationDomain(): EventDomain = rootMutex.withLock {
     check(hub.state == HubState.OPEN) { "Application event runtime is not open" }
