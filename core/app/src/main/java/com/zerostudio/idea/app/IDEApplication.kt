@@ -22,10 +22,8 @@ import android.content.Intent
 import android.net.Uri
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
-import com.blankj.utilcode.util.ThrowableUtils.getFullStackTrace
 import com.google.android.material.color.DynamicColors
 import com.zerostudio.idea.BuildConfig
-import com.zerostudio.idea.activities.CrashHandlerActivity
 import com.zerostudio.idea.activities.editor.IDELogcatReader
 import com.zerostudio.idea.buildinfo.BuildInfo
 import com.zerostudio.idea.events.AppEventsIndex
@@ -59,8 +57,6 @@ import com.zerostudio.idea.terminal.libcommons.application as termuxApplication
 import com.zerostudio.idea.terminal.resources.Res as TermuxRes
 import dagger.hilt.android.HiltAndroidApp
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
-import java.lang.Thread.UncaughtExceptionHandler
-import kotlin.system.exitProcess
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -92,7 +88,6 @@ import org.slf4j.LoggerFactory
 @HiltAndroidApp
 class IDEApplication : BaseApplication() {
 
-  private var uncaughtExceptionHandler: UncaughtExceptionHandler? = null
   private var ideLogcatReader: IDELogcatReader? = null
 
   @Inject lateinit var settingsEventBridge: SettingsEventBridge
@@ -159,9 +154,6 @@ class IDEApplication : BaseApplication() {
     if (android.os.Build.FINGERPRINT != "robolectric") {
       QuickJSLoader.init()
     }
-
-    uncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
-    Thread.setDefaultUncaughtExceptionHandler { thread, th -> handleCrash(thread, th) }
 
     if (BuildConfig.DEBUG) {
       // LeakCanary 2.14 的 RootViewWatcher 在监听到 WebView 的 SelectPopup
@@ -324,25 +316,6 @@ class IDEApplication : BaseApplication() {
             } ?: LocaleListCompat.getEmptyLocaleList()
         AppCompatDelegate.setApplicationLocales(localeListCompat)
       }
-    }
-  }
-
-  private fun handleCrash(thread: Thread, th: Throwable) {
-    writeException(th)
-
-    try {
-      val intent = Intent()
-      intent.action = CrashHandlerActivity.REPORT_ACTION
-      intent.putExtra(CrashHandlerActivity.TRACE_KEY, getFullStackTrace(th))
-      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      startActivity(intent)
-      if (uncaughtExceptionHandler != null) {
-        uncaughtExceptionHandler!!.uncaughtException(thread, th)
-      }
-
-      exitProcess(1)
-    } catch (error: Throwable) {
-      log.error("Unable to show crash handler activity", error)
     }
   }
 
