@@ -59,13 +59,14 @@ internal object TerminalProcessEnvironment {
     }
 
     fun buildPath(vararg values: String?): String =
-        values.asSequence()
-            .filterNotNull()
-            .flatMap { it.split(':').asSequence() }
-            .map(String::trim)
-            .filter(String::isNotEmpty)
-            .let { paths -> LinkedHashSet<String>().apply { addAll(paths) } }
-            .joinToString(":")
+        LinkedHashSet<String>().apply {
+            values.asSequence()
+                .filterNotNull()
+                .flatMap { it.split(':').asSequence() }
+                .map(String::trim)
+                .filter(String::isNotEmpty)
+                .forEach(::add)
+        }.joinToString(":")
 
     /** Merge KEY=value assignments without creating duplicate environment keys. */
     fun putAssignments(target: MutableMap<String, String>, assignments: Iterable<String>) {
