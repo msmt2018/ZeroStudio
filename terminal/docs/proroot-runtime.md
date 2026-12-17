@@ -29,11 +29,15 @@ Every copied component is SHA-256 verified again and made executable. All five c
 
 ## Backend selection
 
-- \`auto\`: use proroot on API 26+ arm64-v8a for Ubuntu/Debian sessions; otherwise use existing PRoot.
-- \`proot\`: force the existing PRoot implementation.
-- \`proroot\`: require the pinned proroot package and fail explicitly if it is unavailable or invalid.
+PRoot is the default backend for new installations and existing preferences without a valid backend value.
 
-The current integration intentionally limits proroot to Ubuntu/Debian sessions. Alpine and Arch continue using their existing PRoot launchers until equivalent compatibility testing is complete.
+- `proot`: default; runs as the Android application UID and does not require device root.
+- `proroot`: optional ARM64 backend; requires API 26+ and the pinned, verified v1.2.8 package.
+- `chroot`: reserved in the UI but disabled. A production implementation must first provide root detection, mount-namespace isolation, validated bind mappings, deterministic unmount/cleanup, and an auditable permission boundary. It must not be selected or silently treated as PRoot before those pieces are implemented and device-tested.
+
+During Ubuntu/Debian Rootfs installation, the user chooses PRoot or proroot. The choice is persisted as the default backend. It can later be changed from Terminal Settings without reinstalling the Rootfs. PRoot remains selected by default unless the user explicitly chooses proroot.
+
+The current integration intentionally limits the proroot launcher to Ubuntu/Debian sessions. Alpine and Arch continue using their existing PRoot launchers until equivalent compatibility testing is complete.
 
 ## CLI compatibility
 
