@@ -138,7 +138,7 @@ public final class Environment {
    */
   public static void init(Context context) {
     if (INITIALIZED && ROOT != null) {
-      scheduleBasePreparation();
+      prepareBaseDirectoriesAsync();
       return;
     }
 
@@ -197,7 +197,7 @@ public final class Environment {
       }
     }
 
-    scheduleBasePreparation();
+    prepareBaseDirectoriesAsync();
   }
 
   private static void publishSystemProperties() {
