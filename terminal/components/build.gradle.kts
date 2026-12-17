@@ -10,10 +10,8 @@ plugins {
 
 extensions.configure<LibraryExtension> {
     namespace = "org.robok.engine.core.components"
-    compileSdk = 36
 
     defaultConfig {
-        minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -33,13 +31,12 @@ tasks.withType<KotlinCompile>().configureEach {
 }
 
 dependencies {
-    implementation(libs.material)
-    implementation(libs.appcompat)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.material3)
-    implementation(libs.material)
-    implementation(libs.ui)
-    implementation(libs.ui.graphics)
-    implementation(libs.activity.compose)
-    api(libs.androidx.material.icons.core)
+    implementation(libs.google.material)
+    implementation(libs.androidx.appcompat)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.activity.compose)
+    api(libs.androidx.compose.material.icons.core)
 }
