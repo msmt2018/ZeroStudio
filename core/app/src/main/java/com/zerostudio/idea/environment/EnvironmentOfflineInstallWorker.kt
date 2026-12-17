@@ -71,53 +71,53 @@ class EnvironmentOfflineInstallWorker(
         set -eu
         HOME_DIR="${Environment.HOME.absolutePath}"
         PREFIX_DIR="${Environment.PREFIX.absolutePath}"
-        CACHE_DIR="$HOME_DIR/Installcache"
-        PKG_DIR="$CACHE_DIR/packages"
-        PROPS_DIR="$PREFIX_DIR/etc"
-        PROPS_FILE="$PROPS_DIR/ide-environment.properties"
+        CACHE_DIR="${'$'}HOME_DIR/Installcache"
+        PKG_DIR="${'$'}CACHE_DIR/packages"
+        PROPS_DIR="${'$'}PREFIX_DIR/etc"
+        PROPS_FILE="${'$'}PROPS_DIR/ide-environment.properties"
 
         cleanup() {
-          rm -rf "$CACHE_DIR"
-          rm -f "$HOME_DIR/sdkresources.tar.gz"
+          rm -rf "${'$'}CACHE_DIR"
+          rm -f "${'$'}HOME_DIR/sdkresources.tar.gz"
         }
         trap cleanup EXIT
 
-        cd "$HOME_DIR"
+        cd "${'$'}HOME_DIR"
         echo "Extracting sdkresources.tar.gz to Installcache..."
-        mkdir -p "$CACHE_DIR"
-        tar -xzf sdkresources.tar.gz -C "$CACHE_DIR"
+        mkdir -p "${'$'}CACHE_DIR"
+        tar -xzf sdkresources.tar.gz -C "${'$'}CACHE_DIR"
 
         echo "Extracting android-sdk.tar.gz..."
-        if [ -f "$CACHE_DIR/android-sdk.tar.gz" ]; then
-          tar -xzf "$CACHE_DIR/android-sdk.tar.gz" -C "$HOME_DIR"
+        if [ -f "${'$'}CACHE_DIR/android-sdk.tar.gz" ]; then
+          tar -xzf "${'$'}CACHE_DIR/android-sdk.tar.gz" -C "${'$'}HOME_DIR"
         else
           echo "WARN: android-sdk.tar.gz not found"
         fi
 
         echo "Extracting packages.tar.gz..."
-        mkdir -p "$PKG_DIR"
-        if [ -f "$CACHE_DIR/packages.tar.gz" ]; then
-          tar -xzf "$CACHE_DIR/packages.tar.gz" -C "$PKG_DIR"
-          cd "$PKG_DIR"
+        mkdir -p "${'$'}PKG_DIR"
+        if [ -f "${'$'}CACHE_DIR/packages.tar.gz" ]; then
+          tar -xzf "${'$'}CACHE_DIR/packages.tar.gz" -C "${'$'}PKG_DIR"
+          cd "${'$'}PKG_DIR"
           for deb in *.deb; do
-            [ -f "$deb" ] || continue
-            dpkg -i "$deb" || apt install -y "$deb"
+            [ -f "${'$'}deb" ] || continue
+            dpkg -i "${'$'}deb" || apt install -y "${'$'}deb"
           done
         else
           echo "WARN: packages.tar.gz not found"
         fi
 
         echo "Updating ide-environment.properties..."
-        mkdir -p "$PROPS_DIR"
+        mkdir -p "${'$'}PROPS_DIR"
         JDK_DIR=""
-        for candidate in "$PREFIX_DIR"/lib/jvm/* "$PREFIX_DIR"/opt/openjdk*; do
-          [ -d "$candidate" ] || continue
-          JDK_DIR="$candidate"
+        for candidate in "${'$'}PREFIX_DIR"/lib/jvm/* "${'$'}PREFIX_DIR"/opt/openjdk*; do
+          [ -d "${'$'}candidate" ] || continue
+          JDK_DIR="${'$'}candidate"
           break
         done
-        if [ -n "$JDK_DIR" ]; then
-          printf 'JAVA_HOME=%s\n' "$JDK_DIR" > "$PROPS_FILE"
-          echo "JAVA_HOME=$JDK_DIR"
+        if [ -n "${'$'}JDK_DIR" ]; then
+          printf 'JAVA_HOME=%s\n' "${'$'}JDK_DIR" > "${'$'}PROPS_FILE"
+          echo "JAVA_HOME=${'$'}JDK_DIR"
         else
           echo "WARN: Could not find JDK installation directory"
         fi
