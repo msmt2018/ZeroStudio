@@ -2,10 +2,10 @@
 # Root-based Alpine Linux launcher
 # This script uses real root (su) to run proot with elevated privileges
 
-ALPINE_DIR=$PREFIX/local/alpine
-PROOT_BIN=$PREFIX/local/bin/proot
-LIB_DIR=$PREFIX/local/lib
-INIT_BIN=$PREFIX/local/bin/init
+ALPINE_DIR=$TERMIX_PREFIX/local/alpine
+PROOT_BIN=$TERMIX_PREFIX/local/bin/proot
+LIB_DIR=$TERMIX_PREFIX/local/lib
+INIT_BIN=$TERMIX_PREFIX/local/bin/init
 
 resolve_guest_hostname() {
     if [ -r "$ALPINE_DIR/etc/hostname" ]; then
@@ -26,13 +26,13 @@ mkdir -p $ALPINE_DIR
 
 if [ -z "$(ls -A "$ALPINE_DIR" | grep -vE '^(root|tmp)$')" ]; then
     echo "Extracting files..."
-    tar -xf "$PREFIX/files/alpine.tar.gz" -C "$ALPINE_DIR"
+    tar -xf "$TERMIX_PREFIX/files/alpine.tar.gz" -C "$ALPINE_DIR"
 fi
 
-[ ! -e "$PROOT_BIN" ] && cp "$PREFIX/files/proot" "$PROOT_BIN"
+[ ! -e "$PROOT_BIN" ] && cp "$TERMIX_PREFIX/files/proot" "$PROOT_BIN"
 chmod +x "$PROOT_BIN"
 
-for sofile in "$PREFIX/files/"*.so.2; do
+for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
     dest="$LIB_DIR/$(basename "$sofile")"
     [ ! -e "$dest" ] && cp "$sofile" "$dest"
 done
@@ -85,4 +85,4 @@ export TERMIX_PROOT_ARGS="$ARGS"
 #   su changes the process context, causing proot's realpath() on /proc/self/fd/*
 #   to fail. These are unnecessary anyway since -b /dev and -b /proc already
 #   provide /dev/stdin -> /proc/self/fd/0 mapping in the guest.
-su -c "mkdir -p $PROOT_TMP_DIR && export LD_LIBRARY_PATH=$LIB_DIR && export PROOT_TMP_DIR=$PROOT_TMP_DIR && export TERM=xterm-256color && export LANG=C.UTF-8 && export HOME=/root && export TERMIX_GUEST_HOSTNAME='$GUEST_HOSTNAME' && export TERMIX_PROOT_ARGS='$ARGS' && if command -v unshare >/dev/null 2>&1; then exec unshare -u /system/bin/sh -c 'if command -v hostname >/dev/null 2>&1; then hostname \"$TERMIX_GUEST_HOSTNAME\" >/dev/null 2>&1 || true; fi; exec \"$PROOT_BIN\" $TERMIX_PROOT_ARGS sh \"$INIT_BIN\"'; else exec \"$PROOT_BIN\" $TERMIX_PROOT_ARGS sh \"$INIT_BIN\"; fi"
+su -c "mkdir -p $PROOT_TMP_DIR && export LD_LIBRARY_PATH=$LIB_DIR && export PROOT_TMP_DIR=$PROOT_TMP_DIR && export TERM=xterm-256color && export LANG=C.UTF-8 && export HOME=/root && export TERMIX_PREFIX='$TERMIX_PREFIX' && export TERMIX_GUEST_HOSTNAME='$GUEST_HOSTNAME' && export TERMIX_PROOT_ARGS='$ARGS' && if command -v unshare >/dev/null 2>&1; then exec unshare -u /system/bin/sh -c 'if command -v hostname >/dev/null 2>&1; then hostname \"$TERMIX_GUEST_HOSTNAME\" >/dev/null 2>&1 || true; fi; exec \"$PROOT_BIN\" $TERMIX_PROOT_ARGS sh \"$INIT_BIN\"'; else exec \"$PROOT_BIN\" $TERMIX_PROOT_ARGS sh \"$INIT_BIN\"; fi"
