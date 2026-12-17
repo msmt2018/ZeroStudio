@@ -58,7 +58,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Key
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Memory
@@ -163,7 +162,7 @@ private suspend fun awaitEnvironmentWork(
 }
 
 /**
- * 全新精简版 SDK 与环境安装 Fragment。 支持在线下载解压配置，以及本地离线包 (sdkresources.tar.gz) 自动布署。
+ * SDK 与环境安装引导页。仅提供在线 SDK 组件下载、解压和配置。
  *
  * @author android_zero
  */
