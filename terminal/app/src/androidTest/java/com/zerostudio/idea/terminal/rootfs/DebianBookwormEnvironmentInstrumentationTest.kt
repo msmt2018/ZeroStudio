@@ -180,6 +180,8 @@ class DebianBookwormEnvironmentInstrumentationTest {
                 printf 'ROOTFS_ID=%s\n' "$ID"
                 printf 'ROOTFS_CODENAME=%s\n' "$VERSION_CODENAME"
                 printf 'SESSION_UID=%s\n' "$(id -u)"
+                touch "$HOME/.zerostudio-session-smoke" && rm "$HOME/.zerostudio-session-smoke"
+                printf 'HOME_WRITABLE=yes\\n'
                 printf 'GLIBC_VERSION=%s\n' "$(getconf GNU_LIBC_VERSION)"
                 printf 'PREFIX_ACCESSIBLE=%s\n' "$(test -d "$PREFIX" && echo yes || echo no)"
                 printf 'JAVA_HOME_ACCESSIBLE=%s\n' "$(test -d "$JAVA_HOME" && echo yes || echo no)"
@@ -237,6 +239,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
         }
         assertEquals(marker, values["ZERO_SESSION_MARKER"])
         assertEquals(if (rootMode) "/root" else "/home/zerostudio", values["HOME"])
+        assertEquals("yes", values["HOME_WRITABLE"])
         assertEquals("/tmp", values["TMPDIR"])
         assertFalse("Android host LD_LIBRARY_PATH leaked into guest", values.containsKey("LD_LIBRARY_PATH"))
 
