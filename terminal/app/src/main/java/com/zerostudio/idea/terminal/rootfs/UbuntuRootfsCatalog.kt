@@ -194,7 +194,9 @@ object UbuntuRootfsCatalog {
         }
         val localVersion = release.id.trim().lowercase().replace(Regex("\\s+"), "-")
         val profile = if (isWsl) "standard" else "minimal"
-        val localArchiveFileName = "ubuntu-$localVersion-$profile-${architecture.ubuntuArchiveAbi}.tar.gz"
+        val profileSuffix = if (localVersion.endsWith("-minimal")) "" else "-$profile"
+        val localArchiveFileName = "ubuntu-$localVersion$profileSuffix-${architecture.ubuntuArchiveAbi}.tar.gz"
+        val rootfsId = "ubuntu-$localVersion$profileSuffix-${architecture.ubuntuArchiveAbi}"
         val releaseUrl = if (isWsl) {
             "https://cloud-images.ubuntu.com/${release.path}"
         } else {
@@ -210,7 +212,7 @@ object UbuntuRootfsCatalog {
             localArchiveFileName = localArchiveFileName,
             downloadUrl = "$releaseUrl/$archiveFileName",
             checksumUrl = "$releaseUrl/SHA256SUMS",
-            rootfsId = "ubuntu-$localVersion-$profile-${architecture.ubuntuArchiveAbi}",
+            rootfsId = rootfsId,
         )
     }
 }
