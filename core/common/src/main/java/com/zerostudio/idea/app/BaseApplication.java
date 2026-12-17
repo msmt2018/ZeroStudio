@@ -49,7 +49,7 @@ public class BaseApplication extends Application {
   public static final String EMAIL = BaseConstants.EMAIL;
 
   private static BaseApplication instance;
-  private PreferenceManager mPrefsManager;
+  private volatile PreferenceManager mPrefsManager;
   
   private Object kotlinProcessManager;
   private CountDownLatch serverStartLatch;
