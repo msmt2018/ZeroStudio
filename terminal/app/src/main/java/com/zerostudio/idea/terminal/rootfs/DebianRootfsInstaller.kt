@@ -40,7 +40,6 @@ object DebianRootfsInstaller {
         val proot = File(filesDir, "proot")
         require(proot.isFile) { "Missing PRoot runtime: ${proot.absolutePath}" }
 
-        val localLib = File(requireNotNull(runtimeEnvironment["ANDROIDIDE_TERMINAL_LIB_DIR"]))
         val tempDir = File(prefix, "tmp/debian-install").apply {
             if (!exists() && !mkdirs()) {
                 throw IllegalStateException("Unable to create Debian install temp directory")
