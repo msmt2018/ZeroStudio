@@ -58,8 +58,16 @@ object MkSession {
             }
             val useProRoot = ubuntuArtifact != null && when (Settings.rootfs_execution_backend) {
                 "proot" -> false
-                "proroot" -> true
-                else -> ProRootRuntime.isSupported()
+                "proroot" -> {
+                    check(ProRootRuntime.isSupported()) {
+                        "proroot requires Android 8.0+ and arm64-v8a; switch to PRoot in Terminal settings."
+                    }
+                    true
+                }
+                "chroot" -> throw IllegalStateException(
+                    "The chroot backend is not available yet. Select PRoot or proroot in Terminal settings."
+                )
+                else -> false
             }
             if (useProRoot) {
                 ProRootRuntime.installFromPackage(this)
