@@ -14,6 +14,24 @@ data class RootfsSourcePreset(
     val title: String,
     val description: String,
     val url: String,
+) {
+    val sourceId: String get() = when {
+        id.contains("wsl") -> "ubuntu-wsl-standard"
+        id.contains("base") || id.contains("daily") || id.contains("snapshot") -> "ubuntu-base-minimal"
+        id.contains("debian") && id.contains("cloud") -> "debian-lxc-cloud"
+        id.contains("debian") -> "debian-lxc-default"
+        else -> "other"
+    }
+    val architecture: String get() = Regex("(arm64|armhf|amd64|i386|ppc64el|s390x|riscv64)", RegexOption.IGNORE_CASE)
+        .find(url)?.value?.lowercase() ?: "unknown"
+    val recommended: Boolean get() = id == "ubuntu-24.04-base-arm64" || id == "ubuntu-24.04-wsl-arm64" || id == "debian-13-trixie-default-arm64"
+    val releaseLabel: String get() = title.substringBefore(" · ")
+}
+
+data class RootfsSourceGroup(
+    val id: String,
+    val title: String,
+    val description: String,
 )
 
 object RootfsSourceCatalog {
@@ -214,10 +232,28 @@ object RootfsSourceCatalog {
         ),
     )
 
+    val sources: List<RootfsSourceGroup> = listOf(
+        RootfsSourceGroup("ubuntu-wsl-standard", "Ubuntu WSL · 标准版", "Canonical Ubuntu WSL Cloud Images"),
+        RootfsSourceGroup("ubuntu-base-minimal", "Ubuntu Base · 最小版", "Canonical Ubuntu Base；安装后自动初始化 APT 与开发基础包"),
+        RootfsSourceGroup("debian-lxc-default", "Debian LXC · Default 标准版", "Linux Containers Debian default Rootfs"),
+        RootfsSourceGroup("debian-lxc-cloud", "Debian LXC · Cloud 版", "Linux Containers Debian cloud Rootfs"),
+    )
+
     val default: RootfsSourcePreset
         get() = presets.first { it.id == DEFAULT_SOURCE_ID }
 
     fun find(id: String): RootfsSourcePreset? = presets.firstOrNull { it.id == id }
+    fun findSource(id: String): RootfsSourceGroup? = sources.firstOrNull { it.id == id }
+    fun versions(sourceId: String): List<RootfsSourcePreset> = presets
+        .filter { it.sourceId == sourceId }
+        .sortedWith(compareByDescending<RootfsSourcePreset> { it.recommended }.thenByDescending { it.releaseLabel })
+    fun recommended(sourceId: String, supportedAbis: Array<String>): RootfsSourcePreset? {
+        val deviceArch = supportedAbis.firstNotNullOfOrNull { abi ->
+            when (abi) { "arm64-v8a" -> "arm64"; "armeabi-v7a" -> "armhf"; "x86_64" -> "amd64"; else -> null }
+        } ?: return null
+        return versions(sourceId).firstOrNull { it.architecture == deviceArch && it.recommended }
+            ?: versions(sourceId).firstOrNull { it.architecture == deviceArch }
+    }
 
     /**
      * Accept direct HTTPS tar archives only. Disk images, squashfs images,
