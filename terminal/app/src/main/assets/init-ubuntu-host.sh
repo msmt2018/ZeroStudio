@@ -72,8 +72,8 @@ set -eu
 export DEBIAN_FRONTEND=noninteractive
 export NEEDRESTART_MODE=a
 . /etc/os-release
-ID=\${ID:-unknown}
-CODENAME=\${VERSION_CODENAME:-}
+ID=${ID:-unknown}
+CODENAME=${VERSION_CODENAME:-}
 ARCH=$(dpkg --print-architecture 2>/dev/null || true)
 
 mkdir -p /root /tmp /var/tmp /run /var/run /var/lock /var/lib/apt/lists/partial
