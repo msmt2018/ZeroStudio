@@ -79,6 +79,21 @@ object RootfsCatalog {
         }
     }
 
+    /** All source URLs, including non-installable checksum and metadata files. */
+    fun loadAllSourceUrls(context: Context): List<String> {
+        val json = context.applicationContext.assets.open("rootfs-source-urls.json.gz").use { input ->
+            GZIPInputStream(input).use { gzip ->
+                BufferedReader(InputStreamReader(gzip, Charsets.UTF_8)).readText()
+            }
+        }
+        val urls = org.json.JSONObject(json).getJSONArray("urls")
+        return buildList(urls.length()) {
+            for (i in 0 until urls.length()) {
+                urls.optString(i).takeIf(String::isNotBlank)?.let(::add)
+            }
+        }
+    }
+
     fun versions(
         entries: List<RootfsCatalogEntry>,
         sourceId: String,
