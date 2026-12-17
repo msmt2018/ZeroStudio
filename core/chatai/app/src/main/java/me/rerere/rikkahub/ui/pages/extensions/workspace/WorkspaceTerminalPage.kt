@@ -125,6 +125,7 @@ private fun WorkspaceTerminalContent(
         backend,
         settings,
     ) {
+        value = TerminalSessionUiState.Loading
         val current = root
         value = if (current == null) {
             TerminalSessionUiState.Loading
@@ -150,19 +151,26 @@ private fun WorkspaceTerminalContent(
                 preparation.second == false -> TerminalSessionUiState.BackendUnavailable(capability)
                 else -> {
                     if (!isActive) return@produceState
-                    val created = createWorkspaceTerminalSession(
-                        context = context,
-                        root = current,
-                        client = sessionClient,
-                        backend = backend,
-                        suBinary = capability?.suBinary,
-                        settings = settings.copy(backend = backend),
-                    )
-                    if (!isActive) {
-                        created.finishIfRunning()
-                        return@produceState
+                    val createdResult = runCatching {
+                        createWorkspaceTerminalSession(
+                            context = context,
+                            root = current,
+                            client = sessionClient,
+                            backend = backend,
+                            suBinary = capability?.suBinary,
+                            settings = settings.copy(backend = backend),
+                        )
                     }
-                    TerminalSessionUiState.Ready(created)
+                    if (createdResult.isFailure) {
+                        TerminalSessionUiState.Failed(createdResult.exceptionOrNull()?.message ?: "无法启动运行后端")
+                    } else {
+                        val created = createdResult.getOrThrow()
+                        if (!isActive) {
+                            created.finishIfRunning()
+                            return@produceState
+                        }
+                        TerminalSessionUiState.Ready(created)
+                    }
                 }
             }
         }
@@ -221,6 +229,11 @@ private fun WorkspaceTerminalContent(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 is TerminalSessionUiState.BackendUnavailable -> ChrootSimulationPanel(root, currentState.capability, settings.copy(backend = backend))
+                is TerminalSessionUiState.Failed -> Text(
+                    text = "启动失败：${currentState.message}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
                 else -> Text(
                     text = stringResource(R.string.workspace_terminal_loading),
                     style = MaterialTheme.typography.bodyLarge,
@@ -532,5 +545,6 @@ private sealed interface TerminalSessionUiState {
     data object Loading : TerminalSessionUiState
     data object NotInstalled : TerminalSessionUiState
     data class BackendUnavailable(val capability: WorkspaceRuntimeCapability?) : TerminalSessionUiState
+    data class Failed(val message: String) : TerminalSessionUiState
     data class Ready(val session: TerminalSession) : TerminalSessionUiState
 }
