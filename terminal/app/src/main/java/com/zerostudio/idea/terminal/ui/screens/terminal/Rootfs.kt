@@ -165,9 +165,7 @@ object Rootfs {
             }
 
             WorkingMode.UBUNTU,
-            WorkingMode.UBUNTU_ROOT,
-            WorkingMode.DEBIAN,
-            WorkingMode.DEBIAN_ROOT -> {
+            WorkingMode.UBUNTU_ROOT -> {
                 val artifact = rootfsArtifact(workingMode) ?: return false
                 isRootfsInstalled(artifact)
             }
