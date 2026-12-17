@@ -188,7 +188,7 @@ object UbuntuRootfsDownloader {
             .firstNotNullOfOrNull { line ->
                 val parts = line.split(Regex("\\s+"), limit = 2)
                 if (parts.size != 2) return@firstNotNullOfOrNull null
-                val listedFile = parts[1].removePrefix("*")
+                val listedFile = parts[1].removePrefix("*").substringAfterLast('/')
                 parts[0].takeIf {
                     listedFile == archiveFileName && it.matches(Regex("[a-fA-F0-9]{64}"))
                 }
