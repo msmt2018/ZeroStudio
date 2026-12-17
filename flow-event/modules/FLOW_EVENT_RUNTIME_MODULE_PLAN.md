@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态（PR #644 branch；本轮核对参考 HEAD `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 18 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction + 10 个 Monitoring），合计 53 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency、drop/failure counters 和 publish admission outcome counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。最近完整 Actions 运行属于旧 SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`：Actions Core 通过；Flow Event Core 有 3 个测试失败；Editor Core 依赖解析遇到 HTTP 429；Editor Renderer 生产编译失败；APK 编译与 Actions 单元测试失败。当前核对 HEAD `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5` 没有关联 Actions run，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
+> 当前状态（PR #644 branch；本轮核对参考 HEAD `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 19 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction + 11 个 Monitoring），合计 54 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency、drop/failure counters 和 publish admission outcome counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。最近完整 Actions 运行属于旧 SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`：Actions Core 通过；Flow Event Core 有 3 个测试失败；Editor Core 依赖解析遇到 HTTP 429；Editor Renderer 生产编译失败；APK 编译与 Actions 单元测试失败。当前核对 HEAD `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5` 没有关联 Actions run，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
 
 ## 1. 目标与模块定位
 
@@ -508,7 +508,7 @@ This is a source implementation increment, not R9 acceptance. Periodic sampling,
 Settings and Connectivity bridge KDocs state their authoritative input boundaries and clarify that the Connectivity StateFlow is a latest-state projection, not replay/history. No Runtime behavior or acceptance status changed. R8 remains partial; R9 source implementation is present but remains unverified and not Accepted. No test source or test plan was added.
 
 
-> **Runtime inventory and validation reconciliation (2026-12-17):** Runtime inventory is 52 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 9 bounded Monitoring). The source map enumerates all nine `monitoring/` files. The last complete Actions set is on older head `62fa6e1...`; current audit head `8d3aeca...` has no associated workflow run. No current-head build/test pass is claimed. R8 remains SOURCE / INTEGRATION, not Accepted; R9 is SOURCE implemented but not Accepted. No Runtime test source or test plan was added.
+> **Runtime inventory and validation reconciliation (2026-12-17):** Runtime inventory is 54 production Kotlin files: 35 base + 19 branch-only (3 Health Snapshot + 5 Startup Transaction + 11 bounded Monitoring). The source map enumerates all nine `monitoring/` files. The last complete Actions set is on older head `62fa6e1...`; current audit head `8d3aeca...` has no associated workflow run. No current-head build/test pass is claimed. R8 remains SOURCE / INTEGRATION, not Accepted; R9 is SOURCE implemented but not Accepted. No Runtime test source or test plan was added.
 
 > **R8 startup readiness verification (2026-12-17):** `RuntimeStartupCompensation` now has a default no-op `verify()` hook. `RuntimeStartupTransaction` invokes every completed step's verification after the ordered start sequence and before marking STARTED, then checks caller cancellation. The Application Settings/Connectivity bridge compensation verifies that its long-lived Job is still active and surfaces normal or exceptional termination before startup commit, allowing the existing transaction to roll back in reverse order. Fatal JVM `Error` is rethrown unchanged after rollback rather than wrapped in `RuntimeStartupException`. This closes only the pre-commit early-termination window; post-commit bridge supervision, full fault-injection evidence and exact-head verification remain open. No test source or test plan was added.
 
@@ -558,7 +558,7 @@ Added `RuntimeEventDeliveryOutcome` and separate per-kind counters for accepted,
 
 ## 18. Current PR audit checkpoint — 2026-12-17
 
-HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`. Runtime production inventory 53 files (35 base + 18 branch-only). R8 pre-commit verification and post-commit bridge supervision are source-present; R9 bounded observer and publish admission metrics are source-present. Diagnostics/periodic sampling/backpressure and exact-head verification remain open. No test source added.
+HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`. Runtime production inventory 54 files (35 base + 19 branch-only). R8 pre-commit verification and post-commit bridge supervision are source-present; R9 bounded observer and publish admission metrics are source-present. Diagnostics/periodic sampling/backpressure and exact-head verification remain open. No test source added.
 
 ## 18. R9 monitor snapshot consistency tranche — 2026-12-18
 
@@ -571,3 +571,15 @@ HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`. Runtime production inventory 53
 - Do not add a timer, collector, coroutine or I/O to EventMonitor. Sampling remains a separate opt-in owner and is not implemented here.
 
 Remaining R9 work: periodic sampling, Core queue/backpressure observation, Diagnostics export, custom observer lifecycle/failure review, and exact-head compile evidence. No test source or test plan was added.
+
+
+## 19. R9 immutable snapshot model hardening — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- Added the shared `ImmutableSnapshot` helper to defensively copy collections into Java-enforced unmodifiable lists.
+- Converted the public monitor, trace and latency snapshot value objects to constructor-defensive immutable models. Their source-level destructuring, `copy`, equality, hash-code and string representations are retained explicitly.
+- Validate latency histogram shape (strictly increasing non-negative bounds, one overflow bucket, non-negative bucket counts and sample count), trace capacity/retained-entry bounds, non-negative metric values, max-duration consistency and unique metric dimensions.
+- Built-in EventMonitor still serializes update/snapshot/close; custom observer implementations remain responsible for their own concurrency safety.
+
+Runtime inventory: 54 production Kotlin files (35 base + 19 branch-only). Exact-head compilation, binary API verification, periodic sampling, Core queue/backpressure observation and Diagnostics export remain open. No test source or test plan was added.
