@@ -1,0 +1,76 @@
+name: Rootfs Catalog Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "core/rootfs-catalog/**"
+      - "core/chatai/workspace/**"
+      - "core/chatai/app/**"
+      - "terminal/app/**"
+      - "tools/rootfs/**"
+      - "settings.gradle.kts"
+      - ".github/workflows/rootfs-catalog-validation.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "core/rootfs-catalog/**"
+      - "core/chatai/workspace/**"
+      - "core/chatai/app/**"
+      - "terminal/app/**"
+      - "tools/rootfs/**"
+      - "settings.gradle.kts"
+      - ".github/workflows/rootfs-catalog-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rootfs-catalog-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  importer-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate source importer
+        run: python -m unittest discover -s tools/rootfs -p 'test_*.py'
+
+  android-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g'"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+      - name: Install Android SDK
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+      - name: Verify shared catalogue and both integrations
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            :core:rootfs-catalog:testDebugUnitTest \
+            :core:rootfs-catalog:assembleDebug \
+            :core:chatai:workspace:assembleDebug \
+            :terminal:app:assembleDebug \
+            :core:chatai:app:compileDebugKotlin
