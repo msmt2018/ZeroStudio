@@ -72,8 +72,6 @@ public class BaseApplication extends Application {
     // can stay as a defensive measure for contexts that fire before
     // Application.onCreate().
     Environment.init(this);
-
-    mPrefsManager = new PreferenceManager(this);
   }
 
   public void writeException(Throwable th) {
@@ -82,6 +80,13 @@ public class BaseApplication extends Application {
   }
 
   public PreferenceManager getPrefManager() {
+    if (mPrefsManager == null) {
+      synchronized (this) {
+        if (mPrefsManager == null) {
+          mPrefsManager = new PreferenceManager(this);
+        }
+      }
+    }
     return mPrefsManager;
   }
 
