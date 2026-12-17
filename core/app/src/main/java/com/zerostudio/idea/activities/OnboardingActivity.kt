@@ -61,6 +61,7 @@ class OnboardingActivity : AppIntro2() {
 
   private var startupValidationJob: Job? = null
   private var navigatedToMain = false
+  private var firstResume = true
 
   companion object {
     const val EXTRA_SHOW_ENVIRONMENT_SETUP = "startup.show_environment_setup"
@@ -149,12 +150,17 @@ class OnboardingActivity : AppIntro2() {
     if (intent.getBooleanExtra(EXTRA_SHOW_ENVIRONMENT_SETUP, false)) {
       addSlide(OdSdkToolInstallFragment.newInstance(this))
     }
-    validateAndNavigateIfReady()
   }
 
   override fun onResume() {
     super.onResume()
-    validateAndNavigateIfReady()
+    if (firstResume) {
+      // Splash already validated the required capabilities before routing here.
+      firstResume = false
+    } else {
+      // Revalidate only when returning from external permission/settings flows.
+      validateAndNavigateIfReady()
+    }
   }
 
   override fun onDonePressed(currentFragment: Fragment?) {
@@ -171,8 +177,6 @@ class OnboardingActivity : AppIntro2() {
       }
       if (environmentReady && checkAllPermissionsGranted()) {
         navigateToMain()
-      } else {
-        validateAndNavigateIfReady()
       }
     }
   }
