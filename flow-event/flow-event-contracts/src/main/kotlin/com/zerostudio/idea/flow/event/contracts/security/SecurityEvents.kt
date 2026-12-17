@@ -68,7 +68,11 @@ public data class AuthenticationChanged(
  * use its stable identifiers/revisions for coordination. permission, authentication, warning, account-session and notification facts; secrets and raw PII are excluded.
  */
 public data class SecurityWarningRaised(
+  /** Stable machine-readable warning code; human-readable warning text is not embedded.
+   */
   public val warningCode: String,
+  /** Opaque resource reference associated with the warning; sensitive resource data is not embedded.
+   */
   public val resourceId: ResourceId? = null,
 ) : SecurityEvent {
   init {
@@ -100,12 +104,14 @@ public enum class NotificationTransition { CREATED, UPDATED, DISMISSED, ACTION_I
 public data class NotificationChanged(
   public val notificationId: NotificationId,
   public val transition: NotificationTransition,
+  /** Stable notification action identifier; action labels and executable callbacks are not embedded.
+   */
   public val actionId: String? = null,
 ) : SecurityEvent {
   init {
     require(transition == NotificationTransition.ACTION_INVOKED == (actionId != null)) {
       "actionId is required only when a notification action is invoked"
     }
-    require(actionId == null || actionId.isNotBlank()) { "actionId must not be blank" }
+    actionId?.let { requireStableId(it, "actionId") }
   }
 }

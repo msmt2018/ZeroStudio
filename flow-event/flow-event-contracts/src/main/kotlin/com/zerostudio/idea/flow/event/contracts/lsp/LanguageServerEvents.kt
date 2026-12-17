@@ -66,6 +66,8 @@ public data class LanguageRequestFinished(
   public val requestId: RequestId,
   public val feature: LanguageFeature,
   public val documentId: DocumentId,
+  /** Authoritative document revision against which the diagnostic count was computed.
+   */
   public val documentRevision: ContractRevision,
   public val outcome: LanguageRequestOutcome,
   public val failureCode: FailureCode? = null,
@@ -85,8 +87,12 @@ public data class LanguageRequestFinished(
 public data class DiagnosticsRevisionPublished(
   public val serverId: ServerId,
   public val documentId: DocumentId,
+  /** Authoritative document revision against which the diagnostic count was computed.
+   */
   public val documentRevision: ContractRevision,
   /** Count only; diagnostic messages, ranges and source text remain on the diagnostics API. */
+  /** Number of diagnostics only; messages, ranges, source text and fixes stay on the diagnostics API.
+   */
   public val diagnosticCount: Int,
 ) : LanguageServerEvent {
   init {
@@ -101,5 +107,7 @@ public data class DiagnosticsRevisionPublished(
  */
 public data class LanguageServerCapabilitiesChanged(
   public val serverId: ServerId,
+  /** Revision of the server capability snapshot, not a transport sequence.
+   */
   public val capabilitiesRevision: ContractRevision,
 ) : LanguageServerEvent

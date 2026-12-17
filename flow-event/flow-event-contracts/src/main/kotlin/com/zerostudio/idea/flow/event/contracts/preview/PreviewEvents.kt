@@ -57,6 +57,8 @@ public enum class NavigationOutcome { LOADED, FAILED }
  */
 public data class WebViewNavigationFinished(
   public val previewId: PreviewId,
+  /** Stable navigation identity within the preview; URL and response body are not embedded.
+   */
   public val navigationId: String,
   public val outcome: NavigationOutcome,
   public val failureCode: FailureCode? = null,
@@ -77,6 +79,8 @@ public data class WebViewNavigationFinished(
 public data class DesignComponentSelected(
   public val previewId: PreviewId,
   public val componentId: ResourceId?,
+  /** Revision of the preview/design state represented by this event.
+   */
   public val revision: EventVersion,
 ) : PreviewEvent
 
@@ -112,6 +116,8 @@ public enum class DesignMode { ENABLED, DISABLED }
 public data class DesignModeChanged(
   public val previewId: PreviewId,
   public val mode: DesignMode,
+  /** Revision of the preview/design state represented by this event.
+   */
   public val revision: EventVersion,
 ) : PreviewEvent
 
@@ -123,7 +129,11 @@ public data class DesignModeChanged(
 public data class ComponentPropertyChanged(
   public val previewId: PreviewId,
   public val componentId: ComponentId,
+  /** Stable design-property key; property values and component source are not embedded.
+   */
   public val propertyKey: String,
+  /** Revision of the preview/design state represented by this event.
+   */
   public val revision: EventVersion,
 ) : PreviewEvent {
   init {

@@ -54,6 +54,8 @@ public data class SettingsSnapshotChanged(
  * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
  */
 public data class ThemeChanged(
+  /** Stable theme identifier, not a serialized theme definition or display label.
+   */
   public val themeId: String,
   public val revision: ContractRevision,
 ) : SettingsEvent {
@@ -68,6 +70,8 @@ public data class ThemeChanged(
  * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
  */
 public data class ConfigurationRejected(
+  /** Stable identity of the configuration being loaded or rejected.
+   */
   public val configurationId: String,
   public val failureCode: FailureCode,
   public val revision: ContractRevision?,
@@ -83,6 +87,8 @@ public data class ConfigurationRejected(
  * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
  */
 public data class FeatureFlagChanged(
+  /** Stable feature-flag identifier; the event carries its enabled state, not flag policy.
+   */
   public val flagId: String,
   public val enabled: Boolean,
   public val revision: ContractRevision,
@@ -98,6 +104,8 @@ public data class FeatureFlagChanged(
  * use its stable identifiers/revisions for coordination. preference/configuration/theme/feature-flag facts keyed by stable identifiers and revisions; setting values are intentionally absent.
  */
 public data class ConfigurationLoaded(
+  /** Stable identity of the configuration being loaded or rejected.
+   */
   public val configurationId: String,
   public val revision: ContractRevision,
 ) : SettingsEvent {

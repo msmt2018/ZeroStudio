@@ -54,9 +54,17 @@ public data class SearchLifecycleChanged(
  */
 public data class SearchResultPageAvailable(
   public val searchId: SearchId,
+  /** Opaque reference to a bounded result page; result documents are not embedded.
+   */
   public val page: ResourceId,
+  /** Zero-based result offset within this search result set.
+   */
   public val offset: Long,
+  /** Number of result entries in the referenced page.
+   */
   public val resultCount: Int,
+  /** True when this page is the final page for the search operation.
+   */
   public val terminal: Boolean,
 ) : SearchEvent {
   init {
@@ -100,6 +108,8 @@ public data class IndexLifecycleChanged(
  */
 public data class SymbolIndexChanged(
   public val indexId: ResourceId,
+  /** Stable symbol identity; source text and symbol body are not embedded.
+   */
   public val symbolId: String,
   public val removed: Boolean,
 ) : SearchEvent {

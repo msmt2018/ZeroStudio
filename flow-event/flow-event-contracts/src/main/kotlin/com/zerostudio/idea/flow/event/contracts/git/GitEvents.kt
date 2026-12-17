@@ -44,7 +44,11 @@ public data class RepositoryLifecycleChanged(
  */
 public data class BranchChanged(
   public val repositoryId: RepositoryId,
+  /** Stable branch identity within this repository; it is not a display label.
+   */
   public val branchId: String,
+  /** Previous stable branch identity; absent when the branch was first selected.
+   */
   public val previousBranchId: String? = null,
 ) : GitEvent {
   init {
@@ -72,11 +76,15 @@ public enum class GitOperationStatus { STARTED, PROGRESS, COMPLETED, FAILED, CAN
  */
 public data class GitOperationChanged(
   public val repositoryId: RepositoryId,
+  /** Identity of the Git operation, stable across progress and terminal events.
+   */
   public val operationId: OperationId,
   public val kind: GitOperationKind,
   public val status: GitOperationStatus,
   public val progress: ProgressSnapshot? = null,
   public val failureCode: FailureCode? = null,
+  /** Opaque reference to a conflict record; merge content is not embedded.
+   */
   public val conflictId: ConflictId? = null,
 ) : GitEvent {
   init {
@@ -105,6 +113,8 @@ public enum class StashTransition { CREATED, APPLIED, DROPPED }
  */
 public data class StashChanged(
   public val repositoryId: RepositoryId,
+  /** Stable stash identity within the repository; stash contents remain external.
+   */
   public val stashId: String,
   public val transition: StashTransition,
 ) : GitEvent {

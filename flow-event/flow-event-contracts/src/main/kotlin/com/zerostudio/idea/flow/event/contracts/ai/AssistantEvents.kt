@@ -51,6 +51,8 @@ public enum class MessageTransition { SUBMITTED, RECEIVED, UPDATED, FAILED }
  */
 public data class MessageLifecycleChanged(
   public val conversationId: ConversationId,
+  /** Stable message identity within the conversation; message content is not embedded.
+   */
   public val messageId: String,
   public val transition: MessageTransition,
   public val failureCode: FailureCode? = null,
@@ -79,6 +81,8 @@ public data class ToolCallChanged(
   public val agentId: AgentId,
   public val toolCallId: ToolCallId,
   public val status: ToolCallStatus,
+  /** Request/tool-call correlation identity; it does not carry tool arguments or results.
+   */
   public val correlationId: CorrelationId,
   public val failureCode: FailureCode? = null,
 ) : AssistantEvent {
@@ -104,6 +108,8 @@ public data class ApprovalDecided(
   public val conversationId: ConversationId,
   public val toolCallId: ToolCallId,
   public val decision: ApprovalDecision,
+  /** Request/tool-call correlation identity; it does not carry tool arguments or results.
+   */
   public val correlationId: CorrelationId,
 ) : AssistantEvent
 
@@ -115,6 +121,8 @@ public data class ApprovalDecided(
 public data class ModelStreamProgress(
   public val conversationId: ConversationId,
   public val requestId: RequestId,
+  /** Cumulative tokens received for this request, not a per-event token delta.
+   */
   public val receivedTokenCount: Long,
 ) : AssistantEvent {
   init {
@@ -138,6 +146,8 @@ public data class AgentLifecycleChanged(
   public val agentId: AgentId,
   public val requestId: RequestId,
   public val status: AgentStatus,
+  /** Cumulative tokens received for this request, not a per-event token delta.
+   */
   public val receivedTokenCount: Long = 0L,
   public val failureCode: FailureCode? = null,
 ) : AssistantEvent {

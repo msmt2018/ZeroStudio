@@ -58,6 +58,8 @@ public enum class ExtensionTransition { REGISTERED, UNREGISTERED, ACTIVATED, DEA
  */
 public data class ExtensionLifecycleChanged(
   public val pluginId: PluginId,
+  /** Stable extension identity within its owning plugin; not an extension display name.
+   */
   public val extensionId: String,
   public val transition: ExtensionTransition,
 ) : PluginEvent {
