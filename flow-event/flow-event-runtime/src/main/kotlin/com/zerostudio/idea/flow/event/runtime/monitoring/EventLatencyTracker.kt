@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
-
 /** Fixed-bucket latency histogram snapshot. Bounds are inclusive upper limits in nanoseconds. */
 public class EventLatencySnapshot(
   upperBoundsNanos: List<Long>,
@@ -15,7 +14,7 @@ public class EventLatencySnapshot(
     require(this.upperBoundsNanos.all { it >= 0L })
     require(this.upperBoundsNanos.zipWithNext().all { (left, right) -> left < right })
     require(this.bucketCounts.size == this.upperBoundsNanos.size + 1)
-    require(this.bucketCounts.all { it >= 0L })
+    require(this.bucketCounts.all { it >= 0L && it <= sampleCount })
   }
 
   public operator fun component1(): List<Long> = upperBoundsNanos
@@ -59,6 +58,7 @@ internal class EventLatencyTracker {
 
   @Synchronized
   fun record(durationNanos: Long) {
+    require(durationNanos >= 0L) { "durationNanos must be non-negative" }
     val found = bounds.indexOfFirst { durationNanos <= it }
     val index = if (found < 0) counts.lastIndex else found
     if (counts[index] < Long.MAX_VALUE) counts[index]++
