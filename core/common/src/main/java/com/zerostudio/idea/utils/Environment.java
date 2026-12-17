@@ -25,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.WorkerThread;
 
 import com.blankj.utilcode.util.FileUtils;
 
@@ -396,6 +397,8 @@ public final class Environment {
     prepareSecondaryDirectoriesAsync();
   }
 
+  /** Synchronous filesystem helper. Call only from an I/O/worker thread. */
+  @WorkerThread
   public static File mkdirIfNotExits(File in) {
     if (in != null && !in.exists()) {
       FileUtils.createOrExistsDir(in);
@@ -404,6 +407,8 @@ public final class Environment {
     return in;
   }
 
+    /** Synchronous filesystem helper. Call only from an I/O/worker thread. */
+    @WorkerThread
     public static File createFileIfNotExists(File in) {
         if (in != null && !in.exists()) {
             FileUtils.createOrExistsFile(in);
@@ -411,6 +416,8 @@ public final class Environment {
         return in;
     }
 
+  /** Synchronous permission repair. Call only from an I/O/worker thread. */
+  @WorkerThread
   public static void setExecutable(@NonNull final File file) {
     if (!file.exists() || !file.isFile()) {
       return;
