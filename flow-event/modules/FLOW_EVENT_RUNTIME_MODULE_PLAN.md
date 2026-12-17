@@ -541,3 +541,9 @@ Added `RuntimeEventDeliveryOutcome` and separate per-kind counters for accepted,
 
 
 > **Exact-head status (2026-12-17, audit head `de1440d8c4ea185be8c9e8988fac85545534b449`):** 53 Runtime production Kotlin files are mapped (35 base + 18 branch-only). R8 pre-commit readiness verification and R9 bounded-memory/admission outcome telemetry are implemented in source; post-commit supervision, periodic sampling, Core queue/backpressure and Diagnostics integration remain open. No Actions run exists for this head; no BUILD/TEST pass is claimed.
+
+> **R8 post-commit bridge supervision (2026-12-17):** The application now retains the Settings and Connectivity bridge Jobs after the startup transaction commits. A supervisor waits for the first unexpected normal/exceptional bridge completion, cancels sibling bridge Jobs, and closes `ApplicationEventRuntime` in a NonCancellable cleanup block. The pre-commit `verify()` barrier still routes early termination through reverse-order transaction rollback. This is fail-closed Runtime teardown, not app-process termination. R8 remains not Accepted until fault-injection, parent-cancellation, rollback aggregation, close-failure and exact-head build evidence are complete; no test source or test plan was added.
+
+## 17. Post-commit bridge lifetime checkpoint — 2026-12-17
+
+`IDEApplication` now owns a post-commit supervisor for the Settings/Connectivity bridge Jobs. Unexpected normal or exceptional completion cancels sibling bridges and closes the Runtime under `NonCancellable`; pre-commit completion remains handled by the transaction verification barrier and reverse-order rollback. R8 remains SOURCE / INTEGRATION, not Accepted, pending fault-injection and exact-head validation.

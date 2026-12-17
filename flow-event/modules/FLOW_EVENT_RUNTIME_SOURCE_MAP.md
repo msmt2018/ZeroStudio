@@ -358,3 +358,9 @@ The production tree and file table include all ten `monitoring/` files. Correct 
 
 
 > **Current source-map audit head (2026-12-17):** `de1440d8c4ea185be8c9e8988fac85545534b449`. Inventory is 53 production Kotlin files. R9 delivery admission outcomes are included in the monitoring table and snapshot model; no current-head Actions run is present.
+
+> **R8 post-commit bridge supervision (2026-12-17):** The application now retains the Settings and Connectivity bridge Jobs after the startup transaction commits. A supervisor waits for the first unexpected normal/exceptional bridge completion, cancels sibling bridge Jobs, and closes `ApplicationEventRuntime` in a NonCancellable cleanup block. The pre-commit `verify()` barrier still routes early termination through reverse-order transaction rollback. This is fail-closed Runtime teardown, not app-process termination. R8 remains not Accepted until fault-injection, parent-cancellation, rollback aggregation, close-failure and exact-head build evidence are complete; no test source or test plan was added.
+
+## 17. Post-commit bridge supervisor source checkpoint — 2026-12-17
+
+`IDEApplication.startFlowEventRuntime` collects the two `StartedEventBridge` handles and starts `superviseEventBridges` only after the startup transaction commits. The supervisor selects the first completed bridge, cancels its siblings and closes `ApplicationEventRuntime` in `NonCancellable`. This covers post-commit lifetime loss; it does not yet prove failure aggregation, parent-cancellation or close-failure behavior. No test source was added.

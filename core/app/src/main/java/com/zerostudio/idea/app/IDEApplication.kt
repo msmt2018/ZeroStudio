@@ -74,6 +74,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onJoin
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.di.appModule
 import me.rerere.rikkahub.di.dataSourceModule
@@ -299,6 +301,7 @@ class IDEApplication : BaseApplication() {
   /** Starts the application event domain and its long-lived bridges as one rollback unit. */
   private suspend fun startFlowEventRuntime() {
     val transaction = RuntimeStartupTransaction()
+    val startedBridges = ArrayList<StartedEventBridge>(2)
     transaction.start(
       listOf(
         RuntimeStartupStep("application-domain") {
@@ -312,15 +315,18 @@ class IDEApplication : BaseApplication() {
               onEvent = ::onSettingsEvent,
               onStarted = onStarted,
             )
-          }
+          }.also { startedBridges += it }
         },
         RuntimeStartupStep("connectivity-event-bridge") {
           startEventBridge("Connectivity") { onStarted ->
             connectivityEventBridge.run(onStarted)
-          }
+          }.also { startedBridges += it }
         },
       )
     )
+    // The transaction verifies readiness before commit. This second owner watches the
+    // long-lived bridge lifetime after commit and tears down the Runtime if one exits.
+    superviseEventBridges(startedBridges.toList())
   }
 
   /**
@@ -331,7 +337,7 @@ class IDEApplication : BaseApplication() {
   private suspend fun startEventBridge(
     name: String,
     run: suspend (onStarted: () -> Unit) -> Unit,
-  ): RuntimeStartupCompensation {
+  ): StartedEventBridge {
     val ready = CompletableDeferred<Unit>()
     val termination = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
     val job =
@@ -356,18 +362,52 @@ class IDEApplication : BaseApplication() {
       throw failure
     }
 
-    return object : RuntimeStartupCompensation {
-      override suspend fun verify() {
-        val cause = termination.get()
-        if (cause != null) {
-          throw IllegalStateException("$name event bridge terminated before startup committed", cause)
-        }
-        check(job.isActive) { "$name event bridge is not active at startup commit" }
-      }
+    return StartedEventBridge(name, job, termination)
+  }
 
-      override suspend fun rollback() {
-        job.cancelAndJoin()
+  private fun superviseEventBridges(bridges: List<StartedEventBridge>) {
+    if (bridges.isEmpty()) return
+    flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
+      val terminatedBridge = select {
+        bridges.forEach { bridge ->
+          bridge.job.onJoin { bridge }
+        }
       }
+      val cause = terminatedBridge.terminationCause.get()
+        ?: IllegalStateException("${terminatedBridge.name} event bridge terminated unexpectedly")
+      log.error(
+        "Flow Event bridge {} terminated after startup; shutting down the Runtime",
+        terminatedBridge.name,
+        cause,
+      )
+      withContext(NonCancellable) {
+        bridges.filterNot { it === terminatedBridge }.forEach { bridge ->
+          bridge.job.cancelAndJoin()
+        }
+        try {
+          flowEventRuntime.close()
+        } catch (closeFailure: Throwable) {
+          log.error("Flow Event Runtime close failed after bridge termination", closeFailure)
+        }
+      }
+    }
+  }
+
+  private class StartedEventBridge(
+    val name: String,
+    val job: Job,
+    val terminationCause: java.util.concurrent.atomic.AtomicReference<Throwable?>,
+  ) : RuntimeStartupCompensation {
+    override suspend fun verify() {
+      val cause = terminationCause.get()
+      if (cause != null) {
+        throw IllegalStateException("$name event bridge terminated before startup committed", cause)
+      }
+      check(job.isActive) { "$name event bridge is not active at startup commit" }
+    }
+
+    override suspend fun rollback() {
+      job.cancelAndJoin()
     }
   }
 
