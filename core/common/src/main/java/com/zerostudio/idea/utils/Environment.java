@@ -257,22 +257,6 @@ public final class Environment {
     return in;
   }
 
-    public static File createFileIfNotExists(File in) {
-        if (in != null && !in.exists()) {
-            FileUtils.createOrExistsFile(in);
-        }
-        return in;
-    }
-
-  public static void setExecutable(@NonNull final File file) {
-    if (!file.exists() || !file.isFile()) {
-      return;
-    }
-    if (!file.canExecute() && !file.setExecutable(true)) {
-      LOG.error("Unable to set executable permissions to file: {}", file);
-    }
-  }
-
   public static void setProjectDir(@NonNull File file) {
     ensureInitialized();
     PROJECTS_DIR = new File(file.getAbsolutePath());
