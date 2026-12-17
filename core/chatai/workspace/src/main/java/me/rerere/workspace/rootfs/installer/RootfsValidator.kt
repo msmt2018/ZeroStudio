@@ -72,7 +72,8 @@ class RootfsValidator {
         243 -> "riscv64"
         258 -> "loong64"
         21 -> "ppc64el"
-        20 -> "powerpc"\n        22 -> "s390x"
+        20 -> "powerpc"
+        22 -> "s390x"
         else -> null
     }
 }
