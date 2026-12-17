@@ -51,6 +51,18 @@ class RootfsCatalogImportTest(unittest.TestCase):
         self.assertFalse(result["installable"])
         self.assertEqual("squashfs-needs-a-different-installer", result["reason"])
 
+    def test_rejects_unsafe_url_authorities(self):
+        for url in (
+            "https://user:pass@cdimage.ubuntu.com/ubuntu-base/noble/daily/current/noble-base-arm64.tar.gz",
+            "https://cdimage.ubuntu.com:8443/ubuntu-base/noble/daily/current/noble-base-arm64.tar.gz",
+            "https://cdimage.ubuntu.com/ubuntu-base/noble/daily/current/noble-base-arm64.tar.gz#fragment",
+            "https://cdimage.ubuntu.com:invalid/ubuntu-base/noble/daily/current/noble-base-arm64.tar.gz",
+        ):
+            with self.subTest(url=url):
+                result = classify("noble-base-arm64.tar.gz", url)
+                self.assertFalse(result["installable"])
+                self.assertEqual("non-https-or-invalid-url", result["reason"])
+
     def test_signature_and_zsync_are_not_installable(self):
         for name, url in (
             ("SHA256SUMS.gpg", "https://example.org/SHA256SUMS.gpg"),
