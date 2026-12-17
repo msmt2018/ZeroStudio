@@ -162,9 +162,11 @@ writes a shell-escaped snapshot to a session-specific file under
 
 The snapshot preserves host `HOME`, `TMPDIR`, `LD_LIBRARY_PATH` and `PATH` under
 `ANDROIDIDE_HOST_*` aliases. `Environment` exposes `ANDROIDIDE_TOOLCHAIN_PATH`
-separately from the Android host `PATH`, so guest shells append JDK, SDK command-
+separately from the Android host `PATH`, so guest shells can resolve JDK, SDK command-
 line tools, CMake, Protobuf, Kotlin compiler and Kotlin LSP paths without adding
-Bionic-only `/system/bin` or host PRoot launcher directories. Guest shells restore
+Bionic-only `/system/bin` or host PRoot launcher directories. Path visibility does
+not itself guarantee that every host executable is ABI-compatible with the guest;
+that must be checked on-device before treating a tool as executable in Linux. Guest shells restore
 `HOME=/root`, `TMPDIR=/tmp` and their own dynamic-linker scope; the host
 toolchain paths are appended to the guest PATH. This prevents Android Bionic
 loader paths from contaminating Ubuntu/Debian glibc processes while keeping
