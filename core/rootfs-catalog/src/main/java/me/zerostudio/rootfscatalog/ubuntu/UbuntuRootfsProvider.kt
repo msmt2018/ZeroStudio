@@ -1,9 +1,7 @@
 package me.zerostudio.rootfscatalog.ubuntu
 
 import me.zerostudio.rootfscatalog.RootfsCatalogEntry
-import me.zerostudio.rootfscatalog.source.RootfsDistribution
 import me.zerostudio.rootfscatalog.source.RootfsSource
-import me.zerostudio.rootfscatalog.source.RootfsSourceProfile
 import java.net.URI
 
 interface UbuntuRootfsProvider {
@@ -22,5 +20,5 @@ internal fun ubuntuReleaseLabel(codename: String): String = when (codename) {
 }
 
 internal fun ubuntuArchitecture(fileName: String): String? =
-    listOf("arm64", "armhf", "amd64", "i386", "ppc64el", "s390x", "riscv64")
+    listOf("arm64", "armhf", "amd64", "i386", "ppc64el", "powerpc", "s390x", "riscv64")
         .firstOrNull { Regex("(^|[-_.])$it([-.]|$)", RegexOption.IGNORE_CASE).containsMatchIn(fileName) }
