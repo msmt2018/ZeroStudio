@@ -6,6 +6,7 @@ import com.zerostudio.idea.terminal.libcommons.alpineHomeDir
 import com.zerostudio.idea.terminal.libcommons.archHomeDir
 import com.zerostudio.idea.terminal.libcommons.application
 import com.zerostudio.idea.terminal.libcommons.child
+import com.zerostudio.idea.terminal.libcommons.createFileIfNot
 import com.zerostudio.idea.terminal.libcommons.localBinDir
 import com.zerostudio.idea.terminal.libcommons.localDir
 import com.zerostudio.idea.terminal.libcommons.localLibDir
