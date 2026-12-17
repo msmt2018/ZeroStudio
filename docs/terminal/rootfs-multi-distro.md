@@ -160,7 +160,7 @@ writes a shell-escaped snapshot to a session-specific file under
 `dev-environment/env.d/sessions/` and mounts the shared directory at
 `/opt/zerostudio` in Alpine, Arch, Ubuntu and Debian guests.
 
-The snapshot preserves host `HOME`, `TMPDIR` and `LD_LIBRARY_PATH` under
+The snapshot preserves host `HOME`, `TMPDIR`, `LD_LIBRARY_PATH` and `PATH` under
 `ANDROIDIDE_HOST_*` aliases. `Environment` exposes `ANDROIDIDE_TOOLCHAIN_PATH`
 separately from the Android host `PATH`, so guest shells append JDK, SDK command-
 line tools, CMake, Protobuf, Kotlin compiler and Kotlin LSP paths without adding
