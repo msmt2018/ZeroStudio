@@ -10,6 +10,9 @@
     <string name="arch_desc">Arch Linux ARM (proot)</string>
     <string name="android_desc">Terminal Android shell</string>
     <string name="terminal_env_ubuntu">Ubuntu / Debian</string>
+    <string name="terminal_env_debian">Debian</string>
+    <string name="debian_desc">Debian Linux userland (PRoot)</string>
+    <string name="debian_root_desc">Debian Linux userland (PRoot with root identity)</string>
     <string name="terminal_env_alpine">Alpine</string>
     <string name="terminal_env_arch">Arch</string>
     <string name="terminal_env_android">Android</string>
