@@ -93,7 +93,8 @@ fun Downloader(
         }
     }
 
-    LaunchedEffect(retryToken) {
+    LaunchedEffect(retryToken, backendConfirmed) {
+        if (!backendConfirmed) return@LaunchedEffect
         progress = 0f
         rootfsProgress = 0f
         rootfsSpeedBytes = 0L
