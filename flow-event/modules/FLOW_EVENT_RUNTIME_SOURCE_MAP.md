@@ -376,3 +376,14 @@ The production tree and file table include all ten `monitoring/` files. Correct 
 ## 18. Current PR audit checkpoint — 2026-12-17
 
 Audit HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`; runtime production tree contains 53 Kotlin files. R8 includes pre-commit compensation verification and post-commit bridge supervision. R9 includes bounded trace, bounded topic IDs, fixed-cardinality delivery outcome counters. The current head has no Actions runs; no BUILD/TEST pass is recorded. No Runtime test source or test plan was added.
+
+## 19. Monitor snapshot consistency and lifecycle barrier — 2026-12-18
+
+The optional built-in `EventMonitor` now serializes observation admission, snapshot collection and close through one monitor-owner lock. A snapshot cannot mix metric/latency/trace state from different sides of one admitted observation. `close()` is a barrier: observations arriving after close increment the dropped-observation counter and do not mutate retained metrics, histogram or trace.
+
+The monitor's three returned collection views are defensive unmodifiable snapshots:
+- `EventMetrics.snapshot()` returns an unmodifiable fixed-cardinality metric list.
+- `EventTrace.snapshot()` returns an unmodifiable copy of retained observations.
+- `EventLatencyTracker.snapshot()` returns unmodifiable copies of bucket bounds and counts.
+
+This is source-level consistency hardening only. It does not add periodic sampling, Core queue/backpressure observation, Diagnostics export, or test evidence. No test source or test plan was added.
