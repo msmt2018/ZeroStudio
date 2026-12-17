@@ -66,6 +66,7 @@ public final class Environment {
             thread.setDaemon(true);
             return thread;
           });
+  private static volatile CompletableFuture<Void> DIRECTORY_PREPARATION;
   private static volatile CompletableFuture<Void> BASE_PREPARATION;
   private static volatile CompletableFuture<Void> SECONDARY_PREPARATION;
 
@@ -236,10 +237,10 @@ public final class Environment {
         return BASE_PREPARATION;
       }
 
-      final CompletableFuture<Void> task =
+      final CompletableFuture<Void> directories =
           CompletableFuture.runAsync(
               () -> {
-                Trace.beginSection("Environment.prepareBaseDirectories");
+                Trace.beginSection("Environment.createBaseDirectories");
                 try {
                   createDirectory(PREFIX);
                   createDirectory(HOME);
@@ -255,11 +256,21 @@ public final class Environment {
                     LOG.warn("Projects directory is not currently available: {}",
                         PROJECTS_DIR.getAbsolutePath(), storageError);
                   }
+                } finally {
+                  Trace.endSection();
+                }
+              },
+              PREPARATION_EXECUTOR);
+      DIRECTORY_PREPARATION = directories;
 
-                  // Toolchain-specific global properties are also deferred off the caller.
+      // Directory creation and tool metadata validation are separate queue stages. A consumer
+      // that only needs the path table never waits for either stage.
+      final CompletableFuture<Void> task =
+          directories.thenRunAsync(
+              () -> {
+                Trace.beginSection("Environment.validateToolchain");
+                try {
                   publishSystemProperties();
-
-                  // chmod/stat probes are deliberately outside Application.onCreate.
                   repairExecutable(JAVA);
                   repairExecutable(BASH_SHELL);
                   repairExecutable(new File(CMAKE_BIN, "cmake"));
@@ -275,7 +286,10 @@ public final class Environment {
           (unused, error) -> {
             if (error != null) {
               synchronized (Environment.class) {
-                if (BASE_PREPARATION == task) BASE_PREPARATION = null;
+                if (BASE_PREPARATION == task) {
+                  BASE_PREPARATION = null;
+                  DIRECTORY_PREPARATION = null;
+                }
               }
               LOG.error("Environment base preparation failed; it can be retried", error);
             }
