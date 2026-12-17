@@ -17,7 +17,7 @@ object RootfsInstaller {
 
     fun install(
         context: Context,
-        artifact: UbuntuRootfsArtifact,
+        artifact: RootfsArtifact,
         onLog: (String) -> Unit = {},
     ) {
         Environment.init(context.applicationContext)
@@ -162,7 +162,7 @@ object RootfsInstaller {
         }
     }
 
-    fun isInstalled(context: Context, artifact: UbuntuRootfsArtifact): Boolean {
+    fun isInstalled(context: Context, artifact: RootfsArtifact): Boolean {
         val rootfsDir = File(context.filesDir, artifact.rootfsRelativePath)
         val marker = File(rootfsDir, artifact.readyMarkerName)
         val bootstrapMarker = File(rootfsDir, ".zerostudio-apt-bootstrap-ready")
@@ -179,10 +179,10 @@ object RootfsInstaller {
 object UbuntuRootfsInstaller {
     fun install(
         context: Context,
-        artifact: UbuntuRootfsArtifact,
+        artifact: RootfsArtifact,
         onLog: (String) -> Unit = {},
     ) = RootfsInstaller.install(context, artifact, onLog)
 
-    fun isInstalled(context: Context, artifact: UbuntuRootfsArtifact): Boolean =
+    fun isInstalled(context: Context, artifact: RootfsArtifact): Boolean =
         RootfsInstaller.isInstalled(context, artifact)
 }
