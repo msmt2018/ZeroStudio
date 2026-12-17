@@ -323,3 +323,8 @@ Observations intentionally omit event payloads, scope instance IDs, correlation 
 The built-in `EventMonitor` serializes observation recording, snapshot reads and close. Snapshots returned by the monitor contain unmodifiable defensive copies for metric rows, trace observations and latency histogram arrays. This prevents callers from mutating retained monitor state and prevents a single snapshot from observing half of an admitted monitor update.
 
 The Network `ConnectivityChanged` contract defensively copies its transport set at construction and exposes an unmodifiable set. The caller's original mutable set cannot change an already-published event. This does not imply that every Contracts domain is integrated or accepted; remaining contract invariants, scope mapping, rate/payload budgets, privacy and schema evolution remain review gates.
+
+
+### Immutable Runtime snapshot value objects
+
+Monitor, trace and latency snapshot models defensively copy every collection at construction, not only when produced by the built-in monitor. Their exposed lists are unmodifiable, and their source-level value surface (destructuring, `copy`, equality, hash code and string representation) is retained. The latency snapshot validates ordered non-negative bucket bounds, overflow-bucket shape and non-negative counts; trace snapshots validate retained-entry capacity. Exact-head compilation and binary API verification remain pending.
