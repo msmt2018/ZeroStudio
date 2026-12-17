@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.collaboration
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.ActorId
 import com.zerostudio.idea.flow.event.contracts.common.ConflictId
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
@@ -20,7 +22,7 @@ public sealed interface CollaborationEvent : Event
  */
 public object CollaborationTopics {
   public val events: EventTopic<CollaborationEvent> =
-    EventTopic.of<CollaborationEvent>("zerostudio.collaboration.events", schemaVersion = 1)
+    EventTopic.of<CollaborationEvent>("zerostudio.collaboration.events", schemaVersion = ContractSchemaVersions.COLLABORATION)
 }
 
 /**
