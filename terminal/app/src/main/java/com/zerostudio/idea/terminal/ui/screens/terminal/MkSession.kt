@@ -16,6 +16,7 @@ import com.zerostudio.idea.terminal.App.Companion.getTempDir
 import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.terminal.service.PulseAudioServer
@@ -58,11 +59,24 @@ object MkSession {
             } else {
                 null
             }
+
+            val debianArtifact: DebianRootfsArtifact? = if (
+                workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
+            ) {
+                Rootfs.debianArtifact(workingMode)
+                    ?: throw IllegalStateException(
+                        "Debian ${Settings.debian_distribution_version} is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
+                    )
+            } else {
+                null
+            }
             val defaultWorkingDir = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> archHomeDir().path
                 WorkingMode.UBUNTU,
-                WorkingMode.UBUNTU_ROOT -> filesDir.path
+                WorkingMode.UBUNTU_ROOT,
+                WorkingMode.DEBIAN,
+                WorkingMode.DEBIAN_ROOT -> filesDir.path
                 else -> alpineHomeDir().path
             }
             val workingDir = pendingCommand?.workingDir ?: defaultWorkingDir
@@ -107,6 +121,16 @@ object MkSession {
                 setExecutable(true)
             }
 
+            localBinDir().child("init-debian-host").apply {
+                writeText(assets.open("init-debian-host.sh").bufferedReader().use { it.readText() })
+                setExecutable(true)
+            }
+
+            localBinDir().child("init-debian-root").apply {
+                writeText(assets.open("init-debian-root.sh").bufferedReader().use { it.readText() })
+                setExecutable(true)
+            }
+
 
             val sessionTmpDir = getTempDir().child(session_id).also {
                 if (it.exists()) {
@@ -143,6 +167,11 @@ object MkSession {
             }
 
             ubuntuArtifact?.let { artifact ->
+                env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
+                env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
+            }
+
+            debianArtifact?.let { artifact ->
                 env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
             }
@@ -222,6 +251,8 @@ object MkSession {
                     WorkingMode.ARCH_ROOT -> localBinDir().child("init-arch-root")
                     WorkingMode.UBUNTU,
                     WorkingMode.UBUNTU_ROOT -> localBinDir().child("init-ubuntu-host")
+                    WorkingMode.DEBIAN -> localBinDir().child("init-debian-host")
+                    WorkingMode.DEBIAN_ROOT -> localBinDir().child("init-debian-root")
                     else -> null
                 }
                 val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")
