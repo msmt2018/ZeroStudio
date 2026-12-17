@@ -1,7 +1,8 @@
 #!/system/bin/sh
 set -eu
 
-# Debian uses the same hardened glibc/PRoot engine as Ubuntu, but has its
-# own explicit entry point so distribution dispatch is visible and testable.
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# Debian has a distinct Terminal dispatch entry point but shares the
+# hardened glibc/PRoot runtime and os-release-driven bootstrap engine.
+SCRIPT_DIR=${0%/*}
+[ "$SCRIPT_DIR" = "$0" ] && SCRIPT_DIR=.
 exec "$SCRIPT_DIR/init-ubuntu-host" "$@"
