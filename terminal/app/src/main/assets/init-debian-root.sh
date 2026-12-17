@@ -56,6 +56,8 @@ exec su -p -c '
         unset LD_LIBRARY_PATH
         cd /root 2>/dev/null || cd /
         if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then . "$TERMIX_ENV_FILE"; fi
+        if [ -f /opt/zerostudio/run-rootfs-command.sh ]; then . /opt/zerostudio/run-rootfs-command.sh; fi
+        if [ -n "${TERMIX_SHELL:-}" ] && [ "$(basename "$TERMIX_SHELL")" = bash ] && [ -s /opt/zerostudio/bashrc ]; then exec "$TERMIX_SHELL" --rcfile /opt/zerostudio/bashrc -i; fi
         if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then
             exec "$TERMIX_SHELL" -i
         elif [ -x /bin/bash ]; then
