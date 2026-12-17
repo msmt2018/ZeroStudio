@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态（PR #644 branch，head `8859814c8abf0399d07e5ae2878c118e9eecf63e`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），合计 52 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency 与 drop counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。当前 exact-head Actions workflows 均已取消，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
+> 当前状态（PR #644 branch；本轮核对参考 HEAD `8d3aeca22b7e97bc26335d2668fe39a6e1ba11f2`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 17 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction + 9 个 Monitoring），合计 52 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency 与 drop counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。最近完整 Actions 运行属于旧 SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`：Actions Core 通过；Flow Event Core 有 3 个测试失败；Editor Core 依赖解析遇到 HTTP 429；Editor Renderer 生产编译失败；APK 编译与 Actions 单元测试失败。当前核对 HEAD `8d3aeca22b7e97bc26335d2668fe39a6e1ba11f2` 没有关联 Actions run，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
 
 ## 1. 目标与模块定位
 
@@ -466,13 +466,13 @@ Metrics/observer 已落地首个有界、可关闭、脱敏的同步采样切片
 
 ## 12. 当前风险与下一步
 
-1. PR base/main `d40762ae98356eecf7f81cf79d2f54a6780157fb` 有 35 个 Runtime 生产 Kotlin 文件和 8 个模块测试文件；当前 PR 分支有 43 个 Runtime 生产 Kotlin 文件（35 base + 8 branch-only），但没有新增测试源码。文件存在不等于 exact-head 编译或功能验收通过。
+1. PR base/main `d40762ae98356eecf7f81cf79d2f54a6780157fb` 有 35 个 Runtime 生产 Kotlin 文件和 8 个模块测试文件；当前 PR 分支有 52 个 Runtime 生产 Kotlin 文件（35 base + 17 branch-only），但没有新增测试源码。文件存在不等于 exact-head 编译或功能验收通过。
 2. PR #644 早期 Flow Event run #49445241012 在 root project classpath resolution 阶段遇到 Maven Central HTTP 429（Protobuf / Gradle Plugin Publish plugin marker），没有进入 Core Kotlin compile。当前分支已在 root 和 included build-logic 仓库列表中将 `repo1.maven.org` 备用 endpoint 前置于 `mavenCentral()`；必须以最终 PR head 的 Actions Core、Flow Event、Editor Core 验证结果确认，不把之前的限流失败写成 Runtime 源码编译失败。
 3. Settings / Network 是首批真实接入；其他 16 个领域没有据此获得“已集成”状态。
-4. Health/Monitoring 当前仅有 payload-free on-demand snapshot；observer/metrics/trace/drop/latency summaries 尚未实现。R8 已接入真实 application startup，但仍是 SOURCE / INTEGRATION，未达到 Accepted；需审查 readiness、提前终止、补偿失败、调用方取消和 Runtime close failure。Recovery 与 Domain-specific facade 仍待开发。
+4. Health/Monitoring 已有 payload-free on-demand snapshot、可选 per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency 与 drop/failure counters；周期采样、Core queue/backpressure observer、Diagnostics export 和 exact-head 验证仍未完成。R8 已接入真实 application startup，但仍是 SOURCE / INTEGRATION，未达到 Accepted；需审查 readiness、提前终止、补偿失败、调用方取消和 Runtime close failure。Recovery 与 Domain-specific facade 仍待开发。
 5. P0 旧 EventBus audit 仍未关闭；Runtime 并行桥接不是旧模块移除许可。
 6. Request registry 有基础实现，但没有真实业务调用点；应先验证其必要性和调用模型，再扩展功能。
-7. 下一步先取得当前 PR head 的有效 Actions 结果（最近一组 runs 被取消，不能作为编译证据），确认 Core → Contracts → Runtime → App 的编译链；随后按生产优先顺序补齐 R8 的失败边界与 R9 observer SPI 设计。R10 Recovery 必须等待真实 authoritative state/storage adapter。测试源码仍等待全部生产源码地图与计划门槛关闭后再进入。
+7. 下一步先取得当前 PR head 的有效 Actions 结果（最近一组 runs 被取消，不能作为编译证据），确认 Core → Contracts → Runtime → App 的编译链；随后按生产优先顺序补齐 R8 的早期终止/readiness/rollback/close 故障边界，并审查 R9 的采样策略、Core queue/backpressure observer 与 Diagnostics export。R10 Recovery 必须等待真实 authoritative state/storage adapter。测试源码仍等待全部生产源码地图与计划门槛关闭后再进入。
 
 ## 13. 文档维护
 
@@ -485,12 +485,12 @@ Metrics/observer 已落地首个有界、可关闭、脱敏的同步采样切片
 
 > **Status reconciliation (2026-12-15):** R8 Startup rollback coordinator is wired into `IDEApplication` composition root (application-domain → settings bridge → connectivity bridge). The latest exact-head workflow runs for commit `cbf83e323b9c844d3ba149bbf830490773d317b0` were cancelled (49450414441, 49450414466, 49450414429, 49450414558, 49450414543); compile/test acceptance remains unverified. R8 remains implementation-integrated but not Accepted pending review of early bridge termination/readiness, startup failure, parent cancellation, compensation failure and Runtime close failure paths.
 
-> **PR #644 status reconciliation (2026-12-15, head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** R8 startup transaction is wired into the real `IDEApplication` startup sequence; the former statements that composition-root wiring was missing are superseded. R8 remains not Accepted because fault-injection/early-termination/cancellation/close-failure verification is outstanding. R9 remains snapshot-only. Runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, and `49507339433` were cancelled or pending without completed validation; no exact-head build/test pass is recorded.
+> **PR #644 status reconciliation (2026-12-15, head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** R8 startup transaction is wired into the real `IDEApplication` startup sequence; the former statements that composition-root wiring was missing are superseded. R8 remains not Accepted because fault-injection/early-termination/cancellation/close-failure verification is outstanding. R9 now has bounded observer/metrics/trace/latency/drop production sources; periodic sampling, Core queue/backpressure observation and Diagnostics export remain open. Runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, and `49507339433` were cancelled or pending without completed validation; no exact-head build/test pass is recorded.
 
 
 ## Cross-module production audit checkpoint — 2026-12-16 (PR #644)
 
-Contracts payload documentation has been expanded across all 18 domain aggregates (public data-class declarations). Runtime work remains gated by actual lifecycle/call-site and fault-boundary evidence; this documentation tranche does not change Runtime acceptance. R8 remains integrated but NOT Accepted pending readiness/early-termination, parent-cancellation, rollback-failure aggregation and Runtime close failure verification. R9 remains payload-free on-demand snapshots only; Observer SPI, sampling, metrics/trace and diagnostics wiring are not implemented. Do not start test-source planning until production maps/plans close. Exact-head validation currently has failures recorded in Actions runs 49508577470, 49508577582, 49508577501 and 49508577634; see parent plan and CI logs.
+Contracts payload documentation has been expanded across all 18 domain aggregates (public data-class declarations). Runtime work remains gated by actual lifecycle/call-site and fault-boundary evidence; this documentation tranche does not change Runtime acceptance. R8 remains integrated but NOT Accepted pending readiness/early-termination, parent-cancellation, rollback-failure aggregation and Runtime close failure verification. R9 observer/metrics/trace/latency/drop source is implemented; periodic sampling, Core queue/backpressure observation and Diagnostics wiring remain unimplemented. Do not start test-source planning until production maps/plans close. Exact-head validation currently has failures recorded in Actions runs 49508577470, 49508577582, 49508577501 and 49508577634; see parent plan and CI logs.
 
 
 ## Runtime bounded monitoring source increment — 2026-12-17 (PR #644)
@@ -506,3 +506,6 @@ This is a source implementation increment, not R9 acceptance. Periodic sampling,
 ## 13. App bridge documentation checkpoint — 2026-12-17
 
 Settings and Connectivity bridge KDocs state their authoritative input boundaries and clarify that the Connectivity StateFlow is a latest-state projection, not replay/history. No Runtime behavior or acceptance status changed. R8 remains partial; R9 source implementation is present but remains unverified and not Accepted. No test source or test plan was added.
+
+
+> **Runtime inventory and validation reconciliation (2026-12-17):** Runtime inventory is 52 production Kotlin files: 35 base + 17 branch-only (3 Health Snapshot + 5 Startup Transaction + 9 bounded Monitoring). The source map enumerates all nine `monitoring/` files. The last complete Actions set is on older head `62fa6e1...`; current audit head `8d3aeca...` has no associated workflow run. No current-head build/test pass is claimed. R8 remains SOURCE / INTEGRATION, not Accepted; R9 is SOURCE implemented but not Accepted. No Runtime test source or test plan was added.

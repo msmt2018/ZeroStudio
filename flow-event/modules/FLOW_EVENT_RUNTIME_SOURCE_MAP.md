@@ -5,7 +5,7 @@
 > Repository: msmt2018/ZeroStudio
 > Module: :flow-event:flow-event-runtime
 > Package: com.zerostudio.idea.flow.event.runtime
-> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`; audited PR head `8859814c8abf0399d07e5ae2878c118e9eecf63e`（2026-12-15）
+> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`; audit reference PR head `8d3aeca22b7e97bc26335d2668fe39a6e1ba11f2`（2026-12-17）
 >
 > 状态标记：
 > - [x] 文件存在于 PR base/main。
@@ -39,7 +39,7 @@ Runtime 当前 Gradle 配置：
 
 ## 2. Runtime 当前生产源码树
 
-PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 8 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction），分支合计 52 个生产 Kotlin 文件：
+PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 17 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction + 9 个 Monitoring），分支合计 52 个生产 Kotlin 文件：
 
 ```text
 flow-event-runtime/
@@ -62,6 +62,16 @@ flow-event-runtime/
     │   └── EventDomain.kt
     ├── internal/
     │   └── JobOwnership.kt
+    ├── monitoring/
+    │   ├── EventDropCounter.kt                  # [branch]
+    │   ├── EventLatencyTracker.kt                # [branch]
+    │   ├── EventMetrics.kt                       # [branch]
+    │   ├── EventMonitor.kt                       # [branch]
+    │   ├── EventTrace.kt                         # [branch]
+    │   ├── RuntimeEventFailureKind.kt            # [branch]
+    │   ├── RuntimeEventKind.kt                   # [branch]
+    │   ├── RuntimeEventObservation.kt             # [branch]
+    │   └── RuntimeEventObserver.kt                # [branch]
     ├── operation/
     │   ├── OperationHandle.kt
     │   ├── OperationLifecycleRegistry.kt
@@ -168,6 +178,20 @@ flow-event-runtime/
 | startup/RuntimeStartupException.kt | 保留原始 startup cause 与按逆序执行顺序排列的 rollback failure | [branch] |
 | startup/RuntimeStartupTransaction.kt | 预检 step ID、顺序执行、登记补偿、NonCancellable 逆序回滚、聚合失败并保留取消语义 | [branch] 已接入 IDEApplication composition root；SOURCE / INTEGRATION，尚未 Accepted |
 
+### 3.7 Monitoring
+
+| 文件 | 当前职责 | 状态/备注 |
+|---|---|---|
+| monitoring/EventDropCounter.kt | 饱和递增的丢弃/观察失败计数器 | [branch] |
+| monitoring/EventLatencyTracker.kt | 固定桶、常量内存的延迟直方图与快照 | [branch] |
+| monitoring/EventMetrics.kt | 按 RuntimeEventKind 固定维度聚合成功/失败/耗时计数 | [branch] |
+| monitoring/EventMonitor.kt | 可选、closeable、payload-free 的内置 Runtime observer | [branch] |
+| monitoring/EventTrace.kt | 固定容量 trace；超限淘汰最旧记录并计数 | [branch] |
+| monitoring/RuntimeEventFailureKind.kt | 不含 Throwable/message 的失败类别 | [branch] |
+| monitoring/RuntimeEventKind.kt | 固定 cardinality 的 Runtime 操作维度 | [branch] |
+| monitoring/RuntimeEventObservation.kt | payload-free 单次操作观测值 | [branch] |
+| monitoring/RuntimeEventObserver.kt | per-Hub 同步 observer SPI 与 no-op 默认实现 | [branch] |
+
 ## 4. Runtime 测试源码树
 
 当前 main 有 8 个 Runtime test source：
@@ -247,7 +271,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 | subscription/ | SubscriptionManager.kt、SubscriptionDisposer.kt、SubscriptionOwnership.kt、SubscriptionPolicyResolver.kt | SubscriptionGroup 无法满足实际多 owner 场景 |
 | operation/ | OperationCoordinator.kt | 跨 Domain operation coordination 有明确用例 |
 | recovery/ | EventRecoveryManager.kt、StateResynchronizer.kt、ConsumerHealthMonitor.kt、RecoveryCheckpoint.kt、RetryPolicy.kt、IdempotencyCoordinator.kt | 有 authoritative snapshot/storage adapter 与明确恢复语义 |
-| monitoring/ | EventDropCounter.kt、EventLatencyTracker.kt、EventMetrics.kt、EventMonitor.kt、EventTrace.kt、RuntimeEventFailureKind.kt、RuntimeEventKind.kt、RuntimeEventObservation.kt、RuntimeEventObserver.kt | [branch] 已实现固定维度计数、固定桶延迟直方图、有界 trace、脱敏 observer SPI；Diagnostics/周期采样仍未接入 |
+| monitoring/ | PeriodicEventSampler.kt、CoreQueueObserverAdapter.kt、DiagnosticsEventExporter.kt | [+] 仅在周期采样、Core backpressure 可观测与 Diagnostics export 有明确 owner/consumer 后创建；现有 9 个 monitoring 文件已列入生产源码树和 3.7 节 |
 | failure/ | RuntimeFailure.kt、ClosePhase.kt | 统一 Runtime failure taxonomy 或独立 close-phase 模型有明确需求时再创建；Startup rollback coordinator 已在 startup/ 包实现 |
 | internal/ | DomainRegistryImpl.kt、ScopedEventHub.kt、RuntimeShutdown.kt | 内部拆分能减少复杂度且不泄漏公共 API |
 
@@ -272,13 +296,13 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 6. Runtime plan 与 Contracts plan 的依赖关系变化时同步更新父计划。
 
 
-> **Validation status (2026-12-15, current PR head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** IDEApplication composition-root wiring is present; it must not be interpreted as acceptance. The latest exact-head Actions set (runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, `49507339433`) did not produce completed validation: the four validation workflows were cancelled and APK remained pending with no jobs. No BUILD / TEST pass is recorded. Startup readiness/failure boundaries and R8 fault-injection evidence remain open.
+> **Validation status (2026-12-17, audit reference head `8d3aeca22b7e97bc26335d2668fe39a6e1ba11f2`):** the last complete Actions set is on older head `62fa6e1c5e06bab180f5076087c282ec242cfcd5`: Actions Core passed; Flow Event Core had 3 failing tests; Editor Core/Flow Event dependency resolution failed on Maven HTTP 429; Editor Renderer production compilation failed; APK compile and Actions unit tests failed. No Actions runs are associated with the current audit head, so no exact-head BUILD / TEST pass is recorded. R8 readiness/failure/rollback/close boundaries remain open; R9 source implementation is present but not Accepted.
 
 ## 9. Current implementation gate
 
-- Runtime production inventory: 43 Kotlin files on PR #644 (35 base + 8 branch-only); no Runtime test source was added in this tranche.
+- Runtime production inventory: 52 Kotlin files on PR #644 (35 base + 17 branch-only: 3 snapshots, 5 startup transaction types, 9 monitoring types); no Runtime test source was added.
 - R8: startup transaction source exists and is wired to `IDEApplication`; mark SOURCE / INTEGRATION only, not Accepted.
-- R9: payload-free on-demand snapshots plus optional bounded observer/metrics/trace/drop/latency implementation exist on this branch; periodic sampling and Diagnostics integration remain unimplemented.
+- R9: payload-free on-demand snapshots plus optional bounded observer/metrics/trace/drop/latency implementation exist on this branch; periodic sampling, Core queue/backpressure observation and Diagnostics integration remain unimplemented.
 - Exact-head verification: pending. Runs cancelled/pending are not successful build evidence.
 - Next production work must update this map and the module/parent plans in the same tranche; test-source planning remains gated.
 
@@ -299,3 +323,8 @@ The monitor stores no event payload, scope instance ID, correlation ID, exceptio
 ## 12. App bridge documentation checkpoint — 2026-12-17
 
 `SettingsEventBridge` documents the value-free PreferenceManager sink boundary and authoritative value re-read behavior. `ConnectivityEventBridge` documents the ConnectivityMonitor source and latest-state-only StateFlow projection. These are documentation clarifications and do not add producer/consumer integrations. R8 readiness/early-termination/failure/cancellation/Runtime-close acceptance remains open. R9 bounded observer/metrics/trace source exists but exact-head verification and Diagnostics integration remain open. No test source or test plan was added.
+
+
+## 13. Runtime inventory reconciliation — 2026-12-17
+
+The production tree and file table include all nine `monitoring/` files. Correct inventory is 52 production Kotlin files: 35 base + 17 branch-only (3 Health Snapshot + 5 Startup Transaction + 9 Monitoring). Earlier statements of 43 files / 8 branch-only and R9 snapshot-only are historical and superseded. The 8 Runtime test files remain baseline inventory only; no test source or test plan was added.
