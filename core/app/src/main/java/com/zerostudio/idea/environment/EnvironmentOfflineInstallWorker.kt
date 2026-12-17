@@ -22,6 +22,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
@@ -131,7 +132,6 @@ class EnvironmentOfflineInstallWorker(
           if (!it.isDirectory && !it.mkdirs()) throw IOException("Unable to create worker temp directory: $it")
         }
         scriptFile.writeText(script)
-        if (!scriptFile.setExecutable(true)) throw IOException("Unable to mark offline install script executable.")
       }
       setProgress(workDataOf(KEY_PROGRESS to 0.55f, KEY_LOG to "Starting offline package extraction and installation."))
       val install = TermuxCommand.run(applicationContext) {
@@ -168,7 +168,7 @@ class EnvironmentOfflineInstallWorker(
         Result.failure(workDataOf(KEY_LOG to (error.message ?: error.javaClass.simpleName)))
       }
     } finally {
-      withContext(Dispatchers.IO) {
+      withContext(NonCancellable + Dispatchers.IO) {
         scriptFile.delete()
         // The script removes its own cache on normal exit; clean it on failures/cancellation too.
         File(Environment.HOME, "Installcache").deleteRecursively()
