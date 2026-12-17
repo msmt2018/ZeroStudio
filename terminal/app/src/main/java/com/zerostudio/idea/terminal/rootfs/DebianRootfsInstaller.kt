@@ -5,6 +5,7 @@ import com.zerostudio.idea.utils.Environment
 import org.tukaani.xz.XZInputStream
 import java.io.File
 import java.io.FileInputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
@@ -23,6 +24,10 @@ object DebianRootfsInstaller {
         onLog: (String) -> Unit = {},
     ) {
         require(archive.isFile) { "Debian rootfs archive not found: ${archive.absolutePath}" }
+        val actualSha256 = archive.sha256()
+        require(actualSha256.equals(artifact.sha256, ignoreCase = true)) {
+            "Debian rootfs SHA-256 mismatch: expected ${artifact.sha256}, got $actualSha256"
+        }
         val filesDir = context.filesDir
         val prefix = filesDir.parentFile
             ?: throw IllegalStateException("Unable to resolve terminal PREFIX directory")
@@ -79,7 +84,6 @@ object DebianRootfsInstaller {
             put("PROOT_TMP_DIR", tempDir.absolutePath)
             put("TMPDIR", tempDir.absolutePath)
             put("LD_LIBRARY_PATH", "${filesDir.absolutePath}:${localLib.absolutePath}")
-            put("PATH", "/system/bin:/system/xbin:${Environment.BIN_DIR.absolutePath}")
         }
 
         onLog("Installing Debian ${artifact.release} (${artifact.architecture.upstreamArch})")
@@ -206,6 +210,19 @@ object DebianRootfsInstaller {
             "127.0.0.1 localhost.localdomain localhost zerostudio\n" +
                 "::1 localhost.localdomain localhost ip6-localhost ip6-loopback\n"
         )
+    }
+
+    private fun File.sha256(): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        inputStream().buffered().use { input ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun shellQuote(value: String): String =
