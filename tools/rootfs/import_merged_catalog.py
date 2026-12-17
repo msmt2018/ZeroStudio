@@ -147,9 +147,20 @@ def main() -> None:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(payload + b"\n")
     if args.gzip_output:
+        # Runtime asset format: compact tuples [url, lastModified, size].
+        # Keep supporting URLs in the full JSON index, but only installable
+        # tar Rootfs archives belong in the APK's selectable archive index.
+        runtime_index = {
+            "schemaVersion": 1,
+            "entryCount": len(rootfs),
+            "entries": [[entry["url"], entry["lastModified"], entry["size"]] for entry in rootfs],
+        }
+        runtime_payload = json.dumps(
+            runtime_index, ensure_ascii=False, separators=(",", ":")
+        ).encode() + b"\n"
         args.gzip_output.parent.mkdir(parents=True, exist_ok=True)
         with args.gzip_output.open("wb") as target:
-            target.write(gzip.compress(payload + b"\n", compresslevel=9, mtime=0))
+            target.write(gzip.compress(runtime_payload, compresslevel=9, mtime=0))
     print(f"URLs: {len(entries)}; installable Rootfs archives: {len(rootfs)}")
     print("Installable by source:", {
         source: sum(entry["sourceId"] == source for entry in rootfs)
