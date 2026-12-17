@@ -30,14 +30,12 @@ sealed interface EditorActionContextState {
       require(failureType.isNotBlank())
     }
   }
+
+  /** The owning EditorActionRuntime detached or closed this session. */
+  data object Detached : EditorActionContextState
 }
 
-/**
- * Lifecycle handle for one EditorSession's Actions context and task owner.
- *
- * The handle never closes the EditorSession itself. Its owner is cancelled before the session is
- * removed from gateway lookup, so no new selection action can resolve a detaching session.
- */
+/** Lifecycle handle for one EditorSession's Actions context and task owner. */
 class EditorActionSessionHandle internal constructor(
   val sessionId: String,
   contextId: String,
@@ -50,6 +48,7 @@ class EditorActionSessionHandle internal constructor(
   private val onClose: (EditorActionSessionHandle) -> Unit,
 ) : Closeable {
   private val closed = AtomicBoolean(false)
+  private val publicationLock = Any()
   private val revision = AtomicLong(0L)
   private val contextIdentity = ActionContextId(contextId)
   private val collectionJob = SupervisorJob(parentJob)
@@ -69,9 +68,11 @@ class EditorActionSessionHandle internal constructor(
     check(!closed.get()) { "Cannot start a closed editor action session" }
     scope.launch {
       session.stateFlow.collect { emittedState ->
-        if (closed.get()) return@collect
-        mutableContext.value = EditorActionContextState.Loading
-        val nextRevision = nextRevision()
+        val nextRevision = synchronized(publicationLock) {
+          if (closed.get()) return@collect
+          mutableContext.value = EditorActionContextState.Loading
+          nextRevision()
+        }
         try {
           val context = contextFactory.capture(
             sessionId = sessionId,
@@ -81,20 +82,23 @@ class EditorActionSessionHandle internal constructor(
             projectId = projectId,
             windowId = windowId,
           )
-          // StateFlow may have advanced while the document snapshot was being captured. Never
-          // publish a context built for an older publication over a newer editor state.
-          if (!closed.get() && session.stateFlow.value == emittedState) {
-            mutableContext.value = EditorActionContextState.Ready(context)
+          // Never publish a context captured for a StateFlow publication that has since advanced.
+          synchronized(publicationLock) {
+            if (!closed.get() && session.stateFlow.value == emittedState) {
+              mutableContext.value = EditorActionContextState.Ready(context)
+            }
           }
         } catch (cancelled: CancellationException) {
           throw cancelled
         } catch (failure: Exception) {
-          if (!closed.get() && session.stateFlow.value == emittedState) {
-            mutableContext.value = EditorActionContextState.Failed(
-              message = failure.message?.takeIf(String::isNotBlank)
-                ?: "Editor action context could not be captured",
-              failureType = failure::class.java.name,
-            )
+          synchronized(publicationLock) {
+            if (!closed.get() && session.stateFlow.value == emittedState) {
+              mutableContext.value = EditorActionContextState.Failed(
+                message = failure.message?.takeIf(String::isNotBlank)
+                  ?: "Editor action context could not be captured",
+                failureType = failure::class.java.name,
+              )
+            }
           }
         }
       }
@@ -102,7 +106,18 @@ class EditorActionSessionHandle internal constructor(
   }
 
   override fun close() {
-    if (!closed.compareAndSet(false, true)) return
+    val detached = synchronized(publicationLock) {
+      if (!closed.compareAndSet(false, true)) {
+        false
+      } else {
+        // Publish detachment atomically with the closed flag. A context capture already in flight
+        // cannot overwrite this terminal state after it returns.
+        mutableContext.value = EditorActionContextState.Detached
+        true
+      }
+    }
+    if (!detached) return
+
     // Remove first: a concurrent gateway lookup must not acquire a session being detached.
     onClose(this)
     owner.close()

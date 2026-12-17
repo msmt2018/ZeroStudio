@@ -84,24 +84,43 @@ fun ActionMenuTemplate(
     header: (@Composable ColumnScope.() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
+    maximumDepth: Int = 5,
 ) {
     validateActionMenuTemplate(kind, snapshot)
+    if (kind == ActionMenuTemplateKind.NESTED) validateNestedMenuMaximumDepth(maximumDepth)
 
-    ActionDropdownMenu(
-        snapshot = snapshot,
-        expanded = expanded,
-        onDismissRequest = onDismissRequest,
-        onAction = onAction,
-        modifier = modifier,
-        offset = offset,
-        iconContent = iconContent,
-        surface = ActionSurface.DROPDOWN_MENU,
-        onLoadMore = onLoadMore,
-        dismissOnAction = kind.dismissOnAction,
-        shortcutLabel = shortcutLabel,
-        header = header,
-        footer = footer,
-    )
+    if (kind == ActionMenuTemplateKind.NESTED) {
+        NestedMenu(
+            snapshot = snapshot,
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            onAction = onAction,
+            modifier = modifier,
+            offset = offset,
+            onLoadMore = onLoadMore,
+            shortcutLabel = shortcutLabel,
+            iconContent = iconContent,
+            maximumDepth = maximumDepth,
+            header = header,
+            footer = footer,
+        )
+    } else {
+        ActionDropdownMenu(
+            snapshot = snapshot,
+            expanded = expanded,
+            onDismissRequest = onDismissRequest,
+            onAction = onAction,
+            modifier = modifier,
+            offset = offset,
+            iconContent = iconContent,
+            surface = ActionSurface.DROPDOWN_MENU,
+            onLoadMore = onLoadMore,
+            dismissOnAction = kind.dismissOnAction,
+            shortcutLabel = shortcutLabel,
+            header = header,
+            footer = footer,
+        )
+    }
 }
 
 private fun ActionTreeSnapshot.hasOnlyPresentationKind(

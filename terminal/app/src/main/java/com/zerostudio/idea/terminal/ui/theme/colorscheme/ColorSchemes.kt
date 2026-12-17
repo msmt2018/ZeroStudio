@@ -1,6 +1,6 @@
-package com.zerostudio.idea.termux.ui.theme.colorscheme
+package com.zerostudio.idea.terminal.ui.theme.colorscheme
 
-import com.zerostudio.idea.termux.ui.theme.colorscheme.TerminalColorScheme.Companion.hex
+import com.zerostudio.idea.terminal.ui.theme.colorscheme.TerminalColorScheme.Companion.hex
 
 /**
  * Collection of bundled terminal color schemes.

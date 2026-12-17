@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.animations
+package com.zerostudio.idea.terminal.ui.animations
 
 object NavigationAnimationValues {
     const val SlideDistance: Int = 50

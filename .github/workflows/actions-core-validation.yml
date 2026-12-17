@@ -7,6 +7,9 @@ on:
       - "docs/flow-event-editor-mainline-audit"
     paths:
       - "core/actions/**"
+      - "core/shortcuts/**"
+      - "editor-core/editor-runtime/**"
+      - "editor-core/editor-core/**"
       - "settings.gradle.kts"
       - "gradle/libs.versions.toml"
       - "composite-builds/build-logic/**"
@@ -16,6 +19,9 @@ on:
       - main
     paths:
       - "core/actions/**"
+      - "core/shortcuts/**"
+      - "editor-core/editor-runtime/**"
+      - "editor-core/editor-core/**"
       - "settings.gradle.kts"
       - "gradle/libs.versions.toml"
       - "composite-builds/build-logic/**"
@@ -65,6 +71,12 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            :core:shortcuts:core:cleanTest \
+            :core:shortcuts:core:test \
+            :core:shortcuts:core:check \
+            :core:shortcuts:desktop:cleanTest \
+            :core:shortcuts:desktop:test \
+            :core:shortcuts:desktop:check \
             :core:actions:core:cleanTest \
             :core:actions:core:test \
             :core:actions:core:check
@@ -72,5 +84,21 @@ jobs:
       - name: Compile Material3 Compose renderer and instrumentation test sources
         run: |
           ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            :core:shortcuts:android:assembleDebug \
+            :core:shortcuts:android:compileDebugAndroidTestKotlin \
+            :core:shortcuts:compose:assembleDebug \
+            :core:shortcuts:compose:compileDebugAndroidTestKotlin \
             :core:actions:compose:assembleDebug \
             :core:actions:compose:compileDebugAndroidTestKotlin
+
+      - name: Verify Editor Runtime Actions gateway
+        run: |
+          ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            :editor-core:editor-runtime:assembleDebug \
+            :editor-core:editor-runtime:testDebugUnitTest
+
+      - name: Verify Android Editor clipboard host adapter
+        run: |
+          ./gradlew --no-daemon --max-workers=2 --stacktrace --console=plain \
+            :editor-core:editor-core:assembleDebug \
+            :editor-core:editor-core:compileDebugAndroidTestKotlin

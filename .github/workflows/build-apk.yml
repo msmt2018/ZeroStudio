@@ -18,6 +18,7 @@ on:
       - renovate.json
       - core/git/**
       - core/actions/**
+      - core/shortcuts/**
       - core/resources/**
       - core/app/**
       - build-logic/**

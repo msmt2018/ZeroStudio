@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.model
+package com.zerostudio.idea.terminal.model
 
 object WorkingMode {
     const val ALPINE = 0

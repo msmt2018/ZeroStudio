@@ -1,13 +1,13 @@
-package com.zerostudio.idea.termux.ui.theme
+package com.zerostudio.idea.terminal.ui.theme
 
 import android.app.Activity
 import android.content.Context
 import android.content.res.Resources
 import androidx.appcompat.app.AppCompatDelegate
 import com.google.android.material.color.DynamicColors
-import com.zerostudio.idea.termux.libcommons.isDarkMode
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.termux.R
+import com.zerostudio.idea.terminal.libcommons.isDarkMode
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.core.R
 
 /**
  * A basic helper for applying the correct theme in the app. it manage XML Theme.

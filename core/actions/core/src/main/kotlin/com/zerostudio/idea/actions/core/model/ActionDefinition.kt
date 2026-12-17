@@ -1,7 +1,7 @@
 package com.zerostudio.idea.actions.core.model
 
 import com.zerostudio.idea.actions.core.presentation.ActionPresentationOverride
-import com.zerostudio.idea.actions.core.shortcut.Shortcut
+import com.zerostudio.idea.shortcuts.core.Shortcut
 import java.util.Collections
 
 sealed interface ActionIcon {
@@ -16,7 +16,7 @@ enum class ActionSurface {
 }
 enum class ActionPresentationKind {
   AUTOMATIC, BUTTON, ICON_BUTTON, MENU_ITEM, CHECKBOX_MENU_ITEM,
-  RADIO_MENU_ITEM, LIST_ITEM, NAVIGATION_ITEM, COMMAND,
+  RADIO_MENU_ITEM, SWITCH_MENU_ITEM, SEGMENTED_ITEM, CHIP, LIST_ITEM, NAVIGATION_ITEM, COMMAND,
 }
 /** Immutable action metadata. Runtime state and UI framework objects are intentionally absent. */
 class ActionDefinition(
@@ -41,9 +41,15 @@ class ActionDefinition(
   val supportsCommandPalette: Boolean = true,
   val presentationOverride: ActionPresentationOverride? = null,
   shortcuts: Collection<Shortcut> = emptyList(),
+  aliases: Collection<String> = emptyList(),
+  pinyinInitials: Collection<String> = emptyList(),
 ) {
   val keywords: List<String> =
     Collections.unmodifiableList(keywords.map(String::trim).filter(String::isNotEmpty).distinct())
+  val aliases: List<String> =
+    Collections.unmodifiableList(aliases.map(String::trim).filter(String::isNotEmpty).distinct())
+  val pinyinInitials: List<String> =
+    Collections.unmodifiableList(pinyinInitials.map(String::trim).filter(String::isNotEmpty).distinct())
   val surfaces: Set<ActionSurface> = Collections.unmodifiableSet(surfaces.toSet())
   val shortcuts: List<Shortcut> = Collections.unmodifiableList(
     shortcuts.sortedWith(compareByDescending<Shortcut> { it.priority }.thenBy { it.toString() }),

@@ -166,6 +166,10 @@ include(
     ":core:indexing-core",
     ":core:projects",
     ":core:resources",
+    ":core:shortcuts:android",
+    ":core:shortcuts:compose",
+    ":core:shortcuts:core",
+    ":core:shortcuts:desktop",
     ":core:git",
     ":core:layout-editor",
     
@@ -212,6 +216,7 @@ include(
     ":logging:logger-bundle",
     ":terminal:am",
     ":terminal:app",
+    ":terminal:components",
     ":terminal:emulator",
     ":terminal:shared",
     ":terminal:view",

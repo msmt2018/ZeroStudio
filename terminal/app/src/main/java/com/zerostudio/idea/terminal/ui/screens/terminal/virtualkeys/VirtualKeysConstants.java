@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.screens.terminal.virtualkeys;
+package com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys;
 
 import android.view.KeyEvent;
 

@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.libcommons
+package com.zerostudio.idea.terminal.libcommons
 
 import android.content.Context
 import android.graphics.Typeface

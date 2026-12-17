@@ -1,0 +1,9 @@
+io.github.rosemoe.sora.editor-pngs-0 /root/ZeroStudio/composite-builds/build-deps/editor/build/generated/res/pngs/debug
+io.github.rosemoe.sora.editor-updated_navigation_xml-1 /root/ZeroStudio/composite-builds/build-deps/editor/build/generated/updated_navigation_xml/debug
+io.github.rosemoe.sora.editor-mergeDebugResources-2 /root/ZeroStudio/composite-builds/build-deps/editor/build/intermediates/incremental/debug/mergeDebugResources/merged.dir
+io.github.rosemoe.sora.editor-mergeDebugResources-3 /root/ZeroStudio/composite-builds/build-deps/editor/build/intermediates/incremental/debug/mergeDebugResources/stripped.dir
+io.github.rosemoe.sora.editor-debug-4 /root/ZeroStudio/composite-builds/build-deps/editor/build/intermediates/merged_res/debug/mergeDebugResources
+io.github.rosemoe.sora.editor-debug-5 /root/ZeroStudio/composite-builds/build-deps/editor/build/intermediates/packaged_res/debug/packageDebugResources
+io.github.rosemoe.sora.editor-debug-6 /root/ZeroStudio/composite-builds/build-deps/editor/src/debug/res
+io.github.rosemoe.sora.editor-main-7 /root/ZeroStudio/composite-builds/build-deps/editor/src/main/res
+gradleHome-0 /root/.gradle

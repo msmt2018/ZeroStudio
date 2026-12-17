@@ -11,13 +11,19 @@ LINKER=${LINKER:-/system/bin/linker}
 export PROOT_TMP_DIR=${PROOT_TMP_DIR:-$PREFIX/tmp}
 
 mkdir -p "$ROOTFS_DIR" "$PREFIX/local/bin" "$LIB_DIR" "$PREFIX/tmp"
-[ ! -e "$PROOT_BIN" ] && cp "$PREFIX/files/proot" "$PROOT_BIN"
+if [ -f "$PREFIX/files/proot" ]; then
+  cp -f "$PREFIX/files/proot" "$PROOT_BIN"
+fi
+if [ ! -f "$PROOT_BIN" ]; then
+  echo "Missing PRoot runtime binary: $PROOT_BIN"
+  exit 1
+fi
 chmod +x "$PROOT_BIN" 2>/dev/null || true
 
 for sofile in "$PREFIX/files/"*.so.2; do
   [ -e "$sofile" ] || continue
   dest="$LIB_DIR/$(basename "$sofile")"
-  [ ! -e "$dest" ] && cp "$sofile" "$dest"
+  cp -f "$sofile" "$dest"
 done
 
 ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
@@ -120,12 +126,52 @@ extract_ubuntu_rootfs() {
 }
 
 if [ ! -f "$ROOTFS_READY_MARKER" ] || ! rootfs_is_complete; then
+  ROOTFS_FINAL_DIR=$ROOTFS_DIR
+  ROOTFS_STAGING_DIR="${ROOTFS_DIR}.installing"
+  mkdir -p "$(dirname "$ROOTFS_FINAL_DIR")"
+  rm -rf "$ROOTFS_STAGING_DIR"
+
+  # Keep the previous rootfs intact until the staged archive has been extracted
+  # and validated successfully.
+  ROOTFS_DIR=$ROOTFS_STAGING_DIR
   extract_ubuntu_rootfs
   if ! rootfs_is_complete; then
     echo "Ubuntu rootfs extraction failed: missing required symlinks or shell executable (/bin/sh)."
+    rm -rf "$ROOTFS_STAGING_DIR"
     exit 1
   fi
-  : > "$ROOTFS_READY_MARKER"
+
+  ROOTFS_BACKUP_DIR="${ROOTFS_FINAL_DIR}.previous"
+  rm -rf "$ROOTFS_BACKUP_DIR"
+  if [ -d "$ROOTFS_FINAL_DIR" ]; then
+    if ! mv "$ROOTFS_FINAL_DIR" "$ROOTFS_BACKUP_DIR"; then
+      echo "Ubuntu rootfs installation failed: cannot preserve the previous rootfs."
+      rm -rf "$ROOTFS_STAGING_DIR"
+      exit 1
+    fi
+  fi
+
+  if ! mv "$ROOTFS_STAGING_DIR" "$ROOTFS_FINAL_DIR"; then
+    echo "Ubuntu rootfs installation failed: cannot activate staged rootfs."
+    if [ -d "$ROOTFS_BACKUP_DIR" ]; then
+      mv "$ROOTFS_BACKUP_DIR" "$ROOTFS_FINAL_DIR" || true
+    fi
+    exit 1
+  fi
+
+  ROOTFS_DIR=$ROOTFS_FINAL_DIR
+  ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
+  if ! : > "$ROOTFS_READY_MARKER"; then
+    echo "Ubuntu rootfs installation failed: cannot write readiness marker."
+    rm -rf "$ROOTFS_FINAL_DIR"
+    if [ -d "$ROOTFS_BACKUP_DIR" ]; then
+      mv "$ROOTFS_BACKUP_DIR" "$ROOTFS_FINAL_DIR" || true
+    fi
+    exit 1
+  fi
+  if [ -d "$ROOTFS_BACKUP_DIR" ]; then
+    rm -rf "$ROOTFS_BACKUP_DIR" || echo "Warning: unable to remove previous Ubuntu rootfs backup."
+  fi
 else
   probe_guest_bins
 fi
@@ -172,6 +218,13 @@ cat > "$ROOTFS_DIR/etc/hosts" <<HOSTS
 ::1 localhost.localdomain localhost ip6-localhost ip6-loopback
 HOSTS
 
+# The downloader invokes this script in install-only mode. Do not start a
+# foreground interactive shell while preparing the environment.
+if [ "${TERMIX_INSTALL_ONLY:-0}" = "1" ]; then
+  echo "Ubuntu rootfs is installed and ready: $ROOTFS_DIR"
+  exit 0
+fi
+
 ARGS="--kill-on-exit"
 ARGS="$ARGS -w /root"
 
@@ -217,4 +270,4 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Start through the guest shell instead of /usr/bin/env. Ubuntu 25.10+ may ship
 # coreutils as hardlinked multicall applets; after link2symlink extraction, env can
 # reject the .l2s.* backing name even though the rootfs is otherwise usable.
-exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
+exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'

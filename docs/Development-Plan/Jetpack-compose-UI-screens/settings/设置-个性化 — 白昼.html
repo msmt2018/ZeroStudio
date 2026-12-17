@@ -1,0 +1,609 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>个性化 — 折叠屏/平板 (Medium)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'swatch-sakura': '#F2B8C6',
+        'swatch-bay': '#4378A2',
+        'swatch-meadow': '#627F55',
+        'swatch-autumn': '#E6A938',
+        'swatch-neutral': '#2B2B2B',
+        'swatch-minimal': '#F5F6F7',
+        'swatch-polar': '#4C5E6B',
+        'swatch-coral': '#E86A42',
+        'swatch-violet': '#7C4DFF',
+        'swatch-teal': '#2A8C82',
+        'swatch-crimson': '#B83B5E',
+        'swatch-indigo': '#3B4CCA',
+        'swatch-amber': '#9C6644',
+        'swatch-ice': '#56CFE1',
+        'swatch-gold': '#C9A227',
+        'monet-lily-primary': '#6E8FA3',
+        'monet-lily-secondary': '#A8C3B8',
+        'monet-lily-tertiary': '#D7B4C4',
+        'monet-sunrise-primary': '#D97B48',
+        'monet-sunrise-secondary': '#6A8196',
+        'monet-sunrise-tertiary': '#E5B88B',
+        'monet-haystack-primary': '#C88D55',
+        'monet-haystack-secondary': '#7C6A87',
+        'monet-haystack-tertiary': '#E8C597',
+        'monet-giverny-primary': '#5D8A66',
+        'monet-giverny-secondary': '#C97B93',
+        'monet-giverny-tertiary': '#D6CFA8',
+        'monet-rouen-primary': '#8C7AA8',
+        'monet-rouen-secondary': '#C4A484',
+        'monet-rouen-tertiary': '#5B6B82',
+        'monet-venice-primary': '#B85A6C',
+        'monet-venice-secondary': '#5C7FA3',
+        'monet-venice-tertiary': '#E3B26F',
+        'amoled-black': '#000000',
+        'light-primary': '#4F378A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#6750A4',
+        'light-on-primary-container': '#E0D2FF',
+        'light-secondary': '#63597C',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E1D4FD',
+        'light-on-secondary-container': '#1F1635',
+        'light-tertiary': '#765B00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#C9A74D',
+        'light-on-tertiary-container': '#241A00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#410002',
+        'light-background': '#FDF7FF',
+        'light-on-background': '#1D1B20',
+        'light-surface': '#FDF7FF',
+        'light-surface-dim': '#DED8E0',
+        'light-surface-bright': '#FDF7FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8F2FA',
+        'light-surface-container': '#F2ECF4',
+        'light-surface-container-high': '#ECE6EE',
+        'light-surface-container-highest': '#E6E0E9',
+        'light-on-surface': '#1D1B20',
+        'light-surface-variant': '#E7E0EE',
+        'light-on-surface-variant': '#494551',
+        'light-outline': '#7A7582',
+        'light-outline-variant': '#CBC4D2',
+        'light-inverse-surface': '#322F35',
+        'light-inverse-on-surface': '#F5EFF7',
+        'light-inverse-primary': '#CFBCFF',
+        'dark-primary': '#CFBCFF',
+        'dark-on-primary': '#381E72',
+        'dark-primary-container': '#6750A4',
+        'dark-on-primary-container': '#E0D2FF',
+        'dark-secondary': '#CDC0E9',
+        'dark-on-secondary': '#342B4B',
+        'dark-secondary-container': '#4D4465',
+        'dark-on-secondary-container': '#E9DDFF',
+        'dark-tertiary': '#E7C365',
+        'dark-on-tertiary': '#3E2E00',
+        'dark-tertiary-container': '#C9A74D',
+        'dark-on-tertiary-container': '#241A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#141218',
+        'dark-on-background': '#E6E0E9',
+        'dark-surface': '#141218',
+        'dark-surface-dim': '#141218',
+        'dark-surface-bright': '#3B383E',
+        'dark-surface-container-lowest': '#0F0D13',
+        'dark-surface-container-low': '#1D1B20',
+        'dark-surface-container': '#211F24',
+        'dark-surface-container-high': '#2B292F',
+        'dark-surface-container-highest': '#36343A',
+        'dark-on-surface': '#E6E0E9',
+        'dark-surface-variant': '#494551',
+        'dark-on-surface-variant': '#CBC4D2',
+        'dark-outline': '#948E9C',
+        'dark-outline-variant': '#494551',
+        'dark-inverse-surface': '#E6E0E9',
+        'dark-inverse-on-surface': '#322F35',
+        'dark-inverse-primary': '#6750A4',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '500' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'ripple-expand': '350ms',
+        'surface-enter': '280ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'ripple-expand': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ripple-expand': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Text:wght@400;500;600&amp;family=Instrument+Sans:wght@400;500;600&amp;family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .m3-ripple-host { position: relative; overflow: hidden; }
+    .m3-ripple-wave {
+      position: absolute; border-radius: 9999px; pointer-events: none;
+      transform: scale(0); opacity: 0.24; background: currentColor;
+      animation: m3-ripple 380ms cubic-bezier(0.2, 0, 0, 1) forwards;
+    }
+    @keyframes m3-ripple {
+      to { transform: scale(2.4); opacity: 0; }
+    }
+    @keyframes haptic-pulse {
+      0% { transform: scale(1); }
+      40% { transform: scale(0.985); }
+      100% { transform: scale(1); }
+    }
+    .haptic-vibrate { animation: haptic-pulse 140ms cubic-bezier(0.2, 0, 0, 1); }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div id="app-root" class="min-h-[1024px] w-full bg-light-surface dark:bg-dark-surface flex flex-col transition-colors duration-state-change ease-state-change" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- TopAppBar (Medium WindowSizeClass) -->
+    <header class="sticky top-0 z-20 flex items-center justify-between px-gutter-lg py-gutter-md bg-light-surface dark:bg-dark-surface">
+      <div class="flex items-center gap-gutter-sm">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="返回" data-haptic="TextHandleMove · 10ms" class="m3-ripple-host inline-flex items-center justify-center w-10 h-10 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </button>
+        <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">个性化</h1>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <span class="hidden sm:inline-flex font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-md py-gutter-xs rounded-full bg-light-surface-container dark:bg-dark-surface-container" data-design-text-token="mono-sm">WindowSizeClass.Medium · 768dp</span>
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="搜索" data-haptic="TextHandleMove · 10ms" class="m3-ripple-host inline-flex items-center justify-center w-10 h-10 rounded-full text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high active:scale-95 transition-transform duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">search</span>
+        </button>
+        <button data-component-id="button-icon-tonal" data-component-type="button" data-component-variant="icon" type="button" aria-label="切换折叠布局" data-haptic="SegmentTick · 14ms" class="m3-ripple-host inline-flex items-center justify-center w-10 h-10 rounded-md bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container hover:opacity-90 active:scale-95 transition-transform duration-state-change ease-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">swap_horiz</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Medium Adaptive Body: 176px Tablet Rail + Spacious Main Content -->
+    <div class="flex flex-1 min-h-0 px-gutter-lg pb-gutter-xl gap-gutter-xl">
+      <!-- Medium Navigation Rail / Compact Drawer with Category Dividers -->
+      <aside class="hidden sm:flex w-44 shrink-0 flex-col gap-gutter-sm pt-gutter-xs pr-gutter-md border-r border-light-outline-variant dark:border-dark-outline-variant" aria-label="设置分类">
+        <nav class="flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-md py-gutter-xs" data-design-text-token="label-sm">外观</span>
+          <button type="button" data-nav="主题" data-haptic="SegmentTick · 12ms" class="nav-item m3-ripple-host flex items-center gap-gutter-md px-gutter-md py-gutter-md rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">palette</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">主题</span>
+          </button>
+
+          <button type="button" data-nav="界面" data-haptic="SegmentTick · 12ms" class="nav-item m3-ripple-host flex items-center gap-gutter-md px-gutter-md py-gutter-md rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">web_asset</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">界面</span>
+          </button>
+
+          <div class="my-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant"></div>
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-md py-gutter-xs" data-design-text-token="label-sm">系统</span>
+          <button type="button" data-nav="插件" data-haptic="SegmentTick · 12ms" class="nav-item m3-ripple-host flex items-center gap-gutter-md px-gutter-md py-gutter-md rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">extension</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">插件</span>
+          </button>
+
+          <button type="button" data-nav="高级" data-haptic="SegmentTick · 12ms" class="nav-item m3-ripple-host flex items-center gap-gutter-md px-gutter-md py-gutter-md rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">settings</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">高级</span>
+          </button>
+
+          <button type="button" data-nav="终端" data-haptic="SegmentTick · 12ms" class="nav-item m3-ripple-host flex items-center gap-gutter-md px-gutter-md py-gutter-md rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">terminal</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">终端</span>
+          </button>
+
+          <button type="button" data-nav="网络" data-haptic="SegmentTick · 12ms" class="nav-item m3-ripple-host flex items-center gap-gutter-md px-gutter-md py-gutter-md rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">language</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">网络</span>
+          </button>
+
+          <button type="button" data-nav="存储" data-haptic="SegmentTick · 12ms" class="nav-item m3-ripple-host flex items-center gap-gutter-md px-gutter-md py-gutter-md rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dns</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">存储</span>
+          </button>
+
+          <div class="my-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant"></div>
+          <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant px-gutter-md py-gutter-xs" data-design-text-token="label-sm">信息</span>
+          <button type="button" data-nav="关于" data-haptic="SegmentTick · 12ms" class="nav-item m3-ripple-host flex items-center gap-gutter-md px-gutter-md py-gutter-md rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">info</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">关于</span>
+          </button>
+        </nav>
+      </aside>
+
+      <!-- Main Content Pane -->
+      <main class="flex-1 flex flex-col gap-gutter-lg min-w-0">
+
+        <!-- Card 1: 主题 (Spacious 7-col / 4-col swatch layout) -->
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="p-gutter-xl rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container flex flex-col gap-gutter-lg transition-colors duration-state-change">
+          <header class="flex items-center justify-between">
+            <h2 class="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-lg">主题</h2>
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">折叠屏 / 平板竖屏适配</span>
+          </header>
+
+          <div class="flex flex-col gap-gutter-md">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">预设主题</span>
+
+            <div class="grid grid-cols-4 gap-gutter-md">
+              <button type="button" data-swatch="樱花粉" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-sakura border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">樱花粉</span>
+              </button>
+
+              <button type="button" data-swatch="海湾蓝" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-bay border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">海湾蓝</span>
+              </button>
+
+              <button type="button" data-swatch="原野绿" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-meadow border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">原野绿</span>
+              </button>
+
+              <button type="button" data-swatch="秋黄" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-autumn border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">秋黄</span>
+              </button>
+
+              <button type="button" data-swatch="丹霞橙" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-coral border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">丹霞橙</span>
+              </button>
+
+              <button type="button" data-swatch="暮光紫" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-violet border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">暮光紫</span>
+              </button>
+
+              <button type="button" data-swatch="青瓷碧" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-teal border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">青瓷碧</span>
+              </button>
+
+              <button type="button" data-swatch="莓果红" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-crimson border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">莓果红</span>
+              </button>
+
+              <button type="button" data-swatch="靛青蓝" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-indigo border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">靛青蓝</span>
+              </button>
+
+              <button type="button" data-swatch="冰川青" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-ice border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">冰川青</span>
+              </button>
+
+              <button type="button" data-swatch="中性黑" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-swatch-neutral border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center"></span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">中性黑</span>
+              </button>
+
+              <button type="button" data-swatch="Claude" data-haptic="SwatchConfirm · 20ms" class="swatch-btn is-selected m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container ring-2 ring-light-primary dark:ring-dark-primary ring-offset-2 ring-offset-light-surface-container-lowest dark:ring-offset-dark-surface-container flex items-center justify-center">
+                  <span class="material-symbols-outlined text-title-lg text-light-on-secondary-container dark:text-dark-on-secondary-container" aria-hidden="true">check</span>
+                </span>
+                <span class="font-label text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">Claude</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Monet (莫奈取色) Section -->
+          <div class="flex flex-col gap-gutter-md pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant pt-gutter-xs" data-design-text-token="label-sm">莫奈取色主题</span>
+            <div class="grid grid-cols-3 gap-gutter-md">
+              <button type="button" data-swatch="睡莲晨雾" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-2 grid-rows-2">
+                  <span class="col-span-2 bg-monet-lily-primary"></span>
+                  <span class="bg-monet-lily-secondary"></span>
+                  <span class="bg-monet-lily-tertiary"></span>
+                </span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">睡莲晨雾</span>
+              </button>
+
+              <button type="button" data-swatch="日出印象" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-2 grid-rows-2">
+                  <span class="col-span-2 bg-monet-sunrise-primary"></span>
+                  <span class="bg-monet-sunrise-secondary"></span>
+                  <span class="bg-monet-sunrise-tertiary"></span>
+                </span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">日出印象</span>
+              </button>
+
+              <button type="button" data-swatch="干草堆" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-2 grid-rows-2">
+                  <span class="col-span-2 bg-monet-haystack-primary"></span>
+                  <span class="bg-monet-haystack-secondary"></span>
+                  <span class="bg-monet-haystack-tertiary"></span>
+                </span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">干草堆</span>
+              </button>
+
+              <button type="button" data-swatch="吉维尼" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-2 grid-rows-2">
+                  <span class="col-span-2 bg-monet-giverny-primary"></span>
+                  <span class="bg-monet-giverny-secondary"></span>
+                  <span class="bg-monet-giverny-tertiary"></span>
+                </span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">吉维尼</span>
+              </button>
+
+              <button type="button" data-swatch="鲁昂教堂" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-2 grid-rows-2">
+                  <span class="col-span-2 bg-monet-rouen-primary"></span>
+                  <span class="bg-monet-rouen-secondary"></span>
+                  <span class="bg-monet-rouen-tertiary"></span>
+                </span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">鲁昂教堂</span>
+              </button>
+
+              <button type="button" data-swatch="威尼斯" data-haptic="SwatchConfirm · 20ms" class="swatch-btn m3-ripple-host flex flex-col items-center gap-gutter-xs p-gutter-xs rounded-md active:scale-95 transition-transform duration-state-change">
+                <span class="swatch-circle w-12 h-12 rounded-full overflow-hidden border border-light-outline-variant dark:border-dark-outline-variant grid grid-cols-2 grid-rows-2">
+                  <span class="col-span-2 bg-monet-venice-primary"></span>
+                  <span class="bg-monet-venice-secondary"></span>
+                  <span class="bg-monet-venice-tertiary"></span>
+                </span>
+                <span class="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">威尼斯</span>
+              </button>
+            </div>
+          </div>
+
+          <footer class="flex flex-col gap-gutter-sm pt-gutter-xs">
+            <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">自定义主题</span>
+            <div class="flex items-center gap-gutter-md">
+              <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" data-haptic="LongPress · 24ms" class="m3-ripple-host inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container hover:opacity-90 active:scale-95 transition-transform duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">导入</span>
+              </button>
+
+              <button data-component-id="button-with-icon-new" data-component-type="button" data-component-variant="with-icon" type="button" data-haptic="LongPress · 24ms" class="m3-ripple-host inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container hover:opacity-90 active:scale-95 transition-transform duration-state-change ease-state-change">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">新建</span>
+              </button>
+            </div>
+          </footer>
+        </article>
+
+        <!-- Toggle Row Pair -->
+        <div class="grid grid-cols-1 gap-gutter-md">
+          <label data-component-id="toggle-description" data-component-type="toggle" data-component-variant="with-description" class="m3-ripple-host flex items-center justify-between gap-gutter-lg p-gutter-xl rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container cursor-pointer transition-colors duration-state-change">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">动态颜色</span>
+              <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md" id="desc-dynamic-medium">是否基于壁纸动态生成 app 主题配色</span>
+            </div>
+            <button id="switch-dynamic" type="button" role="switch" aria-checked="false" aria-describedby="desc-dynamic-medium" data-haptic-on="ToggleOn · 18ms" data-haptic-off="ToggleOff · 14ms" class="m3-switch relative shrink-0 inline-flex items-center w-[52px] h-[32px] rounded-full border-2 border-light-outline dark:border-dark-outline bg-light-surface-container-highest dark:bg-dark-surface-container-highest transition-colors duration-state-change ease-state-change">
+              <span class="m3-switch-thumb inline-block w-4 h-4 rounded-full bg-light-outline dark:bg-dark-outline translate-x-1.5 transition-transform duration-state-change ease-state-change"></span>
+            </button>
+          </label>
+
+          <label data-component-id="toggle-description" data-component-type="toggle" data-component-variant="with-description" class="m3-ripple-host flex items-center justify-between gap-gutter-lg p-gutter-xl rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container cursor-pointer transition-colors duration-state-change">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">AMOLED 暗色模式</span>
+              <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md" id="desc-amoled-medium">在暗色主题中使用纯黑背景，适合 AMOLED 屏幕</span>
+            </div>
+            <button id="switch-amoled" type="button" role="switch" aria-checked="true" aria-describedby="desc-amoled-medium" data-haptic-on="ToggleOn · 18ms" data-haptic-off="ToggleOff · 14ms" class="m3-switch relative shrink-0 inline-flex items-center w-[52px] h-[32px] rounded-full border-2 border-light-primary dark:border-dark-primary bg-light-primary dark:bg-dark-primary transition-colors duration-state-change ease-state-change">
+              <span class="m3-switch-thumb inline-block w-6 h-6 rounded-full bg-light-on-primary dark:bg-dark-on-primary translate-x-[22px] transition-transform duration-state-change ease-state-change"></span>
+            </button>
+          </label>
+        </div>
+
+        <!-- 颜色模式 + 语言 -->
+        <div class="grid grid-cols-1 gap-gutter-md">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="p-gutter-xl rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container flex flex-col gap-gutter-md transition-colors duration-state-change">
+            <header>
+              <h2 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">颜色模式</h2>
+            </header>
+            <div class="grid grid-cols-3 rounded-full border border-light-outline dark:border-dark-outline overflow-hidden" role="radiogroup" aria-label="颜色模式">
+              <button type="button" data-mode="system" data-haptic="SegmentTick · 14ms" class="mode-seg m3-ripple-host py-gutter-sm px-gutter-md bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container border-r border-light-outline dark:border-dark-outline transition-colors duration-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">跟随系统</span>
+              </button>
+              <button type="button" data-mode="light" data-haptic="SegmentTick · 14ms" class="mode-seg m3-ripple-host py-gutter-sm px-gutter-md text-light-on-surface dark:text-dark-on-surface border-r border-light-outline dark:border-dark-outline transition-colors duration-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">浅色</span>
+              </button>
+              <button type="button" data-mode="dark" data-haptic="SegmentTick · 14ms" class="mode-seg m3-ripple-host py-gutter-sm px-gutter-md text-light-on-surface dark:text-dark-on-surface transition-colors duration-state-change">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">深色</span>
+              </button>
+            </div>
+          </article>
+
+          <div role="button" tabindex="0" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" data-haptic="TextHandleMove · 10ms" class="m3-ripple-host p-gutter-xl rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high active:scale-[0.99] transition-transform duration-state-change cursor-pointer">
+            <div class="flex items-center gap-gutter-md">
+              <span class="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">translate</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">语言</span>
+                <span class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">跟随系统</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-lg text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">chevron_right</span>
+          </div>
+        </div>
+
+        <!-- Live Haptic & Ripple Telemetry -->
+        <div id="haptic-banner" class="flex items-center justify-between gap-gutter-md px-gutter-lg py-gutter-sm rounded-md bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">vibration</span>
+            <span id="haptic-label" class="font-mono text-mono-sm" data-design-text-token="mono-sm">LocalHapticFeedback: Ready · M3 RippleState</span>
+          </div>
+          <span class="font-mono text-mono-sm" data-design-text-token="mono-sm">NavRail + SinglePane</span>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const appRoot = document.getElementById('app-root');
+      const hapticLabel = document.getElementById('haptic-label');
+      const hapticBanner = document.getElementById('haptic-banner');
+
+      function emitFeedback(labelText) {
+        if (labelText && hapticLabel) {
+          hapticLabel.textContent = 'LocalHapticFeedback: ' + labelText;
+          hapticBanner.classList.remove('haptic-vibrate');
+          void hapticBanner.offsetWidth;
+          hapticBanner.classList.add('haptic-vibrate');
+        }
+        if (navigator.vibrate) { try { navigator.vibrate(14); } catch (e) {} }
+      }
+
+      document.addEventListener('pointerdown', function (e) {
+        const host = e.target.closest('.m3-ripple-host');
+        if (!host) return;
+        const rect = host.getBoundingClientRect();
+        const size = Math.max(rect.width, rect.height);
+        const wave = document.createElement('span');
+        wave.className = 'm3-ripple-wave';
+        wave.style.width = size + 'px';
+        wave.style.height = size + 'px';
+        wave.style.left = (e.clientX - rect.left - size / 2) + 'px';
+        wave.style.top = (e.clientY - rect.top - size / 2) + 'px';
+        host.appendChild(wave);
+        wave.addEventListener('animationend', () => wave.remove());
+        const haptic = host.getAttribute('data-haptic');
+        if (haptic) emitFeedback(haptic);
+      });
+
+      document.querySelectorAll('.swatch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.swatch-btn').forEach(b => {
+            const c = b.querySelector('.swatch-circle');
+            const t = b.querySelector('span:last-child');
+            c.classList.remove('relative', 'ring-2', 'ring-light-primary', 'dark:ring-dark-primary', 'ring-offset-2', 'ring-offset-light-surface-container-lowest', 'dark:ring-offset-dark-surface-container');
+            c.querySelectorAll('.swatch-check, .material-symbols-outlined').forEach(el => el.remove());
+            t.classList.remove('text-light-primary', 'dark:text-dark-primary');
+            t.classList.add('text-light-on-surface', 'dark:text-dark-on-surface');
+          });
+          const circle = btn.querySelector('.swatch-circle');
+          const label = btn.querySelector('span:last-child');
+          circle.classList.add('relative', 'ring-2', 'ring-light-primary', 'dark:ring-dark-primary', 'ring-offset-2', 'ring-offset-light-surface-container-lowest', 'dark:ring-offset-dark-surface-container');
+          const badge = document.createElement('span');
+          badge.className = 'swatch-check absolute inset-0 flex items-center justify-center';
+          badge.innerHTML = '<span class="material-symbols-outlined text-title-md text-light-on-secondary-container dark:text-dark-on-secondary-container bg-light-secondary-container dark:bg-dark-secondary-container rounded-full p-gutter-xs" aria-hidden="true">check</span>';
+          circle.appendChild(badge);
+          label.classList.remove('text-light-on-surface', 'dark:text-dark-on-surface');
+          label.classList.add('text-light-primary', 'dark:text-dark-primary');
+        });
+      });
+
+      function updateSwitch(sw, checked) {
+        sw.setAttribute('aria-checked', String(checked));
+        const thumb = sw.querySelector('.m3-switch-thumb');
+        if (checked) {
+          sw.classList.remove('border-light-outline', 'dark:border-dark-outline', 'bg-light-surface-container-highest', 'dark:bg-dark-surface-container-highest');
+          sw.classList.add('border-light-primary', 'dark:border-dark-primary', 'bg-light-primary', 'dark:bg-dark-primary');
+          thumb.classList.remove('w-4', 'h-4', 'bg-light-outline', 'dark:bg-dark-outline', 'translate-x-1.5');
+          thumb.classList.add('w-6', 'h-6', 'bg-light-on-primary', 'dark:bg-dark-on-primary', 'translate-x-[22px]');
+        } else {
+          sw.classList.add('border-light-outline', 'dark:border-dark-outline', 'bg-light-surface-container-highest', 'dark:bg-dark-surface-container-highest');
+          sw.classList.remove('border-light-primary', 'dark:border-dark-primary', 'bg-light-primary', 'dark:bg-dark-primary');
+          thumb.classList.add('w-4', 'h-4', 'bg-light-outline', 'dark:bg-dark-outline', 'translate-x-1.5');
+          thumb.classList.remove('w-6', 'h-6', 'bg-light-on-primary', 'dark:bg-dark-on-primary', 'translate-x-[22px]');
+        }
+      }
+
+      document.querySelectorAll('.m3-switch').forEach(sw => {
+        sw.addEventListener('click', (e) => {
+          e.preventDefault();
+          const next = sw.getAttribute('aria-checked') !== 'true';
+          updateSwitch(sw, next);
+          emitFeedback(next ? sw.dataset.hapticOn : sw.dataset.hapticOff);
+          if (sw.id === 'switch-amoled' && root.classList.contains('dark')) {
+            appRoot.classList.toggle('bg-amoled-black', next);
+          }
+        });
+      });
+
+      document.querySelectorAll('.mode-seg').forEach(seg => {
+        seg.addEventListener('click', () => {
+          document.querySelectorAll('.mode-seg').forEach(s => {
+            s.classList.remove('bg-light-secondary-container', 'dark:bg-dark-secondary-container', 'text-light-on-secondary-container', 'dark:text-dark-on-secondary-container');
+            s.classList.add('text-light-on-surface', 'dark:text-dark-on-surface');
+          });
+          seg.classList.add('bg-light-secondary-container', 'dark:bg-dark-secondary-container', 'text-light-on-secondary-container', 'dark:text-dark-on-secondary-container');
+          seg.classList.remove('text-light-on-surface', 'dark:text-dark-on-surface');
+          if (seg.dataset.mode === 'dark') {
+            root.classList.add('dark');
+            const amoledOn = document.getElementById('switch-amoled').getAttribute('aria-checked') === 'true';
+            appRoot.classList.toggle('bg-amoled-black', amoledOn);
+          } else {
+            root.classList.remove('dark');
+            appRoot.classList.remove('bg-amoled-black');
+          }
+        });
+      });
+
+      document.querySelectorAll('.nav-item').forEach(item => {
+        item.addEventListener('click', () => {
+          document.querySelectorAll('.nav-item').forEach(n => {
+            n.classList.remove('bg-light-secondary-container', 'dark:bg-dark-secondary-container', 'text-light-on-secondary-container', 'dark:text-dark-on-secondary-container');
+            n.classList.add('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+            n.querySelector('.material-symbols-outlined').style.fontVariationSettings = "'FILL' 0";
+          });
+          item.classList.add('bg-light-secondary-container', 'dark:bg-dark-secondary-container', 'text-light-on-secondary-container', 'dark:text-dark-on-secondary-container');
+          item.classList.remove('text-light-on-surface-variant', 'dark:text-dark-on-surface-variant');
+          item.querySelector('.material-symbols-outlined').style.fontVariationSettings = "'FILL' 1";
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

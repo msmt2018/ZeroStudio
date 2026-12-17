@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.components
+package com.zerostudio.idea.terminal.ui.components
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -16,8 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.termux.components.compose.preferences.base.PreferenceTemplate
-import com.zerostudio.idea.termux.components.compose.preferences.switch.PreferenceSwitch
+import com.rk.components.compose.preferences.base.PreferenceTemplate
+import com.rk.components.compose.preferences.switch.PreferenceSwitch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable

@@ -95,7 +95,7 @@ class EditorSelectionActionProvider(
     listOf(
       SelectionActionHandler(
         definition = definition(
-          id = SELECT_ALL_ID,
+          id = EditorActionIds.SELECT_ALL,
           title = "Select All",
           description = "Select all content in the active editor",
           iconKey = "system.select-all",
@@ -107,7 +107,7 @@ class EditorSelectionActionProvider(
       ),
       SelectionActionHandler(
         definition = definition(
-          id = CLEAR_SELECTION_ID,
+          id = EditorActionIds.CLEAR_SELECTION,
           title = "Clear Selection",
           description = "Collapse the current editor selection",
           iconKey = "system.selection-clear",
@@ -197,10 +197,8 @@ class EditorSelectionActionProvider(
   }
 
   private companion object {
-    val PROVIDER_ID = ActionProviderId("ide.editor.selection")
     val GROUP_ID = ActionGroupId("ide.editor.selection")
-    val SELECT_ALL_ID = ActionId("ide.editor.selection.select-all")
-    val CLEAR_SELECTION_ID = ActionId("ide.editor.selection.clear")
+    val PROVIDER_ID = ActionProviderId("ide.editor.selection")
 
     fun definition(
       id: ActionId,

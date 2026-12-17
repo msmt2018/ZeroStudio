@@ -35,6 +35,8 @@ data class ActionTaskSnapshot(
   val result: ActionResult? = null,
   val createdAt: Instant,
   val updatedAt: Instant,
+  val startedAt: Instant? = null,
+  val completedAt: Instant? = null,
 )
 
 /**
@@ -95,7 +97,12 @@ class ActionTask internal constructor(
       if (completion.isCompleted) return
       val current = mutableState.value
       if (current.status == ActionTaskStatus.QUEUED) {
-        mutableState.value = current.copy(status = ActionTaskStatus.RUNNING, updatedAt = Instant.now())
+        val now = Instant.now()
+        mutableState.value = current.copy(
+          status = ActionTaskStatus.RUNNING,
+          startedAt = now,
+          updatedAt = now,
+        )
       }
     }
   }
@@ -123,11 +130,13 @@ class ActionTask internal constructor(
       is ActionResult.PartialSuccess -> ActionTaskStatus.PARTIALLY_SUCCEEDED
       else -> ActionTaskStatus.SUCCEEDED
     }
+    val now = Instant.now()
     mutableState.value = mutableState.value.copy(
       status = status,
       result = result,
+      completedAt = now,
       progress = if (result is ActionResult.Success) 1f else mutableState.value.progress,
-      updatedAt = Instant.now(),
+      updatedAt = now,
     )
     // Publish terminal state before releasing awaiters; callers that resume from await() always
     // observe the matching terminal StateFlow snapshot.

@@ -54,15 +54,14 @@ Required tasks after Core compile blockers are resolved:
 ```
 
 
-## Active PR #634 branch delta
+## 2026-12-15 exact-head compile correction
 
-The branch `feat/editor-renderer-flow-event-expansion` extends the mainline adapter without creating a second Gradle module or bus:
+Actions Core Validation #49187926838 passed the Core JVM and Compose renderer/test-source compilation steps, then failed in `:editor-core:editor-runtime:compileDebugKotlin`. The source-level causes were:
+- `EditorActionContextFactory.kt` imported `ConcurrentModificationException` from the wrong Java package.
+- `EditorEventBus.subscribe` used the old non-generic `SubscriptionOptions` constructor shape.
+- `EditorEventHub` called a nonexistent `EventSubscriber.subscribe` API and treated the generic `SubscriptionRegistry` as a managed job registry, although Flow Event Core exposes `EventSubscriber.subscribeIn(...)`, typed `SubscriptionOptions<T>` and `SubscriptionHandle`.
 
-- `EditorTextEvent.kt` and `EditorFileEvent.kt` define metadata-only committed text transaction and file/provider event contracts.
-- `AndroidEditorLifecycleEvents.kt` maps real AndroidX Lifecycle callbacks into host-scoped editor-domain facts and provides lifecycle-bound managed subscriptions.
-- `EditorDocumentEventBinding.kt` publishes coarse `DocumentChanged` only from post-commit document listener notifications.
-- `EditorEventSubscriptions.kt` adds typed cold Flow and managed subscription surfaces for text transactions, coarse document changes, session lifecycle, workspace/file resource events and Android host lifecycle. Envelope-preserving projections retain `EventMetadata`.
-- `EditorEventSubscriptionsTest.kt` verifies typed scope routing, file/workspace isolation, Android host events, envelope metadata and managed document/session subscriptions.
+The production correction now uses the shared `subscribeIn` extension and tracks only this facade's returned handles. The facade cancels those handles on close without closing the shared publisher/subscriber or caller-owned CoroutineScope. Completed/cancelled handles are removed from the local set; no second event bus or parallel subscription registry is introduced.
 
 Generic Android integration is implemented in `:flow-event:flow-event-android` through `Lifecycle.asEventFlow()` and `EventSubscriber.subscribeWhileAtLeast()`. The generic module does not import editor business types. Editor-specific host lifecycle publication remains in editor-runtime.
 

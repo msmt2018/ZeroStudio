@@ -20,7 +20,7 @@ package com.zerostudio.idea.actions.sidebar
 import android.content.Context
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
-import com.zerostudio.idea.termux.ui.fragments.TerminalHostFragment
+import com.zerostudio.idea.terminal.ui.fragments.TerminalHostFragment
 import kotlin.reflect.KClass
 
 /**

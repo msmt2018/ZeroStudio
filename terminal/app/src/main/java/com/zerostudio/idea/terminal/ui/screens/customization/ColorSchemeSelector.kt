@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.screens.customization
+package com.zerostudio.idea.terminal.ui.screens.customization
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,11 +40,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.termux.resources.strings
-import com.zerostudio.idea.termux.ui.theme.colorscheme.ColorSchemeManager
-import com.zerostudio.idea.termux.ui.theme.colorscheme.ColorSchemes
-import com.zerostudio.idea.termux.ui.theme.colorscheme.TerminalColorScheme
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.resources.strings
+import com.zerostudio.idea.terminal.ui.theme.colorscheme.ColorSchemeManager
+import com.zerostudio.idea.terminal.ui.theme.colorscheme.ColorSchemes
+import com.zerostudio.idea.terminal.ui.theme.colorscheme.TerminalColorScheme
 
 /**
  * A composable that displays a horizontal scrollable list of color scheme options.

@@ -1,78 +1,94 @@
-package com.zerostudio.idea.termux.ui.screens.terminal
+package com.zerostudio.idea.terminal.ui.screens.terminal
 
-import android.os.Environment
-import android.os.Build
 import androidx.compose.runtime.mutableStateOf
-import com.zerostudio.idea.termux.libcommons.application
-import com.zerostudio.idea.termux.libcommons.archDir
-import com.zerostudio.idea.termux.libcommons.child
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.termux.model.WorkingMode
-import com.zerostudio.idea.termux.App
+import com.zerostudio.idea.terminal.libcommons.application
+import com.zerostudio.idea.terminal.libcommons.archDir
+import com.zerostudio.idea.terminal.libcommons.child
+import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsInstaller
+import com.zerostudio.idea.terminal.settings.Settings
 import java.io.File
 
+/**
+ * Compatibility facade for the terminal's environment state.
+ *
+ * Ubuntu artifact identity and ABI resolution are owned by UbuntuRootfsCatalog;
+ * this class only exposes app storage paths and readiness checks to existing UI.
+ */
 object Rootfs {
-    val reTerminal = application!!.filesDir
-    /** One app-private toolchain directory shared by every PRoot rootfs. */
-    val developmentEnvironmentDir: File = reTerminal.parentFile!!.resolve("dev-environment")
+    val reTerminal: File = application!!.filesDir
 
-    fun ensureDevelopmentEnvironment() {
-        listOf("bin", "jdk", "android-sdk", "rustup", "cargo", "env.d").forEach { name ->
-            developmentEnvironmentDir.resolve(name).mkdirs()
-        }
-    }
+    /** Shared app-private development tools, mounted into each Linux rootfs. */
+    val developmentEnvironmentDir: File = reTerminal.parentFile
+        ?.resolve("dev-environment")
+        ?: error("Unable to resolve shared development environment directory")
 
     init {
-        if (reTerminal.exists().not()){
-            reTerminal.mkdirs()
+        if (!reTerminal.exists() && !reTerminal.mkdirs()) {
+            error("Unable to create terminal files directory: ${reTerminal.absolutePath}")
         }
     }
 
     var isDownloaded = mutableStateOf(isFilesDownloaded())
 
-    fun requiresRootfs(workingMode: Int = Settings.working_Mode): Boolean {
-        return workingMode != WorkingMode.ANDROID
+    fun ensureDevelopmentEnvironment() {
+        listOf("bin", "jdk", "android-sdk", "rustup", "cargo", "gradle", "env.d")
+            .forEach { name ->
+                val directory = developmentEnvironmentDir.resolve(name)
+                if (!directory.exists() && !directory.mkdirs()) {
+                    error("Unable to create shared development directory: ${directory.absolutePath}")
+                }
+            }
     }
 
-    private fun ubuntuRootfsAbi(): String {
-        val abi = Build.SUPPORTED_ABIS.firstOrNull { it == "arm64-v8a" || it == "armeabi-v7a" || it == "x86" }
-        return when (abi) {
-            "arm64-v8a" -> "arm64"
-            "armeabi-v7a" -> "armhf"
-            "x86" -> "i386"
-            else -> "unknown"
+    fun requiresRootfs(workingMode: Int = Settings.working_Mode): Boolean =
+        workingMode != WorkingMode.ANDROID
+
+    fun ubuntuArtifact(
+        workingMode: Int = Settings.working_Mode,
+    ): UbuntuRootfsArtifact? {
+        if (workingMode != WorkingMode.UBUNTU && workingMode != WorkingMode.UBUNTU_ROOT) {
+            return null
         }
+        return UbuntuRootfsCatalog.resolve(
+            version = Settings.linux_distribution_version,
+            supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
+        )
     }
 
-    private fun rootfsFileName(workingMode: Int): String {
+    fun ubuntuRootfsDirectory(artifact: UbuntuRootfsArtifact): File =
+        reTerminal.resolve(artifact.rootfsRelativePath)
+
+    fun isUbuntuInstalled(artifact: UbuntuRootfsArtifact): Boolean =
+        UbuntuRootfsInstaller.isInstalled(application!!, artifact)
+
+    fun isFilesDownloaded(workingMode: Int = Settings.working_Mode): Boolean {
+        if (!requiresRootfs(workingMode)) return true
+
+        val baseReady = reTerminal.exists() &&
+            reTerminal.child("proot").isFile &&
+            reTerminal.child("libtalloc.so.2").isFile
+        if (!baseReady) return false
+
         return when (workingMode) {
             WorkingMode.ARCH,
-            WorkingMode.ARCH_ROOT -> "arch.tar.gz"
+            WorkingMode.ARCH_ROOT -> {
+                val archBase = archDir()
+                val marker = archBase.parentFile?.child(".termix-arch-installed") ?: return false
+                val hasEtc = archBase.child("etc").isDirectory ||
+                    archBase.child("root").child("etc").isDirectory
+                marker.isFile && hasEtc
+            }
+
             WorkingMode.UBUNTU,
-            WorkingMode.UBUNTU_ROOT -> "ubuntu-${Settings.linux_distribution_version.lowercase().replace(" ", "-")}-${ubuntuRootfsAbi()}.tar.gz"
-            else -> "alpine.tar.gz"
-        }
-    }
+            WorkingMode.UBUNTU_ROOT -> {
+                val artifact = ubuntuArtifact(workingMode) ?: return false
+                isUbuntuInstalled(artifact)
+            }
 
-    fun isFilesDownloaded(workingMode: Int = Settings.working_Mode): Boolean{
-        if (!requiresRootfs(workingMode)) {
-            return true
+            else -> reTerminal.child("alpine.tar.gz").isFile
         }
-        val baseReady = reTerminal.exists() &&
-                reTerminal.child("proot").exists() &&
-                reTerminal.child("libtalloc.so.2").exists()
-
-        if (!baseReady) {
-            return false
-        }
-
-        if (workingMode == WorkingMode.ARCH || workingMode == WorkingMode.ARCH_ROOT) {
-            val archBase = archDir()
-            val marker = archBase.parentFile!!.child(".termix-arch-installed")
-            val hasEtc = archBase.child("etc").exists() || archBase.child("root").child("etc").exists()
-            return marker.exists() && hasEtc
-        }
-
-        return reTerminal.child(rootfsFileName(workingMode)).exists()
     }
 }

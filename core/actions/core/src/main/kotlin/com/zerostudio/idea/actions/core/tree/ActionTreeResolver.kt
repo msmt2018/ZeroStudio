@@ -143,6 +143,7 @@ class ActionTreeResolver(
     context: ActionContext,
     registry: RegistrySnapshot,
     dynamicProviders: ActionDynamicGroupRegistrySnapshot = ActionDynamicGroupRegistrySnapshot.Empty,
+    captureDiagnostics: Boolean = false,
   ): ActionTreeSnapshot = coroutineScope {
     val dynamicResolution = resolveDynamicGroups(
       definition = definition,
@@ -170,7 +171,7 @@ class ActionTreeResolver(
       registryVersion = registry.version,
       dynamicProviderRegistryVersion = dynamicProviders.version,
     )
-    if (canCache) cached(cacheKey)?.let { return@coroutineScope it }
+    if (canCache && !captureDiagnostics) cached(cacheKey)?.let { return@coroutineScope it }
 
     val evaluated = evaluateActions(orderedIds, context, registry)
     val resolved = resolveNodes(
@@ -188,8 +189,18 @@ class ActionTreeResolver(
       treeRevision = definition.revision,
       dynamicFailures = dynamicResolution.failures,
       dynamicGroupRegistryVersion = dynamicProviders.version,
+      diagnostics = if (captureDiagnostics) {
+        collectDiagnostics(
+          expandedDefinition.children,
+          evaluated.outcomes,
+          evaluated.failures,
+          dynamicResolution.failures,
+        )
+      } else {
+        emptyList()
+      },
     )
-    if (canCache && snapshot.failures.isEmpty() && snapshot.dynamicFailures.isEmpty()) {
+    if (canCache && !captureDiagnostics && snapshot.failures.isEmpty() && snapshot.dynamicFailures.isEmpty()) {
       cache(cacheKey, snapshot)
     }
     snapshot
@@ -693,6 +704,262 @@ class ActionTreeResolver(
         is DynamicGroupNode -> Unit
         is SeparatorNode -> result += ResolvedActionTreeNode.Separator(node.id, node.order ?: 0)
         is HeaderNode -> result += ResolvedActionTreeNode.Header(node.id, node.title, node.order ?: 0)
+      }
+    }
+    return result
+  }
+
+
+  private fun collectDiagnostics(
+    nodes: List<ActionTreeNode>,
+    outcomes: Map<ActionId, EvaluatedAction?>,
+    failures: List<ActionEvaluationFailure>,
+    dynamicFailures: List<ActionDynamicGroupFailure>,
+  ): List<ActionTreeNodeDiagnostic> {
+    val result = ArrayList<ActionTreeNodeDiagnostic>()
+    val failureByAction = failures.associateBy { it.actionId }
+
+    fun actionVisible(node: ActionTreeNode): Boolean = when (node) {
+      is ActionNode -> outcomes[node.actionId]?.state?.visible == true
+      is GroupNode -> when (node.visibilityPolicy) {
+        GroupVisibilityPolicy.NEVER -> false
+        GroupVisibilityPolicy.ALWAYS -> true
+        GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE -> node.children.any(::actionVisible)
+      }
+      is SubmenuNode -> node.children.any(::actionVisible)
+      is DynamicGroupNode -> dynamicFailures.none { it.nodeId == node.id }
+      is SeparatorNode, is HeaderNode -> false
+    }
+
+    fun actionEnabled(node: ActionTreeNode): Boolean = when (node) {
+      is ActionNode -> outcomes[node.actionId]?.state?.let {
+        it.visible && it.isInteractable
+      } == true
+      is GroupNode -> {
+        val enabledChildren = node.children.count(::actionEnabled)
+        when (node.enabledPolicy) {
+          GroupEnabledPolicy.WHEN_ANY_CHILD_ENABLED -> enabledChildren > 0
+          GroupEnabledPolicy.WHEN_ALL_CHILDREN_ENABLED ->
+            node.children.any(::actionVisible) && enabledChildren == node.children.count(::actionVisible)
+          GroupEnabledPolicy.ALWAYS -> true
+          GroupEnabledPolicy.NEVER -> false
+        }
+      }
+      is SubmenuNode -> node.children.any(::actionEnabled)
+      is DynamicGroupNode -> dynamicFailures.none { it.nodeId == node.id }
+      is SeparatorNode, is HeaderNode -> false
+    }
+
+    fun visit(
+      source: ActionTreeNode,
+      parentId: ActionNodeId?,
+      depth: Int,
+      parentVisible: Boolean,
+      parentEnabled: Boolean,
+    ) {
+      when (source) {
+        is ActionNode -> {
+          val evaluated = outcomes[source.actionId]
+          val evaluationFailure = failureByAction[source.actionId]
+          val visible = parentVisible && evaluated?.state?.visible == true
+          val enabled = visible && parentEnabled && evaluated?.state?.isInteractable == true
+          val reasons = ArrayList<ActionTreeDiagnosticReason>()
+          if (!parentVisible) reasons += ActionTreeDiagnosticReason(
+            ActionTreeDiagnosticCode.PARENT_GROUP_HIDDEN,
+            "An ancestor group is hidden",
+          )
+          if (parentVisible && evaluated == null) {
+            val failure = evaluationFailure
+            reasons += if (failure != null && failure.message == "Action is not registered") {
+              ActionTreeDiagnosticReason(
+                ActionTreeDiagnosticCode.ACTION_NOT_REGISTERED,
+                failure.message,
+              )
+            } else if (failure != null) {
+              ActionTreeDiagnosticReason(
+                ActionTreeDiagnosticCode.ACTION_EVALUATION_FAILED,
+                failure.message,
+              )
+            } else {
+              ActionTreeDiagnosticReason(
+                ActionTreeDiagnosticCode.ACTION_NOT_REGISTERED,
+                "Action is not registered",
+              )
+            }
+          }
+          if (parentVisible && evaluated != null && !evaluated.state.visible) {
+            reasons += ActionTreeDiagnosticReason(
+              ActionTreeDiagnosticCode.ACTION_HIDDEN_BY_HANDLER,
+              evaluated.state.visibilityReason ?: "Handler evaluated this action as hidden",
+            )
+          }
+          if (visible && !parentEnabled) reasons += ActionTreeDiagnosticReason(
+            ActionTreeDiagnosticCode.PARENT_GROUP_DISABLED,
+            "An ancestor group is disabled",
+          )
+          if (visible && evaluated != null && !evaluated.state.enabled) {
+            reasons += ActionTreeDiagnosticReason(
+              ActionTreeDiagnosticCode.ACTION_DISABLED_BY_HANDLER,
+              evaluated.state.disabledReason ?: "Handler disabled this action",
+            )
+          }
+          if (visible && evaluated?.state?.isBusy == true) reasons += ActionTreeDiagnosticReason(
+            ActionTreeDiagnosticCode.ACTION_BUSY,
+            evaluated.state.progressText ?: "Action is busy",
+          )
+          result += ActionTreeNodeDiagnostic(
+            nodeId = source.id,
+            actionId = source.actionId,
+            title = evaluated?.definition?.title,
+            type = ActionTreeDiagnosticNodeType.ACTION,
+            parentNodeId = parentId,
+            depth = depth,
+            visible = visible,
+            enabled = enabled,
+            reasons = reasons,
+          )
+        }
+        is GroupNode -> {
+          val childrenVisible = source.children.any(::actionVisible)
+          val childrenEnabled = source.children.count(::actionEnabled)
+          val visibleByPolicy = when (source.visibilityPolicy) {
+            GroupVisibilityPolicy.NEVER -> false
+            GroupVisibilityPolicy.ALWAYS -> true
+            GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE -> childrenVisible
+          }
+          val enabledByPolicy = when (source.enabledPolicy) {
+            GroupEnabledPolicy.WHEN_ANY_CHILD_ENABLED -> childrenEnabled > 0
+            GroupEnabledPolicy.WHEN_ALL_CHILDREN_ENABLED ->
+              source.children.any(::actionVisible) &&
+                childrenEnabled == source.children.count(::actionVisible)
+            GroupEnabledPolicy.ALWAYS -> true
+            GroupEnabledPolicy.NEVER -> false
+          }
+          val visible = parentVisible && visibleByPolicy
+          val enabled = visible && parentEnabled && enabledByPolicy
+          val reasons = ArrayList<ActionTreeDiagnosticReason>()
+          if (!parentVisible) reasons += ActionTreeDiagnosticReason(
+            ActionTreeDiagnosticCode.PARENT_GROUP_HIDDEN,
+            "An ancestor group is hidden",
+          )
+          if (source.visibilityPolicy == GroupVisibilityPolicy.NEVER) {
+            reasons += ActionTreeDiagnosticReason(
+              ActionTreeDiagnosticCode.GROUP_VISIBILITY_NEVER,
+              "Group visibility policy is NEVER",
+            )
+          } else if (source.visibilityPolicy == GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE &&
+            !childrenVisible
+          ) {
+            reasons += ActionTreeDiagnosticReason(
+              ActionTreeDiagnosticCode.GROUP_HAS_NO_VISIBLE_CHILDREN,
+              "No child action is visible",
+            )
+          }
+          if (visible && !parentEnabled) reasons += ActionTreeDiagnosticReason(
+            ActionTreeDiagnosticCode.PARENT_GROUP_DISABLED,
+            "An ancestor group is disabled",
+          )
+          if (visible && !enabledByPolicy) {
+            val code = if (source.enabledPolicy == GroupEnabledPolicy.NEVER) {
+              ActionTreeDiagnosticCode.GROUP_DISABLED_BY_POLICY
+            } else {
+              ActionTreeDiagnosticCode.GROUP_HAS_NO_ENABLED_CHILDREN
+            }
+            reasons += ActionTreeDiagnosticReason(code, "Group enabled policy evaluated to false")
+          }
+          result += ActionTreeNodeDiagnostic(
+            nodeId = source.id,
+            title = source.title,
+            type = ActionTreeDiagnosticNodeType.GROUP,
+            parentNodeId = parentId,
+            depth = depth,
+            visible = visible,
+            enabled = enabled,
+            reasons = reasons,
+          )
+          source.children.forEach {
+            visit(it, source.id, depth + 1, visible, enabled)
+          }
+        }
+        is SubmenuNode -> {
+          val childrenVisible = source.children.any(::actionVisible)
+          val childrenEnabled = source.children.any(::actionEnabled)
+          val visible = parentVisible && childrenVisible
+          val enabled = visible && parentEnabled && childrenEnabled
+          val reasons = ArrayList<ActionTreeDiagnosticReason>()
+          if (!parentVisible) reasons += ActionTreeDiagnosticReason(
+            ActionTreeDiagnosticCode.PARENT_GROUP_HIDDEN,
+            "An ancestor group is hidden",
+          )
+          if (parentVisible && !childrenVisible) reasons += ActionTreeDiagnosticReason(
+            ActionTreeDiagnosticCode.SUBMENU_HAS_NO_VISIBLE_CHILDREN,
+            "Submenu has no visible child actions",
+          )
+          if (visible && !parentEnabled) reasons += ActionTreeDiagnosticReason(
+            ActionTreeDiagnosticCode.PARENT_GROUP_DISABLED,
+            "An ancestor group is disabled",
+          )
+          result += ActionTreeNodeDiagnostic(
+            nodeId = source.id,
+            title = source.title,
+            type = ActionTreeDiagnosticNodeType.SUBMENU,
+            parentNodeId = parentId,
+            depth = depth,
+            visible = visible,
+            enabled = enabled,
+            reasons = reasons,
+          )
+          source.children.forEach {
+            visit(it, source.id, depth + 1, visible, enabled)
+          }
+        }
+        is DynamicGroupNode -> {
+          val failure = dynamicFailures.firstOrNull { it.nodeId == source.id }
+          result += ActionTreeNodeDiagnostic(
+            nodeId = source.id,
+            title = source.title ?: source.groupKey,
+            type = ActionTreeDiagnosticNodeType.DYNAMIC_GROUP,
+            parentNodeId = parentId,
+            depth = depth,
+            visible = parentVisible && failure == null,
+            enabled = parentEnabled && failure == null,
+            reasons = if (failure == null) emptyList() else listOf(
+              ActionTreeDiagnosticReason(
+                ActionTreeDiagnosticCode.DYNAMIC_GROUP_FAILED,
+                failure.message,
+              )
+            ),
+          )
+        }
+        is SeparatorNode -> result += ActionTreeNodeDiagnostic(
+          source.id, type = ActionTreeDiagnosticNodeType.SEPARATOR,
+          parentNodeId = parentId, depth = depth,
+          visible = parentVisible, enabled = null,
+        )
+        is HeaderNode -> result += ActionTreeNodeDiagnostic(
+          source.id, title = source.title, type = ActionTreeDiagnosticNodeType.HEADER,
+          parentNodeId = parentId, depth = depth,
+          visible = parentVisible, enabled = null,
+        )
+      }
+    }
+
+    nodes.forEach { visit(it, null, 0, parentVisible = true, parentEnabled = true) }
+    dynamicFailures.forEach { failure ->
+      if (result.none { it.nodeId == failure.nodeId }) {
+        result += ActionTreeNodeDiagnostic(
+          nodeId = failure.nodeId,
+          type = ActionTreeDiagnosticNodeType.DYNAMIC_GROUP,
+          depth = 0,
+          visible = false,
+          enabled = false,
+          reasons = listOf(
+            ActionTreeDiagnosticReason(
+              ActionTreeDiagnosticCode.DYNAMIC_GROUP_FAILED,
+              failure.message,
+            )
+          ),
+        )
       }
     }
     return result

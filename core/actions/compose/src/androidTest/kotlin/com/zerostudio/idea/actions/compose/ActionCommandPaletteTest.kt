@@ -1,13 +1,16 @@
 package com.zerostudio.idea.actions.compose
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextInput
-import com.zerostudio.idea.actions.compose.components.ActionCommandPalette
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performClick
+import com.zerostudio.idea.actions.compose.templates.menu.CommandPaletteTemplate
 import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
@@ -19,6 +22,7 @@ import com.zerostudio.idea.actions.core.model.ActionTreeId
 import com.zerostudio.idea.actions.core.state.ActionState
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -48,35 +52,62 @@ class ActionCommandPaletteTest {
             contextRevision = ActionRevision(1L),
             registryVersion = 1L,
             nodes = listOf(
-                ResolvedActionTreeNode.Action(
-                    id = ActionNodeId("copy.node"),
-                    definition = copy,
-                    state = ActionState(),
+                ResolvedActionTreeNode.Group(
+                    id = ActionNodeId("clipboard.group"),
+                    title = "Clipboard",
+                    enabled = true,
+                    children = listOf(
+                        ResolvedActionTreeNode.Action(
+                            id = ActionNodeId("copy.node"),
+                            definition = copy,
+                            state = ActionState(),
+                            order = 0,
+                        ),
+                        ResolvedActionTreeNode.Action(
+                            id = ActionNodeId("paste.node"),
+                            definition = paste,
+                            state = ActionState(),
+                            order = 1,
+                        ),
+                    ),
                     order = 0,
-                ),
-                ResolvedActionTreeNode.Action(
-                    id = ActionNodeId("paste.node"),
-                    definition = paste,
-                    state = ActionState(),
-                    order = 1,
                 ),
             ),
             failures = emptyList(),
         )
 
+        var dispatchedAction: ActionId? = null
         composeRule.setContent {
             MaterialTheme {
-                ActionCommandPalette(
+                CommandPaletteTemplate(
                     snapshot = snapshot,
                     expanded = true,
                     onDismissRequest = {},
-                    onAction = {},
+                    onAction = { dispatchedAction = it.definition.id },
+                    shortcutLabel = { definition -> if (definition.id == paste.id) "Ctrl+V" else null },
+                    searchLabel = "Find command",
+                    clearLabel = "Reset query",
+                    emptyMessage = "No commands match",
                 )
             }
         }
 
+        composeRule.onNodeWithText("Find command").assertExists()
         composeRule.onNode(hasSetTextAction()).performTextInput("clipboard paste")
         composeRule.onNodeWithText("Paste").assertExists()
+        composeRule.onNodeWithText("Clipboard").assertExists()
         composeRule.onAllNodesWithText("Copy").assertCountEquals(0)
+        composeRule.onNodeWithText("Ctrl+V").assertExists()
+        composeRule.onNodeWithText("Reset query").performClick()
+        composeRule.onNode(hasSetTextAction()).performTextInput("clipboard")
+        composeRule.onNodeWithText("Copy").assertExists()
+        composeRule.onNodeWithText("Paste").assertExists()
+        composeRule.onNode(hasSetTextAction()).performKeyInput {
+            keyDown(Key.DirectionDown)
+            keyUp(Key.DirectionDown)
+            keyDown(Key.Enter)
+            keyUp(Key.Enter)
+        }
+        composeRule.runOnIdle { assertEquals(ActionId("editor.paste"), dispatchedAction) }
     }
 }

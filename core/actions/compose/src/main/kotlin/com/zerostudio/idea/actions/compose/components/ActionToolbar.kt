@@ -12,20 +12,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.tree.ActionTreeProjectionEntry
+import com.zerostudio.idea.actions.compose.tree.rememberFlattenedActionTree
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
-
-private sealed interface ToolbarEntry {
-    data class Action(
-        val node: ResolvedActionTreeNode.Action,
-        val ancestorsEnabled: Boolean,
-    ) : ToolbarEntry
-    data object Separator : ToolbarEntry
-}
 
 /**
  * Renders a resolved immutable tree as a horizontally scrollable Material3 action surface.
@@ -42,41 +37,51 @@ fun ActionToolbar(
     iconContent: ActionIconContent? = null,
     surface: ActionSurface = ActionSurface.TOOLBAR,
     contentDescription: String? = null,
+    itemSpacing: Dp = 4.dp,
+    iconOnly: Boolean = false,
 ) {
-    val entries = flatten(snapshot.nodes, true).filter { entry ->
-        entry !is ToolbarEntry.Action || surface in entry.node.definition.surfaces
-    }
+    val entries = rememberFlattenedActionTree(snapshot, surface, insertGroupSeparators = true)
     Row(
         modifier = modifier
             .focusGroup()
             .horizontalScroll(rememberScrollState())
-            .semantics { this.contentDescription = contentDescription ?: "Actions toolbar" },
+            .then(
+                if (contentDescription == null) Modifier else Modifier.semantics {
+                    this.contentDescription = contentDescription
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(itemSpacing),
     ) {
         entries.forEachIndexed { index, entry ->
             when (entry) {
-                ToolbarEntry.Separator -> {
+                ActionTreeProjectionEntry.Separator -> {
                     if (index > 0 && index < entries.lastIndex) {
                         VerticalDivider(modifier = Modifier.height(24.dp))
                     }
                 }
-                is ToolbarEntry.Action -> {
+                is ActionTreeProjectionEntry.Action -> {
                     val node = entry.node
                     val state = if (entry.ancestorsEnabled) node.state else node.state.copy(
                         enabled = false,
-                        disabledReason = node.state.disabledReason ?: "Parent action group is disabled",
+                        disabledReason = node.state.disabledReason,
                     )
-                    if (node.definition.presentationKind == ActionPresentationKind.ICON_BUTTON) {
-                        ActionIconButton(
+                    when {
+                        iconOnly || node.definition.presentationKind == ActionPresentationKind.ICON_BUTTON -> ActionIconButton(
                             definition = node.definition,
                             state = state,
                             onClick = { onAction(node) },
                             surface = surface,
                             iconContent = iconContent,
                         )
-                    } else {
-                        ActionButton(
+                        node.definition.presentationKind == ActionPresentationKind.CHIP -> ActionChip(
+                            node = node,
+                            onClick = { onAction(node) },
+                            ancestorsEnabled = entry.ancestorsEnabled,
+                            surface = surface,
+                            iconContent = iconContent,
+                        )
+                        else -> ActionButton(
                             definition = node.definition,
                             state = state,
                             onClick = { onAction(node) },
@@ -85,46 +90,8 @@ fun ActionToolbar(
                         )
                     }
                 }
+                is ActionTreeProjectionEntry.Header -> Unit
             }
         }
     }
-}
-
-private fun flatten(
-    nodes: List<ResolvedActionTreeNode>,
-    ancestorsEnabled: Boolean,
-): List<ToolbarEntry> {
-    val entries = ArrayList<ToolbarEntry>()
-    fun append(node: ResolvedActionTreeNode, parentEnabled: Boolean) {
-        when (node) {
-            is ResolvedActionTreeNode.Action -> {
-                if (node.state.visible) entries += ToolbarEntry.Action(node, parentEnabled)
-            }
-            is ResolvedActionTreeNode.Group -> {
-                if (entries.isNotEmpty() && node.children.isNotEmpty()) {
-                    entries += ToolbarEntry.Separator
-                }
-                node.children.forEach { append(it, parentEnabled && node.enabled) }
-            }
-            is ResolvedActionTreeNode.Submenu -> {
-                if (entries.isNotEmpty() && node.children.isNotEmpty()) {
-                    entries += ToolbarEntry.Separator
-                }
-                node.children.forEach { append(it, parentEnabled && node.enabled) }
-            }
-            is ResolvedActionTreeNode.Separator -> entries += ToolbarEntry.Separator
-            is ResolvedActionTreeNode.Header -> Unit
-        }
-    }
-    nodes.forEach { append(it, ancestorsEnabled) }
-    val normalized = ArrayList<ToolbarEntry>(entries.size)
-    entries.forEach { entry ->
-        if (entry != ToolbarEntry.Separator ||
-            (normalized.isNotEmpty() && normalized.last() != ToolbarEntry.Separator)
-        ) {
-            normalized += entry
-        }
-    }
-    while (normalized.lastOrNull() == ToolbarEntry.Separator) normalized.removeAt(normalized.lastIndex)
-    return normalized
 }

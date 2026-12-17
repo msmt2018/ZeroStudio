@@ -84,11 +84,14 @@ class ActionTreeSnapshot(
   val treeRevision: Long = 0L,
   dynamicFailures: Collection<ActionDynamicGroupFailure> = emptyList(),
   val dynamicGroupRegistryVersion: Long = 0L,
+  diagnostics: Collection<ActionTreeNodeDiagnostic> = emptyList(),
 ) {
   val nodes: List<ResolvedActionTreeNode> = Collections.unmodifiableList(nodes.toList())
   val failures: List<ActionEvaluationFailure> = Collections.unmodifiableList(failures.toList())
   val dynamicFailures: List<ActionDynamicGroupFailure> =
     Collections.unmodifiableList(dynamicFailures.toList())
+  val diagnostics: List<ActionTreeNodeDiagnostic> =
+    Collections.unmodifiableList(diagnostics.toList())
   init {
     require(registryVersion >= 0L)
     require(treeRevision >= 0L)

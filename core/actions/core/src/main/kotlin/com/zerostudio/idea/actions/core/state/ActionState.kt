@@ -17,6 +17,7 @@ data class ActionState(
   val badge: String? = null,
   val disabledReason: String? = null,
   val revision: ActionRevision = ActionRevision(0L),
+  val visibilityReason: String? = null,
 ) {
   init {
     require(progress == null || (progress.isFinite() && progress in 0f..1f))
@@ -24,8 +25,13 @@ data class ActionState(
     require(subtitle == null || subtitle.isNotBlank())
     require(badge == null || badge.isNotBlank())
     require(disabledReason == null || disabledReason.isNotBlank())
+    require(visibilityReason == null || visibilityReason.isNotBlank())
     require(!checked || !indeterminate)
     require(!enabled || disabledReason == null)
   }
-  val isInteractable: Boolean get() = visible && enabled && !loading
+  /** True while an action is pending or publishing determinate/indeterminate progress. */
+  val isBusy: Boolean get() = loading || progress != null
+
+  /** A busy action cannot be dispatched again until the host publishes a non-busy snapshot. */
+  val isInteractable: Boolean get() = visible && enabled && !isBusy
 }

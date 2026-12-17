@@ -17,6 +17,8 @@ android {
 
 dependencies {
     api(projects.core.actions.core)
+    // Shared, feature-neutral keyboard handling and Shortcut HUD/recorder components.
+    api(projects.core.shortcuts.compose)
 
     val composeBom = platform(libs.androidx.compose.bom)
     api(composeBom)
@@ -24,6 +26,7 @@ dependencies {
     api(libs.androidx.compose.ui)
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.material3)
+    implementation(libs.androidx.material3.adaptive.navigation.suite)
 
     implementation(libs.androidx.activity.compose)
 

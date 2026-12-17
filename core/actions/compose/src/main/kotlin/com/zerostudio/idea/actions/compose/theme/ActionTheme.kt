@@ -2,7 +2,6 @@ package com.zerostudio.idea.actions.compose.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -15,11 +14,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.LocalHapticFeedback
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticFeedback
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticSettings
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
 import com.zerostudio.idea.actions.compose.interaction.ActionMotionPolicy
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticPolicy
+import com.zerostudio.idea.actions.compose.interaction.ActionHapticProvider
 import com.zerostudio.idea.actions.compose.interaction.rememberSystemAnimationsEnabled
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionSurface
@@ -29,6 +26,8 @@ import com.zerostudio.idea.actions.core.presentation.ActionPresentationResolver
 import com.zerostudio.idea.actions.core.presentation.ActionPresentationTokens
 import com.zerostudio.idea.actions.core.presentation.ActionShapeKind
 import com.zerostudio.idea.actions.core.presentation.ActionStyleTokens
+import com.zerostudio.idea.actions.compose.components.ActionFeedbackColors
+import com.zerostudio.idea.actions.compose.components.ActionProgressStyle
 
 /**
  * Compose boundary for the renderer-neutral Action design tokens.
@@ -41,6 +40,8 @@ private val LocalActionPresentationTokens =
     staticCompositionLocalOf { ActionPresentationTokens.material3Defaults() }
 
 private val LocalActionReducedMotion = staticCompositionLocalOf { false }
+private val LocalActionProgressStyle = staticCompositionLocalOf { ActionProgressStyle.LINEAR }
+private val LocalActionFeedbackColors = staticCompositionLocalOf<ActionFeedbackColors?> { null }
 
 /**
  * Provides Action presentation tokens and host-scoped interaction policies.
@@ -53,13 +54,17 @@ private val LocalActionReducedMotion = staticCompositionLocalOf { false }
 fun ActionTheme(
     tokens: ActionPresentationTokens = ActionPresentationTokens.material3Defaults(),
     reducedMotion: Boolean = false,
+    progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
+    feedbackColors: ActionFeedbackColors? = null,
     content: @Composable () -> Unit,
 ) {
     ActionTheme(
         tokens = tokens,
         reducedMotion = reducedMotion,
         respectSystemMotion = true,
-        hapticSettings = ActionHapticSettings(),
+        hapticPolicy = ActionHapticPolicy.Default,
+        progressStyle = progressStyle,
+        feedbackColors = feedbackColors,
         content = content,
     )
 }
@@ -73,7 +78,9 @@ fun ActionTheme(
     tokens: ActionPresentationTokens,
     reducedMotion: Boolean,
     respectSystemMotion: Boolean,
-    hapticSettings: ActionHapticSettings,
+    hapticPolicy: ActionHapticPolicy,
+    progressStyle: ActionProgressStyle = ActionProgressStyle.LINEAR,
+    feedbackColors: ActionFeedbackColors? = null,
     content: @Composable () -> Unit,
 ) {
     val systemAnimationsEnabled = rememberSystemAnimationsEnabled()
@@ -82,18 +89,25 @@ fun ActionTheme(
         respectSystemMotion = respectSystemMotion,
         systemAnimationsEnabled = systemAnimationsEnabled,
     )
-    val platformHaptics = LocalHapticFeedback.current
-    val actionHaptics = remember(platformHaptics, hapticSettings) {
-        ActionHapticFeedback(platformHaptics, hapticSettings)
-    }
-
     CompositionLocalProvider(
         LocalActionPresentationTokens provides tokens,
         LocalActionReducedMotion provides resolvedReducedMotion,
-        LocalActionHapticFeedback provides actionHaptics,
-        content = content,
+        LocalActionProgressStyle provides progressStyle,
+        LocalActionFeedbackColors provides feedbackColors,
+        content = {
+            ActionHapticProvider(policy = hapticPolicy, content = content)
+        },
     )
 }
+
+@Composable
+internal fun actionProgressStyle(): ActionProgressStyle = LocalActionProgressStyle.current
+
+@Composable
+internal fun actionFeedbackColorsOverride(): ActionFeedbackColors? = LocalActionFeedbackColors.current
+
+@Composable
+internal fun actionReducedMotionEnabled(): Boolean = LocalActionReducedMotion.current
 
 @Composable
 internal fun actionStyle(

@@ -4,6 +4,7 @@ plugins {
 }
 dependencies {
   api(libs.kotlinx.coroutines.core)
+  api(projects.core.shortcuts.core)
   testImplementation(libs.tests.junit)
 }
 tasks.test { useJUnit() }

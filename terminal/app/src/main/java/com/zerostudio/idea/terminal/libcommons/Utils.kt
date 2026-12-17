@@ -1,12 +1,12 @@
-package com.zerostudio.idea.termux.libcommons
+package com.zerostudio.idea.terminal.libcommons
 
 import android.content.Context
 import android.content.res.Configuration
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.StringRes
-import com.zerostudio.idea.termux.resources.getString
-import com.zerostudio.idea.termux.BuildConfig
+import com.zerostudio.idea.terminal.resources.getString
+import com.zerostudio.idea.terminal.core.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers

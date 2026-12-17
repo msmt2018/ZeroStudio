@@ -1,15 +1,15 @@
-package com.zerostudio.idea.termux.libcommons
+package com.zerostudio.idea.terminal.libcommons
 
 import android.content.Context
 import java.io.File
-import com.zerostudio.idea.termux.BuildConfig
+import com.zerostudio.idea.terminal.core.BuildConfig
 
 private fun getFilesDir(): File{
     return if (application == null){
         if (BuildConfig.DEBUG){
-            File("/data/data/com.zerostudio.idea.termux.app.debug/files")
+            File("/data/data/com.zerostudio.idea.terminal.debug/files")
         }else{
-            File("/data/data/com.zerostudio.idea.termux.app/files")
+            File("/data/data/com.zerostudio.idea.terminal/files")
         }
     }else{
         application!!.filesDir

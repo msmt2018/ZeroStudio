@@ -6,10 +6,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpOffset
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.core.model.ActionDefinition
-import com.zerostudio.idea.actions.core.shortcut.Shortcut
-import com.zerostudio.idea.actions.core.shortcut.ShortcutKey
-import com.zerostudio.idea.actions.core.shortcut.ShortcutModifier
-import com.zerostudio.idea.actions.core.shortcut.ShortcutStroke
+import com.zerostudio.idea.shortcuts.core.Shortcut
+import com.zerostudio.idea.shortcuts.core.ShortcutKey
+import com.zerostudio.idea.shortcuts.core.ShortcutModifier
+import com.zerostudio.idea.shortcuts.core.ShortcutStroke
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.DynamicGroupContinuation
 import com.zerostudio.idea.actions.core.model.ActionNodeId

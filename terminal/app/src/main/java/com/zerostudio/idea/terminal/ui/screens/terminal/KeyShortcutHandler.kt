@@ -1,12 +1,10 @@
-package com.zerostudio.idea.termux.ui.screens.terminal
+package com.zerostudio.idea.terminal.ui.screens.terminal
 
-import android.app.Activity
-import android.content.Context
 import android.view.KeyEvent
 import com.blankj.utilcode.util.ClipboardUtils
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.termux.ui.fragments.TerminalSessionHolder
-import com.zerostudio.idea.termux.ui.screens.settings.CloseLastSessionBehavior
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
+import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
 
 /**
  * Centralized keyboard shortcut handler for the terminal.
@@ -17,31 +15,31 @@ object KeyShortcutHandler {
     /**
      * Handle a key event. Returns true if the key was consumed by a shortcut.
      */
-    fun handle(keyCode: Int, event: KeyEvent, context: Context): Boolean {
+    fun handle(keyCode: Int, event: KeyEvent, activity: MainActivity): Boolean {
         if (!Settings.shortcuts_enabled) return false
 
         val numberIndex = getNumberKeyIndex(keyCode)
         if (numberIndex != null && matchesNumberModifier(event)) {
-            return handleSwitchToSession(context, numberIndex)
+            return handleSwitchToSession(activity, numberIndex)
         }
 
         // Try each action's binding
         for (action in ShortcutAction.entries) {
             val binding = Settings.getShortcutBinding(action)
             if (binding.matches(event)) {
-                return dispatch(action, context)
+                return dispatch(action, activity)
             }
         }
         return false
     }
 
-    private fun dispatch(action: ShortcutAction, context: Context): Boolean {
+    private fun dispatch(action: ShortcutAction, activity: MainActivity): Boolean {
         return when (action) {
             ShortcutAction.PASTE -> handlePaste()
-            ShortcutAction.NEW_SESSION -> handleNewSession(context)
-            ShortcutAction.CLOSE_SESSION -> handleCloseSession(context)
-            ShortcutAction.SWITCH_SESSION_PREV -> handleSwitchSession(context, forward = false)
-            ShortcutAction.SWITCH_SESSION_NEXT -> handleSwitchSession(context, forward = true)
+            ShortcutAction.NEW_SESSION -> handleNewSession(activity)
+            ShortcutAction.CLOSE_SESSION -> handleCloseSession(activity)
+            ShortcutAction.SWITCH_SESSION_PREV -> handleSwitchSession(activity, forward = false)
+            ShortcutAction.SWITCH_SESSION_NEXT -> handleSwitchSession(activity, forward = true)
         }
     }
 
@@ -53,21 +51,21 @@ object KeyShortcutHandler {
         return true
     }
 
-    private fun handleNewSession(context: Context): Boolean {
-        val binder = TerminalSessionHolder.sessionBinder ?: return true
+    private fun handleNewSession(activity: MainActivity): Boolean {
+        val binder = activity.sessionBinder ?: return true
         val service = binder.getService()
 
         val sessionId = generateUniqueSessionId(service.sessionOrder.toList())
         terminalView.get()?.let {
-            val client = TerminalBackEnd(it, context)
-            binder.createSession(sessionId, client, context, workingMode = Settings.working_Mode)
+            val client = TerminalBackEnd(it, activity)
+            binder.createSession(sessionId, client, activity, workingMode = Settings.working_Mode)
         }
-        changeSession(context, session_id = sessionId)
+        changeSession(activity, session_id = sessionId)
         return true
     }
 
-    private fun handleCloseSession(context: Context): Boolean {
-        val binder = TerminalSessionHolder.sessionBinder ?: return true
+    private fun handleCloseSession(activity: MainActivity): Boolean {
+        val binder = activity.sessionBinder ?: return true
         val service = binder.getService()
         val currentId = service.currentSession.value.first
         val sessionKeys = service.sessionOrder.toList()
@@ -78,17 +76,17 @@ object KeyShortcutHandler {
                 // Create new session BEFORE terminating old one to prevent service stopSelf()
                 val newSessionId = generateUniqueSessionId(service.sessionOrder.toList())
                 terminalView.get()?.let {
-                    val client = TerminalBackEnd(it, context)
-                    binder.createSession(newSessionId, client, context, workingMode = Settings.working_Mode)
+                    val client = TerminalBackEnd(it, activity)
+                    binder.createSession(newSessionId, client, activity, workingMode = Settings.working_Mode)
                 }
-                changeSession(context, session_id = newSessionId)
+                changeSession(activity, session_id = newSessionId)
                 // Now safe to terminate the old session
                 binder.terminateSession(currentId)
             } else {
-                // Exit - terminate then finish host Activity if available
+                // Exit app - terminate then finish
                 binder.terminateSession(currentId)
                 if (service.sessionOrder.isEmpty()) {
-                    (context as? Activity)?.finish()
+                    activity.finish()
                 }
             }
         } else {
@@ -98,14 +96,14 @@ object KeyShortcutHandler {
             } else {
                 sessionKeys[currentIndex - 1]
             }
-            changeSession(context, session_id = nextId)
+            changeSession(activity, session_id = nextId)
             binder.terminateSession(currentId)
         }
         return true
     }
 
-    private fun handleSwitchSession(context: Context, forward: Boolean): Boolean {
-        val binder = TerminalSessionHolder.sessionBinder ?: return true
+    private fun handleSwitchSession(activity: MainActivity, forward: Boolean): Boolean {
+        val binder = activity.sessionBinder ?: return true
         val service = binder.getService()
         val sessionKeys = service.sessionOrder.toList()
 
@@ -120,7 +118,7 @@ object KeyShortcutHandler {
             (currentIndex - 1 + sessionKeys.size) % sessionKeys.size
         }
 
-        changeSession(context, session_id = sessionKeys[nextIndex])
+        changeSession(activity, session_id = sessionKeys[nextIndex])
         return true
     }
 
@@ -151,8 +149,8 @@ object KeyShortcutHandler {
                 && event.isAltPressed == binding.alt
     }
 
-    private fun handleSwitchToSession(context: Context, index: Int): Boolean {
-        val binder = TerminalSessionHolder.sessionBinder ?: return true
+    private fun handleSwitchToSession(activity: MainActivity, index: Int): Boolean {
+        val binder = activity.sessionBinder ?: return true
         val service = binder.getService()
         val sessionKeys = service.sessionOrder.toList()
 
@@ -165,7 +163,7 @@ object KeyShortcutHandler {
 
         val currentId = service.currentSession.value.first
         if (targetId != currentId) {
-            changeSession(context, session_id = targetId)
+            changeSession(activity, session_id = targetId)
         }
         return true
     }

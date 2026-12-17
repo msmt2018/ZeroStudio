@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.theme.colorscheme
+package com.zerostudio.idea.terminal.ui.theme.colorscheme
 
 import java.util.Properties
 

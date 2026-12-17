@@ -84,7 +84,16 @@ class ActionDispatcher(
     require(timeoutMillis == null || timeoutMillis > 0L) {
       "timeoutMillis must be positive when supplied"
     }
-    val handler = registry.find(request.actionId) ?: throw ActionNotRegisteredException(request.actionId)
+    val handler = registry.find(request.actionId) ?: run {
+      mutableEvents.tryEmit(
+        ActionExecutionEvent.Rejected(
+          request.taskId,
+          request.actionId,
+          "Action is not registered",
+        )
+      )
+      throw ActionNotRegisteredException(request.actionId)
+    }
     val parameterSchema = handler.definition.parameterSchema
     val effectiveRequest = when {
       parameterSchema != null -> request.copy(
@@ -116,10 +125,34 @@ class ActionDispatcher(
     val admission = taskRegistry.admit(task, key, concurrency)
 
     when (admission) {
-      is ActionTaskAdmission.Join -> return ActionDispatchResult.Joined(admission.existing)
-      is ActionTaskAdmission.Drop -> return ActionDispatchResult.Dropped(admission.existing)
-      is ActionTaskAdmission.Reject -> return ActionDispatchResult.Rejected(admission.reason)
+      is ActionTaskAdmission.Join -> {
+        mutableEvents.tryEmit(
+          ActionExecutionEvent.Joined(task.taskId, task.actionId, admission.existing.taskId)
+        )
+        return ActionDispatchResult.Joined(admission.existing)
+      }
+      is ActionTaskAdmission.Drop -> {
+        mutableEvents.tryEmit(
+          ActionExecutionEvent.Dropped(task.taskId, task.actionId, admission.existing.taskId)
+        )
+        return ActionDispatchResult.Dropped(admission.existing)
+      }
+      is ActionTaskAdmission.Reject -> {
+        mutableEvents.tryEmit(
+          ActionExecutionEvent.Rejected(task.taskId, task.actionId, admission.reason)
+        )
+        return ActionDispatchResult.Rejected(admission.reason)
+      }
       is ActionTaskAdmission.Start -> {
+        if (admission.replaced.isNotEmpty()) {
+          mutableEvents.tryEmit(
+            ActionExecutionEvent.Replaced(
+              task.taskId,
+              task.actionId,
+              java.util.Collections.unmodifiableList(admission.replaced.map { it.taskId }),
+            )
+          )
+        }
         admission.replaced.forEach { it.cancel(ActionCancellation.SUPERSEDED) }
         mutableEvents.tryEmit(ActionExecutionEvent.Queued(task.taskId, task.actionId))
         startTask(task, effectiveRequest, handler, owner, key, policy, concurrency, timeoutMillis)

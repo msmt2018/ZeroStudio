@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.navHosts
+package com.zerostudio.idea.terminal.ui.navHosts
 
 
 import android.app.Activity
@@ -7,22 +7,23 @@ import android.os.Build
 import android.view.Window
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.termux.ui.animations.NavigationAnimationTransitions
-import com.zerostudio.idea.termux.ui.routes.MainActivityRoutes
-import com.zerostudio.idea.termux.ui.screens.downloader.Downloader
-import com.zerostudio.idea.termux.ui.screens.settings.Settings
-import com.zerostudio.idea.termux.ui.screens.terminal.Rootfs
-import com.zerostudio.idea.termux.ui.screens.terminal.TerminalScreen
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
+import com.zerostudio.idea.terminal.ui.animations.NavigationAnimationTransitions
+import com.zerostudio.idea.terminal.ui.routes.MainActivityRoutes
+import com.zerostudio.idea.terminal.ui.screens.downloader.Downloader
+import com.zerostudio.idea.terminal.ui.screens.settings.Settings
+import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
+import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalScreen
 
 var showStatusBar = mutableStateOf(Settings.statusBar)
 var horizontal_statusBar = mutableStateOf(Settings.horizontal_statusBar)
@@ -57,17 +58,14 @@ fun showStatusBar(show: Boolean,window: Window){
 
 
 @Composable
-fun UpdateStatusBar(show: Boolean = true){
-    val view = LocalView.current
+fun UpdateStatusBar(mainActivityActivity: MainActivity,show: Boolean = true){
     LaunchedEffect(show) {
-        (view.context as? Activity)?.window?.let { window ->
-            showStatusBar(show = show, window = window)
-        }
+        showStatusBar(show = show, window = mainActivityActivity.window)
     }
 }
 
 @Composable
-fun MainActivityNavHost(modifier: Modifier = Modifier,navController: NavHostController) {
+fun MainActivityNavHost(modifier: Modifier = Modifier,navController: NavHostController,mainActivity: MainActivity) {
     NavHost(
         navController = navController,
         startDestination = MainActivityRoutes.MainScreen.route,
@@ -81,18 +79,22 @@ fun MainActivityNavHost(modifier: Modifier = Modifier,navController: NavHostCont
             if (Rootfs.isFilesDownloaded()){
                 val config = LocalConfiguration.current
                 if (Configuration.ORIENTATION_LANDSCAPE == config.orientation){
-                    UpdateStatusBar(show = horizontal_statusBar.value)
+                    UpdateStatusBar(mainActivity, show = horizontal_statusBar.value)
                 }else{
-                    UpdateStatusBar(show = showStatusBar.value)
+                    UpdateStatusBar(mainActivity, show = showStatusBar.value)
                 }
 
-                TerminalScreen(navController = navController)
+                mainActivity.sessionBinder?.let { binder ->
+                    key(binder) {
+                        TerminalScreen(mainActivityActivity = mainActivity, navController = navController)
+                    }
+                }
             }else{
-                Downloader(navController = navController)
+                Downloader(mainActivity = mainActivity, navController = navController)
             }
         }
         composable(MainActivityRoutes.Settings.route) {
-            UpdateStatusBar(show = true)
+            UpdateStatusBar(mainActivity,show = true)
             Settings(navController = navController)
         }
     }

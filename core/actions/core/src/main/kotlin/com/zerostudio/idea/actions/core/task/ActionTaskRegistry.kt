@@ -34,7 +34,7 @@ internal sealed interface ActionTaskAdmission {
  */
 class ActionTaskRegistry(
   private val maxRetainedTasks: Int = 512,
-  private val maxActiveTasks: Int = 256,
+  val maxActiveTasks: Int = 256,
 ) {
   private val lock = Any()
   private val retained = LinkedHashMap<ActionTaskId, ActionTask>()

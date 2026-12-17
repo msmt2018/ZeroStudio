@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.screens.downloader
+package com.zerostudio.idea.terminal.ui.screens.downloader
 
 import android.os.Build
 import androidx.compose.foundation.BorderStroke
@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -20,17 +19,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
-import com.zerostudio.idea.termux.libcommons.*
-import com.zerostudio.idea.termux.resources.strings
-import com.zerostudio.idea.termux.settings.Settings
-import com.zerostudio.idea.termux.App
-import com.zerostudio.idea.termux.model.WorkingMode
-import com.zerostudio.idea.termux.ui.screens.terminal.Rootfs
-import com.zerostudio.idea.termux.ui.screens.terminal.TerminalScreen
-import com.zerostudio.idea.termux.ui.components.TerminalEnvironmentOption
-import com.zerostudio.idea.termux.ui.components.terminalEnvironmentFromWorkingMode
-import com.zerostudio.idea.termux.ui.components.terminalEnvironmentToWorkingMode
-import com.zerostudio.idea.termux.ui.components.workingModeIsRoot
+import com.zerostudio.idea.terminal.libcommons.*
+import com.zerostudio.idea.terminal.resources.strings
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.App
+import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
+import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
+import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalScreen
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsDownloader
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsInstaller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -41,10 +41,10 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Downloader(
     modifier: Modifier = Modifier,
+    mainActivity: MainActivity,
     navController: NavHostController
 ) {
     var progress by remember { mutableFloatStateOf(0f) }
@@ -74,9 +74,6 @@ fun Downloader(
     var needsDownload by remember { mutableStateOf(false) }
     var setupError by remember { mutableStateOf<String?>(null) }
     var retryToken by remember { mutableIntStateOf(0) }
-    var selectedInstallEnvironment by remember { mutableStateOf(terminalEnvironmentFromWorkingMode(Settings.working_Mode)) }
-    var selectedInstallVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
-    var installRequested by remember { mutableStateOf(true) }
 
     fun appendInstallerLog(line: String) {
         installerLogs += line
@@ -91,10 +88,7 @@ fun Downloader(
         }
     }
 
-    LaunchedEffect(installRequested, retryToken) {
-        if (!installRequested) {
-            return@LaunchedEffect
-        }
+    LaunchedEffect(retryToken) {
         progress = 0f
         rootfsProgress = 0f
         rootfsSpeedBytes = 0L
@@ -120,17 +114,22 @@ fun Downloader(
             } ?: throw RuntimeException("Unsupported CPU")
 
             val urls = abiMap[abi] ?: throw RuntimeException("Unsupported CPU ABI: $abi")
-            val ubuntuRootfs = if (workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT) {
-                ubuntuRootfsAsset(Settings.linux_distribution_version, abi)
-                    ?: throw RuntimeException("Ubuntu ${Settings.linux_distribution_version} is not supported for ABI: $abi")
+            val ubuntuArtifact = if (
+                workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
+            ) {
+                UbuntuRootfsCatalog.resolve(Settings.linux_distribution_version, abi)
+                    ?: throw IllegalStateException(
+                        "Ubuntu ${Settings.linux_distribution_version} is not available for Android ABI $abi"
+                    )
             } else {
                 null
             }
+
             val rootfsUrls = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> urls.arch ?: throw RuntimeException("Arch Linux is not supported for ABI: $abi")
                 WorkingMode.UBUNTU,
-                WorkingMode.UBUNTU_ROOT -> listOf(ubuntuRootfs!!.url)
+                WorkingMode.UBUNTU_ROOT -> listOf(ubuntuArtifact!!.downloadUrl)
                 else -> listOf(urls.alpine)
             }
 
@@ -138,27 +137,30 @@ fun Downloader(
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> "arch.tar.gz"
                 WorkingMode.UBUNTU,
-                WorkingMode.UBUNTU_ROOT -> ubuntuRootfs!!.archiveName
+                WorkingMode.UBUNTU_ROOT -> ubuntuArtifact!!.localArchiveFileName
                 else -> "alpine.tar.gz"
             }
 
-            val filesToDownload = listOf(
+            val rootfsDownload = if (ubuntuArtifact == null) {
+                DownloadFile(rootfsUrls, Rootfs.reTerminal.child(rootfsFileName))
+            } else {
+                null
+            }
+
+            val filesToDownload = listOfNotNull(
                 DownloadFile(listOf(urls.talloc.url), Rootfs.reTerminal.child("libtalloc.so.2"), urls.talloc.sha256),
                 DownloadFile(listOf(urls.proot.url), Rootfs.reTerminal.child("proot"), urls.proot.sha256),
-                DownloadFile(
-                    urls = rootfsUrls,
-                    outputFile = Rootfs.reTerminal.child(rootfsFileName),
-                    checksumUrl = ubuntuRootfs?.sha256SumsUrl,
-                    checksumFileName = ubuntuRootfs?.fileName,
-                )
+                rootfsDownload
             )
 
-            needsDownload = filesToDownload.any { !it.outputFile.exists() }
+            needsDownload = filesToDownload.any { !it.outputFile.exists() } ||
+                (ubuntuArtifact != null && !Rootfs.reTerminal.child(ubuntuArtifact.localArchiveFileName).isFile)
             progressText = if (needsDownload) downloadingStr.format(0) else installingStr
 
             setupEnvironment(
                 filesToDownload,
                 workingMode,
+                ubuntuArtifact = ubuntuArtifact,
                 archInstallStatus = archInstallingRootfsStr,
                 onProgress = { snapshot ->
                     activeFileName = snapshot.currentFileName
@@ -213,116 +215,7 @@ fun Downloader(
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (!installRequested) {
-            var environmentExpanded by remember { mutableStateOf(false) }
-            var versionExpanded by remember { mutableStateOf(false) }
-            val installOptions = TerminalEnvironmentOption.entries.filter { it != TerminalEnvironmentOption.ANDROID }
-            val versionOptions = selectedInstallEnvironment.versions
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = modifier
-                    .fillMaxWidth(0.92f)
-                    .padding(horizontal = 12.dp, vertical = 16.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)),
-                    tonalElevation = 1.dp,
-                    color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
-                    ) {
-                        Text(
-                            text = downloadPanelTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Medium
-                        )
-                        ExposedDropdownMenuBox(
-                            expanded = environmentExpanded,
-                            onExpandedChange = { environmentExpanded = !environmentExpanded },
-                        ) {
-                            OutlinedTextField(
-                                value = stringResource(selectedInstallEnvironment.labelRes),
-                                onValueChange = {},
-                                readOnly = true,
-                                singleLine = true,
-                                label = { Text("Linux 系统") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = environmentExpanded) },
-                                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                            )
-                            ExposedDropdownMenu(
-                                expanded = environmentExpanded,
-                                onDismissRequest = { environmentExpanded = false },
-                            ) {
-                                installOptions.forEach { environment ->
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(environment.labelRes)) },
-                                        onClick = {
-                                            selectedInstallEnvironment = environment
-                                            if (selectedInstallVersion !in environment.versions && environment.versions.isNotEmpty()) {
-                                                selectedInstallVersion = environment.versions.first()
-                                            }
-                                            environmentExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        if (versionOptions.isNotEmpty()) {
-                            if (selectedInstallVersion !in versionOptions) {
-                                selectedInstallVersion = versionOptions.first()
-                            }
-                            ExposedDropdownMenuBox(
-                                expanded = versionExpanded,
-                                onExpandedChange = { versionExpanded = !versionExpanded },
-                            ) {
-                                OutlinedTextField(
-                                    value = selectedInstallVersion,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    singleLine = true,
-                                    label = { Text("系统版本") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = versionExpanded) },
-                                    modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = versionExpanded,
-                                    onDismissRequest = { versionExpanded = false },
-                                ) {
-                                    versionOptions.forEach { version ->
-                                        DropdownMenuItem(
-                                            text = { Text(version) },
-                                            onClick = {
-                                                selectedInstallVersion = version
-                                                versionExpanded = false
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        FilledTonalButton(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                            onClick = {
-                                Settings.linux_distribution_version = selectedInstallVersion
-                                Settings.working_Mode = terminalEnvironmentToWorkingMode(
-                                    selectedInstallEnvironment,
-                                    workingModeIsRoot(Settings.working_Mode) && selectedInstallEnvironment.supportsRoot,
-                                )
-                                installRequested = true
-                                retryToken++
-                            },
-                        ) {
-                            Text(stringResource(strings.installing))
-                        }
-                    }
-                }
-            }
-        } else if (!isSetupComplete) {
+        if (!isSetupComplete) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -512,7 +405,7 @@ fun Downloader(
                 }
             }
         } else {
-            TerminalScreen(navController = navController)
+            TerminalScreen(mainActivityActivity = mainActivity, navController = navController)
         }
     }
 }
@@ -521,22 +414,12 @@ private data class DownloadFile(
     val urls: List<String>,
     val outputFile: File,
     val expectedSha256: String? = null,
-    val checksumUrl: String? = null,
-    val checksumFileName: String? = null,
-) {
-    fun hasChecksum(): Boolean = expectedSha256 != null || (checksumUrl != null && checksumFileName != null)
-}
-
-private data class UbuntuRootfsAsset(
-    val url: String,
-    val sha256SumsUrl: String,
-    val fileName: String,
-    val archiveName: String,
 )
 
 private suspend fun setupEnvironment(
     filesToDownload: List<DownloadFile>,
     workingMode: Int,
+    ubuntuArtifact: UbuntuRootfsArtifact?,
     archInstallStatus: String,
     onProgress: (DownloadProgressSnapshot) -> Unit,
     onStatus: (String) -> Unit,
@@ -547,7 +430,7 @@ private suspend fun setupEnvironment(
     withContext(Dispatchers.IO) {
         try {
             var completedFiles = 0
-            val totalFiles = filesToDownload.size
+            val totalFiles = filesToDownload.size + if (ubuntuArtifact != null) 1 else 0
             val hasUsableArchRootfs = (workingMode == WorkingMode.ARCH || workingMode == WorkingMode.ARCH_ROOT) && hasExtractedArchRootfs()
 
             filesToDownload.forEach { file ->
@@ -567,7 +450,7 @@ private suspend fun setupEnvironment(
                         onInstallLog("Detected usable Arch rootfs; skipping arch.tar.gz download")
                     }
                 } else {
-                    val expectedSha256 = file.resolveExpectedSha256()
+                    val expectedSha256 = file.expectedSha256
                     if (outputFile.exists() && expectedSha256 != null && !outputFile.matchesSha256(expectedSha256)) {
                         runOnUiThread {
                             onInstallLog("Checksum mismatch for existing ${outputFile.name}; deleting and redownloading")
@@ -579,75 +462,60 @@ private suspend fun setupEnvironment(
 
                     if (!outputFile.exists()) {
                         val tempOutputFile = outputFile.parentFile!!.child("${outputFile.name}.part")
-                        if (tempOutputFile.exists()) {
-                            tempOutputFile.delete()
-                        }
-
-                        var lastSampleAt = System.nanoTime()
-                        var lastDownloaded = 0L
-                        var smoothedSpeed = 0.0
-
                         var checksumAttempt = 0
                         while (true) {
                             checksumAttempt++
-                            if (tempOutputFile.exists()) {
-                                tempOutputFile.delete()
-                            }
+                            if (tempOutputFile.exists()) tempOutputFile.delete()
+                            var lastSampleAt = System.nanoTime()
+                            var lastDownloaded = 0L
+                            var smoothedSpeed = 0.0
 
                             downloadFileWithFallback(file.urls, tempOutputFile) { downloaded, total ->
-                            val now = System.nanoTime()
-                            val deltaNanos = now - lastSampleAt
-                            if (deltaNanos > 0) {
-                                val deltaBytes = (downloaded - lastDownloaded).coerceAtLeast(0L)
-                                val instantSpeed = (deltaBytes.toDouble() * NANOS_PER_SECOND) / deltaNanos.toDouble()
-                                smoothedSpeed = if (smoothedSpeed == 0.0) {
-                                    instantSpeed
-                                } else {
-                                    (smoothedSpeed * 0.75) + (instantSpeed * 0.25)
+                                val now = System.nanoTime()
+                                val deltaNanos = now - lastSampleAt
+                                if (deltaNanos > 0) {
+                                    val deltaBytes = (downloaded - lastDownloaded).coerceAtLeast(0L)
+                                    val instantSpeed = (deltaBytes.toDouble() * NANOS_PER_SECOND) / deltaNanos.toDouble()
+                                    smoothedSpeed = if (smoothedSpeed == 0.0) instantSpeed
+                                    else (smoothedSpeed * 0.75) + (instantSpeed * 0.25)
+                                    lastSampleAt = now
+                                    lastDownloaded = downloaded
                                 }
-                                lastSampleAt = now
-                                lastDownloaded = downloaded
-                            }
 
-                            val fileProgress = if (total > 0L) {
-                                (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                            } else {
-                                0f
-                            }
-                            val overallProgress = ((completedFiles + fileProgress) / totalFiles.toFloat()).coerceIn(0f, 1f)
-                            runOnUiThread {
-                                onProgress(
-                                    DownloadProgressSnapshot(
-                                        currentFileName = outputFile.name,
-                                        completedFiles = completedFiles,
-                                        totalFiles = totalFiles,
-                                        fileProgress = fileProgress,
-                                        overallProgress = overallProgress,
-                                        downloadedBytes = downloaded,
-                                        totalBytes = total,
-                                        bytesPerSecond = smoothedSpeed.roundToLong().coerceAtLeast(0L),
-                                        isRootfs = isRootfsFile
+                                val fileProgress = if (total > 0L) {
+                                    (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                } else 0f
+                                val overallProgress = ((completedFiles + fileProgress) / totalFiles.toFloat()).coerceIn(0f, 1f)
+                                runOnUiThread {
+                                    onProgress(
+                                        DownloadProgressSnapshot(
+                                            currentFileName = outputFile.name,
+                                            completedFiles = completedFiles,
+                                            totalFiles = totalFiles,
+                                            fileProgress = fileProgress,
+                                            overallProgress = overallProgress,
+                                            downloadedBytes = downloaded,
+                                            totalBytes = total,
+                                            bytesPerSecond = smoothedSpeed.roundToLong().coerceAtLeast(0L),
+                                            isRootfs = isRootfsFile
+                                        )
                                     )
-                                )
-                            }
-                        }
-
-                            if (outputFile.exists()) {
-                                outputFile.delete()
+                                }
                             }
 
                             if (expectedSha256 != null) {
                                 try {
                                     verifySha256OrThrow(tempOutputFile, expectedSha256)
-                                } catch (e: Exception) {
+                                } catch (error: Exception) {
                                     tempOutputFile.delete()
                                     runOnUiThread {
                                         onInstallLog("Checksum verification failed for ${outputFile.name} (attempt $checksumAttempt/$MAX_CHECKSUM_ATTEMPTS)")
                                     }
-                                    if (checksumAttempt < MAX_CHECKSUM_ATTEMPTS) {
-                                        continue
-                                    }
-                                    throw Exception("Checksum verification failed after $MAX_CHECKSUM_ATTEMPTS attempts for ${outputFile.name}", e)
+                                    if (checksumAttempt < MAX_CHECKSUM_ATTEMPTS) continue
+                                    throw Exception(
+                                        "Checksum verification failed after $MAX_CHECKSUM_ATTEMPTS attempts for ${outputFile.name}",
+                                        error
+                                    )
                                 }
                             }
                             break
@@ -686,10 +554,76 @@ private suspend fun setupEnvironment(
                 }
             }
 
+            if (ubuntuArtifact != null) {
+                val archiveFile = Rootfs.reTerminal.child(ubuntuArtifact.localArchiveFileName)
+                runOnUiThread { onStatus("Downloading ${archiveFile.name}") }
+                var lastSampleAt = System.nanoTime()
+                var lastDownloaded = 0L
+                var smoothedSpeed = 0.0
+                val result = UbuntuRootfsDownloader.download(ubuntuArtifact, archiveFile) { sample ->
+                    val now = System.nanoTime()
+                    val deltaNanos = now - lastSampleAt
+                    if (deltaNanos > 0) {
+                        val deltaBytes = (sample.downloadedBytes - lastDownloaded).coerceAtLeast(0L)
+                        val instantSpeed = (deltaBytes.toDouble() * NANOS_PER_SECOND) / deltaNanos.toDouble()
+                        smoothedSpeed = if (smoothedSpeed == 0.0) instantSpeed
+                        else (smoothedSpeed * 0.75) + (instantSpeed * 0.25)
+                        lastSampleAt = now
+                        lastDownloaded = sample.downloadedBytes
+                    }
+                    val fileProgress = if (sample.totalBytes > 0L) {
+                        (sample.downloadedBytes.toFloat() / sample.totalBytes.toFloat()).coerceIn(0f, 1f)
+                    } else 0f
+                    val overallProgress = ((completedFiles + fileProgress) / totalFiles.toFloat()).coerceIn(0f, 1f)
+                    runOnUiThread {
+                        onProgress(
+                            DownloadProgressSnapshot(
+                                currentFileName = archiveFile.name,
+                                completedFiles = completedFiles,
+                                totalFiles = totalFiles,
+                                fileProgress = fileProgress,
+                                overallProgress = overallProgress,
+                                downloadedBytes = sample.downloadedBytes,
+                                totalBytes = sample.totalBytes,
+                                bytesPerSecond = smoothedSpeed.roundToLong().coerceAtLeast(0L),
+                                isRootfs = true,
+                            )
+                        )
+                    }
+                }
+                completedFiles++
+                runOnUiThread {
+                    onProgress(
+                        DownloadProgressSnapshot(
+                            currentFileName = archiveFile.name,
+                            completedFiles = completedFiles,
+                            totalFiles = totalFiles,
+                            fileProgress = 1f,
+                            overallProgress = (completedFiles.toFloat() / totalFiles.toFloat()).coerceIn(0f, 1f),
+                            downloadedBytes = result.bytes,
+                            totalBytes = result.bytes,
+                            bytesPerSecond = 0L,
+                            isRootfs = true,
+                        )
+                    )
+                    onInstallLog(
+                        if (result.reusedExistingFile) "Reused verified ${archiveFile.name}"
+                        else "Downloaded and verified ${archiveFile.name}"
+                    )
+                }
+            }
+
             if (workingMode == WorkingMode.ARCH || workingMode == WorkingMode.ARCH_ROOT) {
                 runOnUiThread { onStatus(archInstallStatus) }
                 runOnUiThread { onInstallLog("Starting Arch rootfs extraction") }
                 installArchRootfsIfNeeded { line ->
+                    runOnUiThread { onInstallLog(line) }
+                }
+            } else if (workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT) {
+                val artifact = ubuntuArtifact
+                    ?: throw IllegalStateException("Ubuntu artifact was not resolved before installation")
+                runOnUiThread { onStatus("Installing Ubuntu ${artifact.release}") }
+                UbuntuRootfsInstaller.install(application!!, artifact) { line ->
                     runOnUiThread { onInstallLog(line) }
                 }
             }
@@ -922,33 +856,6 @@ private suspend fun downloadFile(url: String, outputFile: File, onProgress: (Lon
     }
 }
 
-private fun DownloadFile.resolveExpectedSha256(): String? {
-    expectedSha256?.let { return it }
-    val sumsUrl = checksumUrl ?: return null
-    val fileName = checksumFileName ?: return null
-    val sums = OkHttpClient().newCall(Request.Builder().url(sumsUrl).build()).execute().use { response ->
-        if (!response.isSuccessful) {
-            throw Exception("Failed to download checksum file from $sumsUrl: HTTP ${response.code}")
-        }
-        response.body?.string() ?: throw Exception("Empty checksum file from $sumsUrl")
-    }
-    return parseSha256Sums(sums, fileName)
-        ?: throw Exception("Checksum for $fileName not found in $sumsUrl")
-}
-
-private fun parseSha256Sums(sums: String, fileName: String): String? {
-    return sums.lineSequence()
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-        .firstNotNullOfOrNull { line ->
-            val parts = line.split(Regex("\\s+"), limit = 2)
-            if (parts.size != 2) return@firstNotNullOfOrNull null
-            val hash = parts[0]
-            val listedFileName = parts[1].removePrefix("*")
-            hash.takeIf { listedFileName == fileName && it.matches(Regex("[a-fA-F0-9]{64}")) }
-        }
-}
-
 private fun verifySha256OrThrow(file: File, expectedSha256: String) {
     val actualSha256 = file.sha256()
     if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
@@ -1039,9 +946,9 @@ private data class RuntimeAsset(
 )
 
 private const val ARCH_EXTRACT_TIMEOUT_MINUTES = 30L
+private const val MAX_CHECKSUM_ATTEMPTS = 3
 private const val ARCH_READY_MARKER = ".termix-arch-installed"
 private const val MAX_INSTALL_LOG_LINES = 220
-private const val MAX_CHECKSUM_ATTEMPTS = 3
 private const val NANOS_PER_SECOND = 1_000_000_000.0
 
 private data class DownloadProgressSnapshot(
@@ -1056,6 +963,8 @@ private data class DownloadProgressSnapshot(
     val isRootfs: Boolean
 )
 
+
+
 private fun modeLabel(workingMode: Int): String = when (workingMode) {
     WorkingMode.ARCH -> "ARCH"
     WorkingMode.ARCH_ROOT -> "ARCH ROOT"
@@ -1063,41 +972,6 @@ private fun modeLabel(workingMode: Int): String = when (workingMode) {
     WorkingMode.UBUNTU_ROOT -> "UBUNTU ${Settings.linux_distribution_version} ROOT"
     WorkingMode.ALPINE_ROOT -> "ALPINE ROOT"
     else -> "ALPINE"
-}
-
-private fun String.normalizedRootfsVersion(): String = lowercase().replace(" ", "-")
-
-private fun ubuntuRootfsAsset(version: String, abi: String): UbuntuRootfsAsset? {
-    val ubuntuAbi = when (abi) {
-        "arm64-v8a" -> "arm64"
-        "armeabi-v7a" -> "armhf"
-        "x86" -> "i386"
-        else -> return null
-    }
-    val file = when (version) {
-        "18.04" -> "ubuntu-base-18.04.5-base-$ubuntuAbi.tar.gz"
-        "20.04" -> "ubuntu-base-20.04.5-base-$ubuntuAbi.tar.gz"
-        "22.04" -> "ubuntu-base-22.04.5-base-$ubuntuAbi.tar.gz"
-        "24.04" -> "ubuntu-base-24.04.4-base-$ubuntuAbi.tar.gz"
-        "25.10" -> "ubuntu-base-25.10-base-$ubuntuAbi.tar.gz"
-        "26.04" -> "ubuntu-base-26.04-base-$ubuntuAbi.tar.gz"
-        "26.10 snapshot-1" -> "ubuntu-base-26.10-snapshot1-base-$ubuntuAbi.tar.gz"
-        "26.10 snapshot-2" -> "ubuntu-base-26.10-snapshot2-base-$ubuntuAbi.tar.gz"
-        else -> return null
-    }
-    if (version == "18.04" && ubuntuAbi !in setOf("arm64", "armhf", "i386")) return null
-    if (version != "18.04" && ubuntuAbi !in setOf("arm64", "armhf")) return null
-    val path = when (version) {
-        "26.10 snapshot-1" -> "26.10/release/snapshot-1"
-        "26.10 snapshot-2" -> "26.10/release/snapshot-2"
-        else -> "$version/release"
-    }
-    return UbuntuRootfsAsset(
-        url = "https://cdimage.ubuntu.com/ubuntu-base/releases/$path/$file",
-        sha256SumsUrl = "https://cdimage.ubuntu.com/ubuntu-base/releases/$path/SHA256SUMS",
-        fileName = file,
-        archiveName = "ubuntu-${version.normalizedRootfsVersion()}-$ubuntuAbi.tar.gz",
-    )
 }
 
 private fun formatRate(bytesPerSecond: Long): String {

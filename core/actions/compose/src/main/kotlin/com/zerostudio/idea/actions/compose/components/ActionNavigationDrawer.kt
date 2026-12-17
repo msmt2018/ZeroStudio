@@ -25,6 +25,7 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -32,8 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.ActionIconContent
-import com.zerostudio.idea.actions.compose.haptics.ActionHapticType
-import com.zerostudio.idea.actions.compose.haptics.LocalActionHapticFeedback
+import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 import com.zerostudio.idea.actions.core.model.ActionSurface
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
 import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
@@ -161,9 +161,9 @@ private fun ActionNavigationDrawerContent(
     header: (@Composable ColumnScope.() -> Unit)?,
     footer: (@Composable ColumnScope.() -> Unit)?,
 ) {
-    val haptics = LocalActionHapticFeedback.current
     Column(
         modifier = Modifier
+            .focusGroup()
             .fillMaxSize()
             .verticalScroll(rememberScrollState()),
     ) {
@@ -174,6 +174,7 @@ private fun ActionNavigationDrawerContent(
             is DrawerEntry.Action -> {
                 val node = entry.node
                 val definition = node.definition
+                rememberActionSelectionHaptics(identity = definition.id, selected = node.state.checked, toggle = false)
                 val icon = definition.icon
                 val actionIconContent = iconContent
                 val isEnabled = node.state.isInteractable && entry.ancestorsEnabled
@@ -184,7 +185,6 @@ private fun ActionNavigationDrawerContent(
                     onClick = {
                         if (isEnabled && !node.state.checked) {
                             onAction(node)
-                            haptics?.perform(ActionHapticType.SEGMENT_TICK)
                         }
                     },
                     modifier = Modifier

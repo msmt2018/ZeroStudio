@@ -1,4 +1,4 @@
-package com.zerostudio.idea.termux.ui.components
+package com.zerostudio.idea.terminal.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
