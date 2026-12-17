@@ -1,4 +1,4 @@
-ALPINE_DIR=$PREFIX/local/alpine
+ALPINE_DIR=$TERMIX_PREFIX/local/alpine
 
 resolve_guest_hostname() {
     if [ -r "$ALPINE_DIR/etc/hostname" ]; then
@@ -18,13 +18,13 @@ GUEST_HOSTNAME=$(resolve_guest_hostname)
 mkdir -p $ALPINE_DIR
 
 if [ -z "$(ls -A "$ALPINE_DIR" | grep -vE '^(root|tmp)$')" ]; then
-    tar -xf "$PREFIX/files/alpine.tar.gz" -C "$ALPINE_DIR"
+    tar -xf "$TERMIX_PREFIX/files/alpine.tar.gz" -C "$ALPINE_DIR"
 fi
 
-[ ! -e "$PREFIX/local/bin/proot" ] && cp "$PREFIX/files/proot" "$PREFIX/local/bin"
+[ ! -e "$TERMIX_PREFIX/local/bin/proot" ] && cp "$TERMIX_PREFIX/files/proot" "$TERMIX_PREFIX/local/bin"
 
-for sofile in "$PREFIX/files/"*.so.2; do
-    dest="$PREFIX/local/lib/$(basename "$sofile")"
+for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
+    dest="$TERMIX_PREFIX/local/lib/$(basename "$sofile")"
     [ ! -e "$dest" ] && cp "$sofile" "$dest"
 done
 
@@ -50,9 +50,9 @@ ARGS="$ARGS -b /dev"
 ARGS="$ARGS -b /data"
 ARGS="$ARGS -b /dev/urandom:/dev/random"
 ARGS="$ARGS -b /proc"
-ARGS="$ARGS -b $PREFIX"
-ARGS="$ARGS -b $PREFIX/local/stat:/proc/stat"
-ARGS="$ARGS -b $PREFIX/local/vmstat:/proc/vmstat"
+ARGS="$ARGS -b $TERMIX_PREFIX"
+ARGS="$ARGS -b $TERMIX_PREFIX/local/stat:/proc/stat"
+ARGS="$ARGS -b $TERMIX_PREFIX/local/vmstat:/proc/vmstat"
 
 if [ -e "/proc/self/fd" ]; then
   ARGS="$ARGS -b /proc/self/fd:/dev/fd"
@@ -71,16 +71,16 @@ if [ -e "/proc/self/fd/2" ]; then
 fi
 
 
-ARGS="$ARGS -b $PREFIX"
+ARGS="$ARGS -b $TERMIX_PREFIX"
 ARGS="$ARGS -b /sys"
 
-if [ ! -d "$PREFIX/local/alpine/tmp" ]; then
- mkdir -p "$PREFIX/local/alpine/tmp"
- chmod 1777 "$PREFIX/local/alpine/tmp"
+if [ ! -d "$TERMIX_PREFIX/local/alpine/tmp" ]; then
+ mkdir -p "$TERMIX_PREFIX/local/alpine/tmp"
+ chmod 1777 "$TERMIX_PREFIX/local/alpine/tmp"
 fi
-ARGS="$ARGS -b $PREFIX/local/alpine/tmp:/dev/shm"
+ARGS="$ARGS -b $TERMIX_PREFIX/local/alpine/tmp:/dev/shm"
 
-ARGS="$ARGS -r $PREFIX/local/alpine"
+ARGS="$ARGS -r $TERMIX_PREFIX/local/alpine"
 ARGS="$ARGS -0"
 ARGS="$ARGS --link2symlink"
 ARGS="$ARGS --sysvipc"
@@ -88,4 +88,4 @@ ARGS="$ARGS -L"
 
 export TERMIX_GUEST_HOSTNAME="$GUEST_HOSTNAME"
 
-exec "$LINKER" "$PREFIX/local/bin/proot" $ARGS env TERMIX_GUEST_HOSTNAME="$TERMIX_GUEST_HOSTNAME" sh "$PREFIX/local/bin/init" "$@"
+exec "$LINKER" "$TERMIX_PREFIX/local/bin/proot" $ARGS env TERMIX_GUEST_HOSTNAME="$TERMIX_GUEST_HOSTNAME" sh "$TERMIX_PREFIX/local/bin/init" "$@"
