@@ -50,10 +50,16 @@ object Settings {
         get() = Preference.getInt(key = "workingMode", default = WorkingMode.ALPINE)
         set(value) = Preference.setInt(key = "workingMode",value)
 
-    /** Linux userspace execution backend: auto, proot, proroot, or chroot. */
+    /** Linux userspace execution backend. Unknown/legacy values migrate to PRoot. */
     var rootfs_execution_backend
         get() = Preference.getString(key = "rootfs_execution_backend", default = "proot")
-        set(value) = Preference.setString(key = "rootfs_execution_backend", value)
+            .takeIf { it in setOf("proot", "proroot", "chroot") } ?: "proot"
+        set(value) {
+            require(value in setOf("proot", "proroot", "chroot")) {
+                "Unsupported Rootfs execution backend: $value"
+            }
+            Preference.setString(key = "rootfs_execution_backend", value)
+        }
 
     /** Ubuntu release used to select the versioned rootfs archive. */
     var linux_distribution_version
