@@ -55,6 +55,11 @@ object Settings {
         get() = Preference.getString(key = "linux_distribution_version", default = "24.04")
         set(value) = Preference.setString(key = "linux_distribution_version", value)
 
+    /** Debian Bookworm release used by the Debian RootFS catalog. */
+    var debian_distribution_version
+        get() = Preference.getString(key = "debian_distribution_version", default = "bookworm")
+        set(value) = Preference.setString(key = "debian_distribution_version", value)
+
     var input_mode
         get() = Preference.getInt(key = "input_mode", default = InputMode.DEFAULT)
         set(value) = Preference.setInt(key = "input_mode", value)
