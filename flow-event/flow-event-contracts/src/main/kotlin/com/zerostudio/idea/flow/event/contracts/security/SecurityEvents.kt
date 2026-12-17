@@ -19,7 +19,7 @@ public sealed interface SecurityEvent : Event
  */
 public object SecurityTopics {
   public val events: EventTopic<SecurityEvent> =
-    EventTopic.of<SecurityEvent>("zerostudio.security.events")
+    EventTopic.of<SecurityEvent>("zerostudio.security.events", schemaVersion = 1)
 }
 
 /**
