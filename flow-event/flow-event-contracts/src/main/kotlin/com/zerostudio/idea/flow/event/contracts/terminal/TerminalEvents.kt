@@ -16,7 +16,7 @@ public sealed interface TerminalEvent : Event
  */
 public object TerminalTopics {
   public val events: EventTopic<TerminalEvent> =
-    EventTopic.of<TerminalEvent>("zerostudio.terminal.events")
+    EventTopic.of<TerminalEvent>("zerostudio.terminal.events", schemaVersion = 1)
 }
 
 /**
