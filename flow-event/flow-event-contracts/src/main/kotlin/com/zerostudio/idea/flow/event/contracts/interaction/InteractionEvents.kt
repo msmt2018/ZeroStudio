@@ -17,7 +17,7 @@ public sealed interface InteractionEvent : Event
  */
 public object InteractionTopics {
   public val events: EventTopic<InteractionEvent> =
-    EventTopic.of<InteractionEvent>("zerostudio.interaction.events")
+    EventTopic.of<InteractionEvent>("zerostudio.interaction.events", schemaVersion = 1)
 }
 
 /**
