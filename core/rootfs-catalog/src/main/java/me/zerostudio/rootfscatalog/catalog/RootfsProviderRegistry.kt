@@ -16,7 +16,10 @@ class RootfsProviderRegistry(
     ),
 ) {
     fun parse(uri: URI, lastModified: String? = null, sizeBytes: Long? = null): RootfsCatalogEntry? {
-        require(uri.scheme == "https") { "Rootfs archive URLs must use HTTPS" }
+        // Source indexes are data, not trusted configuration. Reject credentials, non-standard
+        // ports and fragments before routing a URL to a distribution provider.
+        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) return null
+        if (uri.userInfo != null || (uri.port != -1 && uri.port != 443) || uri.fragment != null) return null
         return ubuntuProviders.firstNotNullOfOrNull { it.parse(uri, lastModified, sizeBytes) }
             ?: debianProviders.firstNotNullOfOrNull { it.parse(uri, lastModified, sizeBytes) }
     }
