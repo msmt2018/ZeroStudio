@@ -357,7 +357,8 @@ public final class Environment {
     env.put("ANDROIDIDE_HOST_LD_LIBRARY_PATH", LIB_DIR.getAbsolutePath() + ":" +
         new File(JAVA_HOME, "lib").getAbsolutePath());
 
-    // add user envs for non-failsafe sessions    if (!forFailsafe) {
+    // add user envs for non-failsafe sessions
+    if (!forFailsafe) {
       // No mirror select
       env.put("TERMUX_PKG_NO_MIRROR_SELECT", "true");
     }
