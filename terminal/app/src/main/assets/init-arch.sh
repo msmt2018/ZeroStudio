@@ -270,6 +270,13 @@ launch_interactive_shell() {
 }
 
 if [ "$#" -eq 0 ]; then
+    if [ -f /opt/zerostudio/env.d/terminal-session.sh ]; then
+        . /opt/zerostudio/env.d/terminal-session.sh
+    fi
+    export HOME=/root
+    export TMPDIR=/tmp
+    unset LD_LIBRARY_PATH
+    export PATH="/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin:${JAVA_HOME:+$JAVA_HOME/bin:}${ANDROID_HOME:+$ANDROID_HOME/cmdline-tools/latest/bin:}${ANDROID_HOME:+$ANDROID_HOME/platform-tools:}$PATH"
     cd "$HOME" || cd /
     launch_interactive_shell
 else
