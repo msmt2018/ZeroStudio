@@ -32,7 +32,7 @@ data class RootfsCatalogEntry(
     val isRecommendedRelease: Boolean
         get() = distribution == "ubuntu" && profile == "minimal" && release == "noble" ||
             distribution == "ubuntu" && profile == "standard" && release == "noble" ||
-            distribution == "debian" && profile == "default" && release == "trixie"
+            distribution == "debian" && release == "trixie" && (profile == "default" || profile == "cloud")
 }
 
 data class RootfsCatalogVersion(
@@ -203,8 +203,15 @@ object RootfsCatalog {
         else -> release
     }
 
-    private fun buildSortKey(entry: RootfsCatalogEntry): String =
-        (entry.lastModified ?: entry.build ?: "").replace(Regex("[^0-9]"), "")
+    private fun buildSortKey(entry: RootfsCatalogEntry): String {
+        val build = entry.build.orEmpty()
+        val buildDigits = build.replace(Regex("[^0-9]"), "")
+        if (build.contains("current", ignoreCase = true)) {
+            return "999999999999" + (entry.lastModified.orEmpty().replace(Regex("[^0-9]"), ""))
+        }
+        return buildDigits.takeIf { it.isNotBlank() }
+            ?: entry.lastModified.orEmpty().replace(Regex("[^0-9]"), "")
+    }
 
     private fun releaseSortKey(label: String): Int =
         Regex("^([0-9]+)").find(label)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
