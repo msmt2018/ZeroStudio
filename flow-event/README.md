@@ -328,3 +328,9 @@ The Network `ConnectivityChanged` contract defensively copies its transport set 
 ### Immutable Runtime snapshot value objects
 
 Monitor, trace and latency snapshot models defensively copy every collection at construction, not only when produced by the built-in monitor. Their exposed lists are unmodifiable, and their source-level value surface (destructuring, `copy`, equality, hash code and string representation) is retained. The latency snapshot validates ordered non-negative bucket bounds, overflow-bucket shape and non-negative counts; trace snapshots validate retained-entry capacity. Exact-head compilation and binary API verification remain pending.
+
+## PR #644 production increment — 2026-12-18
+
+The current production tranche modifies 20 files: 375 additions and 49 deletions. Runtime monitoring now has coherent observation/snapshot/close serialization, intrinsically immutable metric/trace/latency snapshot value objects, histogram/trace/metric invariants, defensive Hub/Registry health lists and shorter Hub mutex scope during Domain health sampling. Contracts Network transport metadata is defensively immutable while retaining its source-level value API.
+
+No tests or test plans were added because the production-first gate remains closed. The exact current PR head has no associated Actions run; compilation, binary API compatibility and runtime behavior are not claimed as verified. Runtime periodic sampling, Core queue/backpressure and Diagnostics export remain outstanding.
