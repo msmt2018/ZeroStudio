@@ -111,7 +111,8 @@ import com.zerostudio.idea.flow.event.contracts.network.NetworkTransportType
 import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
-import com.zerostudio.idea.repository.sdkmanager.services.SdkInstallerManager
+import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
+import com.zerostudio.idea.environment.EnvironmentInstallWorker
 import com.zerostudio.idea.utils.ConnectionInfo
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.executioncommand.TermuxCommand
@@ -122,13 +123,49 @@ import java.net.HttpURLConnection
 import java.net.URL
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+
+private suspend fun awaitEnvironmentWork(
+    context: Context,
+    uniqueName: String,
+    progressKey: String?,
+    logKey: String,
+    onProgress: (Float) -> Unit,
+    onLog: (String) -> Unit,
+): Boolean {
+  var lastLog = ""
+  val info =
+      WorkManager.getInstance(context.applicationContext)
+          .getWorkInfosForUniqueWorkFlow(uniqueName)
+          .first { workInfos ->
+            val current = workInfos.firstOrNull() ?: return@first false
+            val progress = progressKey?.let { current.progress.getFloat(it, 0f) }
+            val log = current.progress.getString(logKey).orEmpty()
+            withContext(Dispatchers.Main.immediate) {
+              progress?.let(onProgress)
+              if (log.isNotBlank() && log != lastLog) {
+                lastLog = log
+                onLog(log)
+              }
+            }
+            current.state.isFinished
+          }
+          .firstOrNull()
+  info?.outputData?.getString(logKey)?.takeIf { it.isNotBlank() && it != lastLog }?.let {
+    withContext(Dispatchers.Main.immediate) { onLog(it) }
+  }
+  return info?.state == WorkInfo.State.SUCCEEDED
+}
 
 /**
  * 全新精简版 SDK 与环境安装 Fragment。 支持在线下载解压配置，以及本地离线包 (sdkresources.tar.gz) 自动布署。
@@ -1857,140 +1894,76 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                   isRunning = true
                   coroutineScope.launch(Dispatchers.IO) {
 
-                    // 系统依赖与包管理器更新
-                    currentTaskName = context.getString(R.string.od_sdk_log_configuring_package)
-                    currentProgress = -1f
-                    addLog(context.getString(R.string.od_sdk_log_updating_pkg))
-                    TermuxCommand.run(context) {
-                          executable("sh")
-                          args("-c", "pkg update -y && pkg upgrade -y")
-                        }
-                        .also { if (it.stdout.isNotBlank()) addLog(it.stdout) }
-
-                    // 安装基础包和解压工具
-                    addLog(context.getString(R.string.od_sdk_log_installing_base))
-                    TermuxCommand.run(context) {
-                          executable("sh")
-                          args(
-                              "-c",
-                              "pkg install -y bash curl wget jq tar unzip p7zip xz-utils patch sed grep coreutils findutils diffutils",
-                          )
-                        }
-                        .also { if (it.stdout.isNotBlank()) addLog(it.stdout) }
-
-                    currentTaskName = context.getString(R.string.od_sdk_log_checking_tools)
-                    addLog(context.getString(R.string.od_sdk_log_verifying_tools))
-                    TermuxCommand.run(context) {
-                          executable("sh")
-                          args(
-                              "-c",
-                              "command -v unzip && command -v 7z && command -v tar && command -v xz",
-                          )
-                        }
-                        .also {
-                          if (it.stdout.isNotBlank()) addLog(it.stdout)
-                          if (!it.isSuccess && it.stderr.isNotBlank())
-                              addLog(
-                                  context.getString(
-                                      R.string.od_sdk_log_warn_err_tools,
-                                      it.stderr,
-                                  )
-                              )
-                        }
-
-                    // Git 和 OpenSSH
-                    if (installGit) {
-                      currentTaskName =
-                          context.getString(R.string.od_sdk_log_installing_git).removePrefix("» ")
-                      addLog(context.getString(R.string.od_sdk_log_installing_git))
-                      TermuxCommand.run(context) {
-                        executable("sh")
-                        args("-c", "pkg install -y git")
-                      }
+                    withContext(Dispatchers.Main.immediate) {
+                      currentTaskName = context.getString(R.string.od_sdk_log_configuring_package)
+                      currentProgress = -1f
+                      addLog(context.getString(R.string.od_sdk_log_updating_pkg))
                     }
-                    if (installSsh) {
-                      currentTaskName =
-                          context.getString(R.string.od_sdk_log_installing_openssh).removePrefix("» ")
-                      addLog(context.getString(R.string.od_sdk_log_installing_openssh))
-                      TermuxCommand.run(context) {
-                        executable("sh")
-                        args("-c", "pkg install -y openssh")
-                      }
-                    }
-
-                    // 安装 JDK
-                    currentTaskName =
-                        context.getString(
-                            R.string.od_sdk_log_installing_openjdk_task,
-                            jdkVersion,
+                    val bootstrapName = "environment-bootstrap-jdk-$jdkVersion"
+                    EnvironmentBootstrapWorker.enqueue(context, jdkVersion, installGit, installSsh)
+                    val bootstrapSucceeded =
+                        awaitEnvironmentWork(
+                            context,
+                            bootstrapName,
+                            null,
+                            EnvironmentBootstrapWorker.KEY_LOG,
+                            onProgress = { currentProgress = it },
+                            onLog = ::addLog,
                         )
-                    addLog(
-                        context.getString(
-                            R.string.od_sdk_log_installing_pkg_openjdk,
-                            jdkVersion,
+
+                    if (!bootstrapSucceeded) {
+                      withContext(Dispatchers.Main.immediate) {
+                        addLog("ERROR: Termux/JDK bootstrap failed. Check the persistent work log and retry.")
+                      }
+                    } else {
+                      withContext(Dispatchers.Main.immediate) {
+                        addLog(context.getString(R.string.od_sdk_log_jdk_installed, jdkVersion))
+                      }
+                      for (node in toInstall) {
+                        withContext(Dispatchers.Main.immediate) {
+                          currentTaskName =
+                              context.getString(R.string.od_sdk_log_installing_node, node.name)
+                          currentProgress = 0f
+                        }
+                        val uniqueId = "${node.componentType}-${node.revision}"
+                        EnvironmentInstallWorker.enqueue(
+                            context = context,
+                            name = node.name,
+                            revision = node.revision,
+                            url = node.downloadUrl,
+                            component = node.componentType,
+                            applyNdkFix = applyNdkFix,
+                            applyCmakePatch = applyCmakePatch,
+                            uniqueId = uniqueId,
                         )
-                    )
-                    TermuxCommand.run(context) {
-                          executable("sh")
-                          args("-c", "pkg install -y openjdk-$jdkVersion")
-                        }
-                        .also {
-                          addLog(
-                              context.getString(
-                                  R.string.od_sdk_log_jdk_installed,
-                                  jdkVersion,
-                              )
-                          )
-                        }
-
-                    addLog(context.getString(R.string.od_sdk_log_updating_properties))
-                    val jdkDir = "${Environment.PREFIX.absolutePath}/opt/openjdk"
-                    val propsDir = File(Environment.PREFIX, "etc")
-                    if (!propsDir.exists()) propsDir.mkdirs()
-                    val propsFile = File(propsDir, "ide-environment.properties")
-                    try {
-                      propsFile.writeText("JAVA_HOME=$jdkDir\n")
-                      addLog(
-                          context.getString(R.string.od_sdk_log_java_home, jdkDir)
-                      )
-                      addLog(context.getString(R.string.od_sdk_log_properties_updated))
-                    } catch (e: Exception) {
-                      addLog(
-                          context.getString(
-                              R.string.od_sdk_log_properties_failed,
-                              e.message ?: "",
-                          )
-                      )
-                    }
-
-                    // 执行 SDK/NDK/CMake 安装
-                    for (node in toInstall) {
-                      currentTaskName =
-                          context.getString(R.string.od_sdk_log_installing_node, node.name)
-                      currentProgress = 0f
-                      val success =
-                          SdkInstallerManager.downloadAndInstall(
-                              context = context,
-                              node = node,
-                              applyNdkFix = applyNdkFix,
-                              applyCmakePatch = applyCmakePatch,
-                              onProgress = { currentProgress = it },
-                              onLog = ::addLog,
-                          )
-                      if (!success) {
-                        addLog(
-                            context.getString(
-                                R.string.od_sdk_log_install_node_failed,
-                                node.name,
+                        val success =
+                            awaitEnvironmentWork(
+                                context,
+                                "environment-install-$uniqueId",
+                                EnvironmentInstallWorker.KEY_PROGRESS,
+                                EnvironmentInstallWorker.KEY_LOG,
+                                onProgress = { currentProgress = it },
+                                onLog = ::addLog,
                             )
-                        )
+                        if (!success) {
+                          withContext(Dispatchers.Main.immediate) {
+                            addLog(
+                                context.getString(
+                                    R.string.od_sdk_log_install_node_failed,
+                                    node.name,
+                                )
+                            )
+                          }
+                        }
                       }
                     }
 
-                    isFinished = true
-                    isRunning = false
-                    currentTaskName = context.getString(R.string.od_sdk_log_all_tasks_completed)
-                    currentProgress = 1f
+                    withContext(Dispatchers.Main.immediate) {
+                      isFinished = true
+                      isRunning = false
+                      currentTaskName = context.getString(R.string.od_sdk_log_all_tasks_completed)
+                      currentProgress = if (bootstrapSucceeded) 1f else 0f
+                    }
                   }
                 },
                 enabled = !isRunning,
