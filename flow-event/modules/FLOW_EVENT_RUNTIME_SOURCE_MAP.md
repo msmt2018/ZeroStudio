@@ -306,10 +306,10 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 
 ## 9. Current implementation gate
 
-- Runtime production inventory: 53 Kotlin files on PR #644 (35 base + 18 branch-only: 3 snapshots, 5 startup transaction types, 10 monitoring types); no Runtime test source was added.
+- Runtime production inventory: 57 Kotlin files on PR #644 (35 base + 22 branch-only; Monitoring contains 14 production files); no Runtime test source was added.
 - R8: startup transaction source exists and is wired to `IDEApplication`; mark SOURCE / INTEGRATION only, not Accepted.
-- R9: payload-free on-demand snapshots plus optional bounded observer/metrics/trace/drop/latency and publish-admission outcome counters exist on this branch; periodic sampling, Core queue/backpressure observation and Diagnostics integration remain unimplemented.
-- Exact-head verification: pending. Runs cancelled/pending are not successful build evidence.
+- R9: payload-free snapshots, bounded observer/metrics/trace/drop/latency and publish-admission counters, caller-scope periodic sampling, optional Core aggregate diagnostics adapter and allow-listed Diagnostics exporter are SOURCE-present. Application composition-root ownership/wiring, retention/consent policy, cadence/callback budget and exact-head verification remain open.
+- Exact-head verification: pending; no Actions run is associated with the latest verified head `688783684b31130eaf40953878a319fd98acab0e`. Runs cancelled/pending are not successful build evidence.
 - Next production work must update this map and the module/parent plans in the same tranche; test-source planning remains gated.
 
 
