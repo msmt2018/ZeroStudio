@@ -424,3 +424,18 @@ Remaining R9 work: opt-in periodic sampling, Core queue/backpressure observation
 - Metric snapshots require success + failure counters to equal totalCount (with saturating arithmetic), combined delivery outcomes not to exceed totalCount, and delivery outcomes only on publish kinds.
 - Latency bucket counts must sum to sampleCount; monitor metric totals must agree with the latency histogram sample count, and retained trace size cannot exceed it.
 - Runtime production inventory increases from 54 to 55. No test source or test plan was added; exact-head CI remains the acceptance gate.
+
+## 23. Runtime R9 periodic sampling, Core queue observation and Diagnostics export — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+| Production source | Responsibility | State |
+|---|---|---|
+| monitoring/PeriodicEventSampler.kt | Caller-scope-owned periodic loop; positive interval, optional initial delay, sequential sampling, cancellation propagation, isolated ordinary failures and failure counter | [branch] SOURCE |
+| hub/FlowEventHub.kt | startPeriodicSampling owns one optional sampler; Hub close detaches and cancels/joins it before closing Domains | [x] PR modification |
+| monitoring/CoreQueueObserverAdapter.kt | Reads existing Core InMemoryEventBus upstream/partition/sequence/publisher counters; bounded ScopeId input and aggregate-only output | [branch] SOURCE |
+| monitoring/DiagnosticsEventExporter.kt | Allow-listed export of fixed-cardinality metrics and latency histogram; omits trace/topic IDs, scope IDs, payloads and Throwable data | [branch] SOURCE |
+
+The Core adapter's counts are sampled independently and are diagnostic only. The adapter does not observe SharedFlow internal buffer occupancy or per-topic queue depth; Core currently exposes lifecycle/publisher counters, not a direct queue-depth API. Do not describe this as exact queue occupancy or use it for admission control. The Diagnostics sink is injected and does not add a Runtime dependency on a Diagnostics module.
+
+Runtime production inventory is now **57 Kotlin files** (35 base + 22 PR-only); the Monitoring package contains 14 production Kotlin files. This supersedes earlier 53/54/55 inventory notes, which are historical checkpoints. Exact-head compilation, API compatibility and runtime acceptance remain pending. No test source or test plan was added.
