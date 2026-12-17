@@ -27,14 +27,20 @@ object TerminalRuntimeBootstrap {
     @Volatile private var initialized = false
     private val log = LoggerFactory.getLogger(TerminalRuntimeBootstrap::class.java)
 
+    /** Assigns Termux's process references without touching the filesystem. */
+    fun attach(context: Context) {
+        val app = context.applicationContext
+        termuxApplication = app
+        TermuxRes.application = app
+    }
+
     suspend fun ensureInitialized(context: Context) {
         if (initialized) return
         mutex.withLock {
             if (initialized) return
+            attach(context)
             withContext(Dispatchers.IO) {
                 val app = context.applicationContext
-                termuxApplication = app
-                TermuxRes.application = app
 
                 Logger.setDefaultLogTag(TermuxConstants.TERMUX_APP_NAME)
                 Logger.logDebug("Starting Terminal runtime")
