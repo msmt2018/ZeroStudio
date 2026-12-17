@@ -159,6 +159,9 @@ object MkSession {
                 env["TERMIX_ROOTFS_DISTRIBUTION"] = artifact.distribution
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
                 env["TERMIX_ROOTFS_RUNTIME"] = if (useProRoot) "proroot" else "proot"
+                val rootSession = workingMode == WorkingMode.UBUNTU_ROOT || workingMode == WorkingMode.DEBIAN_ROOT
+                env["TERMIX_ROOTFS_ROOT"] = if (rootSession) "1" else "0"
+                env["TERMIX_ROOTFS_HOME"] = if (rootSession) "/root" else "/home/zerostudio"
             }
 
             // Do NOT set PROOT_LOADER/PROOT_LOADER32 — let proot use its embedded loader.
@@ -198,7 +201,7 @@ object MkSession {
                         }
                     }
                 }
-                appendLine("export HOME=/root")
+                appendLine("export HOME=\"\${TERMIX_ROOTFS_HOME:-/root}\"")
                 appendLine("export TMPDIR=/tmp")
                 appendLine("unset LD_LIBRARY_PATH")
                 appendLine("PATH=\"\${PATH:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}:\${ANDROIDIDE_TOOLCHAIN_PATH:-}\"")
