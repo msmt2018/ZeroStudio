@@ -70,9 +70,11 @@ object UbuntuRootfsCatalog {
     )
 
     fun sourceId(version: String): String = when {
-        version.startsWith("Debian ") && version.contains("Cloud") -> "debian-lxc-cloud"
-        version.startsWith("Debian ") -> "debian-lxc-default"
-        version.endsWith("-wsl") || version == "22.04" || version == "24.04" -> "ubuntu-wsl-standard"
+        version.startsWith("Debian ", ignoreCase = true) && version.contains("Cloud", ignoreCase = true) -> "debian-lxc-cloud"
+        version.startsWith("Debian ", ignoreCase = true) -> "debian-lxc-default"
+        version.contains("/debian/", ignoreCase = true) && version.contains("/cloud/", ignoreCase = true) -> "debian-lxc-cloud"
+        version.contains("/debian/", ignoreCase = true) -> "debian-lxc-default"
+        version.endsWith("-wsl", ignoreCase = true) || version == "22.04" || version == "24.04" -> "ubuntu-wsl-standard"
         else -> "ubuntu-base-minimal"
     }
 
