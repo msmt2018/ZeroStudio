@@ -30,7 +30,7 @@ public class ApplicationDiagnosticsController @Inject constructor(
 ) {
   private val lock = Mutex()
   private val failedSamples = AtomicLong(0L)
-  private var sampler: com.zerostudio.idea.flow.event.runtime.monitoring.PeriodicEventSampler? = null
+  @Volatile private var sampler: com.zerostudio.idea.flow.event.runtime.monitoring.PeriodicEventSampler? = null
 
   public val isSampling: Boolean
     get() = sampler?.isActive == true
