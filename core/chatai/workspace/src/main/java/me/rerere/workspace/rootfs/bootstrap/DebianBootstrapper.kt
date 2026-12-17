@@ -8,12 +8,12 @@ class DebianBootstrapper : RootfsBootstrapper {
         set -eu
         export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
         . /etc/os-release
-        [ "${'ID" = debian ] || { echo "Not Debian" >&2; exit 20; }
-        ARCH=$(dpkg --print-architecture)
-        CODENAME=${VERSION_CODENAME:?Debian VERSION_CODENAME missing}
-        case "$ARCH" in
+        [ "${'$'}ID" = debian ] || { echo "Not Debian" >&2; exit 20; }
+        ARCH=${'$'}(dpkg --print-architecture)
+        CODENAME=${'$'}{VERSION_CODENAME:?Debian VERSION_CODENAME missing}
+        case "${'$'}ARCH" in
           arm64|armhf|amd64|riscv64|loong64) ;;
-          *) echo "Unsupported Debian architecture: $ARCH" >&2; exit 21 ;;
+          *) echo "Unsupported Debian architecture: ${'$'}ARCH" >&2; exit 21 ;;
         esac
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
@@ -21,13 +21,13 @@ class DebianBootstrapper : RootfsBootstrapper {
           cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: $CODENAME $CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: $CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -38,13 +38,13 @@ class DebianBootstrapper : RootfsBootstrapper {
         apt-get install -y --no-install-recommends ca-certificates locales tzdata bash coreutils curl wget git python3 build-essential libc6 libc-bin libstdc++6 zlib1g
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
-        echo "Debian bootstrap complete: $CODENAME $ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     }ID" = debian ] || { echo "Not Debian" >&2; exit 20; }
-        ARCH=${'(dpkg --print-architecture)
-        CODENAME=${VERSION_CODENAME:?Debian VERSION_CODENAME missing}
-        case "$ARCH" in
+        ARCH=${'$'}{'(dpkg --print-architecture)
+        CODENAME=${'$'}{VERSION_CODENAME:?Debian VERSION_CODENAME missing}
+        case "${'$'}ARCH" in
           arm64|armhf|amd64|riscv64|loong64) ;;
-          *) echo "Unsupported Debian architecture: $ARCH" >&2; exit 21 ;;
+          *) echo "Unsupported Debian architecture: ${'$'}ARCH" >&2; exit 21 ;;
         esac
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
@@ -52,13 +52,13 @@ class DebianBootstrapper : RootfsBootstrapper {
           cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: $CODENAME $CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: $CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -69,12 +69,12 @@ class DebianBootstrapper : RootfsBootstrapper {
         apt-get install -y --no-install-recommends ca-certificates locales tzdata bash coreutils curl wget git python3 build-essential libc6 libc-bin libstdc++6 zlib1g
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
-        echo "Debian bootstrap complete: $CODENAME $ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     }(dpkg --print-architecture)
-        CODENAME=${'{VERSION_CODENAME:?Debian VERSION_CODENAME missing}
-        case "$ARCH" in
+        CODENAME=${'$'}{'{VERSION_CODENAME:?Debian VERSION_CODENAME missing}
+        case "${'$'}ARCH" in
           arm64|armhf|amd64|riscv64|loong64) ;;
-          *) echo "Unsupported Debian architecture: $ARCH" >&2; exit 21 ;;
+          *) echo "Unsupported Debian architecture: ${'$'}ARCH" >&2; exit 21 ;;
         esac
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
@@ -82,13 +82,13 @@ class DebianBootstrapper : RootfsBootstrapper {
           cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: $CODENAME $CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: $CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -99,11 +99,11 @@ class DebianBootstrapper : RootfsBootstrapper {
         apt-get install -y --no-install-recommends ca-certificates locales tzdata bash coreutils curl wget git python3 build-essential libc6 libc-bin libstdc++6 zlib1g
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
-        echo "Debian bootstrap complete: $CODENAME $ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     }{VERSION_CODENAME:?Debian VERSION_CODENAME missing}
-        case "${'ARCH" in
+        case "${'$'}ARCH" in
           arm64|armhf|amd64|riscv64|loong64) ;;
-          *) echo "Unsupported Debian architecture: $ARCH" >&2; exit 21 ;;
+          *) echo "Unsupported Debian architecture: ${'$'}ARCH" >&2; exit 21 ;;
         esac
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
@@ -111,13 +111,13 @@ class DebianBootstrapper : RootfsBootstrapper {
           cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: $CODENAME $CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: $CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -128,10 +128,10 @@ class DebianBootstrapper : RootfsBootstrapper {
         apt-get install -y --no-install-recommends ca-certificates locales tzdata bash coreutils curl wget git python3 build-essential libc6 libc-bin libstdc++6 zlib1g
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
-        echo "Debian bootstrap complete: $CODENAME $ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     }ARCH" in
           arm64|armhf|amd64|riscv64|loong64) ;;
-          *) echo "Unsupported Debian architecture: ${'ARCH" >&2; exit 21 ;;
+          *) echo "Unsupported Debian architecture: ${'$'}ARCH" >&2; exit 21 ;;
         esac
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
@@ -139,13 +139,13 @@ class DebianBootstrapper : RootfsBootstrapper {
           cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: $CODENAME $CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: $CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -156,7 +156,7 @@ class DebianBootstrapper : RootfsBootstrapper {
         apt-get install -y --no-install-recommends ca-certificates locales tzdata bash coreutils curl wget git python3 build-essential libc6 libc-bin libstdc++6 zlib1g
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
-        echo "Debian bootstrap complete: $CODENAME $ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     }ARCH" >&2; exit 21 ;;
         esac
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
@@ -165,13 +165,13 @@ class DebianBootstrapper : RootfsBootstrapper {
           cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: ${'CODENAME $CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: $CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -182,14 +182,14 @@ class DebianBootstrapper : RootfsBootstrapper {
         apt-get install -y --no-install-recommends ca-certificates locales tzdata bash coreutils curl wget git python3 build-essential libc6 libc-bin libstdc++6 zlib1g
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
-        echo "Debian bootstrap complete: $CODENAME $ARCH"
-    }CODENAME ${'CODENAME-updates
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
+    }CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: $CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -200,14 +200,14 @@ class DebianBootstrapper : RootfsBootstrapper {
         apt-get install -y --no-install-recommends ca-certificates locales tzdata bash coreutils curl wget git python3 build-essential libc6 libc-bin libstdc++6 zlib1g
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
-        echo "Debian bootstrap complete: $CODENAME $ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     }CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: ${'CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -218,7 +218,7 @@ class DebianBootstrapper : RootfsBootstrapper {
         apt-get install -y --no-install-recommends ca-certificates locales tzdata bash coreutils curl wget git python3 build-essential libc6 libc-bin libstdc++6 zlib1g
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
-        echo "Debian bootstrap complete: $CODENAME $ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     }CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
@@ -230,8 +230,8 @@ class DebianBootstrapper : RootfsBootstrapper {
         apt-get install -y --no-install-recommends ca-certificates locales tzdata bash coreutils curl wget git python3 build-essential libc6 libc-bin libstdc++6 zlib1g
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
-        echo "Debian bootstrap complete: ${'CODENAME $ARCH"
-    }CODENAME ${'ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
+    }CODENAME ${'$'}ARCH"
     }ARCH"
     """.trimIndent()
 }
