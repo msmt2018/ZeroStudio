@@ -13,13 +13,13 @@ class DebianBootstrapper : RootfsBootstrapper {
         . /etc/os-release
         [ "${'{ID:-}" = debian ] || { echo "Not a Debian Rootfs" >&2; exit 20; }
 
-        ARCH=\${'$'}(dpkg --print-architecture)
-        CODENAME=\${'$'}{VERSION_CODENAME:-}
-        [ -n "\${'$'}CODENAME" ] || { echo "Debian VERSION_CODENAME is missing" >&2; exit 22; }
+        ARCH=${'$'}(dpkg --print-architecture)
+        CODENAME=${'$'}{VERSION_CODENAME:-}
+        [ -n "${'$'}CODENAME" ] || { echo "Debian VERSION_CODENAME is missing" >&2; exit 22; }
 
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64|armhf|amd64) ;;
-            *) echo "Unsupported Debian architecture for Android runtime: \${'$'}ARCH" >&2; exit 21 ;;
+            *) echo "Unsupported Debian architecture for Android runtime: ${'$'}ARCH" >&2; exit 21 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
@@ -29,13 +29,13 @@ class DebianBootstrapper : RootfsBootstrapper {
             cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: \${'$'}CODENAME \${'$'}CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: \${'$'}CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -52,7 +52,7 @@ class DebianBootstrapper : RootfsBootstrapper {
             libc6 libc-bin libstdc++6 zlib1g
 
         ldconfig
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
             armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
             amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
@@ -60,18 +60,18 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }{ID:-}" = debian ] || { echo "Not a Debian Rootfs" >&2; exit 20; }
 
         ARCH=${'(dpkg --print-architecture)
-        CODENAME=\${'$'}{VERSION_CODENAME:-}
-        [ -n "\${'$'}CODENAME" ] || { echo "Debian VERSION_CODENAME is missing" >&2; exit 22; }
+        CODENAME=${'$'}{VERSION_CODENAME:-}
+        [ -n "${'$'}CODENAME" ] || { echo "Debian VERSION_CODENAME is missing" >&2; exit 22; }
 
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64|armhf|amd64) ;;
-            *) echo "Unsupported Debian architecture for Android runtime: \${'$'}ARCH" >&2; exit 21 ;;
+            *) echo "Unsupported Debian architecture for Android runtime: ${'$'}ARCH" >&2; exit 21 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
@@ -81,13 +81,13 @@ class DebianBootstrapper : RootfsBootstrapper {
             cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: \${'$'}CODENAME \${'$'}CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: \${'$'}CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -104,7 +104,7 @@ class DebianBootstrapper : RootfsBootstrapper {
             libc6 libc-bin libstdc++6 zlib1g
 
         ldconfig
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
             armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
             amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
@@ -112,16 +112,16 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }(dpkg --print-architecture)
         CODENAME=${'{VERSION_CODENAME:-}
-        [ -n "\${'$'}CODENAME" ] || { echo "Debian VERSION_CODENAME is missing" >&2; exit 22; }
+        [ -n "${'$'}CODENAME" ] || { echo "Debian VERSION_CODENAME is missing" >&2; exit 22; }
 
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64|armhf|amd64) ;;
-            *) echo "Unsupported Debian architecture for Android runtime: \${'$'}ARCH" >&2; exit 21 ;;
+            *) echo "Unsupported Debian architecture for Android runtime: ${'$'}ARCH" >&2; exit 21 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
@@ -131,13 +131,13 @@ class DebianBootstrapper : RootfsBootstrapper {
             cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: \${'$'}CODENAME \${'$'}CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: \${'$'}CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -154,7 +154,7 @@ class DebianBootstrapper : RootfsBootstrapper {
             libc6 libc-bin libstdc++6 zlib1g
 
         ldconfig
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
             armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
             amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
@@ -162,15 +162,15 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }{VERSION_CODENAME:-}
         [ -n "${'CODENAME" ] || { echo "Debian VERSION_CODENAME is missing" >&2; exit 22; }
 
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64|armhf|amd64) ;;
-            *) echo "Unsupported Debian architecture for Android runtime: \${'$'}ARCH" >&2; exit 21 ;;
+            *) echo "Unsupported Debian architecture for Android runtime: ${'$'}ARCH" >&2; exit 21 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
@@ -180,13 +180,13 @@ class DebianBootstrapper : RootfsBootstrapper {
             cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: \${'$'}CODENAME \${'$'}CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: \${'$'}CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -203,7 +203,7 @@ class DebianBootstrapper : RootfsBootstrapper {
             libc6 libc-bin libstdc++6 zlib1g
 
         ldconfig
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
             armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
             amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
@@ -211,14 +211,14 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME" ] || { echo "Debian VERSION_CODENAME is missing" >&2; exit 22; }
 
         case "${'ARCH" in
             arm64|armhf|amd64) ;;
-            *) echo "Unsupported Debian architecture for Android runtime: \${'$'}ARCH" >&2; exit 21 ;;
+            *) echo "Unsupported Debian architecture for Android runtime: ${'$'}ARCH" >&2; exit 21 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
@@ -228,13 +228,13 @@ class DebianBootstrapper : RootfsBootstrapper {
             cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: \${'$'}CODENAME \${'$'}CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: \${'$'}CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -251,7 +251,7 @@ class DebianBootstrapper : RootfsBootstrapper {
             libc6 libc-bin libstdc++6 zlib1g
 
         ldconfig
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
             armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
             amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
@@ -259,7 +259,7 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }ARCH" in
@@ -274,13 +274,13 @@ class DebianBootstrapper : RootfsBootstrapper {
             cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: \${'$'}CODENAME \${'$'}CODENAME-updates
+        Suites: ${'$'}CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: \${'$'}CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -297,7 +297,7 @@ class DebianBootstrapper : RootfsBootstrapper {
             libc6 libc-bin libstdc++6 zlib1g
 
         ldconfig
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
             armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
             amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
@@ -305,7 +305,7 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }ARCH" >&2; exit 21 ;;
@@ -318,13 +318,13 @@ class DebianBootstrapper : RootfsBootstrapper {
             cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
         URIs: https://deb.debian.org/debian
-        Suites: ${'CODENAME \${'$'}CODENAME-updates
+        Suites: ${'CODENAME ${'$'}CODENAME-updates
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: \${'$'}CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -341,7 +341,7 @@ class DebianBootstrapper : RootfsBootstrapper {
             libc6 libc-bin libstdc++6 zlib1g
 
         ldconfig
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
             armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
             amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
@@ -349,7 +349,7 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME ${'CODENAME-updates
@@ -358,7 +358,7 @@ class DebianBootstrapper : RootfsBootstrapper {
 
         Types: deb
         URIs: https://security.debian.org/debian-security
-        Suites: \${'$'}CODENAME-security
+        Suites: ${'$'}CODENAME-security
         Components: main contrib non-free non-free-firmware
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
@@ -375,7 +375,7 @@ class DebianBootstrapper : RootfsBootstrapper {
             libc6 libc-bin libstdc++6 zlib1g
 
         ldconfig
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
             armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
             amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
@@ -383,7 +383,7 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME-updates
@@ -409,7 +409,7 @@ class DebianBootstrapper : RootfsBootstrapper {
             libc6 libc-bin libstdc++6 zlib1g
 
         ldconfig
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
             armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
             amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
@@ -417,7 +417,7 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME-security
@@ -445,7 +445,7 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }ARCH" in
@@ -456,7 +456,7 @@ class DebianBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Debian bootstrap complete: ${'CODENAME \${'$'}ARCH"
+        echo "Debian bootstrap complete: ${'CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME ${'ARCH"
