@@ -125,10 +125,15 @@ fun Downloader(
             val rootfsArtifact = if (
                 workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)
             ) {
-                (if (Settings.use_custom_rootfs_url) {
+                ((if (Settings.use_custom_rootfs_url) {
                     UbuntuRootfsCatalog.resolveCustom(Settings.custom_rootfs_url, abi)
                 } else {
                     UbuntuRootfsCatalog.resolve(Settings.linux_distribution_version, abi)
+                })?.let { artifact ->
+                    if (artifact.distribution != "custom") artifact
+                    else artifact.copy(
+                        distribution = if (workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT) "debian" else "ubuntu",
+                    )
                 }) ?: throw IllegalStateException(
                     if (Settings.use_custom_rootfs_url) {
                         "Custom Rootfs URL is invalid or does not match a supported archive: ${Settings.custom_rootfs_url}"
