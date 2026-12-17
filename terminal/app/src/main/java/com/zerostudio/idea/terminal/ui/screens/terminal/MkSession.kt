@@ -6,7 +6,6 @@ import com.zerostudio.idea.terminal.libcommons.alpineHomeDir
 import com.zerostudio.idea.terminal.libcommons.archHomeDir
 import com.zerostudio.idea.terminal.libcommons.application
 import com.zerostudio.idea.terminal.libcommons.child
-import com.zerostudio.idea.terminal.libcommons.createFileIfNot
 import com.zerostudio.idea.terminal.libcommons.localBinDir
 import com.zerostudio.idea.terminal.libcommons.localDir
 import com.zerostudio.idea.terminal.libcommons.localLibDir
@@ -203,8 +202,8 @@ object MkSession {
                 appendLine("ZEROSTUDIO_GUEST_PATH=\${PATH:-/bin:/usr/bin:/sbin:/usr/sbin}")
                 env.forEach { (name, value) ->
                     if (name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
-                        append("export ").append(name).append("=\'")
-                        append(value.replace("\'", "\'\\\"\'\\\"\'"))
+                        append("export ").append(name).append("='")
+                        append(value.replace("'", "'\"'\"'"))
                         appendLine("\'")
                     }
                 }
