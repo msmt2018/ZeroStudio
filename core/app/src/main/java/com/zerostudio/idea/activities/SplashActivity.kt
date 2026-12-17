@@ -11,7 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.app.BaseApplication
-import com.zerostudio.idea.environment.EnvironmentManager
+import com.zerostudio.idea.environment.EnvironmentManagerProvider
 import com.zerostudio.idea.startup.StartupCoordinator
 import com.zerostudio.idea.startup.StartupRoute
 import com.zerostudio.idea.utils.Environment
@@ -28,7 +28,7 @@ class SplashActivity : ComponentActivity() {
       val application = application as BaseApplication
       val coordinator =
           StartupCoordinator(
-              environmentManager = EnvironmentManager(application, Environment.getPaths()),
+              environmentManager = EnvironmentManagerProvider.get(application),
               hasRequiredPermissions = { hasRequiredPermissions() },
           )
       val route = coordinator.resolve()
