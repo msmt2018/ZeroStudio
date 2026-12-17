@@ -20,7 +20,7 @@ public sealed interface ProjectBuildEvent : Event
  */
 public object ProjectBuildTopics {
   public val events: EventTopic<ProjectBuildEvent> =
-    EventTopic.of<ProjectBuildEvent>("zerostudio.project-build.events")
+    EventTopic.of<ProjectBuildEvent>("zerostudio.project-build.events", schemaVersion = 1)
 }
 
 /**
