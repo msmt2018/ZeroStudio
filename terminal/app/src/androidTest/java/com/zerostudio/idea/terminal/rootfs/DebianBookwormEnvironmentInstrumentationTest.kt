@@ -107,7 +107,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
             proot = proot,
             rootfsDir = rootfsDir,
             devEnvironment = devEnvironment,
-            environment = environment,
+            baseEnvironment = environment,
             rootMode = false,
             marker = "debian-host-session",
             hostPathDirectories = hostPathDirectories,
@@ -118,7 +118,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
             proot = proot,
             rootfsDir = rootfsDir,
             devEnvironment = devEnvironment,
-            environment = environment,
+            baseEnvironment = environment,
             rootMode = true,
             marker = "debian-root-session",
             hostPathDirectories = hostPathDirectories,
@@ -136,7 +136,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
         proot: File,
         rootfsDir: File,
         devEnvironment: File,
-        environment: Map<String, String>,
+        baseEnvironment: Map<String, String>,
         rootMode: Boolean,
         marker: String,
         hostPathDirectories: Map<String, File>,
@@ -149,7 +149,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
             sessionEnvironmentFile.parentFile?.mkdirs() == true || sessionEnvironmentFile.parentFile?.isDirectory == true,
         )
 
-        val sessionEnvironment = environment.toMutableMap().apply {
+        val sessionEnvironment = baseEnvironment.toMutableMap().apply {
             put("TERMIX_ENV_FILE", guestEnvironmentPath)
             put("TERMIX_ROOTFS_ROOT", if (rootMode) "1" else "0")
             put("TERMIX_ROOTFS_HOME", if (rootMode) "/root" else "/home/zerostudio")
@@ -246,7 +246,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
 
         requiredEnvironmentKeys().forEach { key ->
             if (key !in setOf("HOME", "PATH")) {
-                assertEquals("Environment variable $key did not reach Debian guest", environment[key], values[key])
+                assertEquals("Environment variable $key did not reach Debian guest", baseEnvironment[key], values[key])
             }
         }
 
