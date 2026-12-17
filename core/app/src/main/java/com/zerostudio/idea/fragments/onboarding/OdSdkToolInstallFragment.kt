@@ -1856,6 +1856,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                 onClick = {
                   isRunning = true
                   coroutineScope.launch(Dispatchers.IO) {
+                    Environment.prepareBaseDirectoriesAsync().join()
 
                     // 系统依赖与包管理器更新
                     currentTaskName = context.getString(R.string.od_sdk_log_configuring_package)
@@ -2126,6 +2127,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                   }
                   isRunning = true
                   coroutineScope.launch(Dispatchers.IO) {
+                    Environment.prepareBaseDirectoriesAsync().join()
                     currentTaskName = context.getString(R.string.od_sdk_log_preparing_offline)
                     currentProgress = -1f
                     try {
