@@ -108,6 +108,13 @@ fi
 
 if [ "$#" -eq 0 ]; then
     source /etc/profile
+    if [ -f /opt/zerostudio/env.d/terminal-session.sh ]; then
+        . /opt/zerostudio/env.d/terminal-session.sh
+    fi
+    export HOME=/root
+    export TMPDIR=/tmp
+    unset LD_LIBRARY_PATH
+    export PATH="/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin:${JAVA_HOME:+$JAVA_HOME/bin:}${ANDROID_HOME:+$ANDROID_HOME/cmdline-tools/latest/bin:}${ANDROID_HOME:+$ANDROID_HOME/platform-tools:}$PATH"
     install_hostname_wrapper
     export HOST="$RUNTIME_HOSTNAME"
     export HOSTNAME="$RUNTIME_HOSTNAME"
