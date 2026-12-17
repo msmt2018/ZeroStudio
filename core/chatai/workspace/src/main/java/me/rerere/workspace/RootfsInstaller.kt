@@ -29,9 +29,15 @@ class RootfsInstaller(
         manager.ensureWorkspace(root)
         val format = ArchiveFormat.fromUrl(archiveUrl)
         val tempDir = manager.tempDir(root)
+        // A partial archive is scoped to its exact source URL. Changing the selected
+        // distro/build must never append bytes from a different archive.
+        val sourceKey = MessageDigest.getInstance("SHA-256")
+            .digest(archiveUrl.toByteArray(Charsets.UTF_8))
+            .take(12)
+            .joinToString("") { "%02x".format(it) }
         // Keep an incomplete download across retries; it is promoted to an installed
         // Rootfs only after checksum verification, extraction and layout validation.
-        val archive = File(tempDir, "rootfs.${format.extension}.part")
+        val archive = File(tempDir, "rootfs.${format.extension}.$sourceKey.part")
         val stagingDir = File(tempDir, "rootfs-staging")
         val backupDir = File(tempDir, "rootfs-previous")
         val linuxDir = manager.linuxDir(root)
