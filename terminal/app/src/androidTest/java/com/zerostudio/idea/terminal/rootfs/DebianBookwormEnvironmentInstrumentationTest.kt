@@ -55,6 +55,8 @@ class DebianBookwormEnvironmentInstrumentationTest {
             RootfsInstaller.isInstalled(context, artifact),
         )
         assertTrue("Debian rootfs must contain /etc/os-release", File(rootfsDir, "etc/os-release").isFile)
+        val nonRootHome = File(rootfsDir, "home/zerostudio")
+        if (!nonRootHome.isDirectory) assertTrue("Unable to create Debian Host home", nonRootHome.mkdirs())
 
         val prefix = context.filesDir.parentFile
             ?: throw AssertionError("Unable to resolve Terminal app data prefix")
@@ -227,6 +229,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
         assertEquals("debian", values["ROOTFS_ID"])
         assertEquals("bookworm", values["ROOTFS_CODENAME"])
         assertTrue("Guest must use glibc, not Android Bionic", values["GLIBC_VERSION"]?.startsWith("glibc ") == true)
+        assertFalse("Guest uid must be returned", values["SESSION_UID"].isNullOrBlank())
         if (rootMode) {
             assertEquals("Root mode must map the guest uid to 0", "0", values["SESSION_UID"])
         } else {
@@ -255,6 +258,8 @@ class DebianBookwormEnvironmentInstrumentationTest {
             )
         }
 
+        sessionEnvironmentFile.delete()
+        sessionTmp.deleteRecursively()
         return values
     }
 
