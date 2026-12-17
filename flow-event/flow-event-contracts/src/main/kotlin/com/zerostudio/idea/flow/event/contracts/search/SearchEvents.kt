@@ -17,7 +17,7 @@ public sealed interface SearchEvent : Event
  */
 public object SearchTopics {
   public val events: EventTopic<SearchEvent> =
-    EventTopic.of<SearchEvent>("zerostudio.search.events")
+    EventTopic.of<SearchEvent>("zerostudio.search.events", schemaVersion = 1)
 }
 
 /**
