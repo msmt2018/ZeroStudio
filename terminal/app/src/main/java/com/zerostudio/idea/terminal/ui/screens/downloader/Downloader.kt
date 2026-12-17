@@ -74,7 +74,8 @@ fun Downloader(
     var needsDownload by remember { mutableStateOf(false) }
     var setupError by remember { mutableStateOf<String?>(null) }
     var retryToken by remember { mutableIntStateOf(0) }
-    val needsRootfsBackend = Settings.working_Mode == WorkingMode.UBUNTU ||\n        Settings.working_Mode == WorkingMode.UBUNTU_ROOT
+    val needsRootfsBackend = Settings.working_Mode == WorkingMode.UBUNTU ||
+        Settings.working_Mode == WorkingMode.UBUNTU_ROOT
     var selectedBackend by remember {
         mutableStateOf(Settings.rootfs_execution_backend.takeIf { it == "proroot" } ?: "proot")
     }
