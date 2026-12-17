@@ -8,7 +8,6 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -43,12 +42,12 @@ class DebianBookwormEnvironmentInstrumentationTest {
             debianVersions,
         )
 
-        val artifact = UbuntuRootfsCatalog.resolve(
-            version = "Debian 12 Bookworm",
-            supportedAndroidAbis = arrayOf("arm64-v8a"),
-        )
-        assertNotNull("Debian Bookworm ARM64 catalog entry is missing", artifact)
-        artifact!!
+        val artifact = checkNotNull(
+            UbuntuRootfsCatalog.resolve(
+                version = "Debian 12 Bookworm",
+                supportedAndroidAbis = arrayOf("arm64-v8a"),
+            )
+        ) { "Debian Bookworm ARM64 catalog entry is missing" }
 
         val rootfsDir = File(context.filesDir, artifact.rootfsRelativePath)
         assertTrue(
@@ -200,7 +199,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
                 environment()["TERMIX_ENV_FILE"] = guestEnvironmentPath
                 environment()["TERM"] = "xterm-256color"
                 environment()["LANG"] = "C.UTF-8"
-                environment()["PATH"] = "/system/bin:/system/xbin:${File(prefix, "local/bin").absolutePath}"
+                environment()["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
             }
             .start()
 
@@ -228,7 +227,11 @@ class DebianBookwormEnvironmentInstrumentationTest {
         assertEquals("debian", values["ROOTFS_ID"])
         assertEquals("bookworm", values["ROOTFS_CODENAME"])
         assertTrue("Guest must use glibc, not Android Bionic", values["GLIBC_VERSION"]?.startsWith("glibc ") == true)
-        assertEquals(if (rootMode) "0" else "0".takeIf { values["SESSION_UID"] == "0" } ?: values["SESSION_UID"], values["SESSION_UID"])
+        if (rootMode) {
+            assertEquals("Root mode must map the guest uid to 0", "0", values["SESSION_UID"])
+        } else {
+            assertFalse("Host mode must not map the guest uid to 0", values["SESSION_UID"] == "0")
+        }
         assertEquals(marker, values["ZERO_SESSION_MARKER"])
         assertEquals(if (rootMode) "/root" else "/home/zerostudio", values["HOME"])
         assertEquals("/tmp", values["TMPDIR"])
