@@ -59,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
+import java.io.File
 import org.koin.core.parameter.parametersOf
 
 @Composable
@@ -102,6 +103,7 @@ private fun WorkspaceTerminalContent(
     var finished by remember(root) { mutableStateOf(false) }
     var settings by remember(root) { mutableStateOf(loadWorkspaceTerminalSettings(context, root.orEmpty())) }
     var backend by remember(root) { mutableStateOf(settings.backend) }
+    var rootSessionAuthorized by remember(root) { mutableStateOf(false) }
     var showRuntimeConfig by remember(root) { mutableStateOf(false) }
     var draftSettings by remember(root) { mutableStateOf(settings) }
     var configError by remember(root) { mutableStateOf<String?>(null) }
@@ -124,6 +126,7 @@ private fun WorkspaceTerminalContent(
         sessionClient,
         backend,
         settings,
+        rootSessionAuthorized,
     ) {
         value = TerminalSessionUiState.Loading
         val current = root
@@ -149,6 +152,8 @@ private fun WorkspaceTerminalContent(
             when {
                 preparation.second == null -> TerminalSessionUiState.NotInstalled
                 preparation.second == false -> TerminalSessionUiState.BackendUnavailable(capability)
+                backend == WorkspaceRuntimeBackend.CHROOT && !rootSessionAuthorized ->
+                    TerminalSessionUiState.RootConfirmationRequired(capability)
                 else -> {
                     if (!isActive) return@produceState
                     val createdResult = runCatching {
@@ -213,6 +218,7 @@ private fun WorkspaceTerminalContent(
             WorkspaceRuntimeSelector(
                 backend = backend,
                 onSelect = {
+                    if (it != backend) rootSessionAuthorized = false
                     backend = it
                     settings = settings.copy(backend = it)
                     root?.let { currentRoot -> saveWorkspaceTerminalSettings(context, currentRoot, settings) }
@@ -229,6 +235,29 @@ private fun WorkspaceTerminalContent(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 is TerminalSessionUiState.BackendUnavailable -> ChrootSimulationPanel(root, currentState.capability, settings.copy(backend = backend))
+                is TerminalSessionUiState.RootConfirmationRequired -> {
+                    ChrootSimulationPanel(root, currentState.capability, settings.copy(backend = backend))
+                    AlertDialog(
+                        onDismissRequest = { backend = WorkspaceRuntimeBackend.PROOT; rootSessionAuthorized = false },
+                        title = { Text("确认启动 Root chroot 会话") },
+                        text = {
+                            Text(
+                                "该会话将以设备 Root 权限执行。chroot 不是安全沙箱，Guest 中的 root 命令可能修改宿主系统、访问设备节点、读取应用可访问的数据或改变挂载状态。ZeroStudio 会记录本次会话的运行配置（不记录环境变量值）；交互式 root shell 中的任意命令无法被可靠地逐条拦截。仅在确认信任当前 Rootfs 和命令来源后继续。"
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                runCatching { appendRootSessionAudit(context, root.orEmpty(), settings.copy(backend = backend)) }
+                                    .onSuccess { rootSessionAuthorized = true; configError = null }
+                                    .onFailure { configError = "无法写入 Root 会话审计记录，已阻止启动：${it.message}" }
+                            }) { Text("记录审计并启动") }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { backend = WorkspaceRuntimeBackend.PROOT; rootSessionAuthorized = false }) { Text("取消并切换 PRoot") }
+                        },
+                    )
+                    configError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
                 is TerminalSessionUiState.Failed -> Text(
                     text = "启动失败：${currentState.message}",
                     style = MaterialTheme.typography.bodyMedium,
@@ -536,6 +565,44 @@ private fun TerminalExtraKey(
     )
 }
 
+
+/**
+ * Durable, privacy-conscious audit record for privileged sessions.
+ * Environment values and command text are intentionally excluded.
+ */
+private fun appendRootSessionAudit(
+    context: android.content.Context,
+    root: String,
+    settings: WorkspaceTerminalSettings,
+) {
+    val rootfs = context.filesDir.resolve("workspaces").resolve(root).resolve("linux").canonicalPath
+    val mounts = buildList {
+        if (settings.bindDev) add("/dev")
+        if (settings.bindProc) add("/proc")
+        if (settings.bindSys) add("/sys")
+        add("workspace:/workspace")
+        add("skills:/skills")
+    }
+    val environmentKeys = settings.environmentMap().keys.sorted()
+    fun field(value: String) = value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace(" ", "\\s")
+    val record = listOf(
+        "timestamp=${System.currentTimeMillis()}",
+        "event=chroot_session_authorized",
+        "workspace=${field(root)}",
+        "rootfs=${field(rootfs)}",
+        "shell=${field(settings.shell)}",
+        "cwd=${field(settings.workingDirectory)}",
+        "loginShell=${settings.loginShell}",
+        "mounts=${field(mounts.joinToString(","))}",
+        "environmentKeys=${field(environmentKeys.joinToString(","))}",
+    ).joinToString(" ") + "\n"
+    val auditFile = context.filesDir.resolve("audit/root-session-audit.log")
+    check(auditFile.parentFile?.mkdirs() == true || auditFile.parentFile?.isDirectory == true) {
+        "Cannot create audit directory"
+    }
+    auditFile.appendText(record, Charsets.UTF_8)
+}
+
 private fun TerminalSession.writeText(text: String) {
     val bytes = text.toByteArray()
     write(bytes, 0, bytes.size)
@@ -545,6 +612,7 @@ private sealed interface TerminalSessionUiState {
     data object Loading : TerminalSessionUiState
     data object NotInstalled : TerminalSessionUiState
     data class BackendUnavailable(val capability: WorkspaceRuntimeCapability?) : TerminalSessionUiState
+    data class RootConfirmationRequired(val capability: WorkspaceRuntimeCapability?) : TerminalSessionUiState
     data class Failed(val message: String) : TerminalSessionUiState
     data class Ready(val session: TerminalSession) : TerminalSessionUiState
 }
