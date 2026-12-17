@@ -5,7 +5,7 @@ ROOTFS_ID=${TERMIX_ROOTFS_ID:-ubuntu-24.04-arm64}
 ROOTFS_DIR=$PREFIX/files/LinuxSystem/$ROOTFS_ID
 ROOTFS_ARCHIVE=$PREFIX/files/${TERMIX_ROOTFS_ARCHIVE:-$ROOTFS_ID.tar.gz}
 PROOT_BIN=$PREFIX/local/bin/proot
-PROROOT_BIN=$PREFIX/files/runtime/proroot/libproroot.so
+PROROOT_BIN=$PREFIX/files/runtime/proroot/v1.2.8/libproroot.so
 LIB_DIR=$PREFIX/local/lib
 LINKER=${LINKER:-/system/bin/linker}
 [ -f /system/bin/linker64 ] && LINKER=/system/bin/linker64
@@ -19,6 +19,7 @@ run_rootfs_runtime() {
       echo "Selected proroot runtime is not installed: $PROROOT_BIN" >&2
       return 127
     fi
+    if [ "${1:-}" = "-E" ]; then shift 2; fi
     PROROOT_TMP_DIR="${PROROOT_TMP_DIR:-$PREFIX/tmp}" "$PROROOT_BIN" "$@"
   else
     "$LINKER" "$PROOT_BIN" --kill-on-exit "$@"
@@ -440,4 +441,4 @@ if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
     -b /proc/self/fd:/dev/fd \
     "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
 fi
-exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "\$TERMIX_SHELL" ]; then exec "\$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
+exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
