@@ -2031,14 +2031,16 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
           if (uri != null) {
-            runCatching {
+            try {
               context.contentResolver.takePersistableUriPermission(
                   uri,
                   Intent.FLAG_GRANT_READ_URI_PERMISSION,
               )
+              offlineUri = uri
+              offlineUriStr = uri.toString()
+            } catch (error: SecurityException) {
+              addLog("The document provider did not grant persistent read access: ${error.message}")
             }
-            offlineUri = uri
-            offlineUriStr = uri.toString()
           }
         }
 
