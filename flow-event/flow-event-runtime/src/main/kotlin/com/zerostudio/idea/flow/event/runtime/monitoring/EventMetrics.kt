@@ -20,7 +20,19 @@ public data class RuntimeEventMetricSnapshot(
   public val noSubscriberCount: Long = 0L,
   /** Number of publish calls rejected by all matching partitions. */
   public val rejectedDeliveryCount: Long = 0L,
-)
+) {
+  init {
+    require(totalCount >= 0L && successCount >= 0L && failureCount >= 0L)
+    require(totalDurationNanos >= 0L && maxDurationNanos >= 0L)
+    require(maxDurationNanos <= totalDurationNanos)
+    require(acceptedDeliveryCount >= 0L && partiallyAcceptedDeliveryCount >= 0L)
+    require(noSubscriberCount >= 0L && rejectedDeliveryCount >= 0L)
+    require(acceptedDeliveryCount <= totalCount)
+    require(partiallyAcceptedDeliveryCount <= totalCount)
+    require(noSubscriberCount <= totalCount)
+    require(rejectedDeliveryCount <= totalCount)
+  }
+}
 
 /** Fixed-cardinality counters; no topic, scope, user, or payload labels are accumulated. */
 internal class EventMetrics {
@@ -62,7 +74,7 @@ internal class EventMetrics {
   }
 
   fun snapshot(): List<RuntimeEventMetricSnapshot> = synchronized(lock) {
-    Collections.unmodifiableList(RuntimeEventKind.entries.map { kind ->
+    immutableSnapshotList(RuntimeEventKind.entries.map { kind ->
       val metric = metrics.getValue(kind)
       RuntimeEventMetricSnapshot(
         kind = kind,
