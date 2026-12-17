@@ -39,7 +39,7 @@ Runtime 当前 Gradle 配置：
 
 ## 2. Runtime 当前生产源码树
 
-PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 19 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction + 11 个 Monitoring），分支合计 55 个生产 Kotlin 文件：
+PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；当前 PR 分支已增加 28 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction + 20 个 Monitoring），分支合计 63 个生产 Kotlin 文件。此数量为 2026-12-18 本轮权威清点，覆盖后续追加的 R9 诊断治理源码：
 
 ```text
 flow-event-runtime/
@@ -112,7 +112,7 @@ flow-event-runtime/
 
 | 文件 | 当前职责 | 状态/备注 |
 |---|---|---|
-| ApplicationEventRuntime.kt | 应用 root Hub/Domain 接入；并发首次创建复用 application Domain；显式关闭委托；暴露 Hub health snapshot | [x] 不接管 Hilt parent scope |
+| ApplicationEventRuntime.kt | 应用 root Hub/Domain 接入；并发首次创建复用 application Domain；显式关闭委托；暴露 Hub health snapshot 和 Hub-owned periodic sampling | [x] 不接管 Hilt parent scope |
 | hub/EventHubConfig.kt | Hub 的 bus、parent scope、shutdown/release adapters 配置 | [x] |
 | hub/EventHubId.kt | Hub 稳定身份值 | [x] |
 | hub/FlowEventHub.kt | Hub 生命周期、Domain 创建、close 协调 | [x] |
@@ -197,6 +197,15 @@ flow-event-runtime/
 | monitoring/RuntimeEventObservation.kt | payload-free 单次操作观测值 | [branch] |
 | monitoring/RuntimeEventObserver.kt | per-Hub 同步 observer SPI 与 no-op 默认实现 | [branch] |
 | monitoring/RuntimeEventDeliveryOutcome.kt | Fixed-cardinality publish admission result | [branch] |
+| monitoring/PeriodicEventSampler.kt | Caller-owned Hub scope、串行周期采样、取消与失败隔离 | [branch] |
+| monitoring/CoreQueueObserverAdapter.kt | bounded ScopeId 输入，聚合 Core lifecycle/publisher counters | [branch] |
+| monitoring/DiagnosticsEventExporter.kt | consent-gated、allow-listed Runtime/Core diagnostics projection | [branch] |
+| monitoring/DiagnosticsEventSnapshot.kt | 无 Topic/Scope ID、payload、trace、Throwable 的聚合导出 DTO | [branch] |
+| monitoring/DiagnosticsEventSnapshotProvider.kt | 受策略控制的可选 monitor snapshot provider | [branch] |
+| monitoring/DiagnosticsExportConsent.kt | 同步 consent read + export/revocation serialization port | [branch] |
+| monitoring/DiagnosticsRetentionPolicy.kt | in-memory snapshot 数量和 monotonic age 上限 | [branch] |
+| monitoring/DiagnosticsSamplingPolicy.kt | 30s–24h interval、默认 60s、Scope count 上限 | [branch] |
+| monitoring/InMemoryDiagnosticsEventSink.kt | 仅进程内、有界、按时间清理的 diagnostics sink | [branch] |
 
 ## 4. Runtime 测试源码树
 
@@ -241,13 +250,13 @@ src/test/kotlin/com/zerostudio/idea/flow/event/runtime/
 | 文件 | 职责 | 状态 |
 |---|---|---|
 | core/app/.../flow/event/di/FlowEventRuntimeQualifier.kt | Application scope Hilt qualifier | [x] |
-| core/app/.../flow/event/di/FlowEventRuntimeModule.kt | SingletonComponent 提供有界 InMemoryEventBus、application scope、ApplicationEventRuntime 和 ConnectivityMonitor | [x] |
+| core/app/.../flow/event/di/FlowEventRuntimeModule.kt | SingletonComponent 提供有界 InMemoryEventBus、application scope、ApplicationEventRuntime、ConnectivityMonitor 与 consented Diagnostics graph | [x] R9 composition source wired |
 | core/app/.../flow/event/settings/SettingsEventBridge.kt | Preference sink → Settings Topic；revision、bounded queue、overflow snapshot、subscription lifecycle | [x] |
 | core/app/.../flow/event/settings/SettingsEventRevisionClock.kt | 进程内递增 ContractRevision 与事件构造 | [x] |
 | core/app/.../flow/event/network/ConnectivityEventBridge.kt | ConnectivityMonitor → Network Topic；subscriber-first、StateFlow projection、bounded retry | [x] |
 | core/common/.../managers/PreferenceFlowEventSink.java | value-free preference mutation sink interface | [x] |
 | core/common/.../managers/PreferenceManager.java | 旧 EventBus 与新 Flow sink 并行通知 | [~] 兼容期 |
-| core/app/.../app/IDEApplication.kt | application-scope RuntimeStartupTransaction；按序启动 Application Domain、Settings/Connectivity bridge；失败时逆序 cancel/join 并关闭 Runtime；Settings 消费与 preference re-read | [x] startup transaction 已接线；旧 EventBus 仍并行 |
+| core/app/.../app/IDEApplication.kt | application-scope RuntimeStartupTransaction；按序启动 Application Domain、Settings/Connectivity bridge；ready 后启动已同意的 Diagnostics sampler | [x] startup transaction 与 opt-in diagnostics start 已接线；旧 EventBus 仍并行 |
 
 ### 5.2 App test sources
 
@@ -447,3 +456,20 @@ Runtime production inventory is now **57 Kotlin files** (35 base + 22 PR-only); 
 ## Contracts schema-version ownership cross-reference — 2026-12-18
 
 The Runtime source map records the Contracts compatibility boundary: all 18 domain Topic roots source their declared schema version from `flow-event-contracts/common/ContractSchemaVersions.kt`. Runtime adapters must publish the Topic's declared version and must not hard-code a parallel version. The registry centralizes the current compile-time baseline only; it does not assert serialization/wire compatibility or close Contracts C1. Producer/consumer migration review remains mandatory for incompatible payload changes. No test source or test plan was added.
+
+
+## R9 application diagnostics composition — 2026-12-18
+
+**SOURCE wired; ACCEPTANCE open.**
+
+| Application source | Responsibility | State |
+|---|---|---|
+| core/app/.../diagnostics/SharedPreferencesDiagnosticsExportConsent.kt | Default-off explicit opt-in; serializes export writes with consent revocation; stores consent only | [branch] |
+| core/app/.../diagnostics/ConsentAwareRuntimeEventObserver.kt | Lazily creates EventMonitor only after consent; clears in-memory trace/metrics on revocation | [branch] |
+| core/app/.../diagnostics/ApplicationDiagnosticsController.kt | Starts the Hub-owned sampler only after Runtime readiness and persisted consent; bounds sampled scopes; clears sink on revoke | [branch] |
+| core/app/.../flow/event/di/FlowEventRuntimeModule.kt | Wires consent port, observer, exporter, retention sink, policy and controller through Hilt SingletonComponent | [x] PR modification |
+| core/app/.../app/IDEApplication.kt | Calls startIfConsented only after Application Domain and Settings/Connectivity bridges reach startup commit | [x] PR modification |
+
+Operational policy: consent defaults to false; no observer monitor is instantiated while disabled. Sampling defaults to 60 seconds with a hard minimum of 30 seconds, maximum 24 hours, one-interval initial delay, and 64 sampled scopes (hard maximum 256). Scope IDs are input-only to Core aggregation and are not included in exported snapshots. Retention is process-local only, at most 12 snapshots and one hour by default; no file, database, log or network persistence is implemented. Revocation is serialized against in-flight sink writes, then cancels/joins sampling and clears observer and sink memory.
+
+The app exposes `ApplicationDiagnosticsController.setExportConsent` for a settings owner, but no user-facing Settings UI currently calls it. This UI/consumer connection remains open. Sampling duration currently measures the Core projection portion, not exporter sink latency; a device-side callback-cost budget still requires evidence. Exact-head Gradle/API verification remains pending. No test source or test plan was added.
