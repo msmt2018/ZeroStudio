@@ -29,8 +29,34 @@ class EnvironmentManager(
     val paths: EnvironmentPaths = EnvironmentPaths.from(context),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-  private val preferences =
-      context.applicationContext.getSharedPreferences("environment-capability-index", Context.MODE_PRIVATE)
+  private val appContext = context.applicationContext
+  private val preferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+    appContext.getSharedPreferences("environment-capability-index", Context.MODE_PRIVATE)
+  }
+  private val mutableStates =
+      MutableStateFlow(
+          EnvironmentCapability.values().associateWith { EnvironmentCapabilityState(it) }
+      )
+  val states: StateFlow<Map<EnvironmentCapability, EnvironmentCapabilityState>> =
+      mutableStates.asStateFlow()
+
+  /** Restore cached capability metadata without trusting it as a fresh validation result. */
+  suspend fun loadPersistedIndex() {
+    val restored = withContext(ioDispatcher) {
+      EnvironmentCapability.values().associateWith { capability ->
+        EnvironmentCapabilityState(
+            capability = capability,
+            status = readStatus(capability),
+            checkedAtEpochMillis = preferences.getLong(key(capability, "checkedAt"), 0L)
+                .takeIf { it > 0L },
+            fingerprint = preferences.getString(key(capability, "fingerprint"), null),
+            detail = preferences.getString(key(capability, "detail"), null),
+        )
+      }
+    }
+    mutableStates.value = mutableStates.value + restored
+  }
+
   private val capabilityMutexes = ConcurrentHashMap<EnvironmentCapability, Mutex>()
   private fun mutexFor(capability: EnvironmentCapability) =
       capabilityMutexes.getOrPut(capability) { Mutex() }
@@ -87,7 +113,7 @@ class EnvironmentManager(
             fingerprint = checked.fingerprint,
             detail = checked.detail,
         )
-        persist(state)
+        withContext(ioDispatcher) { persist(state) }
         publish(state)
         state
       }
@@ -104,7 +130,7 @@ class EnvironmentManager(
   suspend fun invalidate(capability: EnvironmentCapability) {
     mutexFor(capability).withLock {
       val state = EnvironmentCapabilityState(capability, CapabilityStatus.UNKNOWN)
-      persist(state)
+      withContext(ioDispatcher) { persist(state) }
       publish(state)
     }
   }
