@@ -45,6 +45,8 @@ class EnvironmentInstallWorker(
 
     return try {
       TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
+      val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
+      manager.prepareBaseDirectories().getOrThrow()
       var latestProgress = 0f
       var latestLog = ""
       val progressLock = Any()
@@ -78,7 +80,6 @@ class EnvironmentInstallWorker(
         "protoc" -> EnvironmentCapability.PROTOC
         else -> EnvironmentCapability.ANDROID_SDK
       }
-      val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
       val state = manager.verify(capability, force = true)
       if (state.isReady) Result.success()
       else if (runAttemptCount < MAX_RETRIES) Result.retry()
