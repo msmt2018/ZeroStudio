@@ -75,6 +75,7 @@ import com.zerostudio.idea.terminal.resources.drawables
 import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
+import me.zerostudio.rootfscatalog.RootfsCatalog
 import com.zerostudio.idea.terminal.ui.components.TerminalEnvironmentSegmentedSelector
 import com.zerostudio.idea.terminal.ui.components.terminalEnvironmentDescriptionRes
 import com.zerostudio.idea.terminal.ui.components.terminalEnvironmentFromWorkingMode
@@ -271,9 +272,20 @@ private fun TerminalSettings() {
     var mode by remember { mutableIntStateOf(Settings.working_Mode) }
     var shell by remember { mutableIntStateOf(Settings.default_shell) }
     var closeBehavior by remember { mutableIntStateOf(Settings.close_last_session_behavior) }
+    val context = LocalContext.current
+    val catalogEntries = remember(context) {
+        runCatching { RootfsCatalog.load(context) }.getOrDefault(emptyList())
+    }
     var scrollback by remember { mutableIntStateOf(Settings.scrollback_lines) }
     var linuxVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
-    var rootfsSourceId by remember { mutableStateOf(UbuntuRootfsCatalog.sourceId(Settings.linux_distribution_version)) }
+    var rootfsSourceId by remember {
+        mutableStateOf(
+            catalogEntries.firstOrNull { it.url == Settings.linux_distribution_version }?.sourceId
+                ?: UbuntuRootfsCatalog.sourceId(Settings.linux_distribution_version),
+        )
+    }
+    var selectedVersionKey by remember { mutableStateOf("") }
+    var selectedBuildMenuExpanded by remember { mutableStateOf(false) }
     var useCustomRootfsUrl by remember { mutableStateOf(Settings.use_custom_rootfs_url) }
     var customRootfsUrl by remember { mutableStateOf(Settings.custom_rootfs_url) }
     val environment = terminalEnvironmentFromWorkingMode(mode)
@@ -319,46 +331,99 @@ private fun TerminalSettings() {
                                 },
                             )
                             if (environment.versions.isNotEmpty()) {
+                                val deviceArchitecture = Build.SUPPORTED_ABIS.firstNotNullOfOrNull(RootfsCatalog::archiveArchitecture)
+                                val sourceVersions = remember(catalogEntries, rootfsSourceId, Build.SUPPORTED_ABIS.contentHashCode()) {
+                                    RootfsCatalog.versions(catalogEntries, rootfsSourceId, Build.SUPPORTED_ABIS)
+                                }
+                                val recommendedEntry = remember(catalogEntries, rootfsSourceId, Build.SUPPORTED_ABIS.contentHashCode()) {
+                                    RootfsCatalog.recommended(catalogEntries, rootfsSourceId, Build.SUPPORTED_ABIS)
+                                }
+                                val currentEntry = catalogEntries.firstOrNull { it.url == linuxVersion }
+                                val selectedVersion = sourceVersions.firstOrNull { it.key == selectedVersionKey }
+                                    ?: sourceVersions.firstOrNull { it.key == currentEntry?.versionKey }
+                                    ?: sourceVersions.firstOrNull { it.key == recommendedEntry?.versionKey }
+                                    ?: sourceVersions.firstOrNull()
+                                val selectedBuild = selectedVersion?.builds?.firstOrNull { it.url == linuxVersion }
+                                    ?: selectedVersion?.builds?.firstOrNull { it.url == Settings.linux_distribution_version }
+                                    ?: selectedVersion?.latest
                                 Text("下载源", style = MaterialTheme.typography.labelLarge)
                                 Column(Modifier.selectableGroup()) {
-                                    UbuntuRootfsCatalog.sourceGroups.forEach { source ->
+                                    RootfsCatalog.sources.forEach { source ->
                                         SettingsChoice(
                                             title = source.title,
                                             summary = source.description,
                                             selected = rootfsSourceId == source.id,
                                         ) {
                                             rootfsSourceId = source.id
-                                            val recommended = UbuntuRootfsCatalog.versions(source.id).firstOrNull { UbuntuRootfsCatalog.isRecommended(it) }
+                                            val recommended = RootfsCatalog.recommended(
+                                                catalogEntries, source.id, Build.SUPPORTED_ABIS,
+                                            )
+                                            selectedVersionKey = recommended?.versionKey.orEmpty()
                                             if (recommended != null) {
-                                                linuxVersion = recommended
-                                                Settings.linux_distribution_version = recommended
+                                                linuxVersion = recommended.url
+                                                Settings.linux_distribution_version = recommended.url
                                             }
                                         }
                                     }
                                 }
-                                Text("可用版本", style = MaterialTheme.typography.labelLarge)
-                                val deviceArch = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
-                                    when (abi) { "arm64-v8a" -> "ARM64"; "armeabi-v7a" -> "ARMHF"; "x86_64" -> "AMD64"; else -> null }
-                                } ?: "未知"
-                                Text("当前设备首选架构：$deviceArch", style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Column(Modifier.selectableGroup()) {
-                                    for (version in UbuntuRootfsCatalog.versions(rootfsSourceId)) {
-                                        SettingsChoice(
-                                            title = version,
-                                            summary = when {
-                                                version == linuxVersion && UbuntuRootfsCatalog.isRecommended(version) -> "当前选择 · 🟢 推荐 · 设备架构优先匹配"
-                                                version == linuxVersion -> "当前 Rootfs 版本"
-                                                UbuntuRootfsCatalog.isRecommended(version) -> "🟢 推荐版本"
-                                                version.startsWith("Debian ") && version.contains("Cloud") -> "Debian LXC Cloud 用户态"
-                                                version.startsWith("Debian ") -> "Debian LXC Default 标准用户态"
-                                                version.endsWith("-minimal") || version.endsWith("-daily") -> "Ubuntu Base 最小版；安装后初始化 APT 开发环境"
-                                                else -> "Ubuntu WSL 标准用户态"
-                                            },
-                                            selected = linuxVersion == version,
-                                        ) {
-                                            linuxVersion = version
-                                            Settings.linux_distribution_version = version
+                                Text("可用版本与架构", style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    "当前设备首选架构：${deviceArchitecture?.uppercase() ?: "未知"}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                if (catalogEntries.isEmpty()) {
+                                    Text("Rootfs 索引加载失败，请检查应用资源包。", color = MaterialTheme.colorScheme.error)
+                                } else {
+                                    Column(Modifier.selectableGroup()) {
+                                        sourceVersions.forEach { version ->
+                                            val compatible = version.architecture == deviceArchitecture
+                                            SettingsChoice(
+                                                title = "${version.releaseLabel} · ${version.architecture.uppercase()}",
+                                                summary = buildString {
+                                                    append(when (version.profile) {
+                                                        "minimal" -> "Ubuntu Base 最小版"
+                                                        "standard" -> "Ubuntu WSL 标准版"
+                                                        "default" -> "Debian LXC Default"
+                                                        "cloud" -> "Debian LXC Cloud"
+                                                        else -> version.profile
+                                                    })
+                                                    if (compatible) append(" · 设备架构匹配")
+                                                    if (version.recommended) append(" · 🟢 推荐")
+                                                    append(" · ${version.builds.size} 个构建")
+                                                },
+                                                selected = selectedVersion?.key == version.key,
+                                            ) {
+                                                selectedVersionKey = version.key
+                                                linuxVersion = version.latest.url
+                                                Settings.linux_distribution_version = version.latest.url
+                                            }
+                                        }
+                                    }
+                                    selectedVersion?.let { version ->
+                                        Text("构建版本", style = MaterialTheme.typography.labelLarge)
+                                        Box {
+                                            TextButton(onClick = { selectedBuildMenuExpanded = true }) {
+                                                Text(selectedBuild?.lastModified ?: selectedBuild?.build ?: "最新构建")
+                                            }
+                                            DropdownMenu(
+                                                expanded = selectedBuildMenuExpanded,
+                                                onDismissRequest = { selectedBuildMenuExpanded = false },
+                                            ) {
+                                                version.builds.forEach { build ->
+                                                    DropdownMenuItem(
+                                                        text = {
+                                                            Text(listOfNotNull(build.lastModified ?: build.build, build.size)
+                                                                .joinToString(" · "))
+                                                        },
+                                                        onClick = {
+                                                            linuxVersion = build.url
+                                                            Settings.linux_distribution_version = build.url
+                                                            selectedBuildMenuExpanded = false
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
