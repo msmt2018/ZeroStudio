@@ -16,6 +16,7 @@ load_core_environment() {
     fi
 }
 load_core_environment
+[ -f /opt/zerostudio/run-rootfs-command.sh ] && . /opt/zerostudio/run-rootfs-command.sh
 
 resolve_runtime_hostname() {
     if [ -n "$TERMIX_GUEST_HOSTNAME" ]; then
@@ -268,6 +269,9 @@ launch_interactive_shell() {
         reattach_tty_streams || true
         case "$shell_name" in
             bash)
+                if [ -s /opt/zerostudio/bashrc ]; then
+                    exec "$TERMIX_SHELL" --rcfile /opt/zerostudio/bashrc -i
+                fi
                 exec "$TERMIX_SHELL" -i
                 ;;
             zsh|ksh)
