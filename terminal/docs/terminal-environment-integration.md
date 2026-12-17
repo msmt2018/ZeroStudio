@@ -15,24 +15,6 @@ Call `Environment.init(applicationContext)` before reading these paths. `Environ
 
 ## 2. Runtime layering
 
-### Android shell
-
-`AndroidShellEnvironment.getEnvironment()` initializes and imports the core environment first. Android shell defaults are then applied for `HOME`, `PATH`, `TMPDIR`, `TERM`, locale and Android runtime variables.
-
-This ordering is intentional: core toolchain variables are inherited, while Android shell semantics retain control over colliding shell variables.
-
-### Termux shell
-
-`TermuxShellEnvironment` extends the Android environment and retains Termux-owned `HOME`, `PREFIX`, `TMPDIR` and binary search order.
-
-For non-failsafe sessions, PATH order is:
-
-1. Termux `$PREFIX/bin`
-2. Core `JAVA_HOME/bin`
-3. Core Android SDK `cmdline-tools/latest/bin`
-
-On Android 7 and later, `LD_LIBRARY_PATH` remains unset for normal Termux sessions so Termux binaries can use their ELF RUNPATH.
-
 ### Terminal app sessions
 
 `MkSession` in `terminal:app` is the authoritative integration point for terminal sessions. It starts from `Environment.putEnvironment()`, then overlays the existing Terminal/PRoot runtime contract. The final map is serialized to the `TerminalSession` process environment and also written to `dev-environment/env.d/terminal-session.sh` for the guest login shell:
@@ -66,15 +48,11 @@ Host paths exposed to a guest are usable only where the corresponding host direc
 
 ## 4. Build wiring
 
-- `:terminal:shared` already depends on `:core:common` and can import the shared Environment from Android/Termux shell implementations.
-- `:terminal:app` declares a direct `:core:common` dependency because `MkSession` now imports and uses the same API directly.
+- `:terminal:app` declares a direct `:core:common` dependency. Its `MkSession` is the sole integration point for the app's RootFS terminal sessions.
+- `terminal:shared` shell environment implementations are intentionally unchanged; this integration does not assume that `terminal:app` routes sessions through them.
 
 ## 5. Verification checklist
 
-- Compile `:terminal:shared` and `:terminal:app` for Debug and Release.
-- Verify Android shell receives core JDK/SDK/NDK/CMake/Kotlin/Gradle variables.
-- Verify Termux PATH ordering and that normal Android 7+ sessions do not receive `LD_LIBRARY_PATH`.
-- Verify failsafe Termux sessions do not receive the non-failsafe PATH/TMPDIR overrides.
-- Verify Android mode PATH includes available IDE toolchain binaries.
+- Compile `:terminal:app` for Debug and Release.
 - Verify every RootFS (Alpine/Arch/Ubuntu, root and non-root) loads `env.d/terminal-session.sh`, retains all core toolchain variables, and restores guest `HOME`, `TMPDIR`, PATH and loader semantics.
 - Verify Alpine/Arch startup scripts still execute and pending command variables override defaults exactly once.
