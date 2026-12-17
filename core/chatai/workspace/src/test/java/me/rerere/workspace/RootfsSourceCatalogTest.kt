@@ -54,6 +54,19 @@ class RootfsSourceCatalogTest {
     }
 
     @Test
+    fun rejectsUnsafeHttpsUrlVariants() {
+        listOf(
+            "https://user:pass@example.org/rootfs.tar.gz",
+            "https://example.org:8443/rootfs.tar.gz",
+            "https://example.org/rootfs.tar.gz#fragment",
+        ).forEach { url ->
+            assertThrows(IllegalArgumentException::class.java) {
+                RootfsSourceCatalog.validateArchiveUrl(url)
+            }
+        }
+    }
+
+    @Test
     fun groupsSourcesAndKeepsAllVersionsVisible() {
         assertEquals(
             listOf("ubuntu-wsl-standard", "ubuntu-base-minimal", "debian-lxc-default", "debian-lxc-cloud"),
