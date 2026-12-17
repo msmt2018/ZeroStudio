@@ -15,7 +15,6 @@ load_core_environment() {
     fi
 }
 load_core_environment
-[ -f /opt/zerostudio/run-rootfs-command.sh ] && . /opt/zerostudio/run-rootfs-command.sh
 
 resolve_runtime_hostname() {
     if [ -n "$TERMIX_GUEST_HOSTNAME" ]; then
@@ -119,6 +118,8 @@ if [[ ! -f /linkerconfig/ld.config.txt ]];then
     mkdir -p /linkerconfig
     touch /linkerconfig/ld.config.txt
 fi
+
+[ -f /opt/zerostudio/run-rootfs-command.sh ] && . /opt/zerostudio/run-rootfs-command.sh
 
 if [ "$#" -eq 0 ]; then
     source /etc/profile
