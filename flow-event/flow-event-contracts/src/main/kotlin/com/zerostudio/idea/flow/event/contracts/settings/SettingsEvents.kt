@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.settings
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.ContractRevision
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -16,7 +18,7 @@ public sealed interface SettingsEvent : Event
  */
 public object SettingsTopics {
   public val events: EventTopic<SettingsEvent> =
-    EventTopic.of<SettingsEvent>("zerostudio.settings.events", schemaVersion = 1)
+    EventTopic.of<SettingsEvent>("zerostudio.settings.events", schemaVersion = ContractSchemaVersions.SETTINGS)
 }
 
 /**
