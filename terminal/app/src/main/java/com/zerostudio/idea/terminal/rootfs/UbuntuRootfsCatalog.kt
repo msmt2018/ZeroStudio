@@ -144,6 +144,9 @@ object UbuntuRootfsCatalog {
         version: String,
         supportedAndroidAbis: Array<String>,
     ): UbuntuRootfsArtifact? {
+        if (version.trim().startsWith("https://", ignoreCase = true)) {
+            return resolveCatalogUrl(version, supportedAndroidAbis)
+        }
         val release = releases.firstOrNull { it.id == version.trim() } ?: return null
         val architecture = RootfsArchitecture.fromSupportedAbis(supportedAndroidAbis)
             ?.takeIf { it in release.supportedAbis }
@@ -156,6 +159,10 @@ object UbuntuRootfsCatalog {
         version: String,
         androidAbi: String,
     ): UbuntuRootfsArtifact? {
+        if (version.trim().startsWith("https://", ignoreCase = true)) {
+            val architecture = RootfsArchitecture.fromAndroidAbi(androidAbi) ?: return null
+            return resolveCatalogUrl(version, architecture)
+        }
         val release = releases.firstOrNull { it.id == version.trim() } ?: return null
         val architecture = RootfsArchitecture.fromAndroidAbi(androidAbi)
             ?.takeIf { it in release.supportedAbis }
@@ -166,6 +173,75 @@ object UbuntuRootfsCatalog {
 
     fun rootfsId(version: String, supportedAndroidAbis: Array<String>): String? =
         resolve(version, supportedAndroidAbis)?.rootfsId
+
+    private fun resolveCatalogUrl(url: String, supportedAndroidAbis: Array<String>): UbuntuRootfsArtifact? {
+        val architecture = RootfsArchitecture.fromSupportedAbis(supportedAndroidAbis) ?: return null
+        return resolveCatalogUrl(url, architecture)
+    }
+
+    private fun resolveCatalogUrl(url: String, architecture: RootfsArchitecture): UbuntuRootfsArtifact? {
+        val value = url.trim()
+        val uri = runCatching { URI(value) }.getOrNull() ?: return null
+        if (!uri.scheme.equals("https", true) || uri.host.isNullOrBlank() || uri.userInfo != null) return null
+        val parts = uri.path.orEmpty().split('/').filter(String::isNotBlank)
+        val fileName = parts.lastOrNull() ?: return null
+        val host = uri.host.lowercase()
+        val path = uri.path.orEmpty()
+        val distro: String
+        val release: String
+        val profile: String
+        val extension: String
+        val archiveArch = when {
+            host == "images.linuxcontainers.org" -> parts.getOrNull(parts.indexOf("debian") + 2)
+            else -> Regex("(arm64|armhf|amd64|i386|ppc64el|powerpc|s390x|riscv64|loong64)")
+                .find(fileName.lowercase())?.value
+        } ?: return null
+        if (archiveArch != architecture.ubuntuArchiveAbi) return null
+
+        when {
+            host == "cdimage.ubuntu.com" && "ubuntu-base" in parts && fileName.endsWith(".tar.gz") -> {
+                val i = parts.indexOf("ubuntu-base")
+                distro = "ubuntu"
+                release = if (parts.getOrNull(i + 1) == "releases") parts.getOrNull(i + 2) ?: return null
+                    else parts.getOrNull(i + 1) ?: return null
+                profile = "minimal"
+                extension = "tar.gz"
+            }
+            host == "cloud-images.ubuntu.com" && "wsl" in parts && fileName.endsWith(".rootfs.tar.gz") -> {
+                val i = parts.indexOf("wsl")
+                distro = "ubuntu"
+                release = if (parts.getOrNull(i + 1) == "releases") parts.getOrNull(i + 2) ?: return null
+                    else parts.getOrNull(i + 1) ?: return null
+                profile = "standard"
+                extension = "tar.gz"
+            }
+            host == "images.linuxcontainers.org" && "debian" in parts && fileName == "rootfs.tar.xz" -> {
+                val i = parts.indexOf("debian")
+                distro = "debian"
+                release = parts.getOrNull(i + 1) ?: return null
+                profile = parts.getOrNull(i + 3)?.takeIf { it == "default" || it == "cloud" } ?: return null
+                extension = "tar.xz"
+            }
+            else -> return null
+        }
+        val digest = MessageDigest.getInstance("SHA-256").digest(value.toByteArray())
+            .take(6).joinToString("") { "%02x".format(it) }
+        val id = "$distro-$release-$profile-${architecture.ubuntuArchiveAbi}-$digest"
+            .replace(Regex("[^A-Za-z0-9._-]"), "-")
+        val directory = value.substringBefore('?').substringBefore('#').substringBeforeLast('/')
+        return UbuntuRootfsArtifact(
+            release = release,
+            archiveVersion = release,
+            releasePath = path.substringBeforeLast('/'),
+            architecture = architecture,
+            archiveFileName = fileName,
+            localArchiveFileName = "$id.$extension",
+            downloadUrl = value,
+            checksumUrl = "$directory/SHA256SUMS",
+            rootfsId = id,
+            checksumRequired = true,
+        )
+    }
 
     fun resolveCustom(
         url: String,
