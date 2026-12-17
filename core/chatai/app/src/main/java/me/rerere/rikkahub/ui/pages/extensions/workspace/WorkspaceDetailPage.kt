@@ -22,6 +22,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -83,6 +84,7 @@ import me.rerere.workspace.RootfsInstallStage
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceStorageArea
+import me.rerere.workspace.RootfsSourceCatalog
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -480,6 +482,7 @@ private fun RootfsProgress(progress: RootfsInstallProgress) {
                     stringResource(R.string.workspace_detail_extracting, progress.entriesExtracted, entry)
                 }
 
+                RootfsInstallStage.INITIALIZING -> "Initializing Ubuntu/Debian packages and checking glibc…"
                 RootfsInstallStage.INSTALLED -> stringResource(R.string.workspace_detail_install_complete)
             },
             style = MaterialTheme.typography.bodySmall,
@@ -496,7 +499,13 @@ private fun InstallRootfsDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var url by rememberSaveable(workspace.id) { mutableStateOf(DEFAULT_ROOTFS_URL) }
+    var useCustomUrl by rememberSaveable(workspace.id) { mutableStateOf(false) }
+    var selectedSourceId by rememberSaveable(workspace.id) {
+        mutableStateOf(RootfsSourceCatalog.DEFAULT_SOURCE_ID)
+    }
+    var customUrl by rememberSaveable(workspace.id) { mutableStateOf("") }
+    var sourceMenuExpanded by rememberSaveable(workspace.id) { mutableStateOf(false) }
+    val selectedSource = RootfsSourceCatalog.find(selectedSourceId) ?: RootfsSourceCatalog.default
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -508,19 +517,64 @@ private fun InstallRootfsDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.workspace_detail_download_url)) },
-                    maxLines = 5,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Checkbox(
+                        checked = useCustomUrl,
+                        onCheckedChange = { useCustomUrl = it },
+                    )
+                    Text(
+                        text = "自定义安装源 URL",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                if (useCustomUrl) {
+                    OutlinedTextField(
+                        value = customUrl,
+                        onValueChange = { customUrl = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.workspace_detail_download_url)) },
+                        supportingText = {
+                            Text("仅接受 HTTPS 直链：.tar.gz、.tar.xz、.tgz、.txz 或 .wsl")
+                        },
+                        maxLines = 4,
+                    )
+                } else {
+                    Box {
+                        TextButton(onClick = { sourceMenuExpanded = true }) {
+                            Text(selectedSource.title)
+                        }
+                        DropdownMenu(
+                            expanded = sourceMenuExpanded,
+                            onDismissRequest = { sourceMenuExpanded = false },
+                        ) {
+                            RootfsSourceCatalog.presets.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.title) },
+                                    onClick = {
+                                        selectedSourceId = preset.id
+                                        sourceMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        text = selectedSource.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(url.trim()) },
-                enabled = url.isNotBlank(),
+                onClick = {
+                    onConfirm(if (useCustomUrl) customUrl.trim() else selectedSource.url)
+                },
+                enabled = if (useCustomUrl) customUrl.isNotBlank() else true,
             ) {
                 Text(stringResource(R.string.common_install))
             }
@@ -805,5 +859,4 @@ internal fun String.toShellStatusLabel(): String = when (this) {
     else -> lowercase()
 }
 
-private const val DEFAULT_ROOTFS_URL =
-    "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.3-base-arm64.tar.gz"
+
