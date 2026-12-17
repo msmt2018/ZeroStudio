@@ -28,7 +28,7 @@ import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalScreen
 import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
-import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.RootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsDownloader
 import com.zerostudio.idea.terminal.rootfs.RootfsInstaller
@@ -500,7 +500,7 @@ private data class DownloadFile(
 private suspend fun setupEnvironment(
     filesToDownload: List<DownloadFile>,
     workingMode: Int,
-    rootfsArtifact: UbuntuRootfsArtifact?,
+    rootfsArtifact: RootfsArtifact?,
     archInstallStatus: String,
     onProgress: (DownloadProgressSnapshot) -> Unit,
     onStatus: (String) -> Unit,
