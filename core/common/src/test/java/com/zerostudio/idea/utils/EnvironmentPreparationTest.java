@@ -47,6 +47,23 @@ public class EnvironmentPreparationTest {
     assertThat(second).isSameInstanceAs(first);
   }
 
+
+  @Test
+  public void projectsDirectoryIsCreatedOnlyWhenProjectStorageIsRequested() throws Exception {
+    Context context = RuntimeEnvironment.getApplication();
+    Environment.init(context);
+
+    File isolatedProjectsDir =
+        new File(Environment.ROOT, "projects-lazy-" + java.util.UUID.randomUUID());
+    Environment.setProjectDir(isolatedProjectsDir);
+
+    Environment.prepareDirectoriesAsync().get(10, TimeUnit.SECONDS);
+    assertThat(isolatedProjectsDir.exists()).isFalse();
+
+    Environment.ensureProjectsDirectoryAsync().get(10, TimeUnit.SECONDS);
+    assertThat(isolatedProjectsDir.isDirectory()).isTrue();
+  }
+
   @Test
   public void secondaryPreparationWaitsForBaseAndCreatesFeatureDirectories() throws Exception {
     Context context = RuntimeEnvironment.getApplication();
