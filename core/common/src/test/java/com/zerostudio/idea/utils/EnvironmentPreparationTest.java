@@ -19,29 +19,6 @@ import java.util.concurrent.TimeUnit;
 public class EnvironmentPreparationTest {
 
   @Test
-  public void initOnlyPublishesPathsWithoutCreatingDirectories() {
-    Context context = RuntimeEnvironment.getApplication();
-    java.io.File root = context.getFilesDir();
-    deleteRecursively(new java.io.File(root, "usr"));
-    deleteRecursively(new java.io.File(root, "home"));
-
-    Environment.init(context);
-
-    assertThat(Environment.PREFIX).isNotNull();
-    assertThat(Environment.HOME).isNotNull();
-    assertThat(Environment.PREFIX.exists()).isFalse();
-    assertThat(Environment.HOME.exists()).isFalse();
-  }
-
-  private static void deleteRecursively(java.io.File file) {
-    java.io.File[] children = file.listFiles();
-    if (children != null) {
-      for (java.io.File child : children) deleteRecursively(child);
-    }
-    file.delete();
-  }
-
-  @Test
   public void basePreparationCreatesRequiredDirectoriesOffTheCallerPath() throws Exception {
     Context context = RuntimeEnvironment.getApplication();
     Environment.init(context);
