@@ -42,13 +42,13 @@ class UbuntuRootfsCatalogTest {
     @Test
     fun resolvesCustomHttpsRootfsArchive() {
         val artifact = UbuntuRootfsCatalog.resolveCustom(
-            "https://example.org/rootfs/custom.tar.gz",
+            "https://example.org/rootfs/arm64/custom.tar.gz",
             "arm64-v8a",
         )
 
         assertNotNull(artifact)
         assertEquals("custom.tar.gz", artifact!!.archiveFileName)
-        assertEquals(false, artifact.checksumRequired)
+        assertTrue(artifact.checksumRequired)
         assertTrue(artifact.downloadUrl.endsWith("/rootfs/custom.tar.gz"))
     }
 
