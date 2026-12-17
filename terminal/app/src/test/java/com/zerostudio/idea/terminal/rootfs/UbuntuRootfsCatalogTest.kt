@@ -8,15 +8,15 @@ import org.junit.Test
 
 class UbuntuRootfsCatalogTest {
     @Test
-    fun resolvesArm64UbuntuBaseArtifact() {
+    fun resolvesArm64UbuntuStandardWslArtifact() {
         val artifact = UbuntuRootfsCatalog.resolve("24.04", "arm64-v8a")
 
         assertNotNull(artifact)
         assertEquals("arm64", artifact!!.architecture.ubuntuArchiveAbi)
-        assertEquals("ubuntu-base-24.04.5-base-arm64.tar.gz", artifact.archiveFileName)
-        assertEquals("ubuntu-24.04-arm64.tar.gz", artifact.localArchiveFileName)
-        assertEquals("ubuntu-24.04-arm64", artifact.rootfsId)
-        assertTrue(artifact.checksumUrl.endsWith("/24.04/release/SHA256SUMS"))
+        assertEquals("ubuntu-noble-wsl-arm64-24.04lts.rootfs.tar.gz", artifact.archiveFileName)
+        assertEquals("ubuntu-24.04-standard-arm64.tar.gz", artifact.localArchiveFileName)
+        assertEquals("ubuntu-24.04-standard-arm64", artifact.rootfsId)
+        assertTrue(artifact.checksumUrl.endsWith("/wsl/releases/noble/current/SHA256SUMS"))
     }
 
     @Test
@@ -25,8 +25,37 @@ class UbuntuRootfsCatalogTest {
 
         assertNotNull(artifact)
         assertEquals("amd64", artifact!!.architecture.ubuntuArchiveAbi)
-        assertEquals("ubuntu-26.04-amd64", artifact.rootfsId)
+        assertEquals("ubuntu-26.04-minimal-amd64", artifact.rootfsId)
         assertTrue(artifact.downloadUrl.endsWith("ubuntu-base-26.04.1-base-amd64.tar.gz"))
+    }
+
+    @Test
+    fun resolvesUbuntuBaseMinimalWhenExplicitlySelected() {
+        val artifact = UbuntuRootfsCatalog.resolve("24.04-minimal", "arm64-v8a")
+
+        assertNotNull(artifact)
+        assertEquals("ubuntu-base-24.04.5-base-arm64.tar.gz", artifact!!.archiveFileName)
+        assertEquals("ubuntu-24.04-minimal-minimal-arm64", artifact.rootfsId)
+        assertTrue(artifact.checksumUrl.endsWith("/noble/release/SHA256SUMS"))
+    }
+
+    @Test
+    fun resolvesCustomHttpsRootfsArchive() {
+        val artifact = UbuntuRootfsCatalog.resolveCustom(
+            "https://example.org/rootfs/custom.tar.gz",
+            "arm64-v8a",
+        )
+
+        assertNotNull(artifact)
+        assertEquals("custom.tar.gz", artifact!!.archiveFileName)
+        assertEquals(false, artifact.checksumRequired)
+        assertTrue(artifact.downloadUrl.endsWith("/rootfs/custom.tar.gz"))
+    }
+
+    @Test
+    fun rejectsNonArchiveCustomUrl() {
+        assertNull(UbuntuRootfsCatalog.resolveCustom("https://example.org/", "arm64-v8a"))
+        assertNull(UbuntuRootfsCatalog.resolveCustom("http://example.org/rootfs.tar.gz", "arm64-v8a"))
     }
 
     @Test
