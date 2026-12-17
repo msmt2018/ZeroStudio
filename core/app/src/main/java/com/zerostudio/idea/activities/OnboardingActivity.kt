@@ -34,6 +34,7 @@ import com.github.appintro.AppIntroPageTransformerType
 import com.zerostudio.idea.R
 import com.zerostudio.idea.R.string
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
+import com.zerostudio.idea.app.traceStartupSection
 import com.zerostudio.idea.fragments.onboarding.GreetingFragment
 import com.zerostudio.idea.fragments.onboarding.OdSdkToolInstallFragment
 import com.zerostudio.idea.fragments.onboarding.OnboardingInfoFragment
@@ -211,7 +212,13 @@ class OnboardingActivity : AppIntro2() {
   }
 
   private fun isSetupCompleted(): Boolean {
-    return SdkChecker.isEnvironmentReadySync() && checkAllPermissionsGranted()
+    val environmentReady =
+        traceStartupSection("Onboarding.environmentCheck") {
+          SdkChecker.isEnvironmentReadySync()
+        }
+    val permissionsGranted =
+        traceStartupSection("Onboarding.permissionCheck") { checkAllPermissionsGranted() }
+    return environmentReady && permissionsGranted
   }
 
   private fun tryNavigateToMainIfSetupIsCompleted(): Boolean {
