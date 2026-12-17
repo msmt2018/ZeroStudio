@@ -305,7 +305,13 @@ public final class Environment {
     env.put("SYSROOT", PREFIX.getAbsolutePath());
     env.put("PROJECTS", PROJECTS_DIR.getAbsolutePath());
     env.put("TMPDIR", TMP_DIR.getAbsolutePath());
-    
+
+    // Common Unix terminal variables are part of the IDE process contract.
+    // Keep them here so app processes do not need AndroidShellEnvironment.
+    env.put("LANG", "en_US.UTF-8");
+    env.put("COLORTERM", "truecolor");
+    env.put("TERM", "xterm-256color");
+
     // LD_LIBRARY_PATH is crucial for binaries linked against libs in usr/lib
     env.put("LD_LIBRARY_PATH", LIB_DIR.getAbsolutePath() + ":" + 
                 new File(JAVA_HOME, "lib").getAbsolutePath());
