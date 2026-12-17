@@ -165,47 +165,11 @@ object RootfsCatalog {
     }
 
     private fun parse(row: JSONArray): RootfsCatalogEntry? {
-        val url = row.optString(0).takeIf(String::isNotBlank) ?: return null
-        val uri = runCatching { URI(url) }.getOrNull() ?: return null
-        val path = uri.path.orEmpty()
-        val parts = path.split('/').filter(String::isNotBlank)
-        val name = parts.lastOrNull() ?: return null
-        val host = uri.host.orEmpty()
-        val modified = row.optString(1).takeIf(String::isNotBlank)
-        val size = row.optString(2).takeIf(String::isNotBlank)
-
-        if (host == "cdimage.ubuntu.com" && "ubuntu-base" in parts && name.endsWith(".tar.gz")) {
-            val base = parts.indexOf("ubuntu-base")
-            val release = if (parts.getOrNull(base + 1) == "releases") parts.getOrNull(base + 2) else parts.getOrNull(base + 1)
-            val arch = architectureFrom(name) ?: return null
-            val buildStart = if (parts.getOrNull(base + 1) == "releases") base + 3 else base + 2
-            val build = parts.drop(buildStart).dropLast(1).joinToString("/").takeIf { it.isNotBlank() }
-            return RootfsCatalogEntry(url, name, UBUNTU_BASE_MINIMAL, "ubuntu",
-                release.orEmpty(), releaseLabel(release.orEmpty()), "minimal", arch, build,
-                "tar.gz", modified, size)
-        }
-
-        if (host == "cloud-images.ubuntu.com" && "wsl" in parts && name.endsWith(".rootfs.tar.gz")) {
-            val i = parts.indexOf("wsl")
-            val release = if (parts.getOrNull(i + 1) == "releases") parts.getOrNull(i + 2) else parts.getOrNull(i + 1)
-            val arch = architectureFrom(name) ?: return null
-            return RootfsCatalogEntry(url, name, UBUNTU_WSL_STANDARD, "ubuntu",
-                release.orEmpty(), releaseLabel(release.orEmpty()), "standard", arch,
-                parts.dropLast(1).lastOrNull(), "tar.gz", modified, size)
-        }
-
-        if (host == "images.linuxcontainers.org" && "debian" in parts && name == "rootfs.tar.xz") {
-            val i = parts.indexOf("debian")
-            val release = parts.getOrNull(i + 1) ?: return null
-            val arch = parts.getOrNull(i + 2) ?: return null
-            val profile = parts.getOrNull(i + 3) ?: return null
-            if (profile != "default" && profile != "cloud") return null
-            return RootfsCatalogEntry(url, name,
-                if (profile == "default") DEBIAN_LXC_DEFAULT else DEBIAN_LXC_CLOUD,
-                "debian", release, releaseLabel(release), profile, arch,
-                parts.getOrNull(i + 4), "tar.xz", modified, size)
-        }
-        return null
+        val url = row.optString(0).takeIf { it.isNotBlank() } ?: return null
+        val modified = row.optString(1).takeIf { it.isNotBlank() }
+        val size = row.optString(2).takeIf { it.isNotBlank() }?.toLongOrNull()
+        return me.zerostudio.rootfscatalog.catalog.RootfsProviderRegistry()
+            .parse(url, modified, size)
     }
 
     private fun architectureFrom(value: String): String? =
