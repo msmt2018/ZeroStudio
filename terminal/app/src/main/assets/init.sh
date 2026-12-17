@@ -15,6 +15,7 @@ load_core_environment() {
     fi
 }
 load_core_environment
+[ -f /opt/zerostudio/run-rootfs-command.sh ] && . /opt/zerostudio/run-rootfs-command.sh
 
 resolve_runtime_hostname() {
     if [ -n "$TERMIX_GUEST_HOSTNAME" ]; then
@@ -129,6 +130,9 @@ if [ "$#" -eq 0 ]; then
     cd $HOME
     # Use shell from TERMIX_SHELL env var, fallback to bash > ash
     if [ -n "$TERMIX_SHELL" ] && [ -x "$TERMIX_SHELL" ]; then
+        if [ "$(basename "$TERMIX_SHELL")" = "bash" ] && [ -s /opt/zerostudio/bashrc ]; then
+            exec "$TERMIX_SHELL" --rcfile /opt/zerostudio/bashrc -i
+        fi
         exec "$TERMIX_SHELL"
     elif [ -x /bin/bash ]; then
         exec /bin/bash
