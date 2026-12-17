@@ -52,6 +52,47 @@ class RootfsCatalogTest {
     }
 
     @Test
+    fun onlyExposesDebianBookwormPresets() {
+        val entries = listOf(
+            entry(RootfsCatalog.DEBIAN_LXC_DEFAULT, "bookworm", "default", "arm64", "20261213"),
+            entry(RootfsCatalog.DEBIAN_LXC_DEFAULT, "trixie", "default", "arm64", "20261216"),
+            entry(RootfsCatalog.DEBIAN_LXC_DEFAULT, "forky", "default", "arm64", "20261216"),
+            entry(RootfsCatalog.DEBIAN_LXC_CLOUD, "bookworm", "cloud", "arm64", "20261213"),
+            entry(RootfsCatalog.DEBIAN_LXC_CLOUD, "trixie", "cloud", "arm64", "20261216"),
+        )
+
+        val defaultVersions = RootfsCatalog.versions(
+            entries, RootfsCatalog.DEBIAN_LXC_DEFAULT, arrayOf("arm64-v8a"),
+        )
+        val cloudVersions = RootfsCatalog.versions(
+            entries, RootfsCatalog.DEBIAN_LXC_CLOUD, arrayOf("arm64-v8a"),
+        )
+
+        assertEquals(listOf("bookworm"), defaultVersions.map { it.release })
+        assertEquals(listOf("bookworm"), cloudVersions.map { it.release })
+        assertTrue(defaultVersions.single().recommended)
+        assertTrue(cloudVersions.single().recommended)
+    }
+
+    @Test
+    fun recommendsDebianBookwormInsteadOfNewerUnreleasedPresets() {
+        val bookworm = entry(
+            RootfsCatalog.DEBIAN_LXC_DEFAULT, "bookworm", "default", "arm64", "20261213",
+            "https://images.linuxcontainers.org/images/debian/bookworm/arm64/default/20261213/rootfs.tar.xz",
+        )
+        val trixie = entry(
+            RootfsCatalog.DEBIAN_LXC_DEFAULT, "trixie", "default", "arm64", "20261216",
+            "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/20261216/rootfs.tar.xz",
+        )
+
+        val recommended = RootfsCatalog.recommended(
+            listOf(bookworm, trixie), RootfsCatalog.DEBIAN_LXC_DEFAULT, arrayOf("arm64-v8a"),
+        )
+
+        assertEquals(bookworm.url, recommended?.url)
+    }
+
+    @Test
     fun neverRecommendsAnIncompatibleArchitecture() {
         val amd64 = entry("ubuntu-base-minimal", "noble", "minimal", "amd64", "release")
         assertEquals(
