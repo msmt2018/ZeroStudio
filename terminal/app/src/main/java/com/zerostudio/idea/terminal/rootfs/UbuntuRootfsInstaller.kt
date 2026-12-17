@@ -89,6 +89,7 @@ object UbuntuRootfsInstaller {
             Environment.putEnvironment(this, false)
             put("TERMIX_PREFIX", prefix.absolutePath)
             put("TERMIX_ROOTFS_ID", artifact.rootfsId)
+            put("TERMIX_ROOTFS_DISTRIBUTION", artifact.distribution)
             put("TERMIX_ROOTFS_ARCHIVE", installArchive.name)
             put("TERMIX_ROOTFS_RUNTIME", runtimeBackend)
             put("TERMIX_INSTALL_ONLY", "1")
