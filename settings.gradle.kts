@@ -9,6 +9,7 @@ pluginManagement {
     // Resolve Android Gradle Plugin and AndroidX plugin markers from their authoritative Google Maven first.
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    maven("https://repo1.maven.org/maven2/")
     gradlePluginPortal()
     mavenCentral()
     maven("https://maven.scijava.org/content/repositories/public/")
@@ -78,6 +79,7 @@ dependencyResolutionManagement {
   repositories {
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    maven("https://repo1.maven.org/maven2/")
     mavenCentral()
     // This must be in dependencyResolutionManagement, not only pluginManagement.
     maven("https://maven.scijava.org/content/repositories/public/")
@@ -100,8 +102,11 @@ dependencyResolutionManagement {
 val skipNyx = System.getenv("ZEROSTUDIO_SKIP_NYX") == "true"
 
 buildscript {
-  repositories { maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    mavenCentral() }
+  repositories {
+    maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    maven("https://repo1.maven.org/maven2/")
+    mavenCentral()
+  }
   dependencies {
     if (System.getenv("ZEROSTUDIO_SKIP_NYX") != "true") classpath("com.mooltiverse.oss.nyx:gradle:2.5.2")
   }
