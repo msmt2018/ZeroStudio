@@ -39,4 +39,17 @@ class RootfsProviderRegistryTest {
         assertNull(registry.parse("https://example.com/rootfs.tar.xz"))
         assertNull(registry.parse("http://images.linuxcontainers.org/images/debian/trixie/arm64/default/build/rootfs.tar.xz"))
     }
+
+    @Test fun rejectsCredentialedNonStandardPortAndFragmentUrls() {
+        val archive = "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/build/rootfs.tar.xz"
+        assertNull(registry.parse(archive.replace("https://", "https://attacker@example.com@")))
+        assertNull(registry.parse(archive.replace("images.linuxcontainers.org", "images.linuxcontainers.org:8443")))
+        assertNull(registry.parse("$archive#untrusted-fragment"))
+    }
+
+    @Test fun acceptsHttpsSchemeWithoutCaseSensitivity() {
+        val result = registry.parse(URI("HTTPS://cdimage.ubuntu.com/ubuntu-base/releases/noble/release/ubuntu-base-24.04-base-arm64.tar.gz"))
+        assertNotNull(result)
+        assertEquals("ubuntu-base-minimal", result?.sourceId)
+    }
 }
