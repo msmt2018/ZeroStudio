@@ -1,32 +1,43 @@
 # Rootfs source index
 
-`import_merged_catalog.py` is the reproducible importer for the uploaded
-`merged_ubuntu_base_all_files.csv`. It preserves every HTTP/HTTPS file URL
-from the CSV in the generated `entries` array and classifies installable
-archives separately.
+The app bundles a compact installable-archive index at
+`core/rootfs-catalog/src/main/assets/rootfs-archives.json.gz`. The shared
+`:core:rootfs-catalog` Android library reads it and derives distribution,
+release, profile, architecture and build metadata from canonical URLs.
+Terminal and ChatAI Workspace both consume this shared catalogue.
 
-## Generate the full index
+## Regenerate from the merged source CSV
 
 Place `merged_ubuntu_base_all_files.csv` in the repository root, then run:
 
 ```bash
 python3 tools/rootfs/import_merged_catalog.py \
   --input merged_ubuntu_base_all_files.csv \
-  --output terminal/rootfs-sources.generated.json
+  --output tools/rootfs/rootfs-sources.generated.json \
+  --gzip-output core/rootfs-catalog/src/main/assets/rootfs-archives.json.gz
+
+python3 -m unittest discover -s tools/rootfs -p 'test_*.py'
 ```
 
-The generated document includes:
-- every URL entry from the CSV, including checksum files, signatures, manifests and metadata;
-- an `installable` flag and reason for every entry;
-- Ubuntu Base minimal `.tar.gz` archives;
-- Ubuntu WSL standard `.rootfs.tar.gz` archives;
-- Debian LXC `default` and `cloud` `rootfs.tar.xz` archives;
-- release, profile, architecture, archive format and sibling `SHA256SUMS` URL where applicable.
+The full JSON output preserves every valid HTTP(S) URL and classifies supporting
+checksums, signatures, manifests, zsync and other resources. The compressed
+runtime asset contains only directly installable tar Rootfs archives. The
+runtime schema stores compact tuples `[url, lastModified, size]`; the app
+derives all other metadata from the URL.
 
-`disk.qcow2` and `rootfs.squashfs` are retained in the index but are not passed to
-the tar Rootfs installer. Their storage/loop-mount lifecycle requires a different
-backend.
+SquashFS and disk images remain non-installable until a dedicated mount/loop
+installer backend exists.
 
-The current app presets are intentionally small and stable. The generated index
-is the complete import source for populating version pickers and mirrors without
-hand-maintaining hundreds of dated URLs.
+## Source and recommendation policy
+
+- Ubuntu WSL Standard
+- Ubuntu Base Minimal
+- Debian LXC Default
+- Debian LXC Cloud
+
+All dated builds are grouped by release, profile and architecture. The newest
+build is selected by default; earlier builds remain selectable. Ubuntu 24.04
+Noble is the first recommendation for both Ubuntu profiles. Debian 13 Trixie
+is the first recommendation for Debian Default and Cloud. Android ABIs map to
+Linux `arm64`, `armhf` or `amd64`; other architectures remain visible but
+cannot be installed unless the device supports them.
