@@ -31,7 +31,7 @@ The final environment is serialized from a keyed map, so a later layer replaces 
 
 - Alpine, Alpine Root, Arch, Arch Root, Ubuntu, Ubuntu Root, Debian and Debian Root sessions all mount the same app-owned `dev-environment` directory at `/opt/zerostudio`.
 - `MkSession` regenerates `env.d/sessions/<session-id>.sh` for each new session from the complete Environment-backed session map, using shell-safe single-quote escaping.
-- Alpine and Arch source the session-specific file through `TERMIX_ENV_FILE`. Ubuntu sources the same path after its existing `activate.sh` setup. Debian host/root launchers source it after the guest login profile has initialized. Session-specific files prevent concurrent terminal tabs from overwriting one another.
+- Alpine and Arch source the session-specific file through `TERMIX_ENV_FILE` for both interactive shells and command-mode init invocations. Ubuntu sources the same path after its existing `activate.sh` and guest login-profile setup. Debian host/root launchers source it after the guest login profile has initialized. Session-specific files prevent concurrent terminal tabs from overwriting one another.
 - The init scripts are refreshed from the APK assets on each session creation; an older on-disk launcher cannot silently bypass the new environment integration.
 - The generated file imports all core variables, then restores guest-native `HOME=/root`, `TMPDIR=/tmp`, and guest `LD_LIBRARY_PATH` behavior. The original host paths remain available as toolchain variables; Android loader paths are not allowed to replace the Linux guest loader path.
 
