@@ -170,7 +170,6 @@ inline fun baseProject(
           packageName.setValue(newPackage)
         }
 
-        Environment.mkdirIfNotExits(Environment.PROJECTS_DIR)
 
         // Create the click listener that will be used
         val browseClickListener = View.OnClickListener {
