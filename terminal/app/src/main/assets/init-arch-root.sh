@@ -72,6 +72,7 @@ ARGS="$ARGS -b /data"
 ARGS="$ARGS -b /sys"
 ARGS="$ARGS -b /dev/urandom:/dev/random"
 ARGS="$ARGS -b /proc"
+ARGS="$ARGS -b $TERMIX_PREFIX/dev-environment:/opt/zerostudio"
 
 if [ -e "/proc/self/fd" ]; then
  ARGS="$ARGS -b /proc/self/fd:/dev/fd"
