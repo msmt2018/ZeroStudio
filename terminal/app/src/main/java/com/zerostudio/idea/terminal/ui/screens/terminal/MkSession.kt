@@ -19,6 +19,7 @@ import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
+import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.terminal.service.PulseAudioServer
 import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
 import com.termux.terminal.TerminalEmulator
@@ -32,6 +33,10 @@ object MkSession {
         activity: MainActivity, sessionClient: TerminalSessionClient, session_id: String,workingMode:Int
     ): TerminalSession {
         with(activity) {
+            // Make the same IDE toolchain environment available to every terminal
+            // session. Rootfs-specific values are layered on top below so guest HOME,
+            // PATH and loader paths remain isolated from the Android host.
+            Environment.init(applicationContext)
             Rootfs.ensureDevelopmentEnvironment()
             val envVariables = mapOf(
                 "ANDROID_ART_ROOT" to System.getenv("ANDROID_ART_ROOT"),
@@ -120,25 +125,33 @@ object MkSession {
                 it.mkdirs()
             }
 
-            val env = mutableListOf(
-                "PATH=${System.getenv("PATH")}:/sbin:${localBinDir().absolutePath}",
-                "HOME=/sdcard",
-                "PUBLIC_HOME=${getExternalFilesDir(null)?.absolutePath}",
-                "COLORTERM=truecolor",
-                "TERM=xterm-256color",
-                "LANG=C.UTF-8",
-                "BIN=${localBinDir()}",
-                "DEBUG=${BuildConfig.DEBUG}",
-                "PREFIX=${filesDir.parentFile!!.path}",
-                "LD_LIBRARY_PATH=${localLibDir().absolutePath}",
-                "LINKER=${if(File("/system/bin/linker64").exists()){"/system/bin/linker64"}else{"/system/bin/linker"}}",
-                "NATIVE_LIB_DIR=${applicationInfo.nativeLibraryDir}",
-                "PKG=${packageName}",
-                "RISH_APPLICATION_ID=${packageName}",
-                "PKG_PATH=${applicationInfo.sourceDir}",
-                "PROOT_TMP_DIR=${sessionTmpDir.absolutePath}",
-                "TMPDIR=${getTempDir().absolutePath}"
-            )
+            val env = linkedMapOf<String, String>().apply {
+                // Core IDE toolchain variables: JAVA_HOME, ANDROID_HOME, NDK_HOME,
+                // CMAKE_HOME, KOTLINC_HOME, GRADLE_USER_HOME, PROJECTS, TMPDIR, etc.
+                Environment.putEnvironment(this, false)
+
+                // Android host / PRoot runtime variables. These deliberately override
+                // colliding core defaults without discarding the remaining toolchain map.
+                put("PATH", "${System.getenv("PATH") ?: "/system/bin:/system/xbin"}:/sbin:${localBinDir().absolutePath}")
+                put("HOME", "/sdcard")
+                put("PUBLIC_HOME", getExternalFilesDir(null)?.absolutePath.orEmpty())
+                put("COLORTERM", "truecolor")
+                put("TERM", "xterm-256color")
+                put("LANG", "C.UTF-8")
+                put("BIN", localBinDir().absolutePath)
+                put("DEBUG", BuildConfig.DEBUG.toString())
+                put("PREFIX", filesDir.parentFile!!.path)
+                // Do not leak the IDE's host LD_LIBRARY_PATH into a Linux guest.
+                // PRoot's Android-side helper libraries remain the only loader path.
+                put("LD_LIBRARY_PATH", localLibDir().absolutePath)
+                put("LINKER", if (File("/system/bin/linker64").exists()) "/system/bin/linker64" else "/system/bin/linker")
+                put("NATIVE_LIB_DIR", applicationInfo.nativeLibraryDir)
+                put("PKG", packageName)
+                put("RISH_APPLICATION_ID", packageName)
+                put("PKG_PATH", applicationInfo.sourceDir)
+                put("PROOT_TMP_DIR", sessionTmpDir.absolutePath)
+                put("TMPDIR", getTempDir().absolutePath)
+            }
 
             ubuntuArtifact?.let { artifact ->
                 env += "TERMIX_ROOTFS_ID=${artifact.rootfsId}"
@@ -157,7 +170,8 @@ object MkSession {
             }
             env.add("TERMIX_SHELL=$shellPath")
 
-            env.addAll(envVariables.map { "${it.key}=${it.value}" })
+            // Preserve only Android variables that actually exist on this device.
+            envVariables.forEach { (name, value) -> value?.let { env[name] = it } }
 
             localDir().child("stat").apply {
                 if (exists().not()){
@@ -171,8 +185,11 @@ object MkSession {
                 }
             }
 
-            pendingCommand?.env?.let {
-                env.addAll(it)
+            pendingCommand?.env?.forEach { entry ->
+                val separator = entry.indexOf('=')
+                if (separator > 0) {
+                    env[entry.substring(0, separator)] = entry.substring(separator + 1)
+                }
             }
 
             val args: Array<String>
@@ -224,7 +241,7 @@ object MkSession {
                 shell,
                 workingDir,
                 args,
-                env.toTypedArray(),
+                env.map { (name, value) -> "$name=$value" }.toTypedArray(),
                 Settings.scrollback_lines,
                 sessionClient,
             )
