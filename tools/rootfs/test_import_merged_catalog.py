@@ -119,6 +119,9 @@ class RootfsCatalogImportTest(unittest.TestCase):
             self.assertEqual(2, urls_index["entryCount"])
             self.assertEqual(2, len(urls_index["urls"]))
             self.assertIn("SHA256SUMS", urls_index["urls"][1])
+            generated_document = json.loads(generated.read_text(encoding="utf-8"))
+            self.assertEqual(2, generated_document["sourceStats"]["hostCounts"]["cloud-images.ubuntu.com"])
+            self.assertEqual(1, generated_document["sourceStats"]["archiveCounts"]["ubuntu-wsl-standard"])
 
             first_archive = archives.read_bytes()
             first_urls = all_urls.read_bytes()
