@@ -35,7 +35,7 @@ import kotlinx.coroutines.runBlocking
 class KtfmtCliFormatter(private val context: Context, private val file: File) : CodeFormatter {
 
   override fun format(source: String): String {
-    if (!KtfmtEnv.isInstalled()) return source
+    if (!KtfmtEnv.isInstalledCached()) return source
 
     // 获取项目根目录 (用于 .editorconfig 读取)
     // 治本：projectDir 改 nullable 后，未打开工程时回退到 file.parentFile（保留旧语义）
