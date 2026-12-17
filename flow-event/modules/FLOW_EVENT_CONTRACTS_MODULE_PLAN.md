@@ -288,3 +288,8 @@ C1 source hardening now enforces the KDoc rule that `ConnectivityChanged.network
 - [ ] Identify authoritative producer/consumer call sites before approving any future schema migration.
 
 Explicit topic version declarations establish a baseline only. They do not imply that serialization, persisted-event migration, cross-process wire compatibility or all 18 domain integrations exist. C1 remains partial. No test source or test plan was added.
+
+
+## 14. Canonical schema-version registry — 2026-12-18
+
+Added `common/ContractSchemaVersions.kt` as the single compile-time source for the 18 aggregate Topic schema versions. All 18 Topic declarations now reference their named constant; 17 remain version 1 and Network remains version 2. A schema bump must be deliberate and accompanied by producer/consumer compatibility review. The registry does not implement serialization or migration and does not close C1 compatibility acceptance. Contracts production inventory increases from 19 to 20 Kotlin files. No tests or test plans were added.
