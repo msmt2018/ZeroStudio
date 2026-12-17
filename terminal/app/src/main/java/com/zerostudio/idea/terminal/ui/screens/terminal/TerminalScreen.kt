@@ -300,7 +300,7 @@ fun TerminalScreen(
         }
 
         fun openAddSessionDialog() {
-            val initialEnvironment = terminalEnvironmentFromWorkingMode(Settings.working_Mode)
+            val initialEnvironment = terminalEnvironmentFromWorkingMode(Settings.working_Mode, Rootfs.rootfsArtifact(Settings.working_Mode)?.distribution)
             selectedNewSessionEnvironment = initialEnvironment
             startNewSessionWithRoot = workingModeIsRoot(Settings.working_Mode) && initialEnvironment.supportsRoot
             showAddDialog = true
