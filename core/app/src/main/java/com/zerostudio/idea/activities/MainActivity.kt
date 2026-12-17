@@ -29,6 +29,7 @@ import com.zerostudio.idea.R
 import com.zerostudio.idea.activities.editor.EditorActivityKt
 import com.zerostudio.idea.app.BaseApplication
 import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
+import com.zerostudio.idea.app.traceStartupSection
 import com.zerostudio.idea.fragments.MainFragment
 import com.zerostudio.idea.fragments.TemplateDetailsFragment
 import com.zerostudio.idea.fragments.TemplateListFragment
@@ -80,7 +81,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
+    traceStartupSection("MainActivity.superOnCreate") { super.onCreate(savedInstanceState) }
 
     // if (savedInstanceState == null) {
     // supportFragmentManager
@@ -155,7 +156,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
       }
     }
 
-    viewModel.checkAndOpenLastProject()
+    traceStartupSection("MainActivity.lastProjectCheck") { viewModel.checkAndOpenLastProject() }
 
     if (viewModel.currentScreen.value == -1 && viewModel.previousScreen == -1) {
       viewModel.setScreen(MainViewModel.SCREEN_MAIN)
