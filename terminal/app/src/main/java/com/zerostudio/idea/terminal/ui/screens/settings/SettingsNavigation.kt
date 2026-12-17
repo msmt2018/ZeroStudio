@@ -334,18 +334,16 @@ private fun TerminalSettings() {
                                     }
                                 }
                             }
+                            val changeCustomRootfsUrl: (Boolean) -> Unit = { enabled ->
+                                useCustomRootfsUrl = enabled
+                                Settings.use_custom_rootfs_url = enabled
+                            }
                             PreferenceSwitch(
                                 checked = useCustomRootfsUrl,
-                                onCheckedChange = {
-                                    useCustomRootfsUrl = it
-                                    Settings.use_custom_rootfs_url = it
-                                },
+                                onCheckedChange = changeCustomRootfsUrl,
                                 label = "自定义 Rootfs 下载 URL",
                                 description = "启用后使用下方 HTTPS Rootfs 归档直链，覆盖预设发行版来源。",
-                                onClick = {
-                                    useCustomRootfsUrl = !useCustomRootfsUrl
-                                    Settings.use_custom_rootfs_url = useCustomRootfsUrl
-                                },
+                                onClick = { changeCustomRootfsUrl(!useCustomRootfsUrl) },
                             )
                             if (useCustomRootfsUrl) {
                                 OutlinedTextField(
