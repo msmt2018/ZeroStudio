@@ -20,6 +20,7 @@ import android.app.Application;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Trace;
 
 import com.blankj.utilcode.util.ThrowableUtils;
 import com.zerostudio.idea.buildinfo.BuildInfo;
@@ -71,9 +72,19 @@ public class BaseApplication extends Application {
     // thread-safe, so explicit init in IDEDocumentsProvider / test rules
     // can stay as a defensive measure for contexts that fire before
     // Application.onCreate().
-    Environment.init(this);
+    Trace.beginSection("BaseApp.Environment.init");
+    try {
+      Environment.init(this);
+    } finally {
+      Trace.endSection();
+    }
 
-    mPrefsManager = new PreferenceManager(this);
+    Trace.beginSection("BaseApp.PreferenceManager");
+    try {
+      mPrefsManager = new PreferenceManager(this);
+    } finally {
+      Trace.endSection();
+    }
   }
 
   public void writeException(Throwable th) {
