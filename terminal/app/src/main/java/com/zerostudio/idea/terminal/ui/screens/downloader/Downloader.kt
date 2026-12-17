@@ -74,6 +74,11 @@ fun Downloader(
     var needsDownload by remember { mutableStateOf(false) }
     var setupError by remember { mutableStateOf<String?>(null) }
     var retryToken by remember { mutableIntStateOf(0) }
+    val needsRootfsBackend = Rootfs.requiresRootfs(Settings.working_Mode)
+    var selectedBackend by remember {
+        mutableStateOf(Settings.rootfs_execution_backend.takeIf { it == "proroot" } ?: "proot")
+    }
+    var backendConfirmed by remember { mutableStateOf(!needsRootfsBackend) }
 
     fun appendInstallerLog(line: String) {
         installerLogs += line
@@ -219,6 +224,61 @@ fun Downloader(
             appendInstallerLog("[error] $message")
             toast(message)
         }
+    }
+
+    if (needsRootfsBackend && !backendConfirmed) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("选择 Rootfs 运行后端") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("此选择将用于本次安装，并保存为默认运行后端。之后可在设置中随时切换。")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = selectedBackend == "proot", onClick = { selectedBackend = "proot" })
+                        Column {
+                            Text("PRoot（推荐）", style = MaterialTheme.typography.titleMedium)
+                            Text("默认后端；无需 Android Root，兼容性优先。", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = selectedBackend == "proroot",
+                            enabled = Build.SUPPORTED_ABIS.contains("arm64-v8a"),
+                            onClick = { selectedBackend = "proroot" },
+                        )
+                        Column {
+                            Text("proroot", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+                                    "可选 ARM64 后端；首次启动时校验并安装运行组件。"
+                                } else {
+                                    "当前设备不支持：需要 arm64-v8a。"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = false, enabled = false, onClick = null)
+                        Column {
+                            Text("chroot（暂不可用）", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "需要 Android Root、挂载隔离和权限审计；完整后端尚未交付。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    Settings.rootfs_execution_backend = selectedBackend
+                    backendConfirmed = true
+                }) { Text("确认并继续") }
+            },
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
