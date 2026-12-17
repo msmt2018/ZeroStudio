@@ -7,6 +7,12 @@ import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.runtime.domain.DomainState
 import com.zerostudio.idea.flow.event.runtime.domain.EventDomain
 import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
+import com.zerostudio.idea.flow.event.runtime.monitoring.EventMonitor
+import com.zerostudio.idea.flow.event.runtime.monitoring.EventDropCounter
+import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventFailureKind
+import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventKind
+import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventObservation
+import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventObserver
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DisposableHandle
@@ -28,12 +34,14 @@ import java.util.concurrent.atomic.AtomicReference
  * assumes that closing its jobs also closes transport resources or releases Core scope state.
  * A parent-scope completion also initiates shutdown from an independently owned cleanup scope.
  * The supplied scope matcher remains routing-only and must not be used as an access-control check.
+ * The optional observer is owned and closed by this Hub; its callback is isolated from delivery.
  */
 public class FlowEventHub(
   private val bus: ScopedEventBus,
   parentScope: CoroutineScope,
   private val shutdownBus: suspend () -> Unit,
   private val releaseScope: suspend (ScopeId) -> Boolean,
+  private val observer: RuntimeEventObserver = RuntimeEventObserver.NONE,
 ) {
   private val mutex = Mutex()
   private val closeCompleted = CompletableDeferred<Unit>()
@@ -44,6 +52,7 @@ public class FlowEventHub(
     CoroutineScope(parentScope.coroutineContext.minusKey(Job) + shutdownOwnerJob)
   private val domains = LinkedHashMap<String, EventDomain>()
   private val stateRef = AtomicReference(HubState.OPEN)
+  private val observerFailures = EventDropCounter()
   @Volatile private var parentCompletionHandle: DisposableHandle? = null
 
   init {
@@ -55,15 +64,40 @@ public class FlowEventHub(
   public val state: HubState
     get() = stateRef.get()
 
-  /**
-   * Returns a payload-free snapshot of registered domains. Domain counters are best-effort
-   * samples and must not be used as lifecycle admission or synchronization signals.
-   */
+  /** Returns payload-free health and optional bounded monitoring snapshots. */
   public suspend fun healthSnapshot(): HubHealthSnapshot {
     val (hubState, domainSnapshots) = mutex.withLock {
       stateRef.get() to domains.values.map(EventDomain::healthSnapshot)
     }
-    return HubHealthSnapshot(state = hubState, domains = domainSnapshots)
+    return HubHealthSnapshot(
+      state = hubState,
+      domains = domainSnapshots,
+      monitor = (observer as? EventMonitor)?.snapshot(),
+      observerFailureCount = observerFailures.value,
+    )
+  }
+
+  internal fun observe(
+    kind: RuntimeEventKind,
+    startedAtNanos: Long,
+    topicId: String? = null,
+    scopeType: EventScopeType? = null,
+    failure: Throwable? = null,
+  ) {
+    val duration = (System.nanoTime() - startedAtNanos).coerceAtLeast(0L)
+    val observation = RuntimeEventObservation(
+      kind = kind,
+      durationNanos = duration,
+      succeeded = failure == null,
+      failureKind = failure?.let(RuntimeEventFailureKind::from),
+      topicId = topicId,
+      scopeType = scopeType,
+    )
+    try {
+      observer.onObservation(observation)
+    } catch (_: Exception) {
+      observerFailures.increment()
+    }
   }
 
   public suspend fun createRootDomain(
@@ -111,6 +145,7 @@ public class FlowEventHub(
       return
     }
 
+    val closeStartedAt = System.nanoTime()
     var failure: Throwable? = null
     withContext(NonCancellable) {
       for (domain in domainsToClose) {
@@ -127,6 +162,12 @@ public class FlowEventHub(
       }
       try {
         hubJob.cancelAndJoin()
+      } catch (cause: Throwable) {
+        failure = mergeFailure(failure, cause)
+      }
+      observe(RuntimeEventKind.HUB_CLOSED, closeStartedAt, failure = failure)
+      try {
+        observer.close()
       } catch (cause: Throwable) {
         failure = mergeFailure(failure, cause)
       }
@@ -212,6 +253,7 @@ public class FlowEventHub(
       depth = depth,
     ).also { domain ->
       domains[scope.id.value] = domain
+      observe(RuntimeEventKind.DOMAIN_CREATED, System.nanoTime(), scopeType = scope.type)
     }
   }
 

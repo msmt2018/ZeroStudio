@@ -10,6 +10,7 @@ import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHub
 import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHubFactory
 import com.zerostudio.idea.flow.event.runtime.hub.HubState
 import com.zerostudio.idea.flow.event.runtime.hub.HubHealthSnapshot
+import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventObserver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,13 +20,15 @@ import kotlinx.coroutines.sync.withLock
  *
  * The application domain is an anchor for owned workspace, account, and window domains. Its
  * callers must not close it directly; [close] is the single shutdown boundary for this runtime.
- * The supplied coroutine scope remains owned by the caller.
+ * The supplied coroutine scope remains owned by the caller. The optional observer is transferred
+ * to this runtime's Hub and is closed when [close] completes.
  */
 public class ApplicationEventRuntime(
   bus: ScopedEventBus,
   parentScope: CoroutineScope,
   shutdownBus: suspend () -> Unit,
   releaseScope: suspend (ScopeId) -> Boolean,
+  observer: RuntimeEventObserver = RuntimeEventObserver.NONE,
 ) {
   private val hub: FlowEventHub =
     FlowEventHubFactory.create(
@@ -34,6 +37,7 @@ public class ApplicationEventRuntime(
         parentScope = parentScope,
         shutdownBus = shutdownBus,
         releaseScope = releaseScope,
+        observer = observer,
       )
     )
   private val rootMutex = Mutex()
@@ -42,7 +46,7 @@ public class ApplicationEventRuntime(
   public val state: HubState
     get() = hub.state
 
-  /** Returns an observational snapshot; it does not expose event payloads. */
+  /** Returns payload-free resource and optional monitor snapshots. */
   public suspend fun healthSnapshot(): HubHealthSnapshot = hub.healthSnapshot()
 
   public suspend fun applicationDomain(): EventDomain = rootMutex.withLock {

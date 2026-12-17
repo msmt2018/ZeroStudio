@@ -31,4 +31,7 @@ public class EventHubRegistryHealthSnapshot internal constructor(
 
   public val resourceLeaseCount: Int
     get() = this.hubs.sumOf(HubHealthSnapshot::resourceLeaseCount)
+
+  public val observerFailureCount: Long
+    get() = this.hubs.sumOf(HubHealthSnapshot::observerFailureCount)
 }

@@ -39,7 +39,7 @@ Runtime 当前 Gradle 配置：
 
 ## 2. Runtime 当前生产源码树
 
-PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 8 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction），分支合计 43 个生产 Kotlin 文件：
+PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 8 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction），分支合计 52 个生产 Kotlin 文件：
 
 ```text
 flow-event-runtime/
@@ -247,7 +247,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 | subscription/ | SubscriptionManager.kt、SubscriptionDisposer.kt、SubscriptionOwnership.kt、SubscriptionPolicyResolver.kt | SubscriptionGroup 无法满足实际多 owner 场景 |
 | operation/ | OperationCoordinator.kt | 跨 Domain operation coordination 有明确用例 |
 | recovery/ | EventRecoveryManager.kt、StateResynchronizer.kt、ConsumerHealthMonitor.kt、RecoveryCheckpoint.kt、RetryPolicy.kt、IdempotencyCoordinator.kt | 有 authoritative snapshot/storage adapter 与明确恢复语义 |
-| monitoring/ | EventMetrics.kt、EventTrace.kt、EventMonitor.kt、EventLatencyTracker.kt、EventDropCounter.kt | observer SPI 已定义且有界、脱敏、可关闭 |
+| monitoring/ | EventDropCounter.kt、EventLatencyTracker.kt、EventMetrics.kt、EventMonitor.kt、EventTrace.kt、RuntimeEventFailureKind.kt、RuntimeEventKind.kt、RuntimeEventObservation.kt、RuntimeEventObserver.kt | [branch] 已实现固定维度计数、固定桶延迟直方图、有界 trace、脱敏 observer SPI；Diagnostics/周期采样仍未接入 |
 | failure/ | RuntimeFailure.kt、ClosePhase.kt | 统一 Runtime failure taxonomy 或独立 close-phase 模型有明确需求时再创建；Startup rollback coordinator 已在 startup/ 包实现 |
 | internal/ | DomainRegistryImpl.kt、ScopedEventHub.kt、RuntimeShutdown.kt | 内部拆分能减少复杂度且不泄漏公共 API |
 
@@ -278,7 +278,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 
 - Runtime production inventory: 43 Kotlin files on PR #644 (35 base + 8 branch-only); no Runtime test source was added in this tranche.
 - R8: startup transaction source exists and is wired to `IDEApplication`; mark SOURCE / INTEGRATION only, not Accepted.
-- R9: payload-free on-demand snapshots exist; observer, metrics, tracing, periodic sampling and Diagnostics integration remain unimplemented.
+- R9: payload-free on-demand snapshots plus optional bounded observer/metrics/trace/drop/latency implementation exist on this branch; periodic sampling and Diagnostics integration remain unimplemented.
 - Exact-head verification: pending. Runs cancelled/pending are not successful build evidence.
 - Next production work must update this map and the module/parent plans in the same tranche; test-source planning remains gated.
 
@@ -286,3 +286,10 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 ## 10. PR #644 production audit checkpoint — 2026-12-16
 
 Contracts module declaration-level KDoc coverage now spans all 18 aggregate domain event files; see `FLOW_EVENT_CONTRACTS_SOURCE_MAP.md` for the per-domain inventory. This does not imply runtime integration or Accepted status. Runtime source inventory and R8/R9 statuses remain as above: startup transaction wired to `IDEApplication` but not accepted; R9 on-demand payload-free snapshots only. Exact-head Actions currently report failures (Flow Event Core tests, Android adapter compile, Editor renderer compile, Editor core tests, APK Actions tests/build); validation evidence is not green. Test-source development remains blocked by the production source-map/plan gate.
+
+
+## 11. Runtime bounded monitoring production increment — 2026-12-17 (PR #644)
+
+Added nine production Kotlin files under `monitoring/`: a closeable per-Hub observer SPI, payload-free observation/failure models, fixed-cardinality metrics, a fixed-bucket latency histogram, bounded trace retention and saturating drop counters. The observer is opt-in, synchronously invoked, exception-isolated from event delivery, and closed by its owning Hub. `EventDomain` records publish/tryPublish/subscribe and owner-registration outcomes; Hub records domain creation/close and Hub shutdown. `HubHealthSnapshot` exposes the monitor snapshot only when the configured observer is the built-in `EventMonitor`, plus observer callback failure count.
+
+The monitor stores no event payload, scope instance ID, correlation ID, exception object/message, URL, or business identifier. Metric cardinality is fixed by `RuntimeEventKind`; trace capacity is a hard constructor bound; latency uses six fixed buckets. This closes the first R9 observer/metrics/trace/drop/latency source slice, not periodic sampling, Core queue/backpressure observation, Diagnostics export, production tuning or R9 acceptance. No test source or test plan was added. Exact-head compilation remains unverified.

@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态（PR #644 branch，head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），合计 43 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 仅完成 payload-free on-demand health snapshots；observer、metrics、trace、drop/latency summaries 未实现。当前 exact-head Actions workflows 均已取消，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
+> 当前状态（PR #644 branch，head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），合计 52 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency 与 drop counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。当前 exact-head Actions workflows 均已取消，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
 
 ## 1. 目标与模块定位
 
@@ -293,9 +293,9 @@ New → Starting → Open → Closing → Closed。
 - Shutdown duration 与失败阶段。
 - Trace/correlation 只保存稳定 ID 和脱敏元数据，不保存 payload。
 
-当前 PR 的 HealthSnapshot 只提供按需读取的只读资源计数，不启动后台 collector、不缓存 payload、不采样 Core 热路径，也不依赖 Diagnostics。
+当前 HealthSnapshot 提供按需读取的只读资源计数。PR #644 后续生产增量增加可选 RuntimeEventObserver/EventMonitor：固定维度计数、固定桶延迟直方图、有界 payload-free trace 与丢弃计数；不启动后台 collector、timer 或 I/O，不保存 payload、scope instance ID、correlation ID 或异常正文，也不依赖 Diagnostics。
 
-后续 Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为 Runtime 必需依赖。Health snapshot 计数是独立采样的 best-effort 观测值，禁止用于 admission control、同步或正确性判断。
+Metrics/observer 已落地首个有界、可关闭、脱敏的同步采样切片；observer callback exception 与 trace eviction 均计入 drop/failure 摘要。后续仍需评估可配置采样策略、Core queue/backpressure 只读 observer 和 Diagnostics exporter；Diagnostics 不应成为 Runtime 必需依赖。Health snapshot 计数是独立采样的 best-effort 观测值，禁止用于 admission control、同步或正确性判断。
 
 ### 7.3 Startup rollback
 
@@ -443,7 +443,7 @@ New → Starting → Open → Closing → Closed。
 | R6 Scope isolation | Account/Workspace/Project/Window/Document/Session 组合 | 多账号多窗口隔离测试通过 |
 | R7 Domain facade | 仅为已审计的真实领域创建薄 facade | 无重复执行逻辑；每个 facade 有双端调用点 |
 | R8 Startup rollback | [~] one-shot RuntimeStartupTransaction 已接入 IDEApplication composition root；Application Domain、Settings bridge、Connectivity bridge 按序启动，补偿按逆序 cancel/join，失败后关闭 Runtime | 故障注入覆盖每个 startup step、多个 rollback failure、调用方 cancellation、bridge 提前终止/readiness、Runtime close failure；exact-head compile/CI 通过后再评估 Accepted |
-| R9 Health / Monitoring | [~] 本 PR 增加 Domain/Hub/Registry 按需 health snapshot；后续 observer、metrics、trace、drop/latency summaries 仍待实现 | 有界开销、隐私脱敏、关闭后无泄漏；snapshot 不作为同步信号 |
+| R9 Health / Monitoring | [~] 按需 health snapshot + 可选 closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency、drop/failure counters 已有生产源码；周期采样、Core queue/backpressure observer、Diagnostics exporter 未完成 | observer per-Hub ownership/close；无 payload/PII；固定内存与维度；callback failure 不影响投递；snapshot 不作为同步信号 |
 | R10 Recovery | snapshot resync、retry/idempotency adapter、durable capability probing | 真实 authoritative state/storage adapter 接入后才验收 |
 | R11 Migration | 逐域旧 EventBus / 专用流桥接和替换 | P0 audit 完成、双端行为对等、无重复投递 |
 | R12 Release | API review、docs/source map、CI、兼容性与压力验证 | Definition of Done 全部满足 |
@@ -491,3 +491,12 @@ New → Starting → Open → Closing → Closed。
 ## Cross-module production audit checkpoint — 2026-12-16 (PR #644)
 
 Contracts payload documentation has been expanded across all 18 domain aggregates (public data-class declarations). Runtime work remains gated by actual lifecycle/call-site and fault-boundary evidence; this documentation tranche does not change Runtime acceptance. R8 remains integrated but NOT Accepted pending readiness/early-termination, parent-cancellation, rollback-failure aggregation and Runtime close failure verification. R9 remains payload-free on-demand snapshots only; Observer SPI, sampling, metrics/trace and diagnostics wiring are not implemented. Do not start test-source planning until production maps/plans close. Exact-head validation currently has failures recorded in Actions runs 49508577470, 49508577582, 49508577501 and 49508577634; see parent plan and CI logs.
+
+
+## Runtime bounded monitoring source increment — 2026-12-17 (PR #644)
+
+The Runtime module now contains a production monitoring slice. The public `RuntimeEventObserver` is a per-Hub owned, closeable SPI; the optional built-in `EventMonitor` stores fixed-cardinality operation counters, a fixed-bucket latency histogram, a hard-bounded trace ring and saturating drop counters. Observations contain only operation kind, duration, success/failure category, topic ID and scope type. They never retain payloads, scope instance IDs, correlation IDs, exception objects or exception messages.
+
+Instrumentation currently covers Domain creation, publish/tryPublish, subscribe, resource lease/operation/request registration, Domain close and Hub close. Observer callback exceptions are isolated from event delivery and counted in the Hub health snapshot. The Hub closes its observer after its managed resources and bus are shut down. Observer instances must not be shared across Hubs.
+
+This is a source implementation increment, not R9 acceptance. Periodic sampling, Core-owned queue/backpressure snapshots, Diagnostics export, sampling-policy review and exact-head compilation remain open. No test source or test plan was added.

@@ -1,0 +1,63 @@
+package com.zerostudio.idea.flow.event.runtime.monitoring
+
+import java.util.concurrent.atomic.AtomicBoolean
+
+/** Immutable view of the optional Runtime monitor. */
+public data class EventMonitorSnapshot(
+  public val metrics: List<RuntimeEventMetricSnapshot>,
+  public val latency: EventLatencySnapshot,
+  public val trace: EventTraceSnapshot,
+  public val droppedObservationCount: Long,
+  public val closed: Boolean,
+)
+
+/**
+ * Bounded, payload-free Runtime observer.
+ *
+ * Metric dimensions are a fixed enum; latency storage is a fixed histogram; trace storage has a
+ * caller-configured hard capacity. This component starts no coroutine, timer, collector, or I/O.
+ */
+public class EventMonitor(
+  traceCapacity: Int = DEFAULT_TRACE_CAPACITY,
+) : RuntimeEventObserver {
+  private val closed = AtomicBoolean(false)
+  private val metrics = EventMetrics()
+  private val latency = EventLatencyTracker()
+  private val trace = EventTrace(traceCapacity)
+  private val dropped = EventDropCounter()
+
+  override fun onObservation(observation: RuntimeEventObservation) {
+    if (closed.get()) {
+      dropped.increment()
+      return
+    }
+    metrics.record(observation)
+    latency.record(observation.durationNanos)
+    trace.append(observation)
+  }
+
+  public fun snapshot(): EventMonitorSnapshot {
+    val traceDrops = trace.droppedCount
+    val ownDrops = dropped.value
+    val combinedDrops = if (Long.MAX_VALUE - ownDrops < traceDrops) {
+      Long.MAX_VALUE
+    } else {
+      ownDrops + traceDrops
+    }
+    return EventMonitorSnapshot(
+      metrics = metrics.snapshot(),
+      latency = latency.snapshot(),
+      trace = trace.snapshot(),
+      droppedObservationCount = combinedDrops,
+      closed = closed.get(),
+    )
+  }
+
+  override fun close() {
+    closed.set(true)
+  }
+
+  public companion object {
+    public const val DEFAULT_TRACE_CAPACITY: Int = 256
+  }
+}

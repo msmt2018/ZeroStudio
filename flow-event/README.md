@@ -310,3 +310,10 @@ The active PR #644 Editor plan/source map was re-opened. The Journal storage con
 ## Production source audit checkpoint — 2026-12-16 (PR #644)
 
 Public event payload KDoc has been expanded across the 18 Contracts domain aggregate files. Domain-level integration and acceptance remain limited to the call-site evidence documented in the Contracts source map and plan. Runtime R8 remains source-integrated but unaccepted; R9 remains snapshot-only. Latest checked CI was not green; see `DEVELOPMENT_PLAN.md` for failure classification. No test-source work is introduced by this checkpoint.
+
+
+## Runtime optional monitoring
+
+Runtime supports an opt-in per-Hub `RuntimeEventObserver`. The built-in `EventMonitor` provides fixed-cardinality operation metrics, a fixed-bucket latency histogram, a bounded payload-free trace and drop counters. Configure it through `EventHubConfig(observer = EventMonitor(...))` or the `ApplicationEventRuntime(observer = ...)` constructor. The Hub owns the observer and closes it during shutdown; do not share an observer instance between Hubs.
+
+Observations intentionally omit event payloads, scope instance IDs, correlation IDs and exception text. The observer is synchronous and must not perform blocking I/O or recursively publish into the same Hub. Monitoring remains optional and does not make Diagnostics a Runtime dependency. Periodic sampling and Core queue/backpressure export are not implemented by this increment.

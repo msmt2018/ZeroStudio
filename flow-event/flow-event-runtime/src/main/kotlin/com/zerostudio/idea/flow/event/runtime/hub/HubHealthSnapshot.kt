@@ -1,6 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.hub
 
 import com.zerostudio.idea.flow.event.runtime.domain.DomainHealthSnapshot
+import com.zerostudio.idea.flow.event.runtime.monitoring.EventMonitorSnapshot
 
 /**
  * Payload-free observation of a Hub and its currently registered Domains.
@@ -11,6 +12,8 @@ import com.zerostudio.idea.flow.event.runtime.domain.DomainHealthSnapshot
 public class HubHealthSnapshot internal constructor(
   public val state: HubState,
   domains: List<DomainHealthSnapshot>,
+  public val monitor: EventMonitorSnapshot? = null,
+  public val observerFailureCount: Long = 0L,
 ) {
   public val domains: List<DomainHealthSnapshot> = domains.toList()
 
@@ -31,4 +34,8 @@ public class HubHealthSnapshot internal constructor(
 
   public val resourceLeaseCount: Int
     get() = this.domains.sumOf(DomainHealthSnapshot::resourceLeaseCount)
+
+  init {
+    require(observerFailureCount >= 0L) { "observerFailureCount must be non-negative" }
+  }
 }
