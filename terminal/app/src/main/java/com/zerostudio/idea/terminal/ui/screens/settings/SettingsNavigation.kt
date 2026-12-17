@@ -292,7 +292,7 @@ private fun TerminalSettings() {
     var selectedBuildMenuExpanded by remember { mutableStateOf(false) }
     var useCustomRootfsUrl by remember { mutableStateOf(Settings.use_custom_rootfs_url) }
     var customRootfsUrl by remember { mutableStateOf(Settings.custom_rootfs_url) }
-    val environment = terminalEnvironmentFromWorkingMode(mode)
+    val environment = terminalEnvironmentFromWorkingMode(mode, if (rootfsSourceId.startsWith("debian-")) "debian" else null)
     val root = workingModeIsRoot(mode)
     val environmentName = stringResource(environment.labelRes)
     val format = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
