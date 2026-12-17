@@ -67,9 +67,12 @@ public class FlowEventHub(
 
   /** Returns payload-free health and optional bounded monitoring snapshots. */
   public suspend fun healthSnapshot(): HubHealthSnapshot {
-    val (hubState, domainSnapshots) = mutex.withLock {
-      stateRef.get() to domains.values.map(EventDomain::healthSnapshot)
+    // Capture registry membership under the Hub lock, but sample each Domain after releasing it.
+    // Health reads are diagnostic and best-effort; they must not extend the registry critical section.
+    val (hubState, domainReferences) = mutex.withLock {
+      stateRef.get() to domains.values.toList()
     }
+    val domainSnapshots = domainReferences.map(EventDomain::healthSnapshot)
     return HubHealthSnapshot(
       state = hubState,
       domains = domainSnapshots,
