@@ -32,52 +32,40 @@ object SdkChecker {
     return hasValidJdk() && hasValidSdk()
   }
 
-  fun hasValidJdk(): Boolean {
-    // 检查 pkg install 安装的 JDK (通常在 PREFIX/lib/jvm)
+  /**
+   * Performs the one-time directory scan used when completing onboarding.
+   * The returned executable path is persisted as an integrity anchor so normal
+   * launches do not enumerate every installed JDK directory.
+   */
+  fun findValidJdkExecutable(): File? {
     val jvmDir = File(Environment.PREFIX, "lib/jvm")
-    if (jvmDir.exists() && jvmDir.isDirectory) {
-      val jdks = jvmDir.listFiles()
-      if (jdks != null) {
-        for (jdk in jdks) {
-          val javaBin = File(jdk, "bin/java")
-          if (javaBin.exists() && javaBin.canExecute()) {
-            return true
-          }
-        }
-      }
+    jvmDir.listFiles()?.forEach { jdk ->
+      val javaBin = File(jdk, "bin/java")
+      if (javaBin.isFile && javaBin.canExecute()) return javaBin
     }
 
-    // 检查可能解压到 opt 的 JDK (PREFIX/opt/openjdk-*)
     val optDir = File(Environment.PREFIX, "opt")
-    if (optDir.exists() && optDir.isDirectory) {
-      val jdks = optDir.listFiles { _, name -> name.startsWith("openjdk") }
-      if (jdks != null) {
-        for (jdk in jdks) {
-          val javaBin = File(jdk, "bin/java")
-          if (javaBin.exists() && javaBin.canExecute()) {
-            return true
-          }
-        }
-      }
+    optDir.listFiles { _, name -> name.startsWith("openjdk") }?.forEach { jdk ->
+      val javaBin = File(jdk, "bin/java")
+      if (javaBin.isFile && javaBin.canExecute()) return javaBin
     }
-
-    return false
+    return null
   }
 
-  fun hasValidSdk(): Boolean {
+  fun hasValidJdk(): Boolean = findValidJdkExecutable() != null
+
+  /**
+   * Returns one existing SDK component directory to use as a cheap integrity anchor.
+   * A full SDK inventory is intentionally not performed on the launcher path.
+   */
+  fun findValidSdkAnchor(): File? {
     val sdkDir = Environment.ANDROID_HOME
-    if (!sdkDir.exists() || !sdkDir.isDirectory) return false
-
-    // 检查 SDK 内部是否包含了必要的子目录（如 build-tools 或 platform-tools 等）
-    // 只要有任意一个核心组件，就认为 SDK 基础目录存在且有效
-    val buildTools = File(sdkDir, "build-tools")
-    val platformTools = File(sdkDir, "platform-tools")
-    val cmdlineTools = File(sdkDir, "cmdline-tools")
-    val platforms = File(sdkDir, "platforms")
-
-    return buildTools.exists() ||
-        platformTools.exists() ||
-        cmdlineTools.exists() ||
-        platforms.exists()
+    if (!sdkDir.isDirectory) return null
+    return listOf("build-tools", "platform-tools", "cmdline-tools", "platforms")
+        .asSequence()
+        .map { File(sdkDir, it) }
+        .firstOrNull { it.isDirectory }
   }
+
+  fun hasValidSdk(): Boolean = findValidSdkAnchor() != null
 }
