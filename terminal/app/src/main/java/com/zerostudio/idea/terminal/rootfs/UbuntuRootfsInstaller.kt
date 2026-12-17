@@ -43,8 +43,13 @@ object UbuntuRootfsInstaller {
         ) {
             val decompressed = File(filesDir, "${artifact.rootfsId}.tar")
             onLog("Decompressing XZ Rootfs archive")
-            XZInputStream(downloadedArchive.inputStream().buffered()).use { input ->
-                decompressed.outputStream().buffered().use { output -> input.copyTo(output) }
+            try {
+                XZInputStream(downloadedArchive.inputStream().buffered()).use { input ->
+                    decompressed.outputStream().buffered().use { output -> input.copyTo(output) }
+                }
+            } catch (error: Exception) {
+                decompressed.delete()
+                throw error
             }
             decompressed
         } else {
