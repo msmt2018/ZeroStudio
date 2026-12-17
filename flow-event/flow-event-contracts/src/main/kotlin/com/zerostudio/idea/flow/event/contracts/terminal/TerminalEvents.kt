@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.terminal
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
@@ -16,7 +18,7 @@ public sealed interface TerminalEvent : Event
  */
 public object TerminalTopics {
   public val events: EventTopic<TerminalEvent> =
-    EventTopic.of<TerminalEvent>("zerostudio.terminal.events", schemaVersion = 1)
+    EventTopic.of<TerminalEvent>("zerostudio.terminal.events", schemaVersion = ContractSchemaVersions.TERMINAL)
 }
 
 /**
