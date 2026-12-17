@@ -283,7 +283,7 @@ C1 source hardening now enforces the KDoc rule that `ConnectivityChanged.network
 - [x] All 18 aggregate *Topics.events declarations explicitly specify schemaVersion.
 - [x] Seventeen topic roots explicitly pin schema version 1.
 - [x] NetworkTopics.events retains its pre-existing schema version 2; no downgrade or implicit version reset was made.
-- [ ] Define and document the compatibility policy for additive versus breaking payload changes.
+- [x] Define and document the conservative compatibility policy for additive versus breaking payload changes (see the 2026-12-18 schema evolution section); runtime serializer/consumer compatibility evidence remains open.
 - [ ] Verify source and binary API compatibility against the pinned Kotlin compiler and downstream modules.
 - [ ] Identify authoritative producer/consumer call sites before approving any future schema migration.
 
