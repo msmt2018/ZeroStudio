@@ -89,24 +89,29 @@ Android 的 Application.onCreate 必须在 Launcher Activity 创建之前完成�
 - Do not call `exists()`, `isDirectory()`, `mkdirs()`, `setExecutable()`, enumerate children, or create files.
 - Publish `INITIALIZED` only after all path fields are assigned.
 
-### Stage 1 — base preparation queue
+### Stage 1 — base directory creation queue
 
-A single dedicated background executor serializes the small set of dependent base operations:
+A dedicated single-thread executor creates `usr`, `home`, `.androidide`, `tmp`, `bin`, and `lib`. The external projects root is best-effort because scoped-storage restrictions may prevent direct shared-storage creation.
 
-1. Create `usr`, `home`, `.androidide`, `tmp`, `bin`, `lib`, and the projects root.
-2. Publish toolchain-specific JVM properties.
-3. Probe/repair executable metadata for Java, Bash, CMake, Ninja and Protoc.
+### Stage 2 — toolchain metadata queue
+
+A dependent task runs after directory creation:
+
+1. Publish toolchain-specific JVM properties.
+2. Probe/repair executable metadata for Java, Bash, CMake, Ninja and Protoc.
+
+Directory creation and executable validation are distinct Perfetto sections and distinct queue tasks. Neither runs on the launcher thread.
 
 Repeated callers share the same in-flight `CompletableFuture`. Failures clear the cached future so a later feature request can retry. The worker uses Android background thread priority. No caller should join this future from the main thread.
 
-### Stage 2 — secondary directories
+### Stage 3 — secondary directories
 
 Less frequently used directories (Realm DB, Compose, Ktlinc, plugins, Kotlin LSP, server config, editor UI and AndroidIDE properties file) are created by a dependent background stage. This stage is not a launcher prerequisite.
 
 ### Feature readiness barriers
 
-- `ToolsManager` waits for Stage 2 inside its existing tooling worker before extracting assets and initializing toolchains.
-- Gradle build request preparation waits for Stage 1 inside the build-request worker before the first process launch.
+- `ToolsManager` waits for Stage 3 inside its existing tooling worker before extracting assets and initializing toolchains.
+- Gradle build request preparation waits for Stage 2 inside the build-request worker before the first process launch.
 - Launcher and Application code never wait for either stage.
 - Existing `mkdirIfNotExits` remains a synchronous low-level utility for feature-owned operations; callers must use it only from an I/O/worker context. New startup code must use the asynchronous preparation API.
 
@@ -117,3 +122,9 @@ Less frequently used directories (Realm DB, Compose, Ktlinc, plugins, Kotlin LSP
 ### Remaining design constraint
 
 Public static `File` fields are retained for source compatibility. They are path descriptors, not proof that the corresponding path exists. Consumers that need a directory or executable must await the relevant preparation future off the main thread or perform a feature-specific readiness check. The next refactoring can migrate these globals to an immutable `EnvironmentPaths` value object and typed capability readiness states.
+
+
+Additional caller-path cleanup:
+- Gradle debug logger init-script creation (including tmp/plugin directory access) now runs inside the existing build worker rather than synchronously in `executeTasks()`.
+- Ktfmt directory resolution is now a pure path operation; its directory is created only inside the `Dispatchers.IO` download/install stage.
+- Legacy synchronous `mkdirIfNotExits`, `createFileIfNotExists`, and `setExecutable` helpers are explicitly marked `@WorkerThread`.
