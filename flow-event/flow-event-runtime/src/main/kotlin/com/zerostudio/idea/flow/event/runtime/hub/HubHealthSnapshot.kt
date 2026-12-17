@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.runtime.hub
 
 import com.zerostudio.idea.flow.event.runtime.domain.DomainHealthSnapshot
 import com.zerostudio.idea.flow.event.runtime.monitoring.EventMonitorSnapshot
+import com.zerostudio.idea.flow.event.runtime.monitoring.immutableSnapshotList
 
 /**
  * Payload-free observation of a Hub and its currently registered Domains.
@@ -15,7 +16,7 @@ public class HubHealthSnapshot internal constructor(
   public val monitor: EventMonitorSnapshot? = null,
   public val observerFailureCount: Long = 0L,
 ) {
-  public val domains: List<DomainHealthSnapshot> = domains.toList()
+  public val domains: List<DomainHealthSnapshot> = immutableSnapshotList(domains)
 
   public val domainCount: Int
     get() = this.domains.size
