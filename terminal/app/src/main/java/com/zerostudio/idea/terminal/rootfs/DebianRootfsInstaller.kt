@@ -29,15 +29,18 @@ object DebianRootfsInstaller {
             "Debian rootfs SHA-256 mismatch: expected ${artifact.sha256}, got $actualSha256"
         }
         val filesDir = context.filesDir
-        val prefix = filesDir.parentFile
-            ?: throw IllegalStateException("Unable to resolve terminal PREFIX directory")
+        Environment.init(context.applicationContext)
+        val runtimeEnvironment = linkedMapOf<String, String>().apply {
+            Environment.putEnvironment(this, false)
+        }
+        val prefix = File(requireNotNull(runtimeEnvironment["ANDROIDIDE_TERMINAL_PREFIX"]))
         val rootfsDir = File(filesDir, artifact.rootfsRelativePath)
         val stagingDir = File(filesDir, "${artifact.rootfsId}.installing")
         val backupDir = File(filesDir, "${artifact.rootfsId}.previous")
         val proot = File(filesDir, "proot")
         require(proot.isFile) { "Missing PRoot runtime: ${proot.absolutePath}" }
 
-        val localLib = File(prefix, "local/lib")
+        val localLib = File(requireNotNull(runtimeEnvironment["ANDROIDIDE_TERMINAL_LIB_DIR"]))
         val tempDir = File(prefix, "tmp/debian-install").apply {
             if (!exists() && !mkdirs()) {
                 throw IllegalStateException("Unable to create Debian install temp directory")
@@ -77,13 +80,12 @@ object DebianRootfsInstaller {
             command,
         ).directory(prefix).redirectErrorStream(true)
 
-        Environment.init(context.applicationContext)
-        Environment.putEnvironment(processBuilder.environment(), false)
+        processBuilder.environment().putAll(runtimeEnvironment)
         processBuilder.environment().apply {
             put("PREFIX", prefix.absolutePath)
             put("PROOT_TMP_DIR", tempDir.absolutePath)
             put("TMPDIR", tempDir.absolutePath)
-            put("LD_LIBRARY_PATH", "${filesDir.absolutePath}:${localLib.absolutePath}")
+            put("LD_LIBRARY_PATH", requireNotNull(runtimeEnvironment["ANDROIDIDE_TERMINAL_INSTALLER_LD_LIBRARY_PATH"]))
         }
 
         onLog("Installing Debian ${artifact.release} (${artifact.architecture.upstreamArch})")
