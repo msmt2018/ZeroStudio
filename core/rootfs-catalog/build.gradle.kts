@@ -5,10 +5,8 @@ plugins {
 
 android {
     namespace = "me.zerostudio.rootfscatalog"
-    compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        minSdk = libs.versions.minSdk.get().toInt()
         consumerProguardFiles("consumer-rules.pro")
     }
 
@@ -18,6 +16,3 @@ android {
     }
 }
 
-kotlin {
-    jvmToolchain(17)
-}
