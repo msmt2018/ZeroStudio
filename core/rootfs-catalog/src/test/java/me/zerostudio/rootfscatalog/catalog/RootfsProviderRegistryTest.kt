@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.net.URI
 
+/** Regression coverage for source-provider routing and archive metadata. */
 class RootfsProviderRegistryTest {
     private val registry = RootfsProviderRegistry()
 
