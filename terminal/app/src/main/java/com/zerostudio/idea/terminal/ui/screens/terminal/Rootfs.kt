@@ -5,7 +5,7 @@ import com.zerostudio.idea.terminal.libcommons.application
 import com.zerostudio.idea.terminal.libcommons.archDir
 import com.zerostudio.idea.terminal.libcommons.child
 import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.RootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.RootfsInstaller
 import com.zerostudio.idea.terminal.settings.Settings
@@ -48,7 +48,7 @@ object Rootfs {
 
     fun rootfsArtifact(
         workingMode: Int = Settings.working_Mode,
-    ): UbuntuRootfsArtifact? {
+    ): RootfsArtifact? {
         if (workingMode !in setOf(
                 WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT,
                 WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT,
@@ -77,16 +77,16 @@ object Rootfs {
         }
     }
 
-    fun ubuntuArtifact(workingMode: Int = Settings.working_Mode): UbuntuRootfsArtifact? =
+    fun ubuntuArtifact(workingMode: Int = Settings.working_Mode): RootfsArtifact? =
         rootfsArtifact(workingMode)
 
-    fun ubuntuRootfsDirectory(artifact: UbuntuRootfsArtifact): File =
+    fun ubuntuRootfsDirectory(artifact: RootfsArtifact): File =
         reTerminal.resolve(artifact.rootfsRelativePath)
 
-    fun isRootfsInstalled(artifact: UbuntuRootfsArtifact): Boolean =
+    fun isRootfsInstalled(artifact: RootfsArtifact): Boolean =
         RootfsInstaller.isInstalled(application!!, artifact)
 
-    fun isUbuntuInstalled(artifact: UbuntuRootfsArtifact): Boolean = isRootfsInstalled(artifact)
+    fun isUbuntuInstalled(artifact: RootfsArtifact): Boolean = isRootfsInstalled(artifact)
 
     fun isFilesDownloaded(workingMode: Int = Settings.working_Mode): Boolean {
         if (!requiresRootfs(workingMode)) return true
