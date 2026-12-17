@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -576,7 +577,7 @@ private fun InstallRootfsDialog(
                                         if (preset.architecture == deviceArch) append(" · 设备架构匹配")
                                         if (preset.recommended) append(" · ★ 推荐")
                                     }, style = MaterialTheme.typography.bodySmall,
-                                        color = if (preset.recommended) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                        color = if (preset.recommended) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
