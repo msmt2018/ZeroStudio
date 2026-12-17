@@ -392,14 +392,17 @@ private fun TerminalSettings() {
                                                         else -> version.profile
                                                     })
                                                     if (compatible) append(" · 设备架构匹配")
+                                                    else append(" · 当前设备不兼容")
                                                     if (version.recommended) append(" · 🟢 推荐")
                                                     append(" · ${version.builds.size} 个构建")
                                                 },
                                                 selected = selectedVersion?.key == version.key,
                                             ) {
                                                 selectedVersionKey = version.key
-                                                linuxVersion = version.latest.url
-                                                Settings.linux_distribution_version = version.latest.url
+                                                if (compatible) {
+                                                    linuxVersion = version.latest.url
+                                                    Settings.linux_distribution_version = version.latest.url
+                                                }
                                             }
                                         }
                                     }
@@ -420,8 +423,10 @@ private fun TerminalSettings() {
                                                                 .joinToString(" · "))
                                                         },
                                                         onClick = {
-                                                            linuxVersion = build.url
-                                                            Settings.linux_distribution_version = build.url
+                                                            if (version.architecture == deviceArchitecture) {
+                                                                linuxVersion = build.url
+                                                                Settings.linux_distribution_version = build.url
+                                                            }
                                                             selectedBuildMenuExpanded = false
                                                         },
                                                     )
