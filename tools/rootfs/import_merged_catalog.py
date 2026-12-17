@@ -112,6 +112,7 @@ def main() -> None:
     parser.add_argument("--input", type=Path, default=Path("merged_ubuntu_base_all_files.csv"))
     parser.add_argument("--output", type=Path, default=Path("rootfs-sources.generated.json"))
     parser.add_argument("--gzip-output", type=Path, default=None)
+    parser.add_argument("--resource-gzip-output", type=Path, default=None)
     args = parser.parse_args()
 
     entries: list[dict] = []
@@ -161,6 +162,21 @@ def main() -> None:
         args.gzip_output.parent.mkdir(parents=True, exist_ok=True)
         with args.gzip_output.open("wb") as target:
             target.write(gzip.compress(runtime_payload, compresslevel=9, mtime=0))
+    if args.resource_gzip_output:
+        # Preserve every valid source URL, including supporting checksum,
+        # signature, manifest, zsync and metadata resources.
+        resource_index = {
+            "schemaVersion": 1,
+            "entryCount": len(entries),
+            "urls": [entry["url"] for entry in entries],
+        }
+        resource_payload = json.dumps(
+            resource_index, ensure_ascii=False, separators=(",", ":")
+        ).encode() + b"\n"
+        args.resource_gzip_output.parent.mkdir(parents=True, exist_ok=True)
+        with args.resource_gzip_output.open("wb") as target:
+            target.write(gzip.compress(resource_payload, compresslevel=9, mtime=0))
+
     print(f"URLs: {len(entries)}; installable Rootfs archives: {len(rootfs)}")
     print("Installable by source:", {
         source: sum(entry["sourceId"] == source for entry in rootfs)
