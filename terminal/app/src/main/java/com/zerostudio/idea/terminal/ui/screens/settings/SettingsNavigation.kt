@@ -419,7 +419,7 @@ private fun TerminalSettings() {
                                                 version.builds.forEach { build ->
                                                     DropdownMenuItem(
                                                         text = {
-                                                            Text(listOfNotNull(build.lastModified ?: build.build, build.size)
+                                                            Text(listOfNotNull(build.name, build.lastModified ?: build.build, build.size)
                                                                 .joinToString(" · "))
                                                         },
                                                         onClick = {
