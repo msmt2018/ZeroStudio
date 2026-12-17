@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 
 enum class TerminalEnvironmentCategory(val title: String) {
@@ -44,6 +45,12 @@ enum class TerminalEnvironmentOption(
         supportsRoot = true,
         category = TerminalEnvironmentCategory.DEVELOPMENT,
         versions = UbuntuRootfsCatalog.supportedVersions,
+    ),
+    DEBIAN(
+        labelRes = strings.terminal_env_debian,
+        supportsRoot = true,
+        category = TerminalEnvironmentCategory.DEVELOPMENT,
+        versions = DebianRootfsCatalog.supportedVersions,
     ),
     ALPINE(
         labelRes = strings.terminal_env_alpine,
@@ -65,6 +72,8 @@ enum class TerminalEnvironmentOption(
 fun terminalEnvironmentFromWorkingMode(mode: Int): TerminalEnvironmentOption = when (mode) {
     WorkingMode.UBUNTU,
     WorkingMode.UBUNTU_ROOT -> TerminalEnvironmentOption.UBUNTU
+    WorkingMode.DEBIAN,
+    WorkingMode.DEBIAN_ROOT -> TerminalEnvironmentOption.DEBIAN
     WorkingMode.ALPINE,
     WorkingMode.ALPINE_ROOT -> TerminalEnvironmentOption.ALPINE
     WorkingMode.ARCH,
@@ -76,7 +85,8 @@ fun terminalEnvironmentFromWorkingMode(mode: Int): TerminalEnvironmentOption = w
 fun workingModeIsRoot(mode: Int): Boolean = when (mode) {
     WorkingMode.ALPINE_ROOT,
     WorkingMode.ARCH_ROOT,
-    WorkingMode.UBUNTU_ROOT -> true
+    WorkingMode.UBUNTU_ROOT,
+    WorkingMode.DEBIAN_ROOT -> true
     else -> false
 }
 
@@ -84,6 +94,7 @@ fun terminalEnvironmentToWorkingMode(environment: TerminalEnvironmentOption, run
     val normalizedRoot = runAsRoot && environment.supportsRoot
     return when (environment) {
         TerminalEnvironmentOption.UBUNTU -> if (normalizedRoot) WorkingMode.UBUNTU_ROOT else WorkingMode.UBUNTU
+        TerminalEnvironmentOption.DEBIAN -> if (normalizedRoot) WorkingMode.DEBIAN_ROOT else WorkingMode.DEBIAN
         TerminalEnvironmentOption.ALPINE -> if (normalizedRoot) WorkingMode.ALPINE_ROOT else WorkingMode.ALPINE
         TerminalEnvironmentOption.ARCH -> if (normalizedRoot) WorkingMode.ARCH_ROOT else WorkingMode.ARCH
         TerminalEnvironmentOption.ANDROID -> WorkingMode.ANDROID
@@ -94,6 +105,7 @@ fun terminalEnvironmentDescriptionRes(environment: TerminalEnvironmentOption, ru
     val normalizedRoot = runAsRoot && environment.supportsRoot
     return when (environment) {
         TerminalEnvironmentOption.UBUNTU -> if (normalizedRoot) strings.ubuntu_root_desc else strings.ubuntu_desc
+        TerminalEnvironmentOption.DEBIAN -> if (normalizedRoot) strings.debian_root_desc else strings.debian_desc
         TerminalEnvironmentOption.ALPINE -> if (normalizedRoot) strings.alpine_root_desc else strings.alpine_desc
         TerminalEnvironmentOption.ARCH -> if (normalizedRoot) strings.arch_root_desc else strings.arch_desc
         TerminalEnvironmentOption.ANDROID -> strings.android_desc
