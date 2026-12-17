@@ -216,9 +216,8 @@ class OnboardingActivity : AppIntro2() {
         traceStartupSection("Onboarding.environmentCheck") {
           SdkChecker.isEnvironmentReadySync()
         }
-    val permissionsGranted =
-        traceStartupSection("Onboarding.permissionCheck") { checkAllPermissionsGranted() }
-    return environmentReady && permissionsGranted
+    if (!environmentReady) return false
+    return traceStartupSection("Onboarding.permissionCheck") { checkAllPermissionsGranted() }
   }
 
   private fun tryNavigateToMainIfSetupIsCompleted(): Boolean {
