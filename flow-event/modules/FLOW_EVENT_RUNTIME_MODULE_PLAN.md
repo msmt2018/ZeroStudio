@@ -583,3 +583,13 @@ Remaining R9 work: periodic sampling, Core queue/backpressure observation, Diagn
 - Built-in EventMonitor still serializes update/snapshot/close; custom observer implementations remain responsible for their own concurrency safety.
 
 Runtime inventory: 54 production Kotlin files (35 base + 19 branch-only). Exact-head compilation, binary API verification, periodic sampling, Core queue/backpressure observation and Diagnostics export remain open. No test source or test plan was added.
+
+## 20. Health snapshot lock scope and collection ownership — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- Hub membership is copied while holding the Hub mutex; individual Domain health counters are sampled after releasing it.
+- Hub and Registry snapshot lists use the shared Java-enforced unmodifiable defensive collection helper.
+- Health snapshots remain best-effort diagnostic observations. They are not atomic cross-domain snapshots and must not be used for synchronization, admission control or lifecycle correctness.
+
+Exact-head compilation and concurrency evidence remain pending. No test source or test plan was added.
