@@ -5,12 +5,25 @@ ROOTFS_ID=${TERMIX_ROOTFS_ID:-ubuntu-24.04-arm64}
 ROOTFS_DIR=$PREFIX/files/LinuxSystem/$ROOTFS_ID
 ROOTFS_ARCHIVE=$PREFIX/files/${TERMIX_ROOTFS_ARCHIVE:-$ROOTFS_ID.tar.gz}
 PROOT_BIN=$PREFIX/local/bin/proot
+PROROOT_BIN=$PREFIX/files/runtime/proroot/libproroot.so
 LIB_DIR=$PREFIX/local/lib
 LINKER=${LINKER:-/system/bin/linker}
 [ -f /system/bin/linker64 ] && LINKER=/system/bin/linker64
 export PROOT_TMP_DIR=${PROOT_TMP_DIR:-$PREFIX/tmp}
 
 mkdir -p "$ROOTFS_DIR" "$PREFIX/local/bin" "$LIB_DIR" "$PREFIX/tmp"
+
+run_rootfs_runtime() {
+  if [ "\${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
+    if [ ! -x "$PROROOT_BIN" ]; then
+      echo "Selected proroot runtime is not installed: $PROROOT_BIN" >&2
+      return 127
+    fi
+    PROROOT_TMP_DIR="\${PROROOT_TMP_DIR:-$PREFIX/tmp}" "$PROROOT_BIN" "$@"
+  else
+    "$LINKER" "$PROOT_BIN" --kill-on-exit "$@"
+  fi
+}
 if [ -f "$PREFIX/files/proot" ]; then
   cp -f "$PREFIX/files/proot" "$PROOT_BIN"
 fi
@@ -177,7 +190,7 @@ BOOTSTRAP
   fi
 
   echo "Initializing Ubuntu/Debian package ecosystem and glibc runtime"
-  "$LINKER" "$PROOT_BIN" --kill-on-exit -0 --link2symlink \
+  run_rootfs_runtime -0 --link2symlink \
     -r "$ROOTFS_DIR" -w / \
     -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
     -E LD_LIBRARY_PATH= \
@@ -252,7 +265,12 @@ extract_ubuntu_rootfs() {
   # symlinks during extraction. -p preserves executable bits where tar supports it.
   EXTRACT_ARGS="--kill-on-exit -0 --link2symlink -r / -w /"
   EXTRACT_ARGS="$EXTRACT_ARGS -b /dev -b /proc -b /sys -b /data -b $PREFIX"
-  "$LINKER" "$PROOT_BIN" $EXTRACT_ARGS /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
+  if [ "\${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
+    run_rootfs_runtime -r / -w / -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
+      /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
+  else
+    "$LINKER" "$PROOT_BIN" $EXTRACT_ARGS /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
+  fi
   normalize_l2s_hardlinks
   repair_usrmerge_links
 }
