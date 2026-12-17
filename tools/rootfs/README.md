@@ -14,15 +14,17 @@ Place `merged_ubuntu_base_all_files.csv` in the repository root, then run:
 python3 tools/rootfs/import_merged_catalog.py \
   --input merged_ubuntu_base_all_files.csv \
   --output tools/rootfs/rootfs-sources.generated.json \
-  --gzip-output core/rootfs-catalog/src/main/assets/rootfs-archives.json.gz
+  --gzip-output core/rootfs-catalog/src/main/assets/rootfs-archives.json.gz \
+  --resource-gzip-output core/rootfs-catalog/src/main/assets/rootfs-source-urls.json.gz
 
 python3 -m unittest discover -s tools/rootfs -p 'test_*.py'
 ```
 
 The full JSON output preserves every valid HTTP(S) URL and classifies supporting
-checksums, signatures, manifests, zsync and other resources. The compressed
-runtime asset contains only directly installable tar Rootfs archives. The
-runtime schema stores compact tuples `[url, lastModified, size]`; the app
+checksums, signatures, manifests, zsync and other resources. The additional
+`rootfs-source-urls.json.gz` asset retains all source URLs in a compact list;
+`rootfs-archives.json.gz` contains only directly installable tar Rootfs archives.
+The runtime archive schema stores compact tuples `[url, lastModified, size]`; the app
 derives all other metadata from the URL.
 
 SquashFS and disk images remain non-installable until a dedicated mount/loop
