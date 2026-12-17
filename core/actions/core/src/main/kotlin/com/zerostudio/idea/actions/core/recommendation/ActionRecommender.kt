@@ -96,7 +96,7 @@ interface ActionRecommender {
   suspend fun recommend(request: ActionRecommendationRequest): List<ActionRecommendation>
 }
 
-data class ActionRecommendationSnapshot(
+class ActionRecommendationSnapshot(
   val contextId: com.zerostudio.idea.actions.core.model.ActionContextId,
   val contextRevision: com.zerostudio.idea.actions.core.model.ActionRevision,
   val treeRevision: Long? = null,
