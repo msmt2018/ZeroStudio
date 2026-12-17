@@ -17,7 +17,7 @@ public sealed interface StorageEvent : Event
  */
 public object StorageTopics {
   public val events: EventTopic<StorageEvent> =
-    EventTopic.of<StorageEvent>("zerostudio.storage.events")
+    EventTopic.of<StorageEvent>("zerostudio.storage.events", schemaVersion = 1)
 }
 
 /**
