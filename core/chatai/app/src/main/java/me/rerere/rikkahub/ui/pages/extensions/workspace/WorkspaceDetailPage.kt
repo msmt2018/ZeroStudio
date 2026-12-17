@@ -1,6 +1,7 @@
 package me.rerere.rikkahub.ui.pages.extensions.workspace
 
 import android.content.Intent
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -500,12 +501,15 @@ private fun InstallRootfsDialog(
     onConfirm: (String) -> Unit,
 ) {
     var useCustomUrl by rememberSaveable(workspace.id) { mutableStateOf(false) }
-    var selectedSourceId by rememberSaveable(workspace.id) {
-        mutableStateOf(RootfsSourceCatalog.DEFAULT_SOURCE_ID)
-    }
+    var selectedSourceId by rememberSaveable(workspace.id) { mutableStateOf("ubuntu-wsl-standard") }
+    var selectedVersionId by rememberSaveable(workspace.id) { mutableStateOf(RootfsSourceCatalog.DEFAULT_SOURCE_ID) }
     var customUrl by rememberSaveable(workspace.id) { mutableStateOf("") }
     var sourceMenuExpanded by rememberSaveable(workspace.id) { mutableStateOf(false) }
-    val selectedSource = RootfsSourceCatalog.find(selectedSourceId) ?: RootfsSourceCatalog.default
+    val selectedSource = RootfsSourceCatalog.findSource(selectedSourceId) ?: RootfsSourceCatalog.sources.first()
+    val sourceVersions = RootfsSourceCatalog.versions(selectedSourceId)
+    val recommendedVersion = RootfsSourceCatalog.recommended(selectedSourceId, Build.SUPPORTED_ABIS)
+    val selectedVersion = sourceVersions.firstOrNull { it.id == selectedVersionId }
+        ?: recommendedVersion ?: sourceVersions.firstOrNull()
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -542,37 +546,48 @@ private fun InstallRootfsDialog(
                         maxLines = 4,
                     )
                 } else {
+                    Text("下载源", style = MaterialTheme.typography.labelLarge)
                     Box {
-                        TextButton(onClick = { sourceMenuExpanded = true }) {
-                            Text(selectedSource.title)
-                        }
-                        DropdownMenu(
-                            expanded = sourceMenuExpanded,
-                            onDismissRequest = { sourceMenuExpanded = false },
-                        ) {
-                            RootfsSourceCatalog.presets.forEach { preset ->
-                                DropdownMenuItem(
-                                    text = { Text(preset.title) },
-                                    onClick = {
-                                        selectedSourceId = preset.id
-                                        sourceMenuExpanded = false
-                                    },
-                                )
+                        TextButton(onClick = { sourceMenuExpanded = true }) { Text(selectedSource.title) }
+                        DropdownMenu(expanded = sourceMenuExpanded, onDismissRequest = { sourceMenuExpanded = false }) {
+                            RootfsSourceCatalog.sources.forEach { source ->
+                                DropdownMenuItem(text = { Text(source.title) }, onClick = {
+                                    selectedSourceId = source.id
+                                    selectedVersionId = RootfsSourceCatalog.recommended(source.id, Build.SUPPORTED_ABIS)?.id
+                                        ?: RootfsSourceCatalog.versions(source.id).firstOrNull()?.id.orEmpty()
+                                    sourceMenuExpanded = false
+                                })
                             }
                         }
                     }
-                    Text(
-                        text = selectedSource.description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Text(selectedSource.description, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("可用版本（不隐藏其他版本）", style = MaterialTheme.typography.labelLarge)
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        sourceVersions.forEach { preset ->
+                            val deviceArch = Build.SUPPORTED_ABIS.firstOrNull()?.let { abi ->
+                                when (abi) { "arm64-v8a" -> "arm64"; "armeabi-v7a" -> "armhf"; "x86_64" -> "amd64"; else -> "unknown" }
+                            }
+                            TextButton(onClick = { selectedVersionId = preset.id }) {
+                                Column(Modifier.fillMaxWidth()) {
+                                    Text((if (selectedVersion?.id == preset.id) "◉ " else "○ ") + preset.title)
+                                    Text(buildString {
+                                        append(preset.architecture.uppercase())
+                                        if (preset.architecture == deviceArch) append(" · 设备架构匹配")
+                                        if (preset.recommended) append(" · ★ 推荐")
+                                    }, style = MaterialTheme.typography.bodySmall,
+                                        color = if (preset.recommended) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    onConfirm(if (useCustomUrl) customUrl.trim() else selectedSource.url)
+                    onConfirm(if (useCustomUrl) customUrl.trim() else requireNotNull(selectedVersion).url)
                 },
                 enabled = if (useCustomUrl) customUrl.isNotBlank() else true,
             ) {
