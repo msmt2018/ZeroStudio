@@ -21,6 +21,8 @@ on:
       - core/shortcuts/**
       - core/resources/**
       - core/app/**
+      - core/common/**
+      - terminal/**
       - build-logic/**
       - gradle/**
       - settings.gradle.kts
