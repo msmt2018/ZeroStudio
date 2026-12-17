@@ -20,7 +20,7 @@ public sealed interface WorkspaceEvent : Event
  */
 public object WorkspaceTopics {
   public val events: EventTopic<WorkspaceEvent> =
-    EventTopic.of<WorkspaceEvent>("zerostudio.workspace.events")
+    EventTopic.of<WorkspaceEvent>("zerostudio.workspace.events", schemaVersion = 1)
 }
 
 /**
