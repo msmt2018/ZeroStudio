@@ -17,7 +17,6 @@ import androidx.work.workDataOf
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.repository.sdkmanager.services.SdkInstallerManager
-import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.EnvironmentCapability
 import com.zerostudio.idea.utils.EnvironmentPaths
 import java.util.concurrent.TimeUnit
@@ -45,14 +44,27 @@ class EnvironmentInstallWorker(
     )
 
     return try {
+      TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
+      var latestProgress = 0f
+      var latestLog = ""
+      val progressLock = Any()
+      fun publishProgress() {
+        synchronized(progressLock) {
+          setProgressAsync(
+              workDataOf(KEY_PROGRESS to latestProgress, KEY_LOG to latestLog)
+          )
+        }
+      }
       val installed = SdkInstallerManager.downloadAndInstall(
           context = applicationContext,
           node = node,
           onProgress = { progress ->
-            setProgressAsync(workDataOf(KEY_PROGRESS to progress))
+            synchronized(progressLock) { latestProgress = progress }
+            publishProgress()
           },
           onLog = { line ->
-            setProgressAsync(workDataOf(KEY_LOG to line))
+            synchronized(progressLock) { latestLog = line }
+            publishProgress()
           },
       )
       if (!installed) return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
