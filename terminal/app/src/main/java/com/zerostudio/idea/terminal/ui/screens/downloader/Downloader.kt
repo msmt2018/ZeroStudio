@@ -27,6 +27,9 @@ import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalScreen
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsInstaller
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsDownloader
@@ -125,11 +128,24 @@ fun Downloader(
                 null
             }
 
+            val debianArtifact = if (
+                workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
+            ) {
+                DebianRootfsCatalog.resolve(Settings.debian_distribution_version, abi)
+                    ?: throw IllegalStateException(
+                        "Debian ${Settings.debian_distribution_version} is not available for Android ABI $abi"
+                    )
+            } else {
+                null
+            }
+
             val rootfsUrls = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> urls.arch ?: throw RuntimeException("Arch Linux is not supported for ABI: $abi")
                 WorkingMode.UBUNTU,
                 WorkingMode.UBUNTU_ROOT -> listOf(ubuntuArtifact!!.downloadUrl)
+                WorkingMode.DEBIAN,
+                WorkingMode.DEBIAN_ROOT -> listOf(debianArtifact!!.downloadUrl)
                 else -> listOf(urls.alpine)
             }
 
@@ -138,11 +154,17 @@ fun Downloader(
                 WorkingMode.ARCH_ROOT -> "arch.tar.gz"
                 WorkingMode.UBUNTU,
                 WorkingMode.UBUNTU_ROOT -> ubuntuArtifact!!.localArchiveFileName
+                WorkingMode.DEBIAN,
+                WorkingMode.DEBIAN_ROOT -> debianArtifact!!.localArchiveFileName
                 else -> "alpine.tar.gz"
             }
 
-            val rootfsDownload = if (ubuntuArtifact == null) {
-                DownloadFile(rootfsUrls, Rootfs.reTerminal.child(rootfsFileName))
+            val rootfsDownload = if (ubuntuArtifact == null && debianArtifact == null) {
+                DownloadFile(
+                    rootfsUrls,
+                    Rootfs.reTerminal.child(rootfsFileName),
+                    expectedSha256 = debianArtifact?.sha256,
+                )
             } else {
                 null
             }
@@ -154,13 +176,15 @@ fun Downloader(
             )
 
             needsDownload = filesToDownload.any { !it.outputFile.exists() } ||
-                (ubuntuArtifact != null && !Rootfs.reTerminal.child(ubuntuArtifact.localArchiveFileName).isFile)
+                (ubuntuArtifact != null && !Rootfs.reTerminal.child(ubuntuArtifact.localArchiveFileName).isFile) ||
+                (debianArtifact != null && !Rootfs.reTerminal.child(debianArtifact.localArchiveFileName).isFile)
             progressText = if (needsDownload) downloadingStr.format(0) else installingStr
 
             setupEnvironment(
                 filesToDownload,
                 workingMode,
                 ubuntuArtifact = ubuntuArtifact,
+                debianArtifact = debianArtifact,
                 archInstallStatus = archInstallingRootfsStr,
                 onProgress = { snapshot ->
                     activeFileName = snapshot.currentFileName
@@ -420,6 +444,7 @@ private suspend fun setupEnvironment(
     filesToDownload: List<DownloadFile>,
     workingMode: Int,
     ubuntuArtifact: UbuntuRootfsArtifact?,
+    debianArtifact: DebianRootfsArtifact?,
     archInstallStatus: String,
     onProgress: (DownloadProgressSnapshot) -> Unit,
     onStatus: (String) -> Unit,
@@ -435,7 +460,7 @@ private suspend fun setupEnvironment(
 
             filesToDownload.forEach { file ->
                 val outputFile = file.outputFile.apply { parentFile?.mkdirs() }
-                val isRootfsFile = outputFile.name.endsWith(".tar.gz")
+                val isRootfsFile = outputFile.name.endsWith(".tar.gz") || outputFile.name.endsWith(".tar.xz")
                 val skipArchRootfsDownload = hasUsableArchRootfs && outputFile.name == "arch.tar.gz"
                 var skippedDownload = false
                 var downloadedNow = false
@@ -624,6 +649,14 @@ private suspend fun setupEnvironment(
                     ?: throw IllegalStateException("Ubuntu artifact was not resolved before installation")
                 runOnUiThread { onStatus("Installing Ubuntu ${artifact.release}") }
                 UbuntuRootfsInstaller.install(application!!, artifact) { line ->
+                    runOnUiThread { onInstallLog(line) }
+                }
+            } else if (workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT) {
+                val artifact = debianArtifact
+                    ?: throw IllegalStateException("Debian artifact was not resolved before installation")
+                val archive = Rootfs.reTerminal.child(artifact.localArchiveFileName)
+                runOnUiThread { onStatus("Installing Debian ${artifact.release}") }
+                DebianRootfsInstaller.install(application!!, artifact, archive) { line ->
                     runOnUiThread { onInstallLog(line) }
                 }
             }
@@ -970,6 +1003,8 @@ private fun modeLabel(workingMode: Int): String = when (workingMode) {
     WorkingMode.ARCH_ROOT -> "ARCH ROOT"
     WorkingMode.UBUNTU -> "UBUNTU ${Settings.linux_distribution_version}"
     WorkingMode.UBUNTU_ROOT -> "UBUNTU ${Settings.linux_distribution_version} ROOT"
+    WorkingMode.DEBIAN -> "DEBIAN ${Settings.debian_distribution_version}"
+    WorkingMode.DEBIAN_ROOT -> "DEBIAN ${Settings.debian_distribution_version} ROOT"
     WorkingMode.ALPINE_ROOT -> "ALPINE ROOT"
     else -> "ALPINE"
 }
