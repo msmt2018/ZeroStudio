@@ -167,9 +167,25 @@ private fun WorkspaceTerminalContent(
                         )
                     }
                     if (createdResult.isFailure) {
+                        if (backend == WorkspaceRuntimeBackend.CHROOT) {
+                            runCatching {
+                                appendRootSessionAudit(
+                                    context, current, settings.copy(backend = backend),
+                                    event = "chroot_session_launch_failed",
+                                )
+                            }
+                        }
                         TerminalSessionUiState.Failed(createdResult.exceptionOrNull()?.message ?: "无法启动运行后端")
                     } else {
                         val created = createdResult.getOrThrow()
+                        if (backend == WorkspaceRuntimeBackend.CHROOT) {
+                            runCatching {
+                                appendRootSessionAudit(
+                                    context, current, settings.copy(backend = backend),
+                                    event = "chroot_session_started",
+                                )
+                            }
+                        }
                         if (!isActive) {
                             created.finishIfRunning()
                             return@produceState
@@ -289,6 +305,14 @@ private fun WorkspaceTerminalContent(
         onDispose {
             sessionClient.terminalView = null
             viewClient.terminalView = null
+            if (backend == WorkspaceRuntimeBackend.CHROOT) {
+                runCatching {
+                    appendRootSessionAudit(
+                        context, root.orEmpty(), settings.copy(backend = backend),
+                        event = "chroot_session_view_closed",
+                    )
+                }
+            }
             session.finishIfRunning()
         }
     }
@@ -482,6 +506,14 @@ private fun RuntimeConfigToggle(label: String, checked: Boolean, onCheckedChange
 
 @Composable
 private fun ChrootSimulationPanel(root: String?, capability: WorkspaceRuntimeCapability?, settings: WorkspaceTerminalSettings) {
+    val context = LocalContext.current
+    val auditLog = remember(root) {
+        context.filesDir.resolve("audit/root-session-audit.log")
+            .takeIf(File::isFile)
+            ?.readText(Charsets.UTF_8)
+            ?.takeLast(3_000)
+            .orEmpty()
+    }
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -512,6 +544,14 @@ private fun ChrootSimulationPanel(root: String?, capability: WorkspaceRuntimeCap
                 color = MaterialTheme.colorScheme.error,
             )
             Text("选择 PRoot 可立即启动；获得 Root 授权后重新选择 chroot 即可再次检测。", style = MaterialTheme.typography.bodySmall)
+            Text("Root 会话审计记录", style = MaterialTheme.typography.titleSmall)
+            Text(
+                auditLog.ifBlank { "暂无审计记录。授权记录保存在应用私有目录 audit/root-session-audit.log。" },
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 8,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -586,6 +626,7 @@ private fun appendRootSessionAudit(
     context: android.content.Context,
     root: String,
     settings: WorkspaceTerminalSettings,
+    event: String = "chroot_session_authorized",
 ) {
     val rootfs = context.filesDir.resolve("workspaces").resolve(root).resolve("linux").canonicalPath
     val mounts = buildList {
@@ -599,7 +640,7 @@ private fun appendRootSessionAudit(
     fun field(value: String) = value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace(" ", "\\s")
     val record = listOf(
         "timestamp=${System.currentTimeMillis()}",
-        "event=chroot_session_authorized",
+        "event=$event",
         "workspace=${field(root)}",
         "rootfs=${field(rootfs)}",
         "shell=${field(settings.shell)}",
