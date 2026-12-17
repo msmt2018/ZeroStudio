@@ -66,10 +66,9 @@ public class BaseApplication extends Application {
 
     super.onCreate();
 
-    // Publish the Environment path table only. Filesystem preparation (mkdirs,
-    // executable metadata checks and toolchain properties) is queued on its
-    // dedicated background executor and is awaited by the feature that needs it.
-    // Do not turn Application startup into a filesystem initialization barrier.
+    // Publish the Environment path table only. No directory creation, executable
+    // metadata probes, permission repair or toolchain property scan is started here.
+    // Features request their own preparation stage and await it on a worker thread.
     Trace.beginSection("BaseApp.Environment.init");
     try {
       Environment.init(this);
