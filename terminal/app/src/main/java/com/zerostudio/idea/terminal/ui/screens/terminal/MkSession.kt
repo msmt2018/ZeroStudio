@@ -1,6 +1,5 @@
 package com.zerostudio.idea.terminal.ui.screens.terminal
 
-import android.os.Environment
 import android.os.Build
 import com.zerostudio.idea.terminal.libcommons.alpineDir
 import com.zerostudio.idea.terminal.libcommons.alpineHomeDir
