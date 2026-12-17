@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import com.zerostudio.idea.terminal.libcommons.application
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.ui.screens.settings.InputMode
 import com.zerostudio.idea.terminal.ui.screens.settings.LayoutMode
 import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
@@ -52,8 +53,9 @@ object Settings {
 
     /** Linux userspace execution backend. Unknown/legacy values migrate to PRoot. */
     var rootfs_execution_backend
-        get() = Preference.getString(key = "rootfs_execution_backend", default = "proot")
-            .takeIf { it in setOf("proot", "proroot") } ?: "proot"
+        get() = RootfsRuntimeBackend.resolve(
+            Preference.getString(key = "rootfs_execution_backend", default = RootfsRuntimeBackend.PROOT.id),
+        ).id
         set(value) {
             require(value in setOf("proot", "proroot")) {
                 "Unsupported Rootfs execution backend: $value"
