@@ -120,17 +120,44 @@ class EnvironmentManager(
     }
   }
 
+  suspend fun markPreparing(capability: EnvironmentCapability, detail: String? = null) {
+    mutexFor(capability).withLock {
+      val state =
+          (mutableStates.value[capability] ?: EnvironmentCapabilityState(capability)).copy(
+              status = CapabilityStatus.PREPARING,
+              detail = detail,
+          )
+      withContext(ioDispatcher) { persist(state) }
+      publish(state)
+    }
+  }
+
+  suspend fun markFailed(capability: EnvironmentCapability, detail: String?) {
+    mutexFor(capability).withLock {
+      val state = EnvironmentCapabilityState(
+          capability = capability,
+          status = CapabilityStatus.FAILED,
+          checkedAtEpochMillis = System.currentTimeMillis(),
+          detail = detail,
+      )
+      withContext(ioDispatcher) { persist(state) }
+      publish(state)
+    }
+  }
+
   /** Creates optional feature directories without coupling them to base preparation. */
   suspend fun prepareSecondaryDirectories(): Result<Unit> = withContext(ioDispatcher) {
     runCatching {
       listOf(
-          File(paths.androidIdeHome, "ui"),
-          File(paths.root, "realm-dbs"),
-          File(paths.androidIdeHome, "compose"),
-          File(paths.androidIdeHome, "init"),
-          File(paths.home, ".kotlinc"),
-          File(paths.androidIdeHome, "plugin"),
-          File(paths.home, ".config/kotlin-language-server"),
+          paths.androidIdeUi,
+          paths.realmDbDir,
+          paths.composeHome,
+          paths.initScript.parentFile,
+          paths.kotlincHome,
+          paths.pluginHome,
+          paths.kotlinLspHome,
+          paths.serverConfigDir,
+          paths.ktfmtHome,
       ).forEach { directory ->
         if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
           error("Unable to create directory: $directory")
