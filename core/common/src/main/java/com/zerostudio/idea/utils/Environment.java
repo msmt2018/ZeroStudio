@@ -18,9 +18,14 @@ package com.zerostudio.idea.utils;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.os.Build;
+import android.os.Trace;
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.WorkerThread;
 
 import com.blankj.utilcode.util.FileUtils;
 
@@ -46,10 +51,25 @@ import com.zerostudio.idea.app.BaseApplication;
  */
 @SuppressLint("SdCardPath")
 public final class Environment {
-  // INITIALIZED 必须是 volatile，因为 init() 会在多线程（主线程 + Termux 启动时的
-  // Background Thread + Firebase Worker + ContentProvider）中并发触发。
-  // synchronized + volatile + 双重检查共同保证 happens-before 与可见性。
+  // Publishes the path table only. Filesystem work is scheduled separately.
   private static volatile boolean INITIALIZED = false;
+  private static final ExecutorService PREPARATION_EXECUTOR =
+      Executors.newSingleThreadExecutor(
+          runnable -> {
+            Thread thread =
+                new Thread(
+                    () -> {
+                      android.os.Process.setThreadPriority(
+                          android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                      runnable.run();
+                    },
+                    "Environment-Preparation");
+            thread.setDaemon(true);
+            return thread;
+          });
+  private static volatile CompletableFuture<Void> DIRECTORY_PREPARATION;
+  private static volatile CompletableFuture<Void> BASE_PREPARATION;
+  private static volatile CompletableFuture<Void> SECONDARY_PREPARATION;
 
   public static final String PROJECTS_FOLDER = "AndroidIDEProjects";
   private static final Logger LOG = LoggerFactory.getLogger(Environment.class);
@@ -110,113 +130,277 @@ public final class Environment {
   public static File ANDROIDIDE;
 
   /**
-   * Initializes the environment paths and Java system properties used by the IDE and the
-   * bundled build tools (gradle, java, cmake, etc.).
+   * Publishes the path table without performing filesystem probes, mkdirs, chmod or directory
+   * enumeration on the caller thread. The small property publication is kept synchronous because
+   * JVM consumers may read user.home/android.home while constructing their runtime.
    *
-   * <p>This method is idempotent and thread-safe: subsequent calls from any thread are O(1)
-   * early-returns. {@code BaseApplication.onCreate()} is the canonical entry point and is
-   * expected to call this once during process startup. Some early initialization paths
-   * (e.g. {@code IDEDocumentsProvider} or test rules) may call it explicitly before
-   * {@code Application.onCreate()}.
-   *
-   * <p><b>Thread-safety:</b> double-checked locking on {@link #INITIALIZED}.
-   *
-   * @param context Application context
+   * <p>Directory creation and executable repair run on a dedicated, serialized background queue.
    */
   public static void init(Context context) {
     if (INITIALIZED && ROOT != null) {
       return;
     }
+
     synchronized (Environment.class) {
-      if (INITIALIZED && ROOT != null) {
-        return;
+      if (!INITIALIZED || ROOT == null) {
+        final Context appContext = context.getApplicationContext();
+        ROOT = appContext.getFilesDir();
+        PREFIX = new File(ROOT, "usr");
+        HOME = new File(ROOT, "home");
+        ANDROIDIDE_HOME = new File(HOME, ".androidide");
+        TMP_DIR = new File(PREFIX, "tmp");
+        BIN_DIR = new File(PREFIX, "bin");
+        LIB_DIR = new File(PREFIX, "lib");
+        PROJETS_JAVA2KOTLIN_BAK = new File(PROJECTS_FOLDER, ".j2k_bak");
+        PROJECTS_DIR =
+            new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER);
+
+        ANDROID_JAR = new File(ANDROIDIDE_HOME, "android.jar");
+        TOOLING_API_JAR =
+            new File(new File(ANDROIDIDE_HOME, "tooling-api"), "tooling-api-all.jar");
+        AAPT2 = new File(ANDROIDIDE_HOME, "aapt2");
+        ANDROIDIDE_UI = new File(ANDROIDIDE_HOME, "ui");
+        REALM_DB_DIR = new File(ROOT, "realm-dbs");
+        COMPOSE_HOME = new File(ANDROIDIDE_HOME, "compose");
+        INIT_SCRIPT = new File(new File(ANDROIDIDE_HOME, "init"), "init.gradle");
+        GRADLE_USER_HOME = new File(HOME, ".gradle");
+        MAVEN_REPOSITORY = new File(HOME, ".m2");
+
+        ANDROID_HOME = new File(HOME, "android-sdk");
+        ANDROID_NDK_HOME = new File(ANDROID_HOME, "ndk");
+        NDK_HOME = ANDROID_NDK_HOME;
+        CMAKE_HOME = new File(ANDROID_HOME, "cmake");
+        CMAKE_BIN = new File(CMAKE_HOME, "bin");
+        PROTOC_BIN = BIN_DIR;
+
+        KOTLINC_HOME = new File(HOME, ".kotlinc");
+        File idePluginDir = new File(ANDROIDIDE_HOME, "ideplugin");
+        PLUGIN_HOME = new File(ANDROIDIDE_HOME, "plugin");
+        KOTLIN_LSP_HOME = new File(idePluginDir, "kotlinLanguageServices");
+        KOTLIN_LSP_LAUNCHER = new File(KOTLIN_LSP_HOME, "bin/kotlin-language-server");
+        KOTLIN_LSP_LIBS_JAR_DIR = new File(KOTLIN_LSP_HOME, "lib");
+        SERVERS_DIR = new File(ANDROIDIDE_HOME, "servers");
+        SERVERS_C_CPP_DIR = new File(SERVERS_DIR, "c-cpp");
+        SERVERS_KOTLIN_DIR = KOTLIN_LSP_HOME;
+        SERVER_CONFIG_DIR = new File(HOME, ".config/kotlin-language-server");
+        FORMAT_KOTLIN_KTFMT = new File(idePluginDir, "ktfmt");
+
+        JAVA_HOME = new File(PREFIX, "opt/openjdk");
+        ANDROIDIDE = new File(PREFIX, "share/AndroidIDE.properties");
+        JAVA = new File(JAVA_HOME, "bin/java");
+        BASH_SHELL = new File(BIN_DIR, "bash");
+        LOGIN_SHELL = new File(BIN_DIR, "login");
+
+        // Keep only the JVM home properties required by generic libraries on the early
+        // application path. Toolchain-specific properties are published by the worker stage.
+        setSystemProperty("user.home", HOME);
+        setSystemProperty("android.home", ANDROID_HOME);
+        setSystemProperty("ANDROID_HOME", ANDROID_HOME);
+        INITIALIZED = true;
       }
-      ROOT = context.getFilesDir();
-      PREFIX = mkdirIfNotExits(new File(ROOT, "usr"));
-      HOME = mkdirIfNotExits(new File(ROOT, "home"));
-      ANDROIDIDE_HOME = mkdirIfNotExits(new File(HOME, ".androidide"));
-      TMP_DIR = mkdirIfNotExits(new File(PREFIX, "tmp"));
-      BIN_DIR = mkdirIfNotExits(new File(PREFIX, "bin"));
-      LIB_DIR = new File(PREFIX, "lib");
-      PROJETS_JAVA2KOTLIN_BAK = new File(PROJECTS_FOLDER, ".j2k_bak");
-      PROJECTS_DIR = mkdirIfNotExits(new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER));
-      ANDROID_JAR = new File(ANDROIDIDE_HOME, "android.jar");
-      TOOLING_API_JAR = new File(new File(ANDROIDIDE_HOME, "tooling-api"), "tooling-api-all.jar");
-      AAPT2 = new File(ANDROIDIDE_HOME, "aapt2");
-      ANDROIDIDE_UI = new File(ANDROIDIDE_HOME, "ui");
-      REALM_DB_DIR = new File(ROOT, "realm-dbs");
-      COMPOSE_HOME = new File(ANDROIDIDE_HOME, "compose");
+    }
 
-      INIT_SCRIPT = new File(new File(ANDROIDIDE_HOME, "init"), "init.gradle");
-      GRADLE_USER_HOME = new File(HOME, ".gradle");
-      MAVEN_REPOSITORY = new File(HOME, ".m2");
+  }
 
+  private static void publishSystemProperties() {
+    setSystemProperty("ANDROID_NDK", ANDROID_NDK_HOME);
+    setSystemProperty("ANDROID_NDK_ROOT", ANDROID_NDK_HOME);
+    setSystemProperty("ANDROID_NDK_HOME", ANDROID_NDK_HOME);
+    setSystemProperty("NDK_HOME", NDK_HOME);
+    setSystemProperty("cmake.dir", CMAKE_HOME);
+    setSystemProperty("CMAKE_HOME", CMAKE_HOME);
+    setSystemProperty("protoc", new File(PROTOC_BIN, "protoc"));
+    setSystemProperty("gradle.user.home", GRADLE_USER_HOME);
+    setSystemProperty("kotlin.home", KOTLINC_HOME);
+    setSystemProperty("kotlin.lsp.home", KOTLIN_LSP_HOME);
+    setSystemProperty("java.io.tmpdir", TMP_DIR);
+  }
 
-       File java17Home = new File(PREFIX, "lib/jvm/java-17-openjdk");
-       File java21Home = new File(PREFIX, "lib/jvm/java-21-openjdk");
+  private static void setSystemProperty(String key, File value) {
+    if (value == null) return;
+    String path = value.getAbsolutePath();
+    if (!path.equals(System.getProperty(key))) {
+      System.setProperty(key, path);
+    }
+  }
 
+  /**
+   * Schedules the base directory and executable preparation pipeline. Repeated callers share one
+   * in-flight/completed future; failures clear the cached future so a later feature request retries.
+   */
+  /**
+   * Creates only the base directory tree. This operation is opt-in and must be requested by the
+   * feature that needs disk-backed Environment paths, not by Application startup.
+   */
+  public static CompletableFuture<Void> prepareDirectoriesAsync() {
+    ensureInitialized();
+    synchronized (Environment.class) {
+      if (DIRECTORY_PREPARATION != null && !DIRECTORY_PREPARATION.isCompletedExceptionally()
+          && !DIRECTORY_PREPARATION.isCancelled()) {
+        return DIRECTORY_PREPARATION;
+      }
 
-      ANDROID_HOME = new File(HOME, "android-sdk");
+      final CompletableFuture<Void> task =
+          CompletableFuture.runAsync(
+              () -> {
+                Trace.beginSection("Environment.createBaseDirectories");
+                try {
+                  createDirectory(PREFIX);
+                  createDirectory(HOME);
+                  createDirectory(ANDROIDIDE_HOME);
+                  createDirectory(TMP_DIR);
+                  createDirectory(BIN_DIR);
+                  createDirectory(LIB_DIR);
+                } finally {
+                  Trace.endSection();
+                }
+              },
+              PREPARATION_EXECUTOR);
+      DIRECTORY_PREPARATION = task;
+      task.whenComplete(
+          (unused, error) -> {
+            if (error != null) {
+              synchronized (Environment.class) {
+                if (DIRECTORY_PREPARATION == task) DIRECTORY_PREPARATION = null;
+              }
+              LOG.error("Environment directory preparation failed; it can be retried", error);
+            }
+          });
+      return task;
+    }
+  }
 
-      // 交叉编译变量环境
-      ANDROID_NDK_HOME = new File(ANDROID_HOME, "ndk");
-      NDK_HOME = ANDROID_NDK_HOME;
-      CMAKE_HOME = new File(ANDROID_HOME, "cmake");
-      CMAKE_BIN = new File(CMAKE_HOME, "bin");
-      // Protobuf (protoc) 路径
-      PROTOC_BIN = new File(PREFIX, "bin");
+  /**
+   * Ensures the optional shared projects root when the Project Manager is actually opened.
+   * This is intentionally a feature-scoped operation because Android scoped-storage policy may
+   * deny direct access to the shared-storage root.
+   */
+  public static CompletableFuture<File> ensureProjectsDirectoryAsync() {
+    return prepareDirectoriesAsync()
+        .thenApplyAsync(
+            unused -> {
+              createDirectory(PROJECTS_DIR);
+              return PROJECTS_DIR;
+            },
+            PREPARATION_EXECUTOR);
+  }
 
+  /**
+   * Validates toolchain metadata after the base directories exist. Consumers that only need paths
+   * should not request this stage; build/tooling consumers should await it on their worker thread.
+   */
+  public static CompletableFuture<Void> prepareBaseDirectoriesAsync() {
+    CompletableFuture<Void> directories = prepareDirectoriesAsync();
+    synchronized (Environment.class) {
+      if (BASE_PREPARATION != null && !BASE_PREPARATION.isCompletedExceptionally()
+          && !BASE_PREPARATION.isCancelled()) {
+        return BASE_PREPARATION;
+      }
 
-      KOTLINC_HOME = new File(HOME, ".kotlinc");
+      final CompletableFuture<Void> task =
+          directories.thenRunAsync(
+              () -> {
+                Trace.beginSection("Environment.validateToolchain");
+                try {
+                  publishSystemProperties();
+                  repairExecutable(JAVA);
+                  repairExecutable(BASH_SHELL);
+                  repairExecutable(new File(CMAKE_BIN, "cmake"));
+                  repairExecutable(new File(CMAKE_BIN, "ninja"));
+                  repairExecutable(new File(PROTOC_BIN, "protoc"));
+                } finally {
+                  Trace.endSection();
+                }
+              },
+              PREPARATION_EXECUTOR);
+      BASE_PREPARATION = task;
+      task.whenComplete(
+          (unused, error) -> {
+            // Cache only in-flight validation. A later tool-install/repair request must be able
+            // to re-check executable metadata without forcing a full directory rescan.
+            synchronized (Environment.class) {
+              if (BASE_PREPARATION == task) BASE_PREPARATION = null;
+            }
+            if (error != null) {
+              LOG.error("Environment toolchain validation failed; it can be retried", error);
+            }
+          });
+      return task;
+    }
+  }
 
-      //plugin
-      File idePluginDir = new File(ANDROIDIDE_HOME, "ideplugin");
-      PLUGIN_HOME = new File(ANDROIDIDE_HOME, "plugin");
+  /**
+   * Schedules less frequently used IDE directories after the base directory stage. This stage is
+   * not part of launcher readiness and may be requested by the owning feature.
+   */
+  public static CompletableFuture<Void> prepareSecondaryDirectoriesAsync() {
+    CompletableFuture<Void> base = prepareBaseDirectoriesAsync();
+    synchronized (Environment.class) {
+      if (SECONDARY_PREPARATION != null
+          && !SECONDARY_PREPARATION.isCompletedExceptionally()
+          && !SECONDARY_PREPARATION.isCancelled()) {
+        return SECONDARY_PREPARATION;
+      }
 
-      KOTLIN_LSP_HOME = new File(idePluginDir, "kotlinLanguageServices");
-      KOTLIN_LSP_LAUNCHER = new File(KOTLIN_LSP_HOME, "bin/kotlin-language-server");
-      KOTLIN_LSP_LIBS_JAR_DIR = new File(KOTLIN_LSP_HOME, "lib");
-      SERVERS_KOTLIN_DIR = KOTLIN_LSP_HOME;
-      SERVER_CONFIG_DIR = new File(HOME, ".config/kotlin-language-server");
-      //格式化插件
-      FORMAT_KOTLIN_KTFMT = new File(idePluginDir, "ktfmt");
+      final CompletableFuture<Void> task =
+          base.thenRunAsync(
+              () -> {
+                Trace.beginSection("Environment.prepareSecondaryDirectories");
+                try {
+                  createDirectory(ANDROIDIDE_UI);
+                  createDirectory(REALM_DB_DIR);
+                  createDirectory(COMPOSE_HOME);
+                  createDirectory(INIT_SCRIPT.getParentFile());
+                  createDirectory(KOTLINC_HOME);
+                  createDirectory(PLUGIN_HOME);
+                  createDirectory(KOTLIN_LSP_HOME);
+                  createDirectory(SERVER_CONFIG_DIR);
+                  createDirectory(FORMAT_KOTLIN_KTFMT);
+                  createFile(ANDROIDIDE);
+                } finally {
+                  Trace.endSection();
+                }
+              },
+              PREPARATION_EXECUTOR);
+      SECONDARY_PREPARATION = task;
+      task.whenComplete(
+          (unused, error) -> {
+            if (error != null) {
+              synchronized (Environment.class) {
+                if (SECONDARY_PREPARATION == task) SECONDARY_PREPARATION = null;
+              }
+              LOG.error("Environment secondary preparation failed; it can be retried", error);
+            }
+          });
+      return task;
+    }
+  }
 
-      JAVA_HOME = new File(PREFIX, "opt/openjdk");
-      ANDROIDIDE = new File(PREFIX, "share/AndroidIDE.properties");
+  private static void createDirectory(File directory) {
+    if (directory == null) return;
+    if (!directory.mkdirs() && !directory.isDirectory()) {
+      throw new IllegalStateException(
+          "Unable to create environment directory: " + directory.getAbsolutePath());
+    }
+  }
 
-           // SHELL_KOTLIN_LSP = new File(KOTLIN_LSP_HOME, "bin/kotlin-language-server");
-      JAVA = new File(JAVA_HOME, "bin/java");
-      BASH_SHELL = new File(BIN_DIR, "bash");
-      LOGIN_SHELL = new File(BIN_DIR, "login");
+  private static void createFile(File file) {
+    if (file == null || file.isFile()) return;
+    createDirectory(file.getParentFile());
+    try {
+      if (!file.createNewFile() && !file.isFile()) {
+        throw new IllegalStateException(
+            "Unable to create environment file: " + file.getAbsolutePath());
+      }
+    } catch (IOException error) {
+      throw new java.io.UncheckedIOException(error);
+    }
+  }
 
-      setExecutable(JAVA);
-      setExecutable(BASH_SHELL);
-      setExecutable(new File(CMAKE_BIN, "cmake"));
-      setExecutable(new File(CMAKE_BIN, "ninja")); // CMake 通常配合 ninja
-      setExecutable(new File(PROTOC_BIN, "protoc"));
-
-      // 设置 Java System Properties (供 JVM 内部使用)
-      System.setProperty("user.home", HOME.getAbsolutePath());
-      System.setProperty("android.home", ANDROID_HOME.getAbsolutePath());
-      System.setProperty("ANDROID_HOME", ANDROID_HOME.getAbsolutePath());
-      System.setProperty("ANDROID_NDK", ANDROID_NDK_HOME.getAbsolutePath());
-      System.setProperty("ANDROID_NDK_ROOT", ANDROID_NDK_HOME.getAbsolutePath());
-      System.setProperty("ANDROID_NDK_HOME", ANDROID_NDK_HOME.getAbsolutePath());
-      System.setProperty("NDK_HOME", ANDROID_NDK_HOME.getAbsolutePath());
-      System.setProperty("cmake.dir", CMAKE_HOME.getAbsolutePath());
-      System.setProperty("CMAKE_HOME", CMAKE_HOME.getAbsolutePath());
-      // 如果使用了 Proto 插件，有时需要指定 protoc 路径
-      System.setProperty("protoc", new File(PROTOC_BIN, "protoc").getAbsolutePath());
-      System.setProperty("gradle.user.home", GRADLE_USER_HOME.getAbsolutePath());
-      System.setProperty("kotlin.home", KOTLINC_HOME.getAbsolutePath());
-      System.setProperty("kotlin.lsp.home", KOTLIN_LSP_HOME.getAbsolutePath());
-      System.setProperty("java.io.tmpdir", TMP_DIR.getAbsolutePath());
-
-      // 关键：在释放 synchronized 锁之前置位 INITIALIZED。
-      // 任何并发调用的 ensureInitialized() / putEnvironment() 等都会看到 INITIALIZED == true，
-      // 立即短路返回，避免重复执行 init() 体内的 setProperty / mkdir / setExecutable 等
-      // 副作用。彻底消除了 1.5-4s 冷启动黑屏的根因（曾经的 inject 递归链）。
-      INITIALIZED = true;
+  private static void repairExecutable(File file) {
+    if (file == null || !file.isFile() || file.canExecute()) return;
+    if (!file.setExecutable(true)) {
+      LOG.warn("Unable to set executable permission: {}", file.getAbsolutePath());
     }
   }
 
@@ -238,20 +422,13 @@ public final class Environment {
     }
   }
 
+  /** Backwards-compatible fire-and-forget entry point; never performs disk I/O inline. */
   public static void initSecondaryDirs() {
-    ensureInitialized();
-    mkdirIfNotExits(ANDROIDIDE_UI);
-    mkdirIfNotExits(REALM_DB_DIR);
-    mkdirIfNotExits(COMPOSE_HOME);
-    mkdirIfNotExits(INIT_SCRIPT.getParentFile());
-    mkdirIfNotExits(KOTLINC_HOME);
-    mkdirIfNotExits(PLUGIN_HOME);
-    mkdirIfNotExits(KOTLIN_LSP_HOME);
-    mkdirIfNotExits(SERVER_CONFIG_DIR);
-    mkdirIfNotExits(FORMAT_KOTLIN_KTFMT);
-    createFileIfNotExists(ANDROIDIDE);
+    prepareSecondaryDirectoriesAsync();
   }
 
+  /** Synchronous filesystem helper. Call only from an I/O/worker thread. */
+  @WorkerThread
   public static File mkdirIfNotExits(File in) {
     if (in != null && !in.exists()) {
       FileUtils.createOrExistsDir(in);
@@ -260,6 +437,8 @@ public final class Environment {
     return in;
   }
 
+    /** Synchronous filesystem helper. Call only from an I/O/worker thread. */
+    @WorkerThread
     public static File createFileIfNotExists(File in) {
         if (in != null && !in.exists()) {
             FileUtils.createOrExistsFile(in);
@@ -267,6 +446,8 @@ public final class Environment {
         return in;
     }
 
+  /** Synchronous permission repair. Call only from an I/O/worker thread. */
+  @WorkerThread
   public static void setExecutable(@NonNull final File file) {
     if (!file.exists() || !file.isFile()) {
       return;
@@ -412,6 +593,8 @@ public final class Environment {
     return new File(projectDir, ".androidide");
   }
 
+  /** Performs a filesystem collision check; call only from an I/O/worker thread. */
+  @WorkerThread
   @NonNull
   public static File createTempFile() {
     var file = newTempFile();

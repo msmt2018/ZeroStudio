@@ -579,7 +579,6 @@ dependencies {
     val extraArgs = ArrayList<String>()
 
     if (DevOpsPreferences.logsenderEnabled) {
-      injectLoggerForCurrentBuild()
       if (!isReleaseVariant) {
         val initScriptPath = System.getProperty("ide.logger.init.script")
         if (initScriptPath != null) {
@@ -706,6 +705,7 @@ dependencies {
   private fun stopGradleDaemons(): CompletableFuture<Void> {
     return CompletableFuture.runAsync {
       try {
+        Environment.prepareBaseDirectoriesAsync().join()
         // 治本：projectDir 改 nullable 后，工程未打开时早退（O(1) 检查，无 try/catch 开销）
         val projectDir = ProjectManagerImpl.getInstance().projectDir ?: return@runAsync
         val gradlewPath = File(projectDir, "gradlew").absolutePath
@@ -743,12 +743,11 @@ dependencies {
     val tasksList = tasks.toList()
     isReleaseVariant = false
 
-    if (isDebugBuild(tasksList)) {
-      log.info("Debug build detected, injecting logger plugin")
-      injectLoggerForCurrentBuild()
+    val injectLogger = isDebugBuild(tasksList) && DevOpsPreferences.logsenderEnabled
+    if (injectLogger) {
+      log.info("Debug build detected; logger plugin preparation is queued with the build worker")
     } else {
       log.info("Release build detected, skipping logger injection")
-      isReleaseVariant = true
     }
 
     /*
@@ -763,6 +762,19 @@ dependencies {
 
     return performBuildTasks(
         CompletableFuture.supplyAsync {
+          // This future can start before performBuildTasks' preflight stage completes.
+          // Establish the filesystem/toolchain barrier inside the actual build worker too.
+          Environment.prepareBaseDirectoriesAsync().join()
+
+          // Logger init-script creation touches the filesystem. Keep it on this worker,
+          // never on the Activity thread that invokes executeTasks().
+          if (injectLogger) {
+            isReleaseVariant = false
+            injectLoggerForCurrentBuild()
+          } else {
+            isReleaseVariant = true
+          }
+
           val buildInfo = BuildInfo(tasksList)
           prepareBuild(buildInfo)
 
@@ -1047,7 +1059,10 @@ dependencies {
   }
 
   private fun ensureTmpdir() {
-    Environment.mkdirIfNotExits(Environment.TMP_DIR)
+    // This method is invoked by the build-request worker, never the main thread.
+    // Wait for the staged directory pipeline here rather than issuing mkdirs inline
+    // from Activity/Application startup or racing the first Gradle process launch.
+    Environment.prepareBaseDirectoriesAsync().join()
   }
 
   private fun logBuildInProgress() {

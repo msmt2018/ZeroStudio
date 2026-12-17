@@ -20,6 +20,7 @@ package com.zerostudio.idea.app
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Trace
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.google.android.material.color.DynamicColors
@@ -113,11 +114,25 @@ class IDEApplication : BaseApplication() {
     val bootStart = System.currentTimeMillis()
 
     instance = this
-    super.onCreate()
-    TerminalRuntimeInitializer.initialize(this)
+    traceStartupSection("App.Base.onCreate") { super.onCreate() }
+    traceStartupSection("App.TerminalRuntime") { initializeTermuxRuntime() }
 
+    // 初始化 ZeroStudio-Terminal 模块的全局 Application 引用。
+    // 该模块的 libcommons.application 和 resources.Res.application 两个全局变量
+    // 原本由 com.zerostudio.idea.terminal.App.onCreate() 赋值, 但 App 类未注册到
+    // 任何 AndroidManifest (最终 manifest 用的是 IDEApplication), 所以从未被
+    // 实例化, application 一直是 null。
+    // 当系统通过 AppComponentFactory 反射实例化 SessionService 时, SessionService
+    // 构造函数会访问 Settings.working_Mode, 触发 Preference object 的 <clinit>,
+    // 其中 `application!!.getSharedPreferences(...)` 会因 application 为 null 抛
+    // NullPointerException -> ExceptionInInitializerError, 导致 SessionService
+    // 创建失败。在 super.onCreate() 之后立即赋值, 保证后续所有代码路径都能拿到。
+    traceStartupSection("App.TerminalGlobals") {
+      termuxApplication = this
+      TermuxRes.application = this
+    }
 
-    applyPersistedLocale()
+    traceStartupSection("App.Locale") { applyPersistedLocale() }
 
     // 启动 chatai 模块的 Koin 容器。
     // 原本是 me.rerere.rikkahub.RikkaHubRuntime.ensureKoinStarted(this),
@@ -129,12 +144,14 @@ class IDEApplication : BaseApplication() {
     // 把 startKoin 直接放在这里, 用 chatai 模块的 4 个 module 装配。
     // Robolectric creates a fresh Application instance for multiple tests while the
     // process-wide Koin GlobalContext survives between them. Avoid starting Koin twice.
-    if (GlobalContext.getOrNull() == null) {
-      startKoin {
-        androidLogger()
-        androidContext(this@IDEApplication)
-        workManagerFactory()
-        modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
+    traceStartupSection("App.Koin") {
+      if (GlobalContext.getOrNull() == null) {
+        startKoin {
+          androidLogger()
+          androidContext(this@IDEApplication)
+          workManagerFactory()
+          modules(appModule, viewModelModule, dataSourceModule, repositoryModule)
+        }
       }
     }
 
@@ -146,8 +163,15 @@ class IDEApplication : BaseApplication() {
     // (manifest 里只有 IDEApplication), 所以这条初始化链路被漏掉了。
     // 放在 startKoin 之后、其他业务初始化之前执行。
     // QuickJS native binaries are not loaded in the local JVM/Robolectric test runtime.
-    if (android.os.Build.FINGERPRINT != "robolectric") {
-      QuickJSLoader.init()
+    traceStartupSection("App.QuickJS") {
+      if (android.os.Build.FINGERPRINT != "robolectric") {
+        QuickJSLoader.init()
+      }
+    }
+
+    traceStartupSection("App.CrashHandler") {
+      uncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
+      Thread.setDefaultUncaughtExceptionHandler { thread, th -> handleCrash(thread, th) }
     }
 
     if (BuildConfig.DEBUG) {
@@ -168,12 +192,13 @@ class IDEApplication : BaseApplication() {
       }
     }
 
-    EventBus.builder()
-        .addIndex(AppEventsIndex())
-        .addIndex(EditorEventsIndex())
-        .installDefaultEventBus(true)
+    traceStartupSection("App.EventBus") {
+      EventBus.builder()
+          .addIndex(AppEventsIndex())
+          .addIndex(EditorEventsIndex())
+          .installDefaultEventBus(true)
 
-    flowEventScope.launch {
+/*    flowEventScope.launch {
       try {
         startFlowEventRuntime()
       } catch (failure: kotlinx.coroutines.CancellationException) {
@@ -182,14 +207,27 @@ class IDEApplication : BaseApplication() {
         log.error("Flow Event application startup failed; completed startup steps were rolled back", failure)
       }
     }
-
-    AppCompatDelegate.setDefaultNightMode(GeneralPreferences.uiMode)
-
-    if (IThemeManager.getInstance().getCurrentTheme() == IDETheme.MATERIAL_YOU) {
-      DynamicColors.applyToActivitiesIfAvailable(this)
+*/
+    traceStartupSection("App.FlowEventBridge") {
+      flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        settingsEventBridge.run(
+          setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
+          onEvent = ::onSettingsEvent,
+        )
+      }
+      flowEventScope.launch { connectivityEventBridge.run() }
     }
 
-    EditorColorScheme.setDefault(SchemeAndroidIDE.newInstance(null))
+    traceStartupSection("App.Theme") {
+      AppCompatDelegate.setDefaultNightMode(GeneralPreferences.uiMode)
+      if (IThemeManager.getInstance().getCurrentTheme() == IDETheme.MATERIAL_YOU) {
+        DynamicColors.applyToActivitiesIfAvailable(this)
+      }
+    }
+
+    traceStartupSection("App.EditorColorScheme") {
+      EditorColorScheme.setDefault(SchemeAndroidIDE.newInstance(null))
+    }
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
   }
@@ -403,16 +441,18 @@ class IDEApplication : BaseApplication() {
   }
 
   override fun attachBaseContext(base: android.content.Context?) {
-    if (base != null) {
-      val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(base)
-      val selectedLocaleKey = prefs.getString(GeneralPreferences.SELECTED_LOCALE, null)
-      val localeListCompat =
-          selectedLocaleKey?.let { key ->
-            LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
-          } ?: LocaleListCompat.getEmptyLocaleList()
-      AppCompatDelegate.setApplicationLocales(localeListCompat)
+    traceStartupSection("App.attachBaseContext") {
+      if (base != null) {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(base)
+        val selectedLocaleKey = prefs.getString(GeneralPreferences.SELECTED_LOCALE, null)
+        val localeListCompat =
+            selectedLocaleKey?.let { key ->
+              LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
+            } ?: LocaleListCompat.getEmptyLocaleList()
+        AppCompatDelegate.setApplicationLocales(localeListCompat)
+      }
+      super.attachBaseContext(base)
     }
-    super.attachBaseContext(base)
   }
 
   companion object {
@@ -421,5 +461,19 @@ class IDEApplication : BaseApplication() {
     @JvmStatic
     lateinit var instance: IDEApplication
       private set
+  }
+}
+
+
+/**
+ * Adds stable Perfetto sections around synchronous startup work.
+ * Section names must remain short and must not contain user data.
+ */
+internal inline fun <T> traceStartupSection(name: String, block: () -> T): T {
+  Trace.beginSection(name)
+  return try {
+    block()
+  } finally {
+    Trace.endSection()
   }
 }

@@ -162,6 +162,7 @@ include(
     ":core:actions:core",
     ":core:actions:compose",
     ":core:app",
+    ":core:app:baselineprofile",
     ":core:common",
     ":core:rootfs-catalog",
     ":core:indexing-api",

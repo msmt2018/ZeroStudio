@@ -36,12 +36,14 @@ import com.github.appintro.AppIntroPageTransformerType
 import com.zerostudio.idea.R
 import com.zerostudio.idea.R.string
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
+import com.zerostudio.idea.app.traceStartupSection
 import com.zerostudio.idea.fragments.onboarding.GreetingFragment
 import com.zerostudio.idea.fragments.onboarding.OdSdkToolInstallFragment
 import com.zerostudio.idea.fragments.onboarding.OnboardingInfoFragment
 import com.zerostudio.idea.fragments.onboarding.PermissionsFragment
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
+import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.*
 import dagger.hilt.android.AndroidEntryPoint
@@ -146,23 +148,22 @@ class OnboardingActivity : AppIntro2() {
     }
   }
 
-  override fun onResume() {
-    super.onResume()
-    tryNavigateToMainIfSetupIsCompleted()
-  }
-
   override fun onDonePressed(currentFragment: Fragment?) {
     if (!IDEBuildConfigProvider.getInstance().supportsCpuAbi()) {
       finishAffinity()
       return
     }
 
-    if (!SdkChecker.isEnvironmentReadySync() && currentFragment is OdSdkToolInstallFragment) {
-      flashError(getString(string.msg_install_tools))
+    // Perform the full environment/permission validation once per explicit
+    // completion attempt, not again from onResume after every Activity return.
+    if (!isSetupCompleted()) {
+      if (currentFragment is OdSdkToolInstallFragment) {
+        flashError(getString(string.msg_install_tools))
+      }
       return
     }
 
-    tryNavigateToMainIfSetupIsCompleted()
+    persistCompletionAndOpenMain()
   }
 
   fun onSetupCompleted() {
@@ -210,16 +211,26 @@ class OnboardingActivity : AppIntro2() {
   }
 
   private fun isSetupCompleted(): Boolean {
-    return SdkChecker.isEnvironmentReadySync() && checkAllPermissionsGranted()
+    val environmentReady =
+        traceStartupSection("Onboarding.environmentCheck") {
+          SdkChecker.isEnvironmentReadySync()
+        }
+    if (!environmentReady) return false
+    return traceStartupSection("Onboarding.permissionCheck") { checkAllPermissionsGranted() }
   }
 
   private fun tryNavigateToMainIfSetupIsCompleted(): Boolean {
-    if (isSetupCompleted()) {
-      startActivity(Intent(this, MainActivity::class.java))
-      finish()
-      return true
-    }
-    return false
+    if (!isSetupCompleted()) return false
+    return persistCompletionAndOpenMain()
+  }
+
+  private fun persistCompletionAndOpenMain(): Boolean {
+    // Persist completion and exact JDK/SDK anchors only after full checks pass.
+    // Normal launches validate only these two saved anchors, never scan directories.
+    if (!StartupStateStore.markSetupComplete(this)) return false
+    startActivity(Intent(this, MainActivity::class.java))
+    finish()
+    return true
   }
 
   private fun isInstalledOnSdCard(): Boolean {

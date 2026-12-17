@@ -29,6 +29,8 @@ import com.zerostudio.idea.R
 import com.zerostudio.idea.activities.editor.EditorActivityKt
 import com.zerostudio.idea.app.BaseApplication
 import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
+import com.zerostudio.idea.app.traceStartupSection
+import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import com.zerostudio.idea.fragments.MainFragment
 import com.zerostudio.idea.fragments.TemplateDetailsFragment
 import com.zerostudio.idea.fragments.TemplateListFragment
@@ -80,7 +82,19 @@ class MainActivity : EdgeToEdgeIDEActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
+    // Read only the persisted setup marker and two saved integrity anchors.
+    // Do not run SDK/JDK discovery or permission enumeration on the launcher path.
+    val setupReady = traceStartupSection("StartupGate.readPersistedState") {
+      StartupStateStore.isSetupComplete(this)
+    }
+
+    traceStartupSection("MainActivity.superOnCreate") { super.onCreate(savedInstanceState) }
+
+    if (!setupReady) {
+      startActivity(Intent(this, OnboardingActivity::class.java))
+      finish()
+      return
+    }
 
     // if (savedInstanceState == null) {
     // supportFragmentManager
@@ -155,7 +169,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
       }
     }
 
-    viewModel.checkAndOpenLastProject()
+    traceStartupSection("MainActivity.lastProjectCheck") { viewModel.checkAndOpenLastProject() }
 
     if (viewModel.currentScreen.value == -1 && viewModel.previousScreen == -1) {
       viewModel.setScreen(MainViewModel.SCREEN_MAIN)
