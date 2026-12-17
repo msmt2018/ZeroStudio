@@ -1770,6 +1770,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
 
     var isRunning by remember { mutableStateOf(false) }
     var isFinished by remember { mutableStateOf(false) }
+    var cancellationRequested by remember { mutableStateOf(false) }
     var currentProgress by remember { mutableStateOf(0f) }
     var currentTaskName by remember { mutableStateOf("") }
     val consoleLogs = remember { mutableStateListOf<String>() }
@@ -1892,6 +1893,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             Button(
                 onClick = {
                   isRunning = true
+                  cancellationRequested = false
                   coroutineScope.launch(Dispatchers.IO) {
 
                     withContext(Dispatchers.Main.immediate) {
@@ -1911,15 +1913,16 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                             onLog = ::addLog,
                         )
 
-                    if (!bootstrapSucceeded) {
+                    if (!bootstrapSucceeded && !cancellationRequested) {
                       withContext(Dispatchers.Main.immediate) {
                         addLog("ERROR: Termux/JDK bootstrap failed. Check the persistent work log and retry.")
                       }
-                    } else {
+                    } else if (bootstrapSucceeded && !cancellationRequested) {
                       withContext(Dispatchers.Main.immediate) {
                         addLog(context.getString(R.string.od_sdk_log_jdk_installed, jdkVersion))
                       }
                       for (node in toInstall) {
+                        if (cancellationRequested) break
                         withContext(Dispatchers.Main.immediate) {
                           currentTaskName =
                               context.getString(R.string.od_sdk_log_installing_node, node.name)
@@ -1961,8 +1964,10 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                     withContext(Dispatchers.Main.immediate) {
                       isFinished = true
                       isRunning = false
-                      currentTaskName = context.getString(R.string.od_sdk_log_all_tasks_completed)
-                      currentProgress = if (bootstrapSucceeded) 1f else 0f
+                      currentTaskName =
+                          if (cancellationRequested) "Installation cancelled"
+                          else context.getString(R.string.od_sdk_log_all_tasks_completed)
+                      currentProgress = if (bootstrapSucceeded && !cancellationRequested) 1f else 0f
                     }
                   }
                 },
@@ -1980,6 +1985,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
           if (isRunning) {
             TextButton(
                 onClick = {
+                  cancellationRequested = true
                   EnvironmentBootstrapWorker.cancel(context, jdkVersion)
                   toInstall.forEach { node ->
                     EnvironmentInstallWorker.cancel(
