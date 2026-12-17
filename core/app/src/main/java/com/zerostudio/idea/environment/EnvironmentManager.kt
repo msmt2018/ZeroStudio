@@ -60,21 +60,6 @@ class EnvironmentManager(
   private val capabilityMutexes = ConcurrentHashMap<EnvironmentCapability, Mutex>()
   private fun mutexFor(capability: EnvironmentCapability) =
       capabilityMutexes.getOrPut(capability) { Mutex() }
-  private val initialStates =
-      EnvironmentCapability.values().associateWith { capability ->
-        EnvironmentCapabilityState(
-            capability = capability,
-            status = readStatus(capability),
-            checkedAtEpochMillis = preferences.getLong(key(capability, "checkedAt"), 0L)
-                .takeIf { it > 0L },
-            fingerprint = preferences.getString(key(capability, "fingerprint"), null),
-            detail = preferences.getString(key(capability, "detail"), null),
-        )
-      }
-  private val mutableStates = MutableStateFlow(initialStates)
-  val states: StateFlow<Map<EnvironmentCapability, EnvironmentCapabilityState>> =
-      mutableStates.asStateFlow()
-
   /** Creates only app-private base directories. External projects storage is deliberately excluded. */
   suspend fun prepareBaseDirectories(): Result<Unit> = withContext(ioDispatcher) {
     runCatching {
