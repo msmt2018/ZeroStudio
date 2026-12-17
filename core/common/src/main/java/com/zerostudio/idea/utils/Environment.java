@@ -135,7 +135,7 @@ public final class Environment {
       }
       // Resolve an immutable path snapshot only. Directory creation and filesystem
       // validation belong to EnvironmentManager on Dispatchers.IO.
-      ROOT = context.getFilesDir();
+      ROOT = new File(context.getApplicationInfo().dataDir, "files");
       PROJECTS_DIR = new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER);
       PATHS = new EnvironmentPaths(ROOT, PROJECTS_DIR);
       PREFIX = PATHS.prefix;
