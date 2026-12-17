@@ -92,7 +92,7 @@ Android 的 Application.onCreate 必须在 Launcher Activity 创建之前完成�
 
 ### Stage 1 — base directory creation queue (feature-triggered)
 
-Only a feature that needs disk-backed Environment paths requests this stage. A dedicated single-thread executor creates `usr`, `home`, `.androidide`, `tmp`, `bin`, and `lib`. The external projects root is best-effort because scoped-storage restrictions may prevent direct shared-storage creation. Project Manager also has an explicit `ensureProjectsDirectoryAsync()` feature barrier, so it can retry creation when the user opens project storage rather than trusting a stale startup cache.
+Only a feature that needs disk-backed private Environment paths requests this stage. A dedicated single-thread executor creates `usr`, `home`, `.androidide`, `tmp`, `bin`, and `lib`. It does not touch the external projects root. Project Manager alone requests `ensureProjectsDirectoryAsync()` when the user opens project storage; scoped-storage failure is isolated from private toolchain preparation.
 
 ### Stage 2 — toolchain metadata queue
 
@@ -130,3 +130,12 @@ Additional caller-path cleanup:
 - Gradle debug logger init-script creation (including tmp/plugin directory access) now runs inside the existing build worker rather than synchronously in `executeTasks()`.
 - Ktfmt directory resolution is now a pure path operation; its directory is created only inside the `Dispatchers.IO` download/install stage.
 - Legacy synchronous `mkdirIfNotExits`, `createFileIfNotExists`, and `setExecutable` helpers are explicitly marked `@WorkerThread`.
+
+
+## Follow-up architecture audit (2026-12-17)
+
+The deeper review is documented in [zero-studio-startup-architecture.md](./zero-studio-startup-architecture.md). It supersedes any implication above that the current launcher gate is fully non-blocking: `StartupStateStore.isSetupComplete()` still reads SharedPreferences and performs three filesystem metadata checks synchronously from `MainActivity.onCreate()`; Onboarding also still performs synchronous JDK/SDK discovery. These are identified for the next implementation phase and must be moved to IO before claiming a non-blocking startup gate.
+
+The base directory stage was corrected so it no longer attempts to create `PROJECTS_DIR`; a regression test verifies that project storage is created only after the explicit Project Manager request.
+
+The current Environment futures still do not constitute a persistent capability index. In particular, successful directory futures can become stale after external deletion, and toolchain validation currently re-runs after its in-flight future is cleared. Typed capability state, generation-based invalidation and a durable index remain planned work.
