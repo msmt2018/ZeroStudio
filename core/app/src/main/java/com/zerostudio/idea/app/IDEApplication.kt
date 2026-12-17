@@ -35,6 +35,11 @@ import com.zerostudio.idea.flow.event.contracts.settings.PreferenceRemoved
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsSnapshotChanged
 import com.zerostudio.idea.flow.event.di.FlowEventApplicationScope
+import com.zerostudio.idea.flow.event.diagnostics.ApplicationDiagnosticsController
+import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
+import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupCompensation
+import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupStep
+import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupTransaction
 import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
@@ -62,10 +67,17 @@ import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import java.lang.Thread.UncaughtExceptionHandler
 import kotlin.system.exitProcess
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onJoin
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import me.rerere.rikkahub.di.appModule
 import me.rerere.rikkahub.di.dataSourceModule
@@ -98,6 +110,11 @@ class IDEApplication : BaseApplication() {
   @Inject lateinit var settingsEventBridge: SettingsEventBridge
 
   @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
+
+  @Inject lateinit var flowEventRuntime: ApplicationEventRuntime
+
+  @Inject lateinit var diagnosticsController: ApplicationDiagnosticsController
+
 
   @Inject
   @FlowEventApplicationScope
@@ -186,13 +203,15 @@ class IDEApplication : BaseApplication() {
         .addIndex(EditorEventsIndex())
         .installDefaultEventBus(true)
 
-    flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
-      settingsEventBridge.run(
-        setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
-        onEvent = ::onSettingsEvent,
-      )
+    flowEventScope.launch {
+      try {
+        startFlowEventRuntime()
+      } catch (failure: kotlinx.coroutines.CancellationException) {
+        throw failure
+      } catch (failure: Throwable) {
+        log.error("Flow Event application startup failed; completed startup steps were rolled back", failure)
+      }
     }
-    flowEventScope.launch { connectivityEventBridge.run() }
 
     AppCompatDelegate.setDefaultNightMode(GeneralPreferences.uiMode)
 
@@ -280,6 +299,125 @@ class IDEApplication : BaseApplication() {
     } catch (th: Throwable) {
       log.error("Unable to start activity to show changelog", th)
       flashError("Unable to start activity")
+    }
+  }
+
+  /** Starts the application event domain and its long-lived bridges as one rollback unit. */
+  private suspend fun startFlowEventRuntime() {
+    val transaction = RuntimeStartupTransaction()
+    val startedBridges = ArrayList<StartedEventBridge>(2)
+    transaction.start(
+      listOf(
+        RuntimeStartupStep("application-domain") {
+          flowEventRuntime.applicationDomain()
+          RuntimeStartupCompensation { flowEventRuntime.close() }
+        },
+        RuntimeStartupStep("settings-event-bridge") {
+          startEventBridge("Settings") { onStarted ->
+            settingsEventBridge.run(
+              setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
+              onEvent = ::onSettingsEvent,
+              onStarted = onStarted,
+            )
+          }.also { startedBridges += it }
+        },
+        RuntimeStartupStep("connectivity-event-bridge") {
+          startEventBridge("Connectivity") { onStarted ->
+            connectivityEventBridge.run(onStarted)
+          }.also { startedBridges += it }
+        },
+      )
+    )
+    // The transaction verifies readiness before commit. This second owner watches the
+    // long-lived bridge lifetime after commit and tears down the Runtime if one exits.
+    superviseEventBridges(startedBridges.toList())
+    try {
+      diagnosticsController.startIfConsented()
+    } catch (failure: Exception) {
+      log.warn("Flow Event diagnostics sampling could not be started", failure)
+    }
+  }
+
+  /**
+   * Waits until a bridge has completed its subscription/source initialization. If it terminates
+   * before readiness (or this startup coroutine is cancelled), the step releases its own Job
+   * before propagating the failure; the transaction has not registered a compensation yet.
+   */
+  private suspend fun startEventBridge(
+    name: String,
+    run: suspend (onStarted: () -> Unit) -> Unit,
+  ): StartedEventBridge {
+    val ready = CompletableDeferred<Unit>()
+    val termination = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+    val job =
+      flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        run { ready.complete(Unit) }
+      }
+    job.invokeOnCompletion { cause ->
+      val terminalCause =
+        cause ?: IllegalStateException("$name event bridge completed normally")
+      termination.set(terminalCause)
+      if (!ready.isCompleted) {
+        ready.completeExceptionally(
+          cause ?: IllegalStateException("$name event bridge completed before becoming ready")
+        )
+      }
+    }
+
+    try {
+      ready.await()
+    } catch (failure: Throwable) {
+      withContext(NonCancellable) { job.cancelAndJoin() }
+      throw failure
+    }
+
+    return StartedEventBridge(name, job, termination)
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun superviseEventBridges(bridges: List<StartedEventBridge>) {
+    if (bridges.isEmpty()) return
+    flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
+      val terminatedBridge = select {
+        bridges.forEach { bridge ->
+          bridge.job.onJoin { bridge }
+        }
+      }
+      val cause = terminatedBridge.terminationCause.get()
+        ?: IllegalStateException("${terminatedBridge.name} event bridge terminated unexpectedly")
+      log.error(
+        "Flow Event bridge {} terminated after startup; shutting down the Runtime",
+        terminatedBridge.name,
+        cause,
+      )
+      withContext(NonCancellable) {
+        bridges.filterNot { it === terminatedBridge }.forEach { bridge ->
+          bridge.job.cancelAndJoin()
+        }
+        try {
+          flowEventRuntime.close()
+        } catch (closeFailure: Throwable) {
+          log.error("Flow Event Runtime close failed after bridge termination", closeFailure)
+        }
+      }
+    }
+  }
+
+  private class StartedEventBridge(
+    val name: String,
+    val job: Job,
+    val terminationCause: java.util.concurrent.atomic.AtomicReference<Throwable?>,
+  ) : RuntimeStartupCompensation {
+    override suspend fun verify() {
+      val cause = terminationCause.get()
+      if (cause != null) {
+        throw IllegalStateException("$name event bridge terminated before startup committed", cause)
+      }
+      check(job.isActive) { "$name event bridge is not active at startup commit" }
+    }
+
+    override suspend fun rollback() {
+      job.cancelAndJoin()
     }
   }
 

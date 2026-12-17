@@ -29,6 +29,7 @@ public class LifecycleCommittedTransactionAdapter(
     LifecycleEventCollector(lifecycleOwner, minActiveState).collect {
       val adapter =
         EditorEventAdapter(
+          documentId = dispatcher.documentId,
           source = source,
           dispatcher = dispatcher,
           batcher = TransactionBatcher(batcherConfig),

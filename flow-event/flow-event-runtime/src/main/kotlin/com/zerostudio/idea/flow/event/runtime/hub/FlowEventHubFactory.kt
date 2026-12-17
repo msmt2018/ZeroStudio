@@ -8,5 +8,6 @@ public object FlowEventHubFactory {
       parentScope = config.parentScope,
       shutdownBus = config.shutdownBus,
       releaseScope = config.releaseScope,
+      observer = config.observer,
     )
 }

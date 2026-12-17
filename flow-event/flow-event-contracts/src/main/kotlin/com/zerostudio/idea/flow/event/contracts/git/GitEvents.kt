@@ -1,5 +1,8 @@
 package com.zerostudio.idea.flow.event.contracts.git
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
+import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.ConflictId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
@@ -11,39 +14,79 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** Git facts use repository and operation IDs; remote URLs and credentials are excluded. */
 public sealed interface GitEvent : Event
 
+/**
+ * Stable typed topic definitions for the Git contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object GitTopics {
   public val events: EventTopic<GitEvent> =
-    EventTopic.of<GitEvent>("zerostudio.git.events")
+    EventTopic.of<GitEvent>("zerostudio.git.events", schemaVersion = ContractSchemaVersions.GIT)
 }
 
+/**
+ * Reported transition labels in the Git domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class RepositoryTransition { OPENED, CLOSED, DISCOVERED }
 
+/**
+ * RepositoryLifecycleChanged is a Git-domain contract describing an authoritative cross-module fact.
+ * The owning Git producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. repository, branch, operation and stash facts; remote URLs, credentials, commit bodies and command output are excluded.
+ */
 public data class RepositoryLifecycleChanged(
   public val repositoryId: RepositoryId,
   public val transition: RepositoryTransition,
 ) : GitEvent
 
+/**
+ * BranchChanged is a Git-domain contract describing an authoritative cross-module fact.
+ * The owning Git producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. repository, branch, operation and stash facts; remote URLs, credentials, commit bodies and command output are excluded.
+ */
 public data class BranchChanged(
   public val repositoryId: RepositoryId,
+  /** Stable branch identity within this repository; it is not a display label.
+   */
   public val branchId: String,
+  /** Previous stable branch identity; absent when the branch was first selected.
+   */
   public val previousBranchId: String? = null,
 ) : GitEvent {
   init {
-    require(branchId.isNotBlank()) { "branchId must not be blank" }
-    require(previousBranchId != branchId) { "A branch cannot change to itself" }
+    requireStableId(branchId, "branchId")
+    require(previousBranchId == null || previousBranchId != branchId) { "A branch cannot change to itself" }
+    previousBranchId?.let { requireStableId(it, "previousBranchId") }
   }
 }
 
+/**
+ * Category labels for the corresponding domain operation or resource in the Git domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class GitOperationKind { COMMIT, FETCH, PULL, PUSH, MERGE, REBASE, STASH }
+/**
+ * Reported lifecycle or progress states in the Git domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class GitOperationStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED, CONFLICT }
 
+/**
+ * GitOperationChanged is a Git-domain contract describing an authoritative cross-module fact.
+ * The owning Git producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. repository, branch, operation and stash facts; remote URLs, credentials, commit bodies and command output are excluded.
+ */
 public data class GitOperationChanged(
   public val repositoryId: RepositoryId,
+  /** Identity of the Git operation, stable across progress and terminal events.
+   */
   public val operationId: OperationId,
   public val kind: GitOperationKind,
   public val status: GitOperationStatus,
   public val progress: ProgressSnapshot? = null,
   public val failureCode: FailureCode? = null,
+  /** Opaque reference to a conflict record; merge content is not embedded.
+   */
   public val conflictId: ConflictId? = null,
 ) : GitEvent {
   init {
@@ -59,14 +102,25 @@ public data class GitOperationChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Git domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class StashTransition { CREATED, APPLIED, DROPPED }
 
+/**
+ * StashChanged is a Git-domain contract describing an authoritative cross-module fact.
+ * The owning Git producer emits it after the corresponding state transition; consumers
+ * use its stable identifiers/revisions for coordination. repository, branch, operation and stash facts; remote URLs, credentials, commit bodies and command output are excluded.
+ */
 public data class StashChanged(
   public val repositoryId: RepositoryId,
+  /** Stable stash identity within the repository; stash contents remain external.
+   */
   public val stashId: String,
   public val transition: StashTransition,
 ) : GitEvent {
   init {
-    require(stashId.isNotBlank()) { "stashId must not be blank" }
+    requireStableId(stashId, "stashId")
   }
 }

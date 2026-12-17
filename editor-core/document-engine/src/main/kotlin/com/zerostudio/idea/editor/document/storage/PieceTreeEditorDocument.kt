@@ -1,5 +1,9 @@
 package com.zerostudio.idea.editor.document.storage
 
+import com.zerostudio.idea.editor.api.document.CommittedDocumentTransaction
+import com.zerostudio.idea.editor.api.document.CommittedDocumentTransactionListener
+import com.zerostudio.idea.editor.api.document.CommittedDocumentTransactionSubscription
+import com.zerostudio.idea.editor.api.document.EditDeltaTransformer
 import com.zerostudio.idea.editor.api.document.DocumentChangeListener
 import com.zerostudio.idea.editor.api.document.DocumentChangeSubscription
 import com.zerostudio.idea.editor.api.document.DocumentEditGroup
@@ -24,9 +28,13 @@ import com.zerostudio.idea.editor.api.model.DocumentMetadata
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
+import com.zerostudio.idea.editor.api.model.TextAnchorAffinity
 import java.io.OutputStream
 import java.nio.charset.Charset
+import java.util.UUID
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -50,7 +58,25 @@ class PieceTreeEditorDocument(
   ),
 ) : EditorDocument, LargeDocumentAccess {
   private val lock = ReentrantLock()
-  private val listeners = CopyOnWriteArrayList<DocumentChangeListener>()
+  private data class ChangeListenerRegistration(
+    val listener: DocumentChangeListener,
+    val afterVersion: DocumentVersion,
+  )
+
+  private data class CommittedListenerRegistration(
+    val listener: CommittedDocumentTransactionListener,
+    val afterVersion: DocumentVersion,
+  )
+
+  private data class PendingDocumentNotification(
+    val change: EditResult,
+    val committedTransaction: CommittedDocumentTransaction,
+  )
+
+  private val listeners = CopyOnWriteArrayList<ChangeListenerRegistration>()
+  private val committedListeners = CopyOnWriteArrayList<CommittedListenerRegistration>()
+  private val pendingNotifications = ConcurrentLinkedQueue<PendingDocumentNotification>()
+  private val drainingNotifications = AtomicBoolean(false)
   private val historyCheckpoints = LinkedHashMap<DocumentVersion, PieceTreeHistoryCheckpoint>()
   private val fragmentServer = PieceTreeDocumentFragmentServer(fragmentPolicy)
   @Volatile private var closed = false
@@ -158,14 +184,31 @@ class PieceTreeEditorDocument(
   }
 
   override fun addChangeListener(listener: DocumentChangeListener): DocumentChangeSubscription {
-    lock.withLock {
+    val registration = lock.withLock {
       ensureOpen()
-      listeners += listener
+      ChangeListenerRegistration(listener, DocumentVersion(storage.version.toLong()))
+        .also { listeners.add(it) }
     }
     return object : DocumentChangeSubscription {
-      private val disposed = java.util.concurrent.atomic.AtomicBoolean(false)
+      private val disposed = AtomicBoolean(false)
       override fun close() {
-        if (disposed.compareAndSet(false, true)) listeners -= listener
+        if (disposed.compareAndSet(false, true)) listeners -= registration
+      }
+    }
+  }
+
+  override fun addCommittedTransactionListener(
+    listener: CommittedDocumentTransactionListener,
+  ): CommittedDocumentTransactionSubscription {
+    val registration = lock.withLock {
+      ensureOpen()
+      CommittedListenerRegistration(listener, DocumentVersion(storage.version.toLong()))
+        .also { committedListeners.add(it) }
+    }
+    return object : CommittedDocumentTransactionSubscription {
+      private val disposed = AtomicBoolean(false)
+      override fun close() {
+        if (disposed.compareAndSet(false, true)) committedListeners -= registration
       }
     }
   }
@@ -179,9 +222,24 @@ class PieceTreeEditorDocument(
       if (metadata.isReadOnly) {
         return EditApplyResult.Rejected("Document is read-only")
       }
-      applyTransactionLocked(transaction)
+      val applied = applyTransactionLocked(transaction)
+      if (applied is EditApplyResult.Applied) {
+        val committed = CommittedDocumentTransaction(
+          documentId = id,
+          transactionId = transaction.transactionId ?: UUID.randomUUID().toString(),
+          previousVersion = applied.change.previousVersion,
+          newVersion = applied.change.newVersion,
+          origin = transaction.origin,
+          edits = transaction.edits,
+          changedRangesAfterCommit = applied.change.changedRanges,
+          operationId = transaction.operationId,
+          sourceEditorInstanceId = transaction.sourceEditorInstanceId,
+        )
+        pendingNotifications.add(PendingDocumentNotification(applied.change, committed))
+      }
+      applied
     }
-    if (result is EditApplyResult.Applied) publish(result.change)
+    drainNotifications()
     return result
   }
 
@@ -191,6 +249,18 @@ class PieceTreeEditorDocument(
       return EditApplyResult.VersionConflict(transaction.expectedVersion, currentVersion)
     }
     return try {
+      val transformer = EditDeltaTransformer(transaction.edits)
+      val changedRangesAfterCommit = transaction.edits.map { edit ->
+        transformer.mapRange(
+          edit.range,
+          startAffinity = TextAnchorAffinity.BEFORE_INSERTION,
+          endAffinity = if (edit.range.isEmpty) {
+            TextAnchorAffinity.AFTER_INSERTION
+          } else {
+            TextAnchorAffinity.BEFORE_INSERTION
+          },
+        )
+      }
       val receipt = storage.applyByteEdits(
         expectedVersion = Math.toIntExact(transaction.expectedVersion.value),
         edits = transaction.edits,
@@ -204,7 +274,7 @@ class PieceTreeEditorDocument(
           documentId = id,
           previousVersion = currentVersion,
           newVersion = DocumentVersion(receipt.version.toLong()),
-          changedRanges = transaction.edits.map { it.range },
+          changedRanges = changedRangesAfterCommit,
         ),
       )
     } catch (failure: IllegalArgumentException) {
@@ -224,7 +294,6 @@ class PieceTreeEditorDocument(
     val result = lock.withLock {
       ensureOpen()
       val previousVersion = DocumentVersion(storage.version.toLong())
-      val previousLength = storage.createUtf8CoordinateIndex().byteLength
       val changed = if (undo) storage.undo() else storage.redo()
       if (!changed) {
         return HistoryOperationResult.Unavailable(previousVersion)
@@ -232,13 +301,26 @@ class PieceTreeEditorDocument(
       rememberHistoryCheckpointLocked()
       val nextVersion = DocumentVersion(storage.version.toLong())
       val nextLength = storage.createUtf8CoordinateIndex().byteLength
-      val changedRange = TextRange(
-        TextOffset(0L),
-        TextOffset(maxOf(previousLength, nextLength)),
+      val changedRanges = if (nextLength > 0L) {
+        listOf(TextRange(TextOffset(0L), TextOffset(nextLength)))
+      } else {
+        emptyList()
+      }
+      val change = EditResult(id, previousVersion, nextVersion, changedRanges)
+      val committed = CommittedDocumentTransaction(
+        documentId = id,
+        transactionId = UUID.randomUUID().toString(),
+        previousVersion = previousVersion,
+        newVersion = nextVersion,
+        origin = EditOrigin.UNDO_REDO,
+        edits = emptyList(),
+        changedRangesAfterCommit = changedRanges,
+        isFullReplacement = true,
       )
-      EditResult(id, previousVersion, nextVersion, listOf(changedRange))
+      pendingNotifications.add(PendingDocumentNotification(change, committed))
+      change
     }
-    publish(result)
+    drainNotifications()
     return HistoryOperationResult.Applied(result.newVersion)
   }
 
@@ -277,14 +359,15 @@ class PieceTreeEditorDocument(
   }
 
   override fun close() {
-    lock.withLock {
+    val shouldDrain = lock.withLock {
       if (closed) return
       closed = true
-      listeners.clear()
       historyCheckpoints.clear()
       fragmentServer.close()
       storage.close()
+      true
     }
+    if (shouldDrain) drainNotifications()
   }
 
   private fun rememberHistoryCheckpointLocked() {
@@ -305,13 +388,46 @@ class PieceTreeEditorDocument(
     marked
   }
 
-  private fun publish(change: EditResult) {
-    listeners.forEach { listener ->
-      try {
-        listener.onDocumentChanged(change)
-      } catch (_: Exception) {
-        // Observers cannot roll back a transaction that is already committed and visible.
+  /**
+   * Drains notifications in commit order without holding the document mutation lock. Enqueueing
+   * happens while that lock is held, so concurrent committers cannot reorder callbacks. Reentrant
+   * edits append to the same queue and are delivered after the current notification batch.
+   */
+  private fun drainNotifications() {
+    if (!drainingNotifications.compareAndSet(false, true)) return
+    while (true) {
+      val pending = pendingNotifications.poll()
+      if (pending != null) {
+        listeners.forEach { registration ->
+          if (registration.afterVersion.value < pending.change.newVersion.value) {
+            try {
+              registration.listener.onDocumentChanged(pending.change)
+            } catch (_: Exception) {
+              // Observers cannot roll back a transaction that is already committed and visible.
+            }
+          }
+        }
+        committedListeners.forEach { registration ->
+          if (registration.afterVersion.value < pending.committedTransaction.newVersion.value) {
+            try {
+              registration.listener.onTransactionCommitted(pending.committedTransaction)
+            } catch (_: Exception) {
+              // Observers cannot roll back a transaction that is already committed and visible.
+            }
+          }
+        }
+        continue
       }
+
+      drainingNotifications.set(false)
+      if (pendingNotifications.isEmpty()) {
+        if (closed) {
+          listeners.clear()
+          committedListeners.clear()
+        }
+        return
+      }
+      if (!drainingNotifications.compareAndSet(false, true)) return
     }
   }
 

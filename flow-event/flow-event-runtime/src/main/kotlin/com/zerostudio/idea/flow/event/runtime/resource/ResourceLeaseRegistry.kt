@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.runtime.resource
 
+import com.zerostudio.idea.flow.event.runtime.internal.requireRuntimeIdentifier
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -30,8 +31,7 @@ public class ResourceLeaseRegistry {
     id: String,
     releaseResource: suspend () -> Unit,
   ): ResourceLease {
-    require(id.isNotBlank()) { "Resource lease id must not be blank" }
-    require(id.length <= 256) { "Resource lease id must be at most 256 characters" }
+    requireRuntimeIdentifier(id, "Resource lease id")
 
     val lease = ResourceLease(id, releaseResource, ::remove)
     val accepted = mutex.withLock {

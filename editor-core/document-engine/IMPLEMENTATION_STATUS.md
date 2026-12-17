@@ -49,3 +49,8 @@ Do not mark BUILD or UNIT_TEST as passed without exact-head CI evidence.
 - `DocumentSnapshotLeaseRegistry` is present, but all public snapshot acquisition paths still need to be routed through it.
 - Post-commit Flow Event publication remains unwired; add a publisher after successful commit and after releasing the transaction lock.
 - Targeted compile/unit-test status remains UNVERIFIED on the audited main HEAD. Full APK workflow failed earlier in `:editor-core:sora-editor`, which is not proof of a document-model-specific failure.
+
+
+## Committed transaction event publication — 2026-12-15
+
+`PieceTreeEditorDocument` now implements `EditorDocument.addCommittedTransactionListener`. Successful edit commits publish the immutable transaction identity, origin, base-revision edits and post-commit changed ranges after storage commit and outside the mutation lock. Undo/redo publish explicit full-replacement records because the storage history operation currently does not expose a bounded inverse edit list. Listener failures remain isolated from committed storage state. Flow Event runtime mapping, generation ownership and recovery wiring remain follow-up production work.

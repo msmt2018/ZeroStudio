@@ -1,10 +1,6 @@
-## Current implementation status (2026-12-14)
+## Current implementation status (2026-12-15, PR #644)
 
-The continuing implementation line is PR [#636](https://github.com/msmt2018/ZeroStudio/pull/636), branch `fix/flow-event-core-compilation`; PR #631 has already merged into main. Core remains the active module. The current PR adds publisher lifecycle protection, owner-local partition/sequence indexes, deterministic regression/stress tests and a scope-release JMH benchmark. The current PR head has no recorded exact-head CI result yet, and JMH/heap-retention measurements have not been collected. P0 legacy EventBus exhaustive audit remains open; Contracts and the remaining production modules must not be treated as implemented.
-
-## Scope-owned lifecycle indexes (2026-12-14)
-
-The in-memory bus maintains per-`ScopeId` reverse indexes for live partitions and retained sequence keys. `activePartitionCount(scopeId)` and `retainedSequenceCount(scopeId)` provide owner-local lifecycle diagnostics. `releaseScope(scopeId)` reclaims only that owner's sequence keys instead of scanning unrelated scopes. The canonical stream and sequence maps remain authoritative; reverse-index mutation is serialized by the bus lock. The implementation and five regression/stress tests are on PR [#636](https://github.com/msmt2018/ZeroStudio/pull/636) and await exact-head CI. No performance improvement is claimed before JMH and heap-retention measurements.
+The current implementation line is PR [#644](https://github.com/msmt2018/ZeroStudio/pull/644), branch `docs/flow-event-editor-mainline-audit`, audited head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`. PR #639 and #640 are merged. PR #644 reconciled the Editor production Git Tree to 129 Kotlin files and added the authoritative committed-transaction bridge plus Runtime producer lifecycle orchestration. Flow Event Runtime has 43 production Kotlin files; its startup rollback transaction is wired into `IDEApplication` (SOURCE / INTEGRATION, not Accepted), and health monitoring currently consists only of payload-free on-demand snapshots. Exact-head production compilation remains unverified because the latest Actions set was cancelled/pending. Editor and Runtime test-source expansion remains gated on closure of all production source maps, plans and consumer integration responsibilities. No test or performance success is implied.
 
 ## Backpressure benchmark fixture
 
@@ -31,14 +27,11 @@ task execution, or IPC.
   subscription cancellation primitives.
 - `:flow-event:flow-event-contracts`: business-domain event contracts (subsequent phase).
 - `:flow-event:flow-event-android`: AndroidX Lifecycle callback Flow, lifecycle-scoped managed subscriptions, bounded callbackFlow/listener adapters, Main-thread dispatch, Activity/Fragment helpers and Compose lifecycle collection.
-- Editor-domain adapter source currently lives inside `:editor-core:editor-runtime` (not a separate
-  `:flow-event:flow-event-editor` project). A separate incremental editor stream/journal module is
-  only a future option after producer and recovery requirements are validated.
-- `:flow-event:flow-event-runtime`: domain assembly and hierarchical lifecycle management
-  (subsequent phase).
+- `:flow-event:flow-event-editor` owns Editor protocol identities, bounded document delta streams, processors, recovery and Journal contracts.
+- `:editor-core:editor-runtime` owns the concrete EditorDocument producer bridge and Runtime lifecycle orchestration; it does not duplicate document storage or EditorSession state.
 - `:flow-event:flow-event-runtime`: Hub/Domain scope ownership, typed domain publication,
-  subscription ownership, and reverse-order resource leases (implementation in progress;
-  shutdown/recovery/monitoring acceptance is incomplete).
+  subscription ownership, reverse-order resource leases, application startup rollback and
+  payload-free on-demand health snapshots. Runtime recovery and monitoring acceptance remain incomplete.
 - `:flow-event:flow-event-benchmark`: isolated JVM JMH microbenchmarks; never a normal application
   runtime dependency.
 - Testing and diagnostics remain separate planned modules and are not application runtime dependencies.
@@ -244,7 +237,7 @@ The Editor L4 journal now has bounded retention, independent journal cursors, in
 
 ## Editor module branch status (2026-12-15)
 
-The Editor Gradle project is registered on main, but its mainline module directory currently contains only the build script. PR #639 contains 128 Kotlin production source files on feat/flow-event-editor-production; it remains unmerged and its observed verification run was cancelled. The separate feat/editor-renderer-flow-event-expansion branch contains planning/Core/Android material but no Editor module source in its inspected flow-event tree.
+The Editor Gradle project is registered on main, but its mainline module directory currently contains only the build script. Historical snapshot (superseded by PR #640 and PR #644): the earlier PR #639 branch contained the initial Editor production source tranche. PR #639 and PR #640 are now merged; PR #644 is the active Editor integration branch and currently carries 129 Editor protocol Kotlin sources plus Runtime-owned integration files.
 
 Do not treat PR source presence as verified completion. The exact per-file inventory and remaining integration responsibilities are tracked in modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md and modules/editor/BRANCH_AUDIT_2026-12-15.md. Editor test-source planning and implementation remain deferred until the production source map and plan are fully implemented.
 Journal replay is now integrated with the consumer processor: bounded pages are integrity-checked and applied in order, and replay is accepted only for a recoverable gap. The processor resumes only when it exactly matches the live stream head; expired/corrupt/incomplete journals require snapshot recovery. Pause the live collector during replay and create a fresh stream registration afterward.
@@ -267,3 +260,114 @@ The shared document stream has two independent memory limits: inline UTF-8 paylo
 
 
 Editor Android integration now includes bounded callback ingestion for authoritative committed transactions and lifecycle-owned adapters for transaction ingestion and EditorSession state projection. The integration does not equate raw Sora ContentListener notifications with committed transactions. See `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md` for ownership boundaries and remaining wiring responsibilities.
+
+
+## Mainline audit checkpoint — 2026-12-15
+
+PR #640 merged to `main` at `b167544a4b1ad455c397de64dcc17a0f67358f3f`. The Editor production module now has a Kotlin source tree; earlier documentation claiming an empty module is historical. Audit baseline is main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
+
+The current source map and Editor module plan require a file-by-file reconciliation because their status sections were authored before/around the merge and may not match the current tree. The Editor test-source gate remains closed until production source map reconciliation, all production responsibilities, and integration ownership are complete. No exact-head CI success is asserted by this documentation update.
+
+
+## Editor mainline audit — 2026-12-15
+
+PR #640 is merged. The mainline Editor protocol module currently contains **140 Kotlin production source blobs** at base `d40762ae98356eecf7f81cf79d2f54a6780157fb`. The exact Git Tree inventory is maintained in `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`.
+
+The source map's 129 implementation-ledger paths all exist in the current PR head. PR #644 removes 12 unreferenced legacy/duplicate paths from the 140-file main baseline and adds the Editor-owned DocumentConsumerId identity. The PR head therefore contains 129 production files matching the source map. File presence is not compile or integration verification. The Editor production integration gate remains open; do not add Editor test sources or test planning until the production tree, ownership map and implementation plan are fully reconciled and the real producer/consumer wiring is complete. Continue work on PR #644 branch `docs/flow-event-editor-mainline-audit`; this is an existing open Draft PR, so do not create a duplicate PR.
+
+
+The editor-api/document-engine boundary exposes immutable committed transaction callbacks, including base-revision edits, post-commit changed ranges, origin and correlation identity. Undo/redo are explicit full-replacement records. The editor-runtime owner now maps these records into the Editor Flow stream, allocates generations and owns producer lifecycle. Snapshot recovery and consumer integration remain open.
+
+
+The editor-runtime producer bridge now maps authoritative committed document callbacks into the bounded Editor Flow stream through `EditorDocumentCommittedTransactionSource` and `EditorDocumentFlowEventBinding`. It preserves UTF-8 byte-coordinate edits, uses bounded callback admission and makes overflow explicit. Full-replacement transitions require snapshot recovery. Runtime generation and stream lifecycle ownership are implemented; durable Journal/payload retention, resync integration and real consumers remain pending.
+
+
+Editor runtime now provides a process-wide monotonic `DocumentStreamGenerationAllocator`. Stream replacement must allocate a generation newer than the active stream. Durable journal deployments must restore its high-water mark from persistent metadata after process restart; the default allocator alone is process-local.
+
+
+## Editor Runtime producer lifecycle — 2026-12-15
+
+PR #644 adds `EditorDocumentStreamRuntime` and its session/config/Journal-factory contracts in `:editor-core:editor-runtime`. It owns stream generation allocation, stream construction and registration, producer start/replace/close, and resource teardown. Durable Journal storage, payload retention, snapshot/resync consumer wiring and concrete Editor consumers remain incomplete. No Editor test sources were added; exact-head compilation is unverified.
+
+
+## Editor consumer runtime
+
+The Editor integration in `:editor-core:editor-runtime` now provides a managed consumer lifecycle alongside the producer lifecycle. A consumer attaches only from a projection cursor matching the active document stream head. The Runtime owns the collector registration and teardown, attempts bounded Journal replay before snapshot recovery, rejects stale snapshots against the live stream head, and rebases the active registration before collection resumes.
+
+Projection owners remain responsible for their atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller` implementations. This generic orchestration does not claim that renderer, parser/LSP, search, save/history or file-provider consumers are wired. Durable Journal storage and external payload retention remain pending. The new sources are unverified by exact-head CI; no Editor test sources or test plans were added.
+
+
+### Consumer registration handoff safety
+
+Consumer registrations are reserved before collection starts. If a committed edit lands before the collector attaches, the stream records a snapshot-required gap and does not claim the edit was delivered. The consumer then recovers through Journal replay or a version-matched snapshot and rebases its registration. Pending registrations are included in lifecycle cleanup. This behavior is implemented in the bounded document stream and remains subject to exact-head CI verification.
+
+
+## Editor production follow-up audit (2026-12-15)
+
+The active PR #644 Editor plan/source map was re-opened. The Journal storage contract is currently an SPI; the in-memory implementation is volatile and does not pin external payload resources. Payload store interfaces specify bounded reads and SHA-256 verification, while concrete retention coordination remains open. Concrete renderer/LSP/search/save projections and actual Sora/DocumentProvider/FileWatcher producers are still required. The Editor test-source gate remains closed; this audit entry is status synchronization only, not a build or implementation completion claim.
+
+
+## Production source audit checkpoint — 2026-12-16 (PR #644)
+
+Public event payload KDoc has been expanded across the 18 Contracts domain aggregate files. Domain-level integration and acceptance remain limited to the call-site evidence documented in the Contracts source map and plan. Runtime R8 remains source-integrated but unaccepted; R9 remains snapshot-only. Latest checked CI was not green; see `DEVELOPMENT_PLAN.md` for failure classification. No test-source work is introduced by this checkpoint.
+
+
+## Runtime optional monitoring
+
+Runtime supports an opt-in per-Hub `RuntimeEventObserver`. The built-in `EventMonitor` provides fixed-cardinality operation metrics, a fixed-bucket latency histogram, a bounded payload-free trace and drop counters. Configure it through `EventHubConfig(observer = EventMonitor(...))` or the `ApplicationEventRuntime(observer = ...)` constructor. The Hub owns the observer and closes it during shutdown; do not share an observer instance between Hubs.
+
+Observations intentionally omit event payloads, scope instance IDs, correlation IDs and exception text. The observer is synchronous and must not perform blocking I/O or recursively publish into the same Hub. Monitoring remains optional and does not make Diagnostics a Runtime dependency. Periodic sampling and Core queue/backpressure export are not implemented by this increment.
+
+### Snapshot consistency and immutable contract collections
+
+The built-in `EventMonitor` serializes observation recording, snapshot reads and close. Snapshots returned by the monitor contain unmodifiable defensive copies for metric rows, trace observations and latency histogram arrays. This prevents callers from mutating retained monitor state and prevents a single snapshot from observing half of an admitted monitor update.
+
+The Network `ConnectivityChanged` contract defensively copies its transport set at construction and exposes an unmodifiable set. The caller's original mutable set cannot change an already-published event. This does not imply that every Contracts domain is integrated or accepted; remaining contract invariants, scope mapping, rate/payload budgets, privacy and schema evolution remain review gates.
+
+
+### Immutable Runtime snapshot value objects
+
+Monitor, trace and latency snapshot models defensively copy every collection at construction, not only when produced by the built-in monitor. Their exposed lists are unmodifiable, and their source-level value surface (destructuring, `copy`, equality, hash code and string representation) is retained. The latency snapshot validates ordered non-negative bucket bounds, overflow-bucket shape and non-negative counts; trace snapshots validate retained-entry capacity. Exact-head compilation and binary API verification remain pending.
+
+## PR #644 production increment — 2026-12-18
+
+The current production tranche modifies 20 files: 375 additions and 49 deletions. Runtime monitoring now has coherent observation/snapshot/close serialization, intrinsically immutable metric/trace/latency snapshot value objects, histogram/trace/metric invariants, defensive Hub/Registry health lists and shorter Hub mutex scope during Domain health sampling. Contracts Network transport metadata is defensively immutable while retaining its source-level value API.
+
+No tests or test plans were added because the production-first gate remains closed. The exact current PR head has no associated Actions run; compilation, binary API compatibility and runtime behavior are not claimed as verified. Runtime periodic sampling, Core aggregate diagnostics observation and allow-listed Diagnostics export are source-present; application composition-root wiring, operational retention/consent, sampling budget and exact-head verification remain open.
+
+### Production hardening checkpoint — 2026-12-17
+
+The PR branch now has 55 Runtime production Kotlin files. Runtime-owned Hub/resource/startup identifiers share bounded validation; startup rollback snapshots are Java-level unmodifiable. Monitoring snapshots enforce count, histogram and cross-snapshot consistency invariants. Contracts additionally validates that a platform network label is present only for a single reported transport. These changes remain SOURCE status until exact-head CI and downstream compatibility review; no test source was added.
+
+### Periodic monitoring, Core queue observation and Diagnostics export
+
+FlowEventHub.startPeriodicSampling owns one optional sampler in the Hub coroutine scope. Samples execute sequentially, use a caller-selected positive interval, isolate ordinary sampling failures and are cancelled/joined before Domain teardown. The sampler does not create a process-global scope. The caller callback should remain non-blocking and cancellation-cooperative.
+
+CoreQueueObserverAdapter reads the existing InMemoryEventBus upstream-collector, active-partition, retained-sequence and per-scope in-flight-publisher counters. Scope IDs are supplied by the Runtime owner, bounded at construction and never included in the exported snapshot; publisher counts are aggregated with saturating arithmetic. These values are independent best-effort reads and must not drive admission, synchronization or delivery guarantees.
+
+DiagnosticsEventExporter exports fixed-cardinality Runtime metric rows, latency histogram buckets, dropped-observation count and a process-local monotonic capture timestamp. It intentionally excludes trace entries (which may contain topic IDs), scope IDs, payloads, Throwable objects and exception messages. The sink is injected; Runtime does not depend on a Diagnostics implementation.
+
+### Contracts schema baseline
+
+All 18 aggregate domain topics now pin schemaVersion explicitly rather than relying on EventTopic's default. Seventeen domains explicitly pin version 1; NetworkTopics.events retains its existing version 2. Any incompatible payload change must update the topic schema deliberately and be reviewed against producer/consumer compatibility. This declaration baseline does not itself establish wire compatibility or prove all domains are integrated.
+
+ 
+The Core observation boundary is an optional public Core capability (CoreEventBusDiagnostics), not a Runtime dependency on the Core internal implementation package. InMemoryEventBus implements that capability and returns CoreEventBusSnapshot aggregate counters. Other Core backends may implement the same contract; a backend without diagnostic counters need not claim the capability.
+
+
+### Canonical Contracts schema registry
+
+All 18 aggregate Topics now reference `contracts/common/ContractSchemaVersions.kt` rather than embedding numeric schema literals. The registry preserves the current baseline (17 domains at version 1; Network at version 2). It centralizes version ownership only; serialization, persisted-event migration, wire compatibility and producer/consumer integration remain separate capabilities and acceptance gates. No test source or test plan was added.
+
+
+## Application diagnostics composition — 2026-12-18
+
+R9 now has production source wiring from the Runtime Hub to the application composition root. Hilt provides a consent-aware observer, sampling policy, Diagnostics exporter, bounded in-memory sink and application controller. IDEApplication starts sampling only after the Application Domain and Settings/Connectivity bridges have passed startup readiness/commit.
+
+- Consent defaults to **off**. EventMonitor is created lazily only after explicit consent.
+- Sampling defaults to 60 seconds (minimum 30 seconds), with one-interval initial delay and at most 64 sampled scopes (hard maximum 256).
+- Export contains fixed-cardinality metrics, latency buckets and aggregate Hub/Core counters only. It excludes trace/topic/scope identifiers, event payloads, Throwable data, paths and account identities.
+- Retention is memory-only: at most 12 snapshots for one hour by default. No disk, database, log or network persistence is implemented.
+- Revocation is serialized with in-flight export, then sampling is cancelled/joined and retained monitor/sink memory is cleared.
+
+The Settings-facing `setExportConsent` API exists, but no user-facing Settings control calls it yet. `samplingDurationNanos` currently covers Core projection time, not sink latency. Exact-head build/API verification and target-device cost evidence remain open; this is SOURCE wiring, not R9 acceptance. No test source or test plan was added.
