@@ -333,7 +333,7 @@ Monitor, trace and latency snapshot models defensively copy every collection at 
 
 The current production tranche modifies 20 files: 375 additions and 49 deletions. Runtime monitoring now has coherent observation/snapshot/close serialization, intrinsically immutable metric/trace/latency snapshot value objects, histogram/trace/metric invariants, defensive Hub/Registry health lists and shorter Hub mutex scope during Domain health sampling. Contracts Network transport metadata is defensively immutable while retaining its source-level value API.
 
-No tests or test plans were added because the production-first gate remains closed. The exact current PR head has no associated Actions run; compilation, binary API compatibility and runtime behavior are not claimed as verified. Runtime periodic sampling, Core queue/backpressure and Diagnostics export remain outstanding.
+No tests or test plans were added because the production-first gate remains closed. The exact current PR head has no associated Actions run; compilation, binary API compatibility and runtime behavior are not claimed as verified. Runtime periodic sampling, Core aggregate diagnostics observation and allow-listed Diagnostics export are source-present; application composition-root wiring, operational retention/consent, sampling budget and exact-head verification remain open.
 
 ### Production hardening checkpoint — 2026-12-17
 
