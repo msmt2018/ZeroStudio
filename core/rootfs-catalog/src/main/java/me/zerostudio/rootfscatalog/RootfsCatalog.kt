@@ -56,12 +56,10 @@ object RootfsCatalog {
 
     data class Source(val id: String, val title: String, val description: String)
 
-    val sources = listOf(
-        Source(UBUNTU_WSL_STANDARD, "Ubuntu WSL · 标准版", "Canonical Ubuntu WSL Cloud Images"),
-        Source(UBUNTU_BASE_MINIMAL, "Ubuntu Base · 最小版", "Canonical Ubuntu Base；安装后初始化 APT"),
-        Source(DEBIAN_LXC_DEFAULT, "Debian LXC · Default 标准版", "Linux Containers Debian default Rootfs"),
-        Source(DEBIAN_LXC_CLOUD, "Debian LXC · Cloud 版", "Linux Containers Debian cloud Rootfs"),
-    )
+    val sources = me.zerostudio.rootfscatalog.source.RootfsSourceRegistry.defaults()
+        .map { source ->
+            Source(source.id, source.title, "${source.baseUri.host} · ${source.profile.name}")
+        }
 
     fun load(context: Context): List<RootfsCatalogEntry> {
         val json = context.applicationContext.assets.open("rootfs-archives.json.gz").use { input ->
