@@ -42,8 +42,8 @@ public class EnvironmentPreparationTest {
     Context context = RuntimeEnvironment.getApplication();
     Environment.init(context);
 
-    CompletableFuture<Void> first = Environment.prepareBaseDirectoriesAsync();
-    CompletableFuture<Void> second = Environment.prepareBaseDirectoriesAsync();
+    CompletableFuture<Void> first = Environment.prepareDirectoriesAsync();
+    CompletableFuture<Void> second = Environment.prepareDirectoriesAsync();
 
     assertThat(second).isSameInstanceAs(first);
   }
