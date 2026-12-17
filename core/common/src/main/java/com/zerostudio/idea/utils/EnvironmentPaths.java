@@ -91,7 +91,8 @@ public final class EnvironmentPaths {
 
   @NonNull
   public static EnvironmentPaths from(@NonNull Context context) {
-    return new EnvironmentPaths(context.getApplicationContext().getFilesDir(), null);
+    Context appContext = context.getApplicationContext();
+    return new EnvironmentPaths(new File(appContext.getApplicationInfo().dataDir, "files"), null);
   }
 
   /** Returns a new snapshot with an explicitly selected projects directory. */
