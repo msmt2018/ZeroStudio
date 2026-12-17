@@ -80,6 +80,15 @@ public final class Environment {
   public static File PROTOC_BIN; // Protobuf 编译器
   public static File CMAKE_HOME;
   public static File CMAKE_BIN;
+  /** Shared app-private Linux development environment, mounted at /opt/zerostudio. */
+  public static File DEVELOPMENT_ENVIRONMENT_HOME;
+  /** SDKMAN installation shared by all supported Linux RootFS instances. */
+  public static File SDKMAN_DIR;
+  public static File SDKMAN_INIT_SCRIPT;
+  public static File SDKMAN_JAVA_LIST_FILE;
+  public static File SDKMAN_JAVA_VERSIONS_FILE;
+  public static File SDKMAN_INSTALL_MARKER;
+  public static File SDKMAN_INSTALL_ERROR;
   
   // plugin
   public static File FORMAT_KOTLIN_KTFMT;
@@ -129,6 +138,13 @@ public final class Environment {
       if (!INITIALIZED || ROOT == null) {
         final Context appContext = context.getApplicationContext();
         ROOT = appContext.getFilesDir();
+        DEVELOPMENT_ENVIRONMENT_HOME = new File(ROOT.getParentFile(), "dev-environment");
+        SDKMAN_DIR = new File(DEVELOPMENT_ENVIRONMENT_HOME, "sdkman");
+        SDKMAN_INIT_SCRIPT = new File(SDKMAN_DIR, "bin/sdkman-init.sh");
+        SDKMAN_JAVA_LIST_FILE = new File(SDKMAN_DIR, "java-list.txt");
+        SDKMAN_JAVA_VERSIONS_FILE = new File(SDKMAN_DIR, "java-versions.txt");
+        SDKMAN_INSTALL_MARKER = new File(SDKMAN_DIR, ".zerostudio-install.done");
+        SDKMAN_INSTALL_ERROR = new File(SDKMAN_DIR, ".zerostudio-install.error");
         PREFIX = new File(ROOT, "usr");
         HOME = new File(ROOT, "home");
         ANDROIDIDE_HOME = new File(HOME, ".androidide");
@@ -235,6 +251,8 @@ public final class Environment {
                   createDirectory(TMP_DIR);
                   createDirectory(BIN_DIR);
                   createDirectory(LIB_DIR);
+                  createDirectory(DEVELOPMENT_ENVIRONMENT_HOME);
+                  createDirectory(SDKMAN_DIR);
                 } finally {
                   Trace.endSection();
                 }
@@ -379,6 +397,13 @@ public final class Environment {
       // Resolve an immutable path snapshot only. Directory creation and filesystem
       // validation belong to EnvironmentManager on Dispatchers.IO.
       ROOT = new File(context.getApplicationInfo().dataDir, "files");
+      DEVELOPMENT_ENVIRONMENT_HOME = new File(ROOT.getParentFile(), "dev-environment");
+      SDKMAN_DIR = new File(DEVELOPMENT_ENVIRONMENT_HOME, "sdkman");
+      SDKMAN_INIT_SCRIPT = new File(SDKMAN_DIR, "bin/sdkman-init.sh");
+      SDKMAN_JAVA_LIST_FILE = new File(SDKMAN_DIR, "java-list.txt");
+      SDKMAN_JAVA_VERSIONS_FILE = new File(SDKMAN_DIR, "java-versions.txt");
+      SDKMAN_INSTALL_MARKER = new File(SDKMAN_DIR, ".zerostudio-install.done");
+      SDKMAN_INSTALL_ERROR = new File(SDKMAN_DIR, ".zerostudio-install.error");
       PROJECTS_DIR = new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER);
       PATHS = new EnvironmentPaths(ROOT, PROJECTS_DIR);
       PREFIX = PATHS.prefix;
@@ -529,6 +554,12 @@ public final class Environment {
     env.put("ANDROID_SDK_ROOT", ANDROID_HOME.getAbsolutePath());
     env.put("ANDROID_USER_HOME", HOME.getAbsolutePath() + "/.android");
     env.put("JAVA_HOME", JAVA_HOME.getAbsolutePath());
+    // Android-side canonical paths. RootFS sessions override SDKMAN_DIR with its
+    // mounted guest path (/opt/zerostudio/sdkman) in MkSession.
+    env.put("ANDROIDIDE_DEV_ENV_HOME", DEVELOPMENT_ENVIRONMENT_HOME.getAbsolutePath());
+    env.put("ANDROIDIDE_SDKMAN_DIR", SDKMAN_DIR.getAbsolutePath());
+    env.put("SDKMAN_DIR", SDKMAN_DIR.getAbsolutePath());
+    env.put("SDKMAN_INIT_SCRIPT", SDKMAN_INIT_SCRIPT.getAbsolutePath());
     env.put("GRADLE_USER_HOME", GRADLE_USER_HOME.getAbsolutePath());
     env.put("SYSROOT", PREFIX.getAbsolutePath());
     env.put("PROJECTS", PROJECTS_DIR.getAbsolutePath());
