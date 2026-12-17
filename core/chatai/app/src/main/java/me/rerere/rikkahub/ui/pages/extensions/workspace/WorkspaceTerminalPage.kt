@@ -46,6 +46,9 @@ import me.rerere.rikkahub.R
 import me.rerere.rikkahub.ui.components.nav.BackButton
 import me.rerere.rikkahub.ui.theme.ColorMode
 import me.rerere.rikkahub.ui.theme.RikkahubTheme
+import me.rerere.workspace.RootCapabilityProbe
+import me.rerere.workspace.WorkspaceRuntimeBackend
+import me.rerere.workspace.WorkspaceRuntimeCapability
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -91,6 +94,7 @@ private fun WorkspaceTerminalContent(
         ResourcesCompat.getFont(context, R.font.jetbrains_mono) ?: Typeface.MONOSPACE
     }
     var finished by remember(root) { mutableStateOf(false) }
+    var backend by remember(root) { mutableStateOf(loadWorkspaceTerminalBackend(context, root.orEmpty())) }
     var controlDown by remember(root) { mutableStateOf(false) }
     var altDown by remember(root) { mutableStateOf(false) }
     val sessionClient = remember(root) {
@@ -108,6 +112,7 @@ private fun WorkspaceTerminalContent(
         initialValue = TerminalSessionUiState.Loading,
         root,
         sessionClient,
+        backend,
     ) {
         val current = root
         value = if (current == null) {
@@ -115,47 +120,67 @@ private fun WorkspaceTerminalContent(
         } else {
             // rootfs stat 与 RootfsPatcher().patch()/DNS 查询都是阻塞 I/O, 放到 IO 线程执行;
             // TerminalSession 构造内部会创建 Handler, 必须回到主线程执行
-            val prepared = withContext(Dispatchers.IO) {
+            val preparation = withContext(Dispatchers.IO) {
                 if (!workspaceRootfsReady(context, current)) {
-                    false
+                    null to null
                 } else {
-                    prepareWorkspaceTerminalSession(context, current)
-                    true
+                    val capability = if (backend == WorkspaceRuntimeBackend.CHROOT) RootCapabilityProbe().detect() else null
+                    if (backend == WorkspaceRuntimeBackend.CHROOT && capability?.chrootAvailable != true) {
+                        capability to false
+                    } else {
+                        prepareWorkspaceTerminalSession(context, current)
+                        capability to true
+                    }
                 }
             }
-            if (!prepared) {
-                TerminalSessionUiState.NotInstalled
-            } else {
-                if (!isActive) return@produceState
-                val created = createWorkspaceTerminalSession(context, current, sessionClient)
-                // 创建后若组合已离开, 主动回收以免泄漏 proot 进程, 且不再把已 finish 的 session 暴露为 Ready
-                if (!isActive) {
-                    created.finishIfRunning()
-                    return@produceState
+            val capability = preparation.first
+            when {
+                preparation.second == null -> TerminalSessionUiState.NotInstalled
+                preparation.second == false -> TerminalSessionUiState.BackendUnavailable(capability)
+                else -> {
+                    if (!isActive) return@produceState
+                    val created = createWorkspaceTerminalSession(
+                        context = context,
+                        root = current,
+                        client = sessionClient,
+                        backend = backend,
+                        suBinary = capability?.suBinary,
+                    )
+                    if (!isActive) {
+                        created.finishIfRunning()
+                        return@produceState
+                    }
+                    TerminalSessionUiState.Ready(created)
                 }
-                TerminalSessionUiState.Ready(created)
             }
         }
     }
 
     val currentState = sessionState
     if (currentState !is TerminalSessionUiState.Ready) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(contentPadding)
-                .padding(16.dp),
-            contentAlignment = Alignment.Center,
+        Column(
+            modifier = Modifier.fillMaxSize().padding(contentPadding).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(
-                text = if (currentState is TerminalSessionUiState.NotInstalled) {
-                    stringResource(R.string.workspace_terminal_not_installed)
-                } else {
-                    stringResource(R.string.workspace_terminal_loading)
+            WorkspaceRuntimeSelector(
+                backend = backend,
+                onSelect = {
+                    backend = it
+                    root?.let { currentRoot -> saveWorkspaceTerminalBackend(context, currentRoot, it) }
                 },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
             )
+            when (currentState) {
+                is TerminalSessionUiState.NotInstalled -> Text(
+                    text = stringResource(R.string.workspace_terminal_not_installed),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                is TerminalSessionUiState.BackendUnavailable -> ChrootSimulationPanel(root, currentState.capability)
+                else -> Text(
+                    text = stringResource(R.string.workspace_terminal_loading),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                )
+            }
         }
         return
     }
@@ -177,6 +202,13 @@ private fun WorkspaceTerminalContent(
         color = Color.Black,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+            WorkspaceRuntimeSelector(
+                backend = backend,
+                onSelect = {
+                    backend = it
+                    root?.let { currentRoot -> saveWorkspaceTerminalBackend(context, currentRoot, it) }
+                },
+            )
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -241,6 +273,62 @@ private fun WorkspaceTerminalContent(
                 onAltToggle = { altDown = !altDown },
                 onSendText = { session.writeText(it) },
             )
+        }
+    }
+}
+
+@Composable
+private fun WorkspaceRuntimeSelector(
+    backend: WorkspaceRuntimeBackend,
+    onSelect: (WorkspaceRuntimeBackend) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("运行后端", style = MaterialTheme.typography.labelMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TerminalExtraKey("PRoot", selected = backend == WorkspaceRuntimeBackend.PROOT) {
+                onSelect(WorkspaceRuntimeBackend.PROOT)
+            }
+            TerminalExtraKey("chroot", selected = backend == WorkspaceRuntimeBackend.CHROOT) {
+                onSelect(WorkspaceRuntimeBackend.CHROOT)
+            }
+        }
+        Text(
+            text = if (backend == WorkspaceRuntimeBackend.PROOT) "用户态运行 · 无需 Root · 默认可用"
+            else "系统级 chroot · 需要 Root 授权和 mount 能力",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ChrootSimulationPanel(root: String?, capability: WorkspaceRuntimeCapability?) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("chroot 配置模拟预览", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "当前设备未完成 Root 授权检测。下面展示待执行配置，不会伪装成真实 chroot 会话。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text("Rootfs：files/workspaces/${root.orEmpty()}/linux", style = MaterialTheme.typography.bodySmall)
+            Text("挂载：/dev、/proc、/sys", style = MaterialTheme.typography.bodySmall)
+            Text("共享目录：app/files → /workspace；skills → /skills", style = MaterialTheme.typography.bodySmall)
+            Text("环境：HOME=/root · TERM=xterm-256color · LANG=C.UTF-8", style = MaterialTheme.typography.bodySmall)
+            Text("Shell：/bin/bash --login · 工作目录：/workspace", style = MaterialTheme.typography.bodySmall)
+            Text(
+                capability?.details?.joinToString("\n").orEmpty().ifBlank { "未检测到可用的 su 授权。" },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            Text("选择 PRoot 可立即启动；获得 Root 授权后重新选择 chroot 即可再次检测。", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -314,5 +402,6 @@ private fun TerminalSession.writeText(text: String) {
 private sealed interface TerminalSessionUiState {
     data object Loading : TerminalSessionUiState
     data object NotInstalled : TerminalSessionUiState
+    data class BackendUnavailable(val capability: WorkspaceRuntimeCapability?) : TerminalSessionUiState
     data class Ready(val session: TerminalSession) : TerminalSessionUiState
 }
