@@ -19,6 +19,8 @@ package com.zerostudio.idea.actions.filetree
 
 import android.content.Context
 import android.view.LayoutInflater
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.view.filetree.interfaces.FileObject
 import com.zerostudio.idea.view.filetree.model.Node
 import androidx.core.view.isVisible
@@ -31,13 +33,15 @@ import com.zerostudio.idea.preferences.databinding.LayoutDialogTextInputBinding
 import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.resources.R
 import com.zerostudio.idea.utils.DialogUtils
-import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.ProjectWriter
 import com.zerostudio.idea.utils.SingleTextWatcher
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.flashSuccess
 import java.io.File
 import java.util.Objects
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.regex.Pattern
 import jdkx.lang.model.SourceVersion
 import org.greenrobot.eventbus.EventBus
@@ -240,31 +244,32 @@ class NewFileAction(context: Context, override val order: Int) :
       s == null || !SourceVersion.isName(s) || SourceVersion.isKeyword(s)
 
   private fun createLayoutRes(context: Context, node: Node<FileObject>?, file: File) =
-      createNewFileWithContent(
-          context,
-          node,
-          Environment.mkdirIfNotExits(file),
-          ProjectWriter.createLayout(),
-          ".xml",
-      )
+      ensureDirectoryThenCreate(context, node, file, ProjectWriter.createLayout())
 
   private fun createMenuRes(context: Context, node: Node<FileObject>?, file: File) =
-      createNewFileWithContent(
-          context,
-          node,
-          Environment.mkdirIfNotExits(file),
-          ProjectWriter.createMenu(),
-          ".xml",
-      )
+      ensureDirectoryThenCreate(context, node, file, ProjectWriter.createMenu())
 
   private fun createDrawableRes(context: Context, node: Node<FileObject>?, file: File) =
-      createNewFileWithContent(
-          context,
-          node,
-          Environment.mkdirIfNotExits(file),
-          ProjectWriter.createDrawable(),
-          ".xml",
-      )
+      ensureDirectoryThenCreate(context, node, file, ProjectWriter.createDrawable())
+
+  private fun ensureDirectoryThenCreate(
+      context: Context,
+      node: Node<FileObject>?,
+      directory: File,
+      content: String,
+  ) {
+    val activity = context as? FragmentActivity ?: return
+    activity.lifecycleScope.launch {
+      val prepared = withContext(Dispatchers.IO) {
+        directory.isDirectory || directory.mkdirs() || directory.isDirectory
+      }
+      if (!prepared) {
+        flashError("Unable to create directory: ${directory.absolutePath}")
+        return@launch
+      }
+      createNewFileWithContent(context, node, directory, content, ".xml")
+    }
+  }
 
   private fun createNewEmptyFile(context: Context, node: Node<FileObject>?, file: File) =
       createNewFileWithContent(context, node, file, "")
