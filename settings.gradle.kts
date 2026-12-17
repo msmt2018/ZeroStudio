@@ -157,6 +157,7 @@ include(
     ":core:actions:core",
     ":core:actions:compose",
     ":core:app",
+    ":core:app:baselineprofile",
     ":core:common",
     ":core:indexing-api",
     ":core:indexing-core",
