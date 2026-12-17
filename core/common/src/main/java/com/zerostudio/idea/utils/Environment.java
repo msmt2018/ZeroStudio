@@ -138,7 +138,6 @@ public final class Environment {
    */
   public static void init(Context context) {
     if (INITIALIZED && ROOT != null) {
-      prepareBaseDirectoriesAsync();
       return;
     }
 
@@ -201,7 +200,6 @@ public final class Environment {
       }
     }
 
-    prepareBaseDirectoriesAsync();
   }
 
   private static void publishSystemProperties() {
@@ -230,15 +228,19 @@ public final class Environment {
    * Schedules the base directory and executable preparation pipeline. Repeated callers share one
    * in-flight/completed future; failures clear the cached future so a later feature request retries.
    */
-  public static CompletableFuture<Void> prepareBaseDirectoriesAsync() {
+  /**
+   * Creates only the base directory tree. This operation is opt-in and must be requested by the
+   * feature that needs disk-backed Environment paths, not by Application startup.
+   */
+  public static CompletableFuture<Void> prepareDirectoriesAsync() {
     ensureInitialized();
     synchronized (Environment.class) {
-      if (BASE_PREPARATION != null && !BASE_PREPARATION.isCompletedExceptionally()
-          && !BASE_PREPARATION.isCancelled()) {
-        return BASE_PREPARATION;
+      if (DIRECTORY_PREPARATION != null && !DIRECTORY_PREPARATION.isCompletedExceptionally()
+          && !DIRECTORY_PREPARATION.isCancelled()) {
+        return DIRECTORY_PREPARATION;
       }
 
-      final CompletableFuture<Void> directories =
+      final CompletableFuture<Void> task =
           CompletableFuture.runAsync(
               () -> {
                 Trace.beginSection("Environment.createBaseDirectories");
@@ -262,10 +264,32 @@ public final class Environment {
                 }
               },
               PREPARATION_EXECUTOR);
-      DIRECTORY_PREPARATION = directories;
+      DIRECTORY_PREPARATION = task;
+      task.whenComplete(
+          (unused, error) -> {
+            if (error != null) {
+              synchronized (Environment.class) {
+                if (DIRECTORY_PREPARATION == task) DIRECTORY_PREPARATION = null;
+              }
+              LOG.error("Environment directory preparation failed; it can be retried", error);
+            }
+          });
+      return task;
+    }
+  }
 
-      // Directory creation and tool metadata validation are separate queue stages. A consumer
-      // that only needs the path table never waits for either stage.
+  /**
+   * Validates toolchain metadata after the base directories exist. Consumers that only need paths
+   * should not request this stage; build/tooling consumers should await it on their worker thread.
+   */
+  public static CompletableFuture<Void> prepareBaseDirectoriesAsync() {
+    CompletableFuture<Void> directories = prepareDirectoriesAsync();
+    synchronized (Environment.class) {
+      if (BASE_PREPARATION != null && !BASE_PREPARATION.isCompletedExceptionally()
+          && !BASE_PREPARATION.isCancelled()) {
+        return BASE_PREPARATION;
+      }
+
       final CompletableFuture<Void> task =
           directories.thenRunAsync(
               () -> {
@@ -287,12 +311,9 @@ public final class Environment {
           (unused, error) -> {
             if (error != null) {
               synchronized (Environment.class) {
-                if (BASE_PREPARATION == task) {
-                  BASE_PREPARATION = null;
-                  DIRECTORY_PREPARATION = null;
-                }
+                if (BASE_PREPARATION == task) BASE_PREPARATION = null;
               }
-              LOG.error("Environment base preparation failed; it can be retried", error);
+              LOG.error("Environment toolchain validation failed; it can be retried", error);
             }
           });
       return task;
