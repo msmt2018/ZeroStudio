@@ -255,3 +255,11 @@ No domain is marked Integrated, Tested or Accepted by this audit. No test source
 ## 11. Field KDoc and identifier validation follow-up — 2026-12-17
 
 The 18 aggregate files now document non-obvious stable identifiers, resource references, revisions, counts, progress and externally stored payload handles at field level. `requireStableId` enforces non-blank values, a 256-character maximum and rejects ISO control characters; `NotificationChanged.actionId` now uses that shared validator. `ConnectivityChanged` rejects contradictory disconnected snapshots that claim Internet capability/validation, and its optional platform network label is bounded and rejects control characters. Remaining issues include defensive immutability of the transport Set, full state invariants, Scope ownership, rate/burst and payload budgets, privacy and schema evolution. C1 remains partial. No test source or test plan was added.
+
+## 12. Network collection immutability — 2026-12-18
+
+`ConnectivityChanged` now owns a defensive immutable snapshot of its `transports` set. Construction copies the supplied values into an `EnumSet` and exposes an unmodifiable wrapper, preventing mutation through the original input set or through a Java/Kotlin mutable cast after publication.
+
+The former data-class value surface is preserved explicitly: constructor parameter names/defaults, `transports` property, seven `componentN` operators, `copy`, structural `equals`/`hashCode`, and data-class-style `toString`. This is a source-level compatibility measure; binary compatibility still requires exact compiler/API verification.
+
+This closes the collection-ownership item for the only collection-valued field found in the 18 Contracts aggregate files. It does not close all domain state invariants, Scope mapping, rate/burst budgets, privacy review, schema evolution or C1 acceptance. No test source or test plan was added.
