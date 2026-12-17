@@ -746,12 +746,11 @@ dependencies {
     val tasksList = tasks.toList()
     isReleaseVariant = false
 
-    if (isDebugBuild(tasksList)) {
-      log.info("Debug build detected, injecting logger plugin")
-      injectLoggerForCurrentBuild()
+    val injectLogger = isDebugBuild(tasksList)
+    if (injectLogger) {
+      log.info("Debug build detected; logger plugin preparation is queued with the build worker")
     } else {
       log.info("Release build detected, skipping logger injection")
-      isReleaseVariant = true
     }
 
     /*
@@ -766,6 +765,15 @@ dependencies {
 
     return performBuildTasks(
         CompletableFuture.supplyAsync {
+          // Logger init-script creation touches the filesystem. Keep it on this worker,
+          // never on the Activity thread that invokes executeTasks().
+          if (injectLogger) {
+            isReleaseVariant = false
+            injectLoggerForCurrentBuild()
+          } else {
+            isReleaseVariant = true
+          }
+
           val buildInfo = BuildInfo(tasksList)
           prepareBuild(buildInfo)
 
