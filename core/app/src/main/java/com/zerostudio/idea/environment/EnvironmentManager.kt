@@ -13,6 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,7 +31,9 @@ class EnvironmentManager(
 ) {
   private val preferences =
       context.applicationContext.getSharedPreferences("environment-capability-index", Context.MODE_PRIVATE)
-  private val mutex = Mutex()
+  private val capabilityMutexes = ConcurrentHashMap<EnvironmentCapability, Mutex>()
+  private fun mutexFor(capability: EnvironmentCapability) =
+      capabilityMutexes.getOrPut(capability) { Mutex() }
   private val initialStates =
       EnvironmentCapability.values().associateWith { capability ->
         EnvironmentCapabilityState(
@@ -69,11 +74,10 @@ class EnvironmentManager(
   }
 
   suspend fun verify(capability: EnvironmentCapability, force: Boolean = false): EnvironmentCapabilityState =
-      mutex.withLock {
+      mutexFor(capability).withLock {
         val current = mutableStates.value[capability] ?: EnvironmentCapabilityState(capability)
-        if (!force && current.isReady && fingerprintStillMatches(capability, current.fingerprint)) {
-          return@withLock current
-        }
+        // Persisted READY is only a display/cache hint. Every explicit verification
+        // re-reads the filesystem so removed or replaced toolchains are detected.
         publish(current.copy(status = CapabilityStatus.CHECKING, detail = null))
         val checked = withContext(ioDispatcher) { validate(capability) }
         val state = EnvironmentCapabilityState(
@@ -88,17 +92,39 @@ class EnvironmentManager(
         state
       }
 
-  suspend fun verifyRequired(): Map<EnvironmentCapability, EnvironmentCapabilityState> =
-      mapOf(
-          EnvironmentCapability.JAVA to verify(EnvironmentCapability.JAVA),
-          EnvironmentCapability.ANDROID_SDK to verify(EnvironmentCapability.ANDROID_SDK),
-      )
+  suspend fun verifyRequired(): Map<EnvironmentCapability, EnvironmentCapabilityState> = coroutineScope {
+    val java = async { verify(EnvironmentCapability.JAVA) }
+    val sdk = async { verify(EnvironmentCapability.ANDROID_SDK) }
+    mapOf(
+        EnvironmentCapability.JAVA to java.await(),
+        EnvironmentCapability.ANDROID_SDK to sdk.await(),
+    )
+  }
 
   suspend fun invalidate(capability: EnvironmentCapability) {
-    mutex.withLock {
+    mutexFor(capability).withLock {
       val state = EnvironmentCapabilityState(capability, CapabilityStatus.UNKNOWN)
       persist(state)
       publish(state)
+    }
+  }
+
+  /** Creates optional feature directories without coupling them to base preparation. */
+  suspend fun prepareSecondaryDirectories(): Result<Unit> = withContext(ioDispatcher) {
+    runCatching {
+      listOf(
+          File(paths.androidIdeHome, "ui"),
+          File(paths.root, "realm-dbs"),
+          File(paths.androidIdeHome, "compose"),
+          File(paths.androidIdeHome, "init"),
+          File(paths.home, ".kotlinc"),
+          File(paths.androidIdeHome, "plugin"),
+          File(paths.home, ".config/kotlin-language-server"),
+      ).forEach { directory ->
+        if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
+          error("Unable to create directory: $directory")
+        }
+      }
     }
   }
 
@@ -151,12 +177,6 @@ class EnvironmentManager(
         fingerprint = fingerprint,
         detail = if (valid) null else "No valid ${capability.name} installation was found.",
     )
-  }
-
-  private fun fingerprintStillMatches(capability: EnvironmentCapability, old: String?): Boolean {
-    if (old == null) return false
-    // A cached result is a startup hint, not proof: explicit verification always refreshes it.
-    return mutableStates.value[capability]?.checkedAtEpochMillis != null
   }
 
   private fun publish(state: EnvironmentCapabilityState) {
