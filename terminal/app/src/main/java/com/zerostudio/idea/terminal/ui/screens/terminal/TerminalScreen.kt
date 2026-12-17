@@ -256,7 +256,7 @@ fun TerminalScreen(
         val isTabBarMode = Settings.layout_mode == LayoutMode.TAB_BAR
         var showAddDialog by remember { mutableStateOf(false) }
         var selectedNewSessionEnvironment by remember {
-            mutableStateOf(terminalEnvironmentFromWorkingMode(Settings.working_Mode))
+            mutableStateOf(terminalEnvironmentFromWorkingMode(Settings.working_Mode, Rootfs.rootfsArtifact(Settings.working_Mode)?.distribution))
         }
         var startNewSessionWithRoot by remember {
             mutableStateOf(workingModeIsRoot(Settings.working_Mode))
