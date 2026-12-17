@@ -559,3 +559,15 @@ Added `RuntimeEventDeliveryOutcome` and separate per-kind counters for accepted,
 ## 18. Current PR audit checkpoint — 2026-12-17
 
 HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`. Runtime production inventory 53 files (35 base + 18 branch-only). R8 pre-commit verification and post-commit bridge supervision are source-present; R9 bounded observer and publish admission metrics are source-present. Diagnostics/periodic sampling/backpressure and exact-head verification remain open. No test source added.
+
+## 18. R9 monitor snapshot consistency tranche — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- Serialize `onObservation`, `snapshot` and `close` at the EventMonitor owner boundary.
+- A snapshot is coherent across operation metrics, latency histogram and bounded trace for each admitted observation.
+- Close is a lifecycle barrier; late observations are counted as dropped and do not alter retained state.
+- Return unmodifiable defensive list snapshots for metric rows, trace entries, histogram bounds and histogram counts.
+- Do not add a timer, collector, coroutine or I/O to EventMonitor. Sampling remains a separate opt-in owner and is not implemented here.
+
+Remaining R9 work: periodic sampling, Core queue/backpressure observation, Diagnostics export, custom observer lifecycle/failure review, and exact-head compile evidence. No test source or test plan was added.
