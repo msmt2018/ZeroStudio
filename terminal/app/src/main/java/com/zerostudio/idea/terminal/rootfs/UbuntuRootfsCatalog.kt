@@ -250,4 +250,3 @@ object UbuntuRootfsCatalog {
         )
     }
 }
-}
