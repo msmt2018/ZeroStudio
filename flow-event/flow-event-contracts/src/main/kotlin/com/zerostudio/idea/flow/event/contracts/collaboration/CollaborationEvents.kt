@@ -20,7 +20,7 @@ public sealed interface CollaborationEvent : Event
  */
 public object CollaborationTopics {
   public val events: EventTopic<CollaborationEvent> =
-    EventTopic.of<CollaborationEvent>("zerostudio.collaboration.events")
+    EventTopic.of<CollaborationEvent>("zerostudio.collaboration.events", schemaVersion = 1)
 }
 
 /**
