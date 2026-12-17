@@ -1,0 +1,120 @@
+/*
+ * This file is part of ZeroStudio.
+ * Licensed under the GNU General Public License v3.0 or later.
+ */
+package com.zerostudio.idea.environment
+
+import android.content.Context
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
+import com.zerostudio.idea.repository.sdkmanager.services.SdkInstallerManager
+import com.zerostudio.idea.utils.Environment
+import com.zerostudio.idea.utils.EnvironmentCapability
+import com.zerostudio.idea.utils.EnvironmentPaths
+import java.util.concurrent.TimeUnit
+
+/**
+ * Durable SDK/JDK component installation. WorkManager owns process-death recovery,
+ * exponential retry and cancellation; the installer observes coroutine cancellation.
+ */
+class EnvironmentInstallWorker(
+    appContext: Context,
+    params: WorkerParameters,
+) : CoroutineWorker(appContext, params) {
+
+  override suspend fun doWork(): Result {
+    val name = inputData.getString(KEY_NAME) ?: return Result.failure()
+    val revision = inputData.getString(KEY_REVISION).orEmpty()
+    val url = inputData.getString(KEY_URL) ?: return Result.failure()
+    val component = inputData.getString(KEY_COMPONENT) ?: return Result.failure()
+
+    val node = SdkTreeNode(
+        name = name,
+        revision = revision,
+        downloadUrl = url,
+        componentType = component,
+    )
+
+    return try {
+      val installed = SdkInstallerManager.downloadAndInstall(
+          context = applicationContext,
+          node = node,
+          onProgress = { progress ->
+            setProgressAsync(workDataOf(KEY_PROGRESS to progress))
+          },
+          onLog = { line ->
+            setProgressAsync(workDataOf(KEY_LOG to line))
+          },
+      )
+      if (!installed) return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
+
+      val capability = when (component) {
+        "jdk" -> EnvironmentCapability.JAVA
+        "ndk" -> EnvironmentCapability.ANDROID_NDK
+        "cmake" -> EnvironmentCapability.CMAKE
+        "protoc" -> EnvironmentCapability.PROTOC
+        else -> EnvironmentCapability.ANDROID_SDK
+      }
+      val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
+      val state = manager.verify(capability, force = true)
+      if (state.isReady) Result.success()
+      else if (runAttemptCount < MAX_RETRIES) Result.retry()
+      else Result.failure(workDataOf(KEY_LOG to (state.detail ?: "Post-install validation failed.")))
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+      throw cancelled
+    } catch (error: Throwable) {
+      if (runAttemptCount < MAX_RETRIES) Result.retry()
+      else Result.failure(workDataOf(KEY_LOG to (error.message ?: error.javaClass.simpleName)))
+    }
+  }
+
+  companion object {
+    const val KEY_NAME = "environment.install.name"
+    const val KEY_REVISION = "environment.install.revision"
+    const val KEY_URL = "environment.install.url"
+    const val KEY_COMPONENT = "environment.install.component"
+    const val KEY_PROGRESS = "environment.install.progress"
+    const val KEY_LOG = "environment.install.log"
+    private const val MAX_RETRIES = 3
+
+    fun enqueue(
+        context: Context,
+        name: String,
+        revision: String,
+        url: String,
+        component: String,
+        uniqueId: String = "$component-$revision",
+    ) {
+      val constraints = Constraints.Builder()
+          .setRequiredNetworkType(NetworkType.CONNECTED)
+          .build()
+      val request = OneTimeWorkRequestBuilder<EnvironmentInstallWorker>()
+          .setInputData(
+              workDataOf(
+                  KEY_NAME to name,
+                  KEY_REVISION to revision,
+                  KEY_URL to url,
+                  KEY_COMPONENT to component,
+              )
+          )
+          .setConstraints(constraints)
+          .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+          .build()
+      WorkManager.getInstance(context.applicationContext)
+          .enqueueUniqueWork("environment-install-$uniqueId", ExistingWorkPolicy.REPLACE, request)
+    }
+
+    fun cancel(context: Context, uniqueId: String) {
+      WorkManager.getInstance(context.applicationContext)
+          .cancelUniqueWork("environment-install-$uniqueId")
+    }
+  }
+}
