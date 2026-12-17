@@ -316,10 +316,10 @@ private fun TerminalSettings() {
             }
             SettingsChoice(
                 "proroot",
-                if (Build.SUPPORTED_ABIS.contains("arm64-v8a")) "ARM64 专用；通过 SHA-256 校验的上游 v1.2.8 二进制。" else "当前设备不支持：需要 arm64-v8a。",
+                if (Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")) "ARM64 专用；通过 SHA-256 校验的上游 v1.2.8 二进制。" else "当前设备不支持：需要 Android 8.0+ 和 arm64-v8a。",
                 runtimeBackend == "proroot",
             ) {
-                if (Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+                if (Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
                     runtimeBackend = "proroot"
                     Settings.rootfs_execution_backend = runtimeBackend
                 }
