@@ -286,7 +286,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 | subscription/ | SubscriptionManager.kt、SubscriptionDisposer.kt、SubscriptionOwnership.kt、SubscriptionPolicyResolver.kt | SubscriptionGroup 无法满足实际多 owner 场景 |
 | operation/ | OperationCoordinator.kt | 跨 Domain operation coordination 有明确用例 |
 | recovery/ | EventRecoveryManager.kt、StateResynchronizer.kt、ConsumerHealthMonitor.kt、RecoveryCheckpoint.kt、RetryPolicy.kt、IdempotencyCoordinator.kt | 有 authoritative snapshot/storage adapter 与明确恢复语义 |
-| monitoring/ | PeriodicEventSampler.kt、CoreQueueObserverAdapter.kt、DiagnosticsEventExporter.kt | [+] 仅在周期采样、Core backpressure 可观测与 Diagnostics export 有明确 owner/consumer 后创建；现有 9 个 monitoring 文件已列入生产源码树和 3.7 节 |
+| monitoring/ | 20 个生产源码：observer/metrics/trace/latency、PeriodicEventSampler、CoreQueueObserverAdapter、consent/retention/policy、DiagnosticsEventSnapshot/Exporter/InMemory sink | [branch] SOURCE implemented；Settings UI consent consumer、device budget 与 exact-head acceptance 仍 open |
 | failure/ | RuntimeFailure.kt、ClosePhase.kt | 统一 Runtime failure taxonomy 或独立 close-phase 模型有明确需求时再创建；Startup rollback coordinator 已在 startup/ 包实现 |
 | internal/ | DomainRegistryImpl.kt、ScopedEventHub.kt、RuntimeShutdown.kt | 内部拆分能减少复杂度且不泄漏公共 API |
 
