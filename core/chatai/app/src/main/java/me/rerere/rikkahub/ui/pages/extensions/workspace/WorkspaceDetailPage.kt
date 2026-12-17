@@ -508,9 +508,13 @@ private fun InstallRootfsDialog(
     var sourceMenuExpanded by rememberSaveable(workspace.id) { mutableStateOf(false) }
     val selectedSource = RootfsSourceCatalog.findSource(selectedSourceId) ?: RootfsSourceCatalog.sources.first()
     val sourceVersions = RootfsSourceCatalog.versions(selectedSourceId)
+    val deviceArchitecture = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
+        when (abi) { "arm64-v8a" -> "arm64"; "armeabi-v7a" -> "armhf"; "x86_64" -> "amd64"; else -> null }
+    }
     val recommendedVersion = RootfsSourceCatalog.recommended(selectedSourceId, Build.SUPPORTED_ABIS)
     val selectedVersion = sourceVersions.firstOrNull { it.id == selectedVersionId }
         ?: recommendedVersion ?: sourceVersions.firstOrNull()
+    val selectedVersionCompatible = selectedVersion?.architecture == deviceArchitecture
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -566,15 +570,12 @@ private fun InstallRootfsDialog(
                     Text("可用版本（不隐藏其他版本）", style = MaterialTheme.typography.labelLarge)
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         sourceVersions.forEach { preset ->
-                            val deviceArch = Build.SUPPORTED_ABIS.firstOrNull()?.let { abi ->
-                                when (abi) { "arm64-v8a" -> "arm64"; "armeabi-v7a" -> "armhf"; "x86_64" -> "amd64"; else -> "unknown" }
-                            }
                             TextButton(onClick = { selectedVersionId = preset.id }) {
                                 Column(Modifier.fillMaxWidth()) {
                                     Text((if (selectedVersion?.id == preset.id) "◉ " else "○ ") + preset.title)
                                     Text(buildString {
                                         append(preset.architecture.uppercase())
-                                        if (preset.architecture == deviceArch) append(" · 设备架构匹配")
+                                        if (preset.architecture == deviceArchitecture) append(" · 设备架构匹配")
                                         if (preset.recommended) append(" · ★ 推荐")
                                     }, style = MaterialTheme.typography.bodySmall,
                                         color = if (preset.recommended) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -590,7 +591,7 @@ private fun InstallRootfsDialog(
                 onClick = {
                     onConfirm(if (useCustomUrl) customUrl.trim() else requireNotNull(selectedVersion).url)
                 },
-                enabled = if (useCustomUrl) customUrl.isNotBlank() else true,
+                enabled = if (useCustomUrl) customUrl.isNotBlank() else selectedVersionCompatible,
             ) {
                 Text(stringResource(R.string.common_install))
             }
