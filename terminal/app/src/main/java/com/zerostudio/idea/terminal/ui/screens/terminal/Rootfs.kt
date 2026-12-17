@@ -5,6 +5,9 @@ import com.zerostudio.idea.terminal.libcommons.application
 import com.zerostudio.idea.terminal.libcommons.archDir
 import com.zerostudio.idea.terminal.libcommons.child
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsInstaller
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsInstaller
@@ -64,6 +67,24 @@ object Rootfs {
     fun isUbuntuInstalled(artifact: UbuntuRootfsArtifact): Boolean =
         UbuntuRootfsInstaller.isInstalled(application!!, artifact)
 
+    fun debianArtifact(
+        workingMode: Int = Settings.working_Mode,
+    ): DebianRootfsArtifact? {
+        if (workingMode != WorkingMode.DEBIAN && workingMode != WorkingMode.DEBIAN_ROOT) {
+            return null
+        }
+        return DebianRootfsCatalog.resolve(
+            version = Settings.debian_distribution_version,
+            supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
+        )
+    }
+
+    fun debianRootfsDirectory(artifact: DebianRootfsArtifact): File =
+        reTerminal.resolve(artifact.rootfsRelativePath)
+
+    fun isDebianInstalled(artifact: DebianRootfsArtifact): Boolean =
+        DebianRootfsInstaller.isInstalled(application!!, artifact)
+
     fun isFilesDownloaded(workingMode: Int = Settings.working_Mode): Boolean {
         if (!requiresRootfs(workingMode)) return true
 
@@ -86,6 +107,12 @@ object Rootfs {
             WorkingMode.UBUNTU_ROOT -> {
                 val artifact = ubuntuArtifact(workingMode) ?: return false
                 isUbuntuInstalled(artifact)
+            }
+
+            WorkingMode.DEBIAN,
+            WorkingMode.DEBIAN_ROOT -> {
+                val artifact = debianArtifact(workingMode) ?: return false
+                isDebianInstalled(artifact)
             }
 
             else -> reTerminal.child("alpine.tar.gz").isFile
