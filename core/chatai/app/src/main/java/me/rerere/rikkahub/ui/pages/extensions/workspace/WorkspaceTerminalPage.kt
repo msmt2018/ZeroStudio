@@ -251,7 +251,13 @@ private fun WorkspaceTerminalContent(
                 backend = backend,
                 onSelect = {
                     backend = it
-                    root?.let { currentRoot -> saveWorkspaceTerminalBackend(context, currentRoot, it) }
+                    settings = settings.copy(backend = it)
+                    root?.let { currentRoot -> saveWorkspaceTerminalSettings(context, currentRoot, settings) }
+                },
+                onConfigure = {
+                    draftSettings = settings
+                    configError = null
+                    showRuntimeConfig = true
                 },
             )
             Box(
