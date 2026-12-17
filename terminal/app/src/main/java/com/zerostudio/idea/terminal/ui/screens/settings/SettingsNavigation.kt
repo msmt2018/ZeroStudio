@@ -270,6 +270,7 @@ private fun TerminalSettings() {
     var closeBehavior by remember { mutableIntStateOf(Settings.close_last_session_behavior) }
     var scrollback by remember { mutableIntStateOf(Settings.scrollback_lines) }
     var linuxVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
+    var debianVersion by remember { mutableStateOf(Settings.debian_distribution_version) }
     val environment = terminalEnvironmentFromWorkingMode(mode)
     val root = workingModeIsRoot(mode)
     val environmentName = stringResource(environment.labelRes)
@@ -313,15 +314,22 @@ private fun TerminalSettings() {
                                 },
                             )
                             if (environment.versions.isNotEmpty()) {
+                                val isDebian = environment == TerminalEnvironmentOption.DEBIAN
+                                val selectedVersion = if (isDebian) debianVersion else linuxVersion
                                 Column(Modifier.selectableGroup()) {
                                     for (version in environment.versions) {
                                         SettingsChoice(
                                             title = version,
-                                            summary = if (version == linuxVersion) "当前 Ubuntu Rootfs 版本" else "Ubuntu Base Rootfs",
-                                            selected = linuxVersion == version,
+                                            summary = if (isDebian) "Debian RootFS (Termux proot-distro)" else "Ubuntu Base RootFS",
+                                            selected = selectedVersion == version,
                                         ) {
-                                            linuxVersion = version
-                                            Settings.linux_distribution_version = version
+                                            if (isDebian) {
+                                                debianVersion = version
+                                                Settings.debian_distribution_version = version
+                                            } else {
+                                                linuxVersion = version
+                                                Settings.linux_distribution_version = version
+                                            }
                                         }
                                     }
                                 }
