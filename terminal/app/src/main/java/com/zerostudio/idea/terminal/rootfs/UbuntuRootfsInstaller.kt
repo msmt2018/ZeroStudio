@@ -12,7 +12,7 @@ import org.tukaani.xz.XZInputStream
  * install-only mode. This keeps first-run extraction out of the interactive
  * shell startup path and gives the downloader a reliable installation result.
  */
-object UbuntuRootfsInstaller {
+object RootfsInstaller {
     private const val INSTALL_TIMEOUT_MINUTES = 45L
 
     fun install(
@@ -172,4 +172,17 @@ object UbuntuRootfsInstaller {
             File(rootfsDir, "usr/bin/sh").canExecute()
         return marker.isFile && bootstrapMarker.isFile && hasEtc && hasUsrBin && hasShell
     }
+}
+
+/** Compatibility facade retained for existing Ubuntu-specific call sites. */
+@Deprecated("Use RootfsInstaller")
+object UbuntuRootfsInstaller {
+    fun install(
+        context: Context,
+        artifact: UbuntuRootfsArtifact,
+        onLog: (String) -> Unit = {},
+    ) = RootfsInstaller.install(context, artifact, onLog)
+
+    fun isInstalled(context: Context, artifact: UbuntuRootfsArtifact): Boolean =
+        RootfsInstaller.isInstalled(context, artifact)
 }
