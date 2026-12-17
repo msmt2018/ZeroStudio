@@ -143,10 +143,15 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             // Terminal is a feature dependency. Prepare its shared runtime before starting
             // SessionService, without doing directory/property work on the UI thread.
-            withContext(Dispatchers.IO) {
-                TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
-            }
-            if (isFinishing || isDestroyed ||
+            val runtimeReady = runCatching {
+                withContext(Dispatchers.IO) {
+                    TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
+                }
+            }.onFailure { error ->
+                CrashHandler.event("MainActivity[$diagnosticId].terminalBootstrapFailed ${error.message}")
+                Toast.makeText(this@MainActivity, error.message ?: "Terminal initialization failed", Toast.LENGTH_LONG).show()
+            }.isSuccess
+            if (!runtimeReady || isFinishing || isDestroyed ||
                 !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
             CrashHandler.event("MainActivity[$diagnosticId].onStart request=SessionService")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
