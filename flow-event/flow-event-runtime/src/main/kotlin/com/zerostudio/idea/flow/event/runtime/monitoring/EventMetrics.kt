@@ -8,6 +8,14 @@ public data class RuntimeEventMetricSnapshot(
   public val failureCount: Long,
   public val totalDurationNanos: Long,
   public val maxDurationNanos: Long,
+  /** Number of publish calls accepted by every matching partition. */
+  public val acceptedDeliveryCount: Long,
+  /** Number of non-suspending fan-outs accepted by some but not all matching partitions. */
+  public val partiallyAcceptedDeliveryCount: Long,
+  /** Number of publish calls that found no matching subscribers. */
+  public val noSubscriberCount: Long,
+  /** Number of publish calls rejected by all matching partitions. */
+  public val rejectedDeliveryCount: Long,
 )
 
 /** Fixed-cardinality counters; no topic, scope, user, or payload labels are accumulated. */
@@ -18,6 +26,10 @@ internal class EventMetrics {
     var failure: Long = 0L,
     var duration: Long = 0L,
     var maximum: Long = 0L,
+    var accepted: Long = 0L,
+    var partiallyAccepted: Long = 0L,
+    var noSubscribers: Long = 0L,
+    var rejected: Long = 0L,
   )
 
   private val lock = Any()
@@ -34,6 +46,14 @@ internal class EventMetrics {
       }
       metric.duration = saturatingAdd(metric.duration, observation.durationNanos)
       metric.maximum = maxOf(metric.maximum, observation.durationNanos)
+      when (observation.deliveryOutcome) {
+        RuntimeEventDeliveryOutcome.ACCEPTED -> metric.accepted = increment(metric.accepted)
+        RuntimeEventDeliveryOutcome.PARTIALLY_ACCEPTED ->
+          metric.partiallyAccepted = increment(metric.partiallyAccepted)
+        RuntimeEventDeliveryOutcome.NO_SUBSCRIBERS -> metric.noSubscribers = increment(metric.noSubscribers)
+        RuntimeEventDeliveryOutcome.REJECTED -> metric.rejected = increment(metric.rejected)
+        null -> Unit
+      }
     }
   }
 
@@ -47,6 +67,10 @@ internal class EventMetrics {
         failureCount = metric.failure,
         totalDurationNanos = metric.duration,
         maxDurationNanos = metric.maximum,
+        acceptedDeliveryCount = metric.accepted,
+        partiallyAcceptedDeliveryCount = metric.partiallyAccepted,
+        noSubscriberCount = metric.noSubscribers,
+        rejectedDeliveryCount = metric.rejected,
       )
     }
   }

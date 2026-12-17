@@ -18,6 +18,8 @@ public data class RuntimeEventObservation(
   public val topicId: String? = null,
   public val scopeType: EventScopeType? = null,
   public val observedAtNanos: Long = System.nanoTime(),
+  /** Admission outcome for publish operations; independent of whether the call threw. */
+  public val deliveryOutcome: RuntimeEventDeliveryOutcome? = null,
 ) {
   init {
     require(durationNanos >= 0L) { "durationNanos must be non-negative" }
@@ -25,8 +27,11 @@ public data class RuntimeEventObservation(
       topicId.none { Character.isISOControl(it) })) {
       "topicId must be non-blank, at most 256 characters and contain no control characters"
     }
+    require(deliveryOutcome == null || kind == RuntimeEventKind.PUBLISH || kind == RuntimeEventKind.TRY_PUBLISH) {
+      "deliveryOutcome is valid only for publish observations"
+    }
     require(succeeded == (failureKind == null)) {
-      "failureKind must be present exactly when the operation failed"
+      "failureKind tracks thrown operation failures; delivery admission is represented separately"
     }
   }
 }

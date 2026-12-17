@@ -525,3 +525,5 @@ Startup compensations now expose a default no-op verification hook. The transact
 - [x] Observation construction and observer callback are inside the same Exception-isolation boundary, so monitoring cannot mask business results.
 - [x] Shared `RuntimeEventObserver.NONE` is documented as stateless and safe to share; stateful observers remain per-Hub owned.
 - [ ] Periodic sampling, Core queue/backpressure observation, Diagnostics export and exact-head verification remain open; R9 is not Accepted.
+
+> **R9 delivery-admission metrics (2026-12-17):** Publish/tryPublish observations now preserve the fixed-cardinality admission outcome (`ACCEPTED`, `PARTIALLY_ACCEPTED`, `NO_SUBSCRIBERS`, `REJECTED`) separately from thrown-operation failure. Per-operation metrics expose saturating counters for each outcome; rejection reasons, subscriber identities and payloads are not retained. This prevents `NoSubscribers` and `Rejected` return values from being misreported as ordinary accepted deliveries. No tests were added; exact-head validation remains open.

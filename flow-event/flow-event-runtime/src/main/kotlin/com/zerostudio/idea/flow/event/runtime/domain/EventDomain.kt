@@ -17,6 +17,7 @@ import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHub
 import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
+import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventDeliveryOutcome
 import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventKind
 import com.zerostudio.idea.flow.event.runtime.operation.OperationHandle
 import com.zerostudio.idea.flow.event.runtime.operation.OperationLifecycleRegistry
@@ -83,12 +84,13 @@ public class EventDomain internal constructor(
   ): ScopedDeliveryResult {
     val startedAt = System.nanoTime()
     var failure: Throwable? = null
+    var deliveryOutcome: RuntimeEventDeliveryOutcome? = null
     try {
       require(metadata.scopeId.value == scope.id.value) {
         "Event metadata scope does not match domain scope"
       }
 
-      return coroutineScope {
+      val result = coroutineScope {
         val operation = async(start = CoroutineStart.LAZY) {
           bus.publishScoped(topic, event, scope, metadata)
         }
@@ -113,6 +115,8 @@ public class EventDomain internal constructor(
           synchronized(lifecycleLock) { activeOperations.remove(operation) }
         }
       }
+      deliveryOutcome = result.toRuntimeEventDeliveryOutcome()
+      return result
     } catch (cause: Throwable) {
       failure = cause
       throw cause
@@ -122,6 +126,7 @@ public class EventDomain internal constructor(
         startedAtNanos = startedAt,
         topicId = topic.id,
         scopeType = scope.type,
+        deliveryOutcome = deliveryOutcome,
         failure = failure,
       )
     }
@@ -134,17 +139,20 @@ public class EventDomain internal constructor(
   ): ScopedDeliveryResult {
     val startedAt = System.nanoTime()
     var failure: Throwable? = null
+    var deliveryOutcome: RuntimeEventDeliveryOutcome? = null
     try {
       require(metadata.scopeId.value == scope.id.value) {
         "Event metadata scope does not match domain scope"
       }
 
-      return synchronized(lifecycleLock) {
+      val result = synchronized(lifecycleLock) {
         check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
           "Cannot publish through an inactive domain"
         }
         bus.tryPublishScoped(topic, event, scope, metadata)
       }
+      deliveryOutcome = result.toRuntimeEventDeliveryOutcome()
+      return result
     } catch (cause: Throwable) {
       failure = cause
       throw cause
@@ -154,6 +162,7 @@ public class EventDomain internal constructor(
         startedAtNanos = startedAt,
         topicId = topic.id,
         scopeType = scope.type,
+        deliveryOutcome = deliveryOutcome,
         failure = failure,
       )
     }
@@ -399,3 +408,16 @@ public class EventDomain internal constructor(
     return current
   }
 }
+
+
+private fun com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.toRuntimeEventDeliveryOutcome(): RuntimeEventDeliveryOutcome =
+  when (this) {
+    is com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.Accepted ->
+      RuntimeEventDeliveryOutcome.ACCEPTED
+    is com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.PartiallyAccepted ->
+      RuntimeEventDeliveryOutcome.PARTIALLY_ACCEPTED
+    com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.NoSubscribers ->
+      RuntimeEventDeliveryOutcome.NO_SUBSCRIBERS
+    is com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.Rejected ->
+      RuntimeEventDeliveryOutcome.REJECTED
+  }

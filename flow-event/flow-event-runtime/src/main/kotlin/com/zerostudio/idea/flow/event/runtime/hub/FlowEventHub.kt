@@ -82,6 +82,7 @@ public class FlowEventHub(
     startedAtNanos: Long,
     topicId: String? = null,
     scopeType: EventScopeType? = null,
+    deliveryOutcome: RuntimeEventDeliveryOutcome? = null,
     failure: Throwable? = null,
   ) {
     val duration = (System.nanoTime() - startedAtNanos).coerceAtLeast(0L)
@@ -93,6 +94,7 @@ public class FlowEventHub(
         failureKind = failure?.let(RuntimeEventFailureKind::from),
         topicId = topicId,
         scopeType = scopeType,
+        deliveryOutcome = deliveryOutcome,
       )
       observer.onObservation(observation)
     } catch (_: Exception) {
