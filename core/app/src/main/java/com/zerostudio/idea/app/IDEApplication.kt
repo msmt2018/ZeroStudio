@@ -90,8 +90,6 @@ class IDEApplication : BaseApplication() {
     instance = this
     super.onCreate()
 
-    applyPersistedLocale()
-
     // ChatAI's Koin graph and QuickJS native runtime are owned by
     // RikkaHubRuntime and are started when a ChatAI entry point is opened.
 
@@ -137,19 +135,6 @@ class IDEApplication : BaseApplication() {
 
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
-  }
-
-  /**
-   * Reads the saved locale key and applies it globally to prevent the system from resetting the app
-   * language to the device default on cold start.
-   */
-  private fun applyPersistedLocale() {
-    val selectedLocaleKey = GeneralPreferences.selectedLocale
-    val localeListCompat =
-        selectedLocaleKey?.let { key ->
-          LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
-        } ?: LocaleListCompat.getEmptyLocaleList()
-    AppCompatDelegate.setApplicationLocales(localeListCompat)
   }
 
   fun showChangelog() {
