@@ -17,7 +17,7 @@ Call `Environment.init(applicationContext)` before reading these paths. `Environ
 
 ### Terminal app sessions
 
-`MkSession` in `terminal:app` is the authoritative integration point for terminal sessions. It starts from `Environment.putEnvironment()`, then overlays the existing Terminal/PRoot runtime contract. The final map is serialized to the `TerminalSession` process environment and also written to `dev-environment/env.d/terminal-session.sh` for the guest login shell:
+`MkSession` in `terminal:app` is the authoritative integration point for terminal sessions. It starts from `Environment.putEnvironment()`, then overlays the existing Terminal/PRoot runtime contract. The final map is serialized to the `TerminalSession` process environment and also written to `dev-environment/env.d/sessions/<session-id>.sh` for the guest login shell:
 
 - Android runtime and package metadata
 - Terminal `PREFIX`, local helper binary directory and PRoot linker
@@ -30,8 +30,8 @@ The final environment is serialized from a keyed map, so a later layer replaces 
 ### RootFS propagation
 
 - Alpine, Alpine Root, Arch, Arch Root and Ubuntu sessions all mount the same app-owned `dev-environment` directory at `/opt/zerostudio`.
-- `MkSession` regenerates `env.d/terminal-session.sh` for each new session from the complete Environment-backed session map, using shell-safe single-quote escaping.
-- Alpine and Arch source that file from their guest init scripts. Ubuntu's existing `activate.sh` loads every `env.d/*.sh` file, so it consumes the same generated file without a distro-specific copy.
+- `MkSession` regenerates `env.d/sessions/<session-id>.sh` for each new session from the complete Environment-backed session map, using shell-safe single-quote escaping.
+- Alpine and Arch source the session-specific file through `TERMIX_ENV_FILE`. Ubuntu sources the same path after its existing `activate.sh` setup. Session-specific files prevent concurrent terminal tabs from overwriting one another.
 - The init scripts are refreshed from the APK assets on each session creation; an older on-disk launcher cannot silently bypass the new environment integration.
 - The generated file imports all core variables, then restores guest-native `HOME=/root`, `TMPDIR=/tmp`, and guest `LD_LIBRARY_PATH` behavior. The original host paths remain available as toolchain variables; Android loader paths are not allowed to replace the Linux guest loader path.
 
@@ -54,5 +54,5 @@ Host paths exposed to a guest are usable only where the corresponding host direc
 ## 5. Verification checklist
 
 - Compile `:terminal:app` for Debug and Release.
-- Verify every RootFS (Alpine/Arch/Ubuntu, root and non-root) loads `env.d/terminal-session.sh`, retains all core toolchain variables, and restores guest `HOME`, `TMPDIR`, PATH and loader semantics.
+- Verify every RootFS (Alpine/Arch/Ubuntu, root and non-root) loads `env.d/sessions/<session-id>.sh`, retains all core toolchain variables, and restores guest `HOME`, `TMPDIR`, PATH and loader semantics.
 - Verify Alpine/Arch startup scripts still execute and pending command variables override defaults exactly once.
