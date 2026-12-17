@@ -9,7 +9,6 @@ import com.zerostudio.idea.terminal.libcommons.child
 import com.zerostudio.idea.terminal.libcommons.createFileIfNot
 import com.zerostudio.idea.terminal.libcommons.localBinDir
 import com.zerostudio.idea.terminal.libcommons.localDir
-import com.zerostudio.idea.terminal.libcommons.localLibDir
 import com.zerostudio.idea.terminal.libcommons.pendingCommand
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.App
@@ -152,12 +151,12 @@ object MkSession {
                 put("COLORTERM", "truecolor")
                 put("TERM", "xterm-256color")
                 put("LANG", "C.UTF-8")
-                put("BIN", localBinDir().absolutePath)
+                put("BIN", requireNotNull(this["ANDROIDIDE_TERMINAL_BIN_DIR"]))
                 put("DEBUG", BuildConfig.DEBUG.toString())
-                put("PREFIX", filesDir.parentFile!!.path)
+                put("PREFIX", requireNotNull(this["ANDROIDIDE_TERMINAL_PREFIX"]))
                 // Do not leak the IDE's host LD_LIBRARY_PATH into a Linux guest.
                 // PRoot's Android-side helper libraries remain the only loader path.
-                put("LD_LIBRARY_PATH", localLibDir().absolutePath)
+                put("LD_LIBRARY_PATH", requireNotNull(this["ANDROIDIDE_TERMINAL_LD_LIBRARY_PATH"]))
                 put("LINKER", if (File("/system/bin/linker64").exists()) "/system/bin/linker64" else "/system/bin/linker")
                 put("NATIVE_LIB_DIR", applicationInfo.nativeLibraryDir)
                 put("PKG", packageName)
