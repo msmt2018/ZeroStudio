@@ -1055,7 +1055,10 @@ dependencies {
   }
 
   private fun ensureTmpdir() {
-    Environment.mkdirIfNotExits(Environment.TMP_DIR)
+    // This method is invoked by the build-request worker, never the main thread.
+    // Wait for the staged directory pipeline here rather than issuing mkdirs inline
+    // from Activity/Application startup or racing the first Gradle process launch.
+    Environment.prepareBaseDirectoriesAsync().join()
   }
 
   private fun logBuildInProgress() {
