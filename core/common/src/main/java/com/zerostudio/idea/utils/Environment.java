@@ -239,18 +239,14 @@ public final class Environment {
     }
   }
 
+  /**
+   * @deprecated Directory preparation is asynchronous and owned by EnvironmentManager.
+   * This compatibility method intentionally performs no filesystem I/O.
+   */
+  @Deprecated
   public static void initSecondaryDirs() {
     ensureInitialized();
-    mkdirIfNotExits(ANDROIDIDE_UI);
-    mkdirIfNotExits(REALM_DB_DIR);
-    mkdirIfNotExits(COMPOSE_HOME);
-    mkdirIfNotExits(INIT_SCRIPT.getParentFile());
-    mkdirIfNotExits(KOTLINC_HOME);
-    mkdirIfNotExits(PLUGIN_HOME);
-    mkdirIfNotExits(KOTLIN_LSP_HOME);
-    mkdirIfNotExits(SERVER_CONFIG_DIR);
-    mkdirIfNotExits(FORMAT_KOTLIN_KTFMT);
-    createFileIfNotExists(ANDROIDIDE);
+    LOG.warn("initSecondaryDirs() no longer creates directories; use EnvironmentManager.");
   }
 
   public static File mkdirIfNotExits(File in) {
