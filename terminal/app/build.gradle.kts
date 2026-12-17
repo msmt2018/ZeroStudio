@@ -19,10 +19,7 @@ android {
         viewBinding = true
         compose = true
     }
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.15"
-    }
-    packaging {
+packaging {
         jniLibs {
             useLegacyPackaging = true
         }
