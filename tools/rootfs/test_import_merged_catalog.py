@@ -1,6 +1,13 @@
+import csv
+import gzip
+import json
+import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
-from import_merged_catalog import classify
+from import_merged_catalog import classify, main
 
 
 class RootfsCatalogImportTest(unittest.TestCase):
@@ -51,6 +58,62 @@ class RootfsCatalogImportTest(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertFalse(classify(name, url)["installable"])
+
+    def test_generated_android_assets_are_valid_deterministic_gzip(self):
+        rows = [
+            {
+                "name": "ubuntu-noble-wsl-arm64.rootfs.tar.gz",
+                "url": "https://cloud-images.ubuntu.com/wsl/releases/noble/current/ubuntu-noble-wsl-arm64.rootfs.tar.gz",
+                "last_modified": "2026-12-16",
+                "size": "123456",
+            },
+            {
+                "name": "SHA256SUMS",
+                "url": "https://cloud-images.ubuntu.com/wsl/releases/noble/current/SHA256SUMS",
+                "last_modified": "2026-12-16",
+                "size": "256",
+            },
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = root / "sources.csv"
+            with source.open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(
+                    stream,
+                    fieldnames=("name", "url", "last_modified", "size"),
+                )
+                writer.writeheader()
+                writer.writerows(rows)
+
+            archives = root / "rootfs-archives.json.gz"
+            all_urls = root / "rootfs-source-urls.json.gz"
+            generated = root / "generated.json"
+            args = [
+                "import_merged_catalog.py",
+                "--input", str(source),
+                "--output", str(generated),
+                "--gzip-output", str(archives),
+                "--resource-gzip-output", str(all_urls),
+            ]
+            with patch.object(sys, "argv", args):
+                main()
+
+            archive_payload = gzip.decompress(archives.read_bytes())
+            urls_payload = gzip.decompress(all_urls.read_bytes())
+            archive_index = json.loads(archive_payload)
+            urls_index = json.loads(urls_payload)
+            self.assertEqual(1, archive_index["entryCount"])
+            self.assertEqual(1, len(archive_index["entries"]))
+            self.assertEqual(2, urls_index["entryCount"])
+            self.assertEqual(2, len(urls_index["urls"]))
+            self.assertIn("SHA256SUMS", urls_index["urls"][1])
+
+            first_archive = archives.read_bytes()
+            first_urls = all_urls.read_bytes()
+            with patch.object(sys, "argv", args):
+                main()
+            self.assertEqual(first_archive, archives.read_bytes())
+            self.assertEqual(first_urls, all_urls.read_bytes())
 
 
 if __name__ == "__main__":
