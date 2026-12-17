@@ -158,6 +158,7 @@ include(
     ":core:actions:compose",
     ":core:app",
     ":core:common",
+    ":core:rootfs-catalog",
     ":core:indexing-api",
     ":core:indexing-core",
     ":core:projects",
