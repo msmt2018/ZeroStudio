@@ -4,7 +4,7 @@ import android.content.Context
 import java.io.File
 import java.util.concurrent.TimeUnit
 import com.zerostudio.idea.terminal.settings.Settings
-import com.zerostudio.idea.terminal.TerminalProcessEnvironment
+import com.zerostudio.idea.utils.Environment
 import org.tukaani.xz.XZInputStream
 
 /**
@@ -20,6 +20,7 @@ object UbuntuRootfsInstaller {
         artifact: UbuntuRootfsArtifact,
         onLog: (String) -> Unit = {},
     ) {
+        Environment.init(context.applicationContext)
         val filesDir = context.filesDir
         val prefix = filesDir.parentFile
             ?: throw IllegalStateException("Unable to resolve terminal PREFIX directory")
@@ -28,12 +29,21 @@ object UbuntuRootfsInstaller {
                 throw IllegalStateException("Unable to create local binary directory: $absolutePath")
             }
         }
-        val script = File(localBin, "init-ubuntu-host")
+        val ubuntuScript = File(localBin, "init-ubuntu-host")
         context.assets.open("init-ubuntu-host.sh").use { input ->
-            script.outputStream().use { output -> input.copyTo(output) }
+            ubuntuScript.outputStream().use { output -> input.copyTo(output) }
         }
-        if (!script.setExecutable(true, false) && !script.canExecute()) {
-            throw IllegalStateException("Unable to make Ubuntu initializer executable")
+        check(ubuntuScript.setExecutable(true, false) || ubuntuScript.canExecute()) {
+            "Unable to make shared glibc RootFS initializer executable"
+        }
+        val script = if (artifact.isDebian) File(localBin, "init-debian-host") else ubuntuScript
+        if (artifact.isDebian) {
+            context.assets.open("init-debian-host.sh").use { input ->
+                script.outputStream().use { output -> input.copyTo(output) }
+            }
+            check(script.setExecutable(true, false) || script.canExecute()) {
+                "Unable to make Debian initializer executable"
+            }
         }
 
         val localLib = File(prefix, "local/lib")
@@ -76,8 +86,8 @@ object UbuntuRootfsInstaller {
             .redirectErrorStream(true)
         processBuilder.environment().apply {
             clear()
-            putAll(TerminalProcessEnvironment.create(context))
-            put("PREFIX", prefix.absolutePath)
+            Environment.putEnvironment(this, false)
+            put("TERMIX_PREFIX", prefix.absolutePath)
             put("TERMIX_ROOTFS_ID", artifact.rootfsId)
             put("TERMIX_ROOTFS_ARCHIVE", installArchive.name)
             put("TERMIX_ROOTFS_RUNTIME", runtimeBackend)
@@ -87,14 +97,13 @@ object UbuntuRootfsInstaller {
             if (runtimeBackend == "proroot") {
                 put("PROROOT_TMP_DIR", tempDir.absolutePath)
             }
-            put("TMPDIR", tempDir.absolutePath)
             // Keep only the native libraries required by the Android-host
             // installer and PRoot. Never forward core/common's generic
             // LD_LIBRARY_PATH into the guest glibc process.
             put("LD_LIBRARY_PATH", "${filesDir.absolutePath}:${localLib.absolutePath}")
             put(
                 "PATH",
-                TerminalProcessEnvironment.buildPath(
+                Environment.buildPath(
                     "/system/bin",
                     "/system/xbin",
                     localBin.absolutePath,
@@ -105,7 +114,7 @@ object UbuntuRootfsInstaller {
             put("LANG", "C.UTF-8")
         }
 
-        onLog("Installing Linux Rootfs ${artifact.release} (${artifact.architecture.ubuntuArchiveAbi})")
+        onLog("Installing ${artifact.distribution.replaceFirstChar(Char::uppercase)} Rootfs ${artifact.release} (${artifact.architecture.ubuntuArchiveAbi})")
         onLog("Rootfs: ${File(filesDir, artifact.rootfsRelativePath).absolutePath}")
 
         try {
@@ -129,7 +138,7 @@ object UbuntuRootfsInstaller {
                 if (process.isAlive) process.destroyForcibly()
                 outputReader.join(1_000)
                 throw IllegalStateException(
-                    "Ubuntu rootfs installation timed out after $INSTALL_TIMEOUT_MINUTES minutes"
+                    "${artifact.distribution} rootfs installation timed out after $INSTALL_TIMEOUT_MINUTES minutes"
                 )
             }
 
@@ -138,14 +147,14 @@ object UbuntuRootfsInstaller {
             if (exitCode != 0) {
                 val detail = synchronized(output) { output.toString().trim() }
                 throw IllegalStateException(
-                    "Ubuntu rootfs installation failed (exit $exitCode)${if (detail.isBlank()) "" else ":\\n$detail"}"
+                    "${artifact.distribution} rootfs installation failed (exit $exitCode)${if (detail.isBlank()) "" else ":\\n$detail"}"
                 )
             }
 
             if (!isInstalled(context, artifact)) {
-                throw IllegalStateException("Ubuntu installer exited successfully but rootfs validation failed")
+                throw IllegalStateException("${artifact.distribution} installer exited successfully but rootfs validation failed")
             }
-            onLog("Linux Rootfs ${artifact.release} installed and validated")
+            onLog("${artifact.distribution.replaceFirstChar(Char::uppercase)} Rootfs ${artifact.release} installed and validated")
         } finally {
             if (installArchive != downloadedArchive) installArchive.delete()
             if (tempDir.exists()) tempDir.deleteRecursively()
