@@ -583,6 +583,8 @@ public final class Environment {
     return new File(projectDir, ".androidide");
   }
 
+  /** Performs a filesystem collision check; call only from an I/O/worker thread. */
+  @WorkerThread
   @NonNull
   public static File createTempFile() {
     var file = newTempFile();
