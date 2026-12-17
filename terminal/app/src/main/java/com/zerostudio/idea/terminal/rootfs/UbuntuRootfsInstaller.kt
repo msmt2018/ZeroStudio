@@ -56,7 +56,7 @@ object UbuntuRootfsInstaller {
             put("PATH", "/system/bin:/system/xbin:${localBin.absolutePath}")
         }
 
-        onLog("Installing Ubuntu ${artifact.release} (${artifact.architecture.ubuntuArchiveAbi})")
+        onLog("Installing Linux Rootfs ${artifact.release} (${artifact.architecture.ubuntuArchiveAbi})")
         onLog("Rootfs: ${File(filesDir, artifact.rootfsRelativePath).absolutePath}")
 
         try {
@@ -96,7 +96,7 @@ object UbuntuRootfsInstaller {
             if (!isInstalled(context, artifact)) {
                 throw IllegalStateException("Ubuntu installer exited successfully but rootfs validation failed")
             }
-            onLog("Ubuntu ${artifact.release} rootfs installed and validated")
+            onLog("Linux Rootfs ${artifact.release} installed and validated")
         } finally {
             if (tempDir.exists()) tempDir.deleteRecursively()
         }
@@ -105,10 +105,11 @@ object UbuntuRootfsInstaller {
     fun isInstalled(context: Context, artifact: UbuntuRootfsArtifact): Boolean {
         val rootfsDir = File(context.filesDir, artifact.rootfsRelativePath)
         val marker = File(rootfsDir, artifact.readyMarkerName)
+        val bootstrapMarker = File(rootfsDir, ".zerostudio-apt-bootstrap-ready")
         val hasEtc = File(rootfsDir, "etc").isDirectory
         val hasUsrBin = File(rootfsDir, "usr/bin").isDirectory
         val hasShell = File(rootfsDir, "bin/sh").canExecute() ||
             File(rootfsDir, "usr/bin/sh").canExecute()
-        return marker.isFile && hasEtc && hasUsrBin && hasShell
+        return marker.isFile && bootstrapMarker.isFile && hasEtc && hasUsrBin && hasShell
     }
 }
