@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.workspace
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.FileId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
@@ -20,7 +22,7 @@ public sealed interface WorkspaceEvent : Event
  */
 public object WorkspaceTopics {
   public val events: EventTopic<WorkspaceEvent> =
-    EventTopic.of<WorkspaceEvent>("zerostudio.workspace.events", schemaVersion = 1)
+    EventTopic.of<WorkspaceEvent>("zerostudio.workspace.events", schemaVersion = ContractSchemaVersions.WORKSPACE)
 }
 
 /**
