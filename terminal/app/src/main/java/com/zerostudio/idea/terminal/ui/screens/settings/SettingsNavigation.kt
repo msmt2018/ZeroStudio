@@ -1,5 +1,6 @@
 package com.zerostudio.idea.terminal.ui.screens.settings
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,6 +74,7 @@ import com.zerostudio.idea.terminal.core.R
 import com.zerostudio.idea.terminal.resources.drawables
 import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.ui.components.TerminalEnvironmentSegmentedSelector
 import com.zerostudio.idea.terminal.ui.components.terminalEnvironmentDescriptionRes
 import com.zerostudio.idea.terminal.ui.components.terminalEnvironmentFromWorkingMode
@@ -271,6 +273,7 @@ private fun TerminalSettings() {
     var closeBehavior by remember { mutableIntStateOf(Settings.close_last_session_behavior) }
     var scrollback by remember { mutableIntStateOf(Settings.scrollback_lines) }
     var linuxVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
+    var rootfsSourceId by remember { mutableStateOf(UbuntuRootfsCatalog.sourceId(Settings.linux_distribution_version)) }
     var useCustomRootfsUrl by remember { mutableStateOf(Settings.use_custom_rootfs_url) }
     var customRootfsUrl by remember { mutableStateOf(Settings.custom_rootfs_url) }
     val environment = terminalEnvironmentFromWorkingMode(mode)
@@ -316,17 +319,41 @@ private fun TerminalSettings() {
                                 },
                             )
                             if (environment.versions.isNotEmpty()) {
+                                Text("下载源", style = MaterialTheme.typography.labelLarge)
                                 Column(Modifier.selectableGroup()) {
-                                    for (version in environment.versions) {
+                                    UbuntuRootfsCatalog.sourceGroups.forEach { source ->
+                                        SettingsChoice(
+                                            title = source.title,
+                                            summary = source.description,
+                                            selected = rootfsSourceId == source.id,
+                                        ) {
+                                            rootfsSourceId = source.id
+                                            val recommended = UbuntuRootfsCatalog.versions(source.id).firstOrNull { UbuntuRootfsCatalog.isRecommended(it) }
+                                            if (recommended != null) {
+                                                linuxVersion = recommended
+                                                Settings.linux_distribution_version = recommended
+                                            }
+                                        }
+                                    }
+                                }
+                                Text("可用版本", style = MaterialTheme.typography.labelLarge)
+                                val deviceArch = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
+                                    when (abi) { "arm64-v8a" -> "ARM64"; "armeabi-v7a" -> "ARMHF"; "x86_64" -> "AMD64"; else -> null }
+                                } ?: "未知"
+                                Text("当前设备首选架构：$deviceArch", style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(Modifier.selectableGroup()) {
+                                    for (version in UbuntuRootfsCatalog.versions(rootfsSourceId)) {
                                         SettingsChoice(
                                             title = version,
                                             summary = when {
+                                                version == linuxVersion && UbuntuRootfsCatalog.isRecommended(version) -> "当前选择 · ★ 推荐 · 设备架构优先匹配"
                                                 version == linuxVersion -> "当前 Rootfs 版本"
-                                                version.startsWith("Debian ") && version.contains("Cloud") -> "Debian LXC Cloud 用户态；首次安装会初始化 APT 软件包"
-                                                version.startsWith("Debian ") -> "Debian LXC Default 标准用户态；首次安装会初始化 APT 软件包"
-                                                version.endsWith("-minimal") || version.endsWith("-daily") -> "Ubuntu Base 最小版；首次安装会下载并初始化 APT 软件包"
-                                                version.endsWith("-wsl") || version == "22.04" || version == "24.04" -> "Ubuntu WSL 标准用户态"
-                                                else -> "Ubuntu Base 用户态"
+                                                UbuntuRootfsCatalog.isRecommended(version) -> "★ 推荐版本"
+                                                version.startsWith("Debian ") && version.contains("Cloud") -> "Debian LXC Cloud 用户态"
+                                                version.startsWith("Debian ") -> "Debian LXC Default 标准用户态"
+                                                version.endsWith("-minimal") || version.endsWith("-daily") -> "Ubuntu Base 最小版；安装后初始化 APT 开发环境"
+                                                else -> "Ubuntu WSL 标准用户态"
                                             },
                                             selected = linuxVersion == version,
                                         ) {
