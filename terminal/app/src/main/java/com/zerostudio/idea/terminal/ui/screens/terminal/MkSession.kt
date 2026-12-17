@@ -37,11 +37,11 @@ object MkSession {
             Environment.init(applicationContext)
             Rootfs.ensureDevelopmentEnvironment()
             val rootfsArtifact: UbuntuRootfsArtifact? = if (
-                workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
+                workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)
             ) {
-                Rootfs.ubuntuArtifact(workingMode)
+                Rootfs.rootfsArtifact(workingMode)
                     ?: throw IllegalStateException(
-                        "Ubuntu ${Settings.linux_distribution_version} is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
+                        "Rootfs ${Settings.linux_distribution_version} is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
                     )
             } else {
                 null
@@ -60,7 +60,9 @@ object MkSession {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> archHomeDir().path
                 WorkingMode.UBUNTU,
-                WorkingMode.UBUNTU_ROOT -> filesDir.path
+                WorkingMode.UBUNTU_ROOT,
+                WorkingMode.DEBIAN,
+                WorkingMode.DEBIAN_ROOT -> filesDir.path
                 else -> alpineHomeDir().path
             }
             val workingDir = pendingCommand?.workingDir ?: defaultWorkingDir
@@ -150,6 +152,7 @@ object MkSession {
 
             rootfsArtifact?.let { artifact ->
                 env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
+                env["TERMIX_ROOTFS_DISTRIBUTION"] = artifact.distribution
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
                 env["TERMIX_ROOTFS_RUNTIME"] = if (useProRoot) "proroot" else "proot"
             }
@@ -211,7 +214,9 @@ object MkSession {
                     WorkingMode.ARCH -> localBinDir().child("init-arch-host")
                     WorkingMode.ARCH_ROOT -> localBinDir().child("init-arch-root")
                     WorkingMode.UBUNTU,
-                    WorkingMode.UBUNTU_ROOT -> localBinDir().child(
+                    WorkingMode.UBUNTU_ROOT,
+                    WorkingMode.DEBIAN,
+                    WorkingMode.DEBIAN_ROOT -> localBinDir().child(
                         if (rootfsArtifact?.isDebian == true) "init-debian-host" else "init-ubuntu-host"
                     )
                     else -> null
