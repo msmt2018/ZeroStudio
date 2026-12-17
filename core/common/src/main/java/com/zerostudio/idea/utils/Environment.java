@@ -365,7 +365,7 @@ public final class Environment {
     };
     for (String name : androidRuntimeVariables) {
       String value = System.getenv(name);
-      if (value != null && !value.isBlank()) env.put(name, value);
+      if (value != null && !value.trim().isEmpty()) env.put(name, value);
     }
 
     String toolchainPath = buildPath(
@@ -416,7 +416,12 @@ public final class Environment {
         }
       }
     }
-    return String.join(":", entries);
+    StringBuilder result = new StringBuilder();
+    for (String entry : entries) {
+      if (result.length() > 0) result.append(':');
+      result.append(entry);
+    }
+    return result.toString();
   }
 
   @NonNull
