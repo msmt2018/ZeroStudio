@@ -71,6 +71,15 @@ class RootfsCatalogTest {
         assertTrue(entries.any { it.release == "noble" && it.profile == "minimal" && it.architecture == "arm64" })
     }
 
+    @Test
+    fun bundledResourceIndexRetainsEverySourceUrl() {
+        val urls = RootfsCatalog.loadAllSourceUrls(RuntimeEnvironment.getApplication())
+        assertEquals(5445, urls.size)
+        assertTrue(urls.any { it.endsWith("/SHA256SUMS") })
+        assertTrue(urls.any { it.endsWith(".gpg") })
+        assertTrue(urls.any { it.endsWith(".zsync") })
+    }
+
 
     private fun entry(
         source: String,
