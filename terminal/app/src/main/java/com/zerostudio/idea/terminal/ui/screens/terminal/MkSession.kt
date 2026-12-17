@@ -1,6 +1,5 @@
 package com.zerostudio.idea.terminal.ui.screens.terminal
 
-import android.os.Environment
 import android.os.Build
 import com.zerostudio.idea.terminal.libcommons.alpineDir
 import com.zerostudio.idea.terminal.libcommons.alpineHomeDir
@@ -15,7 +14,7 @@ import com.zerostudio.idea.terminal.libcommons.pendingCommand
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.App
 import com.zerostudio.idea.terminal.App.Companion.getTempDir
-import com.zerostudio.idea.terminal.TerminalProcessEnvironment
+import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
@@ -35,8 +34,9 @@ object MkSession {
         activity: MainActivity, sessionClient: TerminalSessionClient, session_id: String,workingMode:Int
     ): TerminalSession {
         with(activity) {
+            Environment.init(applicationContext)
             Rootfs.ensureDevelopmentEnvironment()
-            val ubuntuArtifact: UbuntuRootfsArtifact? = if (
+            val rootfsArtifact: UbuntuRootfsArtifact? = if (
                 workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
             ) {
                 Rootfs.ubuntuArtifact(workingMode)
@@ -47,7 +47,7 @@ object MkSession {
                 null
             }
             val selectedBackend = RootfsRuntimeBackend.resolve(Settings.rootfs_execution_backend)
-            val useProRoot = ubuntuArtifact != null &&
+            val useProRoot = rootfsArtifact != null &&
                 selectedBackend == RootfsRuntimeBackend.PROROOT
             check(!useProRoot || ProRootRuntime.isSupported()) {
                 "proroot requires Android 8.0+ and arm64-v8a; switch to PRoot in Terminal settings."
@@ -67,25 +67,17 @@ object MkSession {
 
             val initFile: File = localBinDir().child("init-host")
 
-            if (initFile.exists().not()){
-                initFile.createFileIfNot()
-                initFile.writeText(assets.open("init-host.sh").bufferedReader().use { it.readText() })
-            }
+            initFile.parentFile?.mkdirs()
+            initFile.writeText(assets.open("init-host.sh").bufferedReader().use { it.readText() })
 
 
             localBinDir().child("init").apply {
-                if (exists().not()){
-                    createFileIfNot()
-                    writeText(assets.open("init.sh").bufferedReader().use { it.readText() })
-                }
+                writeText(assets.open("init.sh").bufferedReader().use { it.readText() })
                 setExecutable(true)
             }
 
             localBinDir().child("init-root").apply {
-                if (exists().not()){
-                    createFileIfNot()
-                    writeText(assets.open("init-root.sh").bufferedReader().use { it.readText() })
-                }
+                writeText(assets.open("init-root.sh").bufferedReader().use { it.readText() })
                 setExecutable(true)
             }
 
@@ -112,6 +104,11 @@ object MkSession {
                 setExecutable(true)
             }
 
+            localBinDir().child("init-debian-host").apply {
+                writeText(assets.open("init-debian-host.sh").bufferedReader().use { it.readText() })
+                setExecutable(true)
+            }
+
 
             val sessionTmpDir = getTempDir().child(session_id).also {
                 if (it.exists()) {
@@ -120,19 +117,19 @@ object MkSession {
                 it.mkdirs()
             }
 
-            val env = TerminalProcessEnvironment.create(this).apply {
+            val env = linkedMapOf<String, String>().apply {
+                Environment.putEnvironment(this, false)
                 put(
                     "PATH",
-                    TerminalProcessEnvironment.buildPath(get("PATH"), localBinDir().absolutePath),
+                    Environment.buildPath(get("PATH"), localBinDir().absolutePath),
                 )
-                put("HOME", "/sdcard")
                 put("PUBLIC_HOME", getExternalFilesDir(null)?.absolutePath.orEmpty())
                 put("COLORTERM", "truecolor")
                 put("TERM", "xterm-256color")
                 put("LANG", "C.UTF-8")
                 put("BIN", localBinDir().absolutePath)
                 put("DEBUG", BuildConfig.DEBUG.toString())
-                put("PREFIX", filesDir.parentFile!!.path)
+                put("TERMIX_PREFIX", filesDir.parentFile!!.path)
                 // PRoot's Android-host dependencies only. The Ubuntu launcher
                 // explicitly clears this variable before entering guest glibc.
                 put("LD_LIBRARY_PATH", localLibDir().absolutePath)
@@ -149,10 +146,9 @@ object MkSession {
                 put("RISH_APPLICATION_ID", packageName)
                 put("PKG_PATH", applicationInfo.sourceDir)
                 put("PROOT_TMP_DIR", sessionTmpDir.absolutePath)
-                put("TMPDIR", getTempDir().absolutePath)
             }
 
-            ubuntuArtifact?.let { artifact ->
+            rootfsArtifact?.let { artifact ->
                 env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
                 env["TERMIX_ROOTFS_RUNTIME"] = if (useProRoot) "proroot" else "proot"
@@ -170,7 +166,7 @@ object MkSession {
             }
             env["TERMIX_SHELL"] = shellPath
 
-            pendingCommand?.env?.let { TerminalProcessEnvironment.putAssignments(env, it) }
+            pendingCommand?.env?.let { Environment.putAssignments(env, it.asList()) }
 
             val args: Array<String>
 
@@ -181,7 +177,9 @@ object MkSession {
                     WorkingMode.ARCH -> localBinDir().child("init-arch-host")
                     WorkingMode.ARCH_ROOT -> localBinDir().child("init-arch-root")
                     WorkingMode.UBUNTU,
-                    WorkingMode.UBUNTU_ROOT -> localBinDir().child("init-ubuntu-host")
+                    WorkingMode.UBUNTU_ROOT -> localBinDir().child(
+                        if (rootfsArtifact?.isDebian == true) "init-debian-host" else "init-ubuntu-host"
+                    )
                     else -> null
                 }
                 val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")
