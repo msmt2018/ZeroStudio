@@ -20,12 +20,12 @@ data class UbuntuRootfsDownloadResult(
 )
 
 /**
- * Downloads Ubuntu Base archives independently from Compose UI.
+ * Downloads Ubuntu and Debian RootFS archives independently from Compose UI.
  *
  * Runtime PRoot binaries keep using the terminal's pinned-asset downloader;
- * Ubuntu Base archives are verified against Canonical's per-release SHA256SUMS.
+ * Ubuntu and Debian archives are verified against their source-specific SHA256SUMS.
  */
-object UbuntuRootfsDownloader {
+object RootfsDownloader {
     private const val MAX_DOWNLOAD_ATTEMPTS = 3
     private const val BUFFER_SIZE = 64 * 1024
 
@@ -206,4 +206,15 @@ object UbuntuRootfsDownloader {
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+}
+
+/** Compatibility facade for the former Ubuntu-only downloader name. */
+@Deprecated("Use RootfsDownloader")
+object UbuntuRootfsDownloader {
+    suspend fun download(
+        artifact: RootfsArtifact,
+        destination: File,
+        onProgress: (UbuntuRootfsDownloadProgress) -> Unit = {},
+    ): UbuntuRootfsDownloadResult =
+        RootfsDownloader.download(artifact, destination, onProgress)
 }
