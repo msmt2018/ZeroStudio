@@ -5,11 +5,9 @@
 package com.zerostudio.idea.repository.sdkmanager
 
 import com.zerostudio.idea.app.BaseApplication
-import com.zerostudio.idea.environment.EnvironmentManager
+import com.zerostudio.idea.environment.EnvironmentManagerProvider
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.EnvironmentCapability
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /**
  * Compatibility facade for environment checks.
@@ -18,18 +16,10 @@ import kotlinx.coroutines.sync.withLock
  * callers must collect/await the result from a lifecycle or feature coroutine.
  */
 object SdkChecker {
-  private val managerMutex = Mutex()
-  @Volatile private var cachedManager: EnvironmentManager? = null
-
-  private suspend fun manager(): EnvironmentManager {
-    cachedManager?.let { return it }
-    return managerMutex.withLock {
-      cachedManager ?: run {
-        val application = BaseApplication.getBaseInstance()
-            ?: error("Application has not been created")
-        EnvironmentManager(application, Environment.getPaths()).also { cachedManager = it }
-      }
-    }
+  private fun manager(): com.zerostudio.idea.environment.EnvironmentManager {
+    val application = BaseApplication.getBaseInstance()
+        ?: error("Application has not been created")
+    return EnvironmentManagerProvider.get(application)
   }
 
   suspend fun verifyRequired(): Boolean {
