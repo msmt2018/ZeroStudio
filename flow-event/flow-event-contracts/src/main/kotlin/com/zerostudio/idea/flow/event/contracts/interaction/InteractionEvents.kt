@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.interaction
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.WindowId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
@@ -17,7 +19,7 @@ public sealed interface InteractionEvent : Event
  */
 public object InteractionTopics {
   public val events: EventTopic<InteractionEvent> =
-    EventTopic.of<InteractionEvent>("zerostudio.interaction.events", schemaVersion = 1)
+    EventTopic.of<InteractionEvent>("zerostudio.interaction.events", schemaVersion = ContractSchemaVersions.INTERACTION)
 }
 
 /**
