@@ -53,8 +53,28 @@ data class UbuntuRootfsArtifact(
  * releases and daily snapshots remain selectable explicitly. SHA256SUMS is
  * resolved from the same official release directory.
  */
+data class TerminalRootfsSourceGroup(val id: String, val title: String, val description: String)
+
 object UbuntuRootfsCatalog {
     private const val BASE_URL = "https://cdimage.ubuntu.com/ubuntu-base/releases"
+
+    val sourceGroups = listOf(
+        TerminalRootfsSourceGroup("ubuntu-wsl-standard", "Ubuntu WSL · 标准版", "Canonical Ubuntu WSL Cloud Images"),
+        TerminalRootfsSourceGroup("ubuntu-base-minimal", "Ubuntu Base · 最小版", "Canonical Ubuntu Base；安装后初始化 APT"),
+        TerminalRootfsSourceGroup("debian-lxc-default", "Debian LXC · Default 标准版", "Linux Containers Debian default Rootfs"),
+        TerminalRootfsSourceGroup("debian-lxc-cloud", "Debian LXC · Cloud 版", "Linux Containers Debian cloud Rootfs"),
+    )
+
+    fun sourceId(version: String): String = when {
+        version.startsWith("Debian ") && version.contains("Cloud") -> "debian-lxc-cloud"
+        version.startsWith("Debian ") -> "debian-lxc-default"
+        version.endsWith("-wsl") || version == "22.04" || version == "24.04" -> "ubuntu-wsl-standard"
+        else -> "ubuntu-base-minimal"
+    }
+
+    fun versions(sourceId: String): List<String> = supportedVersions.filter { sourceId(it) == sourceId }
+
+    fun isRecommended(version: String): Boolean = version == "24.04-minimal" || version == "24.04" || version == "Debian 13 Trixie"
 
     private data class Release(
         val id: String,
