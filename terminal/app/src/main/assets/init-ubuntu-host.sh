@@ -2,16 +2,16 @@
 set -e
 
 ROOTFS_ID=${TERMIX_ROOTFS_ID:-ubuntu-24.04-arm64}
-ROOTFS_DIR=$PREFIX/files/LinuxSystem/$ROOTFS_ID
-ROOTFS_ARCHIVE=$PREFIX/files/${TERMIX_ROOTFS_ARCHIVE:-$ROOTFS_ID.tar.gz}
-PROOT_BIN=$PREFIX/local/bin/proot
-PROROOT_BIN=$PREFIX/files/runtime/proroot/v1.2.8/libproroot.so
-LIB_DIR=$PREFIX/local/lib
+ROOTFS_DIR=$TERMIX_PREFIX/files/LinuxSystem/$ROOTFS_ID
+ROOTFS_ARCHIVE=$TERMIX_PREFIX/files/${TERMIX_ROOTFS_ARCHIVE:-$ROOTFS_ID.tar.gz}
+PROOT_BIN=$TERMIX_PREFIX/local/bin/proot
+PROROOT_BIN=$TERMIX_PREFIX/files/runtime/proroot/v1.2.8/libproroot.so
+LIB_DIR=$TERMIX_PREFIX/local/lib
 LINKER=${LINKER:-/system/bin/linker}
 [ -f /system/bin/linker64 ] && LINKER=/system/bin/linker64
-export PROOT_TMP_DIR=${PROOT_TMP_DIR:-$PREFIX/tmp}
+export PROOT_TMP_DIR=${PROOT_TMP_DIR:-$TERMIX_PREFIX/tmp}
 
-mkdir -p "$ROOTFS_DIR" "$PREFIX/local/bin" "$LIB_DIR" "$PREFIX/tmp"
+mkdir -p "$ROOTFS_DIR" "$TERMIX_PREFIX/local/bin" "$LIB_DIR" "$TERMIX_PREFIX/tmp"
 
 run_rootfs_runtime() {
   if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
@@ -20,13 +20,13 @@ run_rootfs_runtime() {
       return 127
     fi
     if [ "${1:-}" = "-E" ]; then shift 2; fi
-    PROROOT_TMP_DIR="${PROROOT_TMP_DIR:-$PREFIX/tmp}" "$PROROOT_BIN" "$@"
+    PROROOT_TMP_DIR="${PROROOT_TMP_DIR:-$TERMIX_PREFIX/tmp}" "$PROROOT_BIN" "$@"
   else
     "$LINKER" "$PROOT_BIN" --kill-on-exit "$@"
   fi
 }
-if [ -f "$PREFIX/files/proot" ]; then
-  cp -f "$PREFIX/files/proot" "$PROOT_BIN"
+if [ -f "$TERMIX_PREFIX/files/proot" ]; then
+  cp -f "$TERMIX_PREFIX/files/proot" "$PROOT_BIN"
 fi
 if [ ! -f "$PROOT_BIN" ]; then
   echo "Missing PRoot runtime binary: $PROOT_BIN"
@@ -34,7 +34,7 @@ if [ ! -f "$PROOT_BIN" ]; then
 fi
 chmod +x "$PROOT_BIN" 2>/dev/null || true
 
-for sofile in "$PREFIX/files/"*.so.2; do
+for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
   [ -e "$sofile" ] || continue
   dest="$LIB_DIR/$(basename "$sofile")"
   cp -f "$sofile" "$dest"
@@ -193,11 +193,11 @@ BOOTSTRAP
   echo "Initializing Ubuntu/Debian package ecosystem and glibc runtime"
   if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
     run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
-      -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
+      -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
       "$GUEST_SH" -c 'unset LD_LIBRARY_PATH; exec /bin/sh /tmp/.zerostudio-bootstrap.sh'
   else
     run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
-      -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
+      -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
       -E LD_LIBRARY_PATH= "$GUEST_SH" /tmp/.zerostudio-bootstrap.sh
   fi
   rm -f "$ROOTFS_DIR/tmp/.zerostudio-bootstrap.sh"
@@ -269,9 +269,9 @@ extract_ubuntu_rootfs() {
   # reject hardlink creation with EACCES, so proot converts link(2) calls into
   # symlinks during extraction. -p preserves executable bits where tar supports it.
   EXTRACT_ARGS="--kill-on-exit -0 --link2symlink -r / -w /"
-  EXTRACT_ARGS="$EXTRACT_ARGS -b /dev -b /proc -b /sys -b /data -b $PREFIX"
+  EXTRACT_ARGS="$EXTRACT_ARGS -b /dev -b /proc -b /sys -b /data -b $TERMIX_PREFIX"
   if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
-    run_rootfs_runtime -r / -w / -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
+    run_rootfs_runtime -r / -w / -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
       /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
   else
     "$LINKER" "$PROOT_BIN" $EXTRACT_ARGS /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
@@ -331,9 +331,9 @@ else
   probe_guest_bins
 fi
 
-mkdir -p "$ROOTFS_DIR/tmp" "$ROOTFS_DIR/root" "$ROOTFS_DIR/proc" "$ROOTFS_DIR/sys" "$ROOTFS_DIR/dev" "$PREFIX/tmp" 2>/dev/null || true
+mkdir -p "$ROOTFS_DIR/tmp" "$ROOTFS_DIR/root" "$ROOTFS_DIR/proc" "$ROOTFS_DIR/sys" "$ROOTFS_DIR/dev" "$TERMIX_PREFIX/tmp" 2>/dev/null || true
 # Shared ZeroStudio development toolchain; kept outside individual distro rootfs.
-DEV_ENV_DIR="$PREFIX/dev-environment"
+DEV_ENV_DIR="$TERMIX_PREFIX/dev-environment"
 mkdir -p "$DEV_ENV_DIR/bin" "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/android-sdk" "$DEV_ENV_DIR/rustup" "$DEV_ENV_DIR/cargo" "$DEV_ENV_DIR/gradle" "$DEV_ENV_DIR/env.d"
 
 # Do not overwrite the user-managed activation file on subsequent launches.
@@ -410,7 +410,7 @@ ARGS="$ARGS -b /data"
 ARGS="$ARGS -b /dev/urandom:/dev/random"
 ARGS="$ARGS -b /proc"
 ARGS="$ARGS -b /sys"
-ARGS="$ARGS -b $PREFIX"
+ARGS="$ARGS -b $TERMIX_PREFIX"
 ARGS="$ARGS -b $DEV_ENV_DIR:/opt/zerostudio"
 ARGS="$ARGS -b $ROOTFS_DIR/tmp:/dev/shm"
 
@@ -440,7 +440,7 @@ if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
   unset LD_LIBRARY_PATH
   exec "$PROROOT_BIN" -r "$ROOTFS_DIR" -w /root -0 --link2symlink \
     -b /dev -b /proc -b /sys -b /data -b /sdcard -b /storage \
-    -b "$PREFIX" -b "$DEV_ENV_DIR:/opt/zerostudio" \
+    -b "$TERMIX_PREFIX" -b "$DEV_ENV_DIR:/opt/zerostudio" \
     -b "$ROOTFS_DIR/tmp:/dev/shm" \
     -b /proc/self/fd:/dev/fd \
     "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
