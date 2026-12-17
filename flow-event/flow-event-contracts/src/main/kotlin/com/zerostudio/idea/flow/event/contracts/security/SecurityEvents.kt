@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.security
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.AccountId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -19,7 +21,7 @@ public sealed interface SecurityEvent : Event
  */
 public object SecurityTopics {
   public val events: EventTopic<SecurityEvent> =
-    EventTopic.of<SecurityEvent>("zerostudio.security.events", schemaVersion = 1)
+    EventTopic.of<SecurityEvent>("zerostudio.security.events", schemaVersion = ContractSchemaVersions.SECURITY)
 }
 
 /**
