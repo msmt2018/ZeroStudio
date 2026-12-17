@@ -155,7 +155,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
             put("TERMIX_ROOTFS_HOME", if (rootMode) "/root" else "/home/zerostudio")
             put("ZERO_SESSION_MARKER", marker)
         }
-        sessionEnvironmentFile.writeText(buildEnvironmentSnapshot(sessionEnvironment))
+        RootfsEnvironmentSnapshot.write(sessionEnvironmentFile, sessionEnvironment)
 
         val sessionTmp = File(prefix, "tmp/debian-device-test/$sessionId").apply { mkdirs() }
         val command = buildList {
@@ -261,21 +261,6 @@ class DebianBookwormEnvironmentInstrumentationTest {
         sessionEnvironmentFile.delete()
         sessionTmp.deleteRecursively()
         return values
-    }
-
-    private fun buildEnvironmentSnapshot(environment: Map<String, String>): String = buildString {
-        environment.forEach { (name, value) ->
-            if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) return@forEach
-            if (name in setOf("HOME", "TMPDIR", "LD_LIBRARY_PATH", "PATH")) return@forEach
-            append("export ").append(name).append("='")
-                .append(value.replace("'", "'\"'\"'"))
-                .appendLine("'")
-        }
-        appendLine("export HOME=\"\${TERMIX_ROOTFS_HOME:-/root}\"")
-        appendLine("export TMPDIR=/tmp")
-        appendLine("unset LD_LIBRARY_PATH")
-        appendLine("PATH=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:\${ANDROIDIDE_TOOLCHAIN_PATH:-}\"")
-        appendLine("export PATH")
     }
 
     private fun requiredEnvironmentKeys(): List<String> = listOf(
