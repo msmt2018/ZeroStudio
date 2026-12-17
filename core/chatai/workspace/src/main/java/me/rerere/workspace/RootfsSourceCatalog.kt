@@ -1,5 +1,8 @@
 package me.rerere.workspace
 
+import android.content.Context
+import me.zerostudio.rootfscatalog.RootfsCatalog as SharedRootfsCatalog
+import me.zerostudio.rootfscatalog.RootfsCatalogEntry
 import java.net.URI
 
 /**
@@ -14,18 +17,22 @@ data class RootfsSourcePreset(
     val title: String,
     val description: String,
     val url: String,
+    private val catalogSourceId: String? = null,
+    private val catalogArchitecture: String? = null,
+    private val catalogRecommended: Boolean? = null,
+    private val catalogReleaseLabel: String? = null,
 ) {
-    val sourceId: String get() = when {
+    val sourceId: String get() = catalogSourceId ?: when {
         id.contains("wsl") -> "ubuntu-wsl-standard"
         id.contains("base") || id.contains("daily") || id.contains("snapshot") -> "ubuntu-base-minimal"
         id.contains("debian") && id.contains("cloud") -> "debian-lxc-cloud"
         id.contains("debian") -> "debian-lxc-default"
         else -> "other"
     }
-    val architecture: String get() = Regex("(arm64|armhf|amd64|i386|ppc64el|s390x|riscv64)", RegexOption.IGNORE_CASE)
+    val architecture: String get() = catalogArchitecture ?: Regex("(arm64|armhf|amd64|i386|ppc64el|s390x|riscv64)", RegexOption.IGNORE_CASE)
         .find(url)?.value?.lowercase() ?: "unknown"
-    val recommended: Boolean get() = id == "ubuntu-24.04-base-arm64" || id == "ubuntu-24.04-wsl-arm64" || id == "debian-13-trixie-default-arm64"
-    val releaseLabel: String get() = title.substringBefore(" · ")
+    val recommended: Boolean get() = catalogRecommended ?: (id == "ubuntu-24.04-base-arm64" || id == "ubuntu-24.04-wsl-arm64" || id == "debian-13-trixie-default-arm64")
+    val releaseLabel: String get() = catalogReleaseLabel ?: title.substringBefore(" · ")
 }
 
 data class RootfsSourceGroup(
@@ -36,6 +43,42 @@ data class RootfsSourceGroup(
 
 object RootfsSourceCatalog {
     const val DEFAULT_SOURCE_ID = "ubuntu-24.04-wsl-arm64"
+
+    /** Load all installable archives from the APK's shared source index. */
+    fun load(context: Context): List<RootfsSourcePreset> =
+        fromCatalogEntries(SharedRootfsCatalog.load(context))
+
+    /** Pure mapping kept separately so catalogue integration is unit-testable. */
+    fun fromCatalogEntries(entries: List<RootfsCatalogEntry>): List<RootfsSourcePreset> =
+        entries.map { entry ->
+            val profileLabel = when (entry.profile) {
+                "minimal" -> "Base 最小版"
+                "standard" -> "WSL 标准版"
+                "cloud" -> "LXC Cloud"
+                else -> "LXC Default"
+            }
+            val archiveName = runCatching { URI(entry.url).path.substringAfterLast('/') }
+                .getOrDefault(entry.name)
+            val stableId = listOf(
+                entry.sourceId, entry.release, entry.profile, entry.architecture,
+                entry.build.orEmpty(), archiveName,
+            ).filter(String::isNotBlank).joinToString("-")
+                .lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+            RootfsSourcePreset(
+                id = stableId,
+                title = entry.releaseLabel + " · " + profileLabel + " · " + entry.architecture.uppercase(),
+                description = entry.distribution.uppercase() + " " + entry.profile + " archive",
+                url = entry.url,
+                catalogSourceId = entry.sourceId,
+                catalogArchitecture = entry.architecture,
+                catalogRecommended = entry.isRecommendedRelease,
+                catalogReleaseLabel = entry.releaseLabel,
+            )
+        }.distinctBy(RootfsSourcePreset::url)
+            .sortedWith(compareByDescending<RootfsSourcePreset> { it.recommended }
+                .thenBy { it.sourceId }
+                .thenByDescending { it.releaseLabel }
+                .thenBy { it.id })
 
     val presets: List<RootfsSourcePreset> = listOf(
         RootfsSourcePreset(
