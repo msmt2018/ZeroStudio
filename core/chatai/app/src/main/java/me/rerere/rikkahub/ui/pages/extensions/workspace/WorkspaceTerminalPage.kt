@@ -201,6 +201,7 @@ private fun WorkspaceTerminalContent(
                     )
                 }.onSuccess {
                     settings = draftSettings.copy(backend = backend)
+                    if (backend == WorkspaceRuntimeBackend.CHROOT) rootSessionAuthorized = false
                     root?.let { currentRoot -> saveWorkspaceTerminalSettings(context, currentRoot, settings) }
                     showRuntimeConfig = false
                     configError = null
@@ -293,6 +294,7 @@ private fun WorkspaceTerminalContent(
             WorkspaceRuntimeSelector(
                 backend = backend,
                 onSelect = {
+                    if (it != backend) rootSessionAuthorized = false
                     backend = it
                     settings = settings.copy(backend = it)
                     root?.let { currentRoot -> saveWorkspaceTerminalSettings(context, currentRoot, settings) }
