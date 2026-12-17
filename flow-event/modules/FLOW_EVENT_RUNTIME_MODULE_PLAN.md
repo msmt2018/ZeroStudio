@@ -618,3 +618,8 @@ No test source or test plan was added. R8 failure injection/parent-cancellation/
 - Runtime source inventory: **57 production Kotlin files** (35 base + 22 PR-only; 14 monitoring sources).
 
 Remaining R9 acceptance: exact-head compile/API verification; owner wiring for the Core adapter and Diagnostics sink in the application composition root; an explicit operational retention/consent policy for exported diagnostics; and evidence that sampling cadence and callback cost remain within budget. No test source or test plan was added. Core queue snapshots must not be used as correctness or admission signals.
+
+ 
+### Core diagnostics dependency boundary
+
+The Runtime adapter must depend on CoreEventBusDiagnostics in the Core public API, not on InMemoryEventBus or any Core internal package. The Core backend supplies CoreEventBusSnapshot aggregate counters; Runtime owns bounded ScopeId selection and presentation. A backend may omit the optional capability if it cannot report the counters. These values must not be used as admission, synchronization or delivery guarantees.
