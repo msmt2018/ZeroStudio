@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
+import java.util.Collections
+
 /** Fixed-bucket latency histogram snapshot. Bounds are inclusive upper limits in nanoseconds. */
 public data class EventLatencySnapshot(
   public val upperBoundsNanos: List<Long>,
@@ -29,8 +31,8 @@ internal class EventLatencyTracker {
 
   @Synchronized
   fun snapshot(): EventLatencySnapshot = EventLatencySnapshot(
-    upperBoundsNanos = bounds.toList(),
-    bucketCounts = counts.toList(),
+    upperBoundsNanos = Collections.unmodifiableList(bounds.toList()),
+    bucketCounts = Collections.unmodifiableList(counts.toList()),
     sampleCount = total,
   )
 }
