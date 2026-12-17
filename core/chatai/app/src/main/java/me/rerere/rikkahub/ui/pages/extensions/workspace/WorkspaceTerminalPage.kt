@@ -239,7 +239,12 @@ private fun WorkspaceTerminalContent(
                 is TerminalSessionUiState.RootConfirmationRequired -> {
                     ChrootSimulationPanel(root, currentState.capability, settings.copy(backend = backend))
                     AlertDialog(
-                        onDismissRequest = { backend = WorkspaceRuntimeBackend.PROOT; rootSessionAuthorized = false },
+                        onDismissRequest = {
+                            backend = WorkspaceRuntimeBackend.PROOT
+                            settings = settings.copy(backend = WorkspaceRuntimeBackend.PROOT)
+                            root?.let { currentRoot -> saveWorkspaceTerminalSettings(context, currentRoot, settings) }
+                            rootSessionAuthorized = false
+                        },
                         title = { Text("确认启动 Root chroot 会话") },
                         text = {
                             Text(
@@ -254,7 +259,12 @@ private fun WorkspaceTerminalContent(
                             }) { Text("记录审计并启动") }
                         },
                         dismissButton = {
-                            TextButton(onClick = { backend = WorkspaceRuntimeBackend.PROOT; rootSessionAuthorized = false }) { Text("取消并切换 PRoot") }
+                            TextButton(onClick = {
+                                backend = WorkspaceRuntimeBackend.PROOT
+                                settings = settings.copy(backend = WorkspaceRuntimeBackend.PROOT)
+                                root?.let { currentRoot -> saveWorkspaceTerminalSettings(context, currentRoot, settings) }
+                                rootSessionAuthorized = false
+                            }) { Text("取消并切换 PRoot") }
                         },
                     )
                     configError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
