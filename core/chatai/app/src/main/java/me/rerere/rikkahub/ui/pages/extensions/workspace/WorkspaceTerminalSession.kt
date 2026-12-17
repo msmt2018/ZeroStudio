@@ -30,7 +30,10 @@ internal fun createWorkspaceTerminalSession(
     client: TerminalSessionClient,
     backend: WorkspaceRuntimeBackend = WorkspaceRuntimeBackend.PROOT,
     suBinary: File? = null,
+    settings: WorkspaceTerminalSettings = WorkspaceTerminalSettings(backend = backend),
 ): TerminalSession {
+    val activeBackend = settings.backend
+    val customEnvironment = settings.environmentMap()
     val appContext = context.applicationContext
     val workspaceDir = File(File(appContext.filesDir, "workspaces"), root)
     val filesDir = File(workspaceDir, "files")
@@ -38,11 +41,10 @@ internal fun createWorkspaceTerminalSession(
     val tempDir = File(workspaceDir, "tmp")
     val skillsDir = File(appContext.filesDir, FileFolders.SKILLS).apply { mkdirs() }
     val nativeLibraryDir = File(appContext.applicationInfo.nativeLibraryDir)
-
     val executable: File
     val args: Array<String>
     val env: Array<String>
-    when (backend) {
+    when (activeBackend) {
         WorkspaceRuntimeBackend.PROOT -> {
             val proot = File(nativeLibraryDir, "libproot_exec.so")
             val loader = File(nativeLibraryDir, "libproot_loader.so")
@@ -50,20 +52,27 @@ internal fun createWorkspaceTerminalSession(
             check(loader.isFile) { "PRoot loader is unavailable" }
             val command = mutableListOf(
                 "--root-id", "--link2symlink", "--kill-on-exit",
-                "-r", linuxDir.absolutePath, "-w", WORKSPACE_DIR,
+                "-r", linuxDir.absolutePath, "-w", settings.workingDirectory,
                 "-b", "${filesDir.absolutePath}:$WORKSPACE_DIR",
                 "-b", "${skillsDir.absolutePath}:$SKILLS_DIR",
             )
-            listOf("/dev", "/proc", "/sys").forEach { path ->
-                if (File(path).exists()) command.addAll(listOf("-b", path))
+            listOf(
+                Triple("/dev", settings.bindDev),
+                Triple("/proc", settings.bindProc),
+                Triple("/sys", settings.bindSys),
+            ).forEach { (path, enabled) ->
+                if (enabled && File(path).exists()) command.addAll(listOf("-b", path))
             }
             command += listOf(
                 "/usr/bin/env", "-i",
                 "HOME=/root",
                 "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                 "TERM=xterm-256color", "LANG=C.UTF-8", "LC_ALL=C.UTF-8",
-                "USER=root", "SHELL=/bin/bash", "/bin/bash",
+                "USER=root", "SHELL=${settings.shell}",
             )
+            customEnvironment.forEach { (key, value) -> command += "$key=$value" }
+            command += settings.shell
+            if (settings.loginShell) command += "--login"
             executable = proot
             args = command.toTypedArray()
             env = arrayOf(
@@ -76,7 +85,13 @@ internal fun createWorkspaceTerminalSession(
             val su = requireNotNull(suBinary) { "Root capability was not verified; chroot cannot start" }
             val config = WorkspaceRuntimeConfig(
                 backend = WorkspaceRuntimeBackend.CHROOT,
-                workingDirectory = WORKSPACE_DIR,
+                workingDirectory = settings.workingDirectory,
+                shell = settings.shell,
+                loginShell = settings.loginShell,
+                environment = customEnvironment,
+                bindDev = settings.bindDev,
+                bindProc = settings.bindProc,
+                bindSys = settings.bindSys,
                 mounts = listOf(
                     WorkspaceRuntimeMount(filesDir, WORKSPACE_DIR),
                     WorkspaceRuntimeMount(skillsDir, SKILLS_DIR),
@@ -94,16 +109,8 @@ internal fun createWorkspaceTerminalSession(
             env = emptyArray()
         }
     }
-
-    return TerminalSession(
-        executable.absolutePath,
-        filesDir.absolutePath,
-        args,
-        env,
-        2_000,
-        client,
-    ).apply {
-        mSessionName = "$root (${backend.name.lowercase()})"
+    return TerminalSession(executable.absolutePath, filesDir.absolutePath, args, env, 2_000, client).apply {
+        mSessionName = "$root (${activeBackend.name.lowercase()})"
     }
 }
 internal data class WorkspaceTerminalSettings(
