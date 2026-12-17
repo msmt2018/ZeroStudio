@@ -20,7 +20,7 @@ import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.ProRootRuntime
 import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
-import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.RootfsArtifact
 import com.zerostudio.idea.terminal.service.PulseAudioServer
 import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
 import com.termux.terminal.TerminalEmulator
@@ -36,7 +36,7 @@ object MkSession {
         with(activity) {
             Environment.init(applicationContext)
             Rootfs.ensureDevelopmentEnvironment()
-            val rootfsArtifact: UbuntuRootfsArtifact? = if (
+            val rootfsArtifact: RootfsArtifact? = if (
                 workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)
             ) {
                 Rootfs.rootfsArtifact(workingMode)
