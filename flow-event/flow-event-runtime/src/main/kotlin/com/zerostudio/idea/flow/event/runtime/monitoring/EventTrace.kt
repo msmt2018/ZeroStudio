@@ -1,6 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
 import java.util.ArrayDeque
+import java.util.Collections
 
 /** Bounded, payload-free trace snapshot in observation order. */
 public data class EventTraceSnapshot(
@@ -32,7 +33,7 @@ internal class EventTrace(private val capacity: Int) {
   }
 
   fun snapshot(): EventTraceSnapshot = synchronized(lock) {
-    EventTraceSnapshot(entries.toList(), capacity)
+    EventTraceSnapshot(Collections.unmodifiableList(entries.toList()), capacity)
   }
 
   val droppedCount: Long
