@@ -154,8 +154,8 @@ object MkSession {
             }
 
             ubuntuArtifact?.let { artifact ->
-                env += "TERMIX_ROOTFS_ID=${artifact.rootfsId}"
-                env += "TERMIX_ROOTFS_ARCHIVE=${artifact.localArchiveFileName}"
+                env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
+                env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
             }
 
             // Do NOT set PROOT_LOADER/PROOT_LOADER32 — let proot use its embedded loader.
@@ -168,7 +168,7 @@ object MkSession {
                 ShellType.ASH -> "/bin/ash"
                 else -> "/bin/ash"
             }
-            env.add("TERMIX_SHELL=$shellPath")
+            env["TERMIX_SHELL"] = shellPath
 
             // Preserve only Android variables that actually exist on this device.
             envVariables.forEach { (name, value) -> value?.let { env[name] = it } }
