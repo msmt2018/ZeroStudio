@@ -13,23 +13,23 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         . /etc/os-release
         [ "${'{ID:-}" = ubuntu ] || { echo "Not an Ubuntu Rootfs" >&2; exit 10; }
 
-        ARCH=\${'$'}(dpkg --print-architecture)
-        CODENAME=\${'$'}{VERSION_CODENAME:-}
-        [ -n "\${'$'}CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing" >&2; exit 12; }
+        ARCH=${'$'}(dpkg --print-architecture)
+        CODENAME=${'$'}{VERSION_CODENAME:-}
+        [ -n "${'$'}CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing" >&2; exit 12; }
 
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64|armhf) MIRROR=https://ports.ubuntu.com/ubuntu-ports ;;
             amd64|i386) MIRROR=https://archive.ubuntu.com/ubuntu ;;
-            *) echo "Unsupported Ubuntu architecture: \${'$'}ARCH" >&2; exit 11 ;;
+            *) echo "Unsupported Ubuntu architecture: ${'$'}ARCH" >&2; exit 11 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
 
         if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
-            printf 'deb %s %s main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" > /etc/apt/sources.list
-            printf 'deb %s %s-updates main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" > /etc/apt/sources.list
+            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -46,28 +46,28 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }{ID:-}" = ubuntu ] || { echo "Not an Ubuntu Rootfs" >&2; exit 10; }
 
         ARCH=${'(dpkg --print-architecture)
-        CODENAME=\${'$'}{VERSION_CODENAME:-}
-        [ -n "\${'$'}CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing" >&2; exit 12; }
+        CODENAME=${'$'}{VERSION_CODENAME:-}
+        [ -n "${'$'}CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing" >&2; exit 12; }
 
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64|armhf) MIRROR=https://ports.ubuntu.com/ubuntu-ports ;;
             amd64|i386) MIRROR=https://archive.ubuntu.com/ubuntu ;;
-            *) echo "Unsupported Ubuntu architecture: \${'$'}ARCH" >&2; exit 11 ;;
+            *) echo "Unsupported Ubuntu architecture: ${'$'}ARCH" >&2; exit 11 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
 
         if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
-            printf 'deb %s %s main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" > /etc/apt/sources.list
-            printf 'deb %s %s-updates main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" > /etc/apt/sources.list
+            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -84,26 +84,26 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }(dpkg --print-architecture)
         CODENAME=${'{VERSION_CODENAME:-}
-        [ -n "\${'$'}CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing" >&2; exit 12; }
+        [ -n "${'$'}CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing" >&2; exit 12; }
 
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64|armhf) MIRROR=https://ports.ubuntu.com/ubuntu-ports ;;
             amd64|i386) MIRROR=https://archive.ubuntu.com/ubuntu ;;
-            *) echo "Unsupported Ubuntu architecture: \${'$'}ARCH" >&2; exit 11 ;;
+            *) echo "Unsupported Ubuntu architecture: ${'$'}ARCH" >&2; exit 11 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
 
         if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
-            printf 'deb %s %s main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" > /etc/apt/sources.list
-            printf 'deb %s %s-updates main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" > /etc/apt/sources.list
+            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -120,25 +120,25 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }{VERSION_CODENAME:-}
         [ -n "${'CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing" >&2; exit 12; }
 
-        case "\${'$'}ARCH" in
+        case "${'$'}ARCH" in
             arm64|armhf) MIRROR=https://ports.ubuntu.com/ubuntu-ports ;;
             amd64|i386) MIRROR=https://archive.ubuntu.com/ubuntu ;;
-            *) echo "Unsupported Ubuntu architecture: \${'$'}ARCH" >&2; exit 11 ;;
+            *) echo "Unsupported Ubuntu architecture: ${'$'}ARCH" >&2; exit 11 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
 
         if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
-            printf 'deb %s %s main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" > /etc/apt/sources.list
-            printf 'deb %s %s-updates main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" > /etc/apt/sources.list
+            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -155,7 +155,7 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing" >&2; exit 12; }
@@ -163,16 +163,16 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         case "${'ARCH" in
             arm64|armhf) MIRROR=https://ports.ubuntu.com/ubuntu-ports ;;
             amd64|i386) MIRROR=https://archive.ubuntu.com/ubuntu ;;
-            *) echo "Unsupported Ubuntu architecture: \${'$'}ARCH" >&2; exit 11 ;;
+            *) echo "Unsupported Ubuntu architecture: ${'$'}ARCH" >&2; exit 11 ;;
         esac
 
         mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
 
         if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
-            printf 'deb %s %s main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" > /etc/apt/sources.list
-            printf 'deb %s %s-updates main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" > /etc/apt/sources.list
+            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -189,7 +189,7 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }ARCH" in
@@ -202,9 +202,9 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         chmod 1777 /tmp /var/tmp
 
         if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
-            printf 'deb %s %s main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" > /etc/apt/sources.list
-            printf 'deb %s %s-updates main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" > /etc/apt/sources.list
+            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -221,7 +221,7 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }ARCH" >&2; exit 11 ;;
@@ -231,9 +231,9 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         chmod 1777 /tmp /var/tmp
 
         if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
-            printf 'deb %s %s main restricted universe multiverse\\n' "${'MIRROR" "\${'$'}CODENAME" > /etc/apt/sources.list
-            printf 'deb %s %s-updates main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s main restricted universe multiverse\\n' "${'MIRROR" "${'$'}CODENAME" > /etc/apt/sources.list
+            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -250,12 +250,12 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }MIRROR" "${'CODENAME" > /etc/apt/sources.list
-            printf 'deb %s %s-updates main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -272,12 +272,12 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME" > /etc/apt/sources.list
-            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-updates main restricted universe multiverse\\n' "${'MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -294,11 +294,11 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }MIRROR" "${'CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "\${'$'}MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -315,11 +315,11 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME" >> /etc/apt/sources.list
-            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'MIRROR" "\${'$'}CODENAME" >> /etc/apt/sources.list
+            printf 'deb %s %s-security main restricted universe multiverse\\n' "${'MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
 
         dpkg --configure -a || true
@@ -336,7 +336,7 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }MIRROR" "${'CODENAME" >> /etc/apt/sources.list
@@ -356,7 +356,7 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: \${'$'}CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME" >> /etc/apt/sources.list
@@ -376,7 +376,7 @@ class UbuntuBootstrapper : RootfsBootstrapper {
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh
         test -d /usr/lib
-        echo "Ubuntu bootstrap complete: ${'CODENAME \${'$'}ARCH"
+        echo "Ubuntu bootstrap complete: ${'CODENAME ${'$'}ARCH"
     """.trimIndent()
 }
 }CODENAME ${'ARCH"
