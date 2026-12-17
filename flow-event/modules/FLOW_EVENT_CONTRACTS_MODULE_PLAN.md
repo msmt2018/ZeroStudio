@@ -254,7 +254,8 @@ This closes only a bounded-input/selected-invariant source slice of C1. It does 
 - [x] `requireStableId` now enforces non-blank, maximum-256-character and no-ISO-control-character constraints.
 - [x] Optional `NotificationChanged.actionId` uses the same bounded stable-ID validator as required action identifiers.
 - [x] `ConnectivityChanged` rejects disconnected snapshots that advertise Internet capability or validation; platform network labels are bounded and reject control characters.
-- [ ] Mutable collection ownership for `ConnectivityChanged.transports`, identifier canonicalization, all domain state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open review items.
+- [x] Defensive collection ownership for `ConnectivityChanged.transports` is implemented with an `EnumSet` snapshot and unmodifiable view.
+- [ ] Identifier canonicalization, all remaining domain state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open review items.
 - [ ] No tests were added or planned; C1 remains partial until all remaining source-map gates are closed.
 
 ## 15. Defensive collection ownership tranche — 2026-12-18
