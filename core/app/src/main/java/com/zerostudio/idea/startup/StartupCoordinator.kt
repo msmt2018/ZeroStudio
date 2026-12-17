@@ -28,6 +28,7 @@ class StartupCoordinator(
 ) {
   suspend fun resolve(): StartupRoute = withContext(ioDispatcher) {
     if (!isOnboardingCompleted()) return@withContext StartupRoute.ONBOARDING
+    environmentManager.loadPersistedIndex()
     val states = environmentManager.verifyRequired()
     val javaReady = states[EnvironmentCapability.JAVA]?.isReady == true
     val sdkReady = states[EnvironmentCapability.ANDROID_SDK]?.isReady == true
