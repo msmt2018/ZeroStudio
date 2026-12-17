@@ -8,6 +8,7 @@ enum class RootfsArchitecture(val archiveName: String, val androidAbis: Set<Stri
     RISCV64("riscv64", emptySet(), 243),
     LOONG64("loong64", emptySet(), 258),
     PPC64EL("ppc64el", emptySet(), 21),
+    POWERPC("powerpc", emptySet(), 20),
     S390X("s390x", emptySet(), 22);
 
     companion object {
