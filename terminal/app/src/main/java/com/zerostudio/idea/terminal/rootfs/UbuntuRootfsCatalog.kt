@@ -80,7 +80,7 @@ object UbuntuRootfsCatalog {
 
     fun versions(groupId: String): List<String> = supportedVersions.filter { sourceId(it) == groupId }
 
-    fun isRecommended(version: String): Boolean = version == "24.04-minimal" || version == "24.04" || version == "Debian 13 Trixie"
+    fun isRecommended(version: String): Boolean = version == "24.04-minimal" || version == "24.04" || version == "Debian 12 Bookworm"
 
     private data class Release(
         val id: String,
@@ -136,12 +136,8 @@ object UbuntuRootfsCatalog {
 
         // Debian LXC Rootfs archives. Date-stamped paths are taken from the
         // merged source index; each archive is a rootfs.tar.xz file.
-        Release("Debian 13 Trixie", "13", "debian/trixie/arm64/default/20261213_05%3A24", debianArchitectures),
-        Release("Debian 13 Trixie Cloud", "13", "debian/trixie/arm64/cloud/20261213_05%3A24", debianArchitectures),
         Release("Debian 12 Bookworm", "12", "debian/bookworm/arm64/default/20261213_05%3A24", debianArchitectures),
         Release("Debian 12 Bookworm Cloud", "12", "debian/bookworm/arm64/cloud/20261213_05%3A24", debianArchitectures),
-        Release("Debian 14 Forky", "14", "debian/forky/arm64/default/20261213_05%3A24", debianArchitectures),
-        Release("Debian 14 Forky Cloud", "14", "debian/forky/arm64/cloud/20261213_05%3A24", debianArchitectures),
     )
 
     val supportedVersions: List<String> = releases.map(Release::id)
