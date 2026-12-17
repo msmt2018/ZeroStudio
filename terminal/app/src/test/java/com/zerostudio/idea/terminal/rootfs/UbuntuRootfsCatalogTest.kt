@@ -106,4 +106,42 @@ class UbuntuRootfsCatalogTest {
         assertTrue(UbuntuRootfsCatalog.isRecommended("Debian 13 Trixie"))
     }
 
+
+    @Test
+    fun resolvesDateStampedCatalogUrlsWithChecksumVerification() {
+        val base = UbuntuRootfsCatalog.resolve(
+            "https://cdimage.ubuntu.com/ubuntu-base/releases/noble/release/ubuntu-base-24.04.5-base-arm64.tar.gz",
+            "arm64-v8a",
+        )
+        assertNotNull(base)
+        assertEquals("ubuntu-base-24.04.5-base-arm64.tar.gz", base!!.archiveFileName)
+        assertTrue(base.checksumRequired)
+        assertTrue(base.checksumUrl.endsWith("/SHA256SUMS"))
+
+        val wsl = UbuntuRootfsCatalog.resolve(
+            "https://cloud-images.ubuntu.com/wsl/releases/noble/current/ubuntu-noble-wsl-arm64-24.04lts.rootfs.tar.gz",
+            "arm64-v8a",
+        )
+        assertNotNull(wsl)
+        assertEquals("ubuntu-noble-wsl-arm64-24.04lts.rootfs.tar.gz", wsl!!.archiveFileName)
+
+        val debian = UbuntuRootfsCatalog.resolve(
+            "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/20261216_05%3A24/rootfs.tar.xz",
+            "arm64-v8a",
+        )
+        assertNotNull(debian)
+        assertEquals("rootfs.tar.xz", debian!!.archiveFileName)
+        assertTrue(debian.checksumRequired)
+    }
+
+    @Test
+    fun rejectsCatalogUrlWhenArchiveArchitectureDoesNotMatchDevice() {
+        assertNull(
+            UbuntuRootfsCatalog.resolve(
+                "https://cdimage.ubuntu.com/ubuntu-base/releases/noble/release/ubuntu-base-24.04.5-base-arm64.tar.gz",
+                "x86_64",
+            ),
+        )
+    }
+
 }
