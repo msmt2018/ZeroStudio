@@ -806,13 +806,11 @@
   <string name="od_sdk_fix_ndk">NDK നന്ദിപ്പെടുത്തുക</string>
   <string name="od_sdk_fix_cmake">CMake നന്ദിപ്പെടുത്തുക</string>
   <string name="od_sdk_github_mirror">GitHub മിറർ</string>
-  <string name="od_sdk_offline_install">ഓഫ്‌ലൈൻ ഇൻസ്റ്റാൾ ചെയ്യുക</string>
   <string name="od_sdk_reload">പനം ലോഡ് ചെയ്യുക</string>
   <string name="od_sdk_mirror_placeholder">https://gh.llkk.cc/</string>
   <string name="od_sdk_jdk_label">JDK %1$s</string>
   <string name="od_sdk_openjdk_17_recommended">OpenJDK 17 (ശുപാർശിച്ചത്)</string>
   <string name="od_sdk_openjdk_21_experimental">OpenJDK 21 (പരീക്ഷണം)</string>
-  <string name="od_sdk_start_offline">ഓഫ്‌ലൈൻ ഇൻസ്റ്റാളേഷൻ തുടങ്ങുക</string>
   <string name="od_sdk_start_setup">പരിസര സെറ്റപ്പ് തുടങ്ങുക</string>
   <string name="od_sdk_confirm_installation">ഇൻസ്റ്റാളേഷൻ സ്ഥിരീകരിക്കുക</string>
   <string name="od_sdk_setup_completed">സെറ്റപ്പ് പൂർത്തിച്ചിട്ടുണ്ട്</string>
@@ -827,11 +825,6 @@
   <string name="od_sdk_current_task">Current: %1$s</string>
   <string name="od_sdk_execute">നിർവഹിക്കുക</string>
   <string name="od_sdk_finish_launch">തീരുമാനിക്കുക ഉഷാറും ലോഞ്ച് ചെയ്യുക</string>
-  <string name="od_sdk_offline_installation">ഓഫ്‌ലൈൻ ഇൻസ്റ്റാളേഷൻ</string>
-  <string name="od_sdk_offline_setup_completed">ഓഫ്‌ലൈൻ സെറ്റപ്പ് പൂർത്തിച്ചിട്ടുണ്ട്</string>
-  <string name="od_sdk_select_offline_package">ഓഫ്‌ലൈൻ റിസോഴ്സ് പാക്കേജ് തെരഞ്ഞെടുക്കുക (sdkresources.tar.gz):</string>
-  <string name="od_sdk_content_placeholder">content://…</string>
-  <string name="od_sdk_select">തെരഞ്ഞെടുക</string>
   <string name="od_sdk_log_configuring_package">Configuring package environment…</string>
   <string name="od_sdk_log_updating_pkg">» Updating pkg repositories…</string>
   <string name="od_sdk_log_installing_base">» Installing required base packages…</string>
@@ -850,10 +843,7 @@
   <string name="od_sdk_log_installing_node">Installing %1$s</string>
   <string name="od_sdk_log_install_node_failed">ERROR: Failed to install %1$s. Continuing next task.</string>
   <string name="od_sdk_log_all_tasks_completed">All tasks completed. Environment is ready!</string>
-  <string name="od_sdk_log_no_file_selected">ERR: No file selected!</string>
-  <string name="od_sdk_log_preparing_offline">Preparing offline package…</string>
   <string name="od_sdk_log_copying_file">» Copying selected file to HOME…</string>
   <string name="od_sdk_log_file_copied">» File copied. Installing tar &amp; dpkg…</string>
-  <string name="od_sdk_log_executing_offline">Executing offline installation…</string>
   <string name="od_sdk_log_error_with_msg">ERR: %1$s</string>
 </resources>
