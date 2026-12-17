@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
-
 /** Immutable aggregate for one fixed Runtime operation kind. */
 public data class RuntimeEventMetricSnapshot(
   public val kind: RuntimeEventKind,
