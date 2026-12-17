@@ -158,7 +158,7 @@ fi
 
 test -s /opt/zerostudio/sdkman/bin/sdkman-init.sh
 source /opt/zerostudio/sdkman/bin/sdkman-init.sh
-sdk list java | tee /opt/zerostudio/sdkman/java-list.txt | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -Vu > /opt/zerostudio/sdkman/java-versions.txt
+sdk list java | tee /opt/zerostudio/sdkman/java-list.txt | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > /opt/zerostudio/sdkman/java-versions.txt
 test -s /opt/zerostudio/sdkman/java-versions.txt
 rm -f /opt/zerostudio/sdkman/.zerostudio-install.error
 touch /opt/zerostudio/sdkman/.zerostudio-install.done
@@ -496,7 +496,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                         id = "sdkman-java-${version}-${System.currentTimeMillis()}",
                         workingMode = mode,
                         workingDir = "/root",
-                        rootfsCommand = "export SDKMAN_DIR=/opt/zerostudio/sdkman && source \"\$SDKMAN_DIR/bin/sdkman-init.sh\" && sdk install java $version",
+                        rootfsCommand = "export SDKMAN_DIR=/opt/zerostudio/sdkman && source \"\$SDKMAN_DIR/bin/sdkman-init.sh\" && sdk i java $version",
                     ),
                 )
               }
@@ -582,7 +582,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
           LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
             items(versions, key = { it }) { version ->
               Row(
-                  modifier = Modifier.fillMaxWidth().clickable { onInstallJava(version) }.padding(vertical = 7.dp, horizontal = 4.dp),
+                  modifier = Modifier.fillMaxWidth().clickable(enabled = rootfsAvailable && !installing) { onInstallJava(version) }.padding(vertical = 7.dp, horizontal = 4.dp),
                   verticalAlignment = Alignment.CenterVertically,
               ) {
                 Icon(Icons.Filled.Download, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
