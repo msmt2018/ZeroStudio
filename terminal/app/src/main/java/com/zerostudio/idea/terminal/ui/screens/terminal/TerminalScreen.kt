@@ -780,7 +780,7 @@ private fun TerminalPaneContent(
                             ?: mainActivityActivity.sessionBinder!!.createSession(
                                 pendingCommand!!.id,
                                 client,
-                                mainActivityActivity, workingMode = Settings.working_Mode
+                                mainActivityActivity, workingMode = pendingCommand!!.workingMode
                             )
                     } else {
                         mainActivityActivity.sessionBinder!!.getSession(
