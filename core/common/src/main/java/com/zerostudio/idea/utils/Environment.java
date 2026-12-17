@@ -50,7 +50,7 @@ import com.zerostudio.idea.app.BaseApplication;
  */
 @SuppressLint("SdCardPath")
 public final class Environment {
-  // Publishes the immutable path table only. Filesystem work is scheduled separately.
+  // Publishes the path table only. Filesystem work is scheduled separately.
   private static volatile boolean INITIALIZED = false;
   private static final ExecutorService PREPARATION_EXECUTOR =
       Executors.newSingleThreadExecutor(
@@ -247,7 +247,14 @@ public final class Environment {
                   createDirectory(TMP_DIR);
                   createDirectory(BIN_DIR);
                   createDirectory(LIB_DIR);
-                  createDirectory(PROJECTS_DIR);
+                  // External shared storage is optional and may be restricted by scoped-storage
+                  // policy. Its failure must not block private toolchain preparation.
+                  try {
+                    createDirectory(PROJECTS_DIR);
+                  } catch (RuntimeException storageError) {
+                    LOG.warn("Projects directory is not currently available: {}",
+                        PROJECTS_DIR.getAbsolutePath(), storageError);
+                  }
 
                   // Toolchain-specific global properties are also deferred off the caller.
                   publishSystemProperties();
