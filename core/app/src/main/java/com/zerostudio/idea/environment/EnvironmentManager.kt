@@ -98,7 +98,7 @@ class EnvironmentManager(
     }
   }
 
-  suspend fun verify(capability: EnvironmentCapability, force: Boolean = false): EnvironmentCapabilityState =
+  suspend fun verify(capability: EnvironmentCapability): EnvironmentCapabilityState =
       mutexFor(capability).withLock {
         val current = mutableStates.value[capability] ?: EnvironmentCapabilityState(capability)
         // Persisted READY is only a display/cache hint. Every explicit verification
@@ -184,7 +184,7 @@ class EnvironmentManager(
   }
 
   suspend fun retry(capability: EnvironmentCapability): EnvironmentCapabilityState =
-      verify(capability, force = true)
+      verify(capability)
 
   private data class Validation(
       val valid: Boolean,
