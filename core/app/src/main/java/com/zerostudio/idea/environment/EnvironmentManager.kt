@@ -163,8 +163,12 @@ class EnvironmentManager(
             .map { File(paths.androidHome, it) }
       EnvironmentCapability.ANDROID_NDK ->
         listOf(paths.ndkHome)
-      EnvironmentCapability.CMAKE ->
-        listOf(File(paths.cmakeHome, "bin/cmake"))
+      EnvironmentCapability.CMAKE -> {
+        val versions = if (paths.cmakeHome.isDirectory) {
+          paths.cmakeHome.listFiles()?.filter { it.isDirectory }.orEmpty()
+        } else emptyList()
+        versions.map { File(it, "bin/cmake") }
+      }
       EnvironmentCapability.PROTOC ->
         listOf(File(paths.protocBin, "protoc"))
     }
