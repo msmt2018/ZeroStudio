@@ -160,8 +160,11 @@ writes a shell-escaped snapshot to a session-specific file under
 `dev-environment/env.d/sessions/` and mounts the shared directory at
 `/opt/zerostudio` in Alpine, Arch, Ubuntu and Debian guests.
 
-The snapshot preserves host `HOME`, `TMPDIR`, `PATH` and
-`LD_LIBRARY_PATH` under `ANDROIDIDE_HOST_*` aliases. Guest shells restore
+The snapshot preserves host `HOME`, `TMPDIR` and `LD_LIBRARY_PATH` under
+`ANDROIDIDE_HOST_*` aliases. `Environment` exposes `ANDROIDIDE_TOOLCHAIN_PATH`
+separately from the Android host `PATH`, so guest shells append JDK, SDK command-
+line tools, CMake, Protobuf, Kotlin compiler and Kotlin LSP paths without adding
+Bionic-only `/system/bin` or host PRoot launcher directories. Guest shells restore
 `HOME=/root`, `TMPDIR=/tmp` and their own dynamic-linker scope; the host
 toolchain paths are appended to the guest PATH. This prevents Android Bionic
 loader paths from contaminating Ubuntu/Debian glibc processes while keeping
