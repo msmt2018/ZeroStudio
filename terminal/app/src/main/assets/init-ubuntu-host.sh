@@ -55,6 +55,120 @@ repair_usrmerge_links() {
   ensure_usrmerge_link lib64 usr/lib64
 }
 
+bootstrap_apt_rootfs() {
+  BOOTSTRAP_MARKER="$ROOTFS_DIR/.zerostudio-apt-bootstrap-ready"
+  [ -f "$BOOTSTRAP_MARKER" ] && return 0
+
+  GUEST_ID=$(sed -n 's/^ID=//p' "$ROOTFS_DIR/etc/os-release" 2>/dev/null | head -n 1 | tr -d '"')
+  case "$GUEST_ID" in
+    ubuntu|debian) ;;
+    *) echo "Skipping APT bootstrap for unsupported distribution: $GUEST_ID"; : > "$BOOTSTRAP_MARKER"; return 0 ;;
+  esac
+
+  mkdir -p "$ROOTFS_DIR/tmp"
+  cat > "$ROOTFS_DIR/tmp/.zerostudio-bootstrap.sh" <<'BOOTSTRAP'
+#!/bin/sh
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+export NEEDRESTART_MODE=a
+. /etc/os-release
+ID=\${ID:-unknown}
+CODENAME=\${VERSION_CODENAME:-}
+ARCH=$(dpkg --print-architecture 2>/dev/null || true)
+
+mkdir -p /root /tmp /var/tmp /run /var/run /var/lock /var/lib/apt/lists/partial
+chmod 1777 /tmp /var/tmp
+umask 022
+
+for pair in "bin usr/bin" "sbin usr/sbin" "lib usr/lib" "lib64 usr/lib64"; do
+  set -- $pair
+  [ -e "/$1" ] || { [ -d "/$2" ] && ln -s "$2" "/$1"; }
+done
+
+if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' \
+    /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
+  mkdir -p /etc/apt/sources.list.d
+  if [ "$ID" = ubuntu ]; then
+    case "$ARCH" in
+      arm64|armhf) MIRROR=http://ports.ubuntu.com/ubuntu-ports ;;
+      *) MIRROR=http://archive.ubuntu.com/ubuntu ;;
+    esac
+    [ -n "$CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing"; exit 2; }
+    cat > /etc/apt/sources.list <<EOF
+deb $MIRROR $CODENAME main restricted universe multiverse
+deb $MIRROR $CODENAME-updates main restricted universe multiverse
+deb $MIRROR $CODENAME-security main restricted universe multiverse
+EOF
+  else
+    [ -n "$CODENAME" ] || { echo "Debian VERSION_CODENAME is missing"; exit 2; }
+    cat > /etc/apt/sources.list.d/zerostudio-bootstrap.list <<EOF
+deb http://deb.debian.org/debian $CODENAME main contrib non-free non-free-firmware
+deb http://deb.debian.org/debian $CODENAME-updates main contrib non-free non-free-firmware
+deb http://security.debian.org/debian-security $CODENAME-security main contrib non-free non-free-firmware
+EOF
+  fi
+fi
+
+dpkg --configure -a
+apt-get update -o Acquire::Retries=3
+apt-get -f install -y
+apt-get install -y --no-install-recommends \
+  apt-utils ca-certificates locales tzdata dialog \
+  bash bash-completion sudo passwd \
+  coreutils findutils grep sed gawk tar gzip xz-utils bzip2 \
+  unzip zip file tree less nano vim-tiny \
+  curl wget git openssh-client rsync \
+  procps psmisc iproute2 iputils-ping dnsutils net-tools \
+  build-essential pkg-config \
+  python3 python3-pip python3-venv \
+  libc6 libc-bin libstdc++6 libgcc-s1 zlib1g
+
+if [ -f /etc/locale.gen ]; then
+  sed -i 's/^[# ]*en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen || true
+  locale-gen en_US.UTF-8 || true
+fi
+mkdir -p /etc/default
+printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
+printf '%s\n' 'ZeroStudio' > /etc/hostname
+
+command -v ldconfig >/dev/null 2>&1 || { echo "glibc ldconfig is missing"; exit 3; }
+ldconfig
+ldconfig -p >/dev/null
+getconf GNU_LIBC_VERSION 2>/dev/null | grep -q '^glibc ' || {
+  echo "Guest glibc runtime verification failed"
+  exit 4
+}
+case "$ARCH" in
+  arm64) test -e /lib/ld-linux-aarch64.so.1 ;;
+  armhf) test -e /lib/ld-linux-armhf.so.3 ;;
+  amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/ld-linux-x86-64.so.2 ;;
+esac
+command -v bash >/dev/null
+command -v python3 >/dev/null
+command -v git >/dev/null
+command -v curl >/dev/null
+apt-get clean
+echo "ZeroStudio bootstrap complete: $ID $CODENAME $ARCH"
+BOOTSTRAP
+
+  GUEST_SH=/bin/sh
+  [ -x "$ROOTFS_DIR$GUEST_SH" ] || GUEST_SH=/usr/bin/sh
+  if [ ! -x "$ROOTFS_DIR$GUEST_SH" ]; then
+    echo "Cannot bootstrap Rootfs: no executable /bin/sh"
+    return 1
+  fi
+
+  echo "Initializing Ubuntu/Debian package ecosystem and glibc runtime"
+  "$LINKER" "$PROOT_BIN" --kill-on-exit -0 --link2symlink \
+    -r "$ROOTFS_DIR" -w / \
+    -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
+    -E LD_LIBRARY_PATH= \
+    "$GUEST_SH" /tmp/.zerostudio-bootstrap.sh
+  rm -f "$ROOTFS_DIR/tmp/.zerostudio-bootstrap.sh"
+  : > "$BOOTSTRAP_MARKER"
+}
+
+
 normalize_l2s_hardlinks() {
   # proot --link2symlink converts hardlinks into .l2s.* symlinks. New Ubuntu
   # coreutils multicall binaries reject execution when argv[0] resolves to a
@@ -217,6 +331,10 @@ cat > "$ROOTFS_DIR/etc/hosts" <<HOSTS
 127.0.0.1 localhost.localdomain localhost ZeroStudio
 ::1 localhost.localdomain localhost ip6-localhost ip6-loopback
 HOSTS
+
+# Minimal Ubuntu Base and Debian rootfs archives are not usable development
+# environments until their package indexes, tools and guest glibc are ready.
+bootstrap_apt_rootfs
 
 # The downloader invokes this script in install-only mode. Do not start a
 # foreground interactive shell while preparing the environment.
