@@ -84,14 +84,15 @@ Android 的 Application.onCreate 必须在 Launcher Activity 创建之前完成�
 
 ### Stage 0 — synchronous path publication
 
-- Resolve immutable `File` path values from the application context.
+- Resolve `File` path values from the application context.
 - Publish only the minimal JVM home properties (`user.home`, `android.home`, `ANDROID_HOME`) needed by generic startup consumers.
-- Do not call `exists()`, `isDirectory()`, `mkdirs()`, `setExecutable()`, enumerate children, or create files.
+- Do not call `exists()`, `isDirectory()`, `mkdirs()`, `setExecutable()`, enumerate children, create files, or even enqueue filesystem work.
 - Publish `INITIALIZED` only after all path fields are assigned.
+- The Application startup path does not request any Environment preparation future.
 
-### Stage 1 — base directory creation queue
+### Stage 1 — base directory creation queue (feature-triggered)
 
-A dedicated single-thread executor creates `usr`, `home`, `.androidide`, `tmp`, `bin`, and `lib`. The external projects root is best-effort because scoped-storage restrictions may prevent direct shared-storage creation.
+Only a feature that needs disk-backed Environment paths requests this stage. A dedicated single-thread executor creates `usr`, `home`, `.androidide`, `tmp`, `bin`, and `lib`. The external projects root is best-effort because scoped-storage restrictions may prevent direct shared-storage creation.
 
 ### Stage 2 — toolchain metadata queue
 
@@ -112,7 +113,7 @@ Less frequently used directories (Realm DB, Compose, Ktlinc, plugins, Kotlin LSP
 
 - `ToolsManager` waits for Stage 3 inside its existing tooling worker before extracting assets and initializing toolchains.
 - Gradle build request preparation waits for Stage 2 inside the build-request worker before the first process launch.
-- Launcher and Application code never wait for either stage.
+- Launcher and Application code never request or wait for these stages.
 - Existing `mkdirIfNotExits` remains a synchronous low-level utility for feature-owned operations; callers must use it only from an I/O/worker context. New startup code must use the asynchronous preparation API.
 
 ### Test coverage
