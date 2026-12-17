@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.hub
 
+import com.zerostudio.idea.flow.event.runtime.monitoring.immutableSnapshotList
+
 /**
  * Payload-free observation of an EventHubRegistry and its registered Hubs.
  *
@@ -9,7 +11,7 @@ public class EventHubRegistryHealthSnapshot internal constructor(
   public val state: EventHubRegistryState,
   hubs: List<HubHealthSnapshot>,
 ) {
-  public val hubs: List<HubHealthSnapshot> = hubs.toList()
+  public val hubs: List<HubHealthSnapshot> = immutableSnapshotList(hubs)
 
   public val hubCount: Int
     get() = this.hubs.size
