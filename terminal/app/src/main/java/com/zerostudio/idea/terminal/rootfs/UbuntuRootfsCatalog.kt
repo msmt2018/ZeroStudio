@@ -234,6 +234,7 @@ object UbuntuRootfsCatalog {
         val releaseUrl = when {
             isWsl -> "https://cloud-images.ubuntu.com/${release.path}"
             isDebian -> "https://images.linuxcontainers.org/images/${release.path}"
+            release.path.endsWith("/daily/current") -> "https://cdimage.ubuntu.com/ubuntu-base/${release.path}"
             else -> "$BASE_URL/${release.path}"
         }
 
