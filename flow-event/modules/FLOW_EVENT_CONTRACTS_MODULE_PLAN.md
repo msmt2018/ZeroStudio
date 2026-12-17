@@ -275,3 +275,16 @@ C1 remains partial. Defensive ownership of the Network transport collection is n
 ## 17. Connectivity snapshot invariant — 2026-12-17
 
 C1 source hardening now enforces the KDoc rule that `ConnectivityChanged.networkType` may be populated only when exactly one transport is present. The app bridge uses `singleOrNull()`, so its current producer follows the invariant. The transport set remains authoritative for multi-transport snapshots. This closes only this specific network-field invariant; it does not close the remaining per-domain state machine, Scope, cadence/burst, privacy, compatibility or integration gates. No tests or test planning were added.
+
+## 18. Topic schema version baseline — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- [x] All 18 aggregate *Topics.events declarations explicitly specify schemaVersion.
+- [x] Seventeen topic roots explicitly pin schema version 1.
+- [x] NetworkTopics.events retains its pre-existing schema version 2; no downgrade or implicit version reset was made.
+- [ ] Define and document the compatibility policy for additive versus breaking payload changes.
+- [ ] Verify source and binary API compatibility against the pinned Kotlin compiler and downstream modules.
+- [ ] Identify authoritative producer/consumer call sites before approving any future schema migration.
+
+Explicit topic version declarations establish a baseline only. They do not imply that serialization, persisted-event migration, cross-process wire compatibility or all 18 domain integrations exist. C1 remains partial. No test source or test plan was added.
