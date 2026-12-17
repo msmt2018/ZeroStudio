@@ -93,7 +93,8 @@ object RootfsCatalog {
                     compareByDescending<RootfsCatalogEntry> {
                         it.sourceId != UBUNTU_BASE_MINIMAL || it.release != "noble" ||
                             it.url.contains("/releases/noble/release/")
-                    }.thenByDescending { buildSortKey(it) }
+                    }.thenByDescending { artifactPreference(it) }
+                        .thenByDescending { buildSortKey(it) }
                         .thenByDescending { it.url }
                 )
                 val first = ordered.first()
@@ -133,7 +134,9 @@ object RootfsCatalog {
             else -> emptyList()
         }
         return preferred.sortedWith(
-            compareByDescending<RootfsCatalogEntry> { sourceId != UBUNTU_BASE_MINIMAL || it.url.contains("/releases/noble/release/") }
+            compareByDescending<RootfsCatalogEntry> {
+                sourceId != UBUNTU_BASE_MINIMAL || it.url.contains("/releases/noble/release/")
+            }.thenByDescending { artifactPreference(it) }
                 .thenByDescending { buildSortKey(it) }
         ).firstOrNull()
             ?: candidates.sortedWith(compareByDescending<RootfsCatalogEntry> { buildSortKey(it) }).firstOrNull()
@@ -205,6 +208,9 @@ object RootfsCatalog {
         "forky" -> "14 Forky"
         else -> release
     }
+
+    private fun artifactPreference(entry: RootfsCatalogEntry): Int =
+        if (entry.sourceId == UBUNTU_WSL_STANDARD && entry.name.contains("lts.rootfs.tar.gz")) 1 else 0
 
     private fun buildSortKey(entry: RootfsCatalogEntry): String {
         val build = entry.build.orEmpty()
