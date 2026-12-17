@@ -66,12 +66,10 @@ public class BaseApplication extends Application {
 
     super.onCreate();
 
-    // Environment.init() must run as early as possible so that all downstream
-    // tools (build service, document provider, logback layout, etc.) see a
-    // fully-initialized static path table. The call is idempotent and
-    // thread-safe, so explicit init in IDEDocumentsProvider / test rules
-    // can stay as a defensive measure for contexts that fire before
-    // Application.onCreate().
+    // Publish the Environment path table only. Filesystem preparation (mkdirs,
+    // executable metadata checks and toolchain properties) is queued on its
+    // dedicated background executor and is awaited by the feature that needs it.
+    // Do not turn Application startup into a filesystem initialization barrier.
     Trace.beginSection("BaseApp.Environment.init");
     try {
       Environment.init(this);
