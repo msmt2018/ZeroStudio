@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.lsp
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.ContractRevision
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -17,7 +19,7 @@ public sealed interface LanguageServerEvent : Event
  */
 public object LanguageServerTopics {
   public val events: EventTopic<LanguageServerEvent> =
-    EventTopic.of<LanguageServerEvent>("zerostudio.language-server.events", schemaVersion = 1)
+    EventTopic.of<LanguageServerEvent>("zerostudio.language-server.events", schemaVersion = ContractSchemaVersions.LANGUAGE_SERVER)
 }
 
 /**
