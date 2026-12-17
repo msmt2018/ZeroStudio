@@ -12,7 +12,9 @@ public class EventMonitorSnapshot(
 
   init {
     require(droppedObservationCount >= 0L)
-    require(this.metrics.map { it.kind }.distinct().size == this.metrics.size)
+    require(this.metrics.map { it.kind } == RuntimeEventKind.entries) {
+      "metrics must contain every RuntimeEventKind exactly once in declaration order"
+    }
   }
 
   public operator fun component1(): List<RuntimeEventMetricSnapshot> = metrics
