@@ -350,3 +350,6 @@ DiagnosticsEventExporter exports fixed-cardinality Runtime metric rows, latency 
 ### Contracts schema baseline
 
 All 18 aggregate domain topics now pin schemaVersion explicitly rather than relying on EventTopic's default. Seventeen domains explicitly pin version 1; NetworkTopics.events retains its existing version 2. Any incompatible payload change must update the topic schema deliberately and be reviewed against producer/consumer compatibility. This declaration baseline does not itself establish wire compatibility or prove all domains are integrated.
+
+ 
+The Core observation boundary is an optional public Core capability (CoreEventBusDiagnostics), not a Runtime dependency on the Core internal implementation package. InMemoryEventBus implements that capability and returns CoreEventBusSnapshot aggregate counters. Other Core backends may implement the same contract; a backend without diagnostic counters need not claim the capability.
