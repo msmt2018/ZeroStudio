@@ -12,6 +12,9 @@ class RootfsSourceRegistryTest {
         assertEquals("debian-lxc-default", registry.find(
             URI("https://images.linuxcontainers.org/images/debian/trixie/arm64/default/build/rootfs.tar.xz")
         )?.id)
+        assertEquals("debian-lxc-cloud", registry.find(
+            URI("https://images.linuxcontainers.org/images/debian/trixie/arm64/cloud/build/rootfs.tar.xz")
+        )?.id)
     }
 
     @Test fun rejectsNonHttpsSources() {
