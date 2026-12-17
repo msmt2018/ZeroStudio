@@ -158,7 +158,7 @@ object RootfsCatalog {
             val release = if (parts.getOrNull(base + 1) == "releases") parts.getOrNull(base + 2) else parts.getOrNull(base + 1)
             val arch = architectureFrom(name) ?: return null
             val buildStart = if (parts.getOrNull(base + 1) == "releases") base + 3 else base + 2
-            val build = parts.drop(buildStart).dropLast(1).joinToString("/").ifBlank { null }
+            val build = parts.drop(buildStart).dropLast(1).joinToString("/").takeIf { it.isNotBlank() }
             return RootfsCatalogEntry(url, name, UBUNTU_BASE_MINIMAL, "ubuntu",
                 release.orEmpty(), releaseLabel(release.orEmpty()), "minimal", arch, build,
                 "tar.gz", modified, size)
