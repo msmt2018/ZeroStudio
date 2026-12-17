@@ -34,6 +34,16 @@ internal fun createWorkspaceTerminalSession(
 ): TerminalSession {
     val activeBackend = settings.backend
     val customEnvironment = settings.environmentMap()
+    val runtimeConfig = WorkspaceRuntimeConfig(
+        backend = activeBackend,
+        workingDirectory = settings.workingDirectory,
+        shell = settings.shell,
+        loginShell = settings.loginShell,
+        environment = customEnvironment,
+        bindDev = settings.bindDev,
+        bindProc = settings.bindProc,
+        bindSys = settings.bindSys,
+    )
     val appContext = context.applicationContext
     val workspaceDir = File(File(appContext.filesDir, "workspaces"), root)
     val filesDir = File(workspaceDir, "files")
@@ -83,15 +93,7 @@ internal fun createWorkspaceTerminalSession(
         }
         WorkspaceRuntimeBackend.CHROOT -> {
             val su = requireNotNull(suBinary) { "Root capability was not verified; chroot cannot start" }
-            val config = WorkspaceRuntimeConfig(
-                backend = WorkspaceRuntimeBackend.CHROOT,
-                workingDirectory = settings.workingDirectory,
-                shell = settings.shell,
-                loginShell = settings.loginShell,
-                environment = customEnvironment,
-                bindDev = settings.bindDev,
-                bindProc = settings.bindProc,
-                bindSys = settings.bindSys,
+            val config = runtimeConfig.copy(
                 mounts = listOf(
                     WorkspaceRuntimeMount(filesDir, WORKSPACE_DIR),
                     WorkspaceRuntimeMount(skillsDir, SKILLS_DIR),
