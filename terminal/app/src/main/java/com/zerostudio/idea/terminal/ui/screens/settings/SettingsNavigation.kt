@@ -310,11 +310,7 @@ private fun TerminalSettings() {
 
     PreferenceGroup(heading = "Linux Rootfs 运行后端") {
         Column(Modifier.selectableGroup()) {
-            SettingsChoice("自动选择", "ARM64 优先使用已校验的 proroot；其它设备回退到 PRoot。", runtimeBackend == "auto") {
-                runtimeBackend = "auto"
-                Settings.rootfs_execution_backend = runtimeBackend
-            }
-            SettingsChoice("PRoot", "传统 ptrace 用户态 Rootfs 运行时，兼容范围更广。", runtimeBackend == "proot") {
+            SettingsChoice("PRoot", "默认后端。兼容范围广，普通用户态运行，不需要 Android Root。", runtimeBackend == "proot") {
                 runtimeBackend = "proot"
                 Settings.rootfs_execution_backend = runtimeBackend
             }
@@ -328,6 +324,12 @@ private fun TerminalSettings() {
                     Settings.rootfs_execution_backend = runtimeBackend
                 }
             }
+            SettingsChoice(
+                "chroot",
+                "需要设备已获得 Android Root；当前运行链路尚未完成隔离挂载与审计，暂不可选。",
+                runtimeBackend == "chroot",
+                enabled = false,
+            ) {}
         }
         Text(
             "proroot © coderred · upstream v1.2.8 · Proprietary binary license. See terminal/docs/proroot-runtime.md.",
@@ -556,10 +558,16 @@ private fun TerminalSettings() {
 }
 
 @Composable
-private fun SettingsChoice(title: String, summary: String, selected: Boolean, onClick: () -> Unit) {
+private fun SettingsChoice(
+    title: String,
+    summary: String,
+    selected: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
