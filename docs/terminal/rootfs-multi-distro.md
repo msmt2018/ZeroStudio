@@ -14,8 +14,9 @@ daily development.
 Debian sources use Linux Containers LXC archives:
 - Debian 13 Trixie `default` and `cloud`
 - Debian 12 Bookworm `default` and `cloud`
+- Debian 14 Forky `default` and `cloud`
 
-The app presets currently expose the common ARM64 LTS/default combinations.
+The Terminal selector exposes Ubuntu and Debian as separate environments, including Debian 12/13/14 LXC `default` and `cloud` profiles. The catalog currently resolves Debian archives for ARM64; unsupported device ABIs are rejected before download.
 The CSV importer in `tools/rootfs/import_merged_catalog.py` is the canonical
 way to materialize the complete source index, including all dated URLs and
 supporting metadata files.
