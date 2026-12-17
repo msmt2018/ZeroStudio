@@ -74,7 +74,7 @@ object RootfsCatalog {
         return buildList(rows.length()) {
             for (i in 0 until rows.length()) {
                 val row = rows.getJSONArray(i)
-                parse(row)
+                parse(row)?.let { add(it) }
             }
         }
     }
@@ -129,8 +129,10 @@ object RootfsCatalog {
             }
             else -> emptyList()
         }
-        return preferred.sortedWith(compareByDescending<RootfsCatalogEntry> { buildSortKey(it) })
-            .firstOrNull()
+        return preferred.sortedWith(
+            compareByDescending<RootfsCatalogEntry> { sourceId != UBUNTU_BASE_MINIMAL || it.url.contains("/releases/noble/release/") }
+                .thenByDescending { buildSortKey(it) }
+        ).firstOrNull()
             ?: candidates.sortedWith(compareByDescending<RootfsCatalogEntry> { buildSortKey(it) }).firstOrNull()
     }
 
@@ -155,9 +157,10 @@ object RootfsCatalog {
             val base = parts.indexOf("ubuntu-base")
             val release = if (parts.getOrNull(base + 1) == "releases") parts.getOrNull(base + 2) else parts.getOrNull(base + 1)
             val arch = architectureFrom(name) ?: return null
+            val buildStart = if (parts.getOrNull(base + 1) == "releases") base + 3 else base + 2
+            val build = parts.drop(buildStart).dropLast(1).joinToString("/").ifBlank { null }
             return RootfsCatalogEntry(url, name, UBUNTU_BASE_MINIMAL, "ubuntu",
-                release.orEmpty(), releaseLabel(release.orEmpty()), "minimal", arch,
-                parts.dropLast(1).takeLastWhile { it != "ubuntu-base" }.joinToString("/").ifBlank { null },
+                release.orEmpty(), releaseLabel(release.orEmpty()), "minimal", arch, build,
                 "tar.gz", modified, size)
         }
 
