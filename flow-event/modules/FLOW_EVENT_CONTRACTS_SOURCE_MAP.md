@@ -267,7 +267,7 @@ This closes the collection-ownership item for the only collection-valued field f
 
 ## 13. Current Contracts production status — 2026-12-18
 
-The 18 aggregate domain files and common identifiers remain the 19-file production inventory. `ConnectivityChanged.transports` now has defensive immutable collection ownership. Its source-level value surface is explicitly retained, but exact compiler/API compatibility has not been verified. All other C1 open items remain open: full state invariants, authoritative producer/consumer call sites, Scope mapping, event cadence/burst and payload bounds, privacy/redaction and schema evolution. No Contracts test source or test plan was added.
+The PR #644 branch Contracts tree has 20 production Kotlin files: 18 domain aggregates, `common/Identifiers.kt` and `common/ContractSchemaVersions.kt`. Earlier 19-file statements are historical checkpoints and are superseded by the canonical schema registry increment. `ConnectivityChanged.transports` now has defensive immutable collection ownership. Its source-level value surface is explicitly retained, but exact compiler/API compatibility has not been verified. All other C1 open items remain open: full state invariants, authoritative producer/consumer call sites, Scope mapping, event cadence/burst and payload bounds, privacy/redaction and schema evolution. No Contracts test source or test plan was added.
 
 ## 16. Connectivity snapshot invariant — 2026-12-17
 
@@ -308,3 +308,8 @@ This makes the current compatibility baseline explicit; it does not prove binary
 | `common/ContractSchemaVersions.kt` | Canonical compile-time schema versions for all 18 aggregate Topics | [branch] SOURCE implemented; compatibility acceptance open |
 
 All 18 aggregate Topic declarations import and reference the corresponding named constant. Baseline: 17 × version 1; Network × version 2. This removes per-file numeric version ownership but does not provide serialization, wire compatibility, persisted-event migration or producer/consumer integration. Contracts production inventory is now 20 Kotlin files (18 domain aggregates + Identifiers.kt + ContractSchemaVersions.kt). C1 remains partial; no test source or test plan was added.
+
+
+## Schema evolution policy cross-reference — 2026-12-18
+
+The canonical version registry is `common/ContractSchemaVersions.kt`; all 18 Topic roots reference its named constants (17×schema 1, Network×schema 2). The module plan now defines conservative additive/breaking change review rules. This is a policy/source-map baseline only. No serializer, persisted-event migration, cross-process wire protocol, source/binary compatibility evidence or complete producer/consumer matrix is implied. C1 remains partial. No test source or test plan was added.
