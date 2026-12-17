@@ -256,7 +256,7 @@ fun TerminalScreen(
         val isTabBarMode = Settings.layout_mode == LayoutMode.TAB_BAR
         var showAddDialog by remember { mutableStateOf(false) }
         var selectedNewSessionEnvironment by remember {
-            mutableStateOf(terminalEnvironmentFromWorkingMode(Settings.working_Mode))
+            mutableStateOf(terminalEnvironmentFromWorkingMode(Settings.working_Mode, Rootfs.rootfsArtifact(Settings.working_Mode)?.distribution))
         }
         var startNewSessionWithRoot by remember {
             mutableStateOf(workingModeIsRoot(Settings.working_Mode))
@@ -277,8 +277,8 @@ fun TerminalScreen(
 
         // Helper function to create a new session
         fun createNewSession(workingMode: Int) {
+            Settings.working_Mode = workingMode
             if (!Rootfs.isFilesDownloaded(workingMode)) {
-                Settings.working_Mode = workingMode
                 navController.navigate(MainActivityRoutes.MainScreen.route) {
                     popUpTo(MainActivityRoutes.MainScreen.route) { inclusive = true }
                     launchSingleTop = true
@@ -300,7 +300,7 @@ fun TerminalScreen(
         }
 
         fun openAddSessionDialog() {
-            val initialEnvironment = terminalEnvironmentFromWorkingMode(Settings.working_Mode)
+            val initialEnvironment = terminalEnvironmentFromWorkingMode(Settings.working_Mode, Rootfs.rootfsArtifact(Settings.working_Mode)?.distribution)
             selectedNewSessionEnvironment = initialEnvironment
             startNewSessionWithRoot = workingModeIsRoot(Settings.working_Mode) && initialEnvironment.supportsRoot
             showAddDialog = true
@@ -367,6 +367,20 @@ fun TerminalScreen(
                             selectedNewSessionEnvironment = environment
                             if (!environment.supportsRoot) {
                                 startNewSessionWithRoot = false
+                            }
+                            val sourceId = when (environment) {
+                                TerminalEnvironmentOption.DEBIAN -> me.zerostudio.rootfscatalog.RootfsCatalog.DEBIAN_LXC_DEFAULT
+                                TerminalEnvironmentOption.UBUNTU -> me.zerostudio.rootfscatalog.RootfsCatalog.UBUNTU_WSL_STANDARD
+                                else -> null
+                            }
+                            if (sourceId != null) {
+                                val entries = runCatching {
+                                    me.zerostudio.rootfscatalog.RootfsCatalog.load(mainActivityActivity)
+                                }.getOrDefault(emptyList())
+                                val recommended = me.zerostudio.rootfscatalog.RootfsCatalog.recommended(
+                                    entries, sourceId, android.os.Build.SUPPORTED_ABIS,
+                                )
+                                if (recommended != null) Settings.linux_distribution_version = recommended.url
                             }
                         },
                     )
@@ -622,6 +636,7 @@ fun getSessionTextColor(workingMode: Int?): androidx.compose.ui.graphics.Color {
     return when (workingMode) {
         WorkingMode.ALPINE_ROOT -> androidx.compose.ui.graphics.Color(0xFFEF5350)
         WorkingMode.ARCH_ROOT -> androidx.compose.ui.graphics.Color(0xFFEF5350)
+        WorkingMode.DEBIAN_ROOT -> androidx.compose.ui.graphics.Color(0xFFEF5350)
         WorkingMode.ANDROID -> androidx.compose.ui.graphics.Color(0xFFFFA726)
         else -> MaterialTheme.colorScheme.onSurface
     }

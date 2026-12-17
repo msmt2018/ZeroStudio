@@ -13,6 +13,7 @@ import com.zerostudio.idea.terminal.libcommons.pendingCommand
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.App
 import com.zerostudio.idea.terminal.App.Companion.getTempDir
+import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
@@ -37,24 +38,12 @@ object MkSession {
             // PATH and loader paths remain isolated from the Android host.
             Environment.init(applicationContext)
             Rootfs.ensureDevelopmentEnvironment()
-            val envVariables = mapOf(
-                "ANDROID_ART_ROOT" to System.getenv("ANDROID_ART_ROOT"),
-                "ANDROID_DATA" to System.getenv("ANDROID_DATA"),
-                "ANDROID_I18N_ROOT" to System.getenv("ANDROID_I18N_ROOT"),
-                "ANDROID_ROOT" to System.getenv("ANDROID_ROOT"),
-                "ANDROID_RUNTIME_ROOT" to System.getenv("ANDROID_RUNTIME_ROOT"),
-                "ANDROID_TZDATA_ROOT" to System.getenv("ANDROID_TZDATA_ROOT"),
-                "BOOTCLASSPATH" to System.getenv("BOOTCLASSPATH"),
-                "DEX2OATBOOTCLASSPATH" to System.getenv("DEX2OATBOOTCLASSPATH"),
-                "EXTERNAL_STORAGE" to System.getenv("EXTERNAL_STORAGE")
-            )
-
-            val ubuntuArtifact: UbuntuRootfsArtifact? = if (
-                workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
+            val rootfsArtifact: RootfsArtifact? = if (
+                workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)
             ) {
-                Rootfs.ubuntuArtifact(workingMode)
+                Rootfs.rootfsArtifact(workingMode)
                     ?: throw IllegalStateException(
-                        "Ubuntu ${Settings.linux_distribution_version} is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
+                        "Rootfs ${Settings.linux_distribution_version} is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
                     )
             } else {
                 null
@@ -115,8 +104,11 @@ object MkSession {
                 setExecutable(true)
             }
 
+            localBinDir().child("init-glibc-host").apply {
+                writeText(assets.open("init-glibc-host.sh").bufferedReader().use { it.readText() })
+                setExecutable(true)
+            }
             localBinDir().child("init-ubuntu-host").apply {
-                createFileIfNot()
                 writeText(assets.open("init-ubuntu-host.sh").bufferedReader().use { it.readText() })
                 setExecutable(true)
             }
@@ -197,11 +189,7 @@ object MkSession {
                 }
             }
 
-            localDir().child("vmstat").apply {
-                if (exists().not()){
-                    writeText(vmstat)
-                }
-            }
+            pendingCommand?.env?.let { Environment.putAssignments(env, it.asList()) }
 
             pendingCommand?.env?.forEach { entry ->
                 val separator = entry.indexOf('=')

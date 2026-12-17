@@ -21,9 +21,11 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.UserManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -44,9 +46,6 @@ import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.*
-import com.zerostudio.idea.terminal.shared.android.PackageUtils
-import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
-import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import dagger.hilt.android.AndroidEntryPoint
 
 /**
@@ -102,11 +101,11 @@ class OnboardingActivity : AppIntro2() {
 
     addSlide(GreetingFragment())
 
-    if (!PackageUtils.isCurrentUserThePrimaryUser(this)) {
+    if (getSystemService(UserManager::class.java)?.isSystemUser != true) {
       val errorMessage =
           getString(
               string.bootstrap_error_not_primary_user_message,
-              MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false),
+              "`${Environment.PREFIX.absolutePath}`",
           )
       addSlide(
           OnboardingInfoFragment.newInstance(
@@ -123,7 +122,7 @@ class OnboardingActivity : AppIntro2() {
       val errorMessage =
           getString(
               string.bootstrap_error_installed_on_portable_sd,
-              MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false),
+              "`${Environment.PREFIX.absolutePath}`",
           )
       addSlide(
           OnboardingInfoFragment.newInstance(
@@ -235,9 +234,7 @@ class OnboardingActivity : AppIntro2() {
   }
 
   private fun isInstalledOnSdCard(): Boolean {
-    return PackageUtils.isAppInstalledOnExternalStorage(this) &&
-        TermuxConstants.TERMUX_FILES_DIR_PATH !=
-            filesDir.absolutePath.replace("^/data/user/0/".toRegex(), "/data/data/")
+    return applicationInfo.flags and ApplicationInfo.FLAG_EXTERNAL_STORAGE != 0
   }
 
   private fun checkDeviceSupported(): Boolean {

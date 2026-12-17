@@ -1,7 +1,7 @@
 package com.zerostudio.idea.flow.event.editor.stream
 
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
-import com.zerostudio.idea.flow.event.contracts.common.SubscriptionId
+import com.zerostudio.idea.flow.event.editor.identity.DocumentConsumerId
 import com.zerostudio.idea.flow.event.editor.identity.DocumentRevision
 import com.zerostudio.idea.flow.event.editor.identity.DocumentSequence
 import com.zerostudio.idea.flow.event.editor.identity.StreamGeneration
@@ -44,7 +44,9 @@ private sealed interface DocumentStreamMessage {
  *
  * One SharedFlow buffer is shared by all collectors; this intentionally applies backpressure from
  * the slowest collector rather than allocating one unbounded queue per subscriber. No replay is
- * provided: a new collector must present a snapshot cursor equal to the current committed cursor.
+ * provided: registration reserves its cursor before collection starts. If the stream head advances
+ * before attachment, the reservation is marked behind and must complete snapshot recovery before
+ * the collector can resume.
  *
  * Producer serialization is separate from the short state lock. The state lock is never held while
  * SharedFlow.emit suspends, allowing consumers to acknowledge and release buffer pressure.
@@ -62,7 +64,7 @@ public class DocumentChangeStream(
     replay = 0,
     extraBufferCapacity = config.bufferCapacity,
   )
-  private val activeConsumers = ConcurrentHashMap<SubscriptionId, DocumentConsumerRegistration>()
+  private val activeConsumers = ConcurrentHashMap<DocumentConsumerId, DocumentConsumerRegistration>()
   private val mutableState = kotlinx.coroutines.flow.MutableStateFlow(
     DocumentStreamState(
       documentId = documentId,
@@ -75,7 +77,7 @@ public class DocumentChangeStream(
   public val state: StateFlow<DocumentStreamState> = mutableState.asStateFlow()
 
   public fun registerConsumer(
-    subscriptionId: SubscriptionId,
+    subscriptionId: DocumentConsumerId,
     cursor: DocumentConsumerCursor,
   ): DocumentConsumerRegistration = synchronized(stateLock) {
     require(cursor.documentId == documentId)
@@ -83,7 +85,12 @@ public class DocumentChangeStream(
     require(cursor.revision == mutableState.value.lastCommittedRevision)
     require(cursor.sequence == mutableState.value.lastCommittedSequence)
     check(mutableState.value.lifecycle == DocumentStreamLifecycle.OPEN)
-    DocumentConsumerRegistration(this, subscriptionId, cursor)
+    val registration = DocumentConsumerRegistration(this, subscriptionId, cursor)
+    check(activeConsumers.putIfAbsent(subscriptionId, registration) == null) {
+      "Subscription ID is already registered on this document stream"
+    }
+    refreshSubscriberCounts()
+    registration
   }
 
   public fun events(registration: DocumentConsumerRegistration): Flow<DocumentChange> =
@@ -99,6 +106,26 @@ public class DocumentChangeStream(
       }
       .onCompletion { detach(registration) }
 
+  /**
+   * Releases a registration whose collector never attached or has already completed.
+   * A collecting registration must detach through the Flow completion path first.
+   */
+  public fun unregisterConsumer(registration: DocumentConsumerRegistration): Boolean =
+    synchronized(stateLock) {
+      check(registration.owner === this) {
+        "Consumer registration belongs to a different stream"
+      }
+      check(!registration.isAttached) {
+        "A collecting consumer must detach through its Flow completion path"
+      }
+      val removed = activeConsumers.remove(registration.subscriptionId, registration)
+      if (removed) {
+        registration.markDetached()
+        refreshSubscriberCounts()
+      }
+      removed
+    }
+
   public fun acknowledge(
     registration: DocumentConsumerRegistration,
     change: DocumentChange,
@@ -107,6 +134,7 @@ public class DocumentChangeStream(
       check(activeConsumers[registration.subscriptionId] === registration) {
         "Consumer registration is not active on this stream"
       }
+      check(registration.isAttached) { "Consumer registration is not attached" }
       val cursor = registration.cursor
       require(change.documentId == documentId && change.streamGeneration == streamGeneration)
       require(change.sequence == cursor.sequence.next()) {
@@ -152,7 +180,10 @@ public class DocumentChangeStream(
       }
       registration.updateCursor(cursor)
       refreshSubscriberCounts()
-      if (mutableState.value.laggingSubscriberCount == 0) {
+      if (
+        mutableState.value.laggingSubscriberCount == 0 &&
+          mutableState.value.pendingSubscriberCount == 0
+      ) {
         mutableState.value =
           mutableState.value.copy(requiresSnapshotForAllConsumers = false)
       }
@@ -191,7 +222,8 @@ public class DocumentChangeStream(
               incrementNoSubscriberCount()
               DocumentStreamPublishResult.NoSubscribers
             }
-            mutableState.value.requiresSnapshotForAllConsumers ->
+            mutableState.value.pendingSubscriberCount > 0 ||
+              mutableState.value.requiresSnapshotForAllConsumers ->
               DocumentStreamPublishResult.ConsumersRequireSnapshot
             else -> null
           }
@@ -225,7 +257,8 @@ public class DocumentChangeStream(
               incrementNoSubscriberCount()
               DocumentStreamPublishResult.NoSubscribers
             }
-            mutableState.value.requiresSnapshotForAllConsumers ->
+            mutableState.value.pendingSubscriberCount > 0 ||
+              mutableState.value.requiresSnapshotForAllConsumers ->
               DocumentStreamPublishResult.ConsumersRequireSnapshot
             else -> null
           }
@@ -281,7 +314,9 @@ public class DocumentChangeStream(
     val drained =
       if (policy == DocumentStreamClosePolicy.DRAIN && closeEmitted) {
         withTimeoutOrNull(config.closeTimeoutMillis) {
-          mutableState.first { it.activeSubscriberCount == 0 }
+          mutableState.first {
+            it.activeSubscriberCount == 0 && it.pendingSubscriberCount == 0
+          }
           true
         } ?: false
       } else {
@@ -289,6 +324,11 @@ public class DocumentChangeStream(
       }
 
     synchronized(stateLock) {
+      activeConsumers.values.filterNot { it.isAttached }.forEach { registration ->
+        activeConsumers.remove(registration.subscriptionId, registration)
+        registration.markDetached()
+      }
+      refreshSubscriberCounts()
       mutableState.value = mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSED)
     }
     return drained || policy == DocumentStreamClosePolicy.IMMEDIATE
@@ -302,21 +342,23 @@ public class DocumentChangeStream(
       check(registration.owner === this) {
         "Consumer registration belongs to a different stream"
       }
-      check(
+      check(activeConsumers[registration.subscriptionId] === registration) {
+        "Consumer registration is no longer reserved on this stream"
+      }
+      val cursorAtHead =
         registration.cursor.revision == mutableState.value.lastCommittedRevision &&
-          registration.cursor.sequence == mutableState.value.lastCommittedSequence,
-      ) {
-        "Consumer cursor is stale; acquire a new snapshot before subscribing"
+          registration.cursor.sequence == mutableState.value.lastCommittedSequence
+      check(cursorAtHead || mutableState.value.requiresSnapshotForAllConsumers) {
+        "Consumer cursor became stale before attachment without a recorded stream gap"
       }
-      check(activeConsumers.putIfAbsent(registration.subscriptionId, registration) == null) {
-        "Subscription ID is already active on this document stream"
-      }
+      registration.markAttached()
       refreshSubscriberCounts()
     }
   }
 
   private fun detach(registration: DocumentConsumerRegistration) {
     synchronized(stateLock) {
+      registration.markDetached()
       activeConsumers.remove(registration.subscriptionId, registration)
       refreshSubscriberCounts()
     }
@@ -360,18 +402,32 @@ public class DocumentChangeStream(
 
   private fun refreshSubscriberCounts() {
     val current = mutableState.value
+    val active = activeConsumers.values.count { it.isAttached }
+    val pending = activeConsumers.size - active
     val lagging =
-      activeConsumers.values.count {
-        it.cursor.sequence < current.lastCommittedSequence ||
-          it.cursor.revision < current.lastCommittedRevision
+      activeConsumers.values.count { registration ->
+        registration.isAttached &&
+          (registration.cursor.sequence < current.lastCommittedSequence ||
+            registration.cursor.revision < current.lastCommittedRevision)
+      }
+    val pendingBehind =
+      activeConsumers.values.any { registration ->
+        !registration.isAttached &&
+          (registration.cursor.sequence < current.lastCommittedSequence ||
+            registration.cursor.revision < current.lastCommittedRevision)
+      }
+    val requiresSnapshot =
+      when {
+        pendingBehind -> true
+        active > 0 && pending == 0 && lagging == 0 -> false
+        else -> current.requiresSnapshotForAllConsumers
       }
     mutableState.value =
       current.copy(
-        activeSubscriberCount = activeConsumers.size,
+        activeSubscriberCount = active,
+        pendingSubscriberCount = pending,
         laggingSubscriberCount = lagging,
-        requiresSnapshotForAllConsumers =
-          if (activeConsumers.isNotEmpty() && lagging == 0) false
-          else current.requiresSnapshotForAllConsumers,
+        requiresSnapshotForAllConsumers = requiresSnapshot,
       )
   }
 }

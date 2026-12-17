@@ -70,17 +70,7 @@
           android:usesCleartextTraffic="true"
           tools:replace="android:allowBackup,android:label,android:theme,android:icon"
           tools:ignore="DiscouragedApi,MediaCapabilities,UnusedAttribute">
-          <activity
-               android:exported="true"
-               android:name=".activities.CrashHandlerActivity"
-               android:windowSoftInputMode="stateAlwaysHidden">
-               <intent-filter>
-                    <action android:name="com.zerostudio.idea.REPORT_CRASH" />
-                    <category android:name="android.intent.category.DEFAULT" />
-               </intent-filter>
-          </activity>
-
-          <activity
+<activity
                android:exported="true"
                android:name=".activities.MainActivity"
                android:theme="@style/Theme.AndroidIDE">

@@ -54,6 +54,8 @@ public class JournalReplayCoordinator(
           return requireSnapshot(SnapshotRequiredReason.RETENTION_EXPIRED)
         JournalReplayResult.CursorAheadOfJournal ->
           return requireSnapshot(SnapshotRequiredReason.JOURNAL_CURSOR_AHEAD)
+        JournalReplayResult.JournalClosed ->
+          return requireSnapshot(SnapshotRequiredReason.JOURNAL_CLOSED)
         JournalReplayResult.PageBudgetTooSmall ->
           return JournalReplayOutcome.PageBudgetTooSmall
         is JournalReplayResult.Page -> {

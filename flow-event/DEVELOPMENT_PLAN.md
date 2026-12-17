@@ -1,3 +1,11 @@
+> **Runtime Startup Rollback composition-root integration（2026-12-15，PR #644）**：将既有 RuntimeStartupTransaction 接入 IDEApplication 的真实启动序列。Application Domain、Settings bridge、Connectivity bridge 按依赖顺序启动；Settings 在订阅建立且 preference sink attach 后报告 ready，Connectivity 在平台 monitor 首个快照进入 collector 后报告 ready。每个 bridge 启动步骤在补偿句柄返回前失败或被取消时自行 cancel/join；后续步骤失败时事务按逆序 cancel/join 已启动 bridge，最后关闭 Application Runtime。Runtime JVM module 不引入 Android/Hilt 依赖。当前未新增测试源码；exact-head compile/CI 尚未验证，不宣称构建通过。
+
+> **Gradle plugin repository rate-limit fallback（2026-12-15，PR #644）**：根据 PR #644 的 Flow Event/Core 验证日志，Gradle 在 root project classpath configuration 阶段访问 Maven Central 时收到 HTTP 429，尚未进入 Kotlin compile。为避免单一 Central hostname 的限流中断插件解析，在 root `pluginManagement`、root `buildscript` / dependency repositories，以及 included `composite-builds/build-logic` 的 plugin/dependency repositories 中，将 `https://repo1.maven.org/maven2/` 作为独立备用 endpoint 放在 `mavenCentral()` 之前；保留 Google Storage Central mirror、Gradle Plugin Portal 与原仓库。该改动不绕过依赖解析、不跳过任务、不降级插件；等待 exact-head Actions Core、Flow Event 和 Editor Core workflows 验证，不宣称修复已通过。
+
+> **Runtime Startup Rollback 首批生产实现（2026-12-15，PR #644）**：在 `flow-event-runtime` 新增 5 个生产 Kotlin 文件：`RuntimeStartupState`、`RuntimeStartupCompensation`、`RuntimeStartupStep`、`RuntimeStartupException`、`RuntimeStartupTransaction`。事务在执行任何步骤前验证 step ID 唯一；成功步骤返回补偿句柄；失败时按逆序在 `NonCancellable` context 执行全部补偿并聚合失败；保留原始 startup cause；调用方取消时完成 rollback 后原样传播 `CancellationException`，并附加 rollback failures。事务是 one-shot，不覆盖失败步骤未返回补偿前的部分资源，失败步骤必须自行清理。当前未接入 ApplicationEventRuntime/Hilt/IDEApplication，未添加测试源码，未宣称 exact-head 编译通过。Runtime branch 生产文件数由 38 增至 43；Runtime plan/source map 已同步。
+
+> **Runtime Health Snapshot 首批生产实现（2026-12-15，PR #644）**：在既有 Runtime owner/counter 基础上，新增 `DomainHealthSnapshot`、`HubHealthSnapshot`、`EventHubRegistryHealthSnapshot`，并在 `EventDomain`、`FlowEventHub`、`EventHubRegistry`、`ApplicationEventRuntime` 暴露按需读取 API。快照只包含 scope identity/type、生命周期状态和 publish/subscription/operation/request/resource 数量，不包含事件 payload、异常正文或敏感业务数据；Hub/Registry 列表采用防御性复制。计数是独立采样的 best-effort 诊断信息，不可用于 admission control、同步或正确性判断。本批只完成 R9 的只读快照基础，不代表 metrics、observer、trace、周期采样或 Diagnostics 集成完成。新增 3 个生产 Kotlin 文件，修改 4 个既有生产文件；不新增测试源码，遵守生产源码/地图先行门槛。PR #644 exact-head compile 尚未验证，不宣称构建通过。
+
 > **AGP plugin marker resolution repair（2026-12-15，PR #640）**：Flow Event workflow 在 Gradle project configuration 阶段、任何模块源码编译前，无法解析 `com.android.application:9.5.0`。AGP 9.5.0 的官方发布说明要求 Gradle 9.6.0，当前 wrapper 已是 9.6.0，因此不降级 AGP；将权威 `google()` plugin repository 前置，避免先经过 Central/Plugin Portal 镜像造成 Android plugin marker 解析失败。需以 exact-head 重跑确认。
 
 > **Android Lifecycle adapter compile repair（2026-12-15，PR #640）**：`LifecycleEventCollector` 曾把未公开、未使用的 AtomicBoolean 状态额外传入只接受 Job 的 `LifecycleSubscription`，现移除无效状态并保留 repeatOnLifecycle collection/cancellation 语义。`:flow-event:flow-event-android` 的 `LifecycleEventDomainExtensions` 使用 Runtime 的 `EventDomain`，但 Android 模块未声明 Runtime 依赖；现添加 `api(project(":flow-event:flow-event-runtime"))`，使公开扩展 API 的类型依赖正确传递。等待 exact-head CI 验证。
@@ -20,9 +28,9 @@
 
 # ZeroStudio Flow Event — 全场景开发计划与源码地图
 
-> 状态（2026-12-15）：Core、Contracts、Runtime、Android 的 Gradle 模块与主要生产源码已存在；Editor Gradle 模块此前为空，本轮开始补齐生产协议。Editor 专项仍处于生产实现阶段；P0 旧 EventBus 调用点审计/迁移未关闭。Testing 与 Diagnostics 模块尚未注册为正式 Gradle 模块；Benchmark 已注册但需按模块顺序推进。main exact HEAD 的 Flow Event、Editor Core、Renderer 验证失败，不能宣称构建通过。
-> 核对基线：2026-12-15，main HEAD `2bcecc0bca818846692dd226b0e533bb47b2791e`；Editor 生产源码首批工作分支 `feat/flow-event-editor-foundation`。
-> 主线状态：PR #620 合入 P1 Core，PR #621 文档复核已合并。历史 Core Verification #308 编译失败、#309 被取消；当前 main 精确 HEAD 的 Core #322 与 Editor Core/Flow Event #846 均失败于 Core 编译，APK #3352 正在运行，尚无成功验证结论。
+> 当前状态（2026-12-18，PR #644 branch `docs/flow-event-editor-mainline-audit`）：PR #644 仍 open/unmerged。Runtime 当前 63 个生产 Kotlin 文件（35 base + 28 branch-only，其中 Monitoring 20 个）；Contracts 当前 20 个生产 Kotlin 文件（18 域 + Identifiers + ContractSchemaVersions）。R8 startup transaction 与 bridge supervision 已接入，但 fault-injection/teardown acceptance 未关闭。R9 sampler、Core aggregate diagnostics、consent-gated exporter、default-off consent、bounded in-memory retention 与 Hilt/IDEApplication composition source 已接线；Settings UI consent consumer、device callback-cost evidence、exact-head Gradle/API verification 未完成。Editor 主线已有 transaction callback、document stream/journal 等生产增量，但真实消费者迁移与 acceptance 仍按 editor 专项地图推进。未新增测试源码或测试计划；前一源码 head `f5d0942e21bc335b4f87850411a4bbe498a484ae` 的 Flow Event Modules Verification run `50106730766` 正在执行；本次计划文档更新形成新的 PR head，仍须以新 head 的 Actions 结果验收，不宣称构建或测试通过。Contracts C1 仍 partial：per-domain state invariants、producer/consumer call-site evidence、Scope mapping、rate/burst/payload bounds、privacy/redaction 和 compatibility verification 仍待完成。
+> 核对基线：PR #644 base/main `d40762ae98356eecf7f81cf79d2f54a6780157fb`；Editor main baseline subtree `051479ed5a98e23a811332370ab1d11595ed7c70`（140 blobs）；PR branch 当前 Editor subtree `bbac90587e458ec63083d8be8715e3eae9c7f306`（129 blobs）。
+> 验证状态：main exact HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb` 的 Flow Event Modules Verification、Editor Core/Flow Event Validation、Build Android APK 均曾失败。PR #644 先前 Core job 在 root project classpath dependency resolution 阶段遇到 Maven Central HTTP 429（Protobuf / Gradle Plugin Publish marker），未进入 Core Kotlin 编译；当前分支已增加 repo1.maven.org 备用仓库顺序，等待新一轮 exact-head Flow Event、Editor Core、Renderer、APK 与 Actions Core workflows。不得把外部仓库限流写成源码编译错误，也不得宣称当前分支通过。
 > 目标：为 ZeroStudio 建立统一、强类型、可组合、可观测、可测试的 Kotlin Flow 事件基础设施，覆盖 IDE 当前业务与未来扩展场景。
 > 约束：简单场景保持简单；复杂场景按需引入隔离、背压、顺序、持久化和恢复能力。事件系统不替代 UI 回调、Repository、数据库事务、任务执行器或 IPC。
 
@@ -512,12 +520,12 @@ util/
 
 Gradle project：:flow-event:flow-event-contracts；package：com.zerostudio.idea.flow.event.contracts。
 
-当前 main 已有 19 个生产 Kotlin 文件（18 个业务域聚合文件 + common/Identifiers.kt）和 1 个 Contracts 测试文件。18 个 Topic root 已存在，但不等于 18 个领域均已接入业务 Producer/Consumer。
+当前 PR #644 Contracts 树有 20 个生产 Kotlin 文件（18 个业务域聚合文件 + common/Identifiers.kt + common/ContractSchemaVersions.kt）和 1 个既有 Contracts 测试文件。18 个 Topic root 已存在，但不等于 18 个领域均已接入业务 Producer/Consumer。
 
 - [Contracts 生产级开发计划](./modules/FLOW_EVENT_CONTRACTS_MODULE_PLAN.md)
 - [Contracts 独立源码文件地图](./modules/FLOW_EVENT_CONTRACTS_SOURCE_MAP.md)
 
-开发计划定义 Fact / State / Progress / Request / Terminal Outcome、Topic/schema、ID/revision、payload/privacy、producer/consumer 准入、API 兼容、测试和实施门禁。源码地图逐项记录当前 19 个生产文件、1 个测试文件、契约族和条件性拆分候选。
+开发计划定义 Fact / State / Progress / Request / Terminal Outcome、Topic/schema、ID/revision、payload/privacy、producer/consumer 准入、API 兼容、测试和实施门禁。源码地图逐项记录当前 PR 分支 20 个生产文件、1 个既有测试文件、契约族和条件性拆分候选。
 
 当前已确认的业务接线主要是 Settings 与 Network connectivity 的 app bridges；其余领域仍需真实调用点审计。Contracts 依赖 Core；Runtime 依赖 Core + Contracts，依赖方向不得反转。文件存在、业务接入、测试通过和模块 Accepted 必须分开标记。
 
@@ -627,7 +635,7 @@ DocumentChange 至少携带 documentId、projectId、editorInstanceId/source、b
 
 Gradle project：:flow-event:flow-event-runtime；package：com.zerostudio.idea.flow.event.runtime。
 
-当前 main 已有 35 个 Runtime 生产 Kotlin 文件和 8 个 Runtime 测试文件。基础 Hub / Domain / Scope / Subscription / Resource Lease / Operation / Pending Request 实现已存在；Settings 与 Network connectivity 已有首批 app-level producer/consumer bridges。Recovery、Health/Monitoring、Startup Rollback 和领域专用 Facade 仍未实现或未接入。
+当前 main 已有 35 个 Runtime 生产 Kotlin 文件和 8 个 Runtime 测试文件。基础 Hub / Domain / Scope / Subscription / Resource Lease / Operation / Pending Request 实现已存在；Settings 与 Network connectivity 已有首批 app-level producer/consumer bridges。Health/Monitoring 已有按需快照及 bounded observer/metrics/trace/latency/drop 源码；Startup Rollback 已有 one-shot transaction 并接入 IDEApplication，但 R8/R9 均未 Accepted。Recovery 与领域专用 Facade 仍未实现或未接入。
 
 - [Runtime 生产级开发计划](./modules/FLOW_EVENT_RUNTIME_MODULE_PLAN.md)
 - [Runtime 独立源码文件地图](./modules/FLOW_EVENT_RUNTIME_SOURCE_MAP.md)
@@ -855,7 +863,7 @@ include(
 |---|---|---|
 | P0 — 旧事件系统审计 | **进行中，未关闭** | 旧 EventBus 三模块仍 include；app/common/projects/preferences 及 annotation processor 仍有依赖或索引配置；P0 文档明确本地 exhaustive scan、generated source、构建和逐调用点生命周期核验未完成。 |
 | P1 — Core | **生产源码存在；当前 main exact-head Flow Event 验证待补** | Core 已有完整生产/测试源码。最近可定位的 Flow Event Modules Verification #49383409420 在旧 head 2bcecc0b 失败于 Core compile（重复声明 activeUpstreamCount）；当前 main SHA f29baf6b745d816a4e55c054bead59c2a4348a9c 未找到 Flow Event 专项 run，不能将旧 run 当作当前 head 结果。 |
-| P2 — Contracts | **首批源码已在 main；真实业务闭环和验收未完成** | 19 个生产 Kotlin 文件、1 个测试文件；18 个 typed Topic roots。已确认 Settings / Network app bridge 使用，其他域不能仅凭 Topic 声明标记已集成。 |
+| P2 — Contracts | **首批源码已在 main；真实业务闭环和验收未完成** | PR #644 当前 20 个生产 Kotlin 文件、1 个既有测试文件；18 个 typed Topic roots。已确认 Settings / Network app bridge 使用，其他域不能仅凭 Topic 声明标记已集成。 |
 | P3 — Android | **模块源码已存在；exact-head 验收待补** | flow-event-android 已存在 Lifecycle、Compose、dispatcher、callback/listener adapters 和测试；不代表 app bridge 或 Android module 当前 exact-head CI 已通过。 |
 | P4 — Editor | **部分实现** | editor-core/editor-runtime 有 Editor-specific typed events/adapters；文档与实际 editor source map 描述的 document/session producer 接线仍需逐项核对，不能当作通用 Runtime。 |
 | P5 — Runtime | **基础实现已存在；模块验收未完成** | 35 个生产 Kotlin 文件、8 个模块测试文件；Hub/Domain/Scope managers、SubscriptionGroup、Resource Lease、Operation lifecycle、Pending Request 已实现。Settings / Network 两条 app bridge 已接入。Recovery、Health/Monitoring、Startup Rollback、domain facade 和其他业务域接入仍待开发。 |
@@ -1087,12 +1095,12 @@ Repository audit findings that constrain implementation:
 - `:editor-core:editor-runtime` already contains a coarse editor Flow Event facade (`EditorDomainEvent`, `EditorEventBus`, `EditorEventHub`). It is not the ordered incremental protocol. New work must integrate with this facade and migrate the committed-change producer rather than create another global bus/hub.
 - Core EventSequence is partition-local delivery order; EventVersion/schemaVersion/journal cursor/document revision remain distinct concepts.
 
-Current Editor gate: design/source-map expansion complete for this increment; production sources not yet implemented; no Editor test sources are added until all production source-map and plan items are complete. The source map is a target contract, not evidence of file existence. Mark implementation only after the actual production file is committed.
+Current Editor gate (2026-12-15, PR #644): the mainline production source map has been reconciled against the exact Git Tree; PR #644 removes 12 superseded files and now retains 129 mapped production files, including the Editor-owned DocumentConsumerId identity. The producer callback and runtime bridge are implemented but compile-unverified; stream registry, durable Journal, snapshot recovery and real consumers remain open. No Editor test-source planning or implementation is authorized until every production responsibility is implemented and the plan/source map are reviewed against the exact tree.
 
 
-### Editor E1 production increment — 2026-12-15
+### Editor E1 production increment — historical milestone, merged
 
-The Editor production branch `feat/flow-event-editor-production` / draft PR #639 now contains the first 11 Editor protocol production files (typed revision/sequence/generation/transaction identity, Contracts identity bridge, UTF-8 byte ranges, immutable edit descriptors, payload references, commit origin and typed DocumentChange topic). The plan/source-map ledger records these as `IMPLEMENTED_SOURCE_UNVERIFIED`; no Gradle compile or tests are claimed. Editor test-source planning remains blocked until all production source-map entries are implemented and reviewed.
+The original Editor production branch `feat/flow-event-editor-production` and PR #639 were merged (merge commit `799cee7a22ed31ada5e25d461fdad52b77ea63e5`); PR #640 subsequently merged the production document-change foundation into main (merge commit `b167544a4b1ad455c397de64dcc17a0f67358f3f`). The first 11 protocol files and follow-up implementation slices below are historical development records, not open PR state. Current mainline and PR #644 source counts/status are defined by the 2026-12-15 audit checkpoint above and `modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md`.
 
 
 E1 follow-up: the inline text payload ceiling is now 64 KiB; oversized replacements must use immutable payload references. UTF-8 byte length is counted without an intermediate ByteArray, and committed ranges are validated for order/non-overlap. The additional sources are tracked in the Editor source-map ledger. These changes are committed but remain compile-unverified; no tests were added or run.
@@ -1127,13 +1135,11 @@ Editor L3 stream increment: added bounded per-document SharedFlow delta streams,
 
 Editor Journal increment: committed bounded cursor-addressable journal, SHA-256 event integrity, retention, replay pages, checkpoint contract, in-memory volatile implementation and durable storage SPI. Dispatcher writes the journal before live delivery; append failure fails closed and forces snapshot recovery. The in-memory implementation is not durable and no durable backend is complete. No Editor tests were added; sources remain unverified.
 
-## Editor 分支与源码状态复核（2026-12-15）
+## Editor 分支与源码状态复核（2026-12-15，已由 PR #644 校正）
 
-本节更正历史 Editor 状态描述。main 当前已注册 :flow-event:flow-event-editor Gradle project，但模块目录只有 build.gradle.kts，尚无 Editor src/main 源码。独立分支 feat/editor-renderer-flow-event-expansion 的 flow-event/ 树仅含总体计划、README、audit、Core 和 Android，未发现 Editor 模块或 Editor 生产源码。
+此前“main 只有 build.gradle.kts / Editor src/main 为空 / PR #639 尚未合并”的记录已过期。PR #639 已合并，PR #640 将生产基础合入 main。当前 main 审计基线的 Editor Git Tree 为 140 个 Kotlin 文件；PR #644 在指定分支移除了 12 个无生产调用点的过期/重复源码，当前 PR head 保留 128 个与实现台账一一对应的生产文件。完整 main baseline 路径/blob 清单见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`，当前状态见 `modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md`。
 
-专用分支 feat/flow-event-editor-production 的 PR #639 目前未合并，文件清单包含 128 个 Kotlin 生产源码文件。源码已覆盖 typed publisher/subscriber、DocumentChange stream、identity/revision/transaction、payload limits、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/search/history/save/formatting/file/code intelligence/structure。逐文件清单与状态见 modules/editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md，跨分支证据见 modules/editor/BRANCH_AUDIT_2026-12-15.md。
-
-准确状态：源码存在于 PR 分支，但未合并、未完成精确 head 编译验收。PR #639 对应的 Flow Event Modules Verification run 结果为 cancelled，不是通过。真实 editor-api/Sora/DocumentProvider/FileWatcher producer 接线、Runtime scope owner 生命周期、durable Journal Storage adapter、真实 renderer visible-range 消费及 parser/LSP 请求取消接线仍未完成。测试源码规划与开发继续延后，直到完整生产源码地图和专项计划实现完毕。
+PR #644 已新增 editor-api 的 immutable committed transaction callback、PieceTree 的有序 post-commit publisher、editor-runtime 的 bounded Flow source/binding，以及 StreamGeneration allocator。当前仍未完成 Runtime stream registry 创建/替换编排、durable Journal/payload retention、snapshot/resync、Sora/DocumentProvider/FileWatcher adapters、renderer visible-range consumer、parser/LSP cancellation 与旧 EventBus 调用点迁移。PR #644 exact-head compile 尚未运行；不能把源码存在或 PR mergeable 当作构建通过。Editor 测试源码规划/开发继续关闭，直到全部生产源码职责实现并复核。
 Editor journal replay increment: added bounded replay requests, explicit replay outcomes and an integrity-checked coordinator. Replay applies entries through the same processor continuity gate, is permitted only for recoverable gaps, and completes only at the exact live stream head. Otherwise it requires snapshot recovery or further paging. The live collector must be paused during replay. No Editor tests were added; sources remain unverified.
 
 Editor adapter/lifecycle increment: added protocol capability declarations, contiguous transaction batching, editor-api committed-transaction adapter, lifecycle-owned stream collector, external-file reconciliation orchestration, undo/redo bridge, save lifecycle bridge and independent metadata revision. These adapters do not become authoritative document storage; editor-api remains the transaction owner. No Editor tests were added; sources remain unverified.
@@ -1154,3 +1160,208 @@ Editor stream memory-budget increment: stream buffers now separately bound inlin
 
 
 Editor Android integration increment: added bounded callback-to-Flow source for authoritative post-commit transaction records, lifecycle-owned transaction stream adapter with fresh adapter/batcher per active interval and lifecycle-gated read-only EditorSession state projection. The Android module exposes the Editor protocol dependency. Sora ContentListener callbacks are explicitly not treated as authoritative commit records; transaction identity/revision/sequence must come from editor-api commit owner. Android integration source map is `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`. Compile verification remains pending; no Editor tests or test planning were added.
+
+
+## Mainline audit checkpoint — 2026-12-15 (PR #640 merged)
+
+- Confirmed PR #640 is merged into `main` at merge commit `b167544a4b1ad455c397de64dcc17a0f67358f3f`; the Editor foundation and associated Core/Android build repairs are no longer pending branch work.
+- Audited current `main` HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`. The Editor module now contains a `src/main/kotlin` source tree; the earlier “module has only build.gradle.kts / no production source” statement is historical and must not be used as current status.
+- The production source map and module plan contain stale or conflicting status snapshots. This checkpoint records the merge fact and mandates a per-file tree reconciliation before any source is declared missing or duplicated.
+- No Editor test-source planning or implementation is authorized by this checkpoint. Production-source completeness, ownership boundaries, and live integration gaps remain the gate.
+- Validation is not inferred from PR merge: exact-head workflow outcomes must be read separately; no passing build/test claim is made here.
+
+
+> **Editor authoritative commit producer boundary（2026-12-15，PR #644）**：editor-api 新增 `CommittedDocumentTransaction` 与 `EditorDocument.addCommittedTransactionListener`；PieceTreeEditorDocument 在成功 apply 与 undo/redo 后发布不可变提交记录。普通 edits 同时携带 base-revision UTF-8 byte ranges 与 post-commit UTF-8 byte ranges；undo/redo 明确标记 full replacement，要求通过版本化 snapshot 恢复。EditTransaction 支持 transactionId/operationId/sourceEditorInstanceId 元数据。该提交建立了权威 Document producer callback contract，但尚未接入 Flow Event EditorEventAdapter、StreamGeneration owner、bounded callback overflow recovery 或 SnapshotProvider。未新增 Editor 测试源码，尚未进行 exact-head compile 验证。
+
+
+> **Editor Runtime producer bridge（2026-12-15，PR #644）**：新增 `EditorDocumentCommittedTransactionSource` 与 `EditorDocumentFlowEventBinding`，并让 editor-runtime 依赖 flow-event-editor。桥接器在采样 initialRevision 前先注册文档提交监听，使用有界 Channel，溢出时显式失败；按 UTF-8 byte offset 映射 transaction edit 与 post-commit ranges。超限 edits 和 undo/redo 转为 full-replacement，必须由 snapshot/resync 恢复。当前仍缺 Runtime StreamGeneration registry、DocumentStreamRegistry 初始化/替换、Journal/payload retention、snapshot recovery 和真实消费者接线；不宣称端到端集成完成。
+
+
+> **Editor StreamGeneration owner primitive（2026-12-15，PR #644）**：editor-runtime 新增 `DocumentStreamGenerationAllocator`，使用全局单调 AtomicLong 分配器避免为每个历史打开文档永久保留计数器；替换时必须传入当前 stream generation，保证新值严格递增。默认仅保证进程内单调；durable Journal 落地后，启动时必须从持久化元数据恢复 high-water mark。该类不代替 stream registry，也不宣称已完成创建/替换编排。
+
+
+> **Full-replacement consumer safety（2026-12-15，PR #644）**：`DocumentChangeProcessor` 现在在连续 revision/sequence 路径中也强制识别 `isFullReplacement`，记录最小恢复游标并进入 GAP_DETECTED，返回 `PROJECTION_REQUIRES_SNAPSHOT`；不会把空 edits 当作成功 no-op，也不会提前推进 consumer cursor。snapshot provider/install/cursor rebase 仍由 runtime/consumer owner 接线。
+
+
+
+## Runtime producer lifecycle orchestration — 2026-12-15 (PR #644)
+
+Added the concrete Editor Runtime owner in `:editor-core:editor-runtime`:
+
+`EditorDocument → EditorDocumentCommittedTransactionSource → DocumentChangeStream → DocumentChangeDispatcher → EditorEventAdapter → DocumentStreamRegistry`.
+
+Production files:
+- `EditorDocumentJournalFactory.kt`: dependency-injection boundary for a per-generation Journal; null explicitly means no Journal.
+- `EditorDocumentStreamRuntimeConfig.kt`: bounded callback admission and per-stream resource limits.
+- `EditorDocumentStreamSession.kt`: session-level producer and Journal teardown.
+- `EditorDocumentStreamRuntime.kt`: serialized open/replace/close/closeAll, monotonic generation allocation, initial cursor seeding, stream registry ownership and adapter lifecycle.
+
+The Runtime does not fabricate durable storage. `InMemoryDocumentChangeJournal` remains VOLATILE; crash-consistent Journal storage and external payload retention remain open. Snapshot provider/installer wiring and real renderer/parser/LSP/search/save/file-provider consumers remain open. No Editor test sources or test plans were added. The new files are committed but not compile-verified.
+
+
+
+## Editor stream compile-blocker repair — 2026-12-15
+
+The CI-discovered Editor production compile blockers were corrected on PR #644:
+- Added the Editor-owned `DocumentConsumerId` identity rather than importing a non-existent Contracts `SubscriptionId`.
+- Updated `DocumentChangeStream` and `DocumentConsumerRegistration` to use the canonical Editor consumer identity.
+- Reworked `DocumentResyncCoordinator.resynchronize` to materialize the timeout/recovery result before returning it, making the function's return path explicit.
+
+This is a source correction only. Exact-head CI must confirm compilation. Existing Flow Event Core test failures and Editor Renderer compile failures are separate work items; they are not claimed fixed here.
+
+
+
+## Runtime teardown hardening — 2026-12-15
+
+Hardened `EditorDocumentStreamRuntime.closeAll`: teardown now proceeds in stable DocumentId order under a non-cancellable cleanup boundary. A failure for one document is reported through the configured failure callback and represented as a false result without preventing cleanup of subsequent documents. Individual close always attempts IMMEDIATE stream closure after a DRAIN failure and removes the session from the runtime registry even if Journal close fails. This is production lifecycle code; no tests were added.
+
+
+## Exact-head compile compatibility correction — 2026-12-15
+
+The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d249075704e2a2e77479`) reached Kotlin compilation and failed because an existing `DefaultEditorFacadeTest.FakeDocument` implementation does not implement the newly added `EditorDocument.addCommittedTransactionListener` member. No test source was modified. The Editor API now supplies an explicit default implementation that throws `UnsupportedOperationException` for document owners that have not implemented committed-transaction notifications; production owners that support the Flow Event bridge must override it. This preserves source compatibility without silently returning a no-op subscription or claiming notification support. Re-run exact-head production verification before marking this correction complete. This is a compile-compatibility repair only; it does not open the Editor test-source gate.
+
+
+## Editor snapshot provider integration — 2026-12-15 (PR #644)
+
+The Android-independent `editor-runtime` now exposes a concrete `DocumentSnapshotProvider` on each `EditorDocumentStreamSession`. It acquires the authoritative `EditorDocument.snapshot()` lease, maps the snapshot version to both `DocumentRevision` and `DocumentSequence` using the same V→(revision V, sequence V) invariant as `EditorDocumentCommittedTransactionSource`, and rejects requests for another document, another stream generation, or a snapshot older than the requested recovery floor. The lease adapts bounded UTF-8 byte-range reads without joining the document into a String; it owns and closes only the immutable snapshot. The provider is retired when its producer session stops, preventing later acquisitions against a replaced generation. Projection-specific atomic installation and cursor rebase remain consumer-owned and are not fabricated here. Durable Journal storage remains deferred pending a real shared Storage transaction owner; PieceTree snapshots are immutable in-memory document roots, not a crash-consistent journal.
+
+
+## Editor consumer runtime integration — 2026-12-15 (PR #644)
+
+The editor-runtime consumer lifecycle now has a production orchestration layer outside the 129-file Kotlin/JVM Editor protocol inventory:
+
+- `EditorDocumentConsumerRuntime` owns consumer registration, lookup, deterministic close/closeAll and collector teardown.
+- `EditorDocumentConsumerSession` exposes the per-consumer processor, stream registration, job state and Journal durability classification without taking ownership of the producer.
+- `EditorDocumentConsumerRecovery` attempts bounded Journal replay first, then falls back to a bounded snapshot/resync path. Snapshot installation is gated until the authoritative snapshot cursor equals the committed stream head; a snapshot that has already become stale is rejected and reacquired.
+- `EditorDocumentConsumerRuntimeConfig` bounds page size, replay rounds, snapshot retries and recovery timeout.
+- The producer session exposes its Journal internally to the same Runtime module; Journal ownership and close remain with `EditorDocumentStreamRuntime`.
+
+The caller must supply a real atomic `DocumentChangeApplier` and projection-specific `DocumentSnapshotInstaller`. This tranche closes the generic runtime orchestration gap but does not fabricate renderer/parser/search projection implementations. Durable Journal storage and payload retention, concrete renderer/LSP/search/save/file-provider consumers, and legacy EventBus call-site migration remain open. The Editor protocol tree count remains 129 because these five integration sources are owned by `:editor-core:editor-runtime`, not `:flow-event:flow-event-editor`.
+
+No Editor test source or test plan was added. Exact-head compile and integration are unverified; no build or recovery-success claim is made.
+
+
+## Editor consumer registration race closure — 2026-12-15 (PR #644)
+
+The consumer runtime tranche was followed by a stream-level handoff correction. A consumer is now reserved under the document stream lock before the collector's Flow subscription begins. Pending registrations are counted separately from attached collectors. If a document commit arrives before attachment, the stream advances its committed head, marks snapshot recovery as required and refuses to claim the delta was delivered. Attachment may proceed with the reserved stale cursor only under that explicit gap state; the consumer recovery owner must replay or install a current snapshot and rebase before resuming. Pending registrations are released when a collector is cancelled before start, and DRAIN waits for pending plus attached consumers.
+
+This closes a producer/collector startup race in the no-replay SharedFlow design. It updates existing production files and does not add Editor test sources. Exact-head compile and runtime verification remain pending.
+
+
+> **Exact-head validation status update (2026-12-15):** commit `cbf83e323b9c844d3ba149bbf830490773d317b0` 的关联 workflow runs（49450414441、49450414466、49450414429、49450414558、49450414543）均以 `cancelled` 结束。Cancelled 不等于通过，也不代表源码失败；本分支尚无该 commit 的有效 CI 通过证据。Startup transaction 已接入 IDEApplication composition root，后续需审查 readiness/failure/cancellation/rollback edges。生产源码/地图/计划门槛未关闭前，不新增测试源码或测试规划。
+
+> **Editor production audit follow-up (2026-12-15, PR #644)**: Reviewed the active Editor plan and the current Journal/payload contracts. `JournalStorageAdapter` remains an SPI only; `InMemoryDocumentChangeJournal` is VOLATILE and does not pin external payload resources. `ChangePayloadStore` specifies bounded reads and SHA-256 integrity verification, but concrete retention/pinning is not closed. Concrete projection adapters (Renderer, LSP, Search, Save) and actual Sora/DocumentProvider/FileWatcher producers remain outstanding. This audit does not mark those items complete and does not open the Editor test-source gate. Next production increment must implement real owner-backed persistence/payload retention and consumer adapters, not placeholder implementations. Exact-head build status remains unverified.
+
+
+> **Editor D-Journal production-source map expansion (2026-12-15)**: The existing Journal SPI and in-memory implementation are explicitly classified as VOLATILE. A dedicated source-first tranche is now tracked for bounded versioned record codec, crash-consistent segment/manifest storage, recovery scanner, durable SPI implementation, payload-retention leases and runtime factory/generation metadata. The durable implementation remains NOT IMPLEMENTED; no durability claim is made. Concrete projection installers and renderer/parser/search/save/file-provider consumers plus legacy EventBus migration also remain open. The Editor E9 production-source closure and E10 test-source gate remain closed.
+
+
+> **Runtime status correction (2026-12-15, PR #644 head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** The older summary above stating that R8 was not wired into the application composition root is superseded. `IDEApplication.startFlowEventRuntime` now starts Application Domain, Settings bridge and Connectivity bridge in order and registers reverse-order cancellation/close compensations. This is implementation evidence, not acceptance. R9 has since added a bounded per-Hub observer, fixed-cardinality metrics, bounded trace, fixed-bucket latency and drop/failure counters; periodic sampling, Core queue/backpressure observation and Diagnostics export remain open. The latest exact-head Actions set was cancelled/pending; no successful build or test is claimed. Test-source work remains gated until production source maps/plans and consumer responsibilities are complete.
+
+
+## Editor Journal payload-retention production increment — 2026-12-15
+
+PR #644 current Editor protocol tree is now 130 Kotlin production files (subtree SHA `f4726150247afd7b59526a6ca55813ae0924c369`, Git Trees API `truncated=false`). Added `journal/ChangePayloadRetention.kt`, integrated optional immutable payload pins into the bounded in-memory Journal, and added the explicit `PAYLOAD_UNAVAILABLE` append rejection. Pins are acquired before batch admission, rolled back on rejection/cancellation, and released when entries leave retention or the Journal closes. This does not make the journal durable: durable record codec, atomic segment/manifest publication, recovery scanner, concrete storage-owned payload retention and runtime durable factory remain incomplete. Renderer/parser/search/save consumers, projection installers and legacy EventBus call-site migration remain open. Editor test-source planning/implementation remains blocked until E9 production-source closure and review.
+
+
+### Editor E5 journal dispatch consistency — 2026-12-15
+
+When payload retention rejects a committed transaction, `DocumentChangeDispatcher` now marks the journal out of sync and does not advance the live stream. This closes the dispatch-side half of the new payload-retention rejection path; it does not provide a durable payload backend. Editor source inventory remains 130 Kotlin production files; subtree SHA `f4726150247afd7b59526a6ca55813ae0924c369`.
+
+
+### Editor E5 closed-journal semantics — 2026-12-15
+
+The in-memory Journal's close operation releases payload pins; its replay API now explicitly returns `JournalClosed` after closure, cursor/checkpoint lookup no longer succeeds, and the replay coordinator requests snapshot recovery with `JOURNAL_CLOSED`. This avoids replaying external references after releasing their retention leases. Editor source inventory remains 130 Kotlin production files; subtree SHA `f4726150247afd7b59526a6ca55813ae0924c369`.
+
+
+> **Contracts production-source tranche (2026-12-15, PR #644):** Event-level KDoc was added to five existing Contracts aggregate files (Terminal, AI Assistant, Network, Editor and Workspace), documenting domain ownership, Runtime scope mapping and content/privacy boundaries. This does not mark those domains Integrated or Accepted; the remaining 13 domain files and all real producer/consumer call sites remain subject to source-level review. No test source or test plan was added.
+
+
+### Cursor metadata after close — clarification
+
+The journal may still resolve a cursor from its retained in-memory metadata after close; this does not authorize replay. `replayAfter` is the authoritative closed-state gate and returns `JournalReplayResult.JournalClosed`, while checkpoint lookup returns null. This lets the replay coordinator distinguish a closed journal from an expired cursor and fall back to snapshot recovery without exposing unpinned payload entries. Current Editor subtree SHA: `f4726150247afd7b59526a6ca55813ae0924c369` (130 Kotlin blobs, `truncated=false`).
+
+
+## PR #644 — production source increment checkpoint (2026-12-16)
+
+Contracts KDoc review was expanded to the remaining 13 aggregate domain files (Collaboration, Debugger, Git, Interaction, Lifecycle, LSP, Plugin, Preview, Project/Build, Search, Security, Settings and Storage). Together with the previously handled Terminal, AI Assistant, Network, Editor and Workspace files, public payload data-class declarations now have domain-owner and boundary descriptions across the 18 aggregates. This is not a declaration-level semantic/compatibility acceptance: per-field invariants, real producer/consumer call-sites, Scope mapping, cadence/payload limits and schema evolution remain to be audited.
+
+Latest checked PR head before this tranche was `f85f41fabe05611b5442582b4f33ec0a088a6755`; Actions at that head were not green. Flow Event Core reported 3 existing test failures; Android adapter compilation failed due to unresolved `CallbackFlowAdapter` and a missing `documentId` argument; Editor renderer compilation reported multiple API mismatches; Editor Core reported the same 3 test failures; APK validation reported an Actions test failure plus Android adapter compile failure. These are exact logged findings from that head and must be rechecked at the new head. This tranche adds no test sources and does not authorize test planning.
+
+
+## Android Editor adapter compile remediation — 2026-12-16
+
+The production sources `CommittedTransactionCallbackSource.kt` and `LifecycleCommittedTransactionAdapter.kt` were corrected based on exact workflow diagnostics from head `f85f41f...`: the callback source now uses the real bounded `callbackFlowFromListener` function and Core's capacity default; the lifecycle adapter binds `EditorEventAdapter.documentId` from the dispatcher. These are targeted compile-error fixes, not a claim that the Android module now compiles. Exact-head Actions must be checked after the commit. No test source was modified or planned.
+
+
+> **Runtime bounded monitoring production increment（2026-12-17，PR #644）**：Runtime 新增 9 个生产 Kotlin 文件，落地可选、per-Hub owned/closeable 的 `RuntimeEventObserver` SPI 与内置 `EventMonitor`。监控只保存操作类型、耗时、成功/失败类别、Topic ID 和 Scope type；不保存事件 payload、Scope instance ID、correlation ID、异常对象或异常正文。Metrics 使用固定 enum cardinality，latency 使用固定桶，有界 trace 使用固定容量，drop counter 饱和递增。已接入 Domain create/close、publish/tryPublish、subscribe、resource lease/operation/request registration 和 Hub close；observer callback exception 不影响业务投递并进入 health snapshot。Hub 完成资源和 bus shutdown 后关闭 observer。该批修改 Runtime 生产源码与计划/地图/README 共 20 个文件；没有新增测试源码或测试计划。R9 仍未 Accepted：周期采样、Core queue/backpressure observer、Diagnostics exporter、采样策略审查和 exact-head compile 仍待完成；不宣称构建或测试通过。
+
+> **Public contract declaration documentation audit (2026-12-17, PR #644; audit reference head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** Added KDoc to all 18 domain `*Topics` objects and every public enum declaration, complementing existing public payload KDoc coverage. Added stable-identifier KDoc for the 32 common ID value classes and clarified the Settings/Connectivity app bridge ownership boundaries. This closes declaration-level documentation coverage only; it does not close per-field invariants, scope mapping, cadence/burst limits, payload bounds, privacy, compatibility, producer/consumer call sites, integration, tests, or acceptance. No test source or test plan was added.
+
+
+> **Contracts field-boundary production increment（2026-12-17，PR #644）**：完成 18 个领域聚合源码的第一轮字段边界审查。自由字符串标识符复用 Contracts common 的统一校验，强制非空且最大 256 字符；补充可选 networkType 与 previousBranchId 边界、BuildState progress 状态一致性和 SearchResultPageAvailable offset/count 溢出保护；并为 revision/path/output/storage/transport/diagnostics/pressure/progress 字段补充语义 KDoc。此批涉及 18 个领域生产源码文件、common 标识符实现和 3 个计划/源码地图文档，共 22 个文件。C1 仍为 partial：逐字段状态机、真实 producer/consumer、Scope 映射、频率/负载预算、隐私与 schema evolution 未全部关闭。未新增测试源码或测试计划。
+
+
+> **Runtime inventory and validation reconciliation (2026-12-17, PR #644; audit head `a6b41be89ffbecea30c14e193cbd0db7a8c0acae`):** Runtime production inventory is 53 Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). The last complete Actions set is on older head `62fa6e1c5e06bab180f5076087c282ec242cfcd5`: Actions Core passed; Flow Event Core had 3 test failures; Editor Core dependency resolution failed on Maven HTTP 429; Editor Renderer production compilation failed; APK compile and Actions unit tests failed. The Actions unit-test assertion was corrected on this branch, but no workflow runs are associated with the current audit head, so no current-head BUILD/TEST pass is claimed. R8 remains SOURCE / INTEGRATION, not Accepted; R9 is source-implemented but not Accepted. Flow Event test sources remain unchanged.
+
+
+> **Contracts field-boundary hardening (2026-12-17, PR #644):** Added field-level KDoc across all 18 domain aggregates for stable identifiers, revisions, counts, progress and opaque resource handles. The shared stable-ID validator now rejects blank values, values over 256 characters and ISO control characters; optional notification action IDs use the same validator. Network connectivity snapshots reject disconnected states that advertise Internet capability or validation, and platform network labels are bounded/control-character checked. This remains a partial C1 source audit: defensive collection immutability, full state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open. No test source or test plan was added.
+
+> **R8 startup readiness verification (2026-12-17):** `RuntimeStartupCompensation` now has a default no-op `verify()` hook. `RuntimeStartupTransaction` invokes every completed step's verification after the ordered start sequence and before marking STARTED, then checks caller cancellation. The Application Settings/Connectivity bridge compensation verifies that its long-lived Job is still active and surfaces normal or exceptional termination before startup commit, allowing the existing transaction to roll back in reverse order. Fatal JVM `Error` is rethrown unchanged after rollback rather than wrapped in `RuntimeStartupException`. This closes only the pre-commit early-termination window; post-commit bridge supervision, full fault-injection evidence and exact-head verification remain open. No test source or test plan was added.
+
+> **R9 bounded-memory follow-up (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** `RuntimeEventObservation.topicId` is limited to 256 characters and rejects ISO control characters. `FlowEventHub.observe` now isolates both observation construction and observer callback Exceptions, preventing invalid optional metadata from masking a business operation. Trace capacity is hard-bounded to 1..4096 entries (default 256). `RuntimeEventObserver.NONE` is explicitly documented as the stateless shared no-op exception; stateful observers remain per-Hub owned. Periodic sampling, Core queue/backpressure observation, Diagnostics export, post-commit bridge supervision and exact-head validation remain open. No test source or test plan was added.
+
+> **R9 delivery-admission metrics (2026-12-17):** Publish/tryPublish observations now preserve the fixed-cardinality admission outcome (`ACCEPTED`, `PARTIALLY_ACCEPTED`, `NO_SUBSCRIBERS`, `REJECTED`) separately from thrown-operation failure. Per-operation metrics expose saturating counters for each outcome; rejection reasons, subscriber identities and payloads are not retained. This prevents `NoSubscribers` and `Rejected` return values from being misreported as ordinary accepted deliveries. No tests were added; exact-head validation remains open.
+
+> **R9 delivery-admission metrics (2026-12-17):** `PUBLISH` and `TRY_PUBLISH` observations now preserve the fixed-cardinality admission outcome (`ACCEPTED`, `PARTIALLY_ACCEPTED`, `NO_SUBSCRIBERS`, `REJECTED`) separately from thrown-operation failure. Per-operation metrics expose saturating counters for each outcome; rejection reasons, subscriber identities and payloads are not retained. `successCount` is explicitly operation completion without an exception, not proof that delivery was accepted. This prevents `NoSubscribers` and `Rejected` return values from being misreported as accepted deliveries.
+
+
+> **R9 delivery outcome source-map reconciliation (2026-12-17):** Runtime inventory is 53 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). The monitoring tree/table now includes `RuntimeEventDeliveryOutcome.kt`; publish admission counters are separate from thrown-operation success/failure counts. The current audit reference head before this documentation commit is `a6b41be89ffbecea30c14e193cbd0db7a8c0acae`. No test source was added.
+
+> **R9 delivery-admission telemetry checkpoint (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** Publish and tryPublish results are now recorded as four fixed-cardinality admission outcomes, independently from thrown-operation failures. Runtime inventory remains 53 production Kotlin files (35 base + 18 branch-only, including 10 Monitoring files). No exact-head Actions run exists; no build/test pass is claimed. No Flow Event test source was added.
+
+
+> **Current branch checkpoint (2026-12-17, PR #644 audit head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** Runtime source inventory is 53 production Kotlin files (35 base + 18 branch-only). R8 pre-commit verification and R9 bounded-memory/admission telemetry sources are present; neither is Accepted. No workflow run is associated with this exact head, so compile/test status remains unverified. Flow Event test-source work remains gated by production map/plan closure.
+
+> **R8 post-commit bridge supervision (2026-12-17):** The application now retains the Settings and Connectivity bridge Jobs after the startup transaction commits. A supervisor waits for the first unexpected normal/exceptional bridge completion, cancels sibling bridge Jobs, and closes `ApplicationEventRuntime` in a NonCancellable cleanup block. The pre-commit `verify()` barrier still routes early termination through reverse-order transaction rollback. This is fail-closed Runtime teardown, not app-process termination. R8 remains not Accepted until fault-injection, parent-cancellation, rollback aggregation, close-failure and exact-head build evidence are complete; no test source or test plan was added.
+
+> **R8 post-commit bridge lifetime checkpoint (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** `IDEApplication` now retains the Settings and Connectivity bridge Jobs after startup commit. A supervisor waits for the first unexpected normal/exceptional completion, cancels sibling bridges, and closes `ApplicationEventRuntime` under `NonCancellable`. Pre-commit early termination remains covered by `RuntimeStartupCompensation.verify()` and reverse-order transaction rollback. This is fail-closed Runtime teardown, not app-process termination. R8 remains not Accepted until fault-injection, parent-cancellation, rollback aggregation, close-failure and exact-head build evidence are complete. No Flow Event test source or test plan was added.
+
+> **PR #644 current audit checkpoint (2026-12-17, branch `docs/flow-event-editor-mainline-audit`, HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`):** Runtime inventory is 53 production Kotlin files (35 base + 18 branch-only); Contracts inventory is 19 production Kotlin files (18 domain aggregates + common identifiers). R8 now has pre-commit verification and post-commit fail-closed bridge supervision. R9 has bounded observer/metrics/trace/latency/drop counters and fixed-cardinality publish admission outcomes; periodic sampling, Core queue/backpressure integration and Diagnostics export remain open. C1 field-level KDoc and stable-ID validation are partial; collection immutability, full state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open. No current-HEAD Actions run exists; no BUILD/TEST pass is claimed. The latest complete workflow set is on old SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`. Flow Event Core's three failing test cases were identified as test assumptions/logic defects and remain unmodified under the source-first gate. The unrelated `core/actions` revision assertion was corrected; Editor Core HTTP 429 and Editor Renderer compilation failures remain unresolved. PR is open and unmerged.
+
+> **Runtime monitor and Contracts immutability tranche (2026-12-18, PR #644):** The built-in Runtime EventMonitor now serializes observation admission, coherent snapshot collection and close; metric, trace and latency collection views returned by snapshots are defensive unmodifiable copies. Contracts `ConnectivityChanged.transports` now snapshots its input into an unmodifiable EnumSet, preserving the public source-level value surface (constructor names/defaults, destructuring, copy and structural equality). Runtime R9 and Contracts C1 remain partial: periodic sampling, Core queue/backpressure, Diagnostics export, remaining state invariants, Scope mapping, cadence/burst budgets, privacy/schema evolution and compatibility evidence remain open. No test source or test plan was added; exact-head compile is not yet verified.
+
+
+> **Runtime immutable snapshot value models (2026-12-18, PR #644):** Added a shared immutable collection snapshot helper and hardened EventMonitorSnapshot, EventTraceSnapshot and EventLatencySnapshot so their constructors and copy methods cannot expose mutable collection aliases. Snapshot models validate histogram shape/counts, trace capacity, metric non-negativity and unique metric dimensions while retaining destructuring/copy/value semantics. Runtime inventory is now 54 production Kotlin files (35 base + 19 PR-only). This is source-level implementation only; exact-head compile, binary API verification, periodic sampling, Core queue/backpressure and Diagnostics export remain open. No test source or test plan was added.
+
+> **Runtime health snapshot lock-scope audit (2026-12-18, PR #644):** `FlowEventHub.healthSnapshot()` now captures the Domain reference list under the Hub mutex and samples Domain counters after releasing it, avoiding child sampling inside the Hub registry critical section. Hub/Registry snapshot collections now use Java-enforced unmodifiable defensive copies. These snapshots remain best-effort diagnostics, not transactional or synchronization primitives. Exact-head compile remains unverified; no test source or test plan was added.
+
+## PR #644 — Runtime identity / observability and Contracts invariant increment (2026-12-17)
+
+- Runtime adds one production source file, `internal/RuntimeIdentifierValidation.kt`; current PR Runtime production inventory is 55 Kotlin files.
+- Runtime Hub, resource lease and startup identities share bounded control-character validation without silent normalization. Startup rollback collections are Java-level unmodifiable snapshots.
+- Runtime monitoring DTOs enforce saturating counter consistency, publish-only delivery outcome counts, latency histogram totals, aggregate metric/latency agreement and trace/sample bounds.
+- Contracts now enforces the documented `ConnectivityChanged.networkType` single-transport rule; the existing Android bridge uses `singleOrNull()`.
+- Flow Event and Actions Core validation workflows include the dedicated PR branch in push filters.
+- No tests or test plans were added. R8/R9 and Contracts C1 remain partially open; no exact-head build/test success is claimed.
+
+> **Runtime R9 periodic/Core queue/Diagnostics production tranche and Contracts schema baseline — 2026-12-18 (PR #644):** Added PeriodicEventSampler as a caller-scope-owned, sequential, non-overlapping sampler; FlowEventHub.startPeriodicSampling owns one sampler per Hub and cancels/joins it before Domain teardown. Added CoreQueueObserverAdapter over the existing InMemoryEventBus lifecycle/backpressure counters; it exports only bounded aggregate counts and never retains scope labels or event payloads. Added DiagnosticsEventExporter with an allow-listed projection of fixed-cardinality metrics and latency buckets; trace entries/topic IDs and payload-bearing fields are excluded. All 18 Contracts topic roots now declare an explicit schema version (17 at version 1; Network remains at its existing version 2). Runtime production inventory is 57 Kotlin files (35 base + 22 PR-only). These are SOURCE changes; no tests/test plans were added, and exact-head compilation, API compatibility and runtime acceptance remain unverified. Core queue counts are best-effort diagnostics, not admission control or delivery acknowledgements.
+
+ 
+> **Core diagnostics capability boundary — 2026-12-18 (PR #644):** Added the optional public Core API CoreEventBusDiagnostics/CoreEventBusSnapshot and implemented it in InMemoryEventBus. Runtime CoreQueueObserverAdapter now depends on this capability interface rather than the Core internal implementation package. Scope IDs are input-only, unique and capped by the Core API; the returned snapshot contains aggregate counts only. This avoids coupling Runtime to InMemoryEventBus internals. The counters remain independent best-effort lifecycle diagnostics, not SharedFlow buffer occupancy, exact queue depth or admission control. No tests/test plans were added; exact-head compilation remains pending.
+
+
+## Contracts schema-version registry — 2026-12-18
+
+The 18 aggregate domain Topic declarations now reference the canonical compile-time constants in `contracts/common/ContractSchemaVersions.kt`. The registry pins Interaction, Editor, Workspace, Project/Build, Terminal, Debugger, Storage, Settings, Plugin, Language Server, Git, Search, Assistant, Security, Preview, Lifecycle and Collaboration at schema version 1; Network remains at version 2. The registry is the single source for the declared current versions, not a serializer, migration engine, wire-compatibility guarantee or proof of producer/consumer integration. Incompatible payload changes require an explicit version increment and a producer/consumer migration review. No test source or test plan was added; the production-first gate remains closed.
+
+
+## Runtime R9 application diagnostics composition — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open; PR #644 branch `docs/flow-event-editor-mainline-audit`.**
+
+The Runtime diagnostics path is now connected to the real application composition root. Hilt wires a consent-aware RuntimeEventObserver into ApplicationEventRuntime, a Diagnostics exporter and bounded in-memory sink, a 60-second default sampling policy, and an ApplicationDiagnosticsController. IDEApplication starts sampling only after Application Domain, Settings bridge and Connectivity bridge have passed the startup transaction readiness/commit barrier.
+
+Operational limits are explicit: consent defaults off; monitor creation is lazy and consent-gated; sampling has a 30-second hard minimum, 60-second default and one-interval initial delay; scope aggregation defaults to 64 and is hard-capped at 256; local retention is limited to 12 snapshots/one hour; no disk/database/log/network export exists. Revocation serializes against an in-flight sink write, then cancels/joins the sampler and clears monitor/sink memory. Exported snapshots omit trace, Topic/Scope IDs, payloads, Throwable data, paths and account identities.
+
+Open work: connect a user-facing Settings control to `setExportConsent`; measure Core projection and sink callback cost on target devices; verify application startup/revocation/close paths; obtain exact-head Gradle/API CI. Core counters remain best-effort lifecycle diagnostics, not queue depth or admission guarantees. R8 and R9 remain not Accepted. No test source or test plan was added. Contracts C1 remains partial: full per-domain invariants, producer/consumer call-site evidence, Scope mapping, rate/burst/payload bounds, privacy and schema evolution are still open.

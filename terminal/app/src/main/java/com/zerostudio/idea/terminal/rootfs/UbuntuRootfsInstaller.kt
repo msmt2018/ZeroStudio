@@ -3,20 +3,24 @@ package com.zerostudio.idea.terminal.rootfs
 import android.content.Context
 import java.io.File
 import java.util.concurrent.TimeUnit
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.utils.Environment
+import org.tukaani.xz.XZInputStream
 
 /**
- * Executes the same Ubuntu bootstrap script used by terminal sessions, but in
+ * Executes the same Linux Rootfs bootstrap script used by terminal sessions, but in
  * install-only mode. This keeps first-run extraction out of the interactive
  * shell startup path and gives the downloader a reliable installation result.
  */
-object UbuntuRootfsInstaller {
-    private const val INSTALL_TIMEOUT_MINUTES = 30L
+object RootfsInstaller {
+    private const val INSTALL_TIMEOUT_MINUTES = 45L
 
     fun install(
         context: Context,
-        artifact: UbuntuRootfsArtifact,
+        artifact: RootfsArtifact,
         onLog: (String) -> Unit = {},
     ) {
+        Environment.init(context.applicationContext)
         val filesDir = context.filesDir
         val prefix = filesDir.parentFile
             ?: throw IllegalStateException("Unable to resolve terminal PREFIX directory")
@@ -25,16 +29,60 @@ object UbuntuRootfsInstaller {
                 throw IllegalStateException("Unable to create local binary directory: $absolutePath")
             }
         }
-        val script = File(localBin, "init-ubuntu-host")
-        context.assets.open("init-ubuntu-host.sh").use { input ->
-            script.outputStream().use { output -> input.copyTo(output) }
+        val glibcScript = File(localBin, "init-glibc-host")
+        context.assets.open("init-glibc-host.sh").use { input ->
+            glibcScript.outputStream().use { output -> input.copyTo(output) }
         }
-        if (!script.setExecutable(true, false) && !script.canExecute()) {
-            throw IllegalStateException("Unable to make Ubuntu initializer executable")
+        check(glibcScript.setExecutable(true, false) || glibcScript.canExecute()) {
+            "Unable to make shared glibc RootFS engine executable"
         }
 
+        val ubuntuScript = File(localBin, "init-ubuntu-host")
+        context.assets.open("init-ubuntu-host.sh").use { input ->
+            ubuntuScript.outputStream().use { output -> input.copyTo(output) }
+        }
+        check(ubuntuScript.setExecutable(true, false) || ubuntuScript.canExecute()) {
+            "Unable to make Ubuntu RootFS entrypoint executable"
+        }
+
+        val debianScript = File(localBin, "init-debian-host")
+        context.assets.open("init-debian-host.sh").use { input ->
+            debianScript.outputStream().use { output -> input.copyTo(output) }
+        }
+        check(debianScript.setExecutable(true, false) || debianScript.canExecute()) {
+            "Unable to make Debian RootFS entrypoint executable"
+        }
+        val script = if (artifact.isDebian) debianScript else ubuntuScript
+
         val localLib = File(prefix, "local/lib")
-        val tempDir = File(prefix, "tmp/ubuntu-install").apply { mkdirs() }
+        val tempDir = File(prefix, "tmp/rootfs-install").apply { mkdirs() }
+        val downloadedArchive = File(filesDir, artifact.localArchiveFileName)
+        val installArchive = if (
+            downloadedArchive.name.endsWith(".tar.xz", ignoreCase = true) ||
+            downloadedArchive.name.endsWith(".txz", ignoreCase = true)
+        ) {
+            val decompressed = File(filesDir, "${artifact.rootfsId}.tar")
+            onLog("Decompressing XZ Rootfs archive")
+            try {
+                XZInputStream(downloadedArchive.inputStream().buffered()).use { input ->
+                    decompressed.outputStream().buffered().use { output -> input.copyTo(output) }
+                }
+            } catch (error: Exception) {
+                decompressed.delete()
+                throw error
+            }
+            decompressed
+        } else {
+            downloadedArchive
+        }
+        // The selected backend must also be used for the install-time bootstrap,
+        // not only for the interactive terminal session. The initializer reads
+        // TERMIX_ROOTFS_RUNTIME and dispatches extraction/APT bootstrap accordingly.
+        val runtimeBackend = Settings.rootfs_execution_backend
+        if (runtimeBackend == "proroot") {
+            ProRootRuntime.installFromPackage(context)
+        }
+
         val linker = if (File("/system/bin/linker64").isFile) {
             "/system/bin/linker64"
         } else {
@@ -45,18 +93,37 @@ object UbuntuRootfsInstaller {
             .directory(prefix)
             .redirectErrorStream(true)
         processBuilder.environment().apply {
-            put("PREFIX", prefix.absolutePath)
+            clear()
+            Environment.putEnvironment(this, false)
+            put("TERMIX_PREFIX", prefix.absolutePath)
             put("TERMIX_ROOTFS_ID", artifact.rootfsId)
-            put("TERMIX_ROOTFS_ARCHIVE", artifact.localArchiveFileName)
+            put("TERMIX_ROOTFS_DISTRIBUTION", artifact.distribution)
+            put("TERMIX_ROOTFS_ARCHIVE", installArchive.name)
+            put("TERMIX_ROOTFS_RUNTIME", runtimeBackend)
             put("TERMIX_INSTALL_ONLY", "1")
             put("LINKER", linker)
             put("PROOT_TMP_DIR", tempDir.absolutePath)
-            put("TMPDIR", tempDir.absolutePath)
+            if (runtimeBackend == "proroot") {
+                put("PROROOT_TMP_DIR", tempDir.absolutePath)
+            }
+            // Keep only the native libraries required by the Android-host
+            // installer and PRoot. Never forward core/common's generic
+            // LD_LIBRARY_PATH into the guest glibc process.
             put("LD_LIBRARY_PATH", "${filesDir.absolutePath}:${localLib.absolutePath}")
-            put("PATH", "/system/bin:/system/xbin:${localBin.absolutePath}")
+            put(
+                "PATH",
+                Environment.buildPath(
+                    "/system/bin",
+                    "/system/xbin",
+                    localBin.absolutePath,
+                    get("PATH"),
+                ),
+            )
+            put("TERM", "xterm-256color")
+            put("LANG", "C.UTF-8")
         }
 
-        onLog("Installing Ubuntu ${artifact.release} (${artifact.architecture.ubuntuArchiveAbi})")
+        onLog("Installing ${artifact.distribution.replaceFirstChar(Char::uppercase)} Rootfs ${artifact.release} (${artifact.architecture.ubuntuArchiveAbi})")
         onLog("Rootfs: ${File(filesDir, artifact.rootfsRelativePath).absolutePath}")
 
         try {
@@ -80,7 +147,7 @@ object UbuntuRootfsInstaller {
                 if (process.isAlive) process.destroyForcibly()
                 outputReader.join(1_000)
                 throw IllegalStateException(
-                    "Ubuntu rootfs installation timed out after $INSTALL_TIMEOUT_MINUTES minutes"
+                    "${artifact.distribution} rootfs installation timed out after $INSTALL_TIMEOUT_MINUTES minutes"
                 )
             }
 
@@ -89,26 +156,41 @@ object UbuntuRootfsInstaller {
             if (exitCode != 0) {
                 val detail = synchronized(output) { output.toString().trim() }
                 throw IllegalStateException(
-                    "Ubuntu rootfs installation failed (exit $exitCode)${if (detail.isBlank()) "" else ":\\n$detail"}"
+                    "${artifact.distribution} rootfs installation failed (exit $exitCode)${if (detail.isBlank()) "" else ":\\n$detail"}"
                 )
             }
 
             if (!isInstalled(context, artifact)) {
-                throw IllegalStateException("Ubuntu installer exited successfully but rootfs validation failed")
+                throw IllegalStateException("${artifact.distribution} installer exited successfully but rootfs validation failed")
             }
-            onLog("Ubuntu ${artifact.release} rootfs installed and validated")
+            onLog("${artifact.distribution.replaceFirstChar(Char::uppercase)} Rootfs ${artifact.release} installed and validated")
         } finally {
+            if (installArchive != downloadedArchive) installArchive.delete()
             if (tempDir.exists()) tempDir.deleteRecursively()
         }
     }
 
-    fun isInstalled(context: Context, artifact: UbuntuRootfsArtifact): Boolean {
+    fun isInstalled(context: Context, artifact: RootfsArtifact): Boolean {
         val rootfsDir = File(context.filesDir, artifact.rootfsRelativePath)
         val marker = File(rootfsDir, artifact.readyMarkerName)
+        val bootstrapMarker = File(rootfsDir, ".zerostudio-apt-bootstrap-ready")
         val hasEtc = File(rootfsDir, "etc").isDirectory
         val hasUsrBin = File(rootfsDir, "usr/bin").isDirectory
         val hasShell = File(rootfsDir, "bin/sh").canExecute() ||
             File(rootfsDir, "usr/bin/sh").canExecute()
-        return marker.isFile && hasEtc && hasUsrBin && hasShell
+        return marker.isFile && bootstrapMarker.isFile && hasEtc && hasUsrBin && hasShell
     }
+}
+
+/** Compatibility facade retained for existing Ubuntu-specific call sites. */
+@Deprecated("Use RootfsInstaller")
+object UbuntuRootfsInstaller {
+    fun install(
+        context: Context,
+        artifact: RootfsArtifact,
+        onLog: (String) -> Unit = {},
+    ) = RootfsInstaller.install(context, artifact, onLog)
+
+    fun isInstalled(context: Context, artifact: RootfsArtifact): Boolean =
+        RootfsInstaller.isInstalled(context, artifact)
 }

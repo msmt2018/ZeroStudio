@@ -1,7 +1,7 @@
 # Flow Event Editor — 编辑器增量事件、版本、事务与 Journal 开发计划 / 源码地图
 
 > 规范来源：父计划第 3 节 02 Editor、03 File/Workspace 边缘情况、11 LSP、16 Preview、18 Collaboration；以及第 4–7、10–14 节。
-> 状态（2026-12-15）：P1 生产协议基础实现中。Gradle 模块此前只有 build.gradle.kts；本轮新增 15 个生产 Kotlin 文件，测试源码仍按总体计划延后。Snapshot/Resync、持久化 Journal、真实 Document/Sora/FileWatcher adapter 与完整业务事件接线尚未完成。
+> 状态（2026-12-15，PR #644 mainline audit）：PR #640 已合并。:flow-event:flow-event-editor main 基线 Git Tree 有 140 个 Kotlin 生产源码文件；PR #644 清理 12 个无生产调用点的过期/重复源码后，当前 PR head 有 129 个生产源码文件，与 129 条实现台账一一对应。完整 tree/blob inventory 见 `modules/editor/EDITOR_PRODUCTION_GIT_TREE_INVENTORY_2026-12-15.md`。editor-api committed transaction callback、PieceTree post-commit publisher、editor-runtime producer source/binding、StreamGeneration allocator、DocumentStreamRegistry producer lifecycle，以及通用 consumer registration/replay/snapshot recovery orchestration 已有生产源码。仍未完成 durable Journal/payload retention、具体 renderer/LSP/search/save/file-provider projection adapters、Sora/DocumentProvider/FileWatcher 实际生产者和旧 EventBus 调用点迁移。Editor test-source gate 继续关闭；不得规划或新增 Editor 测试源码，直到生产源码地图和本计划全部实现并复核。
 > Gradle project：`:flow-event:flow-event-editor`；Package：`com.zerostudio.idea.flow.event.editor`。
 > 依赖：Core + Contracts；核心模型优先 Kotlin/JVM。Android/Sora 依赖仅在 adapter 边界，必要时由 Android 集成层承接。
 
@@ -968,7 +968,7 @@ Committed to `feat/flow-event-editor-production` (PR #639):
 - `model/TextByteRange.kt`, `ChangePayloadReference.kt`, `TextEditDescriptor.kt`, `CommitOrigin.kt`, `DocumentChange.kt`;
 - `api/EditorEventTopics.kt`.
 
-This is E1's first production slice. The sources establish typed protocol identities, the UTF-8 byte range contract, bounded inline/reference replacement descriptors and the immutable post-commit DocumentChange event. They are committed but not yet compile-verified. No test source was added. The next production increment must add transaction mapping/validation and a bounded stream contract before any Editor test source is eligible.
+This is E1's first production slice. The sources establish typed protocol identities, the UTF-8 byte range contract, bounded inline/reference replacement descriptors and the immutable post-commit DocumentChange event. They are committed but not yet compile-verified. No test source was added in that historical increment. Transaction mapping/validation and bounded stream work were subsequently merged through PR #639/#640; current outstanding integration is recorded in §28–§29. Editor test-source planning remains gated.
 
 
 ### E1 payload-boundary refinement — 2026-12-15
@@ -1040,16 +1040,16 @@ Added independent `JournalCursor`, immutable `JournalEntry`, SHA-256 integrity m
 
 ## 9. 2026-12-15 main 与并行分支复核
 
-本专项计划的原始源码地图属于目标职责地图，不能作为已实现文件清单。当前准确文件清单与逐文件状态见 editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md，分支审计见 editor/BRANCH_AUDIT_2026-12-15.md。
+本专项计划的原始源码地图包含目标职责与历史规划项；当前实现台账必须以 exact Git Tree 与 `editor/EDITOR_EVENT_SOURCE_MAP_STATUS.md` 为准，主线审计见 `editor/MAINLINE_AUDIT_2026-12-15.md`。
 
-- main：:flow-event:flow-event-editor 已在 settings 中注册，模块目录目前只有 build.gradle.kts，没有 src/main 生产源码。
-- feat/flow-event-editor-production / PR #639：128 个 Kotlin 生产源码文件已提交，全部标记 PRESENT_UNVERIFIED；PR 未合并，最新可核对的模块验证运行被取消。
+- main：PR #639、PR #640 已合并；PR #640 merge commit 为 `b167544a4b1ad455c397de64dcc17a0f67358f3f`。main 审计基线有 140 个 Editor Kotlin source blobs。
+- PR #644：当前指定开发分支删除 12 个无生产调用点的重复/过期源码，保留 128 个与实现台账匹配的 Kotlin 生产源码文件；PR 为 Open/Draft，exact-head compile 尚未验证。
 - feat/editor-renderer-flow-event-expansion：该分支 flow-event/ 树包含 Core、Android、audit、总体计划与 README；未发现 Editor Gradle 模块、Editor module plan 或 Editor 生产源码。其 Editor/Renderer 内容是计划材料，不计入实现。
 - PR #638 已合入 Runtime、Android 与 app bridge 工作，但不代表 Editor module 已实现。
 
-### 9.1 PR #639 源码能力与未完成责任
+### 9.1 PR #639 历史源码能力与当前未完成责任
 
-128 个文件覆盖 typed API、identity、UTF-8 byte range、bounded payload、DocumentChange stream、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/analysis、search、history/save、formatting/file、completion/code action、folding/navigation 等。
+PR #639 合并的历史实现覆盖 typed API、identity、UTF-8 byte range、bounded payload、DocumentChange stream、consumer continuity、snapshot resync、in-memory Journal、interaction、render/layout、language/analysis、search、history/save、formatting/file、completion/code action、folding/navigation 等。PR #644 当前 128 文件清单以源码地图为准，12 个重复/过期文件已从该分支删除。
 
 仍需补齐真实 editor-api transaction producer、Sora/DocumentProvider/FileWatcher adapters、EditorInstance 与 Document scope registry/owner lifecycle、权威状态 store、durable Journal Storage adapter、外部文件冲突接线、renderer visible-range 真实消费和 parser/LSP 请求取消接线。事件类存在不等于真实业务闭环完成。
 
@@ -1099,3 +1099,237 @@ Added Android integration sources in `:flow-event:flow-event-android`: `Committe
 Important boundary: Sora ContentListener's beforeReplace/afterInsert/afterDelete notifications are not themselves the committed transaction source because they lack protocol transaction ID, before/after DocumentRevision, DocumentSequence, StreamGeneration and operation correlation. They must be consumed by an authoritative editor-api transaction owner, not independently translated into committed protocol records.
 
 Detailed Android source map: `modules/editor/EDITOR_ANDROID_INTEGRATION_SOURCE_MAP.md`. These sources remain unverified. No Editor test source or test planning was added.
+
+
+## Mainline audit checkpoint — 2026-12-15 (PR #640 merged)
+
+PR #640 (`feat/flow-event-editor-foundation`) merged at `b167544a4b1ad455c397de64dcc17a0f67358f3f`. Its 15-file Editor production tranche and associated build repairs are now mainline. The prior header stating that Editor has only 15 newly added files and that the module previously lacked `src/main` is retained as a historical snapshot, not a current tree inventory.
+
+Current audit base: main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`. The exact PR #644 Editor subtree is now reconciled: 128 Git Tree blobs, 128 unique target-tree entries and 128 unique implementation-ledger rows, with zero path mismatches. The next production increment is Runtime stream registry create/replace/close orchestration, durable Journal/payload retention, snapshot/resync and concrete consumer integration. No Editor tests are to be planned or authored until these production responsibilities are implemented and reviewed. CI status is not implied by merge.
+
+
+## 28. Mainline Git Tree reconciliation — 2026-12-15
+
+### 28.1 Exact inventory
+
+- Main/base commit: `d40762ae98356eecf7f81cf79d2f54a6780157fb`.
+- Editor Kotlin subtree SHA: `051479ed5a98e23a811332370ab1d11595ed7c70`.
+- Git Trees API returned `truncated=false`; exact source blob count: **140**.
+- Existing implementation ledger: **128** entries; every ledger path exists in the tree.
+- Additional tree paths not represented in the 128-row ledger: **12**. These are not automatically accepted as canonical new features.
+
+### 28.2 Twelve superseded paths removed in PR #644
+
+| Path | Initial audit finding | Required disposition |
+|---|---|---|
+| `api/DocumentEventPublisher.kt` | Document-specific Core publisher overlaps generic Editor publisher API | Inspect callers; select one canonical public publishing surface |
+| `api/DocumentEventSubscriber.kt` | Document-specific subscriber overlaps generic Editor subscriber API | Inspect callers; remove or justify duplicate surface |
+| `change/DocumentChangeBatch.kt` | Same class name as bounded `model/DocumentChangeBatch.kt`; legacy batch semantics differ | Migrate callers to canonical bounded transaction-preserving batch, then retire duplicate |
+| `change/DocumentChangeProcessor.kt` | Same class name as `processor/DocumentChangeProcessor.kt`; older cursor/applier implementation | Keep one continuity/recovery-aware processor |
+| `change/DocumentChangeSequencer.kt` | Separate atomic sequence allocator | Verify whether producer path needs it or stream generation/sequence owner supersedes it |
+| `change/DocumentVersionValidator.kt` | Overlaps processor continuity/revision gate | Consolidate validation contract; avoid two acceptance authorities |
+| `journal/JournalModels.kt` | Re-declares JournalCursor, JournalEntry and JournalRetentionPolicy already represented by dedicated files | Consolidate into dedicated canonical models |
+| `model/DocumentTransaction.kt` | Competes with editor-api EditTransaction and committed-input boundary | Keep editor-api authoritative; map to protocol input without a second transaction owner |
+| `model/DocumentVersion.kt` | Re-declares DocumentRevision and DocumentSequence from identity package | Retain one canonical identity definition |
+| `model/TextEdit.kt` | Defines UTF-16 Int TextRange while editor-api canonical document ranges are UTF-8 byte offsets backed by Long | Do not pass through as canonical offsets; remove or explicitly isolate as a conversion-only type |
+| `state/EditorInstanceState.kt` | Duplicates view-state fields owned by editor-api EditorSession | Do not create a second authoritative state model |
+| `state/EditorStateStore.kt` | Creates a second StateFlow store contrary to the single EditorSession state-owner rule | Replace with read-only EditorSession projection or retire after caller migration |
+
+The twelve paths were removed from the PR #644 branch after source inspection and repository code search found no production consumers outside the obsolete self-contained cluster. The old change processor/batch only referenced each other; current stream/recovery/journal consumers use model.DocumentChangeBatch and processor.DocumentChangeProcessor. No external imports were found for the duplicate document transaction/version/text-edit/state-store models. Their replacement/authoritative owners are listed above. The main branch remains unchanged until PR merge.
+
+### 28.3 Canonical ownership decisions
+
+1. `:editor-core:editor-api` remains the authority for document mutation, UTF-8 byte offsets, EditTransaction, committed result, snapshots and EditorSession state.
+2. `:flow-event:flow-event-editor` owns protocol identities, committed event records, bounded streams, continuity checks, recovery coordination and journal contracts; it does not own document storage or a second editor state store.
+3. The canonical batch/processor/revision types are the ones consumed by the current stream, dispatcher, journal and recovery path. The same-named `change/*` implementations must be treated as legacy candidates until references are migrated.
+4. The exact source inventory records presence only. No path is marked compile-verified, integration-complete or test-verified by this audit.
+
+### 28.4 Required next production work
+
+- Verify the PR head tree remains exactly 128 Kotlin production files and the 128 ledger rows remain one-to-one.
+- Keep absent Runtime owner classes represented as integration responsibilities, not fictitious Editor module files.
+- Complete actual transaction producer wiring from editor-api commit results.
+- Complete Runtime-owned Document/EditorInstance scope and subscription teardown.
+- Complete durable Journal storage and payload retention.
+- Complete Sora/DocumentProvider/FileWatcher reconciliation and save conflict wiring.
+- Complete renderer visible-range consumption and parser/LSP cancellation propagation.
+- Update the overall plan, this module plan, source map and README after each production batch.
+
+### 28.5 Test-source gate
+
+Editor test-source planning and implementation remain prohibited until all production paths have an explicit canonical/legacy/external disposition, all production responsibilities above are implemented, and the plan/source map are reviewed against the exact Git Tree. Build workflow repairs may continue independently when needed; they do not open the Editor test-source gate.
+
+
+### 28.6 PR #644 cleanup result
+
+The PR branch removes the twelve superseded paths from the 140-file main baseline. This leaves 128 Kotlin production files in the PR head. No test source was added. This cleanup does not establish build success; exact-head compilation remains pending and may only be run as build verification without creating Editor test sources.
+
+
+## 29. Authoritative EditorDocument commit callback — 2026-12-15
+
+The first production integration boundary has been added outside the Flow Event module:
+
+- `EditorDocument.addCommittedTransactionListener` exposes an immutable `CommittedDocumentTransaction` after successful commit.
+- `PieceTreeEditorDocument` publishes ordinary edit transactions with base-version UTF-8 byte edits and post-commit UTF-8 byte ranges.
+- `EditTransaction` accepts optional transaction ID, operation ID and source EditorInstance ID. The document owner supplies a transaction ID when the caller does not.
+- Undo/redo publish explicit full-replacement records because the current storage history API does not expose inverse edit payloads. Consumers must acquire a version-matched snapshot to resynchronize.
+- The compact legacy `addChangeListener(EditResult)` remains for compatibility and must not be used as the authoritative Flow Event transaction source.
+
+### Remaining work
+
+1. Implement a Runtime-owned monotonic StreamGeneration registry and stream open/replacement lifecycle.
+2. Construct DocumentChangeStream and DocumentChangeDispatcher from the source initial revision/sequence, then atomically register/replace the stream.
+3. Connect a durable Journal implementation and payload retention owner; do not advertise InMemoryDocumentChangeJournal as durable.
+4. Connect full-replacement and callback-overflow outcomes to DocumentSnapshotProvider, DocumentResyncCoordinator and consumer cursor rebasing.
+5. Wire real renderer visible-range, parser/LSP, search/index, save/history, formatter/code-action and file/provider consumers.
+6. Reconcile the legacy EditorEventHub coarse DocumentChanged path with the new exact transaction stream; keep coarse consumers until a call-site migration is complete.
+
+This is a production contract increment only. No Editor test sources or test plans were added. Exact-head compilation is still pending.
+
+
+### 29.1 Runtime bridge implementation status
+
+The editor-runtime bridge now exists:
+
+- `EditorDocumentCommittedTransactionSource` subscribes to `EditorDocument.addCommittedTransactionListener` before sampling the initial revision, buffers racing callbacks, and filters records already included in the sampled cursor.
+- It maps editor-api document/version/origin/transaction/operation/editor-instance values to Contracts and Editor protocol identities. The committed document version is used as the per-document sequence because every successful content/history commit advances the document version exactly once.
+- Callback admission is bounded. Overflow closes the source with a typed exception; no unbounded channel or silent drop is used.
+- Over-budget inline edits and undo/redo are represented as full-replacement transitions and must be recovered from a version-matched snapshot.
+- `EditorDocumentFlowEventBinding` owns the adapter job and source teardown. Graceful close drains the source queue; cancellation is an explicit separate operation.
+
+Still pending: a Runtime-owned monotonic StreamGeneration registry, stream open/replacement seeded from source.initialRevision, dispatcher/journal construction, payload retention, snapshot/resync integration, and concrete consumers. Do not mark the Editor integration complete until these are wired and exact-head compile/acceptance evidence exists.
+
+
+### 29.2 Stream generation allocation
+
+`DocumentStreamGenerationAllocator` has been added to editor-runtime. It allocates a process-wide monotonic `StreamGeneration`, accepts the active stream generation as a replacement floor, and avoids unbounded per-document counter retention. The runtime owner must pass the current stream generation to `next(previous)`. Its default high-water mark is process-local; once a durable Journal is implemented, startup must restore the generation high-water mark from durable metadata before opening streams. This allocator does not itself create/register streams or own Journal lifecycle.
+
+
+### 29.3 Full-replacement processor guard
+
+The production `DocumentChangeProcessor` now short-circuits contiguous `DocumentChange.isFullReplacement` records: it records the required recovery revision/sequence, marks the consumer GAP_DETECTED and returns `PROJECTION_REQUIRES_SNAPSHOT` without calling `DocumentChangeApplier` or advancing the cursor. This is required for undo/redo and over-budget source transitions. Snapshot installation and cursor rebasing remain the runtime/consumer owner's responsibility.
+
+
+
+## 30. Runtime producer lifecycle owner — 2026-12-15 (PR #644)
+
+The concrete producer owner is implemented in `:editor-core:editor-runtime`, not in the Editor protocol module. It creates the callback source before reading its initial cursor, allocates a monotonic producer generation, seeds a bounded `DocumentChangeStream`, creates the dispatcher, registers/replaces through `DocumentStreamRegistry`, and starts exactly one `EditorDocumentFlowEventBinding`.
+
+New external Runtime files:
+- `EditorDocumentJournalFactory.kt`
+- `EditorDocumentStreamRuntimeConfig.kt`
+- `EditorDocumentStreamSession.kt`
+- `EditorDocumentStreamRuntime.kt`
+
+Replacement retires the previous callback collector and creates a strictly newer stream generation. Consumers must acquire a fresh version-matched snapshot before attaching to the replacement stream. Close stops and joins the producer before closing the stream and Journal. DRAIN timeout is surfaced as false and followed by IMMEDIATE stream closure.
+
+The Journal factory is injection only. A null Journal means no journal; `InMemoryDocumentChangeJournal` is still VOLATILE. Durable storage/payload retention, snapshot/resync integration and concrete consumers remain incomplete. No Editor tests or test plans were added; exact-head compile remains unverified.
+
+
+
+## 31. Editor consumer identity and resync compile correction — 2026-12-15
+
+CI exposed that the Editor stream referenced `contracts.common.SubscriptionId`, which is not part of the canonical Contracts identifier set. Added `identity/DocumentConsumerId.kt` and changed `DocumentChangeStream` plus `DocumentConsumerRegistration` to use the Editor-domain registration identity. This avoids expanding shared Contracts with a stream-internal identifier.
+
+The resync coordinator now explicitly returns the materialized result after its bounded recovery/timeout path. These source fixes are committed but remain unverified until exact-head workflow results are available. No test source or test plan was added.
+
+
+## 32. Exact PR-head inventory refresh and Runtime owner checkpoint — 2026-12-15
+
+The post-cleanup PR-head inventory is now **129** Kotlin production files. The 129th file is `identity/DocumentConsumerId.kt`, added because `SubscriptionId` does not exist in the shared Contracts identifiers and a document-stream consumer identity belongs to the Editor protocol. The exact Editor subtree SHA is `bbac90587e458ec63083d8be8715e3eae9c7f306` (`truncated=false`). The implementation ledger and source map now include the new file.
+
+The four Runtime owner files under `:editor-core:editor-runtime` complete the first Runtime producer lifecycle tranche: open, strictly newer generation replacement, close and closeAll. They do not complete durable Journal storage/payload retention, consumer snapshot resync, concrete renderer/parser/LSP/search/save/file-provider hookups or legacy EventHub migration. All Editor production sources remain unverified until exact-head CI; no Editor test source or test plan was added.
+
+
+
+## 33. Multi-document Runtime teardown hardening — 2026-12-15
+
+`EditorDocumentStreamRuntime.closeAll` now performs deterministic DocumentId-ordered cleanup under `NonCancellable`. Per-document failures are reported and do not abort later teardown. Individual close preserves the original failure, attempts IMMEDIATE stream closure after DRAIN/close failure, closes the Journal, and removes the session in a guaranteed cleanup path. Exact-head compile remains pending; no Editor test source or test plan was added.
+
+
+## Exact-head compile compatibility correction — 2026-12-15
+
+The exact PR #644 workflow run **49445241008** (head `97792ceb9fc6e23f63b9d249075704e2a2e77479`) reached Kotlin compilation and failed because an existing `DefaultEditorFacadeTest.FakeDocument` implementation does not implement the newly added `EditorDocument.addCommittedTransactionListener` member. No test source was modified. The Editor API now supplies an explicit default implementation that throws `UnsupportedOperationException` for document owners that have not implemented committed-transaction notifications; production owners that support the Flow Event bridge must override it. This preserves source compatibility without silently returning a no-op subscription or claiming notification support. Re-run exact-head production verification before marking this correction complete. This is a compile-compatibility repair only; it does not open the Editor test-source gate.
+
+
+## Editor snapshot provider integration — 2026-12-15 (PR #644)
+
+The Android-independent `editor-runtime` now exposes a concrete `DocumentSnapshotProvider` on each `EditorDocumentStreamSession`. It acquires the authoritative `EditorDocument.snapshot()` lease, maps the snapshot version to both `DocumentRevision` and `DocumentSequence` using the same V→(revision V, sequence V) invariant as `EditorDocumentCommittedTransactionSource`, and rejects requests for another document, another stream generation, or a snapshot older than the requested recovery floor. The lease adapts bounded UTF-8 byte-range reads without joining the document into a String; it owns and closes only the immutable snapshot. The provider is retired when its producer session stops, preventing later acquisitions against a replaced generation. Projection-specific atomic installation and cursor rebase remain consumer-owned and are not fabricated here. Durable Journal storage remains deferred pending a real shared Storage transaction owner; PieceTree snapshots are immutable in-memory document roots, not a crash-consistent journal.
+
+
+## Runtime consumer lifecycle integration — 2026-12-15 (PR #644)
+
+The generic consumer owner is implemented in `:editor-core:editor-runtime`, outside the 129-file protocol tree:
+
+- `EditorDocumentConsumerRuntime`: registers a consumer only when its installed projection cursor exactly matches the current stream head; owns consumer lookup and deterministic teardown.
+- `EditorDocumentConsumerSession`: exposes the processor, registration, collection Job and Journal durability classification.
+- `EditorDocumentConsumerRecovery`: bounded journal replay followed by snapshot recovery. It gates snapshot installation against the live committed stream head, rejects a stale acquired snapshot and retries acquisition within configured limits.
+- `EditorDocumentConsumerRuntimeConfig`: explicit bounds for replay page entries/bytes, replay rounds, snapshot attempts and timeout.
+- `EditorDocumentStreamSession.journal` is internal to the Runtime module; the producer runtime remains the sole Journal close owner.
+
+This is generic recovery orchestration, not a concrete renderer/parser/search adapter. The projection owner must still provide an atomic `DocumentChangeApplier` and `DocumentSnapshotInstaller`. Journal durability/payload retention, real consumer adapters, file-provider/watch integration and legacy EventBus migration remain incomplete. No Editor tests or test plans were added; exact-head compilation is unverified.
+
+
+## E3/E4 — consumer registration handoff fencing (2026-12-15)
+
+The existing stream registration implementation now reserves consumers before Flow collection begins. This addresses the race where a document commit could occur after the caller sampled the stream head but before SharedFlow `onSubscription` attached the collector.
+
+- Pending registrations are represented separately in `DocumentStreamState.pendingSubscriberCount`.
+- A commit during the pending window advances the stream head and sets an explicit snapshot-required state; it is not emitted as if a collector had received it.
+- The reserved collector may attach with a stale cursor only when the stream has recorded that gap.
+- Consumer session teardown unregisters reservations cancelled before collector start.
+- Stream DRAIN accounts for both pending and attached consumers.
+
+This preserves the bounded/no-replay stream contract and delegates the missed range to the already wired Journal/snapshot recovery owner. It does not complete durable Journal storage or concrete projection adapters. No Editor test source or test plan was added.
+
+
+## 9. Current audit delta — 2026-12-15 (PR #644)
+
+- [x] Re-opened the live branch plan and audited `DocumentChangeJournal`, `JournalStorageAdapter`, `JournalRetentionPolicy`, `InMemoryDocumentChangeJournal`, `ChangePayloadStore`, and `ChangePayloadReference` contracts.
+- [x] Confirmed volatile in-memory Journal does not retain/pin external payloads and is not durable.
+- [ ] Implement crash-consistent storage only through a concrete storage owner; keep `JournalStorageAdapter` as an SPI until that owner exists.
+- [ ] Complete payload lease retention/pinning/release semantics and quotas across journal append, checkpoint, eviction, and close.
+- [ ] Wire concrete Renderer/LSP/Search/Save projections and real Sora/DocumentProvider/FileWatcher producers.
+- [ ] Reconcile each completion against the production Git Tree and integration map before opening Editor test-source planning.
+
+No production implementation or CI success is implied by this audit entry.
+
+
+## E5 durable storage expansion — planned production map (2026-12-15)
+
+The current Journal SPI plus process-local in-memory implementation does not satisfy crash durability. The next production increment is D-Journal and must implement the following separately-owned source units, not one monolithic adapter:
+
+- `JournalRecordCodec`: versioned, bounded framing for immutable committed change metadata and edit payloads; validates lengths before allocation.
+- `JournalStorageConfig`: validated directory, segment limits, retained-byte budget, checkpoint policy and durability mode.
+- `JournalSegmentStore`: temp-write, flush, atomic segment publication, manifest update, bounded enumeration and deletion.
+- `JournalRecoveryScanner`: reconstruct committed cursor/revision/sequence state, skip only explicitly uncommitted tail, surface corruption and unsupported schema.
+- `DurableDocumentChangeJournal`: implement existing SPI with atomic batch append, cursor lookup, replay limits, checkpoint and retention floor.
+- `JournalPayloadRetention`: lease ownership and release rules for external payload references.
+- `DurableEditorDocumentJournalFactory`: runtime-owned construction and generation metadata coordination.
+
+Do not label the journal DURABLE until record commit and generation metadata survive process death under the selected storage guarantees. No unbounded queue, unlimited retained payload, or silent drop is permitted. Concrete storage adapter and source-map closure are still pending; Editor test source gate remains closed.
+
+
+### 2026-12-15 — Journal payload retention implementation delta
+
+The exact PR #644 Editor protocol tree now contains 130 Kotlin production files (subtree SHA `f4726150247afd7b59526a6ca55813ae0924c369`, `truncated=false`). `journal/ChangePayloadRetention.kt` defines the optional immutable payload pin contract; `InMemoryDocumentChangeJournal` now retains pins per accepted cursor and releases them on retention eviction and close, with rollback on failed/cancelled append. `PAYLOAD_UNAVAILABLE` is explicit. This remains a VOLATILE journal path: no durable codec, segment/manifest backend, recovery scanner or concrete storage-owned payload provider is implemented. No Editor test source or test plan was added.
+
+
+### E5 dispatcher failure semantics — 2026-12-15
+
+The dispatcher treats `PAYLOAD_UNAVAILABLE` as a committed-but-unjournaled failure. It does not publish the rejected batch to live consumers and marks the journal out of sync, preserving replay continuity. The current Editor protocol tree remains 130 Kotlin production files (subtree SHA `f4726150247afd7b59526a6ca55813ae0924c369`).
+
+
+### E5 closed-journal semantics — 2026-12-15
+
+The volatile Journal now rejects replay after close, retains cursor metadata lookup for explicit closed-journal classification, while checkpoint lookup returns null, and causes the replay coordinator to request a snapshot with `JOURNAL_CLOSED`. This is required because close releases retained external payload pins. Current Editor subtree: 130 Kotlin sources (`f4726150247afd7b59526a6ca55813ae0924c369`).
+
+
+### Cursor metadata after close — clarification
+
+The journal may still resolve a cursor from its retained in-memory metadata after close; this does not authorize replay. `replayAfter` is the authoritative closed-state gate and returns `JournalReplayResult.JournalClosed`, while checkpoint lookup returns null. This lets the replay coordinator distinguish a closed journal from an expired cursor and fall back to snapshot recovery without exposing unpinned payload entries. Current Editor subtree SHA: `f4726150247afd7b59526a6ca55813ae0924c369` (130 Kotlin blobs, `truncated=false`).
+
+
+## Android committed transaction adapter compile correction — 2026-12-16 (PR #644)
+
+The Android lifecycle adapter now constructs `EditorEventAdapter` with `documentId = dispatcher.documentId`, preserving the dispatcher/stream document identity invariant. The callback source now adapts through the existing `callbackFlowFromListener` function rather than an absent `CallbackFlowAdapter` class and uses the finite Core default capacity. This addresses compiler errors recorded on the prior PR head; compile verification at the updated head is pending. No Editor test source or test plan was added.

@@ -44,7 +44,13 @@ enum class TerminalEnvironmentOption(
         labelRes = strings.terminal_env_ubuntu,
         supportsRoot = true,
         category = TerminalEnvironmentCategory.DEVELOPMENT,
-        versions = UbuntuRootfsCatalog.supportedVersions,
+        versions = UbuntuRootfsCatalog.supportedVersions.filterNot { it.startsWith("Debian ") },
+    ),
+    DEBIAN(
+        labelRes = strings.terminal_env_debian,
+        supportsRoot = true,
+        category = TerminalEnvironmentCategory.DEVELOPMENT,
+        versions = UbuntuRootfsCatalog.supportedVersions.filter { it.startsWith("Debian ") },
     ),
     DEBIAN(
         labelRes = strings.terminal_env_debian,

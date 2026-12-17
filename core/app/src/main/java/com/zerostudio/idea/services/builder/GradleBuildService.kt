@@ -60,7 +60,6 @@ import com.zerostudio.idea.tooling.api.messages.result.TaskExecutionResult
 import com.zerostudio.idea.tooling.api.models.ToolingServerMetadata
 import com.zerostudio.idea.tooling.events.ProgressEvent
 import com.zerostudio.idea.utils.Environment
-import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import java.io.File
 import java.io.InterruptedIOException
 import java.io.IOException
@@ -717,13 +716,11 @@ dependencies {
         val processBuilder = ProcessBuilder(command)
         processBuilder.directory(projectDir)
 
-        // Set up environment
-        val termuxEnv = TermuxShellEnvironment().getEnvironment(this@GradleBuildService, false)
+        // Set up the process environment from the IDE-owned source of truth.
         val customEnv = HashMap<String, String>()
         Environment.putEnvironment(customEnv, false)
 
         val finalEnv = processBuilder.environment()
-        finalEnv.putAll(termuxEnv)
         finalEnv.putAll(customEnv)
 
         val process = processBuilder.start()
@@ -803,16 +800,11 @@ dependencies {
             val processBuilder = ProcessBuilder(command)
             processBuilder.directory(projectDir)
 
-            // Get Termux environment
-            val termuxEnv = TermuxShellEnvironment().getEnvironment(this@GradleBuildService, false)
-
-            // Add custom environment variables from Environment class
+            // Build environment variables from the IDE-owned source of truth.
             val customEnv = HashMap<String, String>()
             Environment.putEnvironment(customEnv, false)
 
-            // Merge environments
             val finalEnv = processBuilder.environment()
-            finalEnv.putAll(termuxEnv)
             finalEnv.putAll(customEnv)
 
             // Ensure PATH includes BIN_DIR for clang, python, etc.
@@ -1084,7 +1076,7 @@ dependencies {
     }
 
     if (toolingServerRunner?.isRunningOrStarting != true) {
-      val envs = TermuxShellEnvironment().getEnvironment(this, false)
+      val envs = HashMap<String, String>().apply { Environment.putEnvironment(this, false) }
       toolingServerRunner = ToolingServerRunner(listener, this).also { it.startAsync(envs) }
       return
     }

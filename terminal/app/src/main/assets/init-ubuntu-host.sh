@@ -1,5 +1,5 @@
 #!/system/bin/sh
-set -e
+set -eu
 
 ROOTFS_ID=${TERMIX_ROOTFS_ID:-ubuntu-24.04-arm64}
 ROOTFS_DIR=$PREFIX/files/LinuxSystem/$ROOTFS_ID

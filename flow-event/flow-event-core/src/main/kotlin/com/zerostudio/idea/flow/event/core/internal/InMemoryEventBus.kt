@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.internal
 
+import com.zerostudio.idea.flow.event.core.api.CoreEventBusDiagnostics
+import com.zerostudio.idea.flow.event.core.api.CoreEventBusSnapshot
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
@@ -56,7 +58,7 @@ import kotlinx.coroutines.selects.select
  */
 public class InMemoryEventBus(
   private val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
-) : ScopedEventBus, AutoCloseable {
+) : ScopedEventBus, CoreEventBusDiagnostics, AutoCloseable {
   /**
    * Creates a bus using the supported subset of the shared-broadcast delivery contract.
    *
@@ -357,6 +359,33 @@ public class InMemoryEventBus(
         }
       }
     }.buffer(Channel.RENDEZVOUS)
+  }
+
+  /**
+   * Returns aggregate diagnostic counters for this bus.
+   *
+   * Scope identities are accepted only to aggregate the per-scope publisher leases; they are
+   * never returned or retained. Reads are best-effort and are not an atomic admission snapshot.
+   */
+  override fun snapshot(scopeIds: Collection<ScopeId>): CoreEventBusSnapshot {
+    require(scopeIds.size <= CoreEventBusDiagnostics.MAX_SCOPE_IDS) {
+      "scope count exceeds the Core diagnostics bound"
+    }
+    val boundedScopes = ArrayList(scopeIds)
+    require(boundedScopes.toSet().size == boundedScopes.size) {
+      "scope IDs must be unique"
+    }
+    var publishers = 0L
+    for (scopeId in boundedScopes) {
+      val count = activePublisherCount(scopeId).toLong()
+      publishers = if (Long.MAX_VALUE - publishers < count) Long.MAX_VALUE else publishers + count
+    }
+    return CoreEventBusSnapshot(
+      activeUpstreamCollectors = activeUpstreamCount,
+      activePartitions = activePartitionCount,
+      retainedSequenceCounters = retainedSequenceCount,
+      activePublishers = publishers,
+    )
   }
 
   /** Active collectors in the exact topic/scope partition; not a processing acknowledgement. */

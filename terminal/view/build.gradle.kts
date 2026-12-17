@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.LibraryExtension
 import org.gradle.api.publish.maven.MavenPublication
 
 plugins {
@@ -5,7 +6,7 @@ plugins {
     `maven-publish`
 }
 
-android {
+extensions.configure<LibraryExtension> {
     namespace = "com.zerostudio.idea.terminal.view"
 
     defaultConfig {

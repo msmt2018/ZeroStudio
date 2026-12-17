@@ -468,6 +468,7 @@ public final class Environment {
     ensureInitialized();
 
     env.put("HOME", HOME.getAbsolutePath());
+    env.put("PREFIX", PREFIX.getAbsolutePath());
     env.put("ANDROID_HOME", ANDROID_HOME.getAbsolutePath());
     env.put("ANDROID_NDK_HOME", ANDROID_NDK_HOME.getAbsolutePath());
     env.put("ANDROID_NDK_ROOT", ANDROID_NDK_HOME.getAbsolutePath());
