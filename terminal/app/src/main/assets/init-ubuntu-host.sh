@@ -344,6 +344,8 @@ if [ "${TERMIX_INSTALL_ONLY:-0}" = "1" ]; then
 fi
 
 ARGS="--kill-on-exit"
+# Keep the Android host's native-library search path out of the guest glibc environment.
+ARGS="$ARGS -E LD_LIBRARY_PATH="
 ARGS="$ARGS -w /root"
 
 for system_mnt in /apex /odm /product /system /system_ext /vendor \
