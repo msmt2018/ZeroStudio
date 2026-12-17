@@ -108,8 +108,8 @@ fi
 
 if [ "$#" -eq 0 ]; then
     source /etc/profile
-    if [ -f /opt/zerostudio/env.d/terminal-session.sh ]; then
-        . /opt/zerostudio/env.d/terminal-session.sh
+    if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then
+        . "$TERMIX_ENV_FILE"
     fi
     export HOME=/root
     export TMPDIR=/tmp
