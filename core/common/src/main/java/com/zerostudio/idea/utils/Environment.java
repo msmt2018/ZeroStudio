@@ -144,54 +144,53 @@ public final class Environment {
       BIN_DIR = PATHS.binDir;
       LIB_DIR = PATHS.libDir;
       PROJETS_JAVA2KOTLIN_BAK = new File(PROJECTS_FOLDER, ".j2k_bak");
-      ANDROID_JAR = new File(ANDROIDIDE_HOME, "android.jar");
-      TOOLING_API_JAR = new File(new File(ANDROIDIDE_HOME, "tooling-api"), "tooling-api-all.jar");
-      AAPT2 = new File(ANDROIDIDE_HOME, "aapt2");
-      ANDROIDIDE_UI = new File(ANDROIDIDE_HOME, "ui");
-      REALM_DB_DIR = new File(ROOT, "realm-dbs");
-      COMPOSE_HOME = new File(ANDROIDIDE_HOME, "compose");
+      ANDROID_JAR = PATHS.androidJar;
+      TOOLING_API_JAR = PATHS.toolingApiJar;
+      AAPT2 = PATHS.aapt2;
+      ANDROIDIDE_UI = PATHS.androidIdeUi;
+      REALM_DB_DIR = PATHS.realmDbDir;
+      COMPOSE_HOME = PATHS.composeHome;
 
-      INIT_SCRIPT = new File(new File(ANDROIDIDE_HOME, "init"), "init.gradle");
-      GRADLE_USER_HOME = new File(HOME, ".gradle");
-      MAVEN_REPOSITORY = new File(HOME, ".m2");
+      INIT_SCRIPT = PATHS.initScript;
+      GRADLE_USER_HOME = PATHS.gradleUserHome;
+      MAVEN_REPOSITORY = PATHS.mavenRepository;
 
 
        File java17Home = new File(PREFIX, "lib/jvm/java-17-openjdk");
        File java21Home = new File(PREFIX, "lib/jvm/java-21-openjdk");
 
 
-      ANDROID_HOME = new File(HOME, "android-sdk");
+      ANDROID_HOME = PATHS.androidHome;
 
       // 交叉编译变量环境
-      ANDROID_NDK_HOME = new File(ANDROID_HOME, "ndk");
+      ANDROID_NDK_HOME = PATHS.androidNdkHome;
       NDK_HOME = ANDROID_NDK_HOME;
-      CMAKE_HOME = new File(ANDROID_HOME, "cmake");
-      CMAKE_BIN = new File(CMAKE_HOME, "bin");
+      CMAKE_HOME = PATHS.cmakeHome;
+      CMAKE_BIN = PATHS.cmakeBin;
       // Protobuf (protoc) 路径
-      PROTOC_BIN = new File(PREFIX, "bin");
+      PROTOC_BIN = PATHS.protocBin;
 
 
-      KOTLINC_HOME = new File(HOME, ".kotlinc");
+      KOTLINC_HOME = PATHS.kotlincHome;
 
       //plugin
-      File idePluginDir = new File(ANDROIDIDE_HOME, "ideplugin");
-      PLUGIN_HOME = new File(ANDROIDIDE_HOME, "plugin");
+      PLUGIN_HOME = PATHS.pluginHome;
 
-      KOTLIN_LSP_HOME = new File(idePluginDir, "kotlinLanguageServices");
-      KOTLIN_LSP_LAUNCHER = new File(KOTLIN_LSP_HOME, "bin/kotlin-language-server");
-      KOTLIN_LSP_LIBS_JAR_DIR = new File(KOTLIN_LSP_HOME, "lib");
+      KOTLIN_LSP_HOME = PATHS.kotlinLspHome;
+      KOTLIN_LSP_LAUNCHER = PATHS.kotlinLspLauncher;
+      KOTLIN_LSP_LIBS_JAR_DIR = PATHS.kotlinLspLibsJarDir;
       SERVERS_KOTLIN_DIR = KOTLIN_LSP_HOME;
-      SERVER_CONFIG_DIR = new File(HOME, ".config/kotlin-language-server");
+      SERVER_CONFIG_DIR = PATHS.serverConfigDir;
       //格式化插件
-      FORMAT_KOTLIN_KTFMT = new File(idePluginDir, "ktfmt");
+      FORMAT_KOTLIN_KTFMT = PATHS.ktfmtHome;
 
-      JAVA_HOME = new File(PREFIX, "opt/openjdk");
-      ANDROIDIDE = new File(PREFIX, "share/AndroidIDE.properties");
+      JAVA_HOME = PATHS.javaHome;
+      ANDROIDIDE = PATHS.androidIdeProperties;
 
            // SHELL_KOTLIN_LSP = new File(KOTLIN_LSP_HOME, "bin/kotlin-language-server");
-      JAVA = new File(JAVA_HOME, "bin/java");
-      BASH_SHELL = new File(BIN_DIR, "bash");
-      LOGIN_SHELL = new File(BIN_DIR, "login");
+      JAVA = PATHS.javaBinary;
+      BASH_SHELL = PATHS.bashShell;
+      LOGIN_SHELL = PATHS.loginShell;
 
       // Executable-bit repair is intentionally deferred to asynchronous capability
       // preparation. Environment.init() must remain path-only and safe during startup.
