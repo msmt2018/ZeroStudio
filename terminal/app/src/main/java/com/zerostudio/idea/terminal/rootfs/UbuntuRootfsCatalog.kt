@@ -1,5 +1,8 @@
 package com.zerostudio.idea.terminal.rootfs
 
+import java.net.URI
+import java.security.MessageDigest
+
 /**
  * A single source of truth for Android ABI -> Ubuntu archive architecture.
  *
@@ -34,6 +37,7 @@ data class UbuntuRootfsArtifact(
     val downloadUrl: String,
     val checksumUrl: String,
     val rootfsId: String,
+    val checksumRequired: Boolean = true,
 ) {
     val rootfsRelativePath: String
         get() = "LinuxSystem/$rootfsId"
@@ -64,25 +68,42 @@ object UbuntuRootfsCatalog {
         RootfsArchitecture.AMD64,
     )
 
+    private val wslArchitectures = setOf(
+        RootfsArchitecture.ARM64,
+        RootfsArchitecture.AMD64,
+    )
+
     private val releases = listOf(
+        // Standard WSL userlands are the default for supported LTS releases.
+        Release("22.04", "jammy", "wsl/releases/jammy/current", wslArchitectures),
+        Release("24.04", "noble", "wsl/releases/noble/current", wslArchitectures),
+        Release("kinetic-wsl", "kinetic", "wsl/kinetic/current", wslArchitectures),
+        Release("lunar-wsl", "lunar", "wsl/lunar/current", wslArchitectures),
+        Release("mantic-wsl", "mantic", "wsl/mantic/current", wslArchitectures),
+
+        // Minimal Ubuntu Base archives remain selectable explicitly.
+        Release("14.04", "14.04.6", "14.04.1/release", allArchitectures),
+        Release("16.04", "16.04.6", "16.04/release", allArchitectures),
         Release("18.04", "18.04.5", "18.04/release", allArchitectures),
         Release("20.04", "20.04.5", "20.04/release", allArchitectures),
-        Release("22.04", "22.04.5", "22.04/release", allArchitectures),
-        Release("24.04", "24.04.5", "24.04/release", allArchitectures),
+        Release("22.04-minimal", "22.04.5", "jammy/release", allArchitectures),
+        Release("24.04-minimal", "24.04.5", "noble/release", allArchitectures),
         Release("25.10", "25.10", "25.10/release", allArchitectures),
         Release("26.04", "26.04.1", "26.04/release", allArchitectures),
-        Release(
-            "26.10 snapshot-1",
-            "26.10-snapshot1",
-            "26.10/release/snapshot-1",
-            allArchitectures,
-        ),
-        Release(
-            "26.10 snapshot-2",
-            "26.10-snapshot2",
-            "26.10/release/snapshot-2",
-            allArchitectures,
-        ),
+        Release("26.10 snapshot-1", "26.10-snapshot1", "26.10/release/snapshot-1", allArchitectures),
+        Release("26.10 snapshot-2", "26.10-snapshot2", "26.10/release/snapshot-2", allArchitectures),
+        Release("26.10 snapshot-3", "26.10-snapshot3", "26.10/release/snapshot-3", allArchitectures),
+        Release("26.10 snapshot-4", "26.10-snapshot4", "26.10/release/snapshot-4", allArchitectures),
+        Release("27.04 snapshot-1", "27.04-snapshot1", "27.04/release/snapshot-1", allArchitectures),
+
+        // Rolling daily Ubuntu Base builds present in the supplied source index.
+        Release("bionic-daily", "bionic", "bionic/daily/current", allArchitectures),
+        Release("focal-daily", "focal", "focal/daily/current", allArchitectures),
+        Release("jammy-daily", "jammy", "jammy/daily/current", allArchitectures),
+        Release("noble-daily", "noble", "noble/daily/current", allArchitectures),
+        Release("resolute-daily", "resolute", "resolute/daily/current", allArchitectures),
+        Release("stonking-daily", "stonking", "stonking/daily/current", allArchitectures),
+        Release("tenacious-daily", "tenacious", "tenacious/daily/current", allArchitectures),
     )
 
     val supportedVersions: List<String> = releases.map(Release::id)
@@ -114,16 +135,71 @@ object UbuntuRootfsCatalog {
     fun rootfsId(version: String, supportedAndroidAbis: Array<String>): String? =
         resolve(version, supportedAndroidAbis)?.rootfsId
 
+    fun resolveCustom(
+        url: String,
+        supportedAndroidAbis: Array<String>,
+    ): UbuntuRootfsArtifact? {
+        val architecture = RootfsArchitecture.fromSupportedAbis(supportedAndroidAbis) ?: return null
+        return resolveCustom(url, architecture)
+    }
+
+    fun resolveCustom(url: String, androidAbi: String): UbuntuRootfsArtifact? {
+        val architecture = RootfsArchitecture.fromAndroidAbi(androidAbi) ?: return null
+        return resolveCustom(url, architecture)
+    }
+
+    private fun resolveCustom(url: String, architecture: RootfsArchitecture): UbuntuRootfsArtifact? {
+        val value = url.trim()
+        val uri = runCatching { URI(value) }.getOrNull() ?: return null
+        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) return null
+        val path = uri.path.orEmpty().lowercase()
+        if (!(path.endsWith(".tar.gz") || path.endsWith(".tgz") || path.endsWith(".wsl"))) return null
+        val archiveFileName = uri.path.substringAfterLast('/')
+        if (archiveFileName.isBlank()) return null
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray())
+            .take(8)
+            .joinToString("") { "%02x".format(it) }
+        val safeName = archiveFileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val localVersion = "custom-$digest"
+        val releaseUrl = value.substringBefore('?').substringBefore('#').substringBeforeLast('/')
+        return UbuntuRootfsArtifact(
+            release = "Custom",
+            archiveVersion = "custom",
+            releasePath = releaseUrl,
+            architecture = architecture,
+            archiveFileName = archiveFileName,
+            localArchiveFileName = "$localVersion-$safeName",
+            downloadUrl = value,
+            checksumUrl = "$releaseUrl/SHA256SUMS",
+            rootfsId = "$localVersion-${architecture.ubuntuArchiveAbi}",
+            checksumRequired = false,
+        )
+    }
+
     private fun createArtifact(
         release: Release,
         architecture: RootfsArchitecture,
     ): UbuntuRootfsArtifact {
-        val archiveFileName =
-            "ubuntu-base-${release.archiveVersion}-base-${architecture.ubuntuArchiveAbi}.tar.gz"
+        val isWsl = release.path.startsWith("wsl/")
+        val archiveFileName = when {
+            isWsl && release.archiveVersion == "noble" ->
+                "ubuntu-noble-wsl-${architecture.ubuntuArchiveAbi}-24.04lts.rootfs.tar.gz"
+            isWsl ->
+                "ubuntu-${release.archiveVersion}-wsl-${architecture.ubuntuArchiveAbi}-wsl.rootfs.tar.gz"
+            release.path.endsWith("/daily/current") ->
+                "${release.archiveVersion}-base-${architecture.ubuntuArchiveAbi}.tar.gz"
+            else ->
+                "ubuntu-base-${release.archiveVersion}-base-${architecture.ubuntuArchiveAbi}.tar.gz"
+        }
         val localVersion = release.id.trim().lowercase().replace(Regex("\\s+"), "-")
-        val localArchiveFileName =
-            "ubuntu-$localVersion-${architecture.ubuntuArchiveAbi}.tar.gz"
-        val releaseUrl = "$BASE_URL/${release.path}"
+        val profile = if (isWsl) "standard" else "minimal"
+        val localArchiveFileName = "ubuntu-$localVersion-$profile-${architecture.ubuntuArchiveAbi}.tar.gz"
+        val releaseUrl = if (isWsl) {
+            "https://cloud-images.ubuntu.com/${release.path}"
+        } else {
+            "$BASE_URL/${release.path}"
+        }
 
         return UbuntuRootfsArtifact(
             release = release.id,
@@ -134,7 +210,7 @@ object UbuntuRootfsCatalog {
             localArchiveFileName = localArchiveFileName,
             downloadUrl = "$releaseUrl/$archiveFileName",
             checksumUrl = "$releaseUrl/SHA256SUMS",
-            rootfsId = "ubuntu-$localVersion-${architecture.ubuntuArchiveAbi}",
+            rootfsId = "ubuntu-$localVersion-$profile-${architecture.ubuntuArchiveAbi}",
         )
     }
 }
