@@ -1,6 +1,12 @@
+import com.android.build.api.dsl.LibraryExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
-import java.net.URL
-import java.security.MessageDigest
+plugins {
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
+}
 
 val proRootRelease = "v1.2.8"
 val proRootArtifacts = mapOf(
@@ -52,17 +58,10 @@ val downloadProRootBinaries by tasks.registering {
     }
 }
 
-import com.android.build.api.dsl.LibraryExtension
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
-plugins {
-    alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
-}
 
 extensions.configure<LibraryExtension> {\n    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
+    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
     namespace = "com.zerostudio.idea.terminal"
 
     defaultConfig {
@@ -121,4 +120,7 @@ dependencies {
     androidTestImplementation(libs.tests.androidx.junit)
     androidTestImplementation(libs.tests.androidx.test.runner)
 }
-\n tasks.named("preBuild").configure { dependsOn(downloadProRootBinaries) }\n
+
+ tasks.named("preBuild").configure { dependsOn(downloadProRootBinaries) }
+
+tasks.named("preBuild").configure { dependsOn(downloadProRootBinaries) }
