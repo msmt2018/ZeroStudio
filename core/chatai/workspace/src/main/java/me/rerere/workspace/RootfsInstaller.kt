@@ -33,6 +33,7 @@ class RootfsInstaller(
         val backupDir = File(tempDir, "rootfs-previous")
         val linuxDir = manager.linuxDir(root)
 
+        var installationCommitted = false
         try {
             archive.delete()
             stagingDir.deleteRecursively()
@@ -57,19 +58,22 @@ class RootfsInstaller(
                 validateRootfsLayout(linuxDir)
                 bootstrapper.initialize(root, linuxDir, onProgress)
                 validateRootfsLayout(linuxDir)
+                installationCommitted = true
                 backupDir.deleteRecursively()
                 onProgress(RootfsInstallProgress(stage = RootfsInstallStage.INSTALLED))
             } catch (failure: Throwable) {
                 linuxDir.deleteRecursively()
                 if (backupDir.exists()) {
-                    backupDir.renameTo(linuxDir)
+                    check(backupDir.renameTo(linuxDir)) {
+                        "Rootfs activation failed and the previous Rootfs could not be restored; backup retained at ${backupDir.absolutePath}"
+                    }
                 }
                 throw failure
             }
         } finally {
             archive.delete()
             stagingDir.deleteRecursively()
-            if (backupDir.exists() && linuxDir.exists()) {
+            if (installationCommitted && backupDir.exists()) {
                 backupDir.deleteRecursively()
             }
         }
