@@ -291,3 +291,10 @@ The three tests are present in the PR branch source tree. Their execution status
 - Scope-release benchmark fixture waits for global upstream collection quiescence and owner-local partition/publisher lease quiescence before calling `releaseScope` or reusing a target owner. Teardown drains owners before validating canonical sequence counts and closing the bus.
 - Benchmark source map includes `ScopeReleaseBenchmarkSupportTest.kt`, `ScopeReleaseBenchmarkSupportStressTest.kt` (128 background scopes × 16 target keys and repeated invocation reclamation), and `BenchmarkFixtureTestSupport.kt`, which preserves primary failures while suppressing cleanup failures.
 - This is fixture correctness coverage, not a Core throughput or memory-retention result. Exact-head CI is pending; JMH raw JSON and long-duration heap profiling remain required.
+
+
+## Optional Core diagnostics capability — 2026-12-18
+
+Core exposes `CoreEventBusDiagnostics` as an optional public capability. Implementations accept a bounded, unique collection of ScopeIds as input-only aggregation keys and return aggregate active-upstream, active-partition, retained-sequence and active-publisher counters. The current InMemoryEventBus implementation does not return ScopeIds or retain the caller's collection.
+
+These counters are independent best-effort reads. They are not SharedFlow buffer occupancy, per-topic queue depth, delivery receipt, processing acknowledgement, admission control, synchronization or authorization. Runtime may adapt them for diagnostics only. A future Core backend that cannot provide the capability must omit it rather than fabricate values. No Core test source or test plan was added in this documentation increment.
