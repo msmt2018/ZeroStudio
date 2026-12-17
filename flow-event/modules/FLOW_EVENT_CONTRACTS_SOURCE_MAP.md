@@ -298,3 +298,12 @@ All 18 aggregate domain topic declarations now pass an explicit schemaVersion to
 | Collaboration | 1 |
 
 This makes the current compatibility baseline explicit; it does not prove binary compatibility, wire compatibility, producer/consumer integration or schema migration support. A payload-incompatible change must deliberately advance the corresponding topic schema version and be reviewed with every real producer/consumer. C1 remains partial; Scope mapping, per-domain state invariants, cadence/burst and payload bounds, privacy/redaction and integration evidence remain open. No test source or test plan was added.
+
+
+## 15. Canonical schema-version source map — 2026-12-18
+
+| File | Responsibility | State |
+|---|---|---|
+| `common/ContractSchemaVersions.kt` | Canonical compile-time schema versions for all 18 aggregate Topics | [branch] SOURCE implemented; compatibility acceptance open |
+
+All 18 aggregate Topic declarations import and reference the corresponding named constant. Baseline: 17 × version 1; Network × version 2. This removes per-file numeric version ownership but does not provide serialization, wire compatibility, persisted-event migration or producer/consumer integration. Contracts production inventory is now 20 Kotlin files (18 domain aggregates + Identifiers.kt + ContractSchemaVersions.kt). C1 remains partial; no test source or test plan was added.
