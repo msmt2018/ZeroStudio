@@ -53,6 +53,18 @@ class UbuntuRootfsCatalogTest {
     }
 
     @Test
+    fun resolvesDebianLxcDefaultRootfs() {
+        val artifact = UbuntuRootfsCatalog.resolve("Debian 13 Trixie", "arm64-v8a")
+
+        assertNotNull(artifact)
+        assertEquals("rootfs.tar.xz", artifact!!.archiveFileName)
+        assertEquals("debian-13-trixie-default-arm64.tar.xz", artifact.localArchiveFileName)
+        assertEquals("debian-13-trixie-default-arm64", artifact.rootfsId)
+        assertTrue(artifact.downloadUrl.contains("/images/debian/trixie/arm64/default/"))
+        assertTrue(artifact.checksumUrl.endsWith("/SHA256SUMS"))
+    }
+
+    @Test
     fun rejectsNonArchiveCustomUrl() {
         assertNull(UbuntuRootfsCatalog.resolveCustom("https://example.org/", "arm64-v8a"))
         assertNull(UbuntuRootfsCatalog.resolveCustom("http://example.org/rootfs.tar.gz", "arm64-v8a"))
