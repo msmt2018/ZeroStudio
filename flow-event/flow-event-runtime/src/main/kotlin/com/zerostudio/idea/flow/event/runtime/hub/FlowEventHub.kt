@@ -9,6 +9,7 @@ import com.zerostudio.idea.flow.event.runtime.domain.EventDomain
 import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
 import com.zerostudio.idea.flow.event.runtime.monitoring.EventDropCounter
 import com.zerostudio.idea.flow.event.runtime.monitoring.EventMonitor
+import com.zerostudio.idea.flow.event.runtime.monitoring.PeriodicEventSampler
 import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventDeliveryOutcome
 import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventFailureKind
 import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventKind
@@ -54,6 +55,7 @@ public class FlowEventHub(
   private val domains = LinkedHashMap<String, EventDomain>()
   private val stateRef = AtomicReference(HubState.OPEN)
   private val observerFailures = EventDropCounter()
+  private var periodicSampler: PeriodicEventSampler? = null
   @Volatile private var parentCompletionHandle: DisposableHandle? = null
 
   init {
@@ -64,6 +66,35 @@ public class FlowEventHub(
 
   public val state: HubState
     get() = stateRef.get()
+
+  /**
+   * Starts one Hub-owned periodic health sampler.
+   *
+   * The callback receives best-effort, payload-free Hub health data. It runs sequentially on the
+   * Hub scope and must remain non-blocking; the Hub cancels and joins it before closing Domains.
+   * Core queue and Diagnostics projections can be composed by the owner without adding a Runtime
+   * dependency on a Diagnostics implementation.
+   */
+  public suspend fun startPeriodicSampling(
+    intervalMillis: Long,
+    initialDelayMillis: Long = 0L,
+    onSample: suspend (HubHealthSnapshot) -> Unit,
+    onFailure: (Exception) -> Unit = {},
+  ): PeriodicEventSampler = mutex.withLock {
+    check(stateRef.get() == HubState.OPEN && hubJob.isActive) {
+      "Cannot start monitoring on an inactive hub"
+    }
+    check(periodicSampler?.isActive != true) {
+      "Periodic monitoring is already active for this hub"
+    }
+    PeriodicEventSampler(
+      ownerScope = hubScope,
+      intervalMillis = intervalMillis,
+      initialDelayMillis = initialDelayMillis,
+      sample = { onSample(healthSnapshot()) },
+      onFailure = onFailure,
+    ).also { periodicSampler = it }
+  }
 
   /** Returns payload-free health and optional bounded monitoring snapshots. */
   public suspend fun healthSnapshot(): HubHealthSnapshot {
@@ -136,14 +167,17 @@ public class FlowEventHub(
 
   public suspend fun close() {
     verifyCloseCaller(currentCoroutineContext()[Job])
-    val domainsToClose = mutex.withLock {
+    val (domainsToClose, samplerToClose) = mutex.withLock {
       when (stateRef.get()) {
-        HubState.CLOSED, HubState.CLOSING -> null
+        HubState.CLOSED, HubState.CLOSING -> null to null
         HubState.OPEN -> {
           stateRef.set(HubState.CLOSING)
-          domains.values.toList()
+          val orderedDomains = domains.values.toList()
             .sortedByDescending(EventDomain::depth)
             .onEach(EventDomain::markClosing)
+          val sampler = periodicSampler
+          periodicSampler = null
+          orderedDomains to sampler
         }
       }
     }
@@ -156,6 +190,11 @@ public class FlowEventHub(
     val closeStartedAt = System.nanoTime()
     var failure: Throwable? = null
     withContext(NonCancellable) {
+      try {
+        samplerToClose?.closeAndJoin()
+      } catch (cause: Throwable) {
+        failure = mergeFailure(failure, cause)
+      }
       for (domain in domainsToClose) {
         try {
           domain.closeResources()
