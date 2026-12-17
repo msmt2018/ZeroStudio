@@ -84,14 +84,14 @@ class ChrootLaunchCommandBuilder {
             appendLine("ROOT=${shellQuote(root)}")
             appendLine("MOUNTS=''")
             appendLine("cleanup() {")
-            appendLine("  for target in $MOUNTS; do umount -l \"$target\" 2>/dev/null || true; done")
+            appendLine("  for target in ${'$'}MOUNTS; do umount -l \"${'$'}target\" 2>/dev/null || true; done")
             appendLine("}")
             appendLine("trap cleanup EXIT HUP INT TERM")
             appendLine("mount_guest() {")
-            appendLine("  source=\"$1\"; target=\"$ROOT$2\"")
-            appendLine("  mkdir -p \"$target\"")
-            appendLine("  mount --bind \"$source\" \"$target\"")
-            appendLine("  MOUNTS=\"$target $MOUNTS\"")
+            appendLine("  source=\"${'$'}1\"; target=\"${'$'}ROOT${'$'}2\"")
+            appendLine("  mkdir -p \"${'$'}target\"")
+            appendLine("  mount --bind \"${'$'}source\" \"${'$'}target\"")
+            appendLine("  MOUNTS=\"${'$'}target ${'$'}MOUNTS\"")
             appendLine("}")
             if (config.bindDev) appendLine("mount_guest /dev /dev")
             if (config.bindProc) appendLine("mount_guest /proc /proc")
@@ -100,8 +100,8 @@ class ChrootLaunchCommandBuilder {
                 require(mount.source.exists()) { "Bind mount source is missing: ${mount.source}" }
                 appendLine("mount_guest ${shellQuote(mount.source.canonicalPath)} ${shellQuote(mount.target)}")
             }
-            appendLine("cd ${shellQuote(config.workingDirectory)} 2>/dev/null || true")
-            append("exec chroot \"$ROOT\" /usr/bin/env -i")
+            
+            append("exec chroot \"${'$'}ROOT\" /usr/bin/env -i")
             val environment = linkedMapOf(
                 "HOME" to "/root",
                 "USER" to "root",
@@ -114,7 +114,13 @@ class ChrootLaunchCommandBuilder {
             environment.putAll(config.environment)
             environment.forEach { (key, value) -> append(" ${shellQuote("$key=$value")}") }
             append(" ${shellQuote(config.shell)}")
-            if (config.loginShell) append(" --login")
+            append(if (config.loginShell) " -lc " else " -c ")
+            append(shellQuote("cd -- \\"$1\\" && exec \\"$2\\""))
+            append(" terminal ")
+            append(shellQuote(config.workingDirectory))
+            append(" ")
+            append(shellQuote(config.shell))
+            if (config.loginShell) append(" -l")
             appendLine()
         }
         return ChrootLaunchCommand(
