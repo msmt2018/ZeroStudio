@@ -73,6 +73,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.onJoin
 import kotlinx.coroutines.selects.select
@@ -365,6 +366,7 @@ class IDEApplication : BaseApplication() {
     return StartedEventBridge(name, job, termination)
   }
 
+  @OptIn(ExperimentalCoroutinesApi::class)
   private fun superviseEventBridges(bridges: List<StartedEventBridge>) {
     if (bridges.isEmpty()) return
     flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
