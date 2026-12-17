@@ -256,3 +256,13 @@ This closes only a bounded-input/selected-invariant source slice of C1. It does 
 - [x] `ConnectivityChanged` rejects disconnected snapshots that advertise Internet capability or validation; platform network labels are bounded and reject control characters.
 - [ ] Mutable collection ownership for `ConnectivityChanged.transports`, identifier canonicalization, all domain state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open review items.
 - [ ] No tests were added or planned; C1 remains partial until all remaining source-map gates are closed.
+
+## 15. Defensive collection ownership tranche — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- `ConnectivityChanged.transports` is copied into an `EnumSet` at construction and exposed through an unmodifiable set.
+- The caller's mutable input set can no longer mutate an event after construction; consumers cannot mutate the published set through a Java/Kotlin cast.
+- The public value surface is preserved at source level with named constructor arguments/defaults, destructuring operators, `copy`, structural equality/hash code and data-class-style string representation.
+
+The remaining C1 review is unchanged for all other open dimensions: complete domain state invariants, Scope ownership/mapping, cadence and burst budgets, payload bounds, privacy/redaction, schema evolution and source/binary compatibility. This tranche adds no test source or test plan.
