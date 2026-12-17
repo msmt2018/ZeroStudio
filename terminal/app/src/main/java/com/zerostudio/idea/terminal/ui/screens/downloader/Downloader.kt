@@ -442,7 +442,8 @@ private suspend fun setupEnvironment(
 
             filesToDownload.forEach { file ->
                 val outputFile = file.outputFile.apply { parentFile?.mkdirs() }
-                val isRootfsFile = outputFile.name.endsWith(".tar.gz")
+                val isRootfsFile = listOf(".tar.gz", ".tar.xz", ".tgz", ".txz", ".wsl")
+                    .any { outputFile.name.endsWith(it, ignoreCase = true) }
                 val skipArchRootfsDownload = hasUsableArchRootfs && outputFile.name == "arch.tar.gz"
                 var skippedDownload = false
                 var downloadedNow = false
