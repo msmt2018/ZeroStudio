@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.debugger
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.BreakpointId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -18,7 +20,7 @@ public sealed interface DebuggerEvent : Event
  */
 public object DebuggerTopics {
   public val events: EventTopic<DebuggerEvent> =
-    EventTopic.of<DebuggerEvent>("zerostudio.debugger.events", schemaVersion = 1)
+    EventTopic.of<DebuggerEvent>("zerostudio.debugger.events", schemaVersion = ContractSchemaVersions.DEBUGGER)
 }
 
 /**
