@@ -407,3 +407,9 @@ Runtime production inventory is now **54 Kotlin files**: 35 base + 19 branch-onl
 - `RuntimeEventObservation.observedAtNanos` is documented as process-local monotonic time, not wall-clock time or a cross-process ordering token.
 
 No tests or test plans were added.
+
+## 22. PR #644 production audit checkpoint — 2026-12-18
+
+Current PR branch: `docs/flow-event-editor-mainline-audit`. Runtime production inventory: **54 Kotlin files** (35 base + 19 branch-only). The 11 Monitoring files include the immutable snapshot helper. R9 source now includes coherent monitor lifecycle snapshots, immutable snapshot value models, validated metric/histogram/trace state, defensive Hub/Registry snapshot lists and out-of-lock Domain sampling.
+
+Remaining R9 work: opt-in periodic sampling, Core queue/backpressure observation, Diagnostics export, and exact-head compile/API verification. R8 remains not Accepted pending fault-injection and startup/teardown failure evidence. No Runtime test source or test plan was added.
