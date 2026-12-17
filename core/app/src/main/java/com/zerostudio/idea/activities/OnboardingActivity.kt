@@ -21,11 +21,9 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.UserManager
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -36,17 +34,21 @@ import com.github.appintro.AppIntroPageTransformerType
 import com.zerostudio.idea.R
 import com.zerostudio.idea.R.string
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
-import com.zerostudio.idea.app.traceStartupSection
 import com.zerostudio.idea.fragments.onboarding.GreetingFragment
 import com.zerostudio.idea.fragments.onboarding.OdSdkToolInstallFragment
 import com.zerostudio.idea.fragments.onboarding.OnboardingInfoFragment
 import com.zerostudio.idea.fragments.onboarding.PermissionsFragment
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
-import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.*
+import com.zerostudio.idea.terminal.shared.android.PackageUtils
+import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
+import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import dagger.hilt.android.AndroidEntryPoint
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * 引导页与环境初始化 Activity
@@ -57,7 +59,12 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class OnboardingActivity : AppIntro2() {
 
+  private var startupValidationJob: Job? = null
+  private var navigatedToMain = false
+  private var firstResume = true
+
   companion object {
+    const val EXTRA_SHOW_ENVIRONMENT_SETUP = "startup.show_environment_setup"
     private const val TAG = "OnboardingActivity"
     private const val KEY_ARCHCONFIG_WARNING_IS_SHOWN = "ide.archConfig.experimentalWarning.isShown"
   }
@@ -86,11 +93,6 @@ class OnboardingActivity : AppIntro2() {
       window.statusBarColor = resolveAttr(R.attr.colorSurface)
     }
 
-    // 环境判定如果已完成，直接前往 MainActivity 并退出
-    if (tryNavigateToMainIfSetupIsCompleted()) {
-      return
-    }
-
     isWizardMode = false
     setSwipeLock(true)
 
@@ -101,11 +103,11 @@ class OnboardingActivity : AppIntro2() {
 
     addSlide(GreetingFragment())
 
-    if (getSystemService(UserManager::class.java)?.isSystemUser != true) {
+    if (!PackageUtils.isCurrentUserThePrimaryUser(this)) {
       val errorMessage =
           getString(
               string.bootstrap_error_not_primary_user_message,
-              "`${Environment.PREFIX.absolutePath}`",
+              MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false),
           )
       addSlide(
           OnboardingInfoFragment.newInstance(
@@ -122,7 +124,7 @@ class OnboardingActivity : AppIntro2() {
       val errorMessage =
           getString(
               string.bootstrap_error_installed_on_portable_sd,
-              "`${Environment.PREFIX.absolutePath}`",
+              MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false),
           )
       addSlide(
           OnboardingInfoFragment.newInstance(
@@ -143,8 +145,21 @@ class OnboardingActivity : AppIntro2() {
       addSlide(PermissionsFragment.newInstance(this))
     }
 
-    if (!SdkChecker.isEnvironmentReadySync()) {
+    // Splash has already performed an asynchronous capability check. Only show the
+    // installation wizard when the startup coordinator explicitly selected repair.
+    if (intent.getBooleanExtra(EXTRA_SHOW_ENVIRONMENT_SETUP, false)) {
       addSlide(OdSdkToolInstallFragment.newInstance(this))
+    }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    if (firstResume) {
+      // Splash already validated the required capabilities before routing here.
+      firstResume = false
+    } else {
+      // Revalidate only when returning from external permission/settings flows.
+      validateAndNavigateIfReady()
     }
   }
 
@@ -154,22 +169,26 @@ class OnboardingActivity : AppIntro2() {
       return
     }
 
-    // Perform the full environment/permission validation once per explicit
-    // completion attempt, not again from onResume after every Activity return.
-    if (!isSetupCompleted()) {
-      if (currentFragment is OdSdkToolInstallFragment) {
+    lifecycleScope.launch {
+      val environmentReady = SdkChecker.verifyRequired()
+      if (!environmentReady && currentFragment is OdSdkToolInstallFragment) {
         flashError(getString(string.msg_install_tools))
+        return@launch
       }
-      return
+      if (environmentReady && checkAllPermissionsGranted()) {
+        navigateToMain()
+      }
     }
-
-    persistCompletionAndOpenMain()
   }
 
   fun onSetupCompleted() {
-    if (!tryNavigateToMainIfSetupIsCompleted()) {
+    lifecycleScope.launch {
       val hasJdk = SdkChecker.hasValidJdk()
       val hasSdk = SdkChecker.hasValidSdk()
+      if (hasJdk && hasSdk && checkAllPermissionsGranted()) {
+        navigateToMain()
+        return@launch
+      }
       val msg =
           when {
             !hasJdk && !hasSdk -> "Both JDK and Android SDK are missing."
@@ -178,7 +197,6 @@ class OnboardingActivity : AppIntro2() {
             !checkAllPermissionsGranted() -> "Permissions are not fully granted."
             else -> "Environment setup is incomplete."
           }
-      // 明确指出无法启动的原因
       flashError(msg)
     }
   }
@@ -210,31 +228,26 @@ class OnboardingActivity : AppIntro2() {
     return true
   }
 
-  private fun isSetupCompleted(): Boolean {
-    val environmentReady =
-        traceStartupSection("Onboarding.environmentCheck") {
-          SdkChecker.isEnvironmentReadySync()
-        }
-    if (!environmentReady) return false
-    return traceStartupSection("Onboarding.permissionCheck") { checkAllPermissionsGranted() }
+  private fun validateAndNavigateIfReady() {
+    if (navigatedToMain || isFinishing || isDestroyed || startupValidationJob?.isActive == true) return
+    startupValidationJob = lifecycleScope.launch {
+      if (SdkChecker.verifyRequired() && checkAllPermissionsGranted()) {
+        navigateToMain()
+      }
+    }
   }
 
-  private fun tryNavigateToMainIfSetupIsCompleted(): Boolean {
-    if (!isSetupCompleted()) return false
-    return persistCompletionAndOpenMain()
-  }
-
-  private fun persistCompletionAndOpenMain(): Boolean {
-    // Persist completion and exact JDK/SDK anchors only after full checks pass.
-    // Normal launches validate only these two saved anchors, never scan directories.
-    if (!StartupStateStore.markSetupComplete(this)) return false
+  private fun navigateToMain() {
+    if (navigatedToMain || isFinishing || isDestroyed) return
+    navigatedToMain = true
     startActivity(Intent(this, MainActivity::class.java))
     finish()
-    return true
   }
 
   private fun isInstalledOnSdCard(): Boolean {
-    return applicationInfo.flags and ApplicationInfo.FLAG_EXTERNAL_STORAGE != 0
+    return PackageUtils.isAppInstalledOnExternalStorage(this) &&
+        TermuxConstants.TERMUX_FILES_DIR_PATH !=
+            filesDir.absolutePath.replace("^/data/user/0/".toRegex(), "/data/data/")
   }
 
   private fun checkDeviceSupported(): Boolean {
