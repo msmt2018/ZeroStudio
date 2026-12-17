@@ -46,6 +46,9 @@ import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import dagger.hilt.android.AndroidEntryPoint
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * 引导页与环境初始化 Activity
@@ -55,6 +58,9 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class OnboardingActivity : AppIntro2() {
+
+  private var startupValidationJob: Job? = null
+  private var navigatedToMain = false
 
   companion object {
     private const val TAG = "OnboardingActivity"
@@ -83,11 +89,6 @@ class OnboardingActivity : AppIntro2() {
     } else {
       @Suppress("DEPRECATION")
       window.statusBarColor = resolveAttr(R.attr.colorSurface)
-    }
-
-    // 环境判定如果已完成，直接前往 MainActivity 并退出
-    if (tryNavigateToMainIfSetupIsCompleted()) {
-      return
     }
 
     isWizardMode = false
@@ -142,14 +143,16 @@ class OnboardingActivity : AppIntro2() {
       addSlide(PermissionsFragment.newInstance(this))
     }
 
-    if (!SdkChecker.isEnvironmentReadySync()) {
-      addSlide(OdSdkToolInstallFragment.newInstance(this))
-    }
+    // The repair/install slide is always part of the onboarding route. Environment
+    // validation runs asynchronously below; a ready installation is routed away without
+    // blocking the first frame.
+    addSlide(OdSdkToolInstallFragment.newInstance(this))
+    validateAndNavigateIfReady()
   }
 
   override fun onResume() {
     super.onResume()
-    tryNavigateToMainIfSetupIsCompleted()
+    validateAndNavigateIfReady()
   }
 
   override fun onDonePressed(currentFragment: Fragment?) {
@@ -158,18 +161,28 @@ class OnboardingActivity : AppIntro2() {
       return
     }
 
-    if (!SdkChecker.isEnvironmentReadySync() && currentFragment is OdSdkToolInstallFragment) {
-      flashError(getString(string.msg_install_tools))
-      return
+    lifecycleScope.launch {
+      val environmentReady = SdkChecker.verifyRequired()
+      if (!environmentReady && currentFragment is OdSdkToolInstallFragment) {
+        flashError(getString(string.msg_install_tools))
+        return@launch
+      }
+      if (environmentReady && checkAllPermissionsGranted()) {
+        navigateToMain()
+      } else {
+        validateAndNavigateIfReady()
+      }
     }
-
-    tryNavigateToMainIfSetupIsCompleted()
   }
 
   fun onSetupCompleted() {
-    if (!tryNavigateToMainIfSetupIsCompleted()) {
+    lifecycleScope.launch {
       val hasJdk = SdkChecker.hasValidJdk()
       val hasSdk = SdkChecker.hasValidSdk()
+      if (hasJdk && hasSdk && checkAllPermissionsGranted()) {
+        navigateToMain()
+        return@launch
+      }
       val msg =
           when {
             !hasJdk && !hasSdk -> "Both JDK and Android SDK are missing."
@@ -178,7 +191,6 @@ class OnboardingActivity : AppIntro2() {
             !checkAllPermissionsGranted() -> "Permissions are not fully granted."
             else -> "Environment setup is incomplete."
           }
-      // 明确指出无法启动的原因
       flashError(msg)
     }
   }
@@ -210,17 +222,20 @@ class OnboardingActivity : AppIntro2() {
     return true
   }
 
-  private fun isSetupCompleted(): Boolean {
-    return SdkChecker.isEnvironmentReadySync() && checkAllPermissionsGranted()
+  private fun validateAndNavigateIfReady() {
+    if (navigatedToMain || isFinishing || isDestroyed || startupValidationJob?.isActive == true) return
+    startupValidationJob = lifecycleScope.launch {
+      if (SdkChecker.verifyRequired() && checkAllPermissionsGranted()) {
+        navigateToMain()
+      }
+    }
   }
 
-  private fun tryNavigateToMainIfSetupIsCompleted(): Boolean {
-    if (isSetupCompleted()) {
-      startActivity(Intent(this, MainActivity::class.java))
-      finish()
-      return true
-    }
-    return false
+  private fun navigateToMain() {
+    if (navigatedToMain || isFinishing || isDestroyed) return
+    navigatedToMain = true
+    startActivity(Intent(this, MainActivity::class.java))
+    finish()
   }
 
   private fun isInstalledOnSdCard(): Boolean {
