@@ -250,3 +250,8 @@ The 18 existing domain aggregate files have received a production-source boundar
 | Network | Optional network type label is bounded; existing status/failure/progress invariants retained | Producer mapping and transport/networkType compatibility review |
 
 No domain is marked Integrated, Tested or Accepted by this audit. No test source or test plan was added.
+
+
+## 11. Field KDoc and identifier validation follow-up — 2026-12-17
+
+The 18 aggregate files now document non-obvious stable identifiers, resource references, revisions, counts, progress and externally stored payload handles at field level. `requireStableId` enforces non-blank values, a 256-character maximum and rejects ISO control characters; `NotificationChanged.actionId` now uses that shared validator. `ConnectivityChanged` rejects contradictory disconnected snapshots that claim Internet capability/validation, and its optional platform network label is bounded and rejects control characters. Remaining issues include defensive immutability of the transport Set, full state invariants, Scope ownership, rate/burst and payload budgets, privacy and schema evolution. C1 remains partial. No test source or test plan was added.

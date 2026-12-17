@@ -35,6 +35,8 @@ public enum class RemoteSessionStatus { CONNECTED, DISCONNECTED, RECONNECTED, FA
  * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
  */
 public data class RemoteSessionChanged(
+  /** Identity of the collaboration session that owns this membership, presence or sync event.
+   */
   public val sessionId: SessionId,
   public val status: RemoteSessionStatus,
   public val failureCode: FailureCode? = null,
@@ -52,7 +54,11 @@ public data class RemoteSessionChanged(
  * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
  */
 public data class CollaborationMembershipChanged(
+  /** Identity of the collaboration session that owns this membership, presence or sync event.
+   */
   public val sessionId: SessionId,
+  /** Opaque collaborator identity; profile data and personal information are not embedded.
+   */
   public val actorId: ActorId,
   public val joined: Boolean,
 ) : CollaborationEvent
@@ -69,9 +75,15 @@ public enum class Presence { ACTIVE, IDLE, AWAY }
  * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
  */
 public data class PresenceChanged(
+  /** Identity of the collaboration session that owns this membership, presence or sync event.
+   */
   public val sessionId: SessionId,
+  /** Opaque collaborator identity; profile data and personal information are not embedded.
+   */
   public val actorId: ActorId,
   public val presence: Presence,
+  /** Revision of this actor's presence state within the collaboration session.
+   */
   public val revision: EventVersion,
 ) : CollaborationEvent
 
@@ -87,12 +99,16 @@ public enum class SyncStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED, 
  * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
  */
 public data class SynchronizationChanged(
+  /** Identity of the collaboration session that owns this membership, presence or sync event.
+   */
   public val sessionId: SessionId,
   public val operationId: OperationId,
   public val status: SyncStatus,
   /** Aggregate progress counters only; operation payloads and remote document content are excluded. */
   public val progress: ProgressSnapshot? = null,
   public val failureCode: FailureCode? = null,
+  /** Opaque reference to a conflict record; conflicting document content is not embedded.
+   */
   public val conflictId: ConflictId? = null,
 ) : CollaborationEvent {
   init {
@@ -114,8 +130,14 @@ public data class SynchronizationChanged(
  * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
  */
 public data class RemoteDocumentRevisionChanged(
+  /** Identity of the collaboration session that owns this membership, presence or sync event.
+   */
   public val sessionId: SessionId,
+  /** Identity of the remote document whose authoritative revision changed.
+   */
   public val documentId: DocumentId,
+  /** Revision of this actor's presence state within the collaboration session.
+   */
   public val revision: EventVersion,
 ) : CollaborationEvent
 
@@ -131,8 +153,14 @@ public enum class ConflictResolution { ACCEPT_LOCAL, ACCEPT_REMOTE, MERGED }
  * use its stable identifiers/revisions for coordination. session, membership, presence, synchronization, remote revision and conflict-resolution facts; CRDT/OT content remains in dedicated synchronization channels.
  */
 public data class ConflictResolved(
+  /** Identity of the collaboration session that owns this membership, presence or sync event.
+   */
   public val sessionId: SessionId,
+  /** Opaque reference to a conflict record; conflicting document content is not embedded.
+   */
   public val conflictId: ConflictId,
   public val resolution: ConflictResolution,
+  /** Authoritative document revision after conflict resolution, not an event-delivery sequence.
+   */
   public val resultingRevision: EventVersion,
 ) : CollaborationEvent

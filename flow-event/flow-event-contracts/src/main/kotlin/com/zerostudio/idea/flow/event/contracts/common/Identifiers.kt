@@ -6,6 +6,9 @@ import com.zerostudio.idea.flow.event.core.model.EventVersion
 internal fun requireStableId(value: String, name: String) {
   require(value.isNotBlank()) { "$name must not be blank" }
   require(value.length <= 256) { "$name must be at most 256 characters" }
+  require(value.none { Character.isISOControl(it) }) {
+    "$name must not contain control characters"
+  }
 }
 
 /**

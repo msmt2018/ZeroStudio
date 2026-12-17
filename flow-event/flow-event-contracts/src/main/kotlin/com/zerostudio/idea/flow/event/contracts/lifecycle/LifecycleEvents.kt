@@ -31,6 +31,8 @@ public enum class ApplicationTransition { STARTED, STOPPING, FOREGROUND, BACKGRO
  */
 public data class ApplicationLifecycleChanged(
   public val transition: ApplicationTransition,
+  /** Revision of the application configuration after this configuration-change transition.
+   */
   public val configurationRevision: EventVersion? = null,
 ) : LifecycleEvent {
   init {
@@ -53,6 +55,8 @@ public enum class ResourceTransition { CREATED, DISPOSED, RELEASED, UNAVAILABLE 
  * use its stable identifiers/revisions for coordination. application, resource, component, system-pressure and app-mode facts; platform lifecycle objects are not retained.
  */
 public data class ResourceLifecycleChanged(
+  /** Opaque resource identity; resource details remain owned by the subsystem that created it.
+   */
   public val resourceId: ResourceId,
   public val transition: ResourceTransition,
   public val failureCode: FailureCode? = null,

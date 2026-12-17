@@ -195,7 +195,7 @@ Contracts 必须保持为 Kotlin/JVM API 模块，仅依赖 Core 中实际需要
 | 阶段 | 工作 | 退出门槛 |
 |---|---|---|
 | C0 Baseline | 核对 Core API、18 topic IDs、source tree、Gradle dependency | source map 与 main Git tree 一致 |
-| C1 Contract review | [~] 已对 18 个领域聚合执行字段边界审查：自由字符串标识符复用 common bounded validator；补充 networkType、previousBranchId、BuildState progress 和搜索分页范围边界。其余 per-field state invariant、Scope mapping、频率/负载预算和 schema evolution 仍待逐域关闭 | 所有 public type 有 owner/KDoc；不变量与兼容策略经审查；不把声明存在误标为集成/验收 |
+| C1 Contract review | [~] 已对 18 个领域聚合执行字段边界审查：自由字符串标识符复用 common bounded validator；补充 networkType、previousBranchId、BuildState progress 和搜索分页范围边界。其余 per-field state invariant、Scope mapping、频率/负载预算和 schema evolution 仍待逐域关闭；common stable-ID validator 已统一拒绝 ISO control characters，NotificationChanged.actionId 也使用 bounded stable-ID 校验 | 所有 public type 有 owner/KDoc；不变量与兼容策略经审查；不把声明存在误标为集成/验收 |
 | C2 Common validation | Identifier、WorkspacePath、ProgressSnapshot、FailureCode 边界测试 | focused tests 通过 |
 | C3 Real integration | Settings、Network 首批接线审查；后续按实际业务迁移 Workspace/File、Project/Build | 双端 call-site + tests + app compile |
 | C4 Domain batches | Terminal、Storage、Git、Search、Debugger、LSP、Plugin、AI、Security、Preview、Collaboration、Interaction | 仅真实需求接入，无 placeholder |
@@ -246,3 +246,13 @@ All 18 aggregate topic objects and all public enum declarations now have declara
 Reviewed all 18 aggregate production event files and the shared identifier definitions. Existing non-blank string identifier checks now use the common bounded validator (maximum 256 characters) rather than unbounded string acceptance. Added bounded validation for optional network type labels and previous Git branch IDs; aligned the non-event `BuildState` progress snapshot invariant with the corresponding build lifecycle contract; added overflow protection to search result page offset/count ranges. Field KDoc clarifies document revision optionality, workspace-relative path semantics, terminal output chunk metadata, storage capacity/usage sampling, transport sets, diagnostics count-only semantics, pressure severity and aggregate collaboration progress.
 
 This closes only a bounded-input/selected-invariant source slice of C1. It does not establish complete field-by-field state-machine semantics, producer/consumer integration, Scope mapping, event cadence/burst budgets, privacy review, schema compatibility or acceptance. No test source or test plan was added.
+
+
+## 15. Field semantics and identifier hardening — 2026-12-17
+
+- [x] All 18 domain aggregates received a field-level KDoc pass for stable string identifiers and non-obvious reference/revision/progress/count fields.
+- [x] `requireStableId` now enforces non-blank, maximum-256-character and no-ISO-control-character constraints.
+- [x] Optional `NotificationChanged.actionId` uses the same bounded stable-ID validator as required action identifiers.
+- [x] `ConnectivityChanged` rejects disconnected snapshots that advertise Internet capability or validation; platform network labels are bounded and reject control characters.
+- [ ] Mutable collection ownership for `ConnectivityChanged.transports`, identifier canonicalization, all domain state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open review items.
+- [ ] No tests were added or planned; C1 remains partial until all remaining source-map gates are closed.
