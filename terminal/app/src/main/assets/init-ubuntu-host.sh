@@ -429,4 +429,15 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Start through the guest shell instead of /usr/bin/env. Ubuntu 25.10+ may ship
 # coreutils as hardlinked multicall applets; after link2symlink extraction, env can
 # reject the .l2s.* backing name even though the rootfs is otherwise usable.
-exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
+if [ "\${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
+  # Use only proroot's documented CLI options; unsupported PRoot-only switches
+  # such as --sysvipc, -E and --kill-on-exit are intentionally omitted.
+  unset LD_LIBRARY_PATH
+  exec "$PROROOT_BIN" -r "$ROOTFS_DIR" -w /root -0 --link2symlink \
+    -b /dev -b /proc -b /sys -b /data -b /sdcard -b /storage \
+    -b "$PREFIX" -b "$DEV_ENV_DIR:/opt/zerostudio" \
+    -b "$ROOTFS_DIR/tmp:/dev/shm" \
+    -b /proc/self/fd:/dev/fd \
+    "$GUEST_SH" -lc 'export HOME=/root TERM="\${TERM:-xterm-256color}" LANG="\${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "\${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
+fi
+exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="\${TERM:-xterm-256color}" LANG="\${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "\${TERMIX_SHELL:-}" ] && [ -x "\$TERMIX_SHELL" ]; then exec "\$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
