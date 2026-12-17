@@ -39,8 +39,8 @@ object SdkChecker {
   }
 
   suspend fun hasValidJdk(): Boolean =
-      manager().verify(EnvironmentCapability.JAVA, force = true).isReady
+      manager().verify(EnvironmentCapability.JAVA).isReady
 
   suspend fun hasValidSdk(): Boolean =
-      manager().verify(EnvironmentCapability.ANDROID_SDK, force = true).isReady
+      manager().verify(EnvironmentCapability.ANDROID_SDK).isReady
 }
