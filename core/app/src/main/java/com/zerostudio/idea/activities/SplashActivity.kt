@@ -29,15 +29,22 @@ class SplashActivity : ComponentActivity() {
       val coordinator =
           StartupCoordinator(
               environmentManager = EnvironmentManager(application, Environment.getPaths()),
-              isOnboardingCompleted = { hasRequiredPermissions() },
+              hasRequiredPermissions = { hasRequiredPermissions() },
           )
+      val route = coordinator.resolve()
       val destination =
-          when (coordinator.resolve()) {
+          when (route) {
             StartupRoute.MAIN -> MainActivity::class.java
             StartupRoute.ONBOARDING, StartupRoute.ENVIRONMENT_REPAIR ->
                 OnboardingActivity::class.java
           }
-      startActivity(Intent(this@SplashActivity, destination))
+      val launchIntent = Intent(this@SplashActivity, destination).apply {
+        putExtra(
+            OnboardingActivity.EXTRA_SHOW_ENVIRONMENT_SETUP,
+            route == StartupRoute.ENVIRONMENT_REPAIR,
+        )
+      }
+      startActivity(launchIntent)
       finish()
       overridePendingTransition(0, 0)
     }
