@@ -5,7 +5,7 @@
 > Repository: msmt2018/ZeroStudio
 > Module: :flow-event:flow-event-runtime
 > Package: com.zerostudio.idea.flow.event.runtime
-> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`; audited PR head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`（2026-12-15）
+> Baseline: PR #644 branch `docs/flow-event-editor-mainline-audit`; base main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`; audited PR head `8859814c8abf0399d07e5ae2878c118e9eecf63e`（2026-12-15）
 >
 > 状态标记：
 > - [x] 文件存在于 PR base/main。
@@ -272,7 +272,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 6. Runtime plan 与 Contracts plan 的依赖关系变化时同步更新父计划。
 
 
-> **Validation status (2026-12-15, current PR head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`):** IDEApplication composition-root wiring is present; it must not be interpreted as acceptance. The latest exact-head Actions set (runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, `49507339433`) did not produce completed validation: the four validation workflows were cancelled and APK remained pending with no jobs. No BUILD / TEST pass is recorded. Startup readiness/failure boundaries and R8 fault-injection evidence remain open.
+> **Validation status (2026-12-15, current PR head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** IDEApplication composition-root wiring is present; it must not be interpreted as acceptance. The latest exact-head Actions set (runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, `49507339433`) did not produce completed validation: the four validation workflows were cancelled and APK remained pending with no jobs. No BUILD / TEST pass is recorded. Startup readiness/failure boundaries and R8 fault-injection evidence remain open.
 
 ## 9. Current implementation gate
 
@@ -293,3 +293,9 @@ Contracts module declaration-level KDoc coverage now spans all 18 aggregate doma
 Added nine production Kotlin files under `monitoring/`: a closeable per-Hub observer SPI, payload-free observation/failure models, fixed-cardinality metrics, a fixed-bucket latency histogram, bounded trace retention and saturating drop counters. The observer is opt-in, synchronously invoked, exception-isolated from event delivery, and closed by its owning Hub. `EventDomain` records publish/tryPublish/subscribe and owner-registration outcomes; Hub records domain creation/close and Hub shutdown. `HubHealthSnapshot` exposes the monitor snapshot only when the configured observer is the built-in `EventMonitor`, plus observer callback failure count.
 
 The monitor stores no event payload, scope instance ID, correlation ID, exception object/message, URL, or business identifier. Metric cardinality is fixed by `RuntimeEventKind`; trace capacity is a hard constructor bound; latency uses six fixed buckets. This closes the first R9 observer/metrics/trace/drop/latency source slice, not periodic sampling, Core queue/backpressure observation, Diagnostics export, production tuning or R9 acceptance. No test source or test plan was added. Exact-head compilation remains unverified.
+
+> **Public contract declaration documentation audit (2026-12-17, PR #644; audit reference head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** Added KDoc to all 18 domain `*Topics` objects and every public enum declaration, complementing existing public payload KDoc coverage. Added stable-identifier KDoc for the 32 common ID value classes and clarified the Settings/Connectivity app bridge ownership boundaries. This closes declaration-level documentation coverage only; it does not close per-field invariants, scope mapping, cadence/burst limits, payload bounds, privacy, compatibility, producer/consumer call sites, integration, tests, or acceptance. No test source or test plan was added.
+
+## 12. App bridge documentation checkpoint — 2026-12-17
+
+`SettingsEventBridge` documents the value-free PreferenceManager sink boundary and authoritative value re-read behavior. `ConnectivityEventBridge` documents the ConnectivityMonitor source and latest-state-only StateFlow projection. These are documentation clarifications and do not add producer/consumer integrations. R8 readiness/early-termination/failure/cancellation/Runtime-close acceptance remains open. R9 bounded observer/metrics/trace source exists but exact-head verification and Diagnostics integration remain open. No test source or test plan was added.

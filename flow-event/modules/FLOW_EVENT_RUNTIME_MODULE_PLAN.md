@@ -6,7 +6,7 @@
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
 > 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
-> 当前状态（PR #644 branch，head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），合计 52 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency 与 drop counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。当前 exact-head Actions workflows 均已取消，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
+> 当前状态（PR #644 branch，head `8859814c8abf0399d07e5ae2878c118e9eecf63e`）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件、8 个测试源码；当前分支新增 8 个 Runtime 生产 Kotlin 文件（3 个 Health Snapshot + 5 个 Startup Transaction），合计 52 个 Runtime 生产 Kotlin 文件。R8 的 one-shot startup transaction 已接入 IDEApplication composition root，真实顺序为 Application Domain → Settings bridge → Connectivity bridge；失败步骤在补偿句柄交付前自行 cancel/join，已完成步骤由事务逆序补偿，最终关闭 Runtime。R8 为 SOURCE / INTEGRATION，尚未 Accepted。R9 已有 payload-free on-demand health snapshots，并新增可选、per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency 与 drop counters；周期采样、Core queue/backpressure observer 和 Diagnostics export 仍未实现。当前 exact-head Actions workflows 均已取消，不能记为 BUILD / TEST 通过。Settings 与 Network 是已确认首批 app 集成，其余业务域未形成接入闭环。
 
 ## 1. 目标与模块定位
 
@@ -485,7 +485,7 @@ Metrics/observer 已落地首个有界、可关闭、脱敏的同步采样切片
 
 > **Status reconciliation (2026-12-15):** R8 Startup rollback coordinator is wired into `IDEApplication` composition root (application-domain → settings bridge → connectivity bridge). The latest exact-head workflow runs for commit `cbf83e323b9c844d3ba149bbf830490773d317b0` were cancelled (49450414441, 49450414466, 49450414429, 49450414558, 49450414543); compile/test acceptance remains unverified. R8 remains implementation-integrated but not Accepted pending review of early bridge termination/readiness, startup failure, parent cancellation, compensation failure and Runtime close failure paths.
 
-> **PR #644 status reconciliation (2026-12-15, head `8f267e8b7e12bcef2cbb345288957bf3fa9ab61c`):** R8 startup transaction is wired into the real `IDEApplication` startup sequence; the former statements that composition-root wiring was missing are superseded. R8 remains not Accepted because fault-injection/early-termination/cancellation/close-failure verification is outstanding. R9 remains snapshot-only. Runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, and `49507339433` were cancelled or pending without completed validation; no exact-head build/test pass is recorded.
+> **PR #644 status reconciliation (2026-12-15, head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** R8 startup transaction is wired into the real `IDEApplication` startup sequence; the former statements that composition-root wiring was missing are superseded. R8 remains not Accepted because fault-injection/early-termination/cancellation/close-failure verification is outstanding. R9 remains snapshot-only. Runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, and `49507339433` were cancelled or pending without completed validation; no exact-head build/test pass is recorded.
 
 
 ## Cross-module production audit checkpoint — 2026-12-16 (PR #644)
@@ -500,3 +500,9 @@ The Runtime module now contains a production monitoring slice. The public `Runti
 Instrumentation currently covers Domain creation, publish/tryPublish, subscribe, resource lease/operation/request registration, Domain close and Hub close. Observer callback exceptions are isolated from event delivery and counted in the Hub health snapshot. The Hub closes its observer after its managed resources and bus are shut down. Observer instances must not be shared across Hubs.
 
 This is a source implementation increment, not R9 acceptance. Periodic sampling, Core-owned queue/backpressure snapshots, Diagnostics export, sampling-policy review and exact-head compilation remain open. No test source or test plan was added.
+
+> **Public contract declaration documentation audit (2026-12-17, PR #644; audit reference head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** Added KDoc to all 18 domain `*Topics` objects and every public enum declaration, complementing existing public payload KDoc coverage. Added stable-identifier KDoc for the 32 common ID value classes and clarified the Settings/Connectivity app bridge ownership boundaries. This closes declaration-level documentation coverage only; it does not close per-field invariants, scope mapping, cadence/burst limits, payload bounds, privacy, compatibility, producer/consumer call sites, integration, tests, or acceptance. No test source or test plan was added.
+
+## 13. App bridge documentation checkpoint — 2026-12-17
+
+Settings and Connectivity bridge KDocs state their authoritative input boundaries and clarify that the Connectivity StateFlow is a latest-state projection, not replay/history. No Runtime behavior or acceptance status changed. R8 remains partial; R9 source implementation is present but remains unverified and not Accepted. No test source or test plan was added.

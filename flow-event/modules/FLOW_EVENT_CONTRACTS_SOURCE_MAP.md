@@ -223,3 +223,16 @@ The following five aggregate files now have KDoc on their public event/state pay
 | Storage | `storage/StorageEvents.kt` | Complete for public data classes |
 
 Combined with the earlier five-domain pass (Terminal, AI Assistant, Network, Editor, Workspace), all 18 aggregate event files have declaration-level KDoc on public data classes. This marker is documentation-only; producer/consumer call sites, per-field invariant audit, Scope mapping, event rate/payload bounds, source/binary compatibility and exact-head compilation remain independent open items. Domain integration statuses are unchanged. No test source added.
+
+> **Public contract declaration documentation audit (2026-12-17, PR #644; audit reference head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** Added KDoc to all 18 domain `*Topics` objects and every public enum declaration, complementing existing public payload KDoc coverage. Added stable-identifier KDoc for the 32 common ID value classes and clarified the Settings/Connectivity app bridge ownership boundaries. This closes declaration-level documentation coverage only; it does not close per-field invariants, scope mapping, cadence/burst limits, payload bounds, privacy, compatibility, producer/consumer call sites, integration, tests, or acceptance. No test source or test plan was added.
+
+## 11. Public declaration KDoc audit — 2026-12-17
+
+- [x] All 18 domain `*Topics` objects have KDoc describing stable typed topics and Runtime scope assignment boundaries.
+- [x] Every public enum declaration has KDoc identifying its domain classification role and clarifying that values are reported facts, not commands, authorization, or delivery acknowledgements.
+- [x] All 32 common identifier value classes have KDoc describing opaque identity and non-authorization semantics.
+- [x] Settings and Connectivity app bridge classes document their authoritative input and projection boundaries.
+- [ ] C1 per-field invariants, authoritative producer/consumer call sites, Scope mapping, event frequency/burst limits, payload bounds, privacy review and compatibility remain open.
+- [ ] Integration, exact-head build/test and Accepted remain separate gates.
+
+No test source or test plan was added.
