@@ -388,6 +388,18 @@ public final class Environment {
     }
   }
 
+  public static void putAssignments(Map<String, String> target, Iterable<String> assignments) {
+    if (target == null || assignments == null) return;
+    for (String assignment : assignments) {
+      if (assignment == null) continue;
+      int separator = assignment.indexOf('=');
+      if (separator <= 0) continue;
+      String name = assignment.substring(0, separator);
+      if (!name.matches("[A-Za-z_][A-Za-z0-9_]*")) continue;
+      target.put(name, assignment.substring(separator + 1));
+    }
+  }
+
   public static String buildPath(String... values) {
     java.util.LinkedHashSet<String> entries = new java.util.LinkedHashSet<>();
     if (values != null) {
