@@ -35,7 +35,7 @@ class UbuntuRootfsCatalogTest {
 
         assertNotNull(artifact)
         assertEquals("ubuntu-base-24.04.5-base-arm64.tar.gz", artifact!!.archiveFileName)
-        assertEquals("ubuntu-24.04-minimal-minimal-arm64", artifact.rootfsId)
+        assertEquals("ubuntu-24.04-minimal-arm64", artifact.rootfsId)
         assertTrue(artifact.checksumUrl.endsWith("/noble/release/SHA256SUMS"))
     }
 
