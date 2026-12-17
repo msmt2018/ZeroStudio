@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import com.zerostudio.idea.terminal.libcommons.application
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.ui.screens.settings.InputMode
 import com.zerostudio.idea.terminal.ui.screens.settings.LayoutMode
 import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
@@ -50,10 +51,31 @@ object Settings {
         get() = Preference.getInt(key = "workingMode", default = WorkingMode.ALPINE)
         set(value) = Preference.setInt(key = "workingMode",value)
 
+    /** Linux userspace execution backend. Unknown/legacy values migrate to PRoot. */
+    var rootfs_execution_backend
+        get() = RootfsRuntimeBackend.resolve(
+            Preference.getString(key = "rootfs_execution_backend", default = RootfsRuntimeBackend.PROOT.id),
+        ).id
+        set(value) {
+            require(value in setOf("proot", "proroot")) {
+                "Unsupported Rootfs execution backend: $value"
+            }
+            Preference.setString(key = "rootfs_execution_backend", value)
+        }
+
     /** Ubuntu release used to select the versioned rootfs archive. */
     var linux_distribution_version
         get() = Preference.getString(key = "linux_distribution_version", default = "24.04")
         set(value) = Preference.setString(key = "linux_distribution_version", value)
+
+    /** Optional direct Rootfs archive URL. Disabled by default. */
+    var use_custom_rootfs_url
+        get() = Preference.getBoolean(key = "use_custom_rootfs_url", default = false)
+        set(value) = Preference.setBoolean(key = "use_custom_rootfs_url", value)
+
+    var custom_rootfs_url
+        get() = Preference.getString(key = "custom_rootfs_url", default = "")
+        set(value) = Preference.setString(key = "custom_rootfs_url", value)
 
     var input_mode
         get() = Preference.getInt(key = "input_mode", default = InputMode.DEFAULT)

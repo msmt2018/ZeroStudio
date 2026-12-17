@@ -88,6 +88,11 @@ class ProotShellRunner(
             }
         }
 
+        val guestShell = listOf("/bin/bash", "/usr/bin/bash", "/bin/sh", "/usr/bin/sh")
+            .firstOrNull { path -> File(context.linuxDir, path.removePrefix("/")).canExecute() }
+            ?: throw IllegalStateException("Rootfs does not contain an executable /bin/sh or Bash")
+        val shellArgs = if (guestShell.endsWith("bash")) listOf("-l", "-c") else listOf("-c")
+
         command += listOf(
             "/usr/bin/env",
             "-i",
@@ -96,10 +101,9 @@ class ProotShellRunner(
             "TERM=xterm-256color",
             "LANG=C.UTF-8",
             "LC_ALL=C.UTF-8",
-            "/bin/bash",
-            "-l",
-            "-c",
-            // 命令通过位置参数传入, 避免任何转义; eval "$2" 对命令文本只求值一次, 等价于 bash -c "$cmd"
+            guestShell,
+        ) + shellArgs + listOf(
+            // 命令通过位置参数传入, 避免任何转义; eval "$2" 对命令文本只求值一次
             "cd -- \"\$1\" && eval \"\$2\"",
             "rikkahub",
             context.prootCwd(),

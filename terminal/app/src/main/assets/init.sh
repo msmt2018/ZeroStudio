@@ -108,6 +108,7 @@ fi
 
 if [ "$#" -eq 0 ]; then
     source /etc/profile
+    if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then . "$TERMIX_ENV_FILE"; fi
     install_hostname_wrapper
     export HOST="$RUNTIME_HOSTNAME"
     export HOSTNAME="$RUNTIME_HOSTNAME"

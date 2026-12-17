@@ -3,11 +3,13 @@ package me.rerere.workspace
 import java.io.BufferedInputStream
 import java.io.EOFException
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.file.Files
+import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.GZIPInputStream
 import org.tukaani.xz.XZInputStream
@@ -16,55 +18,215 @@ class RootfsInstaller(
     private val manager: WorkspaceManager,
     private val patcher: RootfsPatcher = RootfsPatcher(),
 ) {
+    private val bootstrapper = RootfsBootstrapper(manager)
+
     fun install(
         root: String,
         url: String,
         onProgress: (RootfsInstallProgress) -> Unit = {},
     ) {
-        require(url.isNotBlank()) { "Rootfs download url is required" }
+        val archiveUrl = RootfsSourceCatalog.validateArchiveUrl(url)
         manager.ensureWorkspace(root)
-        val format = ArchiveFormat.fromUrl(url)
+        val format = ArchiveFormat.fromUrl(archiveUrl)
         val tempDir = manager.tempDir(root)
-        val archive = File(tempDir, "rootfs.${format.extension}")
+        // A partial archive is scoped to its exact source URL. Changing the selected
+        // distro/build must never append bytes from a different archive.
+        val sourceKey = MessageDigest.getInstance("SHA-256")
+            .digest(archiveUrl.toByteArray(Charsets.UTF_8))
+            .take(12)
+            .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        // Keep an incomplete download across retries; it is promoted to an installed
+        // Rootfs only after checksum verification, extraction and layout validation.
+        val archive = File(tempDir, "rootfs.${format.extension}.$sourceKey.part")
         val stagingDir = File(tempDir, "rootfs-staging")
+        val backupDir = File(tempDir, "rootfs-previous")
         val linuxDir = manager.linuxDir(root)
 
+        var installationCommitted = false
         try {
             stagingDir.deleteRecursively()
             stagingDir.mkdirs()
-            download(url, archive, onProgress)
-            extractTar(archive, stagingDir, format, onProgress)
-            linuxDir.deleteRecursively()
-            require(stagingDir.renameTo(linuxDir)) {
-                "Failed to move rootfs into workspace"
+            download(archiveUrl, archive, onProgress)
+            try {
+                verifyChecksumIfAvailable(archiveUrl, archive)
+            } catch (failure: IllegalStateException) {
+                if (failure.message.orEmpty().let {
+                    it.contains("SHA-256 mismatch") || it.contains("does not contain")
+                }) {
+                    archive.delete()
+                }
+                throw failure
             }
-            patcher.patch(linuxDir)
-            onProgress(RootfsInstallProgress(stage = RootfsInstallStage.INSTALLED))
+            try {
+                extractTar(archive, stagingDir, format, onProgress)
+                validateRootfsLayout(stagingDir)
+            } catch (failure: Throwable) {
+                if (failure !is InterruptedException) archive.delete()
+                throw failure
+            }
+
+            backupDir.deleteRecursively()
+            if (linuxDir.exists()) {
+                require(linuxDir.renameTo(backupDir)) {
+                    "Failed to preserve the currently installed Rootfs"
+                }
+            }
+
+            try {
+                require(stagingDir.renameTo(linuxDir)) {
+                    "Failed to activate staged Rootfs"
+                }
+                patcher.patch(linuxDir)
+                validateRootfsLayout(linuxDir)
+                bootstrapper.initialize(root, linuxDir, onProgress)
+                validateRootfsLayout(linuxDir)
+                installationCommitted = true
+                backupDir.deleteRecursively()
+                onProgress(RootfsInstallProgress(stage = RootfsInstallStage.INSTALLED))
+            } catch (failure: Throwable) {
+                linuxDir.deleteRecursively()
+                if (backupDir.exists()) {
+                    check(backupDir.renameTo(linuxDir)) {
+                        "Rootfs activation failed and the previous Rootfs could not be restored; backup retained at ${backupDir.absolutePath}"
+                    }
+                }
+                throw failure
+            }
         } finally {
-            archive.delete()
+            if (installationCommitted) archive.delete()
             stagingDir.deleteRecursively()
+            if (installationCommitted && backupDir.exists()) {
+                backupDir.deleteRecursively()
+            }
         }
     }
 
-    private fun download(
+    private fun validateRootfsLayout(rootfs: File) {
+        require(File(rootfs, "etc/os-release").isFile) {
+            "Archive is not a Linux Rootfs: missing etc/os-release"
+        }
+        require(File(rootfs, "usr").isDirectory || File(rootfs, "bin").isDirectory) {
+            "Archive is not a Linux Rootfs: missing usr/ or bin/"
+        }
+        val shellCandidates = listOf("bin/sh", "usr/bin/sh")
+        require(shellCandidates.any { File(rootfs, it).canExecute() }) {
+            "Rootfs does not contain an executable /bin/sh"
+        }
+    }
+
+    /**
+     * Official Ubuntu, WSL and Linux Containers directories publish a
+     * SHA256SUMS file beside the archive. Verify it when available; custom
+     * HTTPS mirrors without a checksum manifest remain importable.
+     */
+    private fun verifyChecksumIfAvailable(archiveUrl: String, archive: File) {
+        val cleanUrl = archiveUrl.substringBefore('?').substringBefore('#')
+        val checksumUrl = cleanUrl.substringBeforeLast('/') + "/SHA256SUMS"
+        val connection = URL(checksumUrl).openConnection() as HttpURLConnection
+        connection.connectTimeout = 5_000
+        connection.readTimeout = 5_000
+        connection.instanceFollowRedirects = true
+        try {
+            val responseCode = connection.responseCode
+            // A missing sibling manifest is valid for custom archives. Network
+            // failures and server errors are not: silently skipping verification
+            // would turn a transient outage into an integrity bypass.
+            if (responseCode == HttpURLConnection.HTTP_NOT_FOUND ||
+                responseCode == HttpURLConnection.HTTP_GONE
+            ) return
+            require(responseCode in 200..299) {
+                "Unable to retrieve Rootfs SHA256SUMS: HTTP $responseCode"
+            }
+            val manifest = connection.inputStream.bufferedReader().use { it.readText() }
+            val archiveName = URL(cleanUrl).path.substringAfterLast('/')
+            val expected = manifest.lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .firstNotNullOfOrNull { line ->
+                    val parts = line.split(Regex("\\s+"), limit = 2)
+                    if (parts.size != 2) return@firstNotNullOfOrNull null
+                    val listedName = parts[1].removePrefix("*").substringAfterLast('/')
+                    parts[0].takeIf {
+                        listedName == archiveName && it.matches(Regex("[a-fA-F0-9]{64}"))
+                    }
+                } ?: throw IllegalStateException(
+                    "SHA256SUMS is available but does not contain $archiveName"
+                )
+            val actual = archive.sha256()
+            if (!actual.equals(expected, ignoreCase = true)) {
+                throw IllegalStateException(
+                    "Rootfs SHA-256 mismatch: expected $expected, got $actual"
+                )
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun File.sha256(): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        inputStream().buffered().use { input ->
+            val buffer = ByteArray(BUFFER_SIZE)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    internal fun download(
         url: String,
         target: File,
         onProgress: (RootfsInstallProgress) -> Unit,
     ) {
+        target.parentFile?.mkdirs()
+        val existingBytes = target.takeIf(File::isFile)?.length() ?: 0L
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
         connection.instanceFollowRedirects = true
+        if (existingBytes > 0L) {
+            connection.setRequestProperty("Range", "bytes=$existingBytes-")
+        }
         try {
             val code = connection.responseCode
-            require(code in 200..299) { "Rootfs download failed: HTTP $code" }
-            val totalBytes = connection.contentLengthLong.takeIf { it > 0 }
-            target.parentFile?.mkdirs()
+            if (code == 416) {
+                val total = Regex("""^bytes \*/(\d+)$""")
+                    .matchEntire(connection.getHeaderField("Content-Range").orEmpty())
+                    ?.groupValues?.getOrNull(1)?.toLongOrNull()
+                if (total == existingBytes) return // The retained partial is already complete.
+                target.delete()
+                throw IOException("Rootfs server rejected the resume range; partial download was reset")
+            }
+            require(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) {
+                "Rootfs download failed: HTTP $code"
+            }
+
+            val append = code == HttpURLConnection.HTTP_PARTIAL
+            val offset = if (append) {
+                val range = Regex("""^bytes (\d+)-(\d+)/(\d+|\*)$""")
+                    .matchEntire(connection.getHeaderField("Content-Range").orEmpty())
+                    ?: throw IOException("Server returned an invalid Content-Range for Rootfs resume")
+                val rangeStart = range.groupValues[1].toLong()
+                require(rangeStart == existingBytes) {
+                    "Rootfs resume offset mismatch: expected $existingBytes, got $rangeStart"
+                }
+                existingBytes
+            } else {
+                0L // The server ignored Range; restart safely instead of appending a full body.
+            }
+            val responseBytes = connection.contentLengthLong.takeIf { it >= 0L }
+            val rangeTotal = connection.getHeaderField("Content-Range")
+                ?.let { Regex("""^bytes \d+-\d+/(\d+)$""").matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() }
+            val totalBytes = rangeTotal ?: responseBytes?.let { offset + it }
+
             connection.inputStream.use { input ->
-                target.outputStream().use { output ->
+                FileOutputStream(target, append).use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
-                    var bytesRead = 0L
-                    var lastReportBytes = 0L
+                    var bytesRead = offset
+                    var lastReportBytes = offset
                     while (true) {
                         checkInterrupted()
                         val read = input.read(buffer)
@@ -82,11 +244,15 @@ class RootfsInstaller(
                             )
                         }
                     }
-                    if (bytesRead == 0L) {
+                    output.fd.sync()
+                    require(totalBytes == null || bytesRead == totalBytes) {
+                        "Rootfs download is incomplete: expected $totalBytes bytes, received $bytesRead"
+                    }
+                    if (bytesRead == offset) {
                         onProgress(
                             RootfsInstallProgress(
                                 stage = RootfsInstallStage.DOWNLOADING,
-                                bytesRead = 0,
+                                bytesRead = bytesRead,
                                 totalBytes = totalBytes,
                             )
                         )
@@ -398,6 +564,10 @@ class RootfsInstaller(
         companion object {
             fun fromUrl(url: String): ArchiveFormat {
                 val path = url.substringBefore('?').substringBefore('#')
+                require(
+                    path.endsWith(".tar.gz") || path.endsWith(".tar.xz") ||
+                        path.endsWith(".tgz") || path.endsWith(".txz") || path.endsWith(".wsl")
+                ) { "Unsupported Rootfs archive format: $path" }
                 return when {
                     path.endsWith(".tar.xz") || path.endsWith(".txz") -> TAR_XZ
                     else -> TAR_GZ

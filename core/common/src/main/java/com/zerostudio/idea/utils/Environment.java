@@ -287,6 +287,7 @@ public final class Environment {
     ensureInitialized();
 
     env.put("HOME", HOME.getAbsolutePath());
+    env.put("PREFIX", PREFIX.getAbsolutePath());
     env.put("ANDROID_HOME", ANDROID_HOME.getAbsolutePath());
     env.put("ANDROID_NDK_HOME", ANDROID_NDK_HOME.getAbsolutePath());
     env.put("ANDROID_NDK_ROOT", ANDROID_NDK_HOME.getAbsolutePath());
@@ -304,16 +305,131 @@ public final class Environment {
     env.put("SYSROOT", PREFIX.getAbsolutePath());
     env.put("PROJECTS", PROJECTS_DIR.getAbsolutePath());
     env.put("TMPDIR", TMP_DIR.getAbsolutePath());
-    
+
+    // Common Unix terminal variables are part of the IDE process contract.
+    // Keep them here so app processes do not need AndroidShellEnvironment.
+    env.put("LANG", "en_US.UTF-8");
+    env.put("COLORTERM", "truecolor");
+    env.put("TERM", "xterm-256color");
+
     // LD_LIBRARY_PATH is crucial for binaries linked against libs in usr/lib
     env.put("LD_LIBRARY_PATH", LIB_DIR.getAbsolutePath() + ":" + 
                 new File(JAVA_HOME, "lib").getAbsolutePath());
  
+    // Export the complete IDE-owned path surface from this class. Terminal and
+    // other process launchers consume this map instead of rebuilding tool paths.
+    putFileEnvironment(env, "ANDROIDIDE_ROOT", ROOT);
+    putFileEnvironment(env, "ANDROIDIDE_PREFIX", PREFIX);
+    putFileEnvironment(env, "ANDROIDIDE_HOME_DIR", HOME);
+    putFileEnvironment(env, "ANDROIDIDE_HOME", ANDROIDIDE_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_UI", ANDROIDIDE_UI);
+    putFileEnvironment(env, "ANDROIDIDE_NDK_HOME", ANDROID_NDK_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_JAVA_HOME", JAVA_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_ANDROID_HOME", ANDROID_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_KOTLINC_HOME", KOTLINC_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_KOTLIN_LSP_HOME", KOTLIN_LSP_HOME);
+    putFileEnvironment(env, "COMPOSE_HOME", COMPOSE_HOME);
+    putFileEnvironment(env, "PLUGIN_HOME", PLUGIN_HOME);
+    putFileEnvironment(env, "ANDROIDIDE_TMPDIR", TMP_DIR);
+    putFileEnvironment(env, "ANDROIDIDE_BIN_DIR", BIN_DIR);
+    putFileEnvironment(env, "ANDROIDIDE_LIB_DIR", LIB_DIR);
+    putFileEnvironment(env, "PROJECTS_DIR", PROJECTS_DIR);
+    putFileEnvironment(env, "REALM_DB_DIR", REALM_DB_DIR);
+    putFileEnvironment(env, "MAVEN_REPOSITORY", MAVEN_REPOSITORY);
+    putFileEnvironment(env, "PROJECTS_JAVA2KOTLIN_BAK", PROJETS_JAVA2KOTLIN_BAK);
+    putFileEnvironment(env, "PROTOC_BIN", PROTOC_BIN);
+    putFileEnvironment(env, "CMAKE_BIN", CMAKE_BIN);
+    putFileEnvironment(env, "ANDROID_JAR", ANDROID_JAR);
+    putFileEnvironment(env, "TOOLING_API_JAR", TOOLING_API_JAR);
+    putFileEnvironment(env, "INIT_SCRIPT", INIT_SCRIPT);
+    putFileEnvironment(env, "AAPT2", AAPT2);
+    putFileEnvironment(env, "JAVA", JAVA);
+    putFileEnvironment(env, "BASH_SHELL", BASH_SHELL);
+    putFileEnvironment(env, "LOGIN_SHELL", LOGIN_SHELL);
+    putFileEnvironment(env, "KOTLIN_LSP_LIBS_JAR_DIR", KOTLIN_LSP_LIBS_JAR_DIR);
+    putFileEnvironment(env, "KOTLIN_LSP_LAUNCHER", KOTLIN_LSP_LAUNCHER);
+    putFileEnvironment(env, "SERVERS_DIR", SERVERS_DIR);
+    putFileEnvironment(env, "SERVERS_C_CPP_DIR", SERVERS_C_CPP_DIR);
+    putFileEnvironment(env, "SERVERS_KOTLIN_DIR", SERVERS_KOTLIN_DIR);
+    putFileEnvironment(env, "SERVER_CONFIG_DIR", SERVER_CONFIG_DIR);
+    putFileEnvironment(env, "ANDROIDIDE_PROPERTIES", ANDROIDIDE);
+    putFileEnvironment(env, "FORMAT_KOTLIN_KTFMT", FORMAT_KOTLIN_KTFMT);
+    putFileEnvironment(env, "PLUGIN_API_JAR", new File(ANDROIDIDE_HOME, PLUGIN_API_JAR_RELATIVE_PATH));
+    env.put("ANDROIDIDE_HOST_HOME", HOME.getAbsolutePath());
+    env.put("ANDROIDIDE_HOST_TMPDIR", TMP_DIR.getAbsolutePath());
+    env.put("ANDROIDIDE_HOST_LD_LIBRARY_PATH", LIB_DIR.getAbsolutePath() + ":" +
+        new File(JAVA_HOME, "lib").getAbsolutePath());
+
+    // Android runtime variables are also sourced here so every caller receives
+    // the same host runtime contract.
+    String[] androidRuntimeVariables = {
+        "ANDROID_ASSETS", "ANDROID_DATA", "ANDROID_ROOT", "ANDROID_STORAGE",
+        "ANDROID_RUNTIME_ROOT", "ANDROID_ART_ROOT", "ANDROID_I18N_ROOT",
+        "ANDROID_TZDATA_ROOT", "BOOTCLASSPATH", "DEX2OATBOOTCLASSPATH",
+        "SYSTEMSERVERCLASSPATH", "EXTERNAL_STORAGE", "ASEC_MOUNTPOINT",
+        "LOOP_MOUNTPOINT"
+    };
+    for (String name : androidRuntimeVariables) {
+      String value = System.getenv(name);
+      if (value != null && !value.trim().isEmpty()) env.put(name, value);
+    }
+
+    String toolchainPath = buildPath(
+        new File(JAVA_HOME, "bin").getAbsolutePath(),
+        new File(ANDROID_HOME, "cmdline-tools/latest/bin").getAbsolutePath(),
+        CMAKE_BIN.getAbsolutePath(),
+        PROTOC_BIN.getAbsolutePath(),
+        new File(KOTLINC_HOME, "bin").getAbsolutePath(),
+        new File(KOTLIN_LSP_HOME, "bin").getAbsolutePath());
+    env.put("ANDROIDIDE_TOOLCHAIN_PATH", toolchainPath);
+    String hostPath = buildPath(
+        System.getenv("PATH"), "/sbin", BIN_DIR.getAbsolutePath(),
+        toolchainPath, new File(ANDROID_HOME, "platform-tools").getAbsolutePath());
+    env.put("PATH", hostPath);
+    env.put("ANDROIDIDE_HOST_PATH", hostPath);
+
     // add user envs for non-failsafe sessions
     if (!forFailsafe) {
       // No mirror select
       env.put("TERMUX_PKG_NO_MIRROR_SELECT", "true");
     }
+  }
+
+  private static void putFileEnvironment(Map<String, String> env, String key, File value) {
+    if (value != null) {
+      env.put(key, value.getAbsolutePath());
+    }
+  }
+
+  public static void putAssignments(Map<String, String> target, Iterable<String> assignments) {
+    if (target == null || assignments == null) return;
+    for (String assignment : assignments) {
+      if (assignment == null) continue;
+      int separator = assignment.indexOf('=');
+      if (separator <= 0) continue;
+      String name = assignment.substring(0, separator);
+      if (!name.matches("[A-Za-z_][A-Za-z0-9_]*")) continue;
+      target.put(name, assignment.substring(separator + 1));
+    }
+  }
+
+  public static String buildPath(String... values) {
+    java.util.LinkedHashSet<String> entries = new java.util.LinkedHashSet<>();
+    if (values != null) {
+      for (String value : values) {
+        if (value == null) continue;
+        for (String item : value.split(":")) {
+          String normalized = item.trim();
+          if (!normalized.isEmpty()) entries.add(normalized);
+        }
+      }
+    }
+    StringBuilder result = new StringBuilder();
+    for (String entry : entries) {
+      if (result.length() > 0) result.append(':');
+      result.append(entry);
+    }
+    return result.toString();
   }
 
   @NonNull

@@ -9,6 +9,7 @@ pluginManagement {
     // Resolve Android Gradle Plugin and AndroidX plugin markers from their authoritative Google Maven first.
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    maven("https://repo1.maven.org/maven2/")
     gradlePluginPortal()
     // Alternate Central endpoint avoids a single-host HTTP 429 blocking plugin marker resolution.
     maven("https://repo1.maven.org/maven2/")
@@ -162,6 +163,7 @@ include(
     ":core:actions:compose",
     ":core:app",
     ":core:common",
+    ":core:rootfs-catalog",
     ":core:indexing-api",
     ":core:indexing-core",
     ":core:projects",

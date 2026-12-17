@@ -25,7 +25,6 @@ import com.zerostudio.idea.tooling.api.IToolingApiClient
 import com.zerostudio.idea.tooling.api.IToolingApiServer
 import com.zerostudio.idea.tooling.api.util.ToolingApiLauncher
 import com.zerostudio.idea.utils.Environment
-import com.zerostudio.idea.terminal.shared.reflection.ReflectionUtils
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -192,9 +191,8 @@ internal class ToolingServerRunner(
     }
 
     return runCatching {
-          ReflectionUtils.getDeclaredField(process::class.java, "pid")?.get(process) as? Int
-        }
-        .getOrNull()
+          process.javaClass.getDeclaredField("pid").apply { isAccessible = true }.get(process) as? Int
+        }.getOrNull()
   }
 
   interface Observer {

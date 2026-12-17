@@ -369,7 +369,6 @@ dependencies {
   implementation(projects.logging.logsender)
   implementation(projects.terminal.view)
   implementation(projects.terminal.emulator)
-  implementation(projects.terminal.shared)
   implementation(projects.terminal.shell)
   implementation(projects.xml.aaptcompiler)
   implementation(projects.xml.utils)

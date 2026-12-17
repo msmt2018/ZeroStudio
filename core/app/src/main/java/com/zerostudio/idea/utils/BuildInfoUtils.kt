@@ -25,9 +25,6 @@ import com.zerostudio.idea.BuildConfig
 import com.zerostudio.idea.app.IDEApplication
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.buildinfo.BuildInfo
-import com.zerostudio.idea.terminal.shared.android.PackageUtils
-import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
-import com.zerostudio.idea.terminal.shared.termux.TermuxUtils
 
 /** @author Akash Yadav */
 object BuildInfoUtils {
@@ -69,16 +66,9 @@ object BuildInfoUtils {
    * against the signature digest of the official signing key.
    */
   @JvmStatic
-  fun isOfficialBuild(context: Context): Boolean {
-    val sha256DigestForPackage =
-        PackageUtils.getSigningCertificateSHA256DigestForPackage(
-            context,
-            TermuxConstants.TERMUX_PACKAGE_NAME,
-        )
-
-    val signer = TermuxUtils.getAPKRelease(sha256DigestForPackage)
-
-    return TermuxConstants.APK_RELEASE_GITHUB == signer ||
-        TermuxConstants.APK_RELEASE_FDROID == signer
+  fun isOfficialBuild(@Suppress("UNUSED_PARAMETER") context: Context): Boolean {
+    // Official distribution metadata belongs to this application build, not the
+    // separate Terminal package's signing certificate.
+    return BuildInfo.FDROID_BUILD
   }
 }

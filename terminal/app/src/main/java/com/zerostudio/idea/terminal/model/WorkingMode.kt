@@ -8,4 +8,6 @@ object WorkingMode {
     const val ARCH_ROOT = 4
     const val UBUNTU = 5
     const val UBUNTU_ROOT = 6
+    const val DEBIAN = 7
+    const val DEBIAN_ROOT = 8
 }

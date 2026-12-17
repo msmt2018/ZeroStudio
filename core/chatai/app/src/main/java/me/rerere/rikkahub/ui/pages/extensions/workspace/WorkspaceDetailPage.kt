@@ -1,11 +1,13 @@
 package me.rerere.rikkahub.ui.pages.extensions.workspace
 
 import android.content.Intent
+import android.os.Build
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,15 +15,18 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
@@ -49,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +89,8 @@ import me.rerere.workspace.RootfsInstallStage
 import me.rerere.workspace.WorkspaceFileEntry
 import me.rerere.workspace.WorkspaceShellStatus
 import me.rerere.workspace.WorkspaceStorageArea
+import me.rerere.workspace.RootfsSourceCatalog
+import me.zerostudio.rootfscatalog.RootfsCatalog
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -480,6 +488,7 @@ private fun RootfsProgress(progress: RootfsInstallProgress) {
                     stringResource(R.string.workspace_detail_extracting, progress.entriesExtracted, entry)
                 }
 
+                RootfsInstallStage.INITIALIZING -> "Initializing Ubuntu/Debian packages and checking glibc…"
                 RootfsInstallStage.INSTALLED -> stringResource(R.string.workspace_detail_install_complete)
             },
             style = MaterialTheme.typography.bodySmall,
@@ -496,7 +505,35 @@ private fun InstallRootfsDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
-    var url by rememberSaveable(workspace.id) { mutableStateOf(DEFAULT_ROOTFS_URL) }
+    val context = LocalContext.current
+    val catalogEntries = remember(context) {
+        runCatching { RootfsCatalog.load(context) }.getOrDefault(emptyList())
+    }
+    var useCustomUrl by rememberSaveable(workspace.id) { mutableStateOf(false) }
+    var selectedSourceId by rememberSaveable(workspace.id) {
+        mutableStateOf(RootfsCatalog.UBUNTU_WSL_STANDARD)
+    }
+    var selectedVersionKey by rememberSaveable(workspace.id) { mutableStateOf("") }
+    var selectedBuildUrl by rememberSaveable(workspace.id) { mutableStateOf("") }
+    var customUrl by rememberSaveable(workspace.id) { mutableStateOf("") }
+    var sourceMenuExpanded by rememberSaveable(workspace.id) { mutableStateOf(false) }
+    var buildMenuExpanded by rememberSaveable(workspace.id) { mutableStateOf(false) }
+
+    val selectedSource = RootfsCatalog.sources.firstOrNull { it.id == selectedSourceId }
+        ?: RootfsCatalog.sources.first()
+    val deviceArchitecture = Build.SUPPORTED_ABIS.firstNotNullOfOrNull(RootfsCatalog::archiveArchitecture)
+    val sourceVersions = remember(catalogEntries, selectedSourceId, Build.SUPPORTED_ABIS.contentHashCode()) {
+        RootfsCatalog.versions(catalogEntries, selectedSourceId, Build.SUPPORTED_ABIS)
+    }
+    val recommendedEntry = remember(catalogEntries, selectedSourceId, Build.SUPPORTED_ABIS.contentHashCode()) {
+        RootfsCatalog.recommended(catalogEntries, selectedSourceId, Build.SUPPORTED_ABIS)
+    }
+    val selectedVersion = sourceVersions.firstOrNull { it.key == selectedVersionKey }
+        ?: sourceVersions.firstOrNull { it.key == recommendedEntry?.versionKey }
+        ?: sourceVersions.firstOrNull()
+    val selectedBuild = selectedVersion?.builds?.firstOrNull { it.url == selectedBuildUrl }
+        ?: selectedVersion?.latest
+    val selectedVersionCompatible = selectedVersion?.architecture == deviceArchitecture
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -508,27 +545,157 @@ private fun InstallRootfsDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.workspace_detail_download_url)) },
-                    maxLines = 5,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Checkbox(checked = useCustomUrl, onCheckedChange = { useCustomUrl = it })
+                    Text("自定义安装源 URL", style = MaterialTheme.typography.bodyMedium)
+                }
+                if (useCustomUrl) {
+                    OutlinedTextField(
+                        value = customUrl,
+                        onValueChange = { customUrl = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(R.string.workspace_detail_download_url)) },
+                        supportingText = {
+                            Text("仅接受 HTTPS 直链：.tar.gz、.tar.xz、.tgz、.txz 或 .wsl")
+                        },
+                        maxLines = 4,
+                    )
+                } else {
+                    Text("下载源", style = MaterialTheme.typography.labelLarge)
+                    Box {
+                        TextButton(onClick = { sourceMenuExpanded = true }) { Text(selectedSource.title) }
+                        DropdownMenu(
+                            expanded = sourceMenuExpanded,
+                            onDismissRequest = { sourceMenuExpanded = false },
+                        ) {
+                            RootfsCatalog.sources.forEach { source ->
+                                DropdownMenuItem(
+                                    text = { Text(source.title) },
+                                    onClick = {
+                                        selectedSourceId = source.id
+                                        val recommended = RootfsCatalog.recommended(
+                                            catalogEntries, source.id, Build.SUPPORTED_ABIS,
+                                        )
+                                        selectedVersionKey = recommended?.versionKey.orEmpty()
+                                        selectedBuildUrl = recommended?.url.orEmpty()
+                                        sourceMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        selectedSource.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text("可用版本与架构", style = MaterialTheme.typography.labelLarge)
+                    if (catalogEntries.isEmpty()) {
+                        Text(
+                            "Rootfs 索引加载失败，请检查应用资源包是否包含 rootfs-archives.json.gz。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (sourceVersions.isEmpty()) {
+                        Text("该下载源暂无可用归档。", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Column(
+                            Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            sourceVersions.forEach { version ->
+                                val selected = selectedVersion?.key == version.key
+                                val compatible = version.architecture == deviceArchitecture
+                                TextButton(
+                                    onClick = {
+                                        selectedVersionKey = version.key
+                                        selectedBuildUrl = version.latest.url
+                                    },
+                                ) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(
+                                            (if (selected) "◉ " else "○ ") +
+                                                (if (version.distribution == "debian") "Debian " else "Ubuntu ") +
+                                                version.releaseLabel + " · " + version.architecture.uppercase(),
+                                        )
+                                        Text(
+                                            buildString {
+                                                append(
+                                                    when (version.profile) {
+                                                        "minimal" -> "最小版"
+                                                        "standard" -> "标准版"
+                                                        "default" -> "Default"
+                                                        "cloud" -> "Cloud"
+                                                        else -> version.profile
+                                                    },
+                                                )
+                                                if (compatible) append(" · 设备架构匹配")
+                                                if (version.recommended) append(" · 🟢 推荐")
+                                                append(" · ")
+                                                append(version.builds.size)
+                                                append(" 个构建")
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (version.recommended) Color(0xFF2E7D32)
+                                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        selectedVersion?.let { version ->
+                            Text("选择构建版本", style = MaterialTheme.typography.labelLarge)
+                            Box {
+                                TextButton(onClick = { buildMenuExpanded = true }) {
+                                    Text(
+                                        selectedBuild?.let { it.lastModified ?: it.build ?: "最新构建" }
+                                            ?: "选择构建",
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = buildMenuExpanded,
+                                    onDismissRequest = { buildMenuExpanded = false },
+                                ) {
+                                    version.builds.forEach { build ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    listOfNotNull(
+                                                        build.name,
+                                                        build.lastModified ?: build.build,
+                                                        build.size,
+                                                    ).joinToString(" · ").ifBlank { "Rootfs archive" },
+                                                )
+                                            },
+                                            onClick = {
+                                                selectedBuildUrl = build.url
+                                                buildMenuExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(url.trim()) },
-                enabled = url.isNotBlank(),
+                onClick = {
+                    onConfirm(if (useCustomUrl) customUrl.trim() else requireNotNull(selectedBuild).url)
+                },
+                enabled = if (useCustomUrl) customUrl.isNotBlank()
+                    else selectedVersionCompatible && selectedBuild != null,
             ) {
                 Text(stringResource(R.string.common_install))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel))
-            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         },
     )
 }
@@ -805,5 +972,4 @@ internal fun String.toShellStatusLabel(): String = when (this) {
     else -> lowercase()
 }
 
-private const val DEFAULT_ROOTFS_URL =
-    "https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/ubuntu-base-24.04.3-base-arm64.tar.gz"
+

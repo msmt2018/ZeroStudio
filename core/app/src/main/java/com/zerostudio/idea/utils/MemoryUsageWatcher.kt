@@ -18,14 +18,11 @@
 package com.zerostudio.idea.utils
 
 import android.app.ActivityManager
-import android.os.Debug
-import android.os.Debug.MemoryInfo
 import androidx.collection.IntObjectMap
 import androidx.collection.MutableIntObjectMap
 import androidx.core.content.getSystemService
 import com.zerostudio.idea.app.BaseApplication
 import com.zerostudio.idea.tasks.cancelIfActive
-import com.zerostudio.idea.terminal.shared.reflection.ReflectionUtils
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
@@ -61,19 +58,6 @@ class MemoryUsageWatcher(private val updateInterval: Long = DEFAULT_UPDATE_INTER
   var listener: MemoryUsageListener? = null
 
   companion object {
-
-    private val android_os_Debug_getMemoryInfo by lazy {
-      checkNotNull(
-          ReflectionUtils.getDeclaredMethod(
-              Debug::class.java,
-              "getMemoryInfo",
-              Int::class.javaPrimitiveType,
-              MemoryInfo::class.java,
-          )
-      ) {
-        "Unable to find getMemoryInfo method in android.os.Debug class"
-      }
-    }
 
     const val MAX_USAGE_ENTRIES = 30
     const val DEFAULT_UPDATE_INTERVAL = 1000L
@@ -144,12 +128,10 @@ class MemoryUsageWatcher(private val updateInterval: Long = DEFAULT_UPDATE_INTER
                 return@forEach
               }
 
-      ReflectionUtils.invokeMethod(android_os_Debug_getMemoryInfo, null, pid, proc.memInfo)
-
-      // From https://developer.android.com/tools/dumpsys#meminfo
-      // "PSS is a good measure for the actual RAM weight of a process and for comparison against
-      // the RAM use of other processes and the total available RAM."
-      val usage = proc.memInfo.totalPss
+      // Use the public ActivityManager API instead of hidden android.os.Debug reflection.
+      // It is rate-limited by Android, so the watcher samples at its configured interval.
+      val usage = activityManager.getProcessMemoryInfo(intArrayOf(pid)).firstOrNull()?.totalPss
+          ?: return@forEach
 
       // values are in kB, convert to bytes
       val usageBytes = usage * 1024L
@@ -261,8 +243,6 @@ class MemoryUsageWatcher(private val updateInterval: Long = DEFAULT_UPDATE_INTER
       val pname: String,
       internal val _history: MutableShiftedLongArray,
   ) {
-
-    internal val memInfo: MemoryInfo = MemoryInfo()
 
     val usageHistory: ShiftedLongArray
       get() = _history
