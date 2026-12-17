@@ -117,7 +117,6 @@ object MkSession {
             }
 
             localBinDir().child("init-ubuntu-host").apply {
-                createFileIfNot()
                 writeText(assets.open("init-ubuntu-host.sh").bufferedReader().use { it.readText() })
                 setExecutable(true)
             }
