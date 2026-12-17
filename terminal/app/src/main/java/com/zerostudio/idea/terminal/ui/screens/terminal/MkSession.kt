@@ -229,10 +229,6 @@ object MkSession {
                         appendLine("\'")
                     }
                 }
-                append("export ZEROSTUDIO_HOST_LD_LIBRARY_PATH=\'")
-                    .append(Environment.LIB_DIR.absolutePath)
-                    .append(":").append(File(Environment.JAVA_HOME, "lib").absolutePath)
-                    .appendLine("\'")
                 appendLine("# Restore Linux guest defaults after importing every core variable.")
                 appendLine("export HOME=/root")
                 appendLine("export TMPDIR=/tmp")
