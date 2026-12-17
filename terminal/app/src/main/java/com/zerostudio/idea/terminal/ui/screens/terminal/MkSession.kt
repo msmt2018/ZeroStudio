@@ -18,6 +18,7 @@ import com.zerostudio.idea.terminal.App.Companion.getTempDir
 import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.ProRootRuntime
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.service.PulseAudioServer
 import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
@@ -55,6 +56,15 @@ object MkSession {
             } else {
                 null
             }
+            val useProRoot = ubuntuArtifact != null && when (Settings.rootfs_execution_backend) {
+                "proot" -> false
+                "proroot" -> true
+                else -> ProRootRuntime.isSupported()
+            }
+            if (useProRoot) {
+                ProRootRuntime.installFromPackage(this)
+            }
+
             val defaultWorkingDir = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> archHomeDir().path
@@ -143,6 +153,9 @@ object MkSession {
             ubuntuArtifact?.let { artifact ->
                 env += "TERMIX_ROOTFS_ID=${artifact.rootfsId}"
                 env += "TERMIX_ROOTFS_ARCHIVE=${artifact.localArchiveFileName}"
+            }
+            if (ubuntuArtifact != null) {
+                env += "TERMIX_ROOTFS_RUNTIME=${if (useProRoot) "proroot" else "proot"}"
             }
 
             // Do NOT set PROOT_LOADER/PROOT_LOADER32 — let proot use its embedded loader.
