@@ -60,6 +60,7 @@ ARGS="$ARGS -b /data"
 ARGS="$ARGS -b /sys"
 ARGS="$ARGS -b /dev/urandom:/dev/random"
 ARGS="$ARGS -b /proc"
+ARGS="$ARGS -b $PREFIX/dev-environment:/opt/zerostudio"
 
 if [ ! -d "$ALPINE_DIR/tmp" ]; then
  mkdir -p "$ALPINE_DIR/tmp"
