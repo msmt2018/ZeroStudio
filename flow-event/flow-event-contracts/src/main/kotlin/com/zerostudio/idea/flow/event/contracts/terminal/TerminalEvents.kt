@@ -10,12 +10,24 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** Terminal lifecycle facts and output references; raw command text and output are not payloads. */
 public sealed interface TerminalEvent : Event
 
+/**
+ * Stable typed topic definitions for the Terminal / PTY contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object TerminalTopics {
   public val events: EventTopic<TerminalEvent> =
     EventTopic.of<TerminalEvent>("zerostudio.terminal.events")
 }
 
+/**
+ * Reported transition labels in the Terminal / PTY domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class TerminalTransition { CREATED, CLOSED, FOCUSED, RESIZED }
+/**
+ * Reported transition labels in the Terminal / PTY domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class SessionTransition { STARTED, ATTACHED, DETACHED, EXITED }
 
 /**
@@ -45,6 +57,10 @@ public data class TerminalSessionChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Terminal / PTY domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class CommandStatus { SUBMITTED, STARTED, COMPLETED, FAILED, CANCELLED }
 
 /**
@@ -76,6 +92,10 @@ public data class CommandLifecycleChanged(
   }
 }
 
+/**
+ * Finite classification values used by domain event payloads in the Terminal / PTY domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class OutputChannel { STDOUT, STDERR }
 
 /** Points to a bounded output chunk owned by the terminal stream, not to the raw chunk itself. */
@@ -108,6 +128,10 @@ public data class PtyFailure(
   public val failureCode: FailureCode,
 ) : TerminalEvent
 
+/**
+ * Reported transition labels in the Terminal / PTY domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class PtyTransition { CREATED, STARTED, RESIZED, EXITED, ERROR, CLOSED }
 
 /**
@@ -128,6 +152,10 @@ public data class PtyLifecycleChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Terminal / PTY domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class DeviceBridgeStatus { CONNECTED, DISCONNECTED, COMMAND_STARTED, COMMAND_COMPLETED, COMMAND_FAILED }
 
 /**

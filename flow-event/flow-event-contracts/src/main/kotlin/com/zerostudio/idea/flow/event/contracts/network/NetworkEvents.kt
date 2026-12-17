@@ -11,13 +11,25 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** Network facts use opaque service IDs; URLs, headers and credentials are excluded. */
 public sealed interface NetworkEvent : Event
 
+/**
+ * Stable typed topic definitions for the Network contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object NetworkTopics {
   public val events: EventTopic<NetworkEvent> =
     EventTopic.of<NetworkEvent>("zerostudio.network.events", schemaVersion = 2)
 }
 
+/**
+ * Finite classification values used by domain event payloads in the Network domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class Connectivity { CONNECTED, DISCONNECTED, UNAVAILABLE }
 
+/**
+ * Finite classification values used by domain event payloads in the Network domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class NetworkTransportType {
   BLUETOOTH,
   CELLULAR,
@@ -65,6 +77,10 @@ public data class ConnectivityChanged(
   }
 }
 
+/**
+ * Finite classification values used by domain event payloads in the Network domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class HttpMethod { GET, POST, PUT, PATCH, DELETE, OTHER }
 
 /**
@@ -78,6 +94,10 @@ public data class HttpRequestStarted(
   public val method: HttpMethod,
 ) : NetworkEvent
 
+/**
+ * Terminal outcomes reported by the owning operation in the Network domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class RequestOutcome { COMPLETED, FAILED, CANCELLED }
 
 /**
@@ -99,7 +119,15 @@ public data class HttpRequestFinished(
   }
 }
 
+/**
+ * Finite classification values used by domain event payloads in the Network domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class TransferDirection { DOWNLOAD, UPLOAD }
+/**
+ * Reported lifecycle or progress states in the Network domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class TransferStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
 /**
@@ -124,6 +152,10 @@ public data class TransferLifecycleChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Network domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class WebSocketStatus { CONNECTED, DISCONNECTED, MESSAGE_AVAILABLE, FAILED }
 
 /**

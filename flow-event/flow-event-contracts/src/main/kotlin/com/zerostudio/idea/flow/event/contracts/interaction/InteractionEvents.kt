@@ -10,6 +10,10 @@ import com.zerostudio.idea.flow.event.core.model.EventVersion
 /** Cross-module IDE interaction facts; local widget callbacks remain local. */
 public sealed interface InteractionEvent : Event
 
+/**
+ * Stable typed topic definitions for the IDE Interaction contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object InteractionTopics {
   public val events: EventTopic<InteractionEvent> =
     EventTopic.of<InteractionEvent>("zerostudio.interaction.events")
@@ -45,6 +49,10 @@ public data class NavigationRequested(
   }
 }
 
+/**
+ * Reported transition labels in the IDE Interaction domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class WindowTransition { CREATED, CLOSED, FOCUSED, BLURRED, RESIZED }
 
 /**
@@ -57,6 +65,10 @@ public data class WindowTransitioned(
   public val transition: WindowTransition,
 ) : InteractionEvent
 
+/**
+ * Terminal outcomes reported by the owning operation in the IDE Interaction domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class DialogOutcome { OPENED, CLOSED, CONFIRMED, CANCELLED, DISMISSED }
 
 /**

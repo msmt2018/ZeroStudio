@@ -13,11 +13,19 @@ import com.zerostudio.idea.flow.event.core.model.EventVersion
 /** Project, module, build and task facts; logs remain on dedicated bounded streams. */
 public sealed interface ProjectBuildEvent : Event
 
+/**
+ * Stable typed topic definitions for the Project / Build contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object ProjectBuildTopics {
   public val events: EventTopic<ProjectBuildEvent> =
     EventTopic.of<ProjectBuildEvent>("zerostudio.project-build.events")
 }
 
+/**
+ * Reported transition labels in the Project / Build domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ProjectTransition { INITIALIZED, OPENED, CLOSED, SWITCHED, RELOADED }
 
 /**
@@ -31,6 +39,10 @@ public data class ProjectLifecycleChanged(
   public val revision: EventVersion,
 ) : ProjectBuildEvent
 
+/**
+ * Reported transition labels in the Project / Build domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ModuleTransition { ADDED, REMOVED, CHANGED, SYNC_STARTED, SYNC_COMPLETED }
 
 /**
@@ -49,6 +61,10 @@ public data class ModuleChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Project / Build domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class BuildStatus { QUEUED, STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
 /**
@@ -73,6 +89,10 @@ public data class BuildLifecycleChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Project / Build domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class TaskStatus { QUEUED, STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
 /**
@@ -97,6 +117,10 @@ public data class TaskLifecycleChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Project / Build domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class DependencyStatus { RESOLVED, FAILED, CHANGED }
 
 /**
@@ -118,6 +142,10 @@ public data class DependencyResolutionChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Project / Build domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class GradleSyncStatus { STARTED, PROGRESS, COMPLETED, FAILED }
 
 /**
@@ -142,6 +170,10 @@ public data class GradleSyncChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Project / Build domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ArtifactTransition { CREATED, UPDATED, DELETED }
 
 /**
@@ -171,6 +203,10 @@ public data class BuildState(
   public val progress: ProgressSnapshot? = null,
 )
 
+/**
+ * Terminal outcomes reported by the owning operation in the Project / Build domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class CompilationOutcome { COMPLETED, FAILED, CANCELLED }
 
 /**
@@ -191,6 +227,10 @@ public data class CompilationFinished(
   }
 }
 
+/**
+ * Finite classification values used by domain event payloads in the Project / Build domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class EnvironmentComponent { SDK, JDK, NDK }
 
 /**

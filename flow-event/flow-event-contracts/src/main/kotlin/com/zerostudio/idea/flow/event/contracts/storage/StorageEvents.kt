@@ -11,11 +11,19 @@ import com.zerostudio.idea.flow.event.core.model.EventVersion
 /** Storage facts report outcomes and references, never transaction contents or database handles. */
 public sealed interface StorageEvent : Event
 
+/**
+ * Stable typed topic definitions for the Storage contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object StorageTopics {
   public val events: EventTopic<StorageEvent> =
     EventTopic.of<StorageEvent>("zerostudio.storage.events")
 }
 
+/**
+ * Finite classification values used by domain event payloads in the Storage domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class StorageAvailability { AVAILABLE, UNAVAILABLE, FULL, PERMISSION_CHANGED }
 
 /**
@@ -38,10 +46,18 @@ public data class StorageStateChanged(
   }
 }
 
+/**
+ * Category labels for the corresponding domain operation or resource in the Storage domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class StorageOperationKind {
   TRANSACTION, PERSISTENCE_SAVE, MIGRATION, SNAPSHOT_CREATE, SNAPSHOT_RESTORE, SYNC,
 }
 
+/**
+ * Reported lifecycle or progress states in the Storage domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class StorageOperationStatus { STARTED, COMPLETED, FAILED, CONFLICT, EXPIRED }
 
 /**
@@ -66,6 +82,10 @@ public data class StorageOperationChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Storage domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class CacheTransition { HIT, MISS, INVALIDATED, CLEARED }
 
 /**

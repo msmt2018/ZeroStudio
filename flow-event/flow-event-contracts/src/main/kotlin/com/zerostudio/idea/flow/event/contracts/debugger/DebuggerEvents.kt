@@ -11,11 +11,19 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** Debugger and inspection facts; profiler samples are referenced in bounded batches. */
 public sealed interface DebuggerEvent : Event
 
+/**
+ * Stable typed topic definitions for the Debugger / Profiler contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object DebuggerTopics {
   public val events: EventTopic<DebuggerEvent> =
     EventTopic.of<DebuggerEvent>("zerostudio.debugger.events")
 }
 
+/**
+ * Finite classification values used by domain event payloads in the Debugger / Profiler domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class DebuggerState { STARTED, STOPPED, PAUSED, RESUMED, CRASHED }
 
 /**
@@ -35,6 +43,10 @@ public data class DebuggerStateChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Debugger / Profiler domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class BreakpointTransition { ADDED, REMOVED, HIT, CHANGED }
 
 /**
@@ -48,6 +60,10 @@ public data class BreakpointChanged(
   public val transition: BreakpointTransition,
 ) : DebuggerEvent
 
+/**
+ * Reported lifecycle or progress states in the Debugger / Profiler domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class InspectionStatus { STARTED, PROGRESS, COMPLETED, FAILED }
 
 /**
@@ -78,6 +94,10 @@ public data class InspectionLifecycleChanged(
   }
 }
 
+/**
+ * Category labels for the corresponding domain operation or resource in the Debugger / Profiler domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ProfileSampleKind { CPU, MEMORY, NETWORK, FRAME }
 
 /**
@@ -101,6 +121,10 @@ public data class ProfileSampleBatchAvailable(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Debugger / Profiler domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class RuntimeProcessStatus { STARTED, EXITED, CRASHED, EXCEPTION, ANR }
 
 /**
@@ -141,6 +165,10 @@ public data class PerformanceThresholdExceeded(
   }
 }
 
+/**
+ * Finite classification values used by domain event payloads in the Debugger / Profiler domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class MemoryPressure { NORMAL, LOW, CRITICAL }
 
 /**

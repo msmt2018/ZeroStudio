@@ -12,11 +12,19 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 /** Coarse document facts; content deltas, Journal entries and revision gates belong to Editor. */
 public sealed interface EditorEvent : Event
 
+/**
+ * Stable typed topic definitions for the Editor contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object EditorTopics {
   public val events: EventTopic<EditorEvent> =
     EventTopic.of<EditorEvent>("zerostudio.editor.events")
 }
 
+/**
+ * Reported transition labels in the Editor domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class DocumentTransition { CREATED, OPENED, CLOSED, RENAMED, DELETED }
 
 /**
@@ -42,6 +50,10 @@ public data class DocumentDirtyChanged(
   public val dirty: Boolean,
 ) : EditorEvent
 
+/**
+ * Terminal outcomes reported by the owning operation in the Editor domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class SaveOutcome { SAVED, FAILED, CANCELLED }
 
 /**
@@ -62,6 +74,10 @@ public data class DocumentSaveCompleted(
   }
 }
 
+/**
+ * Reported transition labels in the Editor domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class EditorInstanceTransition { CREATED, DISPOSED, FOCUSED, BLURRED }
 
 /**

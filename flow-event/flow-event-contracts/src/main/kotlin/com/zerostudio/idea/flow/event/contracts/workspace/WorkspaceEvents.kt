@@ -14,11 +14,19 @@ import com.zerostudio.idea.flow.event.core.model.EventVersion
 /** Workspace, file, watcher and tree facts. File contents and platform File objects are excluded. */
 public sealed interface WorkspaceEvent : Event
 
+/**
+ * Stable typed topic definitions for the Workspace / File contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object WorkspaceTopics {
   public val events: EventTopic<WorkspaceEvent> =
     EventTopic.of<WorkspaceEvent>("zerostudio.workspace.events")
 }
 
+/**
+ * Reported transition labels in the Workspace / File domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class WorkspaceTransition { OPENED, CLOSED, SWITCHED, RESTORED }
 
 /**
@@ -32,6 +40,10 @@ public data class WorkspaceLifecycleChanged(
   public val revision: EventVersion,
 ) : WorkspaceEvent
 
+/**
+ * Reported transition labels in the Workspace / File domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class FileTransition { CREATED, DELETED, MOVED, RENAMED, MODIFIED }
 
 /**
@@ -55,7 +67,15 @@ public data class FileChanged(
   }
 }
 
+/**
+ * Category labels for the corresponding domain operation or resource in the Workspace / File domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class FileOperationKind { COPY, MOVE, DELETE, RENAME, COMPRESS, EXTRACT }
+/**
+ * Reported lifecycle or progress states in the Workspace / File domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class FileOperationStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED }
 
 /**
@@ -81,6 +101,10 @@ public data class FileOperationChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Workspace / File domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class WatcherStatus { STARTED, STOPPED, FAILED, RECONNECTED }
 
 /**
@@ -101,6 +125,10 @@ public data class FileWatcherChanged(
   }
 }
 
+/**
+ * Reported lifecycle or progress states in the Workspace / File domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class FileSystemStatus { MOUNTED, UNMOUNTED, CHANGED, UNAVAILABLE }
 
 /**
@@ -121,6 +149,10 @@ public data class FileSystemChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Workspace / File domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class RecentFileTransition { ADDED, REMOVED, CLEARED }
 
 /**
@@ -157,6 +189,10 @@ public data class FileTreeState(
   }
 }
 
+/**
+ * Reported transition labels in the Workspace / File domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class FileTreeTransition { EXPANDED, COLLAPSED, SELECTED, REFRESHED, NODE_CHANGED }
 
 /**
@@ -171,6 +207,10 @@ public data class FileTreeChanged(
   public val revision: EventVersion,
 ) : WorkspaceEvent
 
+/**
+ * Category labels for the corresponding domain operation or resource in the Workspace / File domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class FileMetadataKind { METADATA, PERMISSIONS, LOADED, RELEASED, UNAVAILABLE }
 
 /**
