@@ -6,8 +6,48 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import me.zerostudio.rootfscatalog.RootfsCatalogEntry
 
 class RootfsSourceCatalogTest {
+    @Test
+    fun derivesUbuntuAndDebianBuildsFromSharedCatalogueEntries() {
+        val entries = listOf(
+            RootfsCatalogEntry(
+                url = "https://cdimage.ubuntu.com/ubuntu-base/releases/noble/release/ubuntu-base-24.04.5-base-arm64.tar.gz",
+                name = "ubuntu-base-24.04.5-base-arm64.tar.gz",
+                sourceId = "ubuntu-base-minimal",
+                distribution = "ubuntu",
+                release = "noble",
+                releaseLabel = "24.04 Noble",
+                profile = "minimal",
+                architecture = "arm64",
+                build = "release",
+                format = "tar.gz",
+                lastModified = null,
+                size = null,
+            ),
+            RootfsCatalogEntry(
+                url = "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/build-2/rootfs.tar.xz",
+                name = "rootfs.tar.xz",
+                sourceId = "debian-lxc-default",
+                distribution = "debian",
+                release = "trixie",
+                releaseLabel = "13 Trixie",
+                profile = "default",
+                architecture = "arm64",
+                build = "build-2",
+                format = "tar.xz",
+                lastModified = null,
+                size = null,
+            ),
+        )
+        val presets = RootfsSourceCatalog.fromCatalogEntries(entries)
+        assertEquals(2, presets.size)
+        assertTrue(presets.any { it.sourceId == "ubuntu-base-minimal" && it.architecture == "arm64" })
+        assertTrue(presets.any { it.sourceId == "debian-lxc-default" && it.architecture == "arm64" })
+        assertTrue(presets.any { it.recommended && it.releaseLabel == "24.04 Noble" })
+    }
+
     @Test
     fun defaultsToOfficialUbuntuWslStandardRootfs() {
         val source = RootfsSourceCatalog.default
