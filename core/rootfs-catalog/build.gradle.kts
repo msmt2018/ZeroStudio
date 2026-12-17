@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     testImplementation(libs.tests.junit)
+    testImplementation(libs.tests.robolectric)
 }
 
 android {
