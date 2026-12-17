@@ -25,6 +25,7 @@ enum class WorkspaceStorageArea {
 enum class RootfsInstallStage {
     DOWNLOADING,
     EXTRACTING,
+    INITIALIZING,
     INSTALLED,
 }
 

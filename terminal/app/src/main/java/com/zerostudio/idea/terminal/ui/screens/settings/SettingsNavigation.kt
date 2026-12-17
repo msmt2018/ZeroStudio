@@ -1,9 +1,11 @@
 package com.zerostudio.idea.terminal.ui.screens.settings
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,11 +35,14 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Settings as SettingsIcon
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
@@ -72,6 +77,8 @@ import com.zerostudio.idea.terminal.core.R
 import com.zerostudio.idea.terminal.resources.drawables
 import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
+import me.zerostudio.rootfscatalog.RootfsCatalog
 import com.zerostudio.idea.terminal.ui.components.TerminalEnvironmentSegmentedSelector
 import com.zerostudio.idea.terminal.ui.components.terminalEnvironmentDescriptionRes
 import com.zerostudio.idea.terminal.ui.components.terminalEnvironmentFromWorkingMode
@@ -267,7 +274,12 @@ private fun TerminalSettings() {
     var editing by rememberSaveable { mutableStateOf<TerminalSetting?>(null) }
     var mode by remember { mutableIntStateOf(Settings.working_Mode) }
     var shell by remember { mutableIntStateOf(Settings.default_shell) }
+    var runtimeBackend by remember { mutableStateOf(Settings.rootfs_execution_backend) }
     var closeBehavior by remember { mutableIntStateOf(Settings.close_last_session_behavior) }
+    val context = LocalContext.current
+    val catalogEntries = remember(context) {
+        runCatching { RootfsCatalog.load(context) }.getOrDefault(emptyList())
+    }
     var scrollback by remember { mutableIntStateOf(Settings.scrollback_lines) }
     var linuxVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
     var debianVersion by remember { mutableStateOf(Settings.debian_distribution_version) }
@@ -286,6 +298,38 @@ private fun TerminalSettings() {
             editing = TerminalSetting.SHELL
         }
     }
+
+    PreferenceGroup(heading = "Linux Rootfs 运行后端") {
+        Column(Modifier.selectableGroup()) {
+            SettingsChoice("PRoot", "默认后端。兼容范围广，普通用户态运行，不需要 Android Root。", runtimeBackend == "proot") {
+                runtimeBackend = "proot"
+                Settings.rootfs_execution_backend = runtimeBackend
+            }
+            SettingsChoice(
+                "proroot",
+                if (Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")) "ARM64 专用；通过 SHA-256 校验的上游 v1.2.8 二进制。" else "当前设备不支持：需要 Android 8.0+ 和 arm64-v8a。",
+                runtimeBackend == "proroot",
+            ) {
+                if (Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+                    runtimeBackend = "proroot"
+                    Settings.rootfs_execution_backend = runtimeBackend
+                }
+            }
+            SettingsChoice(
+                "chroot",
+                "需要设备已获得 Android Root；当前运行链路尚未完成隔离挂载与审计，暂不可选。",
+                runtimeBackend == "chroot",
+                enabled = false,
+            ) {}
+        }
+        Text(
+            "proroot © coderred · upstream v1.2.8 · Proprietary binary license. See terminal/docs/proroot-runtime.md.",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
     PreferenceGroup(heading = stringResource(strings.settings_sessions)) {
         SettingsLink(
             title = stringResource(TerminalSetting.LAST_SESSION.title),
@@ -308,8 +352,29 @@ private fun TerminalSettings() {
                             Text(stringResource(terminalEnvironmentDescriptionRes(environment, root)))
                             TerminalEnvironmentSegmentedSelector(
                                 selectedEnvironment = environment,
-                                onSelected = {
-                                    mode = terminalEnvironmentToWorkingMode(it, root)
+                                onSelected = { selected ->
+                                    mode = terminalEnvironmentToWorkingMode(selected, root)
+                                    when (selected) {
+                                        TerminalEnvironmentOption.DEBIAN -> {
+                                            if (rootfsSourceId != RootfsCatalog.DEBIAN_LXC_DEFAULT &&
+                                                rootfsSourceId != RootfsCatalog.DEBIAN_LXC_CLOUD
+                                            ) rootfsSourceId = RootfsCatalog.DEBIAN_LXC_DEFAULT
+                                        }
+                                        TerminalEnvironmentOption.UBUNTU -> {
+                                            if (rootfsSourceId == RootfsCatalog.DEBIAN_LXC_DEFAULT ||
+                                                rootfsSourceId == RootfsCatalog.DEBIAN_LXC_CLOUD
+                                            ) rootfsSourceId = RootfsCatalog.UBUNTU_WSL_STANDARD
+                                        }
+                                        else -> Unit
+                                    }
+                                    if (selected == TerminalEnvironmentOption.DEBIAN || selected == TerminalEnvironmentOption.UBUNTU) {
+                                        val recommended = RootfsCatalog.recommended(catalogEntries, rootfsSourceId, Build.SUPPORTED_ABIS)
+                                        if (recommended != null) {
+                                            selectedVersionKey = recommended.versionKey
+                                            linuxVersion = recommended.url
+                                            Settings.linux_distribution_version = recommended.url
+                                        }
+                                    }
                                     Settings.working_Mode = mode
                                 },
                             )
@@ -317,7 +382,7 @@ private fun TerminalSettings() {
                                 val isDebian = environment == TerminalEnvironmentOption.DEBIAN
                                 val selectedVersion = if (isDebian) debianVersion else linuxVersion
                                 Column(Modifier.selectableGroup()) {
-                                    for (version in environment.versions) {
+                                    RootfsCatalog.sources.forEach { source ->
                                         SettingsChoice(
                                             title = version,
                                             summary = if (isDebian) "Debian RootFS (Termux proot-distro)" else "Ubuntu Base RootFS",
@@ -333,6 +398,33 @@ private fun TerminalSettings() {
                                         }
                                     }
                                 }
+                            }
+                            val changeCustomRootfsUrl: (Boolean) -> Unit = { enabled ->
+                                useCustomRootfsUrl = enabled
+                                Settings.use_custom_rootfs_url = enabled
+                            }
+                            PreferenceSwitch(
+                                checked = useCustomRootfsUrl,
+                                onCheckedChange = changeCustomRootfsUrl,
+                                label = "自定义 Rootfs 下载 URL",
+                                description = "启用后使用下方 HTTPS Rootfs 归档直链，覆盖预设发行版来源。",
+                                onClick = { changeCustomRootfsUrl(!useCustomRootfsUrl) },
+                            )
+                            if (useCustomRootfsUrl) {
+                                OutlinedTextField(
+                                    value = customRootfsUrl,
+                                    onValueChange = {
+                                        customRootfsUrl = it
+                                        Settings.custom_rootfs_url = it
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Rootfs 下载 URL") },
+                                    placeholder = { Text("https://.../rootfs.tar.gz") },
+                                    supportingText = {
+                                        Text("仅支持 HTTPS 直接归档：.tar.gz、.tar.xz、.tgz、.txz 或 .wsl；普通网页和磁盘镜像不接受。")
+                                    },
+                                    maxLines = 4,
+                                )
                             }
                             if (environment.supportsRoot) {
                                 val changeRoot: (Boolean) -> Unit = {
@@ -396,18 +488,24 @@ private fun TerminalSettings() {
 }
 
 @Composable
-private fun SettingsChoice(title: String, summary: String, selected: Boolean, onClick: () -> Unit) {
+private fun SettingsChoice(
+    title: String,
+    summary: String,
+    selected: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
             .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected, onClick = null)
+        RadioButton(selected, onClick = null, enabled = enabled)
         Column {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(summary, style = MaterialTheme.typography.bodySmall)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -1,12 +1,12 @@
 #!/system/bin/sh
 set -e
 
-ARCH_DIR=$PREFIX/local/arch
+ARCH_DIR=$TERMIX_PREFIX/local/arch
 ARCH_ROOTFS=$ARCH_DIR
-ARCH_READY_MARKER=$PREFIX/local/.termix-arch-installed
-PROOT_BIN=$PREFIX/local/bin/proot
-LIB_DIR=$PREFIX/local/lib
-INIT_BIN=$PREFIX/local/bin/init-arch
+ARCH_READY_MARKER=$TERMIX_PREFIX/local/.termix-arch-installed
+PROOT_BIN=$TERMIX_PREFIX/local/bin/proot
+LIB_DIR=$TERMIX_PREFIX/local/lib
+INIT_BIN=$TERMIX_PREFIX/local/bin/init-arch
 
 resolve_guest_hostname() {
     if [ -r "$ARCH_ROOTFS/etc/hostname" ]; then
@@ -22,14 +22,14 @@ resolve_guest_hostname() {
 }
 
 mkdir -p "$ARCH_DIR"
-mkdir -p "$PREFIX/local/bin"
+mkdir -p "$TERMIX_PREFIX/local/bin"
 mkdir -p "$LIB_DIR"
 
-[ ! -e "$PROOT_BIN" ] && cp "$PREFIX/files/proot" "$PROOT_BIN"
+[ ! -e "$PROOT_BIN" ] && cp "$TERMIX_PREFIX/files/proot" "$PROOT_BIN"
 chmod +x "$PROOT_BIN"
 chmod +x "$INIT_BIN" 2>/dev/null || true
 
-for sofile in "$PREFIX/files/"*.so.2; do
+for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
     dest="$LIB_DIR/$(basename "$sofile")"
     [ ! -e "$dest" ] && cp "$sofile" "$dest"
 done

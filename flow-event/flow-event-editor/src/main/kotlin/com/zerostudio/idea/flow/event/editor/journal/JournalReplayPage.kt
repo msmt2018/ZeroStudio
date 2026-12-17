@@ -7,6 +7,7 @@ public sealed interface JournalReplayResult {
   public data class CursorExpired(val retentionFloor: JournalCursor) : JournalReplayResult
   public data object PageBudgetTooSmall : JournalReplayResult
   public data object CursorAheadOfJournal : JournalReplayResult
+  public data object JournalClosed : JournalReplayResult
 }
 
 public class JournalReplayPage(

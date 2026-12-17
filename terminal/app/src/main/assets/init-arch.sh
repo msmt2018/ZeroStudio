@@ -251,6 +251,10 @@ launch_interactive_shell() {
 
     shell_name=$(basename "$TERMIX_SHELL")
 
+    if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then . "$TERMIX_ENV_FILE"; fi
+    export HOME=/root TMPDIR=/tmp
+    unset LD_LIBRARY_PATH
+
     if [ "$shell_name" = "bash" ]; then
         if [ -z "$TERM" ] || [ "$TERM" = "dumb" ]; then
             export TERM=xterm-256color

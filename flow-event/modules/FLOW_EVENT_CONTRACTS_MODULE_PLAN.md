@@ -4,8 +4,8 @@
 >
 > Gradle project：:flow-event:flow-event-contracts
 > Package root：com.zerostudio.idea.flow.event.contracts
-> 核对基线：main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c（2026-12-14）；核对日期 2026-12-15。
-> 当前状态：19 个生产 Kotlin 文件（18 个领域聚合文件 + common/Identifiers.kt）和 1 个模块测试文件已存在；尚未完成 18 域真实 Producer/Consumer 闭环及 exact-head Gradle 验收。
+> 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；核对日期 2026-12-15。
+> 当前 PR 分支状态（2026-12-18）：20 个生产 Kotlin 文件（18 个领域聚合文件 + common/Identifiers.kt + common/ContractSchemaVersions.kt）和 1 个既有模块测试文件；尚未完成 18 域真实 Producer/Consumer 闭环及 exact-head Gradle/API 验收。schema registry 已集中当前 Topic 版本声明，但不代表 wire/source/binary compatibility 已通过。
 
 ## 1. 目标与边界
 
@@ -195,7 +195,7 @@ Contracts 必须保持为 Kotlin/JVM API 模块，仅依赖 Core 中实际需要
 | 阶段 | 工作 | 退出门槛 |
 |---|---|---|
 | C0 Baseline | 核对 Core API、18 topic IDs、source tree、Gradle dependency | source map 与 main Git tree 一致 |
-| C1 Contract review | 逐域审查分类、字段、ID、revision、schema、scope | 所有 public type 有 KDoc 和 owner |
+| C1 Contract review | [~] 已对 18 个领域聚合执行字段边界审查：自由字符串标识符复用 common bounded validator；补充 networkType、previousBranchId、BuildState progress 和搜索分页范围边界。其余 per-field state invariant、Scope mapping、频率/负载预算和 schema evolution 仍待逐域关闭；common stable-ID validator 已统一拒绝 ISO control characters，NotificationChanged.actionId 也使用 bounded stable-ID 校验 | 所有 public type 有 owner/KDoc；不变量与兼容策略经审查；不把声明存在误标为集成/验收 |
 | C2 Common validation | Identifier、WorkspacePath、ProgressSnapshot、FailureCode 边界测试 | focused tests 通过 |
 | C3 Real integration | Settings、Network 首批接线审查；后续按实际业务迁移 Workspace/File、Project/Build | 双端 call-site + tests + app compile |
 | C4 Domain batches | Terminal、Storage、Git、Search、Debugger、LSP、Plugin、AI、Security、Preview、Collaboration、Interaction | 仅真实需求接入，无 placeholder |
@@ -223,3 +223,86 @@ Contracts 必须保持为 Kotlin/JVM API 模块，仅依赖 Core 中实际需要
 - [FLOW_EVENT_CONTRACTS_SOURCE_MAP.md](./FLOW_EVENT_CONTRACTS_SOURCE_MAP.md) 是当前文件事实的唯一地图。
 - 文件只有在进入 main 后才标记为 Existing。
 - Existing ≠ Integrated ≠ Accepted；源码存在、业务接入、测试通过是三个独立状态。
+
+
+> **Production-first gate reaffirmed (2026-12-15):** Do not add or expand Contracts test source/planning until all Flow Event production source maps and production module plans are complete and reconciled. Existing test files are baseline inventory, not authorization for new test development. Settings and Network remain the only confirmed app-level domain bridge integrations; the remaining domains must not be marked Integrated without concrete producer/consumer evidence.
+
+> **Contract documentation tranche (2026-12-15, PR #644):** Added event-level KDoc to the public payload declarations in `terminal/TerminalEvents.kt`, `ai/AssistantEvents.kt`, `network/NetworkEvents.kt`, `editor/EditorEvents.kt`, and `workspace/WorkspaceEvents.kt`. The comments identify the authoritative domain owner, separate routing scope assignment into Runtime adapters, and explicitly exclude raw terminal output, AI private content, network credentials/bodies, and editor/file contents. This is a documentation/contract-clarification tranche only: it does not establish producer/consumer integration, payload frequency limits, schema compatibility, or acceptance. The other 13 domain files remain pending the same source-level review; no test source or test plan was added.
+
+
+## Payload declaration KDoc tranche — 2026-12-16 (PR #644)
+
+Declaration-level KDoc was added to the public `data class` event payloads in the remaining 13 domain aggregates: Collaboration, Debugger, Git, Interaction, Lifecycle, Language Server, Plugin, Preview, Project/Build, Search, Security, Settings and Storage. Combined with the earlier Terminal, AI Assistant, Network, Editor and Workspace pass, all 18 domain aggregate files now have KDoc on their public data-class payload declarations. The descriptions record the authoritative domain producer and domain-specific content exclusions/bounded-resource semantics. This is documentation coverage only: it does **not** close C1 semantic review (per-field invariants, scope mapping, cadence/burst bounds, schema compatibility and verified call-sites remain to be audited), nor does it mark any additional domain Integrated, Tested or Accepted. No test source or test planning was introduced.
+
+> **Public contract declaration documentation audit (2026-12-17, PR #644; audit reference head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** Added KDoc to all 18 domain `*Topics` objects and every public enum declaration, complementing existing public payload KDoc coverage. Added stable-identifier KDoc for the 32 common ID value classes and clarified the Settings/Connectivity app bridge ownership boundaries. This closes declaration-level documentation coverage only; it does not close per-field invariants, scope mapping, cadence/burst limits, payload bounds, privacy, compatibility, producer/consumer call sites, integration, tests, or acceptance. No test source or test plan was added.
+
+## 14. Public declaration documentation checkpoint — 2026-12-17
+
+All 18 aggregate topic objects and all public enum declarations now have declaration-level KDoc. The 32 common ID value classes also document opaque identity and the absence of authorization semantics. This completes the documentation subtask only; C1 remains open until each public payload field, scope mapping, event cadence/burst bound, payload bound, privacy rule, schema compatibility and real producer/consumer pair is audited. No additional test planning or test source was introduced.
+
+
+## Contracts field-boundary production audit — 2026-12-17 (PR #644)
+
+Reviewed all 18 aggregate production event files and the shared identifier definitions. Existing non-blank string identifier checks now use the common bounded validator (maximum 256 characters) rather than unbounded string acceptance. Added bounded validation for optional network type labels and previous Git branch IDs; aligned the non-event `BuildState` progress snapshot invariant with the corresponding build lifecycle contract; added overflow protection to search result page offset/count ranges. Field KDoc clarifies document revision optionality, workspace-relative path semantics, terminal output chunk metadata, storage capacity/usage sampling, transport sets, diagnostics count-only semantics, pressure severity and aggregate collaboration progress.
+
+This closes only a bounded-input/selected-invariant source slice of C1. It does not establish complete field-by-field state-machine semantics, producer/consumer integration, Scope mapping, event cadence/burst budgets, privacy review, schema compatibility or acceptance. No test source or test plan was added.
+
+
+## 15. Field semantics and identifier hardening — 2026-12-17
+
+- [x] All 18 domain aggregates received a field-level KDoc pass for stable string identifiers and non-obvious reference/revision/progress/count fields.
+- [x] `requireStableId` now enforces non-blank, maximum-256-character and no-ISO-control-character constraints.
+- [x] Optional `NotificationChanged.actionId` uses the same bounded stable-ID validator as required action identifiers.
+- [x] `ConnectivityChanged` rejects disconnected snapshots that advertise Internet capability or validation; platform network labels are bounded and reject control characters.
+- [x] Defensive collection ownership for `ConnectivityChanged.transports` is implemented with an `EnumSet` snapshot and unmodifiable view.
+- [ ] Identifier canonicalization, all remaining domain state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open review items.
+- [ ] No tests were added or planned; C1 remains partial until all remaining source-map gates are closed.
+
+## 15. Defensive collection ownership tranche — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- `ConnectivityChanged.transports` is copied into an `EnumSet` at construction and exposed through an unmodifiable set.
+- The caller's mutable input set can no longer mutate an event after construction; consumers cannot mutate the published set through a Java/Kotlin cast.
+- The public value surface is preserved at source level with named constructor arguments/defaults, destructuring operators, `copy`, structural equality/hash code and data-class-style string representation.
+
+The remaining C1 review is unchanged for all other open dimensions: complete domain state invariants, Scope ownership/mapping, cadence and burst budgets, payload bounds, privacy/redaction, schema evolution and source/binary compatibility. This tranche adds no test source or test plan.
+
+## 16. Current Contracts production status — 2026-12-18
+
+C1 remains partial. Defensive ownership of the Network transport collection is now source-implemented; the remaining domain state-machine invariants, producer/consumer evidence, Scope mapping, rate/burst and payload budgets, privacy/redaction, schema evolution and source/binary compatibility still require review. Existing test inventory remains unchanged; no test source or test plan was added.
+
+## 17. Connectivity snapshot invariant — 2026-12-17
+
+C1 source hardening now enforces the KDoc rule that `ConnectivityChanged.networkType` may be populated only when exactly one transport is present. The app bridge uses `singleOrNull()`, so its current producer follows the invariant. The transport set remains authoritative for multi-transport snapshots. This closes only this specific network-field invariant; it does not close the remaining per-domain state machine, Scope, cadence/burst, privacy, compatibility or integration gates. No tests or test planning were added.
+
+## 18. Topic schema version baseline — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- [x] All 18 aggregate *Topics.events declarations explicitly specify schemaVersion.
+- [x] Seventeen topic roots explicitly pin schema version 1.
+- [x] NetworkTopics.events retains its pre-existing schema version 2; no downgrade or implicit version reset was made.
+- [x] Define and document the conservative compatibility policy for additive versus breaking payload changes (see the 2026-12-18 schema evolution section); runtime serializer/consumer compatibility evidence remains open.
+- [ ] Verify source and binary API compatibility against the pinned Kotlin compiler and downstream modules.
+- [ ] Identify authoritative producer/consumer call sites before approving any future schema migration.
+
+Explicit topic version declarations establish a baseline only. They do not imply that serialization, persisted-event migration, cross-process wire compatibility or all 18 domain integrations exist. C1 remains partial. No test source or test plan was added.
+
+
+## 14. Canonical schema-version registry — 2026-12-18
+
+Added `common/ContractSchemaVersions.kt` as the single compile-time source for the 18 aggregate Topic schema versions. All 18 Topic declarations now reference their named constant; 17 remain version 1 and Network remains version 2. A schema bump must be deliberate and accompanied by producer/consumer compatibility review. The registry does not implement serialization or migration and does not close C1 compatibility acceptance. Contracts production inventory increases from 19 to 20 Kotlin files. No tests or test plans were added.
+
+
+## Schema evolution compatibility policy — 2026-12-18
+
+**Policy baseline; compatibility acceptance remains open.**
+
+1. Every public payload shape or semantic change must be reviewed against the current `ContractSchemaVersions` constant for its Topic. A change must never silently reuse a schema version for a different payload meaning.
+2. Field removal/rename, type change, requiredness change, enum semantic reinterpretation, invariant tightening that rejects previously valid payloads, and changed ordering/identity semantics are treated as incompatible and require an explicit version increment.
+3. An additive optional/defaulted field is not automatically compatible. It may retain the current version only after the actual serialization format is identified and unknown-field behavior, default handling and every real consumer are verified. No serializer is currently established by the schema registry itself.
+4. A schema increment is necessary but not sufficient: producer and consumer migration order, mixed-version behavior, persisted-event handling (if introduced), and rollback strategy must be documented before release.
+5. The current integer `EventTopic.schemaVersion` is a local contract identity/check, not a wire protocol version, serialization guarantee or migration engine. The 17×1 / Network×2 baseline remains declaration-only until source/binary and producer/consumer verification completes.
+
+This policy closes the documentation baseline for schema evolution, not the C1 acceptance gate. Real producer/consumer call sites, per-domain state invariants, Scope mapping, cadence/burst and payload bounds, privacy/redaction and exact compiler/API compatibility remain open. No test source or test plan was added.

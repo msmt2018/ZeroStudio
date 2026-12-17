@@ -45,7 +45,6 @@ class ConfigurationPreferences(
     addPreference(ProjectSettingPreferencesScreen())
     addPreference(BuildAndRunPreferences())
     addPreference(SdkManagerPreference())
-    addPreference(TermuxPreferences())
   }
 }
 

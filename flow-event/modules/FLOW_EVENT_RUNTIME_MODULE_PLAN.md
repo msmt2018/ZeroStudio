@@ -5,8 +5,8 @@
 > 仓库：msmt2018/ZeroStudio
 > Gradle project：:flow-event:flow-event-runtime
 > Package：com.zerostudio.idea.flow.event.runtime
-> 核对基线：main HEAD f29baf6b745d816a4e55c054bead59c2a4348a9c（2026-12-14）；本次核对日期 2026-12-15。
-> 当前状态：P3 已有可运行的基础实现源码，尚未通过当前 main exact-head 的完整模块验证；Settings 与 Network 已有首批 app 集成，其余业务域未形成接入闭环。
+> 核对基线：PR #644 base/main HEAD `d40762ae98356eecf7f81cf79d2f54a6780157fb`（2026-12-15）；本次 PR branch 增量单独标记。
+> 当前状态（PR #644 branch；2026-12-18 最终源码核对）：PR base/main 有 35 个 Runtime 生产 Kotlin 文件；当前分支有 63 个 Runtime 生产 Kotlin 文件（35 base + 28 branch-only，Monitoring 20 个）。R8 one-shot startup transaction 与 bridge post-commit supervision 已接入 IDEApplication，但故障注入/关闭失败/parent cancellation 仍未 Accepted。R9 的周期采样、Core 聚合诊断、allow-listed exporter 和 Application Hilt composition source 已实现；consent 默认关闭，monitor 按 consent 懒创建，采样默认 60s（硬下限 30s）、初始延迟一个 interval、Scope 最多 64（硬上限 256），内存保留默认 12 snapshots / 1h，无磁盘或网络持久化。用户设置 UI 尚未调用 setExportConsent；精确构建/API 与 callback-cost/device 证据仍未完成。前一源码 head `f5d0942e21bc335b4f87850411a4bbe498a484ae` 的 Flow Event Modules Verification run `50106730766` 正在执行；本次计划文档更新形成新的 PR head，必须以新 head 的后续 Actions 结果验收。当前不记为 BUILD/TEST 通过。未新增测试源码或测试计划。
 
 ## 1. 目标与模块定位
 
@@ -209,7 +209,7 @@ Query 优先使用直接 suspend API；只有确有 request/response 关联、de
 
 New → Starting → Open → Closing → Closed。
 
-当前已实现部分状态和关闭路径；启动 rollback 尚未完整实现。所有状态转换必须线程安全、幂等并能被并发调用观察到。
+Hub 的 OPEN/CLOSING/CLOSED 关闭路径已实现；启动失败回滚由独立的 `RuntimeStartupTransaction` 管理，并已接入 IDEApplication composition root。该事务不改变 Hub 自身状态机，也不替代 Hub close。所有状态转换必须线程安全、幂等并能被并发调用观察到。
 
 ### 5.2 Domain 状态
 
@@ -293,15 +293,24 @@ New → Starting → Open → Closing → Closed。
 - Shutdown duration 与失败阶段。
 - Trace/correlation 只保存稳定 ID 和脱敏元数据，不保存 payload。
 
-Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为 Runtime 必需依赖。
+当前 HealthSnapshot 提供按需读取的只读资源计数。PR #644 后续生产增量增加可选 RuntimeEventObserver/EventMonitor：固定维度计数、固定桶延迟直方图、有界 payload-free trace 与丢弃计数；不启动后台 collector、timer 或 I/O，不保存 payload、scope instance ID、correlation ID 或异常正文，也不依赖 Diagnostics。
+
+Metrics/observer 已落地首个有界、可关闭、脱敏的同步采样切片；observer callback exception 与 trace eviction 均计入 drop/failure 摘要。后续仍需评估可配置采样策略、Core queue/backpressure 只读 observer 和 Diagnostics exporter；Diagnostics 不应成为 Runtime 必需依赖。Health snapshot 计数是独立采样的 best-effort 观测值，禁止用于 admission control、同步或正确性判断。
 
 ### 7.3 Startup rollback
 
-- 每个 startup step 注册逆操作。
-- 部分失败时按逆序执行 rollback。
-- rollback 尽量完成全部步骤并聚合失败。
-- rollback 不可重入，重复 close/rollback 共享最终结果。
-- 失败状态和原始 startup cause 必须保留。
+当前 PR 分支新增 `startup/RuntimeStartupTransaction` 生产实现，覆盖可预检的有序步骤、成功步骤补偿登记、逆序 NonCancellable rollback、所有补偿失败聚合、原始 startup cause 保留，以及调用方取消后完成清理再原样传播取消。事务为 one-shot，步骤 ID 在任何副作用前验证唯一。
+
+当前实现边界：
+- 每个成功步骤必须返回自己的 `RuntimeStartupCompensation`；失败步骤必须自行清理尚未返回补偿前取得的部分资源。
+- 同一事务不支持并发/重复 start；它不是 Hub close coordinator，也不代替 Registry 的有序关闭。
+- 已由 IDEApplication.startFlowEventRuntime 接入真实 composition sequence；Hilt 继续负责提供 Runtime 与 application scope，不把 Android/Hilt 依赖引入 Runtime JVM module。
+- 尚无该能力的测试源码；按照当前生产源码优先门槛，测试规划暂不展开。
+
+剩余要求：
+- [x] 将 coordinator 接入真实 application composition steps：application Domain 由 Runtime close 释放；Settings/Connectivity bridge 各自由启动步骤持有 Job，并通过 cancelAndJoin 触发桥接器内部 subscription/sink/listener 清理。
+- 评估是否需要共享的启动/回滚终态观察，而不是重复引入另一个状态机。
+- 故障注入覆盖每一步失败、多个补偿失败、调用方取消与重复调用后，才可将 R8 标记为 Accepted。
 - 不能把启动失败的 Hub 留在 Registry 的 Open 状态。
 
 ### 7.4 Multi-account / multi-window
@@ -433,8 +442,8 @@ Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为
 | R5 Application composition | Hilt、ApplicationEventRuntime、Settings/Network bridge | app compile/test 通过，listener/sink teardown 验证 |
 | R6 Scope isolation | Account/Workspace/Project/Window/Document/Session 组合 | 多账号多窗口隔离测试通过 |
 | R7 Domain facade | 仅为已审计的真实领域创建薄 facade | 无重复执行逻辑；每个 facade 有双端调用点 |
-| R8 Startup rollback | partial startup rollback / close phases | 故障注入覆盖每个 startup step |
-| R9 Health / Monitoring | 可选 observer、metrics、trace、drop/latency summaries | 有界开销、隐私脱敏、关闭后无泄漏 |
+| R8 Startup rollback | [~] one-shot RuntimeStartupTransaction 已接入 IDEApplication composition root；Application Domain、Settings bridge、Connectivity bridge 按序启动，补偿按逆序 cancel/join，失败后关闭 Runtime | 故障注入覆盖每个 startup step、多个 rollback failure、调用方 cancellation、bridge 提前终止/readiness、Runtime close failure；exact-head compile/CI 通过后再评估 Accepted |
+| R9 Health / Monitoring | [~] Hub-owned periodic sampler、Core aggregate diagnostics adapter、consent-gated Diagnostics exporter、Hilt Application composition wiring、default-off consent、bounded in-memory retention 已有生产源码；Settings UI consent consumer 与 exact-head/device budget evidence 未完成 | per-Hub ownership/close；no payload/PII/trace export；30s minimum cadence；12 snapshots/1h memory retention；revocation clears monitor/sink and joins sampler；snapshot 不作为同步信号 |
 | R10 Recovery | snapshot resync、retry/idempotency adapter、durable capability probing | 真实 authoritative state/storage adapter 接入后才验收 |
 | R11 Migration | 逐域旧 EventBus / 专用流桥接和替换 | P0 audit 完成、双端行为对等、无重复投递 |
 | R12 Release | API review、docs/source map、CI、兼容性与压力验证 | Definition of Done 全部满足 |
@@ -457,13 +466,13 @@ Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为
 
 ## 12. 当前风险与下一步
 
-1. Runtime 的 35 个生产 Kotlin 文件和 8 个模块测试文件已在 main 存在，但最新 main SHA 尚无 Flow Event 专项 workflow run；不得把源文件存在或离线兼容编译记录写成正式通过。
-2. 最近可定位的 Flow Event Modules Verification run #49383409420 运行于旧 head 2bcecc0bca818846692dd226b0e533bb47b2791e，失败在 Core compile，错误为重复声明 activeUpstreamCount；它不是当前 main 的 Runtime 测试失败证据。当前 main exact SHA f29baf6b745d816a4e55c054bead59c2a4348a9c 只有 Build Android APK run，尚无该 SHA 的 Flow Event 专项验证。
+1. PR base/main `d40762ae98356eecf7f81cf79d2f54a6780157fb` 有 35 个 Runtime 生产 Kotlin 文件和 8 个模块测试文件；当前 PR 分支有 53 个 Runtime 生产 Kotlin 文件（35 base + 18 branch-only），但没有新增测试源码。文件存在不等于 exact-head 编译或功能验收通过。
+2. PR #644 早期 Flow Event run #49445241012 在 root project classpath resolution 阶段遇到 Maven Central HTTP 429（Protobuf / Gradle Plugin Publish plugin marker），没有进入 Core Kotlin compile。当前分支已在 root 和 included build-logic 仓库列表中将 `repo1.maven.org` 备用 endpoint 前置于 `mavenCentral()`；必须以最终 PR head 的 Actions Core、Flow Event、Editor Core 验证结果确认，不把之前的限流失败写成 Runtime 源码编译失败。
 3. Settings / Network 是首批真实接入；其他 16 个领域没有据此获得“已集成”状态。
-4. Recovery、Health/Monitoring、Startup Rollback、Domain-specific facade 仍是待开发能力。
+4. Health/Monitoring 已有 payload-free on-demand snapshot、可选 per-Hub closeable observer、fixed-cardinality metrics、bounded trace、fixed-bucket latency 与 drop/failure counters；周期采样、Core queue/backpressure observer、Diagnostics export 和 exact-head 验证仍未完成。R8 已接入真实 application startup，但仍是 SOURCE / INTEGRATION，未达到 Accepted；需审查 readiness、提前终止、补偿失败、调用方取消和 Runtime close failure。Recovery 与 Domain-specific facade 仍待开发。
 5. P0 旧 EventBus audit 仍未关闭；Runtime 并行桥接不是旧模块移除许可。
 6. Request registry 有基础实现，但没有真实业务调用点；应先验证其必要性和调用模型，再扩展功能。
-7. 下一步优先 exact-head 修复/验证 Core → Contracts → Runtime，再完成 app integration tests；之后按 Workspace/File、Project/Build 等实际迁移需求推进，最后再开发 recovery/monitoring。
+7. 下一步先取得当前 PR head 的有效 Actions 结果（最近一组 runs 被取消，不能作为编译证据），确认 Core → Contracts → Runtime → App 的编译链；随后按生产优先顺序补齐 R8 的早期终止/readiness/rollback/close 故障边界，并审查 R9 的采样策略、Core queue/backpressure observer 与 Diagnostics export。R10 Recovery 必须等待真实 authoritative state/storage adapter。测试源码仍等待全部生产源码地图与计划门槛关闭后再进入。
 
 ## 13. 文档维护
 
@@ -472,3 +481,160 @@ Metrics/observer 必须有界、可关闭、可采样；Diagnostics 不应成为
 - 新增/删除/重命名源码、测试或 app bridge 时，同一 PR 更新 source map。
 - 文件从 Planned 变成 Existing 只在文件实际合入 main 后进行。
 - 文件 Existing 不等于功能 Accepted；验收状态必须独立记录。
+
+
+> **Status reconciliation (2026-12-15):** R8 Startup rollback coordinator is wired into `IDEApplication` composition root (application-domain → settings bridge → connectivity bridge). The latest exact-head workflow runs for commit `cbf83e323b9c844d3ba149bbf830490773d317b0` were cancelled (49450414441, 49450414466, 49450414429, 49450414558, 49450414543); compile/test acceptance remains unverified. R8 remains implementation-integrated but not Accepted pending review of early bridge termination/readiness, startup failure, parent cancellation, compensation failure and Runtime close failure paths.
+
+> **PR #644 status reconciliation (2026-12-15, head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** R8 startup transaction is wired into the real `IDEApplication` startup sequence; the former statements that composition-root wiring was missing are superseded. R8 remains not Accepted because fault-injection/early-termination/cancellation/close-failure verification is outstanding. R9 now has bounded observer/metrics/trace/latency/drop and publish-admission outcome production sources; periodic sampling, Core queue/backpressure observation and Diagnostics export remain open. Runs `49507339187`, `49507339370`, `49507339212`, `49507339200`, and `49507339433` were cancelled or pending without completed validation; no exact-head build/test pass is recorded.
+
+
+## Cross-module production audit checkpoint — 2026-12-16 (PR #644)
+
+Contracts payload documentation has been expanded across all 18 domain aggregates (public data-class declarations). Runtime work remains gated by actual lifecycle/call-site and fault-boundary evidence; this documentation tranche does not change Runtime acceptance. R8 remains integrated but NOT Accepted pending readiness/early-termination, parent-cancellation, rollback-failure aggregation and Runtime close failure verification. R9 observer/metrics/trace/latency/drop source is implemented; periodic sampling, Core queue/backpressure observation and Diagnostics wiring remain unimplemented. Do not start test-source planning until production maps/plans close. Exact-head validation currently has failures recorded in Actions runs 49508577470, 49508577582, 49508577501 and 49508577634; see parent plan and CI logs.
+
+
+## Runtime bounded monitoring source increment — 2026-12-17 (PR #644)
+
+The Runtime module now contains a production monitoring slice. The public `RuntimeEventObserver` is a per-Hub owned, closeable SPI; the optional built-in `EventMonitor` stores fixed-cardinality operation counters, a fixed-bucket latency histogram, a hard-bounded trace ring and saturating drop counters. Observations contain only operation kind, duration, success/failure category, topic ID and scope type. They never retain payloads, scope instance IDs, correlation IDs, exception objects or exception messages.
+
+Instrumentation currently covers Domain creation, publish/tryPublish, subscribe, resource lease/operation/request registration, Domain close and Hub close. Observer callback exceptions are isolated from event delivery and counted in the Hub health snapshot. The Hub closes its observer after its managed resources and bus are shut down. Observer instances must not be shared across Hubs.
+
+This is a source implementation increment, not R9 acceptance. Periodic sampling, Core-owned queue/backpressure snapshots, Diagnostics export, sampling-policy review and exact-head compilation remain open. No test source or test plan was added.
+
+> **Public contract declaration documentation audit (2026-12-17, PR #644; audit reference head `8859814c8abf0399d07e5ae2878c118e9eecf63e`):** Added KDoc to all 18 domain `*Topics` objects and every public enum declaration, complementing existing public payload KDoc coverage. Added stable-identifier KDoc for the 32 common ID value classes and clarified the Settings/Connectivity app bridge ownership boundaries. This closes declaration-level documentation coverage only; it does not close per-field invariants, scope mapping, cadence/burst limits, payload bounds, privacy, compatibility, producer/consumer call sites, integration, tests, or acceptance. No test source or test plan was added.
+
+## 13. App bridge documentation checkpoint — 2026-12-17
+
+Settings and Connectivity bridge KDocs state their authoritative input boundaries and clarify that the Connectivity StateFlow is a latest-state projection, not replay/history. No Runtime behavior or acceptance status changed. R8 remains partial; R9 source implementation is present but remains unverified and not Accepted. No test source or test plan was added.
+
+
+> **Runtime inventory and validation reconciliation (2026-12-17):** Runtime inventory is 54 production Kotlin files: 35 base + 19 branch-only (3 Health Snapshot + 5 Startup Transaction + 11 bounded Monitoring). The source map enumerates all nine `monitoring/` files. The last complete Actions set is on older head `62fa6e1...`; current audit head `8d3aeca...` has no associated workflow run. No current-head build/test pass is claimed. R8 remains SOURCE / INTEGRATION, not Accepted; R9 is SOURCE implemented but not Accepted. No Runtime test source or test plan was added.
+
+> **R8 startup readiness verification (2026-12-17):** `RuntimeStartupCompensation` now has a default no-op `verify()` hook. `RuntimeStartupTransaction` invokes every completed step's verification after the ordered start sequence and before marking STARTED, then checks caller cancellation. The Application Settings/Connectivity bridge compensation verifies that its long-lived Job is still active and surfaces normal or exceptional termination before startup commit, allowing the existing transaction to roll back in reverse order. Fatal JVM `Error` is rethrown unchanged after rollback rather than wrapped in `RuntimeStartupException`. This closes only the pre-commit early-termination window; post-commit bridge supervision, full fault-injection evidence and exact-head verification remain open. No test source or test plan was added.
+
+## 14. Startup resource verification checkpoint — 2026-12-17
+
+Startup compensations now expose a default no-op verification hook. The transaction verifies all acquired steps before committing STARTED; the Settings/Connectivity bridge compensation verifies that its Job is still active and reports early normal/exceptional termination so the transaction rolls back. Fatal JVM Error is preserved after rollback. Post-commit supervision and fault-injection/CI acceptance remain open.
+
+> **R9 bounded-memory follow-up (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** `RuntimeEventObservation.topicId` is limited to 256 characters and rejects ISO control characters. `FlowEventHub.observe` now isolates both observation construction and observer callback Exceptions, preventing invalid optional metadata from masking a business operation. Trace capacity is hard-bounded to 1..4096 entries (default 256). `RuntimeEventObserver.NONE` is explicitly documented as the stateless shared no-op exception; stateful observers remain per-Hub owned. Periodic sampling, Core queue/backpressure observation, Diagnostics export, post-commit bridge supervision and exact-head validation remain open. No test source or test plan was added.
+
+## 15. R9 fixed-memory boundary checkpoint — 2026-12-17
+
+- [x] Trace capacity is bounded to 1..4096 records; default 256.
+- [x] Optional topic ID retained in an observation is non-blank, at most 256 characters and control-character-free.
+- [x] Observation construction and observer callback are inside the same Exception-isolation boundary, so monitoring cannot mask business results.
+- [x] Shared `RuntimeEventObserver.NONE` is documented as stateless and safe to share; stateful observers remain per-Hub owned.
+- [ ] Periodic sampling, Core queue/backpressure observation, Diagnostics export and exact-head verification remain open; R9 is not Accepted.
+
+> **R9 delivery-admission metrics (2026-12-17):** Publish/tryPublish observations now preserve the fixed-cardinality admission outcome (`ACCEPTED`, `PARTIALLY_ACCEPTED`, `NO_SUBSCRIBERS`, `REJECTED`) separately from thrown-operation failure. Per-operation metrics expose saturating counters for each outcome; rejection reasons, subscriber identities and payloads are not retained. This prevents `NoSubscribers` and `Rejected` return values from being misreported as ordinary accepted deliveries. No tests were added; exact-head validation remains open.
+
+> **R9 delivery-admission metrics (2026-12-17):** `PUBLISH` and `TRY_PUBLISH` observations now preserve the fixed-cardinality admission outcome (`ACCEPTED`, `PARTIALLY_ACCEPTED`, `NO_SUBSCRIBERS`, `REJECTED`) separately from thrown-operation failure. Per-operation metrics expose saturating counters for each outcome; rejection reasons, subscriber identities and payloads are not retained. `successCount` is explicitly operation completion without an exception, not proof that delivery was accepted. This prevents `NoSubscribers` and `Rejected` return values from being misreported as accepted deliveries.
+
+## 16. Publish admission outcome checkpoint — 2026-12-17
+
+Added `RuntimeEventDeliveryOutcome` and separate per-kind counters for accepted, partially accepted, no-subscriber and rejected publish results. `successCount` remains explicitly defined as operation completion without a thrown exception. This closes the monitoring semantic gap where a normal `NoSubscribers` or `Rejected` return had previously counted as success without exposing the admission result. R9 remains unaccepted pending the remaining observer integrations and exact-head validation.
+
+
+> **R9 delivery outcome source-map reconciliation (2026-12-17):** Runtime inventory is 53 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). The monitoring tree/table now includes `RuntimeEventDeliveryOutcome.kt`; publish admission counters are separate from thrown-operation success/failure counts. The current audit reference head before this documentation commit is `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`. No test source was added.
+
+> **R9 delivery-admission telemetry checkpoint (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** Publish and tryPublish results are now recorded as four fixed-cardinality admission outcomes, independently from thrown-operation failures. Runtime inventory remains 53 production Kotlin files (35 base + 18 branch-only, including 10 Monitoring files). No exact-head Actions run exists; no build/test pass is claimed. No Flow Event test source was added.
+
+
+> **Exact-head status (2026-12-17, audit head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** 53 Runtime production Kotlin files are mapped (35 base + 18 branch-only). R8 pre-commit readiness verification and R9 bounded-memory/admission outcome telemetry are implemented in source; post-commit supervision, periodic sampling, Core queue/backpressure and Diagnostics integration remain open. No Actions run exists for this head; no BUILD/TEST pass is claimed.
+
+> **R8 post-commit bridge supervision (2026-12-17):** The application now retains the Settings and Connectivity bridge Jobs after the startup transaction commits. A supervisor waits for the first unexpected normal/exceptional bridge completion, cancels sibling bridge Jobs, and closes `ApplicationEventRuntime` in a NonCancellable cleanup block. The pre-commit `verify()` barrier still routes early termination through reverse-order transaction rollback. This is fail-closed Runtime teardown, not app-process termination. R8 remains not Accepted until fault-injection, parent-cancellation, rollback aggregation, close-failure and exact-head build evidence are complete; no test source or test plan was added.
+
+## 17. Post-commit bridge lifetime checkpoint — 2026-12-17
+
+`IDEApplication` now owns a post-commit supervisor for the Settings/Connectivity bridge Jobs. Unexpected normal or exceptional completion cancels sibling bridges and closes the Runtime under `NonCancellable`; pre-commit completion remains handled by the transaction verification barrier and reverse-order rollback. R8 remains SOURCE / INTEGRATION, not Accepted, pending fault-injection and exact-head validation.
+
+> **R8 post-commit bridge lifetime checkpoint (2026-12-17, audit reference head `36c055443cf4fb518ef7fcbf34f5e58a8e7432e5`):** `IDEApplication` now retains the Settings and Connectivity bridge Jobs after startup commit. A supervisor waits for the first unexpected normal/exceptional completion, cancels sibling bridges, and closes `ApplicationEventRuntime` under `NonCancellable`. Pre-commit early termination remains covered by `RuntimeStartupCompensation.verify()` and reverse-order transaction rollback. This is fail-closed Runtime teardown, not app-process termination. R8 remains not Accepted until fault-injection, parent-cancellation, rollback aggregation, close-failure and exact-head build evidence are complete. No Flow Event test source or test plan was added.
+
+## 17. Post-commit bridge lifetime checkpoint — 2026-12-17
+
+`IDEApplication` now owns a post-commit supervisor for the Settings/Connectivity bridge Jobs. Unexpected normal or exceptional completion cancels sibling bridges and closes the Runtime under `NonCancellable`; pre-commit completion remains handled by the transaction verification barrier and reverse-order rollback. R8 remains SOURCE / INTEGRATION, not Accepted, pending fault-injection and exact-head validation.
+
+> **PR #644 current audit checkpoint (2026-12-17, branch `docs/flow-event-editor-mainline-audit`, HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`):** Runtime inventory is 53 production Kotlin files (35 base + 18 branch-only); Contracts inventory is 19 production Kotlin files (18 domain aggregates + common identifiers). R8 now has pre-commit verification and post-commit fail-closed bridge supervision. R9 has bounded observer/metrics/trace/latency/drop counters and fixed-cardinality publish admission outcomes; periodic sampling, Core queue/backpressure integration and Diagnostics export remain open. C1 field-level KDoc and stable-ID validation are partial; collection immutability, full state invariants, Scope mapping, rate/burst budgets, privacy and schema evolution remain open. No current-HEAD Actions run exists; no BUILD/TEST pass is claimed. The latest complete workflow set is on old SHA `62fa6e1c5e06bab180f5076087c282ec242cfcd5`. Flow Event Core's three failing test cases were identified as test assumptions/logic defects and remain unmodified under the source-first gate. The unrelated `core/actions` revision assertion was corrected; Editor Core HTTP 429 and Editor Renderer compilation failures remain unresolved. PR is open and unmerged.
+
+## 18. Current PR audit checkpoint — 2026-12-17
+
+HEAD `abad0fe094e0d17a83449858473f7a6447a538d7`. Runtime production inventory 54 files (35 base + 19 branch-only). R8 pre-commit verification and post-commit bridge supervision are source-present; R9 bounded observer and publish admission metrics are source-present. Diagnostics/periodic sampling/backpressure and exact-head verification remain open. No test source added.
+
+## 18. R9 monitor snapshot consistency tranche — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- Serialize `onObservation`, `snapshot` and `close` at the EventMonitor owner boundary.
+- A snapshot is coherent across operation metrics, latency histogram and bounded trace for each admitted observation.
+- Close is a lifecycle barrier; late observations are counted as dropped and do not alter retained state.
+- Return unmodifiable defensive list snapshots for metric rows, trace entries, histogram bounds and histogram counts.
+- Do not add a timer, collector, coroutine or I/O to EventMonitor. Sampling remains a separate opt-in owner and is not implemented here.
+
+Remaining R9 work: periodic sampling, Core queue/backpressure observation, Diagnostics export, custom observer lifecycle/failure review, and exact-head compile evidence. No test source or test plan was added.
+
+
+## 19. R9 immutable snapshot model hardening — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- Added the shared `ImmutableSnapshot` helper to defensively copy collections into Java-enforced unmodifiable lists.
+- Converted the public monitor, trace and latency snapshot value objects to constructor-defensive immutable models. Their source-level destructuring, `copy`, equality, hash-code and string representations are retained explicitly.
+- Validate latency histogram shape (strictly increasing non-negative bounds, one overflow bucket, non-negative bucket counts and sample count), trace capacity/retained-entry bounds, non-negative metric values, max-duration consistency and unique metric dimensions.
+- Built-in EventMonitor still serializes update/snapshot/close; custom observer implementations remain responsible for their own concurrency safety.
+
+Runtime inventory: 54 production Kotlin files (35 base + 19 branch-only). Exact-head compilation, binary API verification, periodic sampling, Core queue/backpressure observation and Diagnostics export remain open. No test source or test plan was added.
+
+## 20. Health snapshot lock scope and collection ownership — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- Hub membership is copied while holding the Hub mutex; individual Domain health counters are sampled after releasing it.
+- Hub and Registry snapshot lists use the shared Java-enforced unmodifiable defensive collection helper.
+- Health snapshots remain best-effort diagnostic observations. They are not atomic cross-domain snapshots and must not be used for synchronization, admission control or lifecycle correctness.
+
+Exact-head compilation and concurrency evidence remain pending. No test source or test plan was added.
+
+## 21. Current production status — 2026-12-18
+
+Runtime source inventory is 54 production Kotlin files (35 base + 19 PR-only). R9 has additional SOURCE implementation for monitor lifecycle consistency, immutable snapshot value models, metric/histogram/trace invariant validation and health snapshot lock-scope reduction. Periodic sampling, Core queue/backpressure observation and Diagnostics export remain unimplemented. R8 remains SOURCE / INTEGRATION, not Accepted. No exact-head Actions run exists for the current branch head; BUILD / TEST / API compatibility are not marked passed. The production-first gate remains active; no test source or test plan was added.
+
+## 20. Runtime identity and observability invariant hardening — 2026-12-17
+
+Runtime-owned identifiers (Hub, resource lease, startup step, failed step and rollback step) use one non-normalizing validator: non-blank, at most 256 characters, and no ISO control characters. EventHubId additionally preserves its explicit no-leading/trailing-whitespace rule. Resource/Hub/startup identifiers remain opaque identities and are not rewritten.
+
+Health snapshot lists and startup rollback failure lists must be detached Java-level unmodifiable snapshots, not merely Kotlin read-only views. The existing monitoring snapshot value objects already take defensive copies; this increment extends the same rule to startup surfaces.
+
+Monitoring DTO invariants are enforced at construction: success/failure counters account for total operations; delivery outcomes are bounded and restricted to publish kinds; latency bucket counts account for sampleCount with saturating arithmetic; aggregate metric totals equal the latency histogram sample count; retained trace size cannot exceed total samples. These are structural counter invariants, not evidence that the observer has Core queue/backpressure coverage.
+
+No test source or test plan was added. R8 failure injection/parent-cancellation/close-failure acceptance and R9 Core queue/backpressure/Diagnostics integration remain open.
+
+## 22. R9 periodic sampler, Core queue observation and Diagnostics projection — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- PeriodicEventSampler uses a caller-owned CoroutineScope, rejects non-positive intervals, does not overlap samples, propagates cancellation and isolates ordinary sample failures. FlowEventHub owns one optional sampler and cancels/joins it before Domain/resource shutdown.
+- CoreQueueObserverAdapter reads only the existing InMemoryEventBus public diagnostic counters. Scope inputs are immutable, unique and capped at 4,096; the returned snapshot contains aggregate counts only. This is not a direct measurement of internal SharedFlow buffer occupancy.
+- DiagnosticsEventExporter exports fixed-cardinality metric and latency data through an injected suspend sink. It intentionally excludes the trace ring because trace observations may carry topic IDs, and excludes all payload and Throwable data.
+- Runtime source inventory: **57 production Kotlin files** (35 base + 22 PR-only; 14 monitoring sources).
+
+Remaining R9 acceptance: exact-head compile/API verification; owner wiring for the Core adapter and Diagnostics sink in the application composition root; an explicit operational retention/consent policy for exported diagnostics; and evidence that sampling cadence and callback cost remain within budget. No test source or test plan was added. Core queue snapshots must not be used as correctness or admission signals.
+
+ 
+### Core diagnostics dependency boundary
+
+The Runtime adapter must depend on CoreEventBusDiagnostics in the Core public API, not on InMemoryEventBus or any Core internal package. The Core backend supplies CoreEventBusSnapshot aggregate counters; Runtime owns bounded ScopeId selection and presentation. A backend may omit the optional capability if it cannot report the counters. These values must not be used as admission, synchronization or delivery guarantees.
+
+
+## R9 application diagnostics composition and operational policy — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- `ApplicationEventRuntime.startPeriodicSampling` exposes the Hub-owned sampler without exposing Hub internals. Hub shutdown remains the lifecycle authority and cancels/joins the sampler before Domain teardown.
+- The Hilt composition root injects a consent-aware observer into ApplicationEventRuntime and provides the Diagnostics exporter, sink, policy and controller. IDEApplication calls `startIfConsented` only after the startup transaction commits and both long-lived bridges are ready.
+- Consent is stored as one default-false SharedPreferences boolean. The consent port serializes export sink writes and revocation; revocation waits for an in-flight export, then the controller stops/joins sampling and clears observer and sink memory.
+- The observer creates EventMonitor lazily only while consent is granted. Topic IDs may exist in its bounded in-memory trace while opted in, but trace is never projected into DiagnosticsEventSnapshot. Exported snapshots contain fixed metric dimensions, latency buckets, Hub/Core aggregate counts and sample duration only; no Scope/Topic IDs, trace entries, payloads, Throwable objects/messages, paths or account identities.
+- Sampling defaults to 60 seconds, initial delay one interval, minimum 30 seconds, maximum 24 hours and at most 64 sampled scopes (hard maximum 256). Core scope aggregation is input-only; global Core lifecycle counters remain best-effort, not queue depth/admission guarantees.
+- The in-memory sink retains at most 12 snapshots for one hour by default. There is no disk/database/log/network persistence. The settings-facing `setExportConsent` API exists, but no user-facing Settings control currently invokes it.
+- `samplingDurationNanos` measures Core scope projection work only; it does not include exporter/sink latency. Callback-cost profiling and device evidence remain open.
+
+R9 is not Accepted until the Settings consent control is connected, exact-head Gradle compile/API verification passes, sampling and sink cost are measured on target devices, and lifecycle/revocation behavior is reviewed. No test source or test plan was added.

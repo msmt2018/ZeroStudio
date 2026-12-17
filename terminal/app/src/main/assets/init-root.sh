@@ -2,10 +2,10 @@
 # Root-based Alpine Linux launcher
 # This script uses real root (su) to run proot with elevated privileges
 
-ALPINE_DIR=$PREFIX/local/alpine
-PROOT_BIN=$PREFIX/local/bin/proot
-LIB_DIR=$PREFIX/local/lib
-INIT_BIN=$PREFIX/local/bin/init
+ALPINE_DIR=$TERMIX_PREFIX/local/alpine
+PROOT_BIN=$TERMIX_PREFIX/local/bin/proot
+LIB_DIR=$TERMIX_PREFIX/local/lib
+INIT_BIN=$TERMIX_PREFIX/local/bin/init
 
 resolve_guest_hostname() {
     if [ -r "$ALPINE_DIR/etc/hostname" ]; then
@@ -26,13 +26,13 @@ mkdir -p $ALPINE_DIR
 
 if [ -z "$(ls -A "$ALPINE_DIR" | grep -vE '^(root|tmp)$')" ]; then
     echo "Extracting files..."
-    tar -xf "$PREFIX/files/alpine.tar.gz" -C "$ALPINE_DIR"
+    tar -xf "$TERMIX_PREFIX/files/alpine.tar.gz" -C "$ALPINE_DIR"
 fi
 
-[ ! -e "$PROOT_BIN" ] && cp "$PREFIX/files/proot" "$PROOT_BIN"
+[ ! -e "$PROOT_BIN" ] && cp "$TERMIX_PREFIX/files/proot" "$PROOT_BIN"
 chmod +x "$PROOT_BIN"
 
-for sofile in "$PREFIX/files/"*.so.2; do
+for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
     dest="$LIB_DIR/$(basename "$sofile")"
     [ ! -e "$dest" ] && cp "$sofile" "$dest"
 done

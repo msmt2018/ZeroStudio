@@ -1,8 +1,10 @@
+import com.android.build.api.dsl.LibraryExtension
+
 plugins {
     alias(libs.plugins.android.library)
 }
 
-android {
+extensions.configure<LibraryExtension> {
     namespace = "com.zerostudio.idea.terminal.shared"
 
     defaultConfig {
@@ -31,22 +33,18 @@ android {
 }
 
 dependencies {
-    // ShareUtils uses javax.annotation.Nullable in source signatures.
     compileOnly(libs.google.findbugs.jsr305)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.annotation)
     implementation(libs.androidx.core)
     implementation(libs.google.material)
     implementation(libs.google.guava)
-
     implementation(libs.common.markwon.core)
     implementation(libs.common.markwon.extStrikethrough)
     implementation(libs.common.markwon.linkify)
     implementation(libs.common.markwon.recycler)
     implementation(libs.common.hiddenApiBypass)
     implementation(libs.androidx.window.v1alpha9)
-
-    // minSdk is centrally configured as 26, so the current Commons IO API level is supported.
     implementation(libs.common.io)
 
     implementation(projects.core.common)
@@ -54,7 +52,6 @@ dependencies {
     implementation(projects.terminal.view)
     implementation(projects.utilities.buildInfo)
     implementation(projects.utilities.preferences)
-
     implementation(projects.terminal.am)
 
     testImplementation(projects.testing.unitTest)
