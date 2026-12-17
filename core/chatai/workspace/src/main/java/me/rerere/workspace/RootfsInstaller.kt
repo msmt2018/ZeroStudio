@@ -172,8 +172,8 @@ class RootfsInstaller(
         }
         try {
             val code = connection.responseCode
-            if (code == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE) {
-                val total = Regex("^bytes \*/(\d+)$")
+            if (code == 416) {
+                val total = Regex("""^bytes \*/(\d+)$""")
                     .matchEntire(connection.getHeaderField("Content-Range").orEmpty())
                     ?.groupValues?.getOrNull(1)?.toLongOrNull()
                 if (total == existingBytes) return // The retained partial is already complete.
@@ -186,7 +186,7 @@ class RootfsInstaller(
 
             val append = code == HttpURLConnection.HTTP_PARTIAL
             val offset = if (append) {
-                val range = Regex("^bytes (\d+)-(\d+)/(\d+|\*)$")
+                val range = Regex("""^bytes (\d+)-(\d+)/(\d+|\*)$""")
                     .matchEntire(connection.getHeaderField("Content-Range").orEmpty())
                     ?: throw IOException("Server returned an invalid Content-Range for Rootfs resume")
                 val rangeStart = range.groupValues[1].toLong()
@@ -199,7 +199,7 @@ class RootfsInstaller(
             }
             val responseBytes = connection.contentLengthLong.takeIf { it >= 0L }
             val rangeTotal = connection.getHeaderField("Content-Range")
-                ?.let { Regex("^bytes \d+-\d+/(\d+)$").matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() }
+                ?.let { Regex("""^bytes \d+-\d+/(\d+)$""").matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() }
             val totalBytes = rangeTotal ?: responseBytes?.let { offset + it }
 
             connection.inputStream.use { input ->
@@ -225,6 +225,9 @@ class RootfsInstaller(
                         }
                     }
                     output.fd.sync()
+                    require(totalBytes == null || bytesRead == totalBytes) {
+                        "Rootfs download is incomplete: expected $totalBytes bytes, received $bytesRead"
+                    }
                     if (bytesRead == offset) {
                         onProgress(
                             RootfsInstallProgress(
