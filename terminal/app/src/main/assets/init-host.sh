@@ -72,6 +72,7 @@ fi
 
 
 ARGS="$ARGS -b $PREFIX"
+ARGS="$ARGS -b $PREFIX/dev-environment:/opt/zerostudio"
 ARGS="$ARGS -b /sys"
 
 if [ ! -d "$PREFIX/local/alpine/tmp" ]; then
