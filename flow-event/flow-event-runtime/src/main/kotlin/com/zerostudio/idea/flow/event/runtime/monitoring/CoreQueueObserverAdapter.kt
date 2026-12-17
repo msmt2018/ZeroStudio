@@ -66,6 +66,6 @@ public class CoreQueueObserverAdapter(
 
   public companion object {
     public const val DEFAULT_MAX_SCOPES: Int = 256
-    public const val MAX_MAX_SCOPES: Int = 4_096
+    public const val MAX_MAX_SCOPES: Int = CoreEventBusDiagnostics.MAX_SCOPE_IDS
   }
 }
