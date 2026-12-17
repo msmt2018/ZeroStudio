@@ -106,6 +106,17 @@ internal fun createWorkspaceTerminalSession(
         mSessionName = "$root (${backend.name.lowercase()})"
     }
 }
+internal fun loadWorkspaceTerminalBackend(context: Context, root: String): WorkspaceRuntimeBackend {
+    val value = context.getSharedPreferences("workspace-terminal-$root", Context.MODE_PRIVATE)
+        .getString("runtime_backend", WorkspaceRuntimeBackend.PROOT.name)
+    return runCatching { WorkspaceRuntimeBackend.valueOf(value ?: WorkspaceRuntimeBackend.PROOT.name) }
+        .getOrDefault(WorkspaceRuntimeBackend.PROOT)
+}
+
+internal fun saveWorkspaceTerminalBackend(context: Context, root: String, backend: WorkspaceRuntimeBackend) {
+    context.getSharedPreferences("workspace-terminal-$root", Context.MODE_PRIVATE)
+        .edit().putString("runtime_backend", backend.name).apply()
+}
 internal fun prepareWorkspaceTerminalSession(context: Context, root: String) {
     val appContext = context.applicationContext
     val workspaceDir = File(File(appContext.filesDir, "workspaces"), root)
