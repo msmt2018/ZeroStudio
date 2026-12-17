@@ -46,12 +46,14 @@ object Rootfs {
     fun requiresRootfs(workingMode: Int = Settings.working_Mode): Boolean =
         workingMode != WorkingMode.ANDROID
 
-    fun ubuntuArtifact(
+    fun rootfsArtifact(
         workingMode: Int = Settings.working_Mode,
     ): UbuntuRootfsArtifact? {
-        if (workingMode != WorkingMode.UBUNTU && workingMode != WorkingMode.UBUNTU_ROOT) {
-            return null
-        }
+        if (workingMode !in setOf(
+                WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT,
+                WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT,
+            )
+        ) return null
         return if (Settings.use_custom_rootfs_url) {
             UbuntuRootfsCatalog.resolveCustom(
                 url = Settings.custom_rootfs_url,
@@ -64,6 +66,9 @@ object Rootfs {
             )
         }
     }
+
+    fun ubuntuArtifact(workingMode: Int = Settings.working_Mode): UbuntuRootfsArtifact? =
+        rootfsArtifact(workingMode)
 
     fun ubuntuRootfsDirectory(artifact: UbuntuRootfsArtifact): File =
         reTerminal.resolve(artifact.rootfsRelativePath)
@@ -90,8 +95,10 @@ object Rootfs {
             }
 
             WorkingMode.UBUNTU,
-            WorkingMode.UBUNTU_ROOT -> {
-                val artifact = ubuntuArtifact(workingMode) ?: return false
+            WorkingMode.UBUNTU_ROOT,
+            WorkingMode.DEBIAN,
+            WorkingMode.DEBIAN_ROOT -> {
+                val artifact = rootfsArtifact(workingMode) ?: return false
                 isUbuntuInstalled(artifact)
             }
 
