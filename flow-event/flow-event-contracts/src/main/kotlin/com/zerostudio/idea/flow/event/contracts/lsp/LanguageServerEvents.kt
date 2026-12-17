@@ -17,7 +17,7 @@ public sealed interface LanguageServerEvent : Event
  */
 public object LanguageServerTopics {
   public val events: EventTopic<LanguageServerEvent> =
-    EventTopic.of<LanguageServerEvent>("zerostudio.language-server.events")
+    EventTopic.of<LanguageServerEvent>("zerostudio.language-server.events", schemaVersion = 1)
 }
 
 /**
