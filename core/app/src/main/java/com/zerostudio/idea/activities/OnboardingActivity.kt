@@ -63,6 +63,7 @@ class OnboardingActivity : AppIntro2() {
   private var navigatedToMain = false
 
   companion object {
+    const val EXTRA_SHOW_ENVIRONMENT_SETUP = "startup.show_environment_setup"
     private const val TAG = "OnboardingActivity"
     private const val KEY_ARCHCONFIG_WARNING_IS_SHOWN = "ide.archConfig.experimentalWarning.isShown"
   }
@@ -143,10 +144,11 @@ class OnboardingActivity : AppIntro2() {
       addSlide(PermissionsFragment.newInstance(this))
     }
 
-    // The repair/install slide is always part of the onboarding route. Environment
-    // validation runs asynchronously below; a ready installation is routed away without
-    // blocking the first frame.
-    addSlide(OdSdkToolInstallFragment.newInstance(this))
+    // Splash has already performed an asynchronous capability check. Only show the
+    // installation wizard when the startup coordinator explicitly selected repair.
+    if (intent.getBooleanExtra(EXTRA_SHOW_ENVIRONMENT_SETUP, false)) {
+      addSlide(OdSdkToolInstallFragment.newInstance(this))
+    }
     validateAndNavigateIfReady()
   }
 
