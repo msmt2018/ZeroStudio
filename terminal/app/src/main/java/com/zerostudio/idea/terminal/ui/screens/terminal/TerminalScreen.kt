@@ -277,8 +277,8 @@ fun TerminalScreen(
 
         // Helper function to create a new session
         fun createNewSession(workingMode: Int) {
+            Settings.working_Mode = workingMode
             if (!Rootfs.isFilesDownloaded(workingMode)) {
-                Settings.working_Mode = workingMode
                 navController.navigate(MainActivityRoutes.MainScreen.route) {
                     popUpTo(MainActivityRoutes.MainScreen.route) { inclusive = true }
                     launchSingleTop = true
@@ -367,6 +367,20 @@ fun TerminalScreen(
                             selectedNewSessionEnvironment = environment
                             if (!environment.supportsRoot) {
                                 startNewSessionWithRoot = false
+                            }
+                            val sourceId = when (environment) {
+                                TerminalEnvironmentOption.DEBIAN -> me.zerostudio.rootfscatalog.RootfsCatalog.DEBIAN_LXC_DEFAULT
+                                TerminalEnvironmentOption.UBUNTU -> me.zerostudio.rootfscatalog.RootfsCatalog.UBUNTU_WSL_STANDARD
+                                else -> null
+                            }
+                            if (sourceId != null) {
+                                val entries = runCatching {
+                                    me.zerostudio.rootfscatalog.RootfsCatalog.load(mainActivityActivity)
+                                }.getOrDefault(emptyList())
+                                val recommended = me.zerostudio.rootfscatalog.RootfsCatalog.recommended(
+                                    entries, sourceId, android.os.Build.SUPPORTED_ABIS,
+                                )
+                                if (recommended != null) Settings.linux_distribution_version = recommended.url
                             }
                         },
                     )
