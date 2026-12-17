@@ -42,11 +42,19 @@ class EnvironmentInstallWorker(
         downloadUrl = url,
         componentType = component,
     )
+    val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
+    val capability = when (component) {
+      "jdk" -> EnvironmentCapability.JAVA
+      "ndk" -> EnvironmentCapability.ANDROID_NDK
+      "cmake" -> EnvironmentCapability.CMAKE
+      "protoc" -> EnvironmentCapability.PROTOC
+      else -> EnvironmentCapability.ANDROID_SDK
+    }
 
     return try {
       TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
-      val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
       manager.prepareBaseDirectories().getOrThrow()
+      manager.markPreparing(capability, "Installing $name")
       var latestProgress = 0f
       var latestLog = ""
       val progressLock = Any()
@@ -71,15 +79,12 @@ class EnvironmentInstallWorker(
             publishProgress()
           },
       )
-      if (!installed) return if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
-
-      val capability = when (component) {
-        "jdk" -> EnvironmentCapability.JAVA
-        "ndk" -> EnvironmentCapability.ANDROID_NDK
-        "cmake" -> EnvironmentCapability.CMAKE
-        "protoc" -> EnvironmentCapability.PROTOC
-        else -> EnvironmentCapability.ANDROID_SDK
+      if (!installed) {
+        if (runAttemptCount < MAX_RETRIES) return Result.retry()
+        manager.markFailed(capability, "SDK installer returned failure for $name")
+        return Result.failure()
       }
+
       val state = manager.verify(capability, force = true)
       if (state.isReady) Result.success()
       else if (runAttemptCount < MAX_RETRIES) Result.retry()
@@ -88,7 +93,10 @@ class EnvironmentInstallWorker(
       throw cancelled
     } catch (error: Throwable) {
       if (runAttemptCount < MAX_RETRIES) Result.retry()
-      else Result.failure(workDataOf(KEY_LOG to (error.message ?: error.javaClass.simpleName)))
+      else {
+        manager.markFailed(capability, error.message ?: error.javaClass.simpleName)
+        Result.failure(workDataOf(KEY_LOG to (error.message ?: error.javaClass.simpleName)))
+      }
     }
   }
 
