@@ -135,6 +135,9 @@ object MkSession {
                 // Core IDE toolchain variables: JAVA_HOME, ANDROID_HOME, NDK_HOME,
                 // CMAKE_HOME, KOTLINC_HOME, GRADLE_USER_HOME, PROJECTS, TMPDIR, etc.
                 Environment.putEnvironment(this, false)
+                // SDKMAN lives outside each distro RootFS and is mounted at this stable guest path.
+                put("SDKMAN_DIR", "/opt/zerostudio/sdkman")
+                put("SDKMAN_INIT_SCRIPT", "/opt/zerostudio/sdkman/bin/sdkman-init.sh")
 
                 // Android host / PRoot runtime variables. These deliberately override
                 // colliding core defaults without discarding the remaining toolchain map.
@@ -189,6 +192,7 @@ object MkSession {
                 }
             }
 
+            pendingCommand?.rootfsCommand?.let { env["TERMIX_ROOTFS_COMMAND"] = it }
             pendingCommand?.env?.let { Environment.putAssignments(env, it.asList()) }
 
             pendingCommand?.env?.forEach { entry ->
@@ -227,7 +231,9 @@ object MkSession {
 
             val args: Array<String>
 
-            val shell = if (pendingCommand == null) {
+            // A rootfsCommand is executed by the distro launcher after PRoot has mounted
+            // the guest filesystem. Ordinary pending commands keep their legacy host-shell path.
+            val shell = if (pendingCommand == null || pendingCommand?.rootfsCommand != null) {
                 val init = when (workingMode) {
                     WorkingMode.ALPINE -> initFile
                     WorkingMode.ALPINE_ROOT -> localBinDir().child("init-root")
@@ -240,7 +246,7 @@ object MkSession {
                     else -> null
                 }
                 val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")
-                val pulseServer = if (PulseAudioServer.supportsMode(workingMode)) {
+                val pulseServer = if (pendingCommand?.rootfsCommand == null && PulseAudioServer.supportsMode(workingMode)) {
                     PulseAudioServer.start(activity, readyFile)
                 } else {
                     null
