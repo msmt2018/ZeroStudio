@@ -104,12 +104,10 @@ class RootfsBootstrapper(
                   *) MIRROR=http://archive.ubuntu.com/ubuntu ;;
                 esac
                 [ -n "${'$'}CODENAME" ] || { echo "Ubuntu VERSION_CODENAME is missing"; exit 2; }
-                printf 'deb %s %s main restricted universe multiverse\\ndeb %s %s-updates main restricted universe multiverse\\ndeb %s %s-security main restricted universe multiverse\\n' \\
-                  ${'
+                printf 'deb %s %s main restricted universe multiverse\ndeb %s %s-updates main restricted universe multiverse\ndeb %s %s-security main restricted universe multiverse\n' "${'$'}MIRROR" "${'$'}CODENAME" "${'$'}MIRROR" "${'$'}CODENAME" "${'$'}MIRROR" "${'$'}CODENAME" > /etc/apt/sources.list
               else
                 [ -n "${'$'}CODENAME" ] || { echo "Debian VERSION_CODENAME is missing"; exit 2; }
-                printf 'deb http://deb.debian.org/debian %s main contrib non-free non-free-firmware\\ndeb http://deb.debian.org/debian %s-updates main contrib non-free non-free-firmware\\ndeb http://security.debian.org/debian-security %s-security main contrib non-free non-free-firmware\\n' \\
-                  ${'
+                printf 'deb http://deb.debian.org/debian %s main contrib non-free non-free-firmware\ndeb http://deb.debian.org/debian %s-updates main contrib non-free non-free-firmware\ndeb http://security.debian.org/debian-security %s-security main contrib non-free non-free-firmware\n' "${'$'}CODENAME" "${'$'}CODENAME" "${'$'}CODENAME" > /etc/apt/sources.list.d/zerostudio-bootstrap.list
               fi
             fi
 
