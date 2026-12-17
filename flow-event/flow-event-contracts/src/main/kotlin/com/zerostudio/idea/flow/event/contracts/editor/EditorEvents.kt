@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.editor
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.contracts.common.EditorInstanceId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -18,7 +20,7 @@ public sealed interface EditorEvent : Event
  */
 public object EditorTopics {
   public val events: EventTopic<EditorEvent> =
-    EventTopic.of<EditorEvent>("zerostudio.editor.events", schemaVersion = 1)
+    EventTopic.of<EditorEvent>("zerostudio.editor.events", schemaVersion = ContractSchemaVersions.EDITOR)
 }
 
 /**
