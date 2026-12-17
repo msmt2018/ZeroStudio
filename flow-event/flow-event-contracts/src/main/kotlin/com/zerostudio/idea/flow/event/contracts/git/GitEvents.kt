@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.git
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.ConflictId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -18,7 +20,7 @@ public sealed interface GitEvent : Event
  */
 public object GitTopics {
   public val events: EventTopic<GitEvent> =
-    EventTopic.of<GitEvent>("zerostudio.git.events", schemaVersion = 1)
+    EventTopic.of<GitEvent>("zerostudio.git.events", schemaVersion = ContractSchemaVersions.GIT)
 }
 
 /**
