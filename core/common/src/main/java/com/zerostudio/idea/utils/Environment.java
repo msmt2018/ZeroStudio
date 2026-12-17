@@ -304,6 +304,24 @@ public final class Environment {
     env.put("SYSROOT", PREFIX.getAbsolutePath());
     env.put("PROJECTS", PROJECTS_DIR.getAbsolutePath());
     env.put("TMPDIR", TMP_DIR.getAbsolutePath());
+
+    // Canonical PATH composition for every Android-hosted IDE process.
+    // RootFS launchers append this toolchain segment to the guest's own system PATH.
+    final String toolchainPath = String.join(":",
+        BIN_DIR.getAbsolutePath(),
+        new File(JAVA_HOME, "bin").getAbsolutePath(),
+        new File(ANDROID_HOME, "cmdline-tools/latest/bin").getAbsolutePath(),
+        new File(ANDROID_HOME, "platform-tools").getAbsolutePath(),
+        CMAKE_BIN.getAbsolutePath(),
+        PROTOC_BIN.getAbsolutePath(),
+        new File(KOTLINC_HOME, "bin").getAbsolutePath(),
+        new File(KOTLIN_LSP_HOME, "bin").getAbsolutePath());
+    env.put("ANDROIDIDE_TOOLCHAIN_PATH", toolchainPath);
+    env.put("ANDROIDIDE_GUEST_SYSTEM_PATH",
+        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+    final String hostPath = System.getenv("PATH");
+    env.put("PATH", (hostPath == null || hostPath.isEmpty()
+        ? "/system/bin:/system/xbin" : hostPath) + ":/sbin:" + toolchainPath);
     
     // LD_LIBRARY_PATH is crucial for binaries linked against libs in usr/lib
     env.put("LD_LIBRARY_PATH", LIB_DIR.getAbsolutePath() + ":" + 
