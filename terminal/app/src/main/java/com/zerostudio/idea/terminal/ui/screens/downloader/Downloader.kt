@@ -122,8 +122,8 @@ fun Downloader(
             } ?: throw RuntimeException("Unsupported CPU")
 
             val urls = abiMap[abi] ?: throw RuntimeException("Unsupported CPU ABI: $abi")
-            val ubuntuArtifact = if (
-                workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
+            val rootfsArtifact = if (
+                workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)
             ) {
                 (if (Settings.use_custom_rootfs_url) {
                     UbuntuRootfsCatalog.resolveCustom(Settings.custom_rootfs_url, abi)
@@ -133,7 +133,7 @@ fun Downloader(
                     if (Settings.use_custom_rootfs_url) {
                         "Custom Rootfs URL is invalid or does not match a supported archive: ${Settings.custom_rootfs_url}"
                     } else {
-                        "Ubuntu ${Settings.linux_distribution_version} is not available for Android ABI $abi"
+                        "RootFS ${Settings.linux_distribution_version} is not available for Android ABI $abi"
                     }
                 )
             } else {
@@ -144,7 +144,9 @@ fun Downloader(
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> urls.arch ?: throw RuntimeException("Arch Linux is not supported for ABI: $abi")
                 WorkingMode.UBUNTU,
-                WorkingMode.UBUNTU_ROOT -> listOf(ubuntuArtifact!!.downloadUrl)
+                WorkingMode.UBUNTU_ROOT,
+                WorkingMode.DEBIAN,
+                WorkingMode.DEBIAN_ROOT -> listOf(rootfsArtifact!!.downloadUrl)
                 else -> listOf(urls.alpine)
             }
 
@@ -152,11 +154,13 @@ fun Downloader(
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> "arch.tar.gz"
                 WorkingMode.UBUNTU,
-                WorkingMode.UBUNTU_ROOT -> ubuntuArtifact!!.localArchiveFileName
+                WorkingMode.UBUNTU_ROOT,
+                WorkingMode.DEBIAN,
+                WorkingMode.DEBIAN_ROOT -> rootfsArtifact!!.localArchiveFileName
                 else -> "alpine.tar.gz"
             }
 
-            val rootfsDownload = if (ubuntuArtifact == null) {
+            val rootfsDownload = if (rootfsArtifact == null) {
                 DownloadFile(rootfsUrls, Rootfs.reTerminal.child(rootfsFileName))
             } else {
                 null
@@ -169,13 +173,13 @@ fun Downloader(
             )
 
             needsDownload = filesToDownload.any { !it.outputFile.exists() } ||
-                (ubuntuArtifact != null && !Rootfs.reTerminal.child(ubuntuArtifact.localArchiveFileName).isFile)
+                (rootfsArtifact != null && !Rootfs.reTerminal.child(rootfsArtifact.localArchiveFileName).isFile)
             progressText = if (needsDownload) downloadingStr.format(0) else installingStr
 
             setupEnvironment(
                 filesToDownload,
                 workingMode,
-                ubuntuArtifact = ubuntuArtifact,
+                rootfsArtifact = rootfsArtifact,
                 archInstallStatus = archInstallingRootfsStr,
                 onProgress = { snapshot ->
                     activeFileName = snapshot.currentFileName
@@ -489,7 +493,7 @@ private data class DownloadFile(
 private suspend fun setupEnvironment(
     filesToDownload: List<DownloadFile>,
     workingMode: Int,
-    ubuntuArtifact: UbuntuRootfsArtifact?,
+    rootfsArtifact: UbuntuRootfsArtifact?,
     archInstallStatus: String,
     onProgress: (DownloadProgressSnapshot) -> Unit,
     onStatus: (String) -> Unit,
@@ -500,7 +504,7 @@ private suspend fun setupEnvironment(
     withContext(Dispatchers.IO) {
         try {
             var completedFiles = 0
-            val totalFiles = filesToDownload.size + if (ubuntuArtifact != null) 1 else 0
+            val totalFiles = filesToDownload.size + if (rootfsArtifact != null) 1 else 0
             val hasUsableArchRootfs = (workingMode == WorkingMode.ARCH || workingMode == WorkingMode.ARCH_ROOT) && hasExtractedArchRootfs()
 
             filesToDownload.forEach { file ->
@@ -625,13 +629,13 @@ private suspend fun setupEnvironment(
                 }
             }
 
-            if (ubuntuArtifact != null) {
-                val archiveFile = Rootfs.reTerminal.child(ubuntuArtifact.localArchiveFileName)
+            if (rootfsArtifact != null) {
+                val archiveFile = Rootfs.reTerminal.child(rootfsArtifact.localArchiveFileName)
                 runOnUiThread { onStatus("Downloading ${archiveFile.name}") }
                 var lastSampleAt = System.nanoTime()
                 var lastDownloaded = 0L
                 var smoothedSpeed = 0.0
-                val result = UbuntuRootfsDownloader.download(ubuntuArtifact, archiveFile) { sample ->
+                val result = UbuntuRootfsDownloader.download(rootfsArtifact, archiveFile) { sample ->
                     val now = System.nanoTime()
                     val deltaNanos = now - lastSampleAt
                     if (deltaNanos > 0) {
@@ -690,10 +694,10 @@ private suspend fun setupEnvironment(
                 installArchRootfsIfNeeded { line ->
                     runOnUiThread { onInstallLog(line) }
                 }
-            } else if (workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT) {
-                val artifact = ubuntuArtifact
-                    ?: throw IllegalStateException("Ubuntu artifact was not resolved before installation")
-                runOnUiThread { onStatus("Installing Ubuntu ${artifact.release}") }
+            } else if (workingMode == workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)) {
+                val artifact = rootfsArtifact
+                    ?: throw IllegalStateException("RootFS artifact was not resolved before installation")
+                runOnUiThread { onStatus("Installing ${artifact.distribution.replaceFirstChar(Char::uppercase)} ${artifact.release}") }
                 UbuntuRootfsInstaller.install(application!!, artifact) { line ->
                     runOnUiThread { onInstallLog(line) }
                 }
@@ -1041,6 +1045,8 @@ private fun modeLabel(workingMode: Int): String = when (workingMode) {
     WorkingMode.ARCH_ROOT -> "ARCH ROOT"
     WorkingMode.UBUNTU -> "UBUNTU ${Settings.linux_distribution_version}"
     WorkingMode.UBUNTU_ROOT -> "UBUNTU ${Settings.linux_distribution_version} ROOT"
+    WorkingMode.DEBIAN -> "DEBIAN ${Settings.linux_distribution_version}"
+    WorkingMode.DEBIAN_ROOT -> "DEBIAN ${Settings.linux_distribution_version} ROOT"
     WorkingMode.ALPINE_ROOT -> "ALPINE ROOT"
     else -> "ALPINE"
 }
