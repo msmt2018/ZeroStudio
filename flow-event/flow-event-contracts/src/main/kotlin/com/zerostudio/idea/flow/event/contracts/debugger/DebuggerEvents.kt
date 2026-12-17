@@ -18,7 +18,7 @@ public sealed interface DebuggerEvent : Event
  */
 public object DebuggerTopics {
   public val events: EventTopic<DebuggerEvent> =
-    EventTopic.of<DebuggerEvent>("zerostudio.debugger.events")
+    EventTopic.of<DebuggerEvent>("zerostudio.debugger.events", schemaVersion = 1)
 }
 
 /**
