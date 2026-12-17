@@ -322,6 +322,9 @@ DEVENV
 fi
 chmod 1777 "$ROOTFS_DIR/tmp" 2>/dev/null || true
 
+# Replace resolver/hosts symlinks before writing so host absolute paths are never followed.
+[ -L "$ROOTFS_DIR/etc/resolv.conf" ] && rm -f "$ROOTFS_DIR/etc/resolv.conf"
+[ -L "$ROOTFS_DIR/etc/hosts" ] && rm -f "$ROOTFS_DIR/etc/hosts"
 cat > "$ROOTFS_DIR/etc/resolv.conf" <<DNS
 nameserver 1.1.1.1
 nameserver 8.8.8.8
