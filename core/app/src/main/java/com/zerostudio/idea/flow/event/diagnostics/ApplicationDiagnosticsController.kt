@@ -6,6 +6,7 @@ import com.zerostudio.idea.flow.event.runtime.monitoring.CoreQueueObserverAdapte
 import com.zerostudio.idea.flow.event.runtime.monitoring.DiagnosticsEventExporter
 import com.zerostudio.idea.flow.event.runtime.monitoring.DiagnosticsSamplingPolicy
 import com.zerostudio.idea.flow.event.runtime.monitoring.InMemoryDiagnosticsEventSink
+import com.zerostudio.idea.flow.event.runtime.monitoring.PeriodicEventSampler
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,7 +31,7 @@ public class ApplicationDiagnosticsController @Inject constructor(
 ) {
   private val lock = Mutex()
   private val failedSamples = AtomicLong(0L)
-  @Volatile private var sampler: com.zerostudio.idea.flow.event.runtime.monitoring.PeriodicEventSampler? = null
+  @Volatile private var sampler: PeriodicEventSampler? = null
 
   public val isSampling: Boolean
     get() = sampler?.isActive == true
