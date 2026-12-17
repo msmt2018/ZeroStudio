@@ -37,7 +37,7 @@ object Rootfs {
     var isDownloaded = mutableStateOf(isFilesDownloaded())
 
     fun ensureDevelopmentEnvironment() {
-        listOf("bin", "jdk", "android-sdk", "rustup", "cargo", "gradle", "env.d", "env.d/sessions")
+        listOf("bin", "jdk", "android-sdk", "rustup", "cargo", "gradle", "sdkman", "env.d", "env.d/sessions")
             .forEach { name ->
                 val directory = developmentEnvironmentDir.resolve(name)
                 if (!directory.exists() && !directory.mkdirs()) {
