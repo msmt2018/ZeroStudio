@@ -105,9 +105,60 @@ class RootfsBootstrapper(
             fi
 
             dpkg --configure -a
-            apt-get update -o Acquire::Retries=3
+            if ! apt-get update -o Acquire::Retries=3; then
+              if [ "${'
+
+            if [ -f /etc/locale.gen ]; then
+              sed -i 's/^[# ]*en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen || true
+              locale-gen en_US.UTF-8 || true
+            fi
+            mkdir -p /etc/default
+            printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
+            printf '%s\n' 'zerostudio' > /etc/hostname
+
+            command -v ldconfig >/dev/null 2>&1 || { echo "glibc ldconfig is missing"; exit 3; }
+            ldconfig
+            ldconfig -p >/dev/null
+            getconf GNU_LIBC_VERSION 2>/dev/null | grep -q '^glibc ' || { echo "Guest glibc runtime verification failed"; exit 4; }
+
+            case "${'$'}ARCH" in
+              arm64) test -e /lib/ld-linux-aarch64.so.1 ;;
+              armhf) test -e /lib/ld-linux-armhf.so.3 ;;
+              amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/ld-linux-x86-64.so.2 ;;
+            esac
+
+            command -v bash >/dev/null
+            command -v apt-get >/dev/null
+            command -v python3 >/dev/null
+            command -v git >/dev/null
+            command -v curl >/dev/null
+            apt-get clean
+            echo "ZeroStudio Ubuntu/Debian userland bootstrap completed: ${'$'}ID ${'$'}CODENAME ${'$'}ARCH"
+        """.trimIndent()
+    }
+}
+}ID" = ubuntu ]; then
+                sed -i 's|ports.ubuntu.com/ubuntu-ports|old-releases.ubuntu.com/ubuntu|g; s|archive.ubuntu.com/ubuntu|old-releases.ubuntu.com/ubuntu|g' /etc/apt/sources.list 2>/dev/null || true
+                apt-get update -o Acquire::Retries=3
+              else
+                exit 5
+              fi
+            fi
             apt-get -f install -y
-            apt-get install -y --no-install-recommends apt-utils ca-certificates locales tzdata dialog bash bash-completion sudo passwd coreutils findutils grep sed gawk tar gzip xz-utils bzip2 unzip zip file tree less nano vim-tiny curl wget git openssh-client rsync procps psmisc iproute2 iputils-ping dnsutils net-tools build-essential pkg-config python3 python3-pip python3-venv libc6 libc-bin libstdc++6 libgcc-s1 zlib1g
+
+            RUNTIME_PACKAGES="libc6 libc-bin libstdc++6 zlib1g"
+            if apt-cache show libgcc-s1 >/dev/null 2>&1; then
+              RUNTIME_PACKAGES="$RUNTIME_PACKAGES libgcc-s1"
+            else
+              RUNTIME_PACKAGES="$RUNTIME_PACKAGES libgcc1"
+            fi
+            OPTIONAL_PACKAGES=""
+            for package in python3-pip python3-venv; do
+              if apt-cache show "$package" >/dev/null 2>&1; then
+                OPTIONAL_PACKAGES="$OPTIONAL_PACKAGES $package"
+              fi
+            done
+            apt-get install -y --no-install-recommends apt-utils ca-certificates locales tzdata dialog bash bash-completion sudo passwd coreutils findutils grep sed gawk tar gzip xz-utils bzip2 unzip zip file tree less nano vim-tiny curl wget git openssh-client rsync procps psmisc iproute2 iputils-ping dnsutils net-tools build-essential pkg-config python3 $RUNTIME_PACKAGES $OPTIONAL_PACKAGES
 
             if [ -f /etc/locale.gen ]; then
               sed -i 's/^[# ]*en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen || true
