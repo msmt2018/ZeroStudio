@@ -17,7 +17,7 @@ public sealed interface PluginEvent : Event
  */
 public object PluginTopics {
   public val events: EventTopic<PluginEvent> =
-    EventTopic.of<PluginEvent>("zerostudio.plugin.events")
+    EventTopic.of<PluginEvent>("zerostudio.plugin.events", schemaVersion = 1)
 }
 
 /**
