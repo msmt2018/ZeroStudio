@@ -4,6 +4,19 @@ set -e
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/local/bin:/usr/local/sbin:/system/bin:/system/xbin
 export HOME=/root
 
+load_core_environment() {
+    if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then
+        . "$TERMIX_ENV_FILE"
+    fi
+    export HOME=/root TMPDIR=/tmp
+    unset LD_LIBRARY_PATH
+    if [ -n "${ANDROIDIDE_GUEST_SYSTEM_PATH:-}" ] && [ -n "${ANDROIDIDE_TOOLCHAIN_PATH:-}" ]; then
+        PATH="$ANDROIDIDE_GUEST_SYSTEM_PATH:$ANDROIDIDE_TOOLCHAIN_PATH"
+        export PATH
+    fi
+}
+load_core_environment
+
 resolve_runtime_hostname() {
     if [ -n "$TERMIX_GUEST_HOSTNAME" ]; then
         printf '%s' "$TERMIX_GUEST_HOSTNAME"
@@ -238,6 +251,10 @@ launch_interactive_shell() {
 
     shell_name=$(basename "$TERMIX_SHELL")
 
+    if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then . "$TERMIX_ENV_FILE"; fi
+    export HOME=/root TMPDIR=/tmp
+    unset LD_LIBRARY_PATH
+
     if [ "$shell_name" = "bash" ]; then
         if [ -z "$TERM" ] || [ "$TERM" = "dumb" ]; then
             export TERM=xterm-256color
@@ -270,6 +287,7 @@ launch_interactive_shell() {
 }
 
 if [ "$#" -eq 0 ]; then
+    load_core_environment
     cd "$HOME" || cd /
     launch_interactive_shell
 else

@@ -31,6 +31,7 @@ object KtfmtEnv {
   const val DOWNLOAD_URL =
       "https://github.com/facebook/ktfmt/releases/download/v$KTFMT_VERSION/$KTFMT_JAR_NAME"
 
+  // Path descriptor only. Directory creation belongs to the IO download/install stage.
   val KTFMT_DIR: File by lazy {
     File(File(Environment.ANDROIDIDE_HOME, "ideplugin"), "ktfmt")
   }

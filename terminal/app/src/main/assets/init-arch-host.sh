@@ -1,11 +1,11 @@
 #!/system/bin/sh
 set -e
 
-ARCH_DIR=$PREFIX/local/arch
+ARCH_DIR=$TERMIX_PREFIX/local/arch
 ARCH_ROOTFS=$ARCH_DIR
-ARCH_READY_MARKER=$PREFIX/local/.termix-arch-installed
-PROOT_BIN=$PREFIX/local/bin/proot
-LIB_DIR=$PREFIX/local/lib
+ARCH_READY_MARKER=$TERMIX_PREFIX/local/.termix-arch-installed
+PROOT_BIN=$TERMIX_PREFIX/local/bin/proot
+LIB_DIR=$TERMIX_PREFIX/local/lib
 
 resolve_guest_hostname() {
     if [ -r "$ARCH_ROOTFS/etc/hostname" ]; then
@@ -28,14 +28,14 @@ case "$TERMIX_HOST_TTY" in
 esac
 
 mkdir -p "$ARCH_DIR"
-mkdir -p "$PREFIX/local/bin"
+mkdir -p "$TERMIX_PREFIX/local/bin"
 mkdir -p "$LIB_DIR"
 
-[ ! -e "$PROOT_BIN" ] && cp "$PREFIX/files/proot" "$PROOT_BIN"
+[ ! -e "$PROOT_BIN" ] && cp "$TERMIX_PREFIX/files/proot" "$PROOT_BIN"
 chmod +x "$PROOT_BIN"
-chmod +x "$PREFIX/local/bin/init-arch" 2>/dev/null || true
+chmod +x "$TERMIX_PREFIX/local/bin/init-arch" 2>/dev/null || true
 
-for sofile in "$PREFIX/files/"*.so.2; do
+for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
     dest="$LIB_DIR/$(basename "$sofile")"
     [ ! -e "$dest" ] && cp "$sofile" "$dest"
 done
@@ -77,9 +77,10 @@ ARGS="$ARGS -b /dev"
 ARGS="$ARGS -b /data"
 ARGS="$ARGS -b /dev/urandom:/dev/random"
 ARGS="$ARGS -b /proc"
-ARGS="$ARGS -b $PREFIX"
-ARGS="$ARGS -b $PREFIX/local/stat:/proc/stat"
-ARGS="$ARGS -b $PREFIX/local/vmstat:/proc/vmstat"
+ARGS="$ARGS -b $TERMIX_PREFIX"
+ARGS="$ARGS -b $TERMIX_PREFIX/dev-environment:/opt/zerostudio"
+ARGS="$ARGS -b $TERMIX_PREFIX/local/stat:/proc/stat"
+ARGS="$ARGS -b $TERMIX_PREFIX/local/vmstat:/proc/vmstat"
 
 if [ -e "/proc/self/fd" ]; then
   ARGS="$ARGS -b /proc/self/fd:/dev/fd"
@@ -98,6 +99,7 @@ if [ -e "/proc/self/fd/2" ]; then
 fi
 
 ARGS="$ARGS -b $PREFIX"
+ARGS="$ARGS -b $PREFIX/dev-environment:/opt/zerostudio"
 ARGS="$ARGS -b /sys"
 
 if [ ! -d "$ARCH_ROOTFS/tmp" ]; then
@@ -115,7 +117,7 @@ ARGS="$ARGS -L"
 export TERMIX_GUEST_HOSTNAME="$GUEST_HOSTNAME"
 
 if [ -n "$TERMIX_HOST_TTY" ]; then
-    exec "$LINKER" "$PROOT_BIN" $ARGS env TERMIX_HOST_TTY="$TERMIX_HOST_TTY" TERMIX_GUEST_HOSTNAME="$TERMIX_GUEST_HOSTNAME" sh "$PREFIX/local/bin/init-arch" "$@"
+    exec "$LINKER" "$PROOT_BIN" $ARGS env TERMIX_HOST_TTY="$TERMIX_HOST_TTY" TERMIX_GUEST_HOSTNAME="$TERMIX_GUEST_HOSTNAME" sh "$TERMIX_PREFIX/local/bin/init-arch" "$@"
 fi
 
-exec "$LINKER" "$PROOT_BIN" $ARGS env TERMIX_GUEST_HOSTNAME="$TERMIX_GUEST_HOSTNAME" sh "$PREFIX/local/bin/init-arch" "$@"
+exec "$LINKER" "$PROOT_BIN" $ARGS env TERMIX_GUEST_HOSTNAME="$TERMIX_GUEST_HOSTNAME" sh "$TERMIX_PREFIX/local/bin/init-arch" "$@"

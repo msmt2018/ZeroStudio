@@ -55,6 +55,7 @@ object SdkInstallerManager {
       onLog: (String) -> Unit,
   ): Boolean =
       withContext(Dispatchers.IO) {
+        Environment.prepareBaseDirectoriesAsync().join()
         val urlStr = node.downloadUrl
         val destDir = getDestDir(node)
 

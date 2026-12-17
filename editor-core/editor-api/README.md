@@ -366,3 +366,15 @@ Configuration validation is part of the public value contract: `tabWidth`, `font
 The checked path requires exact document identity and version equality. A mismatch throws `StaleSymbolResolutionException` and must be discarded/recomputed; it is not treated as an empty result. It also validates the total symbol count against `maxSymbols`, every root and descendant range against the snapshot byte length, child-range containment within the parent, and the `includeChildren` request flag. Traversal is iterative to remain safe for deeply nested symbol trees.
 
 `resolveValidated()` preserves `null` for the no-result case. The raw `resolve()` method remains for compatibility and does not itself wrap arbitrary implementations; hosts publishing its result must call `validateAgainst()` or provide equivalent checks. Provider scheduling, priority arbitration, parser cancellation and close races belong to the host/provider runtime, not this API contract.
+
+
+## Authoritative committed transaction notifications
+
+`EditorDocument.addCommittedTransactionListener` is the lossless semantic boundary for downstream document-change protocols. It publishes an immutable `CommittedDocumentTransaction` only after the document owner commits and exposes the new version. The record preserves:
+
+- transaction identity, origin and optional operation/editor-instance correlation;
+- edit ranges in the transaction's base-version UTF-8 byte coordinate space;
+- changed ranges in the resulting version's UTF-8 byte coordinate space;
+- explicit full-replacement semantics for history navigation when an inverse edit set is not available.
+
+The listener runs outside the storage mutation lock, is ordered by committed document version, and cannot roll back an already committed mutation. The legacy `addChangeListener` remains available for existing consumers; it is a compact compatibility notification, not a substitute for the richer transaction record. Undo/redo notifications are explicit full replacements and must be reconciled from a versioned snapshot rather than interpreted as ordinary inline edits.

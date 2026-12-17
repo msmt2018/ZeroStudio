@@ -20,12 +20,12 @@ data class UbuntuRootfsDownloadResult(
 )
 
 /**
- * Downloads Ubuntu Base archives independently from Compose UI.
+ * Downloads Ubuntu and Debian RootFS archives independently from Compose UI.
  *
  * Runtime PRoot binaries keep using the terminal's pinned-asset downloader;
- * Ubuntu Base archives are verified against Canonical's per-release SHA256SUMS.
+ * Ubuntu and Debian archives are verified against their source-specific SHA256SUMS.
  */
-object UbuntuRootfsDownloader {
+object RootfsDownloader {
     private const val MAX_DOWNLOAD_ATTEMPTS = 3
     private const val BUFFER_SIZE = 64 * 1024
 
@@ -38,7 +38,7 @@ object UbuntuRootfsDownloader {
     }
 
     suspend fun download(
-        artifact: UbuntuRootfsArtifact,
+        artifact: RootfsArtifact,
         destination: File,
         onProgress: (UbuntuRootfsDownloadProgress) -> Unit = {},
     ): UbuntuRootfsDownloadResult = withContext(Dispatchers.IO) {
@@ -50,7 +50,9 @@ object UbuntuRootfsDownloader {
 
         val expectedSha256 = resolveExpectedSha256(artifact, parent)
         if (destination.isFile) {
-            if (destination.sha256().equals(expectedSha256, ignoreCase = true)) {
+            if (expectedSha256 != null &&
+                destination.sha256().equals(expectedSha256, ignoreCase = true)
+            ) {
                 return@withContext UbuntuRootfsDownloadResult(
                     file = destination,
                     bytes = destination.length(),
@@ -58,7 +60,7 @@ object UbuntuRootfsDownloader {
                 )
             }
             if (!destination.delete()) {
-                throw IllegalStateException("Unable to delete invalid Ubuntu archive: ${destination.absolutePath}")
+                throw IllegalStateException("Unable to delete stale Rootfs archive: ${destination.absolutePath}")
             }
         }
 
@@ -97,11 +99,13 @@ object UbuntuRootfsDownloader {
                         }
                     }
 
-                val actualSha256 = partial.sha256()
-                if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
-                    throw IllegalStateException(
-                        "Ubuntu archive SHA-256 mismatch: expected $expectedSha256, got $actualSha256"
-                    )
+                if (expectedSha256 != null) {
+                    val actualSha256 = partial.sha256()
+                    if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
+                        throw IllegalStateException(
+                            "Rootfs archive SHA-256 mismatch: expected $expectedSha256, got $actualSha256"
+                        )
+                    }
                 }
                 if (destination.exists() && !destination.delete()) {
                     throw IllegalStateException("Unable to replace Ubuntu archive: ${destination.absolutePath}")
@@ -128,40 +132,51 @@ object UbuntuRootfsDownloader {
     }
 
     private fun resolveExpectedSha256(
-        artifact: UbuntuRootfsArtifact,
+        artifact: RootfsArtifact,
         archiveDirectory: File,
-    ): String {
+    ): String? {
         val checksumDirectory = File(archiveDirectory, ".checksums")
         if (!checksumDirectory.exists() && !checksumDirectory.mkdirs()) {
-            throw IllegalStateException("Unable to create Ubuntu checksum cache")
+            throw IllegalStateException("Unable to create Rootfs checksum cache")
         }
-        val versionKey = artifact.release.lowercase().replace(Regex("\\s+"), "-")
-        val checksumFile = File(checksumDirectory, "ubuntu-$versionKey-SHA256SUMS")
+        val checksumFile = File(checksumDirectory, "${artifact.rootfsId}-SHA256SUMS")
         if (checksumFile.isFile) {
             parseSha256Sums(checksumFile.readText(), artifact.archiveFileName)?.let { return it }
+            if (!artifact.checksumRequired) return null
         }
 
-        val sums = httpClient.newCall(Request.Builder().url(artifact.checksumUrl).build())
-            .execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IllegalStateException(
-                        "Unable to fetch Ubuntu SHA256SUMS: HTTP ${response.code} from ${artifact.checksumUrl}"
-                    )
+        val sums = try {
+            httpClient.newCall(Request.Builder().url(artifact.checksumUrl).build())
+                .execute().use { response ->
+                    if (!response.isSuccessful) {
+                        if (!artifact.checksumRequired) return null
+                        throw IllegalStateException(
+                            "Unable to fetch Rootfs SHA256SUMS: HTTP ${response.code} from ${artifact.checksumUrl}"
+                        )
+                    }
+                    response.body?.string()
+                        ?: if (artifact.checksumRequired) {
+                            throw IllegalStateException("Rootfs SHA256SUMS response is empty")
+                        } else {
+                            return null
+                        }
                 }
-                response.body?.string()
-                    ?: throw IllegalStateException("Ubuntu SHA256SUMS response is empty")
-            }
+        } catch (error: Exception) {
+            if (!artifact.checksumRequired) return null
+            throw error
+        }
 
         val expected = parseSha256Sums(sums, artifact.archiveFileName)
-            ?: throw IllegalStateException(
-                "Ubuntu SHA256SUMS does not contain ${artifact.archiveFileName}"
-            )
+        if (expected == null && !artifact.checksumRequired) return null
+        if (expected == null) {
+            throw IllegalStateException("Rootfs SHA256SUMS does not contain ${artifact.archiveFileName}")
+        }
         val temporaryChecksum = File(checksumDirectory, "${checksumFile.name}.part")
         temporaryChecksum.writeText(sums)
         if (checksumFile.exists()) checksumFile.delete()
         if (!temporaryChecksum.renameTo(checksumFile)) {
             temporaryChecksum.delete()
-            throw IllegalStateException("Unable to cache Ubuntu SHA256SUMS")
+            throw IllegalStateException("Unable to cache Rootfs SHA256SUMS")
         }
         return expected
     }
@@ -173,7 +188,7 @@ object UbuntuRootfsDownloader {
             .firstNotNullOfOrNull { line ->
                 val parts = line.split(Regex("\\s+"), limit = 2)
                 if (parts.size != 2) return@firstNotNullOfOrNull null
-                val listedFile = parts[1].removePrefix("*")
+                val listedFile = parts[1].removePrefix("*").substringAfterLast('/')
                 parts[0].takeIf {
                     listedFile == archiveFileName && it.matches(Regex("[a-fA-F0-9]{64}"))
                 }
@@ -191,4 +206,15 @@ object UbuntuRootfsDownloader {
         }
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+}
+
+/** Compatibility facade for the former Ubuntu-only downloader name. */
+@Deprecated("Use RootfsDownloader")
+object UbuntuRootfsDownloader {
+    suspend fun download(
+        artifact: RootfsArtifact,
+        destination: File,
+        onProgress: (UbuntuRootfsDownloadProgress) -> Unit = {},
+    ): UbuntuRootfsDownloadResult =
+        RootfsDownloader.download(artifact, destination, onProgress)
 }

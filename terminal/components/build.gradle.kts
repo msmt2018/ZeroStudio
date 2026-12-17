@@ -1,17 +1,15 @@
 @file:Suppress("DEPRECATION")
 
 plugins {
-    alias(libs.plugins.androidLibrary)
-    alias(libs.plugins.kotlinAndroid)
-    alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.org.jetbrains.kotlin.plugin.compose)
 }
 
-android {
+extensions.configure<LibraryExtension> {
     namespace = "org.robok.engine.core.components"
-    compileSdk = 36
-    
+
     defaultConfig {
-        minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -19,7 +17,7 @@ android {
         viewBinding = true
         compose = true
     }
-   
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -27,14 +25,12 @@ android {
 }
 
 dependencies {
-    implementation(libs.material)
-    implementation(libs.appcompat)
-    
-    implementation(platform(libs.compose.bom))
-    implementation(libs.material3)
-    implementation(libs.material)
-    implementation(libs.ui)
-    implementation(libs.ui.graphics)
-    implementation(libs.activity.compose)
-    api(libs.androidx.material.icons.core)
+    implementation(libs.google.material)
+    implementation(libs.androidx.appcompat)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.activity.compose)
+    api(libs.androidx.compose.material.icons.core)
 }

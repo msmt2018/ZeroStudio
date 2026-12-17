@@ -3,6 +3,19 @@ set -e  # Exit immediately on Failure
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin:/usr/share/bin:/usr/share/sbin:/usr/local/bin:/usr/local/sbin:/system/bin:/system/xbin
 export HOME=/root
 
+load_core_environment() {
+    if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then
+        . "$TERMIX_ENV_FILE"
+    fi
+    export HOME=/root TMPDIR=/tmp
+    unset LD_LIBRARY_PATH
+    if [ -n "${ANDROIDIDE_GUEST_SYSTEM_PATH:-}" ] && [ -n "${ANDROIDIDE_TOOLCHAIN_PATH:-}" ]; then
+        PATH="$ANDROIDIDE_GUEST_SYSTEM_PATH:$ANDROIDIDE_TOOLCHAIN_PATH"
+        export PATH
+    fi
+}
+load_core_environment
+
 resolve_runtime_hostname() {
     if [ -n "$TERMIX_GUEST_HOSTNAME" ]; then
         printf '%s' "$TERMIX_GUEST_HOSTNAME"
@@ -108,6 +121,7 @@ fi
 
 if [ "$#" -eq 0 ]; then
     source /etc/profile
+    load_core_environment
     install_hostname_wrapper
     export HOST="$RUNTIME_HOSTNAME"
     export HOSTNAME="$RUNTIME_HOSTNAME"

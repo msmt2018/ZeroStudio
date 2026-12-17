@@ -1859,6 +1859,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                   isRunning = true
                   cancellationRequested = false
                   coroutineScope.launch(Dispatchers.IO) {
+                    Environment.prepareBaseDirectoriesAsync().join()
 
                     withContext(Dispatchers.Main.immediate) {
                       currentTaskName = context.getString(R.string.od_sdk_log_configuring_package)

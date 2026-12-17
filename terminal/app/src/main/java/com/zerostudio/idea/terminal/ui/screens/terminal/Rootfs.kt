@@ -5,16 +5,19 @@ import com.zerostudio.idea.terminal.libcommons.application
 import com.zerostudio.idea.terminal.libcommons.archDir
 import com.zerostudio.idea.terminal.libcommons.child
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsInstaller
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
-import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsInstaller
+import com.zerostudio.idea.terminal.rootfs.RootfsInstaller
 import com.zerostudio.idea.terminal.settings.Settings
 import java.io.File
 
 /**
  * Compatibility facade for the terminal's environment state.
  *
- * Ubuntu artifact identity and ABI resolution are owned by UbuntuRootfsCatalog;
+ * Ubuntu/Debian artifact identity and ABI resolution are owned by the shared catalog;
  * this class only exposes app storage paths and readiness checks to existing UI.
  */
 object Rootfs {
@@ -34,7 +37,7 @@ object Rootfs {
     var isDownloaded = mutableStateOf(isFilesDownloaded())
 
     fun ensureDevelopmentEnvironment() {
-        listOf("bin", "jdk", "android-sdk", "rustup", "cargo", "gradle", "env.d")
+        listOf("bin", "jdk", "android-sdk", "rustup", "cargo", "gradle", "env.d", "env.d/sessions")
             .forEach { name ->
                 val directory = developmentEnvironmentDir.resolve(name)
                 if (!directory.exists() && !directory.mkdirs()) {
@@ -46,23 +49,65 @@ object Rootfs {
     fun requiresRootfs(workingMode: Int = Settings.working_Mode): Boolean =
         workingMode != WorkingMode.ANDROID
 
-    fun ubuntuArtifact(
+    fun rootfsArtifact(
         workingMode: Int = Settings.working_Mode,
-    ): UbuntuRootfsArtifact? {
-        if (workingMode != WorkingMode.UBUNTU && workingMode != WorkingMode.UBUNTU_ROOT) {
+    ): RootfsArtifact? {
+        if (workingMode !in setOf(
+                WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT,
+                WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT,
+            )
+        ) return null
+        val resolved = if (Settings.use_custom_rootfs_url) {
+            UbuntuRootfsCatalog.resolveCustom(
+                url = Settings.custom_rootfs_url,
+                supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
+            )
+        } else {
+            UbuntuRootfsCatalog.resolve(
+                version = Settings.linux_distribution_version,
+                supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
+            )
+        }
+        return resolved?.let { artifact ->
+            if (artifact.distribution != "custom") artifact
+            else artifact.copy(
+                distribution = if (workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT) {
+                    "debian"
+                } else {
+                    "ubuntu"
+                },
+            )
+        }
+    }
+
+    fun ubuntuArtifact(workingMode: Int = Settings.working_Mode): RootfsArtifact? =
+        rootfsArtifact(workingMode)
+
+    fun ubuntuRootfsDirectory(artifact: RootfsArtifact): File =
+        reTerminal.resolve(artifact.rootfsRelativePath)
+
+    fun isRootfsInstalled(artifact: RootfsArtifact): Boolean =
+        RootfsInstaller.isInstalled(application!!, artifact)
+
+    fun isUbuntuInstalled(artifact: RootfsArtifact): Boolean = isRootfsInstalled(artifact)
+
+    fun debianArtifact(
+        workingMode: Int = Settings.working_Mode,
+    ): DebianRootfsArtifact? {
+        if (workingMode != WorkingMode.DEBIAN && workingMode != WorkingMode.DEBIAN_ROOT) {
             return null
         }
-        return UbuntuRootfsCatalog.resolve(
-            version = Settings.linux_distribution_version,
+        return DebianRootfsCatalog.resolve(
+            version = Settings.debian_distribution_version,
             supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
         )
     }
 
-    fun ubuntuRootfsDirectory(artifact: UbuntuRootfsArtifact): File =
+    fun debianRootfsDirectory(artifact: DebianRootfsArtifact): File =
         reTerminal.resolve(artifact.rootfsRelativePath)
 
-    fun isUbuntuInstalled(artifact: UbuntuRootfsArtifact): Boolean =
-        UbuntuRootfsInstaller.isInstalled(application!!, artifact)
+    fun isDebianInstalled(artifact: DebianRootfsArtifact): Boolean =
+        DebianRootfsInstaller.isInstalled(application!!, artifact)
 
     fun isFilesDownloaded(workingMode: Int = Settings.working_Mode): Boolean {
         if (!requiresRootfs(workingMode)) return true
@@ -83,9 +128,17 @@ object Rootfs {
             }
 
             WorkingMode.UBUNTU,
-            WorkingMode.UBUNTU_ROOT -> {
-                val artifact = ubuntuArtifact(workingMode) ?: return false
-                isUbuntuInstalled(artifact)
+            WorkingMode.UBUNTU_ROOT,
+            WorkingMode.DEBIAN,
+            WorkingMode.DEBIAN_ROOT -> {
+                val artifact = rootfsArtifact(workingMode) ?: return false
+                isRootfsInstalled(artifact)
+            }
+
+            WorkingMode.DEBIAN,
+            WorkingMode.DEBIAN_ROOT -> {
+                val artifact = debianArtifact(workingMode) ?: return false
+                isDebianInstalled(artifact)
             }
 
             else -> reTerminal.child("alpine.tar.gz").isFile

@@ -20,12 +20,11 @@ package com.zerostudio.idea.app
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Trace
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
-import com.blankj.utilcode.util.ThrowableUtils.getFullStackTrace
 import com.google.android.material.color.DynamicColors
 import com.zerostudio.idea.BuildConfig
-import com.zerostudio.idea.activities.CrashHandlerActivity
 import com.zerostudio.idea.activities.editor.IDELogcatReader
 import com.zerostudio.idea.buildinfo.BuildInfo
 import com.zerostudio.idea.events.AppEventsIndex
@@ -35,6 +34,11 @@ import com.zerostudio.idea.flow.event.contracts.settings.PreferenceRemoved
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsSnapshotChanged
 import com.zerostudio.idea.flow.event.di.FlowEventApplicationScope
+import com.zerostudio.idea.flow.event.diagnostics.ApplicationDiagnosticsController
+import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
+import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupCompensation
+import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupStep
+import com.zerostudio.idea.flow.event.runtime.startup.RuntimeStartupTransaction
 import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
@@ -48,10 +52,17 @@ import dagger.hilt.android.HiltAndroidApp
 import java.lang.Thread.UncaughtExceptionHandler
 import kotlin.system.exitProcess
 import javax.inject.Inject
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onJoin
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import org.greenrobot.eventbus.EventBus
 import org.slf4j.LoggerFactory
@@ -69,12 +80,16 @@ import org.slf4j.LoggerFactory
 @HiltAndroidApp
 class IDEApplication : BaseApplication() {
 
-  private var uncaughtExceptionHandler: UncaughtExceptionHandler? = null
   private var ideLogcatReader: IDELogcatReader? = null
 
   @Inject lateinit var settingsEventBridge: SettingsEventBridge
 
   @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
+
+  @Inject lateinit var flowEventRuntime: ApplicationEventRuntime
+
+  @Inject lateinit var diagnosticsController: ApplicationDiagnosticsController
+
 
   @Inject
   @FlowEventApplicationScope
@@ -93,8 +108,10 @@ class IDEApplication : BaseApplication() {
     // ChatAI's Koin graph and QuickJS native runtime are owned by
     // RikkaHubRuntime and are started when a ChatAI entry point is opened.
 
-    uncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
-    Thread.setDefaultUncaughtExceptionHandler { thread, th -> handleCrash(thread, th) }
+    traceStartupSection("App.CrashHandler") {
+      uncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
+      Thread.setDefaultUncaughtExceptionHandler { thread, th -> handleCrash(thread, th) }
+    }
 
     if (BuildConfig.DEBUG) {
       // LeakCanary 2.14 的 RootViewWatcher 在监听到 WebView 的 SelectPopup
@@ -153,6 +170,125 @@ class IDEApplication : BaseApplication() {
     }
   }
 
+  /** Starts the application event domain and its long-lived bridges as one rollback unit. */
+  private suspend fun startFlowEventRuntime() {
+    val transaction = RuntimeStartupTransaction()
+    val startedBridges = ArrayList<StartedEventBridge>(2)
+    transaction.start(
+      listOf(
+        RuntimeStartupStep("application-domain") {
+          flowEventRuntime.applicationDomain()
+          RuntimeStartupCompensation { flowEventRuntime.close() }
+        },
+        RuntimeStartupStep("settings-event-bridge") {
+          startEventBridge("Settings") { onStarted ->
+            settingsEventBridge.run(
+              setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
+              onEvent = ::onSettingsEvent,
+              onStarted = onStarted,
+            )
+          }.also { startedBridges += it }
+        },
+        RuntimeStartupStep("connectivity-event-bridge") {
+          startEventBridge("Connectivity") { onStarted ->
+            connectivityEventBridge.run(onStarted)
+          }.also { startedBridges += it }
+        },
+      )
+    )
+    // The transaction verifies readiness before commit. This second owner watches the
+    // long-lived bridge lifetime after commit and tears down the Runtime if one exits.
+    superviseEventBridges(startedBridges.toList())
+    try {
+      diagnosticsController.startIfConsented()
+    } catch (failure: Exception) {
+      log.warn("Flow Event diagnostics sampling could not be started", failure)
+    }
+  }
+
+  /**
+   * Waits until a bridge has completed its subscription/source initialization. If it terminates
+   * before readiness (or this startup coroutine is cancelled), the step releases its own Job
+   * before propagating the failure; the transaction has not registered a compensation yet.
+   */
+  private suspend fun startEventBridge(
+    name: String,
+    run: suspend (onStarted: () -> Unit) -> Unit,
+  ): StartedEventBridge {
+    val ready = CompletableDeferred<Unit>()
+    val termination = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+    val job =
+      flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
+        run { ready.complete(Unit) }
+      }
+    job.invokeOnCompletion { cause ->
+      val terminalCause =
+        cause ?: IllegalStateException("$name event bridge completed normally")
+      termination.set(terminalCause)
+      if (!ready.isCompleted) {
+        ready.completeExceptionally(
+          cause ?: IllegalStateException("$name event bridge completed before becoming ready")
+        )
+      }
+    }
+
+    try {
+      ready.await()
+    } catch (failure: Throwable) {
+      withContext(NonCancellable) { job.cancelAndJoin() }
+      throw failure
+    }
+
+    return StartedEventBridge(name, job, termination)
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  private fun superviseEventBridges(bridges: List<StartedEventBridge>) {
+    if (bridges.isEmpty()) return
+    flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
+      val terminatedBridge = select {
+        bridges.forEach { bridge ->
+          bridge.job.onJoin { bridge }
+        }
+      }
+      val cause = terminatedBridge.terminationCause.get()
+        ?: IllegalStateException("${terminatedBridge.name} event bridge terminated unexpectedly")
+      log.error(
+        "Flow Event bridge {} terminated after startup; shutting down the Runtime",
+        terminatedBridge.name,
+        cause,
+      )
+      withContext(NonCancellable) {
+        bridges.filterNot { it === terminatedBridge }.forEach { bridge ->
+          bridge.job.cancelAndJoin()
+        }
+        try {
+          flowEventRuntime.close()
+        } catch (closeFailure: Throwable) {
+          log.error("Flow Event Runtime close failed after bridge termination", closeFailure)
+        }
+      }
+    }
+  }
+
+  private class StartedEventBridge(
+    val name: String,
+    val job: Job,
+    val terminationCause: java.util.concurrent.atomic.AtomicReference<Throwable?>,
+  ) : RuntimeStartupCompensation {
+    override suspend fun verify() {
+      val cause = terminationCause.get()
+      if (cause != null) {
+        throw IllegalStateException("$name event bridge terminated before startup committed", cause)
+      }
+      check(job.isActive) { "$name event bridge is not active at startup commit" }
+    }
+
+    override suspend fun rollback() {
+      job.cancelAndJoin()
+    }
+  }
+
   private suspend fun onSettingsEvent(event: SettingsEvent) {
     val keys =
         when (event) {
@@ -197,25 +333,6 @@ class IDEApplication : BaseApplication() {
     }
   }
 
-  private fun handleCrash(thread: Thread, th: Throwable) {
-    writeException(th)
-
-    try {
-      val intent = Intent()
-      intent.action = CrashHandlerActivity.REPORT_ACTION
-      intent.putExtra(CrashHandlerActivity.TRACE_KEY, getFullStackTrace(th))
-      intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-      startActivity(intent)
-      if (uncaughtExceptionHandler != null) {
-        uncaughtExceptionHandler!!.uncaughtException(thread, th)
-      }
-
-      exitProcess(1)
-    } catch (error: Throwable) {
-      log.error("Unable to show crash handler activity", error)
-    }
-  }
-
   private fun startLogcatReader() {
     if (ideLogcatReader != null) {
       // already started
@@ -233,16 +350,18 @@ class IDEApplication : BaseApplication() {
   }
 
   override fun attachBaseContext(base: android.content.Context?) {
-    if (base != null) {
-      val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(base)
-      val selectedLocaleKey = prefs.getString(GeneralPreferences.SELECTED_LOCALE, null)
-      val localeListCompat =
-          selectedLocaleKey?.let { key ->
-            LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
-          } ?: LocaleListCompat.getEmptyLocaleList()
-      AppCompatDelegate.setApplicationLocales(localeListCompat)
+    traceStartupSection("App.attachBaseContext") {
+      if (base != null) {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(base)
+        val selectedLocaleKey = prefs.getString(GeneralPreferences.SELECTED_LOCALE, null)
+        val localeListCompat =
+            selectedLocaleKey?.let { key ->
+              LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
+            } ?: LocaleListCompat.getEmptyLocaleList()
+        AppCompatDelegate.setApplicationLocales(localeListCompat)
+      }
+      super.attachBaseContext(base)
     }
-    super.attachBaseContext(base)
   }
 
   companion object {
@@ -250,5 +369,19 @@ class IDEApplication : BaseApplication() {
     @JvmStatic
     lateinit var instance: IDEApplication
       private set
+  }
+}
+
+
+/**
+ * Adds stable Perfetto sections around synchronous startup work.
+ * Section names must remain short and must not contain user data.
+ */
+internal inline fun <T> traceStartupSection(name: String, block: () -> T): T {
+  Trace.beginSection(name)
+  return try {
+    block()
+  } finally {
+    Trace.endSection()
   }
 }

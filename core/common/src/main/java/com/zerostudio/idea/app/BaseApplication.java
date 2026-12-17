@@ -20,6 +20,7 @@ import android.app.Application;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Trace;
 
 import com.blankj.utilcode.util.ThrowableUtils;
 import com.zerostudio.idea.buildinfo.BuildInfo;

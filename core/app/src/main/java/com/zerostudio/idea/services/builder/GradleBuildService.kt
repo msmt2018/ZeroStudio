@@ -60,7 +60,6 @@ import com.zerostudio.idea.tooling.api.messages.result.TaskExecutionResult
 import com.zerostudio.idea.tooling.api.models.ToolingServerMetadata
 import com.zerostudio.idea.tooling.events.ProgressEvent
 import com.zerostudio.idea.utils.Environment
-import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import java.io.File
 import java.io.InterruptedIOException
 import java.io.IOException
@@ -580,7 +579,6 @@ dependencies {
     val extraArgs = ArrayList<String>()
 
     if (DevOpsPreferences.logsenderEnabled) {
-      injectLoggerForCurrentBuild()
       if (!isReleaseVariant) {
         val initScriptPath = System.getProperty("ide.logger.init.script")
         if (initScriptPath != null) {
@@ -707,6 +705,7 @@ dependencies {
   private fun stopGradleDaemons(): CompletableFuture<Void> {
     return CompletableFuture.runAsync {
       try {
+        Environment.prepareBaseDirectoriesAsync().join()
         // 治本：projectDir 改 nullable 后，工程未打开时早退（O(1) 检查，无 try/catch 开销）
         val projectDir = ProjectManagerImpl.getInstance().projectDir ?: return@runAsync
         val gradlewPath = File(projectDir, "gradlew").absolutePath
@@ -717,13 +716,11 @@ dependencies {
         val processBuilder = ProcessBuilder(command)
         processBuilder.directory(projectDir)
 
-        // Set up environment
-        val termuxEnv = TermuxShellEnvironment().getEnvironment(this@GradleBuildService, false)
+        // Set up the process environment from the IDE-owned source of truth.
         val customEnv = HashMap<String, String>()
         Environment.putEnvironment(customEnv, false)
 
         val finalEnv = processBuilder.environment()
-        finalEnv.putAll(termuxEnv)
         finalEnv.putAll(customEnv)
 
         val process = processBuilder.start()
@@ -746,12 +743,11 @@ dependencies {
     val tasksList = tasks.toList()
     isReleaseVariant = false
 
-    if (isDebugBuild(tasksList)) {
-      log.info("Debug build detected, injecting logger plugin")
-      injectLoggerForCurrentBuild()
+    val injectLogger = isDebugBuild(tasksList) && DevOpsPreferences.logsenderEnabled
+    if (injectLogger) {
+      log.info("Debug build detected; logger plugin preparation is queued with the build worker")
     } else {
       log.info("Release build detected, skipping logger injection")
-      isReleaseVariant = true
     }
 
     /*
@@ -766,6 +762,19 @@ dependencies {
 
     return performBuildTasks(
         CompletableFuture.supplyAsync {
+          // This future can start before performBuildTasks' preflight stage completes.
+          // Establish the filesystem/toolchain barrier inside the actual build worker too.
+          Environment.prepareBaseDirectoriesAsync().join()
+
+          // Logger init-script creation touches the filesystem. Keep it on this worker,
+          // never on the Activity thread that invokes executeTasks().
+          if (injectLogger) {
+            isReleaseVariant = false
+            injectLoggerForCurrentBuild()
+          } else {
+            isReleaseVariant = true
+          }
+
           val buildInfo = BuildInfo(tasksList)
           prepareBuild(buildInfo)
 
@@ -791,16 +800,11 @@ dependencies {
             val processBuilder = ProcessBuilder(command)
             processBuilder.directory(projectDir)
 
-            // Get Termux environment
-            val termuxEnv = TermuxShellEnvironment().getEnvironment(this@GradleBuildService, false)
-
-            // Add custom environment variables from Environment class
+            // Build environment variables from the IDE-owned source of truth.
             val customEnv = HashMap<String, String>()
             Environment.putEnvironment(customEnv, false)
 
-            // Merge environments
             val finalEnv = processBuilder.environment()
-            finalEnv.putAll(termuxEnv)
             finalEnv.putAll(customEnv)
 
             // Ensure PATH includes BIN_DIR for clang, python, etc.
@@ -1055,7 +1059,10 @@ dependencies {
   }
 
   private fun ensureTmpdir() {
-    Environment.mkdirIfNotExits(Environment.TMP_DIR)
+    // This method is invoked by the build-request worker, never the main thread.
+    // Wait for the staged directory pipeline here rather than issuing mkdirs inline
+    // from Activity/Application startup or racing the first Gradle process launch.
+    Environment.prepareBaseDirectoriesAsync().join()
   }
 
   private fun logBuildInProgress() {
@@ -1086,7 +1093,7 @@ dependencies {
     }
 
     if (toolingServerRunner?.isRunningOrStarting != true) {
-      val envs = TermuxShellEnvironment().getEnvironment(this, false)
+      val envs = HashMap<String, String>().apply { Environment.putEnvironment(this, false) }
       toolingServerRunner = ToolingServerRunner(listener, this).also { it.startAsync(envs) }
       return
     }

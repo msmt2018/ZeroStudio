@@ -27,10 +27,13 @@ import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalScreen
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsInstaller
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsDownloader
-import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsInstaller
+import com.zerostudio.idea.terminal.rootfs.RootfsInstaller
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -74,6 +77,14 @@ fun Downloader(
     var needsDownload by remember { mutableStateOf(false) }
     var setupError by remember { mutableStateOf<String?>(null) }
     var retryToken by remember { mutableIntStateOf(0) }
+    val needsRootfsBackend = Settings.working_Mode == WorkingMode.UBUNTU ||
+        Settings.working_Mode == WorkingMode.UBUNTU_ROOT ||
+        Settings.working_Mode == WorkingMode.DEBIAN ||
+        Settings.working_Mode == WorkingMode.DEBIAN_ROOT
+    var selectedBackend by remember {
+        mutableStateOf(RootfsRuntimeBackend.resolve(Settings.rootfs_execution_backend).id)
+    }
+    var backendConfirmed by remember { mutableStateOf(!needsRootfsBackend) }
 
     fun appendInstallerLog(line: String) {
         installerLogs += line
@@ -88,7 +99,8 @@ fun Downloader(
         }
     }
 
-    LaunchedEffect(retryToken) {
+    LaunchedEffect(retryToken, backendConfirmed) {
+        if (!backendConfirmed) return@LaunchedEffect
         progress = 0f
         rootfsProgress = 0f
         rootfsSpeedBytes = 0L
@@ -114,12 +126,35 @@ fun Downloader(
             } ?: throw RuntimeException("Unsupported CPU")
 
             val urls = abiMap[abi] ?: throw RuntimeException("Unsupported CPU ABI: $abi")
-            val ubuntuArtifact = if (
-                workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
+            val rootfsArtifact = if (
+                workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)
             ) {
-                UbuntuRootfsCatalog.resolve(Settings.linux_distribution_version, abi)
+                ((if (Settings.use_custom_rootfs_url) {
+                    UbuntuRootfsCatalog.resolveCustom(Settings.custom_rootfs_url, abi)
+                } else {
+                    UbuntuRootfsCatalog.resolve(Settings.linux_distribution_version, abi)
+                })?.let { artifact ->
+                    if (artifact.distribution != "custom") artifact
+                    else artifact.copy(
+                        distribution = if (workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT) "debian" else "ubuntu",
+                    )
+                }) ?: throw IllegalStateException(
+                    if (Settings.use_custom_rootfs_url) {
+                        "Custom Rootfs URL is invalid or does not match a supported archive: ${Settings.custom_rootfs_url}"
+                    } else {
+                        "RootFS ${Settings.linux_distribution_version} is not available for Android ABI $abi"
+                    }
+                )
+            } else {
+                null
+            }
+
+            val debianArtifact = if (
+                workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
+            ) {
+                DebianRootfsCatalog.resolve(Settings.debian_distribution_version, abi)
                     ?: throw IllegalStateException(
-                        "Ubuntu ${Settings.linux_distribution_version} is not available for Android ABI $abi"
+                        "Debian ${Settings.debian_distribution_version} is not available for Android ABI $abi"
                     )
             } else {
                 null
@@ -130,6 +165,8 @@ fun Downloader(
                 WorkingMode.ARCH_ROOT -> urls.arch ?: throw RuntimeException("Arch Linux is not supported for ABI: $abi")
                 WorkingMode.UBUNTU,
                 WorkingMode.UBUNTU_ROOT -> listOf(ubuntuArtifact!!.downloadUrl)
+                WorkingMode.DEBIAN,
+                WorkingMode.DEBIAN_ROOT -> listOf(debianArtifact!!.downloadUrl)
                 else -> listOf(urls.alpine)
             }
 
@@ -138,11 +175,17 @@ fun Downloader(
                 WorkingMode.ARCH_ROOT -> "arch.tar.gz"
                 WorkingMode.UBUNTU,
                 WorkingMode.UBUNTU_ROOT -> ubuntuArtifact!!.localArchiveFileName
+                WorkingMode.DEBIAN,
+                WorkingMode.DEBIAN_ROOT -> debianArtifact!!.localArchiveFileName
                 else -> "alpine.tar.gz"
             }
 
             val rootfsDownload = if (ubuntuArtifact == null) {
-                DownloadFile(rootfsUrls, Rootfs.reTerminal.child(rootfsFileName))
+                DownloadFile(
+                    rootfsUrls,
+                    Rootfs.reTerminal.child(rootfsFileName),
+                    expectedSha256 = debianArtifact?.sha256,
+                )
             } else {
                 null
             }
@@ -154,13 +197,15 @@ fun Downloader(
             )
 
             needsDownload = filesToDownload.any { !it.outputFile.exists() } ||
-                (ubuntuArtifact != null && !Rootfs.reTerminal.child(ubuntuArtifact.localArchiveFileName).isFile)
+                (ubuntuArtifact != null && !Rootfs.reTerminal.child(ubuntuArtifact.localArchiveFileName).isFile) ||
+                (debianArtifact != null && !Rootfs.reTerminal.child(debianArtifact.localArchiveFileName).isFile)
             progressText = if (needsDownload) downloadingStr.format(0) else installingStr
 
             setupEnvironment(
                 filesToDownload,
                 workingMode,
                 ubuntuArtifact = ubuntuArtifact,
+                debianArtifact = debianArtifact,
                 archInstallStatus = archInstallingRootfsStr,
                 onProgress = { snapshot ->
                     activeFileName = snapshot.currentFileName
@@ -212,6 +257,61 @@ fun Downloader(
             appendInstallerLog("[error] $message")
             toast(message)
         }
+    }
+
+    if (needsRootfsBackend && !backendConfirmed) {
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("选择 Rootfs 运行后端") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("此选择将用于本次安装，并保存为默认运行后端。之后可在设置中随时切换。")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = selectedBackend == "proot", onClick = { selectedBackend = "proot" })
+                        Column {
+                            Text("PRoot（推荐）", style = MaterialTheme.typography.titleMedium)
+                            Text("默认后端；无需 Android Root，兼容性优先。", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = selectedBackend == "proroot",
+                            enabled = RootfsRuntimeBackend.isSupported(RootfsRuntimeBackend.PROROOT),
+                            onClick = { selectedBackend = "proroot" },
+                        )
+                        Column {
+                            Text("proroot", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+                                    "可选 ARM64 后端；首次启动时校验并安装运行组件。"
+                                } else {
+                                    "当前设备不支持：需要 Android 8.0+ 和 arm64-v8a。"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = false, enabled = false, onClick = null)
+                        Column {
+                            Text("chroot（暂不可用）", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                "需要 Android Root、挂载隔离和权限审计；完整后端尚未交付。",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    Settings.rootfs_execution_backend = selectedBackend
+                    backendConfirmed = true
+                }) { Text("确认并继续") }
+            },
+        )
     }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -420,6 +520,7 @@ private suspend fun setupEnvironment(
     filesToDownload: List<DownloadFile>,
     workingMode: Int,
     ubuntuArtifact: UbuntuRootfsArtifact?,
+    debianArtifact: DebianRootfsArtifact?,
     archInstallStatus: String,
     onProgress: (DownloadProgressSnapshot) -> Unit,
     onStatus: (String) -> Unit,
@@ -430,12 +531,12 @@ private suspend fun setupEnvironment(
     withContext(Dispatchers.IO) {
         try {
             var completedFiles = 0
-            val totalFiles = filesToDownload.size + if (ubuntuArtifact != null) 1 else 0
+            val totalFiles = filesToDownload.size + if (rootfsArtifact != null) 1 else 0
             val hasUsableArchRootfs = (workingMode == WorkingMode.ARCH || workingMode == WorkingMode.ARCH_ROOT) && hasExtractedArchRootfs()
 
             filesToDownload.forEach { file ->
                 val outputFile = file.outputFile.apply { parentFile?.mkdirs() }
-                val isRootfsFile = outputFile.name.endsWith(".tar.gz")
+                val isRootfsFile = outputFile.name.endsWith(".tar.gz") || outputFile.name.endsWith(".tar.xz")
                 val skipArchRootfsDownload = hasUsableArchRootfs && outputFile.name == "arch.tar.gz"
                 var skippedDownload = false
                 var downloadedNow = false
@@ -554,13 +655,13 @@ private suspend fun setupEnvironment(
                 }
             }
 
-            if (ubuntuArtifact != null) {
-                val archiveFile = Rootfs.reTerminal.child(ubuntuArtifact.localArchiveFileName)
+            if (rootfsArtifact != null) {
+                val archiveFile = Rootfs.reTerminal.child(rootfsArtifact.localArchiveFileName)
                 runOnUiThread { onStatus("Downloading ${archiveFile.name}") }
                 var lastSampleAt = System.nanoTime()
                 var lastDownloaded = 0L
                 var smoothedSpeed = 0.0
-                val result = UbuntuRootfsDownloader.download(ubuntuArtifact, archiveFile) { sample ->
+                val result = UbuntuRootfsDownloader.download(rootfsArtifact, archiveFile) { sample ->
                     val now = System.nanoTime()
                     val deltaNanos = now - lastSampleAt
                     if (deltaNanos > 0) {
@@ -619,11 +720,19 @@ private suspend fun setupEnvironment(
                 installArchRootfsIfNeeded { line ->
                     runOnUiThread { onInstallLog(line) }
                 }
-            } else if (workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT) {
-                val artifact = ubuntuArtifact
-                    ?: throw IllegalStateException("Ubuntu artifact was not resolved before installation")
-                runOnUiThread { onStatus("Installing Ubuntu ${artifact.release}") }
-                UbuntuRootfsInstaller.install(application!!, artifact) { line ->
+            } else if (workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)) {
+                val artifact = rootfsArtifact
+                    ?: throw IllegalStateException("RootFS artifact was not resolved before installation")
+                runOnUiThread { onStatus("Installing ${artifact.distribution.replaceFirstChar(Char::uppercase)} ${artifact.release}") }
+                RootfsInstaller.install(application!!, artifact) { line ->
+                    runOnUiThread { onInstallLog(line) }
+                }
+            } else if (workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT) {
+                val artifact = debianArtifact
+                    ?: throw IllegalStateException("Debian artifact was not resolved before installation")
+                val archive = Rootfs.reTerminal.child(artifact.localArchiveFileName)
+                runOnUiThread { onStatus("Installing Debian ${artifact.release}") }
+                DebianRootfsInstaller.install(application!!, artifact, archive) { line ->
                     runOnUiThread { onInstallLog(line) }
                 }
             }
@@ -970,6 +1079,8 @@ private fun modeLabel(workingMode: Int): String = when (workingMode) {
     WorkingMode.ARCH_ROOT -> "ARCH ROOT"
     WorkingMode.UBUNTU -> "UBUNTU ${Settings.linux_distribution_version}"
     WorkingMode.UBUNTU_ROOT -> "UBUNTU ${Settings.linux_distribution_version} ROOT"
+    WorkingMode.DEBIAN -> "DEBIAN ${Settings.debian_distribution_version}"
+    WorkingMode.DEBIAN_ROOT -> "DEBIAN ${Settings.debian_distribution_version} ROOT"
     WorkingMode.ALPINE_ROOT -> "ALPINE ROOT"
     else -> "ALPINE"
 }

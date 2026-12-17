@@ -36,7 +36,7 @@ data class ActionTreeDiagnosticReason(
  * Hidden nodes are intentionally retained here even though normal renderers omit them from
  * [ActionTreeSnapshot.nodes]. The trace contains metadata only and never captures handler objects.
  */
-data class ActionTreeNodeDiagnostic(
+class ActionTreeNodeDiagnostic(
   val nodeId: ActionNodeId,
   val actionId: ActionId? = null,
   val title: String? = null,

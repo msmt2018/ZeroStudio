@@ -1,5 +1,5 @@
 #!/system/bin/sh
-set -e
+set -eu
 
 ROOTFS_ID=${TERMIX_ROOTFS_ID:-ubuntu-24.04-arm64}
 ROOTFS_DIR=$PREFIX/files/LinuxSystem/$ROOTFS_ID
@@ -204,6 +204,18 @@ if [ -d /opt/zerostudio/env.d ]; then
     [ -f "$env_file" ] && . "$env_file"
   done
 fi
+# Environment.java describes Android-host paths. Keep those toolchain variables,
+# but restore Ubuntu's own HOME, temporary directory and dynamic-linker scope.
+export HOME=/root
+export TMPDIR=/tmp
+unset LD_LIBRARY_PATH
+PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+[ -n "${JAVA_HOME:-}" ] && PATH="$JAVA_HOME/bin:$PATH"
+[ -n "${ANDROID_HOME:-}" ] && PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+[ -n "${ANDROID_HOME:-}" ] && PATH="$ANDROID_HOME/platform-tools:$PATH"
+[ -n "${CMAKE_HOME:-}" ] && PATH="$CMAKE_HOME/bin:$PATH"
+[ -n "${PROTOC_HOME:-}" ] && PATH="$PROTOC_HOME:$PATH"
+export PATH
 DEVENV
 fi
 chmod 1777 "$ROOTFS_DIR/tmp" 2>/dev/null || true
@@ -270,4 +282,4 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # Start through the guest shell instead of /usr/bin/env. Ubuntu 25.10+ may ship
 # coreutils as hardlinked multicall applets; after link2symlink extraction, env can
 # reject the .l2s.* backing name even though the rootfs is otherwise usable.
-exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
+exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then . "$TERMIX_ENV_FILE"; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -i; elif [ -x /bin/bash ]; then exec /bin/bash -i; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -i; else exec /bin/sh -i; fi'

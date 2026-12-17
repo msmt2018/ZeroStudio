@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.LibraryExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.tasks.testing.Test
 
@@ -6,7 +7,7 @@ plugins {
     `maven-publish`
 }
 
-android {
+extensions.configure<LibraryExtension> {
     namespace = "com.zerostudio.idea.terminal.emulator"
 
     defaultConfig {

@@ -175,7 +175,10 @@ fun ProjectManagerPage(onOpenProject: (String) -> Unit) {
     val tab = selectedTab ?: return@LaunchedEffect
     val key = tab.stableKey()
     loadingState[key] = true
-    tabProjectsState[key] = withContext(Dispatchers.IO) { scanTopLevelProjects(tab).distinct().sortedBy { File(it).name.lowercase() } }
+    tabProjectsState[key] = withContext(Dispatchers.IO) {
+      Environment.ensureProjectsDirectoryAsync().join()
+      scanTopLevelProjects(tab).distinct().sortedBy { File(it).name.lowercase() }
+    }
     loadingState[key] = false
   }
 

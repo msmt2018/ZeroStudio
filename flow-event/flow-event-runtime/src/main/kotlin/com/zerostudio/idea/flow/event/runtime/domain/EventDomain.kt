@@ -17,6 +17,8 @@ import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHub
 import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
+import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventDeliveryOutcome
+import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventKind
 import com.zerostudio.idea.flow.event.runtime.operation.OperationHandle
 import com.zerostudio.idea.flow.event.runtime.operation.OperationLifecycleRegistry
 import com.zerostudio.idea.flow.event.runtime.resource.ResourceLease
@@ -80,34 +82,53 @@ public class EventDomain internal constructor(
     event: T,
     metadata: EventMetadata,
   ): ScopedDeliveryResult {
-    require(metadata.scopeId.value == scope.id.value) {
-      "Event metadata scope does not match domain scope"
-    }
-
-    return coroutineScope {
-      val operation = async(start = CoroutineStart.LAZY) {
-        bus.publishScoped(topic, event, scope, metadata)
+    val startedAt = System.nanoTime()
+    var failure: Throwable? = null
+    var deliveryOutcome: RuntimeEventDeliveryOutcome? = null
+    try {
+      require(metadata.scopeId.value == scope.id.value) {
+        "Event metadata scope does not match domain scope"
       }
-      val accepted = synchronized(lifecycleLock) {
-        if (stateRef.get() == DomainState.OPEN && domainJob.isActive) {
-          activeOperations.add(operation)
-          true
-        } else {
-          false
+
+      val result = coroutineScope {
+        val operation = async(start = CoroutineStart.LAZY) {
+          bus.publishScoped(topic, event, scope, metadata)
+        }
+        val accepted = synchronized(lifecycleLock) {
+          if (stateRef.get() == DomainState.OPEN && domainJob.isActive) {
+            activeOperations.add(operation)
+            true
+          } else {
+            false
+          }
+        }
+        if (!accepted) {
+          operation.cancel()
+          operation.join()
+          error("Cannot publish through a closing domain")
+        }
+
+        try {
+          operation.start()
+          operation.await()
+        } finally {
+          synchronized(lifecycleLock) { activeOperations.remove(operation) }
         }
       }
-      if (!accepted) {
-        operation.cancel()
-        operation.join()
-        error("Cannot publish through a closing domain")
-      }
-
-      try {
-        operation.start()
-        operation.await()
-      } finally {
-        synchronized(lifecycleLock) { activeOperations.remove(operation) }
-      }
+      deliveryOutcome = result.toRuntimeEventDeliveryOutcome()
+      return result
+    } catch (cause: Throwable) {
+      failure = cause
+      throw cause
+    } finally {
+      hub.observe(
+        kind = RuntimeEventKind.PUBLISH,
+        startedAtNanos = startedAt,
+        topicId = topic.id,
+        scopeType = scope.type,
+        deliveryOutcome = deliveryOutcome,
+        failure = failure,
+      )
     }
   }
 
@@ -116,15 +137,34 @@ public class EventDomain internal constructor(
     event: T,
     metadata: EventMetadata,
   ): ScopedDeliveryResult {
-    require(metadata.scopeId.value == scope.id.value) {
-      "Event metadata scope does not match domain scope"
-    }
-
-    return synchronized(lifecycleLock) {
-      check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
-        "Cannot publish through an inactive domain"
+    val startedAt = System.nanoTime()
+    var failure: Throwable? = null
+    var deliveryOutcome: RuntimeEventDeliveryOutcome? = null
+    try {
+      require(metadata.scopeId.value == scope.id.value) {
+        "Event metadata scope does not match domain scope"
       }
-      bus.tryPublishScoped(topic, event, scope, metadata)
+
+      val result = synchronized(lifecycleLock) {
+        check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
+          "Cannot publish through an inactive domain"
+        }
+        bus.tryPublishScoped(topic, event, scope, metadata)
+      }
+      deliveryOutcome = result.toRuntimeEventDeliveryOutcome()
+      return result
+    } catch (cause: Throwable) {
+      failure = cause
+      throw cause
+    } finally {
+      hub.observe(
+        kind = RuntimeEventKind.TRY_PUBLISH,
+        startedAtNanos = startedAt,
+        topicId = topic.id,
+        scopeType = scope.type,
+        deliveryOutcome = deliveryOutcome,
+        failure = failure,
+      )
     }
   }
 
@@ -134,6 +174,8 @@ public class EventDomain internal constructor(
     options: SubscriptionOptions<T> = SubscriptionOptions(),
     onEvent: suspend (EventEnvelope<T>) -> Unit,
   ): SubscriptionHandle {
+    val startedAt = System.nanoTime()
+    var failure: Throwable? = null
     gate.lock()
     try {
       check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
@@ -149,8 +191,18 @@ public class EventDomain internal constructor(
       )
       subscriptions.add(handle)
       return handle
+    } catch (cause: Throwable) {
+      failure = cause
+      throw cause
     } finally {
       gate.unlock()
+      hub.observe(
+        kind = RuntimeEventKind.SUBSCRIBE,
+        startedAtNanos = startedAt,
+        topicId = topic.id,
+        scopeType = scope.type,
+        failure = failure,
+      )
     }
   }
 
@@ -163,14 +215,20 @@ public class EventDomain internal constructor(
     id: String,
     releaseResource: suspend () -> Unit,
   ): ResourceLease {
+    val startedAt = System.nanoTime()
+    var failure: Throwable? = null
     gate.lock()
     try {
       check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
         "Cannot register a resource lease on an inactive domain"
       }
       return resourceLeases.register(id, releaseResource)
+    } catch (cause: Throwable) {
+      failure = cause
+      throw cause
     } finally {
       gate.unlock()
+      hub.observe(RuntimeEventKind.RESOURCE_LEASE_REGISTERED, startedAt, scopeType = scope.type, failure = failure)
     }
   }
 
@@ -185,14 +243,20 @@ public class EventDomain internal constructor(
     id: OperationId,
     worker: Job,
   ): OperationHandle {
+    val startedAt = System.nanoTime()
+    var failure: Throwable? = null
     gate.lock()
     try {
       check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
         "Cannot register an operation on an inactive domain"
       }
       return operations.register(id, worker)
+    } catch (cause: Throwable) {
+      failure = cause
+      throw cause
     } finally {
       gate.unlock()
+      hub.observe(RuntimeEventKind.OPERATION_REGISTERED, startedAt, scopeType = scope.type, failure = failure)
     }
   }
 
@@ -207,14 +271,20 @@ public class EventDomain internal constructor(
     timeout: Duration,
     cancelTransport: () -> Unit,
   ): PendingRequest<T> {
+    val startedAt = System.nanoTime()
+    var failure: Throwable? = null
     gate.lock()
     try {
       check(stateRef.get() == DomainState.OPEN && domainJob.isActive) {
         "Cannot open a request on an inactive domain"
       }
       return requests.open(id, timeout, cancelTransport)
+    } catch (cause: Throwable) {
+      failure = cause
+      throw cause
     } finally {
       gate.unlock()
+      hub.observe(RuntimeEventKind.REQUEST_OPENED, startedAt, scopeType = scope.type, failure = failure)
     }
   }
 
@@ -223,6 +293,21 @@ public class EventDomain internal constructor(
 
   public val activeRequestCount: Int
     get() = requests.size
+
+  /**
+   * Returns a payload-free, best-effort snapshot of this domain's owned runtime resources.
+   * Counts are sampled independently and are intended for diagnostics, not synchronization.
+   */
+  public fun healthSnapshot(): DomainHealthSnapshot = DomainHealthSnapshot(
+    scopeId = scope.id,
+    scopeType = scope.type,
+    state = stateRef.get(),
+    inFlightPublishCount = synchronized(lifecycleLock) { activeOperations.size },
+    activeSubscriptionCount = subscriptions.size,
+    activeOperationCount = operations.size,
+    pendingRequestCount = requests.size,
+    resourceLeaseCount = resourceLeases.size,
+  )
 
   public fun findOperation(id: OperationId): OperationHandle? = operations.find(id)
 
@@ -251,6 +336,7 @@ public class EventDomain internal constructor(
       return
     }
 
+    val closeStartedAt = System.nanoTime()
     var failure: Throwable? = null
     withContext(NonCancellable) {
       val operationsToCancel = synchronized(lifecycleLock) { activeOperations.toList() }
@@ -303,6 +389,7 @@ public class EventDomain internal constructor(
         gate.unlock()
       }
 
+      hub.observe(RuntimeEventKind.DOMAIN_CLOSED, closeStartedAt, scopeType = scope.type, failure = failure)
       val closeFailure = failure
       if (closeFailure == null) {
         closeCompleted.complete(Unit)
@@ -321,3 +408,12 @@ public class EventDomain internal constructor(
     return current
   }
 }
+
+
+private fun ScopedDeliveryResult.toRuntimeEventDeliveryOutcome(): RuntimeEventDeliveryOutcome =
+  when (this) {
+    is ScopedDeliveryResult.Accepted -> RuntimeEventDeliveryOutcome.ACCEPTED
+    is ScopedDeliveryResult.PartiallyAccepted -> RuntimeEventDeliveryOutcome.PARTIALLY_ACCEPTED
+    ScopedDeliveryResult.NoSubscribers -> RuntimeEventDeliveryOutcome.NO_SUBSCRIBERS
+    is ScopedDeliveryResult.Rejected -> RuntimeEventDeliveryOutcome.REJECTED
+  }

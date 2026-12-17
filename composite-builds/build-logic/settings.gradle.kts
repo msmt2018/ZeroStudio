@@ -22,6 +22,8 @@ pluginManagement {
   repositories {
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     gradlePluginPortal()
+    // Alternate Central endpoint prevents a rate-limited primary host from aborting plugin resolution.
+    maven("https://repo1.maven.org/maven2/")
     mavenCentral()
     google()
   }
@@ -31,6 +33,7 @@ dependencyResolutionManagement {
   repositories {
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
+    maven("https://repo1.maven.org/maven2/")
     mavenCentral()
   }
 

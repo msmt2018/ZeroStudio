@@ -1,6 +1,6 @@
 # Editor Flow Streams and Backpressure
 
-Status: design contract; implementation pending. No tests are introduced in this phase.
+Status: partially implemented. The bounded ordered delta stream now reserves consumers before collection attachment and records an explicit gap if the stream head advances during that handoff. Other stream families and concrete consumer adapters remain production work. No Editor test source or test plan is introduced in this phase.
 
 ## Stream families
 
@@ -43,3 +43,17 @@ Every async result carries document identity, stream generation, consumed revisi
 No full-document payload in ordinary events. Buffer budgets include event count and estimated payload bytes. Journal retention has byte/entry/checkpoint budgets. Render work is bounded to visible range and overscan. Diagnostics never capture document text.
 
 Ordering is per document stream generation; no global total order across documents is promised. Core EventSequence is not DocumentSequence or DocumentRevision. Performance gains require later measured baselines; this specification is not benchmark evidence.
+
+
+## Consumer registration and attachment race fencing — 2026-12-15
+
+A consumer registration is now reserved in the stream registry before its Flow collector starts. This closes the handoff window between reading the current stream cursor and the collector's `onSubscription` callback:
+
+- `registerConsumer` atomically inserts a pending registration under the stream state lock.
+- `DocumentStreamState.pendingSubscriberCount` distinguishes reserved registrations from attached collectors; `activeSubscriberCount` counts attached collectors only.
+- If a producer commits while a registration is pending, the stream advances its authoritative head, marks `requiresSnapshotForAllConsumers`, and returns `ConsumersRequireSnapshot` rather than emitting into a SharedFlow with no attached collector.
+- Attachment accepts a now-stale reserved cursor only when the stream has explicitly recorded that recovery is required. The state signal then drives Journal replay or snapshot recovery; the missed delta is never silently treated as delivered.
+- A pending registration can be explicitly unregistered if its collector is cancelled before it starts. Attached registrations detach through Flow completion.
+- DRAIN waits for both attached and pending registrations to leave.
+
+The consumer Runtime owns this reservation cleanup through `EditorDocumentConsumerSession.closeAndJoin()`. No Editor test source or test plan was added; exact-head compilation remains unverified.
