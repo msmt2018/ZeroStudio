@@ -82,8 +82,8 @@
 
           <activity
                android:exported="true"
-               android:theme="@style/AppTheme.Splash"
-               android:name=".activities.SplashActivity">
+               android:name=".activities.MainActivity"
+               android:theme="@style/Theme.AndroidIDE">
                <intent-filter>
                     <action android:name="android.intent.action.MAIN" />
                     <category android:name="android.intent.category.LAUNCHER" />
@@ -96,10 +96,6 @@
                android:configChanges="orientation|screenSize|screenLayout"
                android:name=".activities.OnboardingActivity"/>
           
-          <activity
-               android:exported="false"
-               android:name=".activities.MainActivity"
-               android:theme="@style/Theme.AndroidIDE" />
 
           <activity
                android:configChanges="orientation|screenSize"
