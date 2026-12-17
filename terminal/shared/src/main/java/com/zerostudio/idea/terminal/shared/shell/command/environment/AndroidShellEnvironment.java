@@ -5,7 +5,6 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import com.zerostudio.idea.terminal.shared.shell.command.ExecutionCommand;
-import com.zerostudio.idea.utils.Environment;
 
 import java.io.File;
 import java.util.HashMap;
@@ -32,12 +31,6 @@ public class AndroidShellEnvironment extends UnixShellEnvironment {
     @Override
     public HashMap<String, String> getEnvironment(@NonNull Context currentPackageContext, boolean isFailSafe) {
         HashMap<String, String> environment = new HashMap<>();
-
-        // Initialize and reuse the IDE-wide toolchain paths (JDK, Android SDK, NDK,
-        // CMake, Kotlin, Gradle and shared temporary directories). Shell-specific
-        // variables below intentionally override host defaults where required.
-        Environment.init(currentPackageContext.getApplicationContext());
-        Environment.putEnvironment(environment, isFailSafe);
 
         environment.put(ENV_HOME, "/");
         environment.put(ENV_LANG, "en_US.UTF-8");
