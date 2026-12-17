@@ -149,23 +149,22 @@ class OnboardingActivity : AppIntro2() {
     }
   }
 
-  override fun onResume() {
-    super.onResume()
-    tryNavigateToMainIfSetupIsCompleted()
-  }
-
   override fun onDonePressed(currentFragment: Fragment?) {
     if (!IDEBuildConfigProvider.getInstance().supportsCpuAbi()) {
       finishAffinity()
       return
     }
 
-    if (!SdkChecker.isEnvironmentReadySync() && currentFragment is OdSdkToolInstallFragment) {
-      flashError(getString(string.msg_install_tools))
+    // Perform the full environment/permission validation once per explicit
+    // completion attempt, not again from onResume after every Activity return.
+    if (!isSetupCompleted()) {
+      if (currentFragment is OdSdkToolInstallFragment) {
+        flashError(getString(string.msg_install_tools))
+      }
       return
     }
 
-    tryNavigateToMainIfSetupIsCompleted()
+    persistCompletionAndOpenMain()
   }
 
   fun onSetupCompleted() {
@@ -222,15 +221,17 @@ class OnboardingActivity : AppIntro2() {
   }
 
   private fun tryNavigateToMainIfSetupIsCompleted(): Boolean {
-    if (isSetupCompleted()) {
-      // Persist completion and the exact JDK/SDK anchors only after all onboarding
-      // requirements pass. The normal launcher path will not rescan these trees.
-      if (!StartupStateStore.markSetupComplete(this)) return false
-      startActivity(Intent(this, MainActivity::class.java))
-      finish()
-      return true
-    }
-    return false
+    if (!isSetupCompleted()) return false
+    return persistCompletionAndOpenMain()
+  }
+
+  private fun persistCompletionAndOpenMain(): Boolean {
+    // Persist completion and exact JDK/SDK anchors only after full checks pass.
+    // Normal launches validate only these two saved anchors, never scan directories.
+    if (!StartupStateStore.markSetupComplete(this)) return false
+    startActivity(Intent(this, MainActivity::class.java))
+    finish()
+    return true
   }
 
   private fun isInstalledOnSdCard(): Boolean {
