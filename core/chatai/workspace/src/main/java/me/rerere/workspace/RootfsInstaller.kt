@@ -105,7 +105,16 @@ class RootfsInstaller(
         connection.readTimeout = 5_000
         connection.instanceFollowRedirects = true
         try {
-            if (connection.responseCode !in 200..299) return
+            val responseCode = connection.responseCode
+            // A missing sibling manifest is valid for custom archives. Network
+            // failures and server errors are not: silently skipping verification
+            // would turn a transient outage into an integrity bypass.
+            if (responseCode == HttpURLConnection.HTTP_NOT_FOUND ||
+                responseCode == HttpURLConnection.HTTP_GONE
+            ) return
+            require(responseCode in 200..299) {
+                "Unable to retrieve Rootfs SHA256SUMS: HTTP $responseCode"
+            }
             val manifest = connection.inputStream.bufferedReader().use { it.readText() }
             val archiveName = URL(cleanUrl).path.substringAfterLast('/')
             val expected = manifest.lineSequence()
@@ -127,11 +136,6 @@ class RootfsInstaller(
                     "Rootfs SHA-256 mismatch: expected $expected, got $actual"
                 )
             }
-        } catch (error: IllegalStateException) {
-            throw error
-        } catch (_: Exception) {
-            // A custom URL may not publish a sibling manifest. The archive is
-            // still checked by the gzip/xz decoder and tar structure validator.
         } finally {
             connection.disconnect()
         }
