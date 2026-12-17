@@ -2,7 +2,13 @@ package com.zerostudio.idea.flow.event.runtime.monitoring
 
 import java.util.concurrent.CancellationException
 
-/** Sanitized failure category; Runtime observations never retain exception messages or objects. */
+/**
+ * Sanitized, fixed-cardinality failure category.
+ *
+ * The mapping deliberately does not retain exception class names, messages, stack traces or
+ * Throwable references. Cancellation remains distinguishable from an operational failure while
+ * still marking the observed Runtime operation as not successfully completed.
+ */
 public enum class RuntimeEventFailureKind {
   CANCELLED,
   INVALID_ARGUMENT,
