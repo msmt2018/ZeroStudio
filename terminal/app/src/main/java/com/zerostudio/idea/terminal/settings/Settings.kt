@@ -52,7 +52,7 @@ object Settings {
 
     /** Linux userspace execution backend: auto, proot, proroot, or chroot. */
     var rootfs_execution_backend
-        get() = Preference.getString(key = "rootfs_execution_backend", default = "auto")
+        get() = Preference.getString(key = "rootfs_execution_backend", default = "proot")
         set(value) = Preference.setString(key = "rootfs_execution_backend", value)
 
     /** Ubuntu release used to select the versioned rootfs archive. */
