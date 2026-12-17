@@ -40,24 +40,11 @@ import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.resources.localization.LocaleProvider
-import com.zerostudio.idea.syntax.colorschemes.SchemeAndroidIDE
 import com.zerostudio.idea.ui.themes.IDETheme
 import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.RecyclableObjectPool
 import com.zerostudio.idea.utils.flashError
-import com.zerostudio.idea.terminal.shared.logger.Logger
-import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
-import com.zerostudio.idea.terminal.shared.termux.file.TermuxFileUtils
-import com.zerostudio.idea.terminal.shared.termux.settings.preferences.TermuxAppSharedPreferences
-import com.zerostudio.idea.terminal.shared.termux.settings.properties.TermuxAppSharedProperties
-import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
-import com.zerostudio.idea.terminal.shared.termux.shell.am.TermuxAmSocketServer
-import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
-import com.zerostudio.idea.terminal.shared.termux.theme.TermuxThemeUtils
-import com.zerostudio.idea.terminal.libcommons.application as termuxApplication
-import com.zerostudio.idea.terminal.resources.Res as TermuxRes
 import dagger.hilt.android.HiltAndroidApp
-import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import java.lang.Thread.UncaughtExceptionHandler
 import kotlin.system.exitProcess
 import javax.inject.Inject
@@ -161,58 +148,8 @@ class IDEApplication : BaseApplication() {
       DynamicColors.applyToActivitiesIfAvailable(this)
     }
 
-    EditorColorScheme.setDefault(SchemeAndroidIDE.newInstance(null))
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
-  }
-
-  /**
-   * Initializes the Termux shared runtime services required by ZeroStudio's
-   * terminal integration. Terminal UI and session lifecycle are owned by
-   * :terminal:app; this class initializes shared shell/environment services.
-   */
-  private fun initializeTermuxRuntime() {
-    val context = applicationContext
-
-    Logger.setDefaultLogTag(TermuxConstants.TERMUX_APP_NAME)
-    Logger.logDebug("Starting Application")
-
-    TermuxAppSharedPreferences.build(context)?.let { preferences ->
-      preferences.setLogLevel(null, preferences.logLevel)
-    }
-
-    val properties = TermuxAppSharedProperties.init(context)
-    TermuxShellManager.init(context)
-    TermuxThemeUtils.setAppNightMode(properties.nightMode)
-
-    val filesDirectoryError =
-        TermuxFileUtils.isTermuxFilesDirectoryAccessible(this, true, true)
-    val isTermuxFilesDirectoryAccessible = filesDirectoryError == null
-
-    if (isTermuxFilesDirectoryAccessible) {
-      Logger.logInfo(TERMUX_LOG_TAG, "Termux files directory is accessible")
-
-      val appsDirectoryError = TermuxFileUtils.isAppsTermuxAppDirectoryAccessible(true, true)
-      if (appsDirectoryError != null) {
-        Logger.logErrorExtended(
-            TERMUX_LOG_TAG,
-            "Create apps/termux-app directory failed\n$appsDirectoryError",
-        )
-        return
-      }
-
-      TermuxAmSocketServer.setupTermuxAmSocketServer(context)
-    } else {
-      Logger.logErrorExtended(
-          TERMUX_LOG_TAG,
-          "Termux files directory is not accessible\n$filesDirectoryError",
-      )
-    }
-
-    TermuxShellEnvironment.init(this)
-    if (isTermuxFilesDirectoryAccessible) {
-      TermuxShellEnvironment.writeEnvironmentToFile(this)
-    }
   }
 
   /**
