@@ -1,13 +1,49 @@
 package com.zerostudio.idea.flow.event.runtime.monitoring
 
-import java.util.Collections
 
 /** Fixed-bucket latency histogram snapshot. Bounds are inclusive upper limits in nanoseconds. */
-public data class EventLatencySnapshot(
-  public val upperBoundsNanos: List<Long>,
-  public val bucketCounts: List<Long>,
+public class EventLatencySnapshot(
+  upperBoundsNanos: List<Long>,
+  bucketCounts: List<Long>,
   public val sampleCount: Long,
-)
+) {
+  public val upperBoundsNanos: List<Long> = immutableSnapshotList(upperBoundsNanos)
+  public val bucketCounts: List<Long> = immutableSnapshotList(bucketCounts)
+
+  init {
+    require(sampleCount >= 0L)
+    require(this.upperBoundsNanos.all { it >= 0L })
+    require(this.upperBoundsNanos.zipWithNext().all { (left, right) -> left < right })
+    require(this.bucketCounts.size == this.upperBoundsNanos.size + 1)
+    require(this.bucketCounts.all { it >= 0L })
+  }
+
+  public operator fun component1(): List<Long> = upperBoundsNanos
+  public operator fun component2(): List<Long> = bucketCounts
+  public operator fun component3(): Long = sampleCount
+
+  public fun copy(
+    upperBoundsNanos: List<Long> = this.upperBoundsNanos,
+    bucketCounts: List<Long> = this.bucketCounts,
+    sampleCount: Long = this.sampleCount,
+  ): EventLatencySnapshot = EventLatencySnapshot(upperBoundsNanos, bucketCounts, sampleCount)
+
+  override fun equals(other: Any?): Boolean =
+    this === other || (other is EventLatencySnapshot &&
+      upperBoundsNanos == other.upperBoundsNanos &&
+      bucketCounts == other.bucketCounts &&
+      sampleCount == other.sampleCount)
+
+  override fun hashCode(): Int {
+    var result = upperBoundsNanos.hashCode()
+    result = 31 * result + bucketCounts.hashCode()
+    result = 31 * result + sampleCount.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "EventLatencySnapshot(upperBoundsNanos=$upperBoundsNanos, bucketCounts=$bucketCounts, sampleCount=$sampleCount)"
+}
 
 /** Constant-memory latency histogram with no dynamic labels. */
 internal class EventLatencyTracker {
@@ -31,8 +67,8 @@ internal class EventLatencyTracker {
 
   @Synchronized
   fun snapshot(): EventLatencySnapshot = EventLatencySnapshot(
-    upperBoundsNanos = Collections.unmodifiableList(bounds.toList()),
-    bucketCounts = Collections.unmodifiableList(counts.toList()),
+    upperBoundsNanos = bounds.toList(),
+    bucketCounts = counts.toList(),
     sampleCount = total,
   )
 }
