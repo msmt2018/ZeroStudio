@@ -1,3 +1,6 @@
+import java.net.URL
+import java.security.MessageDigest
+
 import com.android.build.api.dsl.LibraryExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
@@ -61,7 +64,6 @@ val downloadProRootBinaries by tasks.registering {
 
 
 extensions.configure<LibraryExtension> {
-    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
     sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
     namespace = "com.zerostudio.idea.terminal"
 
