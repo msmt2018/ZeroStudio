@@ -331,7 +331,7 @@ else
   probe_guest_bins
 fi
 
-mkdir -p "$ROOTFS_DIR/tmp" "$ROOTFS_DIR/root" "$ROOTFS_DIR/proc" "$ROOTFS_DIR/sys" "$ROOTFS_DIR/dev" "$TERMIX_PREFIX/tmp" 2>/dev/null || true
+mkdir -p "$ROOTFS_DIR/tmp" "$ROOTFS_DIR/root" "$ROOTFS_DIR/home/zerostudio" "$ROOTFS_DIR/proc" "$ROOTFS_DIR/sys" "$ROOTFS_DIR/dev" "$TERMIX_PREFIX/tmp" 2>/dev/null || true
 # Shared ZeroStudio development toolchain; kept outside individual distro rootfs.
 DEV_ENV_DIR="$TERMIX_PREFIX/dev-environment"
 mkdir -p "$DEV_ENV_DIR/bin" "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/android-sdk" "$DEV_ENV_DIR/rustup" "$DEV_ENV_DIR/cargo" "$DEV_ENV_DIR/gradle" "$DEV_ENV_DIR/env.d"
@@ -390,7 +390,7 @@ fi
 ARGS="--kill-on-exit"
 # Keep the Android host's native-library search path out of the guest glibc environment.
 ARGS="$ARGS -E LD_LIBRARY_PATH="
-ARGS="$ARGS -w /root"
+ARGS="$ARGS -w ${TERMIX_ROOTFS_HOME:-/root}"
 
 for system_mnt in /apex /odm /product /system /system_ext /vendor \
  /linkerconfig/ld.config.txt \
@@ -424,7 +424,7 @@ ARGS="$ARGS -r $ROOTFS_DIR"
 # Apply the session Environment after Ubuntu/Debian login profile defaults.
 mkdir -p "$ROOTFS_DIR/etc/profile.d"
 printf '%s\n' 'if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then' '  . "$TERMIX_ENV_FILE"' 'fi' > "$ROOTFS_DIR/etc/profile.d/zerostudio-environment.sh"
-ARGS="$ARGS -0"
+if [ "${TERMIX_ROOTFS_ROOT:-1}" = "1" ]; then ARGS="$ARGS -0"; fi
 ARGS="$ARGS --link2symlink"
 ARGS="$ARGS --sysvipc"
 ARGS="$ARGS -L"
@@ -442,11 +442,13 @@ if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
   # Use only proroot's documented CLI options; unsupported PRoot-only switches
   # such as --sysvipc, -E and --kill-on-exit are intentionally omitted.
   unset LD_LIBRARY_PATH
-  exec "$PROROOT_BIN" -r "$ROOTFS_DIR" -w /root -0 --link2symlink \
+  PROROOT_ROOT_ARGS=""
+  if [ "${TERMIX_ROOTFS_ROOT:-1}" = "1" ]; then PROROOT_ROOT_ARGS="-0"; fi
+  exec "$PROROOT_BIN" -r "$ROOTFS_DIR" -w "${TERMIX_ROOTFS_HOME:-/root}" $PROROOT_ROOT_ARGS --link2symlink \
     -b /dev -b /proc -b /sys -b /data -b /sdcard -b /storage \
     -b "$TERMIX_PREFIX" -b "$DEV_ENV_DIR:/opt/zerostudio" \
     -b "$ROOTFS_DIR/tmp:/dev/shm" \
     -b /proc/self/fd:/dev/fd \
-    "$GUEST_SH" -lc 'unset LD_LIBRARY_PATH; export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
+    "$GUEST_SH" -lc 'unset LD_LIBRARY_PATH; export HOME="${TERMIX_ROOTFS_HOME:-/root}" TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; mkdir -p "$HOME" 2>/dev/null || true; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
 fi
-exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME=/root TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
+exec "$LINKER" "$PROOT_BIN" $ARGS "$GUEST_SH" -lc 'export HOME="${TERMIX_ROOTFS_HOME:-/root}" TERM="${TERM:-xterm-256color}" LANG="${LANG:-C.UTF-8}" PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; mkdir -p "$HOME" 2>/dev/null || true; cd "$HOME" 2>/dev/null || cd /; if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi; if [ -n "${TERMIX_SHELL:-}" ] && [ -x "$TERMIX_SHELL" ]; then exec "$TERMIX_SHELL" -l; elif [ -x /bin/bash ]; then exec /bin/bash -l; elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l; else exec /bin/sh -l; fi'
