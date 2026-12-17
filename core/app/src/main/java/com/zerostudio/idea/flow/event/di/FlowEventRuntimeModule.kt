@@ -9,6 +9,7 @@ import com.zerostudio.idea.flow.event.diagnostics.SharedPreferencesDiagnosticsEx
 import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
 import com.zerostudio.idea.flow.event.runtime.ApplicationEventRuntime
 import com.zerostudio.idea.flow.event.runtime.monitoring.DiagnosticsEventExporter
+import com.zerostudio.idea.flow.event.runtime.monitoring.DiagnosticsExportConsent
 import com.zerostudio.idea.flow.event.runtime.monitoring.DiagnosticsSamplingPolicy
 import com.zerostudio.idea.flow.event.runtime.monitoring.InMemoryDiagnosticsEventSink
 import dagger.Module
@@ -58,6 +59,12 @@ public object FlowEventRuntimeModule {
       releaseScope = { scopeId -> bus.releaseScope(scopeId) },
       observer = observer,
     )
+
+  @Provides
+  @Singleton
+  fun provideDiagnosticsExportConsent(
+    consent: SharedPreferencesDiagnosticsExportConsent,
+  ): DiagnosticsExportConsent = consent
 
   @Provides
   @Singleton
