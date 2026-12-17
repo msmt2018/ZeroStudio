@@ -191,6 +191,8 @@ class MainActivity : ComponentActivity() {
     var isKeyboardVisible = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Set Termux's process references before any legacy Settings singleton can load.
+        TerminalRuntimeBootstrap.attach(applicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && OreoMigrationActivity.pending(this)) {
             startActivity(Intent(this, OreoMigrationActivity::class.java))
             finish()
