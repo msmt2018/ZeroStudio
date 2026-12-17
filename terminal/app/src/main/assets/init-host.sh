@@ -72,7 +72,8 @@ if [ -e "/proc/self/fd/2" ]; then
 fi
 
 
-ARGS="$ARGS -b $TERMIX_PREFIX"
+ARGS="$ARGS -b $PREFIX"
+ARGS="$ARGS -b $PREFIX/dev-environment:/opt/zerostudio"
 ARGS="$ARGS -b /sys"
 
 if [ ! -d "$TERMIX_PREFIX/local/alpine/tmp" ]; then

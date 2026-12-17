@@ -306,18 +306,44 @@ public final class Environment {
     env.put("PROJECTS", PROJECTS_DIR.getAbsolutePath());
     env.put("TMPDIR", TMP_DIR.getAbsolutePath());
 
-    // Common Unix terminal variables are part of the IDE process contract.
-    // Keep them here so app processes do not need AndroidShellEnvironment.
-    env.put("LANG", "en_US.UTF-8");
-    env.put("COLORTERM", "truecolor");
-    env.put("TERM", "xterm-256color");
+    // Terminal's Android-side PRoot runtime directories are also canonicalized
+    // here so terminal:app does not reconstruct PREFIX/bin/lib paths independently.
+    final File terminalPrefix = ROOT.getParentFile();
+    final File terminalBinDir = new File(terminalPrefix, "local/bin");
+    final File terminalLibDir = new File(terminalPrefix, "local/lib");
+    env.put("ANDROIDIDE_TERMINAL_PREFIX", terminalPrefix.getAbsolutePath());
+    env.put("ANDROIDIDE_TERMINAL_BIN_DIR", terminalBinDir.getAbsolutePath());
+    env.put("ANDROIDIDE_TERMINAL_LIB_DIR", terminalLibDir.getAbsolutePath());
+    env.put("ANDROIDIDE_TERMINAL_LD_LIBRARY_PATH", terminalLibDir.getAbsolutePath());
+    env.put("ANDROIDIDE_TERMINAL_INSTALLER_LD_LIBRARY_PATH",
+        ROOT.getAbsolutePath() + ":" + terminalLibDir.getAbsolutePath());
 
+    // Canonical PATH composition for every Android-hosted IDE process.
+    // RootFS launchers append this toolchain segment to the guest's own system PATH.
+    final String toolchainPath =
+        terminalBinDir.getAbsolutePath() + ":" +
+        BIN_DIR.getAbsolutePath() + ":" +
+        new File(JAVA_HOME, "bin").getAbsolutePath() + ":" +
+        new File(ANDROID_HOME, "cmdline-tools/latest/bin").getAbsolutePath() + ":" +
+        new File(ANDROID_HOME, "platform-tools").getAbsolutePath() + ":" +
+        CMAKE_BIN.getAbsolutePath() + ":" +
+        PROTOC_BIN.getAbsolutePath() + ":" +
+        new File(KOTLINC_HOME, "bin").getAbsolutePath() + ":" +
+        new File(KOTLIN_LSP_HOME, "bin").getAbsolutePath();
+    env.put("ANDROIDIDE_TOOLCHAIN_PATH", toolchainPath);
+    env.put("ANDROIDIDE_GUEST_SYSTEM_PATH",
+        "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin");
+    final String hostPath = System.getenv("PATH");
+    env.put("PATH", (hostPath == null || hostPath.isEmpty()
+        ? "/system/bin:/system/xbin" : hostPath) + ":/sbin:" + toolchainPath);
+    
     // LD_LIBRARY_PATH is crucial for binaries linked against libs in usr/lib
     env.put("LD_LIBRARY_PATH", LIB_DIR.getAbsolutePath() + ":" + 
                 new File(JAVA_HOME, "lib").getAbsolutePath());
  
-    // Export the complete IDE-owned path surface from this class. Terminal and
-    // other process launchers consume this map instead of rebuilding tool paths.
+    // Export every initialized IDE path as an explicit process variable. Keep
+    // AndroidIDE-prefixed aliases for HOME/PREFIX/TMPDIR so terminal RootFS
+    // launchers can preserve host locations while restoring guest-native values.
     putFileEnvironment(env, "ANDROIDIDE_ROOT", ROOT);
     putFileEnvironment(env, "ANDROIDIDE_PREFIX", PREFIX);
     putFileEnvironment(env, "ANDROIDIDE_HOME_DIR", HOME);
@@ -355,38 +381,13 @@ public final class Environment {
     putFileEnvironment(env, "ANDROIDIDE_PROPERTIES", ANDROIDIDE);
     putFileEnvironment(env, "FORMAT_KOTLIN_KTFMT", FORMAT_KOTLIN_KTFMT);
     putFileEnvironment(env, "PLUGIN_API_JAR", new File(ANDROIDIDE_HOME, PLUGIN_API_JAR_RELATIVE_PATH));
+
+    // Preserve original host-only paths when a guest needs to replace generic
+    // HOME/TMPDIR/LD_LIBRARY_PATH with its own filesystem/runtime values.
     env.put("ANDROIDIDE_HOST_HOME", HOME.getAbsolutePath());
     env.put("ANDROIDIDE_HOST_TMPDIR", TMP_DIR.getAbsolutePath());
     env.put("ANDROIDIDE_HOST_LD_LIBRARY_PATH", LIB_DIR.getAbsolutePath() + ":" +
         new File(JAVA_HOME, "lib").getAbsolutePath());
-
-    // Android runtime variables are also sourced here so every caller receives
-    // the same host runtime contract.
-    String[] androidRuntimeVariables = {
-        "ANDROID_ASSETS", "ANDROID_DATA", "ANDROID_ROOT", "ANDROID_STORAGE",
-        "ANDROID_RUNTIME_ROOT", "ANDROID_ART_ROOT", "ANDROID_I18N_ROOT",
-        "ANDROID_TZDATA_ROOT", "BOOTCLASSPATH", "DEX2OATBOOTCLASSPATH",
-        "SYSTEMSERVERCLASSPATH", "EXTERNAL_STORAGE", "ASEC_MOUNTPOINT",
-        "LOOP_MOUNTPOINT"
-    };
-    for (String name : androidRuntimeVariables) {
-      String value = System.getenv(name);
-      if (value != null && !value.trim().isEmpty()) env.put(name, value);
-    }
-
-    String toolchainPath = buildPath(
-        new File(JAVA_HOME, "bin").getAbsolutePath(),
-        new File(ANDROID_HOME, "cmdline-tools/latest/bin").getAbsolutePath(),
-        CMAKE_BIN.getAbsolutePath(),
-        PROTOC_BIN.getAbsolutePath(),
-        new File(KOTLINC_HOME, "bin").getAbsolutePath(),
-        new File(KOTLIN_LSP_HOME, "bin").getAbsolutePath());
-    env.put("ANDROIDIDE_TOOLCHAIN_PATH", toolchainPath);
-    String hostPath = buildPath(
-        System.getenv("PATH"), "/sbin", BIN_DIR.getAbsolutePath(),
-        toolchainPath, new File(ANDROID_HOME, "platform-tools").getAbsolutePath());
-    env.put("PATH", hostPath);
-    env.put("ANDROIDIDE_HOST_PATH", hostPath);
 
     // add user envs for non-failsafe sessions
     if (!forFailsafe) {
@@ -399,37 +400,6 @@ public final class Environment {
     if (value != null) {
       env.put(key, value.getAbsolutePath());
     }
-  }
-
-  public static void putAssignments(Map<String, String> target, Iterable<String> assignments) {
-    if (target == null || assignments == null) return;
-    for (String assignment : assignments) {
-      if (assignment == null) continue;
-      int separator = assignment.indexOf('=');
-      if (separator <= 0) continue;
-      String name = assignment.substring(0, separator);
-      if (!name.matches("[A-Za-z_][A-Za-z0-9_]*")) continue;
-      target.put(name, assignment.substring(separator + 1));
-    }
-  }
-
-  public static String buildPath(String... values) {
-    java.util.LinkedHashSet<String> entries = new java.util.LinkedHashSet<>();
-    if (values != null) {
-      for (String value : values) {
-        if (value == null) continue;
-        for (String item : value.split(":")) {
-          String normalized = item.trim();
-          if (!normalized.isEmpty()) entries.add(normalized);
-        }
-      }
-    }
-    StringBuilder result = new StringBuilder();
-    for (String entry : entries) {
-      if (result.length() > 0) result.append(':');
-      result.append(entry);
-    }
-    return result.toString();
   }
 
   @NonNull

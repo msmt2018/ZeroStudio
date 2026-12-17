@@ -9,7 +9,6 @@ import com.zerostudio.idea.terminal.libcommons.child
 import com.zerostudio.idea.terminal.libcommons.createFileIfNot
 import com.zerostudio.idea.terminal.libcommons.localBinDir
 import com.zerostudio.idea.terminal.libcommons.localDir
-import com.zerostudio.idea.terminal.libcommons.localLibDir
 import com.zerostudio.idea.terminal.libcommons.pendingCommand
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.App
@@ -18,10 +17,9 @@ import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.rootfs.ProRootRuntime
-import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
-import com.zerostudio.idea.terminal.rootfs.RootfsArtifact
-import com.zerostudio.idea.terminal.rootfs.RootfsEnvironmentSnapshot
+import com.zerostudio.idea.terminal.rootfs.DebianRootfsArtifact
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
+import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.terminal.service.PulseAudioServer
 import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
 import com.termux.terminal.TerminalEmulator
@@ -35,6 +33,9 @@ object MkSession {
         activity: MainActivity, sessionClient: TerminalSessionClient, session_id: String,workingMode:Int
     ): TerminalSession {
         with(activity) {
+            // Make the same IDE toolchain environment available to every terminal
+            // session. Rootfs-specific values are layered on top below so guest HOME,
+            // PATH and loader paths remain isolated from the Android host.
             Environment.init(applicationContext)
             Rootfs.ensureDevelopmentEnvironment()
             val rootfsArtifact: RootfsArtifact? = if (
@@ -47,16 +48,17 @@ object MkSession {
             } else {
                 null
             }
-            val selectedBackend = RootfsRuntimeBackend.resolve(Settings.rootfs_execution_backend)
-            val useProRoot = rootfsArtifact != null &&
-                selectedBackend == RootfsRuntimeBackend.PROROOT
-            check(!useProRoot || ProRootRuntime.isSupported()) {
-                "proroot requires Android 8.0+ and arm64-v8a; switch to PRoot in Terminal settings."
-            }
-            if (useProRoot) {
-                ProRootRuntime.installFromPackage(this)
-            }
 
+            val debianArtifact: DebianRootfsArtifact? = if (
+                workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
+            ) {
+                Rootfs.debianArtifact(workingMode)
+                    ?: throw IllegalStateException(
+                        "Debian ${Settings.debian_distribution_version} is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
+                    )
+            } else {
+                null
+            }
             val defaultWorkingDir = when (workingMode) {
                 WorkingMode.ARCH,
                 WorkingMode.ARCH_ROOT -> archHomeDir().path
@@ -116,6 +118,11 @@ object MkSession {
                 setExecutable(true)
             }
 
+            localBinDir().child("init-debian-root").apply {
+                writeText(assets.open("init-debian-root.sh").bufferedReader().use { it.readText() })
+                setExecutable(true)
+            }
+
 
             val sessionTmpDir = getTempDir().child(session_id).also {
                 if (it.exists()) {
@@ -125,44 +132,40 @@ object MkSession {
             }
 
             val env = linkedMapOf<String, String>().apply {
+                // Core IDE toolchain variables: JAVA_HOME, ANDROID_HOME, NDK_HOME,
+                // CMAKE_HOME, KOTLINC_HOME, GRADLE_USER_HOME, PROJECTS, TMPDIR, etc.
                 Environment.putEnvironment(this, false)
-                put(
-                    "PATH",
-                    Environment.buildPath(get("PATH"), localBinDir().absolutePath),
-                )
+
+                // Android host / PRoot runtime variables. These deliberately override
+                // colliding core defaults without discarding the remaining toolchain map.
+                put("HOME", "/sdcard")
                 put("PUBLIC_HOME", getExternalFilesDir(null)?.absolutePath.orEmpty())
                 put("COLORTERM", "truecolor")
                 put("TERM", "xterm-256color")
                 put("LANG", "C.UTF-8")
-                put("BIN", localBinDir().absolutePath)
+                put("BIN", requireNotNull(this["ANDROIDIDE_TERMINAL_BIN_DIR"]))
                 put("DEBUG", BuildConfig.DEBUG.toString())
-                put("TERMIX_PREFIX", filesDir.parentFile!!.path)
-                // PRoot's Android-host dependencies only. The glibc RootFS launcher
-                // explicitly clears this variable before entering the guest runtime.
-                put("LD_LIBRARY_PATH", localLibDir().absolutePath)
-                put(
-                    "LINKER",
-                    if (File("/system/bin/linker64").exists()) {
-                        "/system/bin/linker64"
-                    } else {
-                        "/system/bin/linker"
-                    },
-                )
+                put("PREFIX", requireNotNull(this["ANDROIDIDE_TERMINAL_PREFIX"]))
+                // Do not leak the IDE's host LD_LIBRARY_PATH into a Linux guest.
+                // PRoot's Android-side helper libraries remain the only loader path.
+                put("LD_LIBRARY_PATH", requireNotNull(this["ANDROIDIDE_TERMINAL_LD_LIBRARY_PATH"]))
+                put("LINKER", if (File("/system/bin/linker64").exists()) "/system/bin/linker64" else "/system/bin/linker")
                 put("NATIVE_LIB_DIR", applicationInfo.nativeLibraryDir)
                 put("PKG", packageName)
                 put("RISH_APPLICATION_ID", packageName)
                 put("PKG_PATH", applicationInfo.sourceDir)
                 put("PROOT_TMP_DIR", sessionTmpDir.absolutePath)
+                put("TMPDIR", getTempDir().absolutePath)
             }
 
-            rootfsArtifact?.let { artifact ->
+            ubuntuArtifact?.let { artifact ->
                 env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
-                env["TERMIX_ROOTFS_DISTRIBUTION"] = artifact.distribution
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
-                env["TERMIX_ROOTFS_RUNTIME"] = if (useProRoot) "proroot" else "proot"
-                val rootSession = workingMode == WorkingMode.UBUNTU_ROOT || workingMode == WorkingMode.DEBIAN_ROOT
-                env["TERMIX_ROOTFS_ROOT"] = if (rootSession) "1" else "0"
-                env["TERMIX_ROOTFS_HOME"] = if (rootSession) "/root" else "/home/zerostudio"
+            }
+
+            debianArtifact?.let { artifact ->
+                env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
+                env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
             }
 
             // Do NOT set PROOT_LOADER/PROOT_LOADER32 — let proot use its embedded loader.
@@ -177,9 +180,26 @@ object MkSession {
             }
             env["TERMIX_SHELL"] = shellPath
 
+            // Preserve only Android variables that actually exist on this device.
+            envVariables.forEach { (name, value) -> value?.let { env[name] = it } }
+
+            localDir().child("stat").apply {
+                if (exists().not()){
+                    writeText(stat)
+                }
+            }
+
             pendingCommand?.env?.let { Environment.putAssignments(env, it.asList()) }
 
-            // Each terminal tab gets an immutable Environment snapshot.
+            pendingCommand?.env?.forEach { entry ->
+                val separator = entry.indexOf('=')
+                if (separator > 0) {
+                    env[entry.substring(0, separator)] = entry.substring(separator + 1)
+                }
+            }
+
+            // Keep each session's exported environment separate: multiple tabs may
+            // start different RootFS instances concurrently with different overrides.
             val safeSessionId = session_id.replace(Regex("[^A-Za-z0-9_-]"), "_")
             val guestEnvironmentPath = "/opt/zerostudio/env.d/sessions/$safeSessionId.sh"
             env["TERMIX_ENV_FILE"] = guestEnvironmentPath
@@ -188,7 +208,22 @@ object MkSession {
                 "env.d/sessions/$safeSessionId.sh"
             )
             guestEnvironmentFile.parentFile?.mkdirs()
-            RootfsEnvironmentSnapshot.write(guestEnvironmentFile, env)
+            guestEnvironmentFile.writeText(buildString {
+                appendLine("# Generated by ZeroStudio terminal:app. Do not edit.")
+                env.forEach { (name, value) ->
+                    if (name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
+                        append("export ").append(name).append("='")
+                        append(value.replace("'", "'\"'\"'"))
+                        appendLine("\'")
+                    }
+                }
+                appendLine("# Restore Linux guest defaults after importing every core variable.")
+                appendLine("export HOME=/root")
+                appendLine("export TMPDIR=/tmp")
+                appendLine("unset LD_LIBRARY_PATH")
+                appendLine("PATH=\${ANDROIDIDE_GUEST_SYSTEM_PATH}:\${ANDROIDIDE_TOOLCHAIN_PATH}")
+                appendLine("export PATH")
+            })
 
             val args: Array<String>
 
@@ -199,11 +234,9 @@ object MkSession {
                     WorkingMode.ARCH -> localBinDir().child("init-arch-host")
                     WorkingMode.ARCH_ROOT -> localBinDir().child("init-arch-root")
                     WorkingMode.UBUNTU,
-                    WorkingMode.UBUNTU_ROOT,
-                    WorkingMode.DEBIAN,
-                    WorkingMode.DEBIAN_ROOT -> localBinDir().child(
-                        if (rootfsArtifact?.isDebian == true) "init-debian-host" else "init-ubuntu-host"
-                    )
+                    WorkingMode.UBUNTU_ROOT -> localBinDir().child("init-ubuntu-host")
+                    WorkingMode.DEBIAN -> localBinDir().child("init-debian-host")
+                    WorkingMode.DEBIAN_ROOT -> localBinDir().child("init-debian-root")
                     else -> null
                 }
                 val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")

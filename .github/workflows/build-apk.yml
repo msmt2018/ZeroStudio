@@ -21,6 +21,8 @@ on:
       - core/shortcuts/**
       - core/resources/**
       - core/app/**
+      - core/common/**
+      - terminal/**
       - build-logic/**
       - gradle/**
       - settings.gradle.kts
@@ -59,6 +61,13 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Validate Terminal RootFS launcher shell syntax
+        run: |
+          for script in terminal/app/src/main/assets/init*.sh; do
+            echo "Checking $script"
+            bash -n "$script"
+          done
 
       - name: Install basic system dependency packages
         run: |

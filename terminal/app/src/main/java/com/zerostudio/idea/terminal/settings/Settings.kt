@@ -68,14 +68,10 @@ object Settings {
         get() = Preference.getString(key = "linux_distribution_version", default = "24.04")
         set(value) = Preference.setString(key = "linux_distribution_version", value)
 
-    /** Optional direct Rootfs archive URL. Disabled by default. */
-    var use_custom_rootfs_url
-        get() = Preference.getBoolean(key = "use_custom_rootfs_url", default = false)
-        set(value) = Preference.setBoolean(key = "use_custom_rootfs_url", value)
-
-    var custom_rootfs_url
-        get() = Preference.getString(key = "custom_rootfs_url", default = "")
-        set(value) = Preference.setString(key = "custom_rootfs_url", value)
+    /** Debian Bookworm release used by the Debian RootFS catalog. */
+    var debian_distribution_version
+        get() = Preference.getString(key = "debian_distribution_version", default = "bookworm")
+        set(value) = Preference.setString(key = "debian_distribution_version", value)
 
     var input_mode
         get() = Preference.getInt(key = "input_mode", default = InputMode.DEFAULT)

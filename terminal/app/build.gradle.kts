@@ -116,6 +116,8 @@ dependencies {
     api(libs.androidx.palette.ktx)
     api(libs.com.google.accompanist.systemuicontroller)
 
+    // Project modules
+    implementation(projects.core.common)
     api(project(":terminal:view"))
     api(project(":terminal:emulator"))
     api(libs.common.utilcode)

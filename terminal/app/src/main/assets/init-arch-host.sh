@@ -98,7 +98,8 @@ if [ -e "/proc/self/fd/2" ]; then
   ARGS="$ARGS -b /proc/self/fd/2:/dev/stderr"
 fi
 
-ARGS="$ARGS -b $TERMIX_PREFIX"
+ARGS="$ARGS -b $PREFIX"
+ARGS="$ARGS -b $PREFIX/dev-environment:/opt/zerostudio"
 ARGS="$ARGS -b /sys"
 
 if [ ! -d "$ARCH_ROOTFS/tmp" ]; then
