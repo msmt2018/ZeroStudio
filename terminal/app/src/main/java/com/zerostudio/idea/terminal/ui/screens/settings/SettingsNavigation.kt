@@ -274,6 +274,7 @@ private fun TerminalSettings() {
     var editing by rememberSaveable { mutableStateOf<TerminalSetting?>(null) }
     var mode by remember { mutableIntStateOf(Settings.working_Mode) }
     var shell by remember { mutableIntStateOf(Settings.default_shell) }
+    var runtimeBackend by remember { mutableStateOf(Settings.rootfs_execution_backend) }
     var closeBehavior by remember { mutableIntStateOf(Settings.close_last_session_behavior) }
     val context = LocalContext.current
     val catalogEntries = remember(context) {
@@ -306,6 +307,30 @@ private fun TerminalSettings() {
             editing = TerminalSetting.SHELL
         }
     }
+
+    PreferenceGroup(heading = "Linux Rootfs 运行后端") {
+        Column(Modifier.selectableGroup()) {
+            SettingsChoice("自动选择", "ARM64 优先使用已校验的 proroot；其它设备回退到 PRoot。", runtimeBackend == "auto") {
+                runtimeBackend = "auto"
+                Settings.rootfs_execution_backend = runtimeBackend
+            }
+            SettingsChoice("PRoot", "传统 ptrace 用户态 Rootfs 运行时，兼容范围更广。", runtimeBackend == "proot") {
+                runtimeBackend = "proot"
+                Settings.rootfs_execution_backend = runtimeBackend
+            }
+            SettingsChoice(
+                "proroot",
+                if (Build.SUPPORTED_ABIS.contains("arm64-v8a")) "ARM64 专用；通过 SHA-256 校验的上游 v1.2.8 二进制。" else "当前设备不支持：需要 arm64-v8a。",
+                runtimeBackend == "proroot",
+            ) {
+                if (Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+                    runtimeBackend = "proroot"
+                    Settings.rootfs_execution_backend = runtimeBackend
+                }
+            }
+        }
+    }
+
     PreferenceGroup(heading = stringResource(strings.settings_sessions)) {
         SettingsLink(
             title = stringResource(TerminalSetting.LAST_SESSION.title),
