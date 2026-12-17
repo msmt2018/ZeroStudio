@@ -118,8 +118,10 @@ class RootfsInstaller(
                     "SHA256SUMS is available but does not contain $archiveName"
                 )
             val actual = archive.sha256()
-            require(actual.equals(expected, ignoreCase = true)) {
-                "Rootfs SHA-256 mismatch: expected $expected, got $actual"
+            if (!actual.equals(expected, ignoreCase = true)) {
+                throw IllegalStateException(
+                    "Rootfs SHA-256 mismatch: expected $expected, got $actual"
+                )
             }
         } catch (error: IllegalStateException) {
             throw error
