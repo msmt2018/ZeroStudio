@@ -186,11 +186,7 @@ object MkSession {
                     if (!name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) return@forEach
                     when (name) {
                         "HOME", "TMPDIR", "LD_LIBRARY_PATH" -> Unit
-                        "PATH" -> {
-                            append("export ANDROIDIDE_HOST_PATH='")
-                                .append(value.replace("'", "'\"'\"'"))
-                                .appendLine("'")
-                        }
+                        "PATH" -> Unit
                         else -> {
                             append("export ").append(name).append("='")
                                 .append(value.replace("'", "'\"'\"'"))
@@ -201,7 +197,7 @@ object MkSession {
                 appendLine("export HOME=/root")
                 appendLine("export TMPDIR=/tmp")
                 appendLine("unset LD_LIBRARY_PATH")
-                appendLine("PATH=\"\${PATH:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}:\${ANDROIDIDE_HOST_PATH:-}\"")
+                appendLine("PATH=\"\${PATH:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}:\${ANDROIDIDE_TOOLCHAIN_PATH:-}\"")
                 appendLine("export PATH")
             })
 
