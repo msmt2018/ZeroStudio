@@ -100,7 +100,7 @@ Onboarding no longer invokes synchronous JDK/SDK scans in `onCreate()`, `onResum
 - **Terminal:** `TerminalRuntimeBootstrap` owns Termux globals, shell manager, socket and environment-file preparation. It is invoked from the Terminal entry activity and runs filesystem work on IO.
 - **ChatAI:** `RikkaHubRuntime` starts the Koin graph and loads QuickJS only from ChatAI entry points.
 - **Editor:** the editor color scheme is initialized in `BaseEditorActivity`, not Application.
-- **Gradle:** `ToolsManager.initIfNeeded()` is invoked when GradleBuildService is asked to start the Tooling API server, not while opening a project in MainActivity.
+- **Gradle:** `ToolsManager.initIfNeeded()` is invoked when GradleBuildService is asked to start the Tooling API server, not while opening a project in MainActivity. ProjectHandlerActivity no longer performs synchronous project-directory existence checks on UI entry; the Tooling API service remains the authoritative validator. Its Find-in-Project dialog now builds path candidates without probing the filesystem; RecursiveFileSearcher owns background traversal.
 - **SDK:** onboarding package bootstrap and component installs use unique WorkManager jobs. Worker progress is observable; cancellation, retry and process-death recovery are delegated to WorkManager.
 - **LSP:** the editor-lsp module already contains server-definition storage and an LSP4J session manager, but no application-level call site currently wires it into an editor workspace. Demand-driven host integration and independent per-server readiness/retry state remain follow-up work; do not report LSP bootstrap as implemented.
 
@@ -114,7 +114,7 @@ The offline archive installation path now uses `EnvironmentOfflineInstallWorker`
 
 The following work is intentionally not marked complete:
 
-1. Audit every Activity, Fragment, Application, Manager, Service, ContentProvider and editor action for synchronous `exists()`, `isDirectory`, `listFiles()`, `length()`, `canExecute()`, stream reads/writes, recursive copy/delete and directory creation.
+1. Continue auditing every Activity, Fragment, Application, Manager, Service, ContentProvider and editor action for synchronous `exists()`, `isDirectory`, `listFiles()`, `length()`, `canExecute()`, stream reads/writes, recursive copy/delete and directory creation. ProjectHandlerActivity's project-open and Find-in-Project UI probes have been removed; template/provider/file-tree and other remaining call sites still require review.
 2. Convert remaining UI-triggered file operations to repository/feature suspend APIs; keep synchronous interfaces backed only by validated in-memory state where unavoidable.
 3. Move the remaining global EventBus initialization only after proving all application-wide subscribers and annotation-index requirements are preserved.
 4. Complete LSP capability state, lazy bootstrap and retry behavior.
