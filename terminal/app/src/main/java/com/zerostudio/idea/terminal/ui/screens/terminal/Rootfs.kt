@@ -7,7 +7,7 @@ import com.zerostudio.idea.terminal.libcommons.child
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
-import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsInstaller
+import com.zerostudio.idea.terminal.rootfs.RootfsInstaller
 import com.zerostudio.idea.terminal.settings.Settings
 import java.io.File
 
@@ -83,8 +83,10 @@ object Rootfs {
     fun ubuntuRootfsDirectory(artifact: UbuntuRootfsArtifact): File =
         reTerminal.resolve(artifact.rootfsRelativePath)
 
-    fun isUbuntuInstalled(artifact: UbuntuRootfsArtifact): Boolean =
-        UbuntuRootfsInstaller.isInstalled(application!!, artifact)
+    fun isRootfsInstalled(artifact: UbuntuRootfsArtifact): Boolean =
+        RootfsInstaller.isInstalled(application!!, artifact)
+
+    fun isUbuntuInstalled(artifact: UbuntuRootfsArtifact): Boolean = isRootfsInstalled(artifact)
 
     fun isFilesDownloaded(workingMode: Int = Settings.working_Mode): Boolean {
         if (!requiresRootfs(workingMode)) return true
