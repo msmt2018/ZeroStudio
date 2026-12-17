@@ -267,3 +267,7 @@ This closes only a bounded-input/selected-invariant source slice of C1. It does 
 - The public value surface is preserved at source level with named constructor arguments/defaults, destructuring operators, `copy`, structural equality/hash code and data-class-style string representation.
 
 The remaining C1 review is unchanged for all other open dimensions: complete domain state invariants, Scope ownership/mapping, cadence and burst budgets, payload bounds, privacy/redaction, schema evolution and source/binary compatibility. This tranche adds no test source or test plan.
+
+## 16. Current Contracts production status — 2026-12-18
+
+C1 remains partial. Defensive ownership of the Network transport collection is now source-implemented; the remaining domain state-machine invariants, producer/consumer evidence, Scope mapping, rate/burst and payload budgets, privacy/redaction, schema evolution and source/binary compatibility still require review. Existing test inventory remains unchanged; no test source or test plan was added.
