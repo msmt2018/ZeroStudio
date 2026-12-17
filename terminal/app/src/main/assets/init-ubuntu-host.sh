@@ -191,11 +191,15 @@ BOOTSTRAP
   fi
 
   echo "Initializing Ubuntu/Debian package ecosystem and glibc runtime"
-  run_rootfs_runtime -0 --link2symlink \
-    -r "$ROOTFS_DIR" -w / \
-    -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
-    -E LD_LIBRARY_PATH= \
-    "$GUEST_SH" /tmp/.zerostudio-bootstrap.sh
+  if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
+    run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
+      -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
+      "$GUEST_SH" -c 'unset LD_LIBRARY_PATH; exec /bin/sh /tmp/.zerostudio-bootstrap.sh'
+  else
+    run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
+      -b /dev -b /proc -b /sys -b /data -b "$PREFIX" \
+      -E LD_LIBRARY_PATH= "$GUEST_SH" /tmp/.zerostudio-bootstrap.sh
+  fi
   rm -f "$ROOTFS_DIR/tmp/.zerostudio-bootstrap.sh"
   : > "$BOOTSTRAP_MARKER"
 }
