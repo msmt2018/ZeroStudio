@@ -52,10 +52,17 @@ object Rootfs {
         if (workingMode != WorkingMode.UBUNTU && workingMode != WorkingMode.UBUNTU_ROOT) {
             return null
         }
-        return UbuntuRootfsCatalog.resolve(
-            version = Settings.linux_distribution_version,
-            supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
-        )
+        return if (Settings.use_custom_rootfs_url) {
+            UbuntuRootfsCatalog.resolveCustom(
+                url = Settings.custom_rootfs_url,
+                supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
+            )
+        } else {
+            UbuntuRootfsCatalog.resolve(
+                version = Settings.linux_distribution_version,
+                supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
+            )
+        }
     }
 
     fun ubuntuRootfsDirectory(artifact: UbuntuRootfsArtifact): File =
