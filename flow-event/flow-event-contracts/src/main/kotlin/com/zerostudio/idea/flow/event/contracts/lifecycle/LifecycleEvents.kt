@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.lifecycle
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.core.api.Event
@@ -15,7 +17,7 @@ public sealed interface LifecycleEvent : Event
  */
 public object LifecycleTopics {
   public val events: EventTopic<LifecycleEvent> =
-    EventTopic.of<LifecycleEvent>("zerostudio.lifecycle.events", schemaVersion = 1)
+    EventTopic.of<LifecycleEvent>("zerostudio.lifecycle.events", schemaVersion = ContractSchemaVersions.LIFECYCLE)
 }
 
 /**
