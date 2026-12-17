@@ -73,7 +73,13 @@ class EnvironmentManager(
     }
   }
 
+  /** Compatibility name for callers migrating to the explicit async directory API. */
+  suspend fun prepareDirectoriesAsync(): Result<Unit> = prepareBaseDirectories()
+
   /** Optional project storage is provisioned separately from the required base layout. */
+  suspend fun ensureProjectsDirectoryAsync(directory: File): Result<File> =
+      ensureProjectsDirectory(directory)
+
   suspend fun ensureProjectsDirectory(directory: File): Result<File> = withContext(ioDispatcher) {
     runCatching {
       if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
