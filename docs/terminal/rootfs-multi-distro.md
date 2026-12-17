@@ -121,10 +121,11 @@ The guest should retain the distribution's standard layout:
 - `/var/lib/dpkg`, `/var/lib/apt`: package database and package indexes
 - `/root`, `/tmp`, `/run`: runtime and temporary state
 
-PRoot sessions should start with a clean guest environment:
-`HOME=/root`, guest `PATH`, `LANG=C.UTF-8`, `TERM`, and no inherited
-Android native-library search path. Do not rely on Android host binaries being
-present in the guest's PATH.
+PRoot sessions should start with a clean guest environment: Host mode uses
+`HOME=/home/zerostudio` and the app UID; Root mode uses `HOME=/root` and
+PRoot's `-0` identity mapping. Both use a guest `PATH`, `LANG=C.UTF-8`,
+`TERM`, and no inherited Android native-library search path. Do not rely on
+Android host binaries being present in the guest's PATH.
 
 ## 7. Install transaction and validation
 
@@ -167,9 +168,9 @@ separately from the Android host `PATH`, so guest shells can resolve JDK, SDK co
 line tools, CMake, Protobuf, Kotlin compiler and Kotlin LSP paths without adding
 Bionic-only `/system/bin` or host PRoot launcher directories. Path visibility does
 not itself guarantee that every host executable is ABI-compatible with the guest;
-that must be checked on-device before treating a tool as executable in Linux. Guest shells restore
-`HOME=/root`, `TMPDIR=/tmp` and their own dynamic-linker scope; the host
-toolchain paths are appended to the guest PATH. This prevents Android Bionic
+that must be checked on-device before treating a tool as executable in Linux. Guest shells restore a mode-specific `HOME`, `TMPDIR=/tmp` and their own
+dynamic-linker scope; the host toolchain paths are appended to the guest PATH.
+This prevents Android Bionic
 loader paths from contaminating Ubuntu/Debian glibc processes while keeping
 JDK, SDK, NDK, CMake, Kotlin, Protobuf, Gradle and IDE paths accessible through
 the app-private bind mount.
@@ -207,6 +208,13 @@ The `DebianBookwormEnvironmentInstrumentationTest` verifies:
    `/vendor/bin` entries in its PATH.
 7. Host and Root sessions use separate `env.d/sessions/<id>.sh` snapshots;
    a session marker from one session must not appear in the other.
+8. Host mode uses the app UID and `/home/zerostudio`; Root mode uses PRoot
+   `-0` and `/root`. Both home directories must be writable.
+
+The production `RootfsEnvironmentSnapshot` writer is shared by session creation
+and the device test, so the test validates the same shell-escaping and
+host-variable filtering path used by Terminal rather than a second test-only
+implementation.
 
 This is a runtime/environment smoke test, not a claim that every JDK, SDK,
 NDK, CMake or Kotlin executable has been installed or is ABI-compatible with
