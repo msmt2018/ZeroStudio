@@ -120,7 +120,7 @@ class OnboardingActivity : AppIntro2() {
       val errorMessage =
           getString(
               string.bootstrap_error_installed_on_portable_sd,
-              MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false),
+              "`${Environment.PREFIX.absolutePath}`",
           )
       addSlide(
           OnboardingInfoFragment.newInstance(
