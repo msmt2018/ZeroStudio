@@ -17,6 +17,11 @@ class RootfsSourceRegistryTest {
         )?.id)
     }
 
+    @Test fun ignoresHttpsUrisWithoutAHost() {
+        val registry = RootfsSourceRegistry()
+        assertEquals(null, registry.find(URI("https:/images/debian/trixie/arm64/default/rootfs.tar.xz")))
+    }
+
     @Test fun rejectsNonHttpsSources() {
         val rejected = runCatching {
             RootfsSource("unsafe", "Unsafe", RootfsDistribution.DEBIAN,
