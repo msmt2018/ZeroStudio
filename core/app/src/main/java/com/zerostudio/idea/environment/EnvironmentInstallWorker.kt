@@ -18,7 +18,6 @@ import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.repository.sdkmanager.services.SdkInstallerManager
 import com.zerostudio.idea.utils.EnvironmentCapability
-import com.zerostudio.idea.utils.EnvironmentPaths
 import java.util.concurrent.TimeUnit
 
 /**
@@ -42,7 +41,7 @@ class EnvironmentInstallWorker(
         downloadUrl = url,
         componentType = component,
     )
-    val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
+    val manager = EnvironmentManagerProvider.get(applicationContext)
     val capability = when (component) {
       "jdk" -> EnvironmentCapability.JAVA
       "ndk" -> EnvironmentCapability.ANDROID_NDK
