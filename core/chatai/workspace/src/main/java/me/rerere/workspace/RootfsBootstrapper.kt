@@ -145,17 +145,17 @@ class RootfsBootstrapper(
 
             RUNTIME_PACKAGES="libc6 libc-bin libstdc++6 zlib1g"
             if apt-cache show libgcc-s1 >/dev/null 2>&1; then
-              RUNTIME_PACKAGES="$RUNTIME_PACKAGES libgcc-s1"
+              RUNTIME_PACKAGES="${'$'}RUNTIME_PACKAGES libgcc-s1"
             else
-              RUNTIME_PACKAGES="$RUNTIME_PACKAGES libgcc1"
+              RUNTIME_PACKAGES="${'$'}RUNTIME_PACKAGES libgcc1"
             fi
 
             OPTIONAL_PACKAGES=""
             for package in python3-pip python3-venv cmake ninja-build clang lld gdb strace \
               libssl-dev zlib1g-dev libffi-dev libxml2-dev libncurses-dev sqlite3 \
               libsqlite3-dev git-lfs; do
-              if apt-cache show "$package" >/dev/null 2>&1; then
-                OPTIONAL_PACKAGES="$OPTIONAL_PACKAGES $package"
+              if apt-cache show "${'$'}package" >/dev/null 2>&1; then
+                OPTIONAL_PACKAGES="${'$'}OPTIONAL_PACKAGES ${'$'}package"
               fi
             done
 
@@ -164,7 +164,7 @@ class RootfsBootstrapper(
               coreutils findutils grep sed gawk tar gzip xz-utils bzip2 unzip zip file \
               less nano vim-tiny curl wget git openssh-client rsync procps psmisc \
               iproute2 iputils-ping dnsutils net-tools build-essential pkg-config python3 \
-              $RUNTIME_PACKAGES $OPTIONAL_PACKAGES
+              ${'$'}RUNTIME_PACKAGES ${'$'}OPTIONAL_PACKAGES
 
             mkdir -p /etc/default
             printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
