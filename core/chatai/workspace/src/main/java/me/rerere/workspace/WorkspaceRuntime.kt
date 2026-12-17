@@ -32,6 +32,7 @@ data class WorkspaceRuntimeConfig(
         require(workingDirectory.startsWith('/')) { "Guest working directory must be absolute" }
         require(!workingDirectory.split('/').any { it == ".." }) { "Guest working directory cannot escape the guest root" }
         require(shell.startsWith('/')) { "Guest shell must be an absolute path" }
+        require(!shell.split('/').any { it == ".." }) { "Guest shell cannot escape the guest root" }
         environment.keys.forEach { key ->
             require(Regex("[A-Za-z_][A-Za-z0-9_]*").matches(key)) { "Invalid environment variable name: $key" }
         }
@@ -119,7 +120,7 @@ class ChrootLaunchCommandBuilder {
 
 /** Capability probe only; it never grants root access or changes device state. */
 class RootCapabilityProbe(
-    private val candidates: List<File> = listOf(File("/system/bin/su"), File("/system/xbin/su")),
+    private val candidates: List<File> = listOf(File("/system/bin/su"), File("/system/xbin/su"), File("/sbin/su"), File("/debug_ramdisk/su")),
 ) {
     fun detect(timeoutMillis: Long = 3_000): WorkspaceRuntimeCapability {
         val su = candidates.firstOrNull { it.isFile && it.canExecute() }
@@ -132,7 +133,7 @@ class RootCapabilityProbe(
         if (!finished) process.destroyForcibly()
         val output = runCatching { process.inputStream.bufferedReader().use { it.readText().take(1024) }.trim() }.getOrDefault("")
         val lines = output.lineSequence().map(String::trim).filter(String::isNotBlank).toList()
-        val root = finished && process.exitValue() == 0 && lines.any { it == "0" }
+        val root = finished && lines.any { it == "0" }
         val commandLines = lines.dropWhile { it != "0" }.drop(1)
         val commandsAvailable = commandLines.size >= 3
         val available = root && commandsAvailable
