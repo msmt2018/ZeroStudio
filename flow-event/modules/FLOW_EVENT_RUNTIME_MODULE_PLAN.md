@@ -593,3 +593,7 @@ Runtime inventory: 54 production Kotlin files (35 base + 19 branch-only). Exact-
 - Health snapshots remain best-effort diagnostic observations. They are not atomic cross-domain snapshots and must not be used for synchronization, admission control or lifecycle correctness.
 
 Exact-head compilation and concurrency evidence remain pending. No test source or test plan was added.
+
+## 21. Current production status — 2026-12-18
+
+Runtime source inventory is 54 production Kotlin files (35 base + 19 PR-only). R9 has additional SOURCE implementation for monitor lifecycle consistency, immutable snapshot value models, metric/histogram/trace invariant validation and health snapshot lock-scope reduction. Periodic sampling, Core queue/backpressure observation and Diagnostics export remain unimplemented. R8 remains SOURCE / INTEGRATION, not Accepted. No exact-head Actions run exists for the current branch head; BUILD / TEST / API compatibility are not marked passed. The production-first gate remains active; no test source or test plan was added.
