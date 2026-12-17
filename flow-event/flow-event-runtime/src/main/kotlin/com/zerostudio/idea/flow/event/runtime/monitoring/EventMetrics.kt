@@ -4,18 +4,21 @@ package com.zerostudio.idea.flow.event.runtime.monitoring
 public data class RuntimeEventMetricSnapshot(
   public val kind: RuntimeEventKind,
   public val totalCount: Long,
+  /** Operations that completed without throwing; not synonymous with accepted delivery. */
   public val successCount: Long,
+  /** Operations that threw; publish admission outcomes are counted separately. */
   public val failureCount: Long,
   public val totalDurationNanos: Long,
   public val maxDurationNanos: Long,
   /** Number of publish calls accepted by every matching partition. */
-  public val acceptedDeliveryCount: Long,
+  /** Completed without a thrown exception; admission is reported by the delivery counters below. */
+  public val acceptedDeliveryCount: Long = 0L,
   /** Number of non-suspending fan-outs accepted by some but not all matching partitions. */
-  public val partiallyAcceptedDeliveryCount: Long,
+  public val partiallyAcceptedDeliveryCount: Long = 0L,
   /** Number of publish calls that found no matching subscribers. */
-  public val noSubscriberCount: Long,
+  public val noSubscriberCount: Long = 0L,
   /** Number of publish calls rejected by all matching partitions. */
-  public val rejectedDeliveryCount: Long,
+  public val rejectedDeliveryCount: Long = 0L,
 )
 
 /** Fixed-cardinality counters; no topic, scope, user, or payload labels are accumulated. */

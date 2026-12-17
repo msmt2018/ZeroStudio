@@ -39,7 +39,7 @@ Runtime 当前 Gradle 配置：
 
 ## 2. Runtime 当前生产源码树
 
-PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 17 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction + 9 个 Monitoring），分支合计 52 个生产 Kotlin 文件：
+PR base/main 的 Git tree 中有 35 个生产 Kotlin 文件；本 PR 当前增加 17 个 Runtime 生产文件（3 个 Health Snapshot + 5 个 Startup Transaction + 10 个 Monitoring），分支合计 52 个生产 Kotlin 文件：
 
 ```text
 flow-event-runtime/
@@ -72,6 +72,7 @@ flow-event-runtime/
     │   ├── RuntimeEventKind.kt                   # [branch]
     │   ├── RuntimeEventObservation.kt             # [branch]
     │   └── RuntimeEventObserver.kt                # [branch]
+    │   └── RuntimeEventDeliveryOutcome.kt          # [branch]
     ├── operation/
     │   ├── OperationHandle.kt
     │   ├── OperationLifecycleRegistry.kt
@@ -190,7 +191,8 @@ flow-event-runtime/
 | monitoring/RuntimeEventFailureKind.kt | 不含 Throwable/message 的失败类别 | [branch] |
 | monitoring/RuntimeEventKind.kt | 固定 cardinality 的 Runtime 操作维度 | [branch] |
 | monitoring/RuntimeEventObservation.kt | payload-free 单次操作观测值 | [branch] |
-| monitoring/RuntimeEventObserver.kt | per-Hub 同步 observer SPI 与 no-op 默认实现 | [branch] |
+| monitoring/RuntimeEventObserver.kt
+| monitoring/RuntimeEventDeliveryOutcome.kt | Fixed-cardinality publish admission result | [branch] | | per-Hub 同步 observer SPI 与 no-op 默认实现 | [branch] |
 
 ## 4. Runtime 测试源码树
 
@@ -300,7 +302,7 @@ core/app/src/test/java/com/zerostudio/idea/flow/event/
 
 ## 9. Current implementation gate
 
-- Runtime production inventory: 52 Kotlin files on PR #644 (35 base + 17 branch-only: 3 snapshots, 5 startup transaction types, 9 monitoring types); no Runtime test source was added.
+- Runtime production inventory: 53 Kotlin files on PR #644 (35 base + 18 branch-only: 3 snapshots, 5 startup transaction types, 10 monitoring types); no Runtime test source was added.
 - R8: startup transaction source exists and is wired to `IDEApplication`; mark SOURCE / INTEGRATION only, not Accepted.
 - R9: payload-free on-demand snapshots plus optional bounded observer/metrics/trace/drop/latency implementation exist on this branch; periodic sampling, Core queue/backpressure observation and Diagnostics integration remain unimplemented.
 - Exact-head verification: pending. Runs cancelled/pending are not successful build evidence.
@@ -327,7 +329,7 @@ The monitor stores no event payload, scope instance ID, correlation ID, exceptio
 
 ## 13. Runtime inventory reconciliation — 2026-12-17
 
-The production tree and file table include all nine `monitoring/` files. Correct inventory is 52 production Kotlin files: 35 base + 17 branch-only (3 Health Snapshot + 5 Startup Transaction + 9 Monitoring). Earlier statements of 43 files / 8 branch-only and R9 snapshot-only are historical and superseded. The 8 Runtime test files remain baseline inventory only; no test source or test plan was added.
+The production tree and file table include all nine `monitoring/` files. Correct inventory is 52 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 9 Monitoring). Earlier statements of 43 files / 8 branch-only and R9 snapshot-only are historical and superseded. The 8 Runtime test files remain baseline inventory only; no test source or test plan was added.
 
 > **R8 startup readiness verification (2026-12-17):** `RuntimeStartupCompensation` now has a default no-op `verify()` hook. `RuntimeStartupTransaction` invokes every completed step's verification after the ordered start sequence and before marking STARTED, then checks caller cancellation. The Application Settings/Connectivity bridge compensation verifies that its long-lived Job is still active and surfaces normal or exceptional termination before startup commit, allowing the existing transaction to roll back in reverse order. Fatal JVM `Error` is rethrown unchanged after rollback rather than wrapped in `RuntimeStartupException`. This closes only the pre-commit early-termination window; post-commit bridge supervision, full fault-injection evidence and exact-head verification remain open. No test source or test plan was added.
 
@@ -342,3 +344,9 @@ The production tree and file table include all nine `monitoring/` files. Correct
 `RuntimeEventObservation.topicId` is limited to 256 characters and rejects ISO control characters. `FlowEventHub.observe` isolates observation construction and observer callback Exceptions. `EventMonitor`/`EventTrace` enforce a hard trace capacity of 1..4096 entries (default 256). `RuntimeEventObserver.NONE` is explicitly the stateless shared no-op exception; all stateful observer instances remain per-Hub owned. No tests were added; R9 remains unaccepted pending remaining observer integrations and exact-head verification.
 
 > **R9 delivery-admission metrics (2026-12-17):** Publish/tryPublish observations now preserve the fixed-cardinality admission outcome (`ACCEPTED`, `PARTIALLY_ACCEPTED`, `NO_SUBSCRIBERS`, `REJECTED`) separately from thrown-operation failure. Per-operation metrics expose saturating counters for each outcome; rejection reasons, subscriber identities and payloads are not retained. This prevents `NoSubscribers` and `Rejected` return values from being misreported as ordinary accepted deliveries. No tests were added; exact-head validation remains open.
+
+> **R9 delivery-admission metrics (2026-12-17):** `PUBLISH` and `TRY_PUBLISH` observations now preserve the fixed-cardinality admission outcome (`ACCEPTED`, `PARTIALLY_ACCEPTED`, `NO_SUBSCRIBERS`, `REJECTED`) separately from thrown-operation failure. Per-operation metrics expose saturating counters for each outcome; rejection reasons, subscriber identities and payloads are not retained. `successCount` is explicitly operation completion without an exception, not proof that delivery was accepted. This prevents `NoSubscribers` and `Rejected` return values from being misreported as accepted deliveries.
+
+## 16. Publish admission outcome source checkpoint — 2026-12-17
+
+`RuntimeEventDeliveryOutcome` maps `ScopedDeliveryResult` to four fixed-cardinality values. `EventDomain.publish` and `tryPublish` pass the result kind to `FlowEventHub.observe`; `EventMetrics` exposes saturating per-kind counters. No rejection reason, subscriber identity or payload is retained. Correct Runtime inventory is now 53 production Kotlin files: 35 base + 18 branch-only (3 Health Snapshot + 5 Startup Transaction + 10 Monitoring). No test source or test plan was added.

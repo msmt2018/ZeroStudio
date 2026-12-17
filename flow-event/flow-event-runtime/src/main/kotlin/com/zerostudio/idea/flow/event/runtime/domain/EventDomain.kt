@@ -410,14 +410,10 @@ public class EventDomain internal constructor(
 }
 
 
-private fun com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.toRuntimeEventDeliveryOutcome(): RuntimeEventDeliveryOutcome =
+private fun ScopedDeliveryResult.toRuntimeEventDeliveryOutcome(): RuntimeEventDeliveryOutcome =
   when (this) {
-    is com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.Accepted ->
-      RuntimeEventDeliveryOutcome.ACCEPTED
-    is com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.PartiallyAccepted ->
-      RuntimeEventDeliveryOutcome.PARTIALLY_ACCEPTED
-    com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.NoSubscribers ->
-      RuntimeEventDeliveryOutcome.NO_SUBSCRIBERS
-    is com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult.Rejected ->
-      RuntimeEventDeliveryOutcome.REJECTED
+    is ScopedDeliveryResult.Accepted -> RuntimeEventDeliveryOutcome.ACCEPTED
+    is ScopedDeliveryResult.PartiallyAccepted -> RuntimeEventDeliveryOutcome.PARTIALLY_ACCEPTED
+    ScopedDeliveryResult.NoSubscribers -> RuntimeEventDeliveryOutcome.NO_SUBSCRIBERS
+    is ScopedDeliveryResult.Rejected -> RuntimeEventDeliveryOutcome.REJECTED
   }

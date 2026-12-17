@@ -13,6 +13,7 @@ private const val MAX_TOPIC_ID_LENGTH = 256
 public data class RuntimeEventObservation(
   public val kind: RuntimeEventKind,
   public val durationNanos: Long,
+  /** True when the operation returned without throwing; delivery admission is tracked separately. */
   public val succeeded: Boolean,
   public val failureKind: RuntimeEventFailureKind? = null,
   public val topicId: String? = null,
