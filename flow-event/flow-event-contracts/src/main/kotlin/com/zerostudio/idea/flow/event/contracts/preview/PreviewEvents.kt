@@ -18,7 +18,7 @@ public sealed interface PreviewEvent : Event
  */
 public object PreviewTopics {
   public val events: EventTopic<PreviewEvent> =
-    EventTopic.of<PreviewEvent>("zerostudio.preview.events")
+    EventTopic.of<PreviewEvent>("zerostudio.preview.events", schemaVersion = 1)
 }
 
 /**
