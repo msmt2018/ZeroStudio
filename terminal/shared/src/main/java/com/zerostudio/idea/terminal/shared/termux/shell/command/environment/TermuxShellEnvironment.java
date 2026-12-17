@@ -14,6 +14,9 @@ import com.zerostudio.idea.terminal.shared.shell.command.environment.ShellComman
 import com.zerostudio.idea.terminal.shared.termux.TermuxBootstrap;
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants;
 import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellUtils;
+import com.zerostudio.idea.utils.Environment;
+
+import java.io.File;
 
 import java.nio.charset.Charset;
 import java.util.HashMap;
@@ -87,7 +90,15 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
                 environment.put(ENV_LD_LIBRARY_PATH, TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH);
             } else {
                 // Termux binaries on Android 7+ rely on DT_RUNPATH, so LD_LIBRARY_PATH should be unset by default
-                environment.put(ENV_PATH, TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH);
+                // Keep Termux binaries first, then expose the IDE-managed JDK and
+                // Android SDK command-line tools through the shared core Environment.
+                String javaBinPath = new File(Environment.JAVA_HOME, "bin").getAbsolutePath();
+                String sdkToolsPath = new File(Environment.ANDROID_HOME,
+                    "cmdline-tools/latest/bin").getAbsolutePath();
+
+                environment.put(ENV_PATH, TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH
+                    + ":" + javaBinPath
+                    + ":" + sdkToolsPath);
                 environment.remove(ENV_LD_LIBRARY_PATH);
             }
         }
