@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.plugin
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.CapabilityId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -17,7 +19,7 @@ public sealed interface PluginEvent : Event
  */
 public object PluginTopics {
   public val events: EventTopic<PluginEvent> =
-    EventTopic.of<PluginEvent>("zerostudio.plugin.events", schemaVersion = 1)
+    EventTopic.of<PluginEvent>("zerostudio.plugin.events", schemaVersion = ContractSchemaVersions.PLUGIN)
 }
 
 /**
