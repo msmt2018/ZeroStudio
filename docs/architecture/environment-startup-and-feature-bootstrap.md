@@ -2,7 +2,7 @@
 
 ## Scope and implementation status
 
-This branch establishes the first implementation pass for the startup/environment refactor. The application entry path is now routed through an asynchronous coordinator; environment paths are resolved without creating directories; toolchain capabilities are independently validated and persisted; Terminal, ChatAI, Editor and Gradle initialization are moved toward feature entry points; onboarding package and SDK installs are delegated to WorkManager.
+This branch establishes the first implementation pass for the startup/environment refactor. The application entry path is now routed through an asynchronous coordinator; environment paths are resolved without creating directories; toolchain capabilities are independently validated and persisted; Terminal, ChatAI, Editor and Gradle initialization are moved toward feature entry points; onboarding package and SDK component installs are delegated to WorkManager.
 
 This document distinguishes implemented behavior from follow-up work. A successful source write is not a substitute for an Android build or device validation.
 
@@ -44,7 +44,6 @@ Feature entry points
 WorkManager
   ├─ Termux package + JDK bootstrap
   ├─ SDK component download / extraction / patching
-  ├─ offline SDK bundle import / extraction / validation
   ├─ progress and output state
   ├─ network constraints and exponential retry
   └─ unique-work cancellation / process-death recovery
@@ -108,7 +107,7 @@ Onboarding no longer invokes synchronous JDK/SDK scans in `onCreate()`, `onResum
 
 `EnvironmentBootstrapWorker` performs Termux package bootstrap and selected JDK installation. `EnvironmentInstallWorker` downloads, extracts and patches one SDK component, then validates the resulting capability. Both use connected-network constraints, exponential backoff and unique work names. The onboarding UI observes WorkInfo rather than owning the installation coroutine.
 
-The offline archive installation path now uses `EnvironmentOfflineInstallWorker`. The UI selects a document through `ACTION_OPEN_DOCUMENT`, takes persistable read permission, and enqueues the content URI as WorkManager input. The worker copies the archive into the app environment, prepares Termux prerequisites, executes the existing bundle extraction/package installation flow, validates Java and Android SDK, publishes progress/log data, retries failures, and supports unique-work cancellation. Its temporary archive and extraction cache are cleaned on completion, failure and cancellation. The UI observes WorkInfo and no longer owns the archive copy/extraction coroutine.
+Offline SDK archive installation is intentionally not supported. Onboarding exposes only the online SDK component installation flow; it does not import `sdkresources.tar.gz` or invoke Termux for offline bundle installation.
 
 ## Remaining audit and validation
 
@@ -119,6 +118,6 @@ The following work is intentionally not marked complete:
 3. Move the remaining global EventBus initialization only after proving all application-wide subscribers and annotation-index requirements are preserved.
 4. Complete LSP capability state, lazy bootstrap and retry behavior.
 5. Add unit/instrumentation tests for path-only construction, directory-stage separation, per-capability invalidation, stale-index detection, startup routing, worker retry/cancel/recovery and feature bootstrap single-flight behavior.
-7. Run `:core:app:assembleDebug`, unit tests and a cold-start StrictMode/Macrobenchmark pass on a physical Android device.
+6. Run `:core:app:assembleDebug`, unit tests and a cold-start StrictMode/Macrobenchmark pass on a physical Android device.
 
 No claim of a successful build or device test is made until those checks have run.
