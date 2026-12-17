@@ -44,6 +44,7 @@ Feature entry points
 WorkManager
   ├─ Termux package + JDK bootstrap
   ├─ SDK component download / extraction / patching
+  ├─ offline SDK bundle import / extraction / validation
   ├─ progress and output state
   ├─ network constraints and exponential retry
   └─ unique-work cancellation / process-death recovery
@@ -101,13 +102,13 @@ Onboarding no longer invokes synchronous JDK/SDK scans in `onCreate()`, `onResum
 - **Editor:** the editor color scheme is initialized in `BaseEditorActivity`, not Application.
 - **Gradle:** `ToolsManager.initIfNeeded()` is invoked when GradleBuildService is asked to start the Tooling API server, not while opening a project in MainActivity.
 - **SDK:** onboarding package bootstrap and component installs use unique WorkManager jobs. Worker progress is observable; cancellation, retry and process-death recovery are delegated to WorkManager.
-- **LSP:** language-server startup must remain demand-driven by workspace/language feature use. Its complete call-site audit and independent readiness state remain follow-up work.
+- **LSP:** the editor-lsp module already contains server-definition storage and an LSP4J session manager, but no application-level call site currently wires it into an editor workspace. Demand-driven host integration and independent per-server readiness/retry state remain follow-up work; do not report LSP bootstrap as implemented.
 
 ## Persistent work contract
 
 `EnvironmentBootstrapWorker` performs Termux package bootstrap and selected JDK installation. `EnvironmentInstallWorker` downloads, extracts and patches one SDK component, then validates the resulting capability. Both use connected-network constraints, exponential backoff and unique work names. The onboarding UI observes WorkInfo rather than owning the installation coroutine.
 
-The offline archive installation path still needs migration to a persistent worker. It currently remains a separate UI-launched IO workflow.
+The offline archive installation path now uses `EnvironmentOfflineInstallWorker`. The UI selects a document through `ACTION_OPEN_DOCUMENT`, takes persistable read permission, and enqueues the content URI as WorkManager input. The worker copies the archive into the app environment, prepares Termux prerequisites, executes the existing bundle extraction/package installation flow, validates Java and Android SDK, publishes progress/log data, retries failures, and supports unique-work cancellation. Its temporary archive and extraction cache are cleaned on completion, failure and cancellation. The UI observes WorkInfo and no longer owns the archive copy/extraction coroutine.
 
 ## Remaining audit and validation
 
@@ -117,8 +118,7 @@ The following work is intentionally not marked complete:
 2. Convert remaining UI-triggered file operations to repository/feature suspend APIs; keep synchronous interfaces backed only by validated in-memory state where unavoidable.
 3. Move the remaining global EventBus initialization only after proving all application-wide subscribers and annotation-index requirements are preserved.
 4. Complete LSP capability state, lazy bootstrap and retry behavior.
-5. Migrate offline SDK archive install to WorkManager.
-6. Add unit/instrumentation tests for path-only construction, directory-stage separation, per-capability invalidation, stale-index detection, startup routing, worker retry/cancel/recovery and feature bootstrap single-flight behavior.
+5. Add unit/instrumentation tests for path-only construction, directory-stage separation, per-capability invalidation, stale-index detection, startup routing, worker retry/cancel/recovery and feature bootstrap single-flight behavior.
 7. Run `:core:app:assembleDebug`, unit tests and a cold-start StrictMode/Macrobenchmark pass on a physical Android device.
 
 No claim of a successful build or device test is made until those checks have run.
