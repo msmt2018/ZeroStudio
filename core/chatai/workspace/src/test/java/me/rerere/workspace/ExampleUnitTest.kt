@@ -83,7 +83,7 @@ class ExampleUnitTest {
                     "HTTP/1.1 206 Partial Content\r\n" +
                         "Content-Type: application/octet-stream\r\n" +
                         "Content-Range: bytes 6-11/12\r\n" +
-                        "Content-Length: \${body.size}\r\n" +
+                        "Content-Length: ${body.size}\r\n" +
                         "Connection: close\r\n\r\n"
                     ).toByteArray(Charsets.US_ASCII)
                 client.getOutputStream().apply {
@@ -98,7 +98,7 @@ class ExampleUnitTest {
         }
 
         try {
-            installer.download("http://127.0.0.1:\${server.localPort}/rootfs.tar.gz", partial) {}
+            installer.download("http://127.0.0.1:${server.localPort}/rootfs.tar.gz", partial) {}
             assertEquals("first-second", partial.readText())
         } finally {
             server.close()
