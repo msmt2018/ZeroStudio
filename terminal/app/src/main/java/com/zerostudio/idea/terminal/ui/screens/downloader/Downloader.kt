@@ -159,7 +159,7 @@ fun Downloader(
                 else -> "alpine.tar.gz"
             }
 
-            val rootfsDownload = if (ubuntuArtifact == null && debianArtifact == null) {
+            val rootfsDownload = if (ubuntuArtifact == null) {
                 DownloadFile(
                     rootfsUrls,
                     Rootfs.reTerminal.child(rootfsFileName),
