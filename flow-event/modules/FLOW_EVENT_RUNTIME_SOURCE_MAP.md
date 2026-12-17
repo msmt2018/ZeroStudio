@@ -442,3 +442,8 @@ Runtime production inventory is now **57 Kotlin files** (35 base + 22 PR-only); 
 
  
 **Core boundary refinement — 2026-12-18:** CoreQueueObserverAdapter now depends on the public CoreEventBusDiagnostics capability from flow-event-core/api. InMemoryEventBus implements that optional interface and returns CoreEventBusSnapshot. Runtime no longer imports the Core internal implementation package. The capability accepts bounded, unique ScopeIds as input-only aggregation keys and returns no identifiers. Counts remain independently sampled diagnostics; they are not queue-depth or admission guarantees.
+
+
+## Contracts schema-version ownership cross-reference — 2026-12-18
+
+The Runtime source map records the Contracts compatibility boundary: all 18 domain Topic roots source their declared schema version from `flow-event-contracts/common/ContractSchemaVersions.kt`. Runtime adapters must publish the Topic's declared version and must not hard-code a parallel version. The registry centralizes the current compile-time baseline only; it does not assert serialization/wire compatibility or close Contracts C1. Producer/consumer migration review remains mandatory for incompatible payload changes. No test source or test plan was added.
