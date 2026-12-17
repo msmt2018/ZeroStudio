@@ -64,7 +64,7 @@ class ChrootLaunchCommandBuilder {
         require(config.backend == WorkspaceRuntimeBackend.CHROOT) { "CHROOT backend is required" }
         require(suBinary.isFile && suBinary.canExecute()) { "su binary is unavailable" }
         require(rootfs.isDirectory) { "Rootfs directory is missing" }
-        require(File(rootfs, config.shell.removePrefix('/')).canExecute()) { "Guest shell is missing: ${config.shell}" }
+        require(File(rootfs, config.shell.removePrefix("/")).canExecute()) { "Guest shell is missing: ${config.shell}" }
         require(hostWorkingDirectory.isDirectory) { "Host working directory is missing" }
 
         val root = rootfs.canonicalPath
