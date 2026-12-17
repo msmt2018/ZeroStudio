@@ -118,7 +118,7 @@ Less frequently used directories (Realm DB, Compose, Ktlinc, plugins, Kotlin LSP
 
 ### Test coverage
 
-`EnvironmentPreparationTest` verifies base directory completion, concurrent request coalescing, and Stage 2 dependency ordering. The tests validate pipeline completion and filesystem results; they do not substitute for Macrobenchmark/Perfetto measurements on ARM64 hardware.
+`EnvironmentPreparationTest` verifies base directory completion, concurrent request coalescing, and secondary-stage dependency ordering. The tests validate pipeline completion and filesystem results; they do not substitute for Macrobenchmark/Perfetto measurements on ARM64 hardware.
 
 ### Remaining design constraint
 
