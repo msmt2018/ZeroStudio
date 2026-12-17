@@ -197,46 +197,20 @@ class NewFileAction(context: Context, override val order: Int) :
     val id: Int = binding.typeGroup.checkedButtonId
     val javaName = if (name.endsWith(".java")) name else "$name.java"
     val className = if (!name.contains(".")) name else name.substring(0, name.lastIndexOf("."))
-    val created =
-        when (id) {
-          binding.typeClass.id ->
-              createFile(
-                  context,
-                  node,
-                  file,
-                  javaName,
-                  ProjectWriter.createJavaClass(pkgName, className),
-              )
-          binding.typeInterface.id ->
-              createFile(
-                  context,
-                  node,
-                  file,
-                  javaName,
-                  ProjectWriter.createJavaInterface(pkgName, className),
-              )
-          binding.typeEnum.id ->
-              createFile(
-                  context,
-                  node,
-                  file,
-                  javaName,
-                  ProjectWriter.createJavaEnum(pkgName, className),
-              )
-          binding.typeActivity.id ->
-              createFile(
-                  context,
-                  node,
-                  file,
-                  javaName,
-                  ProjectWriter.createActivity(pkgName, className),
-              )
-          else -> createFile(context, node, file, name, "")
-        }
-
-    if (created && autoLayout) {
-      val packagePath = pkgName.toString().replace(".", "/")
-      createAutoLayout(context, file, name, packagePath)
+    val packagePath = pkgName.toString().replace(".", "/")
+    val onCreated: () -> Unit = {
+      if (autoLayout) createAutoLayout(context, file, name, packagePath)
+    }
+    when (id) {
+      binding.typeClass.id ->
+          createFile(context, node, file, javaName, ProjectWriter.createJavaClass(pkgName, className), onCreated)
+      binding.typeInterface.id ->
+          createFile(context, node, file, javaName, ProjectWriter.createJavaInterface(pkgName, className), onCreated)
+      binding.typeEnum.id ->
+          createFile(context, node, file, javaName, ProjectWriter.createJavaEnum(pkgName, className), onCreated)
+      binding.typeActivity.id ->
+          createFile(context, node, file, javaName, ProjectWriter.createActivity(pkgName, className), onCreated)
+      else -> createFile(context, node, file, name, "", onCreated)
     }
   }
 
@@ -280,18 +254,24 @@ class NewFileAction(context: Context, override val order: Int) :
       fileName: String,
       packagePath: String,
   ) {
+    val activity = context as? FragmentActivity ?: return
     val dir = directory.toString().replace("java/$packagePath", "res/layout/")
     val layoutName = ProjectWriter.createLayoutName(fileName.replace(".java", ".xml"))
     val newFileLayout = File(dir, layoutName)
-    if (newFileLayout.exists()) {
-      flashError(R.string.msg_layout_file_exists)
-      return
+    activity.lifecycleScope.launch {
+      val result = withContext(Dispatchers.IO) {
+        if (newFileLayout.exists()) false
+        else FileIOUtils.writeFileFromString(newFileLayout, ProjectWriter.createLayout())
+      }
+      if (!result) {
+        flashError(
+            if (newFileLayout.exists()) R.string.msg_layout_file_exists
+            else R.string.msg_layout_file_creation_failed
+        )
+        return@launch
+      }
+      notifyFileCreated(newFileLayout, context)
     }
-    if (!FileIOUtils.writeFileFromString(newFileLayout, ProjectWriter.createLayout())) {
-      flashError(R.string.msg_layout_file_creation_failed)
-      return
-    }
-    notifyFileCreated(newFileLayout, context)
   }
 
   private fun createNewResource(context: Context, node: Node<FileObject>?, file: File) {
@@ -363,24 +343,30 @@ class NewFileAction(context: Context, override val order: Int) :
       directory: File,
       name: String,
       content: String,
+      onCreated: () -> Unit = {},
   ): Boolean {
     if (name.length !in 1..40 || name.startsWith("/")) {
       flashError(R.string.msg_invalid_name)
       return false
     }
+    val activity = context as? FragmentActivity ?: return false
     val newFile = File(directory, name)
-    if (newFile.exists()) {
-      flashError(R.string.msg_file_exists)
-      return false
+    activity.lifecycleScope.launch {
+      val created = withContext(Dispatchers.IO) {
+        !newFile.exists() && FileIOUtils.writeFileFromString(newFile, content)
+      }
+      if (!created) {
+        flashError(
+            if (newFile.exists()) R.string.msg_file_exists
+            else R.string.msg_file_creation_failed
+        )
+        return@launch
+      }
+      notifyFileCreated(newFile, context)
+      flashSuccess(R.string.msg_file_created)
+      requestFileListing()
+      onCreated()
     }
-    if (!FileIOUtils.writeFileFromString(newFile, content)) {
-      flashError(R.string.msg_file_creation_failed)
-      return false
-    }
-
-    notifyFileCreated(newFile, context)
-    flashSuccess(R.string.msg_file_created)
-    requestFileListing()
     return true
   }
 
