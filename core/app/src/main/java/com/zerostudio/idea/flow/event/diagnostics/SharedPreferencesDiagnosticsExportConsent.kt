@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.diagnostics
 
 import android.content.Context
 import com.zerostudio.idea.flow.event.runtime.monitoring.DiagnosticsExportConsent
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +19,7 @@ import kotlinx.coroutines.withContext
  */
 @Singleton
 public class SharedPreferencesDiagnosticsExportConsent @Inject constructor(
-  context: Context,
+  @ApplicationContext context: Context,
 ) : DiagnosticsExportConsent {
   private val preferences =
     context.applicationContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
