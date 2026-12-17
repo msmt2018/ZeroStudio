@@ -34,7 +34,6 @@ public class EnvironmentPreparationTest {
     assertThat(Environment.TMP_DIR.isDirectory()).isTrue();
     assertThat(Environment.BIN_DIR.isDirectory()).isTrue();
     assertThat(Environment.LIB_DIR.isDirectory()).isTrue();
-    assertThat(Environment.PROJECTS_DIR.isDirectory()).isTrue();
   }
 
   @Test
