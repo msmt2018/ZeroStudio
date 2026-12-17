@@ -11,7 +11,7 @@
 
 ## 1. 当前生产源码树
 
-当前 main 有 19 个生产 Kotlin 文件：18 个领域聚合文件和 1 个 common 文件。
+当前 PR #644 分支有 20 个生产 Kotlin 文件：18 个领域聚合文件和 2 个 common 文件。
 
 ```text
 flow-event-contracts/
