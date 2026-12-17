@@ -31,11 +31,12 @@ class EnvironmentBootstrapWorker(
         ?: return Result.failure()
     val installGit = inputData.getBoolean(KEY_INSTALL_GIT, false)
     val installSsh = inputData.getBoolean(KEY_INSTALL_SSH, false)
+    val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
 
     return try {
       TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
-      val manager = EnvironmentManager(applicationContext, EnvironmentPaths.from(applicationContext))
       manager.prepareBaseDirectories().getOrThrow()
+      manager.markPreparing(EnvironmentCapability.JAVA, "Installing OpenJDK $version")
       val packages = mutableListOf(
           "bash", "curl", "wget", "jq", "tar", "unzip", "p7zip", "xz-utils",
           "patch", "sed", "grep", "coreutils", "findutils", "diffutils",
@@ -50,8 +51,9 @@ class EnvironmentBootstrapWorker(
       }
       setProgress(workDataOf(KEY_LOG to (result.stdout + "\n" + result.stderr).takeLast(4000)))
       if (!result.isSuccess) {
-        return if (runAttemptCount < MAX_RETRIES) Result.retry()
-        else Result.failure(workDataOf(KEY_LOG to "Termux package bootstrap failed (${result.exitCode})."))
+        if (runAttemptCount < MAX_RETRIES) return Result.retry()
+        manager.markFailed(EnvironmentCapability.JAVA, "Termux package bootstrap failed (${result.exitCode}).")
+        return Result.failure(workDataOf(KEY_LOG to "Termux package bootstrap failed (${result.exitCode})."))
       }
 
       val javaState = manager.verify(EnvironmentCapability.JAVA, force = true)
@@ -62,7 +64,10 @@ class EnvironmentBootstrapWorker(
       throw cancelled
     } catch (error: Throwable) {
       if (runAttemptCount < MAX_RETRIES) Result.retry()
-      else Result.failure(workDataOf(KEY_LOG to (error.message ?: error.javaClass.simpleName)))
+      else {
+        manager.markFailed(EnvironmentCapability.JAVA, error.message ?: error.javaClass.simpleName)
+        Result.failure(workDataOf(KEY_LOG to (error.message ?: error.javaClass.simpleName)))
+      }
     }
   }
 
