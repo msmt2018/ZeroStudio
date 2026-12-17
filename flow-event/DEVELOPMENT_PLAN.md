@@ -1349,3 +1349,8 @@ The production sources `CommittedTransactionCallbackSource.kt` and `LifecycleCom
 
  
 > **Core diagnostics capability boundary — 2026-12-18 (PR #644):** Added the optional public Core API CoreEventBusDiagnostics/CoreEventBusSnapshot and implemented it in InMemoryEventBus. Runtime CoreQueueObserverAdapter now depends on this capability interface rather than the Core internal implementation package. Scope IDs are input-only, unique and capped by the Core API; the returned snapshot contains aggregate counts only. This avoids coupling Runtime to InMemoryEventBus internals. The counters remain independent best-effort lifecycle diagnostics, not SharedFlow buffer occupancy, exact queue depth or admission control. No tests/test plans were added; exact-head compilation remains pending.
+
+
+## Contracts schema-version registry — 2026-12-18
+
+The 18 aggregate domain Topic declarations now reference the canonical compile-time constants in `contracts/common/ContractSchemaVersions.kt`. The registry pins Interaction, Editor, Workspace, Project/Build, Terminal, Debugger, Storage, Settings, Plugin, Language Server, Git, Search, Assistant, Security, Preview, Lifecycle and Collaboration at schema version 1; Network remains at version 2. The registry is the single source for the declared current versions, not a serializer, migration engine, wire-compatibility guarantee or proof of producer/consumer integration. Incompatible payload changes require an explicit version increment and a producer/consumer migration review. No test source or test plan was added; the production-first gate remains closed.
