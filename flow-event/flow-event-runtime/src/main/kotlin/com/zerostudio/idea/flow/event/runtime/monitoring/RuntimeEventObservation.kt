@@ -18,6 +18,7 @@ public data class RuntimeEventObservation(
   public val failureKind: RuntimeEventFailureKind? = null,
   public val topicId: String? = null,
   public val scopeType: EventScopeType? = null,
+  /** Process-local monotonic timestamp; not a wall-clock time or cross-process ordering token. */
   public val observedAtNanos: Long = System.nanoTime(),
   /** Admission outcome for publish operations; independent of whether the call threw. */
   public val deliveryOutcome: RuntimeEventDeliveryOutcome? = null,
