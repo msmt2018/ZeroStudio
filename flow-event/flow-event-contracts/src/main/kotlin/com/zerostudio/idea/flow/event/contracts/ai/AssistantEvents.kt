@@ -19,7 +19,7 @@ public sealed interface AssistantEvent : Event
  */
 public object AssistantTopics {
   public val events: EventTopic<AssistantEvent> =
-    EventTopic.of<AssistantEvent>("zerostudio.assistant.events")
+    EventTopic.of<AssistantEvent>("zerostudio.assistant.events", schemaVersion = 1)
 }
 
 /**
