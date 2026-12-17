@@ -16,7 +16,6 @@ load_core_environment() {
     fi
 }
 load_core_environment
-[ -f /opt/zerostudio/run-rootfs-command.sh ] && . /opt/zerostudio/run-rootfs-command.sh
 
 resolve_runtime_hostname() {
     if [ -n "$TERMIX_GUEST_HOSTNAME" ]; then
@@ -289,6 +288,8 @@ launch_interactive_shell() {
 
     exec /bin/sh -i
 }
+
+[ -f /opt/zerostudio/run-rootfs-command.sh ] && . /opt/zerostudio/run-rootfs-command.sh
 
 if [ "$#" -eq 0 ]; then
     load_core_environment
