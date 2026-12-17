@@ -17,6 +17,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 
+/**
+ * Application adapter from PreferenceManager's value-free mutation sink to SettingsTopics.
+ * Events carry setting keys and revisions only; consumers re-read authoritative values.
+ */
 @Singleton
 class SettingsEventBridge @Inject constructor(
   private val runtime: ApplicationEventRuntime,

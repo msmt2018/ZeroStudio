@@ -29,6 +29,10 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 
+/**
+ * Application adapter from ConnectivityMonitor snapshots to NetworkTopics.
+ * The exposed StateFlow is a latest-state projection, not an event history or replay store.
+ */
 @Singleton
 class ConnectivityEventBridge @Inject constructor(
   private val runtime: ApplicationEventRuntime,

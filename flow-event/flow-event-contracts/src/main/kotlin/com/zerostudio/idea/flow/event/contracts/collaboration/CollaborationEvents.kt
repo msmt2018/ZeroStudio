@@ -14,11 +14,19 @@ import com.zerostudio.idea.flow.event.core.model.EventVersion
 /** Remote collaboration facts expose revisions and identities, not CRDT/OT implementation data. */
 public sealed interface CollaborationEvent : Event
 
+/**
+ * Stable typed topic definitions for the Collaboration contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object CollaborationTopics {
   public val events: EventTopic<CollaborationEvent> =
     EventTopic.of<CollaborationEvent>("zerostudio.collaboration.events")
 }
 
+/**
+ * Reported lifecycle or progress states in the Collaboration domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class RemoteSessionStatus { CONNECTED, DISCONNECTED, RECONNECTED, FAILED }
 
 /**
@@ -49,6 +57,10 @@ public data class CollaborationMembershipChanged(
   public val joined: Boolean,
 ) : CollaborationEvent
 
+/**
+ * Finite classification values used by domain event payloads in the Collaboration domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class Presence { ACTIVE, IDLE, AWAY }
 
 /**
@@ -63,6 +75,10 @@ public data class PresenceChanged(
   public val revision: EventVersion,
 ) : CollaborationEvent
 
+/**
+ * Reported lifecycle or progress states in the Collaboration domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class SyncStatus { STARTED, PROGRESS, COMPLETED, FAILED, CANCELLED, CONFLICT }
 
 /**
@@ -102,6 +118,10 @@ public data class RemoteDocumentRevisionChanged(
   public val revision: EventVersion,
 ) : CollaborationEvent
 
+/**
+ * Finite classification values used by domain event payloads in the Collaboration domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ConflictResolution { ACCEPT_LOCAL, ACCEPT_REMOTE, MERGED }
 
 /**

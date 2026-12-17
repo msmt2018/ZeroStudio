@@ -9,11 +9,19 @@ import com.zerostudio.idea.flow.event.core.model.EventVersion
 /** Platform-neutral lifecycle facts; Android lifecycle objects are never retained in payloads. */
 public sealed interface LifecycleEvent : Event
 
+/**
+ * Stable typed topic definitions for the Application / Lifecycle contract family.
+ * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
+ */
 public object LifecycleTopics {
   public val events: EventTopic<LifecycleEvent> =
     EventTopic.of<LifecycleEvent>("zerostudio.lifecycle.events")
 }
 
+/**
+ * Reported transition labels in the Application / Lifecycle domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ApplicationTransition { STARTED, STOPPING, FOREGROUND, BACKGROUND, CONFIGURATION_CHANGED }
 
 /**
@@ -33,6 +41,10 @@ public data class ApplicationLifecycleChanged(
   }
 }
 
+/**
+ * Reported transition labels in the Application / Lifecycle domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ResourceTransition { CREATED, DISPOSED, RELEASED, UNAVAILABLE }
 
 /**
@@ -52,7 +64,15 @@ public data class ResourceLifecycleChanged(
   }
 }
 
+/**
+ * Category labels for the corresponding domain operation or resource in the Application / Lifecycle domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ComponentKind { ACTIVITY, FRAGMENT, SERVICE }
+/**
+ * Reported transition labels in the Application / Lifecycle domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class ComponentTransition {
   CREATED, STARTED, RESUMED, PAUSED, STOPPED, DESTROYED, CONNECTED, DISCONNECTED,
 }
@@ -68,6 +88,10 @@ public data class ComponentLifecycleChanged(
   public val transition: ComponentTransition,
 ) : LifecycleEvent
 
+/**
+ * Finite classification values used by domain event payloads in the Application / Lifecycle domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class SystemPressure { NORMAL, MEMORY_PRESSURE, LOW_STORAGE, PROCESS_IMPORTANCE_CHANGED }
 
 /**
@@ -84,6 +108,10 @@ public data class SystemPressureChanged(
   }
 }
 
+/**
+ * Mode values carried by domain state events in the Application / Lifecycle domain.
+ * These values describe producer-owned facts; they do not execute, authorize, or acknowledge work.
+ */
 public enum class AppMode { NORMAL, SAFE, DEVELOPER }
 
 /**
