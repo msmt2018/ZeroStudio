@@ -113,6 +113,10 @@ import com.zerostudio.idea.utils.ConnectionInfo
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.getConnectionInfo
+import com.zerostudio.idea.terminal.libcommons.TerminalCommand
+import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.termux_exec.launchInternalTerminal
+import kotlinx.coroutines.delay
 import java.net.HttpURLConnection
 import java.net.URL
 import dagger.hilt.android.AndroidEntryPoint
@@ -281,6 +285,12 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     val isLoading by setupViewModel.isLoading.collectAsState()
     val treeNodes by setupViewModel.treeNodes.collectAsState()
     val hasPendingChanges by setupViewModel.hasPendingChanges.collectAsState()
+    val sdkmanJavaVersions by setupViewModel.sdkmanJavaVersions.collectAsState()
+    val sdkmanInstalled by setupViewModel.sdkmanInstalled.collectAsState()
+    val sdkmanInstalling by setupViewModel.sdkmanInstalling.collectAsState()
+    val sdkmanError by setupViewModel.sdkmanError.collectAsState()
+
+    LaunchedEffect(Unit) { setupViewModel.refreshSdkmanState() }
 
     var installGit by remember { mutableStateOf(true) }
     var installSsh by remember { mutableStateOf(true) }
@@ -415,7 +425,53 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
             onReload = { setupViewModel.loadData(getValidMirror()) },
         )
 
-        // 4. 底部 CTA
+        // 4. SDKMAN：共享 Linux RootFS JDK 管理
+        OdSdkmanSection(
+            versions = sdkmanJavaVersions,
+            installed = sdkmanInstalled,
+            installing = sdkmanInstalling,
+            error = sdkmanError,
+            rootfsAvailable = com.zerostudio.idea.terminal.settings.Settings.working_Mode != WorkingMode.ANDROID,
+            onInstallSdkman = {
+              val mode = com.zerostudio.idea.terminal.settings.Settings.working_Mode
+              if (mode == WorkingMode.ANDROID) {
+                setupViewModel.setSdkmanError("请先在 Terminal 中选择并安装一个 Linux RootFS。")
+              } else {
+                setupViewModel.beginSdkmanInstall()
+                launchInternalTerminal(
+                    context,
+                    TerminalCommand(
+                        shell = "/system/bin/sh",
+                        args = emptyArray(),
+                        id = "sdkman-bootstrap-${System.currentTimeMillis()}",
+                        workingMode = mode,
+                        workingDir = "/root",
+                        rootfsCommand = buildSdkmanBootstrapCommand(),
+                    ),
+                )
+              }
+            },
+            onInstallJava = { version ->
+              val mode = com.zerostudio.idea.terminal.settings.Settings.working_Mode
+              if (mode == WorkingMode.ANDROID) {
+                setupViewModel.setSdkmanError("请先在 Terminal 中选择并安装一个 Linux RootFS。")
+              } else if (version.matches(Regex("[0-9][A-Za-z0-9._+\\-]*"))) {
+                launchInternalTerminal(
+                    context,
+                    TerminalCommand(
+                        shell = "/system/bin/sh",
+                        args = emptyArray(),
+                        id = "sdkman-java-${version}-${System.currentTimeMillis()}",
+                        workingMode = mode,
+                        workingDir = "/root",
+                        rootfsCommand = "export SDKMAN_DIR=/opt/zerostudio/sdkman && source \"\$SDKMAN_DIR/bin/sdkman-init.sh\" && sdk install java $version",
+                    ),
+                )
+              }
+            },
+        )
+
+        // 5. 底部 CTA
         OdStickyActionBar(
             enabled = hasPendingChanges || installGit || installSsh,
             onClick = { showActionDialog = true },
@@ -442,6 +498,75 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     }
   }
 
+  @Composable
+  private fun OdSdkmanSection(
+      versions: List<String>,
+      installed: Boolean,
+      installing: Boolean,
+      error: String?,
+      rootfsAvailable: Boolean,
+      onInstallSdkman: () -> Unit,
+      onInstallJava: (String) -> Unit,
+  ) {
+    val colors = LocalOdSdkColors.current
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+      Column(Modifier.fillMaxWidth().padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(Icons.Filled.Code, contentDescription = null, tint = colors.primary)
+          Spacer(Modifier.width(8.dp))
+          Column(Modifier.weight(1f)) {
+            Text("SDKMAN! · Java 版本管理", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+            Text(
+                when {
+                  installing -> "正在通过 Linux RootFS 安装 SDKMAN 并获取 Java 版本"
+                  installed -> "SDKMAN 已安装 · ${versions.size} 个可用 Java 版本"
+                  else -> "在共享开发目录安装，多个 Linux RootFS 共用"
+                },
+                fontSize = 11.sp,
+                color = colors.onSurfaceVariant,
+            )
+          }
+          if (installed) Icon(Icons.Filled.Check, contentDescription = "Installed", tint = colors.success)
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Button(onClick = onInstallSdkman, enabled = rootfsAvailable && !installing) {
+            Text(if (installed) "重新获取版本" else "安装 SDKMAN")
+          }
+          Spacer(Modifier.width(10.dp))
+          if (!rootfsAvailable) Text("请先切换到已安装的 Linux RootFS", fontSize = 11.sp, color = colors.warning)
+          if (installing) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        }
+        error?.takeIf { it.isNotBlank() }?.let {
+          Text(it, color = colors.error, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+        if (versions.isNotEmpty()) {
+          Spacer(Modifier.height(8.dp))
+          Text("Available Java versions", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+          LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+            items(versions, key = { it }) { version ->
+              Row(
+                  modifier = Modifier.fillMaxWidth().clickable { onInstallJava(version) }.padding(vertical = 7.dp, horizontal = 4.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Icon(Icons.Filled.Download, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(version, modifier = Modifier.weight(1f), fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = colors.onSurface)
+                TextButton(onClick = { onInstallJava(version) }, enabled = rootfsAvailable && !installing) {
+                  Text("sdk i", fontSize = 11.sp)
+                }
+              }
+              Divider(color = colors.outlineVariant.copy(alpha = 0.55f))
+            }
+          }
+        }
+      }
+    }
+  }
   // ---------------- 主题色板 ----------------
 
   /**
