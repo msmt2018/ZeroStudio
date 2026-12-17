@@ -192,7 +192,11 @@ public final class Environment {
         BASH_SHELL = new File(BIN_DIR, "bash");
         LOGIN_SHELL = new File(BIN_DIR, "login");
 
-        publishSystemProperties();
+        // Keep only the JVM home properties required by generic libraries on the early
+        // application path. Toolchain-specific properties are published by the worker stage.
+        setSystemProperty("user.home", HOME);
+        setSystemProperty("android.home", ANDROID_HOME);
+        setSystemProperty("ANDROID_HOME", ANDROID_HOME);
         INITIALIZED = true;
       }
     }
@@ -201,9 +205,6 @@ public final class Environment {
   }
 
   private static void publishSystemProperties() {
-    setSystemProperty("user.home", HOME);
-    setSystemProperty("android.home", ANDROID_HOME);
-    setSystemProperty("ANDROID_HOME", ANDROID_HOME);
     setSystemProperty("ANDROID_NDK", ANDROID_NDK_HOME);
     setSystemProperty("ANDROID_NDK_ROOT", ANDROID_NDK_HOME);
     setSystemProperty("ANDROID_NDK_HOME", ANDROID_NDK_HOME);
@@ -249,6 +250,9 @@ public final class Environment {
                   createDirectory(BIN_DIR);
                   createDirectory(LIB_DIR);
                   createDirectory(PROJECTS_DIR);
+
+                  // Toolchain-specific global properties are also deferred off the caller.
+                  publishSystemProperties();
 
                   // chmod/stat probes are deliberately outside Application.onCreate.
                   repairExecutable(JAVA);
