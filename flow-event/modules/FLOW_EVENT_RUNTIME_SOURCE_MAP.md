@@ -186,6 +186,7 @@ flow-event-runtime/
 |---|---|---|
 | monitoring/EventDropCounter.kt | 饱和递增的丢弃/观察失败计数器 | [branch] |
 | monitoring/EventLatencyTracker.kt | 固定桶、常量内存的延迟直方图与快照 | [branch] |
+| monitoring/EventMonitor.kt | bounded per-Hub monitor owner; serialized observation/snapshot/close lifecycle | [branch] |
 | monitoring/EventMetrics.kt | 按 RuntimeEventKind 固定维度聚合异常、耗时及 publish admission outcome 计数 | [branch] |
 | monitoring/EventMonitor.kt | 可选、closeable、payload-free 的内置 Runtime observer | [branch] |
 | monitoring/EventTrace.kt | 固定容量 trace；超限淘汰最旧记录并计数 | [branch] |
@@ -395,3 +396,6 @@ This is source-level consistency hardening only. It does not add periodic sampli
 Added `monitoring/ImmutableSnapshot.kt` as the shared defensive collection snapshot helper. `EventMonitorSnapshot`, `EventTraceSnapshot` and `EventLatencySnapshot` now own immutable list copies even when constructed directly or recreated through `copy`; their value semantics are retained through explicit destructuring, copy, equality, hash-code and string methods. Trace capacity, histogram bounds/count shape, non-negative counts and unique metric dimensions are validated at snapshot construction.
 
 Runtime production inventory is now **54 Kotlin files**: 35 base + 19 branch-only (3 Health Snapshot + 5 Startup Transaction + 11 Monitoring). These changes remain unverified by exact-head compilation; no test source or test plan was added.
+
+
+> **Snapshot model validation follow-up (2026-12-18):** Latency snapshots additionally require every bucket count to be no greater than the sample count, and the tracker rejects negative duration samples before bucket selection. These checks complement the immutable list ownership and histogram-shape validation above.
