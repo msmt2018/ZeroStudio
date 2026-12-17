@@ -279,6 +279,21 @@ public final class Environment {
   }
 
   /**
+   * Ensures the optional shared projects root when the Project Manager is actually opened.
+   * This is intentionally a feature-scoped operation because Android scoped-storage policy may
+   * deny direct access to the shared-storage root.
+   */
+  public static CompletableFuture<File> ensureProjectsDirectoryAsync() {
+    return prepareDirectoriesAsync()
+        .thenApplyAsync(
+            unused -> {
+              createDirectory(PROJECTS_DIR);
+              return PROJECTS_DIR;
+            },
+            PREPARATION_EXECUTOR);
+  }
+
+  /**
    * Validates toolchain metadata after the base directories exist. Consumers that only need paths
    * should not request this stage; build/tooling consumers should await it on their worker thread.
    */
