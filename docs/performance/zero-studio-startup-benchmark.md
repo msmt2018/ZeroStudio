@@ -59,3 +59,21 @@ Trace section 只暴露同步阶段的耗时边界，不会自动优化该阶段
 - 尚未生成真实 Baseline Profile 文件；必须由设备测试任务采集。
 - 当前 Macrobenchmark 只报告 TTID；TTFD 需在主界面真实首屏完成点补充 reportFullyDrawn() 后再纳入。
 - CI 构建成功不能替代物理设备性能测量。
+
+## Launcher 路由与持久化环境就绪状态
+
+启动路由已调整为由 MainActivity 直接承接 Launcher intent，不再创建 SplashActivity：
+
+- 已完成 Onboarding 的用户：MainActivity 读取一个 SharedPreferences completion marker、schema version，以及两个持久化环境锚点（精确的 JDK java executable 和 SDK component directory）。只执行固定数量的文件元数据/权限检查，不枚举 JDK 目录、不扫描 SDK 包目录、不遍历文件树。
+- 首次安装或 marker 缺失/过期/关键锚点失效：MainActivity 只负责启动 OnboardingActivity 并 finish；不会创建 ViewModel、扫描项目或启动主界面观察者。
+- Onboarding 完成时才执行完整 JDK/SDK 检查，并持久化 marker 和锚点。只有完整检查成功才允许进入 MainActivity。
+- 普通启动不再执行 Onboarding 的权限枚举。权限是可由用户在系统设置中随时撤销的动态授权，应在实际使用受保护功能时检查并引导授权，而不是每次启动都把用户送回 Onboarding。
+- OnboardingActivity 不再在每次 onResume 重复完整环境检查；用户显式完成引导、SDK 安装完成回调时才执行完整检查。
+- marker 带 schema version。未来改变最低工具链要求时递增 schema，令旧状态失效并重新执行必要检查。
+- `StartupStateStoreTest` 覆盖 marker 缺失、锚点存在、JDK/SDK 锚点丢失、schema 过期和显式失效。
+
+### 启动路由约束
+
+持久化 marker 不是永久信任凭据。它只缓存上次成功验证的结果；启动时检查两个精确锚点是否仍然存在且可用。完整 SDK inventory、JDK 目录枚举、权限清单和工具版本验证只在首次引导、工具链安装/修复或对应功能确实需要时执行。
+
+Android 的 Application.onCreate 必须在 Launcher Activity 创建之前完成。SplashActivity 无法并行等待 Application 启动；保留 Splash 中转只会在 Application 已完成后再增加一次 Activity 创建/切换。因此直接 MainActivity Launcher 是正确的结构简化，但 Application 内的同步工作仍需独立拆分和延迟。
