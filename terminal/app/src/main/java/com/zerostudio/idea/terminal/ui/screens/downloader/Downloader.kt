@@ -76,7 +76,9 @@ fun Downloader(
     var setupError by remember { mutableStateOf<String?>(null) }
     var retryToken by remember { mutableIntStateOf(0) }
     val needsRootfsBackend = Settings.working_Mode == WorkingMode.UBUNTU ||
-        Settings.working_Mode == WorkingMode.UBUNTU_ROOT
+        Settings.working_Mode == WorkingMode.UBUNTU_ROOT ||
+        Settings.working_Mode == WorkingMode.DEBIAN ||
+        Settings.working_Mode == WorkingMode.DEBIAN_ROOT
     var selectedBackend by remember {
         mutableStateOf(RootfsRuntimeBackend.resolve(Settings.rootfs_execution_backend).id)
     }
