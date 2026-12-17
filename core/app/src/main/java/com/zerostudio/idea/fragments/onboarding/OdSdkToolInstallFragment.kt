@@ -113,6 +113,7 @@ import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
 import com.zerostudio.idea.environment.EnvironmentInstallWorker
+import com.zerostudio.idea.environment.EnvironmentOfflineInstallWorker
 import com.zerostudio.idea.utils.ConnectionInfo
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.executioncommand.TermuxCommand
@@ -2025,10 +2026,18 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
     }
 
     var offlineUriStr by remember { mutableStateOf("") }
+    var offlineUri by remember { mutableStateOf<Uri?>(null) }
 
     val launcher =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
           if (uri != null) {
+            runCatching {
+              context.contentResolver.takePersistableUriPermission(
+                  uri,
+                  Intent.FLAG_GRANT_READ_URI_PERMISSION,
+              )
+            }
+            offlineUri = uri
             offlineUriStr = uri.toString()
           }
         }
@@ -2065,7 +2074,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                     },
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Button(onClick = { launcher.launch("application/*") }) {
+                Button(onClick = { launcher.launch(arrayOf("*/*")) }) {
                   Text(stringResource(R.string.od_sdk_select))
                 }
               }
@@ -2117,130 +2126,31 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
           if (!isFinished) {
             Button(
                 onClick = {
-                  if (offlineUriStr.isBlank()) {
+                  val selectedUri = offlineUri
+                  if (selectedUri == null) {
                     addLog(context.getString(R.string.od_sdk_log_no_file_selected))
                     return@Button
                   }
                   isRunning = true
-                  coroutineScope.launch(Dispatchers.IO) {
-                    currentTaskName = context.getString(R.string.od_sdk_log_preparing_offline)
-                    currentProgress = -1f
-                    try {
-                      val homeDir = Environment.HOME
-                      val targetArchive = File(homeDir, "sdkresources.tar.gz")
-
-                      addLog(context.getString(R.string.od_sdk_log_copying_file))
-                      val uri = Uri.parse(offlineUriStr)
-                      context.contentResolver.openInputStream(uri)?.use { input ->
-                        targetArchive.outputStream().use { output -> input.copyTo(output) }
-                      }
-
-                      addLog(context.getString(R.string.od_sdk_log_file_copied))
-                      TermuxCommand.run(context) {
-                        executable("sh")
-                        args("-c", "pkg install tar dpkg -y")
-                      }
-
-                      val scriptFile = File(Environment.TMP_DIR, "offline_install.sh")
-                      val script =
-                          """
-                                        #!/system/bin/sh
-                                        set -e
-                                        HOME_DIR="${homeDir.absolutePath}"
-                                        CACHE_DIR="${'$'}HOME_DIR/Installcache"
-                                        PKG_DIR="${'$'}CACHE_DIR/packages"
-
-                                        cd "${'$'}HOME_DIR"
-                                        echo ">> Extracting sdkresources.tar.gz to Installcache..."
-                                        mkdir -p "${'$'}CACHE_DIR"
-                                        tar -xzf sdkresources.tar.gz -C "${'$'}CACHE_DIR"
-
-                                        echo ">> Extracting android-sdk.tar.gz to HOME..."
-                                        cd "${'$'}CACHE_DIR"
-                                        if [ -f "android-sdk.tar.gz" ]; then
-                                            tar -xzf android-sdk.tar.gz -C "${'$'}HOME_DIR"
-                                        else
-                                            echo "WARN: android-sdk.tar.gz not found!"
-                                        fi
-
-                                        echo ">> Extracting packages.tar.gz..."
-                                        mkdir -p "${'$'}PKG_DIR"
-                                        if [ -f "packages.tar.gz" ]; then
-                                            tar -xzf packages.tar.gz -C "${'$'}PKG_DIR"
-                                            echo ">> Installing deb packages..."
-                                            cd "${'$'}PKG_DIR"
-                                            for deb in *.deb; do
-                                                if [ -f "${'$'}deb" ]; then
-                                                    dpkg -i "${'$'}deb" || apt install -y "${'$'}deb" || true
-                                                fi
-                                            done
-                                        else
-                                            echo "WARN: packages.tar.gz not found!"
-                                        fi
-
-                                        echo ">> Updating ide-environment.properties..."
-                                        PROPS_DIR="${Environment.PREFIX.absolutePath}/etc"
-                                        mkdir -p "${'$'}PROPS_DIR"
-                                        PROPS_FILE="${'$'}PROPS_DIR/ide-environment.properties"
-
-                                        JDK_DIR=""
-                                        if [ -d "${Environment.PREFIX.absolutePath}/lib/jvm" ]; then
-                                            JDK_DIR=${'$'}(find "${Environment.PREFIX.absolutePath}/lib/jvm" -mindepth 1 -maxdepth 1 -type d | head -n 1)
-                                        fi
-                                        if [ -z "${'$'}JDK_DIR" ] && [ -d "${Environment.PREFIX.absolutePath}/opt" ]; then
-                                            JDK_DIR=${'$'}(find "${Environment.PREFIX.absolutePath}/opt" -mindepth 1 -maxdepth 1 -type d -name "openjdk*" | head -n 1)
-                                        fi
-
-                                        if [ -n "${'$'}JDK_DIR" ]; then
-                                            echo "JAVA_HOME=${'$'}JDK_DIR" > "${'$'}PROPS_FILE"
-                                            echo ">> JAVA_HOME=${'$'}JDK_DIR"
-                                        else
-                                            echo "WARN: Could not find JDK installation directory!"
-                                        fi
-
-                                        echo ">> Cleaning up temporary files..."
-                                        cd "${'$'}HOME_DIR"
-                                        rm -rf "${'$'}CACHE_DIR"
-                                        rm -f sdkresources.tar.gz
-
-                                        echo ">> Offline installation completed."
-                                    """
-                              .trimIndent()
-
-                      scriptFile.writeText(script)
-                      scriptFile.setExecutable(true)
-
-                      currentTaskName = context.getString(R.string.od_sdk_log_executing_offline)
-                      val cmdResult =
-                          TermuxCommand.run(context) {
-                            label("Offline_Installer")
-                            executable("sh")
-                            args(scriptFile.absolutePath)
-                          }
-
-                      if (cmdResult.stdout.isNotBlank()) addLog(cmdResult.stdout)
-                      if (cmdResult.stderr.isNotBlank())
-                          addLog(
-                              context.getString(
-                                  R.string.od_sdk_log_error_with_msg,
-                                  cmdResult.stderr,
-                              )
-                          )
-
-                      scriptFile.delete()
-                    } catch (e: Exception) {
-                      addLog(
-                          context.getString(
-                              R.string.od_sdk_log_error_with_msg,
-                              e.message ?: "",
-                          )
-                      )
-                    }
-
+                  currentTaskName = context.getString(R.string.od_sdk_log_preparing_offline)
+                  currentProgress = 0f
+                  EnvironmentOfflineInstallWorker.enqueue(context, selectedUri)
+                  coroutineScope.launch {
+                    val success =
+                        awaitEnvironmentWork(
+                            context = context,
+                            uniqueName = "environment-offline-install",
+                            progressKey = EnvironmentOfflineInstallWorker.KEY_PROGRESS,
+                            logKey = EnvironmentOfflineInstallWorker.KEY_LOG,
+                            onProgress = { currentProgress = it },
+                            onLog = ::addLog,
+                        )
                     isFinished = true
                     isRunning = false
-                    currentTaskName = context.getString(R.string.od_sdk_log_all_tasks_completed)
-                    currentProgress = 1f
+                    currentTaskName =
+                        if (success) context.getString(R.string.od_sdk_log_all_tasks_completed)
+                        else "Offline installation failed. Review the worker log and retry."
+                    if (!success) currentProgress = 0f
                   }
                 },
                 enabled = !isRunning,
@@ -2254,7 +2164,19 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
           }
         },
         dismissButton = {
-          if (!isRunning && !isFinished) {
+          if (isRunning) {
+            TextButton(
+                onClick = {
+                  EnvironmentOfflineInstallWorker.cancel(context)
+                  isRunning = false
+                  isFinished = true
+                  currentTaskName = "Installation cancelled"
+                  addLog("Cancellation requested. WorkManager will stop the offline installation.")
+                }
+            ) {
+              Text(stringResource(R.string.cancel_button), fontSize = 13.sp)
+            }
+          } else if (!isFinished) {
             TextButton(onClick = onDismiss) {
               Text(stringResource(R.string.cancel_button), fontSize = 13.sp)
             }
