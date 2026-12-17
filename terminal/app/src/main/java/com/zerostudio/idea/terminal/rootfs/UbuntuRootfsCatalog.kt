@@ -38,7 +38,9 @@ data class UbuntuRootfsArtifact(
     val checksumUrl: String,
     val rootfsId: String,
     val checksumRequired: Boolean = true,
+    val distribution: String = "ubuntu",
 ) {
+    val isDebian: Boolean get() = distribution == "debian"
     val rootfsRelativePath: String
         get() = "LinuxSystem/$rootfsId"
 
@@ -240,6 +242,7 @@ object UbuntuRootfsCatalog {
             checksumUrl = "$directory/SHA256SUMS",
             rootfsId = id,
             checksumRequired = true,
+            distribution = distro,
         )
     }
 
@@ -296,6 +299,7 @@ object UbuntuRootfsCatalog {
             // Custom origins are allowed, but archives are never installed
             // without a matching SHA256SUMS entry from that origin.
             checksumRequired = true,
+            distribution = if (uri.host.equals("images.linuxcontainers.org", true) && path.contains("/debian/")) "debian" else "custom",
         )
     }
 
@@ -355,6 +359,7 @@ object UbuntuRootfsCatalog {
             downloadUrl = "$releaseUrl/$archiveFileName",
             checksumUrl = "$releaseUrl/SHA256SUMS",
             rootfsId = rootfsId,
+            distribution = if (isDebian) "debian" else "ubuntu",
         )
     }
 }
