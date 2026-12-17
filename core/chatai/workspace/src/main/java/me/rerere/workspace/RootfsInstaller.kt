@@ -3,6 +3,7 @@ package me.rerere.workspace
 import java.io.BufferedInputStream
 import java.io.EOFException
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -28,14 +29,15 @@ class RootfsInstaller(
         manager.ensureWorkspace(root)
         val format = ArchiveFormat.fromUrl(archiveUrl)
         val tempDir = manager.tempDir(root)
-        val archive = File(tempDir, "rootfs.${format.extension}")
+        // Keep an incomplete download across retries; it is promoted to an installed
+        // Rootfs only after checksum verification, extraction and layout validation.
+        val archive = File(tempDir, "rootfs.${format.extension}.part")
         val stagingDir = File(tempDir, "rootfs-staging")
         val backupDir = File(tempDir, "rootfs-previous")
         val linuxDir = manager.linuxDir(root)
 
         var installationCommitted = false
         try {
-            archive.delete()
             stagingDir.deleteRecursively()
             stagingDir.mkdirs()
             download(archiveUrl, archive, onProgress)
@@ -71,7 +73,7 @@ class RootfsInstaller(
                 throw failure
             }
         } finally {
-            archive.delete()
+            if (installationCommitted) archive.delete()
             stagingDir.deleteRecursively()
             if (installationCommitted && backupDir.exists()) {
                 backupDir.deleteRecursively()
@@ -159,20 +161,52 @@ class RootfsInstaller(
         target: File,
         onProgress: (RootfsInstallProgress) -> Unit,
     ) {
+        target.parentFile?.mkdirs()
+        val existingBytes = target.takeIf(File::isFile)?.length() ?: 0L
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = CONNECT_TIMEOUT_MS
         connection.readTimeout = READ_TIMEOUT_MS
         connection.instanceFollowRedirects = true
+        if (existingBytes > 0L) {
+            connection.setRequestProperty("Range", "bytes=$existingBytes-")
+        }
         try {
             val code = connection.responseCode
-            require(code in 200..299) { "Rootfs download failed: HTTP $code" }
-            val totalBytes = connection.contentLengthLong.takeIf { it > 0 }
-            target.parentFile?.mkdirs()
+            if (code == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE) {
+                val total = Regex("^bytes \*/(\d+)$")
+                    .matchEntire(connection.getHeaderField("Content-Range").orEmpty())
+                    ?.groupValues?.getOrNull(1)?.toLongOrNull()
+                if (total == existingBytes) return // The retained partial is already complete.
+                target.delete()
+                throw IOException("Rootfs server rejected the resume range; partial download was reset")
+            }
+            require(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) {
+                "Rootfs download failed: HTTP $code"
+            }
+
+            val append = code == HttpURLConnection.HTTP_PARTIAL
+            val offset = if (append) {
+                val range = Regex("^bytes (\d+)-(\d+)/(\d+|\*)$")
+                    .matchEntire(connection.getHeaderField("Content-Range").orEmpty())
+                    ?: throw IOException("Server returned an invalid Content-Range for Rootfs resume")
+                val rangeStart = range.groupValues[1].toLong()
+                require(rangeStart == existingBytes) {
+                    "Rootfs resume offset mismatch: expected $existingBytes, got $rangeStart"
+                }
+                existingBytes
+            } else {
+                0L // The server ignored Range; restart safely instead of appending a full body.
+            }
+            val responseBytes = connection.contentLengthLong.takeIf { it >= 0L }
+            val rangeTotal = connection.getHeaderField("Content-Range")
+                ?.let { Regex("^bytes \d+-\d+/(\d+)$").matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() }
+            val totalBytes = rangeTotal ?: responseBytes?.let { offset + it }
+
             connection.inputStream.use { input ->
-                target.outputStream().use { output ->
+                FileOutputStream(target, append).use { output ->
                     val buffer = ByteArray(BUFFER_SIZE)
-                    var bytesRead = 0L
-                    var lastReportBytes = 0L
+                    var bytesRead = offset
+                    var lastReportBytes = offset
                     while (true) {
                         checkInterrupted()
                         val read = input.read(buffer)
@@ -190,11 +224,12 @@ class RootfsInstaller(
                             )
                         }
                     }
-                    if (bytesRead == 0L) {
+                    output.fd.sync()
+                    if (bytesRead == offset) {
                         onProgress(
                             RootfsInstallProgress(
                                 stage = RootfsInstallStage.DOWNLOADING,
-                                bytesRead = 0,
+                                bytesRead = bytesRead,
                                 totalBytes = totalBytes,
                             )
                         )
