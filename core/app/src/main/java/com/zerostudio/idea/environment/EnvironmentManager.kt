@@ -63,7 +63,15 @@ class EnvironmentManager(
   /** Creates only app-private base directories. External projects storage is deliberately excluded. */
   suspend fun prepareBaseDirectories(): Result<Unit> = withContext(ioDispatcher) {
     runCatching {
-      listOf(paths.root, paths.prefix, paths.home, paths.androidIdeHome, paths.tmpDir, paths.binDir)
+      listOf(
+          paths.root,
+          paths.prefix,
+          paths.home,
+          paths.androidIdeHome,
+          paths.tmpDir,
+          paths.binDir,
+          paths.libDir,
+      )
           .forEach { directory ->
             if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
               error("Unable to create directory: $directory")
@@ -164,6 +172,9 @@ class EnvironmentManager(
           paths.kotlinLspHome,
           paths.serverConfigDir,
           paths.ktfmtHome,
+          paths.gradleUserHome,
+          paths.mavenRepository,
+          paths.androidIdeProperties.parentFile,
       ).forEach { directory ->
         if (!directory.exists() && !directory.mkdirs() && !directory.isDirectory) {
           error("Unable to create directory: $directory")
