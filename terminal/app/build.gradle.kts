@@ -60,7 +60,8 @@ val downloadProRootBinaries by tasks.registering {
 
 
 
-extensions.configure<LibraryExtension> {\n    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
+extensions.configure<LibraryExtension> {
+    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)\n    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
     sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
     namespace = "com.zerostudio.idea.terminal"
 
@@ -120,7 +121,4 @@ dependencies {
     androidTestImplementation(libs.tests.androidx.junit)
     androidTestImplementation(libs.tests.androidx.test.runner)
 }
-
- tasks.named("preBuild").configure { dependsOn(downloadProRootBinaries) }
-
 tasks.named("preBuild").configure { dependsOn(downloadProRootBinaries) }
