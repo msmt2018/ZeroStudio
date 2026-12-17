@@ -347,9 +347,9 @@ private fun TerminalSettings() {
                                         SettingsChoice(
                                             title = version,
                                             summary = when {
-                                                version == linuxVersion && UbuntuRootfsCatalog.isRecommended(version) -> "当前选择 · ★ 推荐 · 设备架构优先匹配"
+                                                version == linuxVersion && UbuntuRootfsCatalog.isRecommended(version) -> "当前选择 · 🟢 推荐 · 设备架构优先匹配"
                                                 version == linuxVersion -> "当前 Rootfs 版本"
-                                                UbuntuRootfsCatalog.isRecommended(version) -> "★ 推荐版本"
+                                                UbuntuRootfsCatalog.isRecommended(version) -> "🟢 推荐版本"
                                                 version.startsWith("Debian ") && version.contains("Cloud") -> "Debian LXC Cloud 用户态"
                                                 version.startsWith("Debian ") -> "Debian LXC Default 标准用户态"
                                                 version.endsWith("-minimal") || version.endsWith("-daily") -> "Ubuntu Base 最小版；安装后初始化 APT 开发环境"
