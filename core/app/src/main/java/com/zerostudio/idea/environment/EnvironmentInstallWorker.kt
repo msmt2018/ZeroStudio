@@ -58,6 +58,8 @@ class EnvironmentInstallWorker(
       val installed = SdkInstallerManager.downloadAndInstall(
           context = applicationContext,
           node = node,
+          applyNdkFix = inputData.getBoolean(KEY_APPLY_NDK_FIX, true),
+          applyCmakePatch = inputData.getBoolean(KEY_APPLY_CMAKE_PATCH, true),
           onProgress = { progress ->
             synchronized(progressLock) { latestProgress = progress }
             publishProgress()
@@ -94,6 +96,8 @@ class EnvironmentInstallWorker(
     const val KEY_REVISION = "environment.install.revision"
     const val KEY_URL = "environment.install.url"
     const val KEY_COMPONENT = "environment.install.component"
+    const val KEY_APPLY_NDK_FIX = "environment.install.applyNdkFix"
+    const val KEY_APPLY_CMAKE_PATCH = "environment.install.applyCmakePatch"
     const val KEY_PROGRESS = "environment.install.progress"
     const val KEY_LOG = "environment.install.log"
     private const val MAX_RETRIES = 3
@@ -104,6 +108,8 @@ class EnvironmentInstallWorker(
         revision: String,
         url: String,
         component: String,
+        applyNdkFix: Boolean = true,
+        applyCmakePatch: Boolean = true,
         uniqueId: String = "$component-$revision",
     ) {
       val constraints = Constraints.Builder()
@@ -116,6 +122,8 @@ class EnvironmentInstallWorker(
                   KEY_REVISION to revision,
                   KEY_URL to url,
                   KEY_COMPONENT to component,
+                  KEY_APPLY_NDK_FIX to applyNdkFix,
+                  KEY_APPLY_CMAKE_PATCH to applyCmakePatch,
               )
           )
           .setConstraints(constraints)
