@@ -15,7 +15,7 @@ public sealed interface LifecycleEvent : Event
  */
 public object LifecycleTopics {
   public val events: EventTopic<LifecycleEvent> =
-    EventTopic.of<LifecycleEvent>("zerostudio.lifecycle.events")
+    EventTopic.of<LifecycleEvent>("zerostudio.lifecycle.events", schemaVersion = 1)
 }
 
 /**
