@@ -270,6 +270,12 @@ object RootfsSourceCatalog {
         require(!uri.host.isNullOrBlank() && uri.userInfo == null) {
             "Rootfs URL must contain a valid host and must not contain credentials"
         }
+        require(uri.port == -1 || uri.port == 443) {
+            "Rootfs URL must use the standard HTTPS port"
+        }
+        require(uri.fragment == null) {
+            "Rootfs URL must not contain a fragment"
+        }
         val path = uri.path.orEmpty().lowercase()
         require(
             path.endsWith(".tar.gz") ||
