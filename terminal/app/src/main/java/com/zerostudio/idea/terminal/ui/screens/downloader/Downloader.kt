@@ -117,10 +117,17 @@ fun Downloader(
             val ubuntuArtifact = if (
                 workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
             ) {
-                UbuntuRootfsCatalog.resolve(Settings.linux_distribution_version, abi)
-                    ?: throw IllegalStateException(
+                (if (Settings.use_custom_rootfs_url) {
+                    UbuntuRootfsCatalog.resolveCustom(Settings.custom_rootfs_url, abi)
+                } else {
+                    UbuntuRootfsCatalog.resolve(Settings.linux_distribution_version, abi)
+                }) ?: throw IllegalStateException(
+                    if (Settings.use_custom_rootfs_url) {
+                        "Custom Rootfs URL is invalid or does not match a supported archive: ${Settings.custom_rootfs_url}"
+                    } else {
                         "Ubuntu ${Settings.linux_distribution_version} is not available for Android ABI $abi"
-                    )
+                    }
+                )
             } else {
                 null
             }
