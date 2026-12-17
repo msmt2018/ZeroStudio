@@ -19,6 +19,7 @@ package com.zerostudio.idea.utils;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Build;
+import android.os.Trace;
 
 import androidx.annotation.NonNull;
 
@@ -124,23 +125,35 @@ public final class Environment {
    * @param context Application context
    */
   public static void init(Context context) {
-    if (INITIALIZED && ROOT != null) {
-      return;
-    }
-    synchronized (Environment.class) {
+    Trace.beginSection("Environment.init");
+    try {
       if (INITIALIZED && ROOT != null) {
         return;
       }
-      ROOT = context.getFilesDir();
+      synchronized (Environment.class) {
+        if (INITIALIZED && ROOT != null) {
+          return;
+        }
+        ROOT = context.getFilesDir();
+        Trace.beginSection("Environment.baseDirectories");
+        try {
       PREFIX = mkdirIfNotExits(new File(ROOT, "usr"));
       HOME = mkdirIfNotExits(new File(ROOT, "home"));
-      ANDROIDIDE_HOME = mkdirIfNotExits(new File(HOME, ".androidide"));
-      TMP_DIR = mkdirIfNotExits(new File(PREFIX, "tmp"));
-      BIN_DIR = mkdirIfNotExits(new File(PREFIX, "bin"));
-      LIB_DIR = new File(PREFIX, "lib");
+          ANDROIDIDE_HOME = mkdirIfNotExits(new File(HOME, ".androidide"));
+          TMP_DIR = mkdirIfNotExits(new File(PREFIX, "tmp"));
+          BIN_DIR = mkdirIfNotExits(new File(PREFIX, "bin"));
+        } finally {
+          Trace.endSection();
+        }
+        LIB_DIR = new File(PREFIX, "lib");
       PROJETS_JAVA2KOTLIN_BAK = new File(PROJECTS_FOLDER, ".j2k_bak");
-      PROJECTS_DIR = mkdirIfNotExits(new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER));
-      ANDROID_JAR = new File(ANDROIDIDE_HOME, "android.jar");
+        Trace.beginSection("Environment.projectsDirectory");
+        try {
+          PROJECTS_DIR = mkdirIfNotExits(new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER));
+        } finally {
+          Trace.endSection();
+        }
+        ANDROID_JAR = new File(ANDROIDIDE_HOME, "android.jar");
       TOOLING_API_JAR = new File(new File(ANDROIDIDE_HOME, "tooling-api"), "tooling-api-all.jar");
       AAPT2 = new File(ANDROIDIDE_HOME, "aapt2");
       ANDROIDIDE_UI = new File(ANDROIDIDE_HOME, "ui");
@@ -189,14 +202,21 @@ public final class Environment {
       BASH_SHELL = new File(BIN_DIR, "bash");
       LOGIN_SHELL = new File(BIN_DIR, "login");
 
-      setExecutable(JAVA);
-      setExecutable(BASH_SHELL);
-      setExecutable(new File(CMAKE_BIN, "cmake"));
-      setExecutable(new File(CMAKE_BIN, "ninja")); // CMake 通常配合 ninja
-      setExecutable(new File(PROTOC_BIN, "protoc"));
+        Trace.beginSection("Environment.executableChecks");
+        try {
+          setExecutable(JAVA);
+          setExecutable(BASH_SHELL);
+          setExecutable(new File(CMAKE_BIN, "cmake"));
+          setExecutable(new File(CMAKE_BIN, "ninja")); // CMake 通常配合 ninja
+          setExecutable(new File(PROTOC_BIN, "protoc"));
+        } finally {
+          Trace.endSection();
+        }
 
-      // 设置 Java System Properties (供 JVM 内部使用)
-      System.setProperty("user.home", HOME.getAbsolutePath());
+        Trace.beginSection("Environment.systemProperties");
+        try {
+          // 设置 Java System Properties (供 JVM 内部使用)
+          System.setProperty("user.home", HOME.getAbsolutePath());
       System.setProperty("android.home", ANDROID_HOME.getAbsolutePath());
       System.setProperty("ANDROID_HOME", ANDROID_HOME.getAbsolutePath());
       System.setProperty("ANDROID_NDK", ANDROID_NDK_HOME.getAbsolutePath());
@@ -210,13 +230,19 @@ public final class Environment {
       System.setProperty("gradle.user.home", GRADLE_USER_HOME.getAbsolutePath());
       System.setProperty("kotlin.home", KOTLINC_HOME.getAbsolutePath());
       System.setProperty("kotlin.lsp.home", KOTLIN_LSP_HOME.getAbsolutePath());
-      System.setProperty("java.io.tmpdir", TMP_DIR.getAbsolutePath());
+          System.setProperty("java.io.tmpdir", TMP_DIR.getAbsolutePath());
+        } finally {
+          Trace.endSection();
+        }
 
-      // 关键：在释放 synchronized 锁之前置位 INITIALIZED。
+        // 关键：在释放 synchronized 锁之前置位 INITIALIZED.
       // 任何并发调用的 ensureInitialized() / putEnvironment() 等都会看到 INITIALIZED == true，
       // 立即短路返回，避免重复执行 init() 体内的 setProperty / mkdir / setExecutable 等
       // 副作用。彻底消除了 1.5-4s 冷启动黑屏的根因（曾经的 inject 递归链）。
-      INITIALIZED = true;
+        INITIALIZED = true;
+      }
+    } finally {
+      Trace.endSection();
     }
   }
 
