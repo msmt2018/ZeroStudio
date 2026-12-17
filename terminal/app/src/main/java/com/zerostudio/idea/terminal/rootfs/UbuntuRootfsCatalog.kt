@@ -154,7 +154,10 @@ object UbuntuRootfsCatalog {
         val uri = runCatching { URI(value) }.getOrNull() ?: return null
         if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) return null
         val path = uri.path.orEmpty().lowercase()
-        if (!(path.endsWith(".tar.gz") || path.endsWith(".tgz") || path.endsWith(".wsl"))) return null
+        if (!(path.endsWith(".tar.gz") || path.endsWith(".tgz") ||
+                path.endsWith(".tar.xz") || path.endsWith(".txz") || path.endsWith(".wsl")
+            )
+        ) return null
         val archiveFileName = uri.path.substringAfterLast('/')
         if (archiveFileName.isBlank()) return null
         val digest = MessageDigest.getInstance("SHA-256")
