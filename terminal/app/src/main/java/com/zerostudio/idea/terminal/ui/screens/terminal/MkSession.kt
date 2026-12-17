@@ -132,8 +132,8 @@ object MkSession {
                 put("BIN", localBinDir().absolutePath)
                 put("DEBUG", BuildConfig.DEBUG.toString())
                 put("TERMIX_PREFIX", filesDir.parentFile!!.path)
-                // PRoot's Android-host dependencies only. The Ubuntu launcher
-                // explicitly clears this variable before entering guest glibc.
+                // PRoot's Android-host dependencies only. The glibc RootFS launcher
+                // explicitly clears this variable before entering the guest runtime.
                 put("LD_LIBRARY_PATH", localLibDir().absolutePath)
                 put(
                     "LINKER",
