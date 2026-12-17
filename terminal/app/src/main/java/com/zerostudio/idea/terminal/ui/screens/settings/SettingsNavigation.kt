@@ -412,6 +412,14 @@ private fun TerminalSettings() {
                                             selected = rootfsSourceId == source.id,
                                         ) {
                                             rootfsSourceId = source.id
+                                            mode = when (source.id) {
+                                                RootfsCatalog.DEBIAN_LXC_DEFAULT, RootfsCatalog.DEBIAN_LXC_CLOUD ->
+                                                    terminalEnvironmentToWorkingMode(TerminalEnvironmentOption.DEBIAN, root)
+                                                RootfsCatalog.UBUNTU_WSL_STANDARD, RootfsCatalog.UBUNTU_BASE_MINIMAL ->
+                                                    terminalEnvironmentToWorkingMode(TerminalEnvironmentOption.UBUNTU, root)
+                                                else -> mode
+                                            }
+                                            Settings.working_Mode = mode
                                             val recommended = RootfsCatalog.recommended(
                                                 catalogEntries, source.id, Build.SUPPORTED_ABIS,
                                             )
