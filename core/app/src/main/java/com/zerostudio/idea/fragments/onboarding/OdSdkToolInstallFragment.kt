@@ -133,6 +133,38 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
+private fun buildSdkmanBootstrapCommand(): String = """
+set -Eeuo pipefail
+export SDKMAN_DIR=/opt/zerostudio/sdkman
+mkdir -p /opt/zerostudio/sdkman
+rm -f /opt/zerostudio/sdkman/.zerostudio-install.done /opt/zerostudio/sdkman/.zerostudio-install.error
+trap 'echo SDKMAN bootstrap failed > /opt/zerostudio/sdkman/.zerostudio-install.error' ERR
+
+if command -v apt-get >/dev/null 2>&1; then
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive apt-get install -y curl zip unzip ca-certificates bash
+elif command -v apk >/dev/null 2>&1; then
+    apk add --no-cache curl zip unzip ca-certificates bash
+elif command -v pacman >/dev/null 2>&1; then
+    pacman -Sy --noconfirm curl zip unzip ca-certificates bash
+else
+    echo 'Unsupported Linux package manager: install curl, zip, unzip and bash manually.' >&2
+    exit 127
+fi
+
+if [ ! -s /opt/zerostudio/sdkman/bin/sdkman-init.sh ]; then
+    curl -fsSL "https://get.sdkman.io?ci=true&rcupdate=false" | bash
+fi
+
+test -s /opt/zerostudio/sdkman/bin/sdkman-init.sh
+source /opt/zerostudio/sdkman/bin/sdkman-init.sh
+sdk list java | tee /opt/zerostudio/sdkman/java-list.txt | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -Vu > /opt/zerostudio/sdkman/java-versions.txt
+test -s /opt/zerostudio/sdkman/java-versions.txt
+rm -f /opt/zerostudio/sdkman/.zerostudio-install.error
+touch /opt/zerostudio/sdkman/.zerostudio-install.done
+echo 'SDKMAN is ready. Java versions were written to /opt/zerostudio/sdkman/java-versions.txt'
+""".trimIndent()
+
 private suspend fun awaitEnvironmentWork(
     context: Context,
     uniqueName: String,
@@ -2106,6 +2138,18 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
 /** 专门针对引导页的精简版 ViewModel (支持 GitHub 镜像参数) */
 class OdSdkSetupViewModel(application: Application) : AndroidViewModel(application) {
 
+  private val _sdkmanJavaVersions = MutableStateFlow<List<String>>(emptyList())
+  val sdkmanJavaVersions: StateFlow<List<String>> = _sdkmanJavaVersions.asStateFlow()
+
+  private val _sdkmanInstalled = MutableStateFlow(false)
+  val sdkmanInstalled: StateFlow<Boolean> = _sdkmanInstalled.asStateFlow()
+
+  private val _sdkmanInstalling = MutableStateFlow(false)
+  val sdkmanInstalling: StateFlow<Boolean> = _sdkmanInstalling.asStateFlow()
+
+  private val _sdkmanError = MutableStateFlow<String?>(null)
+  val sdkmanError: StateFlow<String?> = _sdkmanError.asStateFlow()
+
   private val _treeNodes = MutableStateFlow<List<SdkTreeNode>>(emptyList())
   val treeNodes: StateFlow<List<SdkTreeNode>> = _treeNodes.asStateFlow()
 
@@ -2136,7 +2180,57 @@ class OdSdkSetupViewModel(application: Application) : AndroidViewModel(applicati
 
   init {
     loadData()
+    refreshSdkmanState()
   }
+
+  fun setSdkmanError(message: String?) {
+    _sdkmanError.value = message
+  }
+
+  fun refreshSdkmanState() {
+    viewModelScope.launch(Dispatchers.IO) {
+      runCatching {
+        Environment.init(getApplication())
+        val versionsFile = Environment.SDKMAN_JAVA_VERSIONS_FILE
+        val versions = if (versionsFile.isFile) {
+          versionsFile.readLines().map(String::trim)
+              .filter { it.matches(Regex("[0-9][A-Za-z0-9._+\\-]*")) }
+              .distinct()
+        } else emptyList()
+        _sdkmanJavaVersions.value = versions
+        _sdkmanInstalled.value = Environment.SDKMAN_INIT_SCRIPT.isFile
+        _sdkmanError.value = null
+      }.onFailure { error ->
+        _sdkmanError.value = error.message ?: "Unable to read SDKMAN state"
+      }
+    }
+  }
+
+  fun beginSdkmanInstall() {
+    Environment.init(getApplication())
+    Environment.SDKMAN_INSTALL_MARKER.delete()
+    Environment.SDKMAN_INSTALL_ERROR.delete()
+    _sdkmanInstalling.value = true
+    _sdkmanError.value = null
+    viewModelScope.launch {
+      val result = withContext(Dispatchers.IO) {
+        val deadline = System.currentTimeMillis() + 20 * 60 * 1000L
+        while (System.currentTimeMillis() < deadline) {
+          if (Environment.SDKMAN_INSTALL_MARKER.isFile) return@withContext null
+          if (Environment.SDKMAN_INSTALL_ERROR.isFile) {
+            return@withContext Environment.SDKMAN_INSTALL_ERROR.readText().trim()
+                .ifBlank { "SDKMAN installation failed" }
+          }
+          delay(1000)
+        }
+        "SDKMAN installation timed out. Check the Terminal RootFS session."
+      }
+      _sdkmanInstalling.value = false
+      if (result != null) _sdkmanError.value = result
+      refreshSdkmanState()
+    }
+  }
+
 
   fun loadData(mirrorUrl: String = currentMirror) {
     currentMirror = mirrorUrl
