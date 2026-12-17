@@ -317,3 +317,9 @@ Public event payload KDoc has been expanded across the 18 Contracts domain aggre
 Runtime supports an opt-in per-Hub `RuntimeEventObserver`. The built-in `EventMonitor` provides fixed-cardinality operation metrics, a fixed-bucket latency histogram, a bounded payload-free trace and drop counters. Configure it through `EventHubConfig(observer = EventMonitor(...))` or the `ApplicationEventRuntime(observer = ...)` constructor. The Hub owns the observer and closes it during shutdown; do not share an observer instance between Hubs.
 
 Observations intentionally omit event payloads, scope instance IDs, correlation IDs and exception text. The observer is synchronous and must not perform blocking I/O or recursively publish into the same Hub. Monitoring remains optional and does not make Diagnostics a Runtime dependency. Periodic sampling and Core queue/backpressure export are not implemented by this increment.
+
+### Snapshot consistency and immutable contract collections
+
+The built-in `EventMonitor` serializes observation recording, snapshot reads and close. Snapshots returned by the monitor contain unmodifiable defensive copies for metric rows, trace observations and latency histogram arrays. This prevents callers from mutating retained monitor state and prevents a single snapshot from observing half of an admitted monitor update.
+
+The Network `ConnectivityChanged` contract defensively copies its transport set at construction and exposes an unmodifiable set. The caller's original mutable set cannot change an already-published event. This does not imply that every Contracts domain is integrated or accepted; remaining contract invariants, scope mapping, rate/payload budgets, privacy and schema evolution remain review gates.
