@@ -77,3 +77,43 @@ Trace section 只暴露同步阶段的耗时边界，不会自动优化该阶段
 持久化 marker 不是永久信任凭据。它只缓存上次成功验证的结果；启动时检查两个精确锚点是否仍然存在且可用。完整 SDK inventory、JDK 目录枚举、权限清单和工具版本验证只在首次引导、工具链安装/修复或对应功能确实需要时执行。
 
 Android 的 Application.onCreate 必须在 Launcher Activity 创建之前完成。SplashActivity 无法并行等待 Application 启动；保留 Splash 中转只会在 Application 已完成后再增加一次 Activity 创建/切换。因此直接 MainActivity Launcher 是正确的结构简化，但 Application 内的同步工作仍需独立拆分和延迟。
+
+## Environment staged preparation architecture
+
+`Environment.init(context)` is now a path-publication operation, not a filesystem initialization transaction.
+
+### Stage 0 — synchronous path publication
+
+- Resolve immutable `File` path values from the application context.
+- Publish only the minimal JVM home properties (`user.home`, `android.home`, `ANDROID_HOME`) needed by generic startup consumers.
+- Do not call `exists()`, `isDirectory()`, `mkdirs()`, `setExecutable()`, enumerate children, or create files.
+- Publish `INITIALIZED` only after all path fields are assigned.
+
+### Stage 1 — base preparation queue
+
+A single dedicated background executor serializes the small set of dependent base operations:
+
+1. Create `usr`, `home`, `.androidide`, `tmp`, `bin`, `lib`, and the projects root.
+2. Publish toolchain-specific JVM properties.
+3. Probe/repair executable metadata for Java, Bash, CMake, Ninja and Protoc.
+
+Repeated callers share the same in-flight `CompletableFuture`. Failures clear the cached future so a later feature request can retry. The worker uses Android background thread priority. No caller should join this future from the main thread.
+
+### Stage 2 — secondary directories
+
+Less frequently used directories (Realm DB, Compose, Ktlinc, plugins, Kotlin LSP, server config, editor UI and AndroidIDE properties file) are created by a dependent background stage. This stage is not a launcher prerequisite.
+
+### Feature readiness barriers
+
+- `ToolsManager` waits for Stage 2 inside its existing tooling worker before extracting assets and initializing toolchains.
+- Gradle build request preparation waits for Stage 1 inside the build-request worker before the first process launch.
+- Launcher and Application code never wait for either stage.
+- Existing `mkdirIfNotExits` remains a synchronous low-level utility for feature-owned operations; callers must use it only from an I/O/worker context. New startup code must use the asynchronous preparation API.
+
+### Test coverage
+
+`EnvironmentPreparationTest` verifies base directory completion, concurrent request coalescing, and Stage 2 dependency ordering. The tests validate pipeline completion and filesystem results; they do not substitute for Macrobenchmark/Perfetto measurements on ARM64 hardware.
+
+### Remaining design constraint
+
+Public static `File` fields are retained for source compatibility. They are path descriptors, not proof that the corresponding path exists. Consumers that need a directory or executable must await the relevant preparation future off the main thread or perform a feature-specific readiness check. The next refactoring can migrate these globals to an immutable `EnvironmentPaths` value object and typed capability readiness states.
