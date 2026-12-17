@@ -6,12 +6,12 @@ import java.util.concurrent.TimeUnit
 import org.tukaani.xz.XZInputStream
 
 /**
- * Executes the same Ubuntu bootstrap script used by terminal sessions, but in
+ * Executes the same Linux Rootfs bootstrap script used by terminal sessions, but in
  * install-only mode. This keeps first-run extraction out of the interactive
  * shell startup path and gives the downloader a reliable installation result.
  */
 object UbuntuRootfsInstaller {
-    private const val INSTALL_TIMEOUT_MINUTES = 30L
+    private const val INSTALL_TIMEOUT_MINUTES = 45L
 
     fun install(
         context: Context,
