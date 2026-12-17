@@ -260,12 +260,15 @@ class NewFileAction(context: Context, override val order: Int) :
     val newFileLayout = File(dir, layoutName)
     activity.lifecycleScope.launch {
       val result = withContext(Dispatchers.IO) {
-        if (newFileLayout.exists()) false
-        else FileIOUtils.writeFileFromString(newFileLayout, ProjectWriter.createLayout())
+        when {
+          newFileLayout.exists() -> 1
+          FileIOUtils.writeFileFromString(newFileLayout, ProjectWriter.createLayout()) -> 0
+          else -> -1
+        }
       }
-      if (!result) {
+      if (result != 0) {
         flashError(
-            if (newFileLayout.exists()) R.string.msg_layout_file_exists
+            if (result == 1) R.string.msg_layout_file_exists
             else R.string.msg_layout_file_creation_failed
         )
         return@launch
@@ -353,11 +356,15 @@ class NewFileAction(context: Context, override val order: Int) :
     val newFile = File(directory, name)
     activity.lifecycleScope.launch {
       val created = withContext(Dispatchers.IO) {
-        !newFile.exists() && FileIOUtils.writeFileFromString(newFile, content)
+        when {
+          newFile.exists() -> 1
+          FileIOUtils.writeFileFromString(newFile, content) -> 0
+          else -> -1
+        }
       }
-      if (!created) {
+      if (created != 0) {
         flashError(
-            if (newFile.exists()) R.string.msg_file_exists
+            if (created == 1) R.string.msg_file_exists
             else R.string.msg_file_creation_failed
         )
         return@launch
