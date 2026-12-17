@@ -145,7 +145,8 @@ class MainActivity : ComponentActivity() {
             withContext(Dispatchers.IO) {
                 TerminalRuntimeBootstrap.ensureInitialized(applicationContext)
             }
-            if (isFinishing || isDestroyed) return@launch
+            if (isFinishing || isDestroyed ||
+                !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
             CrashHandler.event("MainActivity[$diagnosticId].onStart request=SessionService")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(Intent(this@MainActivity, SessionService::class.java))
