@@ -552,6 +552,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
       onInstallJava: (String) -> Unit,
   ) {
     val colors = LocalOdSdkColors.current
+    var javaVersionsExpanded by remember { mutableStateOf(false) }
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
@@ -589,21 +590,29 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
         }
         if (versions.isNotEmpty()) {
           Spacer(Modifier.height(8.dp))
-          Text("Available Java versions", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
-          LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
-            items(versions, key = { it }) { version ->
-              Row(
-                  modifier = Modifier.fillMaxWidth().clickable(enabled = rootfsAvailable && !installing) { onInstallJava(version) }.padding(vertical = 7.dp, horizontal = 4.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Icon(Icons.Filled.Download, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(version, modifier = Modifier.weight(1f), fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = colors.onSurface)
-                TextButton(onClick = { onInstallJava(version) }, enabled = rootfsAvailable && !installing) {
-                  Text("sdk i", fontSize = 11.sp)
+          Row(
+              modifier = Modifier.fillMaxWidth().clickable { javaVersionsExpanded = !javaVersionsExpanded }.padding(vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text("Available Java versions · ${versions.size}", modifier = Modifier.weight(1f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurfaceVariant)
+            Icon(Icons.Filled.ChevronRight, contentDescription = if (javaVersionsExpanded) "Collapse" else "Expand", modifier = Modifier.rotate(if (javaVersionsExpanded) 90f else 0f), tint = colors.onSurfaceVariant)
+          }
+          AnimatedVisibility(visible = javaVersionsExpanded) {
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
+              items(versions, key = { it }) { version ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable(enabled = rootfsAvailable && !installing) { onInstallJava(version) }.padding(vertical = 7.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Icon(Icons.Filled.Download, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
+                  Spacer(Modifier.width(10.dp))
+                  Text(version, modifier = Modifier.weight(1f), fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = colors.onSurface)
+                  TextButton(onClick = { onInstallJava(version) }, enabled = rootfsAvailable && !installing) {
+                    Text("sdk i", fontSize = 11.sp)
+                  }
                 }
+                Divider(color = colors.outlineVariant.copy(alpha = 0.55f))
               }
-              Divider(color = colors.outlineVariant.copy(alpha = 0.55f))
             }
           }
         }
