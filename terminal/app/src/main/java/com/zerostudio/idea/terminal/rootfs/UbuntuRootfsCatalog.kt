@@ -72,7 +72,7 @@ object UbuntuRootfsCatalog {
         else -> "ubuntu-base-minimal"
     }
 
-    fun versions(sourceId: String): List<String> = supportedVersions.filter { sourceId(it) == sourceId }
+    fun versions(groupId: String): List<String> = supportedVersions.filter { sourceId(it) == groupId }
 
     fun isRecommended(version: String): Boolean = version == "24.04-minimal" || version == "24.04" || version == "Debian 13 Trixie"
 
