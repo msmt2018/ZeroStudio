@@ -26,7 +26,7 @@ enum class RootfsArchitecture(
     }
 }
 
-/** Immutable, fully resolved Ubuntu Base artifact. */
+/** Immutable, fully resolved Ubuntu or Debian RootFS archive artifact. */
 data class RootfsArtifact(
     val release: String,
     val archiveVersion: String,
