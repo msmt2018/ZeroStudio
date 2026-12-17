@@ -6,7 +6,6 @@ package com.zerostudio.idea.environment
 
 import android.content.Context
 import com.zerostudio.idea.utils.Environment
-import com.zerostudio.idea.utils.EnvironmentPaths
 
 /** Process-wide owner of the observable environment capability state. */
 object EnvironmentManagerProvider {
