@@ -50,6 +50,7 @@ public final class Environment {
   // Background Thread + Firebase Worker + ContentProvider）中并发触发。
   // synchronized + volatile + 双重检查共同保证 happens-before 与可见性。
   private static volatile boolean INITIALIZED = false;
+  private static volatile EnvironmentPaths PATHS;
 
   public static final String PROJECTS_FOLDER = "AndroidIDEProjects";
   private static final Logger LOG = LoggerFactory.getLogger(Environment.class);
@@ -131,15 +132,18 @@ public final class Environment {
       if (INITIALIZED && ROOT != null) {
         return;
       }
+      // Resolve an immutable path snapshot only. Directory creation and filesystem
+      // validation belong to EnvironmentManager on Dispatchers.IO.
       ROOT = context.getFilesDir();
-      PREFIX = mkdirIfNotExits(new File(ROOT, "usr"));
-      HOME = mkdirIfNotExits(new File(ROOT, "home"));
-      ANDROIDIDE_HOME = mkdirIfNotExits(new File(HOME, ".androidide"));
-      TMP_DIR = mkdirIfNotExits(new File(PREFIX, "tmp"));
-      BIN_DIR = mkdirIfNotExits(new File(PREFIX, "bin"));
-      LIB_DIR = new File(PREFIX, "lib");
+      PROJECTS_DIR = new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER);
+      PATHS = new EnvironmentPaths(ROOT, PROJECTS_DIR);
+      PREFIX = PATHS.prefix;
+      HOME = PATHS.home;
+      ANDROIDIDE_HOME = PATHS.androidIdeHome;
+      TMP_DIR = PATHS.tmpDir;
+      BIN_DIR = PATHS.binDir;
+      LIB_DIR = PATHS.libDir;
       PROJETS_JAVA2KOTLIN_BAK = new File(PROJECTS_FOLDER, ".j2k_bak");
-      PROJECTS_DIR = mkdirIfNotExits(new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER));
       ANDROID_JAR = new File(ANDROIDIDE_HOME, "android.jar");
       TOOLING_API_JAR = new File(new File(ANDROIDIDE_HOME, "tooling-api"), "tooling-api-all.jar");
       AAPT2 = new File(ANDROIDIDE_HOME, "aapt2");
@@ -189,11 +193,8 @@ public final class Environment {
       BASH_SHELL = new File(BIN_DIR, "bash");
       LOGIN_SHELL = new File(BIN_DIR, "login");
 
-      setExecutable(JAVA);
-      setExecutable(BASH_SHELL);
-      setExecutable(new File(CMAKE_BIN, "cmake"));
-      setExecutable(new File(CMAKE_BIN, "ninja")); // CMake 通常配合 ninja
-      setExecutable(new File(PROTOC_BIN, "protoc"));
+      // Executable-bit repair is intentionally deferred to asynchronous capability
+      // preparation. Environment.init() must remain path-only and safe during startup.
 
       // 设置 Java System Properties (供 JVM 内部使用)
       System.setProperty("user.home", HOME.getAbsolutePath());
@@ -279,6 +280,7 @@ public final class Environment {
   public static void setProjectDir(@NonNull File file) {
     ensureInitialized();
     PROJECTS_DIR = new File(file.getAbsolutePath());
+    PATHS = new EnvironmentPaths(ROOT, PROJECTS_DIR);
     // 项目的 PROJECTS 环境变量由 putEnvironment() 在调用方显式构建；
     // 这里不再 setenv 到 native 进程（与 injectNativeEnvironment 移除保持一致）。
   }
@@ -320,6 +322,13 @@ public final class Environment {
   public static File getProjectsDir() {
     ensureInitialized();
     return PROJECTS_DIR;
+  }
+
+  /** Returns the immutable path snapshot. It performs no filesystem I/O. */
+  @NonNull
+  public static EnvironmentPaths getPaths() {
+    ensureInitialized();
+    return PATHS;
   }
 
   public static File getProjectCacheDir(File projectDir) {
