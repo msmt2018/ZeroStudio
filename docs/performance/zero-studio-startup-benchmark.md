@@ -92,7 +92,7 @@ Android 的 Application.onCreate 必须在 Launcher Activity 创建之前完成�
 
 ### Stage 1 — base directory creation queue (feature-triggered)
 
-Only a feature that needs disk-backed Environment paths requests this stage. A dedicated single-thread executor creates `usr`, `home`, `.androidide`, `tmp`, `bin`, and `lib`. The external projects root is best-effort because scoped-storage restrictions may prevent direct shared-storage creation.
+Only a feature that needs disk-backed Environment paths requests this stage. A dedicated single-thread executor creates `usr`, `home`, `.androidide`, `tmp`, `bin`, and `lib`. The external projects root is best-effort because scoped-storage restrictions may prevent direct shared-storage creation. Project Manager also has an explicit `ensureProjectsDirectoryAsync()` feature barrier, so it can retry creation when the user opens project storage rather than trusting a stale startup cache.
 
 ### Stage 2 — toolchain metadata queue
 
@@ -114,6 +114,7 @@ Less frequently used directories (Realm DB, Compose, Ktlinc, plugins, Kotlin LSP
 - `ToolsManager` waits for Stage 3 inside its existing tooling worker before extracting assets and initializing toolchains.
 - Gradle build request preparation waits for Stage 2 inside the build-request worker before the first process launch.
 - Launcher and Application code never request or wait for these stages.
+- Project Manager awaits `ensureProjectsDirectoryAsync()` on its IO dispatcher when it opens project storage.
 - Existing `mkdirIfNotExits` remains a synchronous low-level utility for feature-owned operations; callers must use it only from an I/O/worker context. New startup code must use the asynchronous preparation API.
 
 ### Test coverage
