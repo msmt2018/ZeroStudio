@@ -64,7 +64,9 @@ val downloadProRootBinaries by tasks.registering {
 
 
 extensions.configure<LibraryExtension> {
-    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs)
+    // AGP 9's Android SourceSet API rejects Provider<Directory>.
+    // Resolve the stable generated path here; preBuild below owns the task dependency.
+    sourceSets.getByName("main").jniLibs.srcDir(proRootJniLibs.get().asFile)
     namespace = "com.zerostudio.idea.terminal"
 
     defaultConfig {
