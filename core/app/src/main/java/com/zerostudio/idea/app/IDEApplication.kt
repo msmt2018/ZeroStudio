@@ -199,11 +199,11 @@ class IDEApplication : BaseApplication() {
 
     traceStartupSection("App.FlowEventBridge") {
       flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
-      settingsEventBridge.run(
-        setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
-        onEvent = ::onSettingsEvent,
-      )
-    }
+        settingsEventBridge.run(
+          setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
+          onEvent = ::onSettingsEvent,
+        )
+      }
       flowEventScope.launch { connectivityEventBridge.run() }
     }
 
