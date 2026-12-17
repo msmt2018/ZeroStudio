@@ -77,7 +77,7 @@ fun Downloader(
     val needsRootfsBackend = Settings.working_Mode == WorkingMode.UBUNTU ||
         Settings.working_Mode == WorkingMode.UBUNTU_ROOT
     var selectedBackend by remember {
-        mutableStateOf(Settings.rootfs_execution_backend.takeIf { it == "proroot" } ?: "proot")
+        mutableStateOf(Settings.rootfs_execution_backend.takeIf { it == "proroot" && Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a") } ?: "proot")
     }
     var backendConfirmed by remember { mutableStateOf(!needsRootfsBackend) }
 
@@ -245,16 +245,16 @@ fun Downloader(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RadioButton(
                             selected = selectedBackend == "proroot",
-                            enabled = Build.SUPPORTED_ABIS.contains("arm64-v8a"),
+                            enabled = Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a"),
                             onClick = { selectedBackend = "proroot" },
                         )
                         Column {
                             Text("proroot", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                if (Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
+                                if (Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
                                     "可选 ARM64 后端；首次启动时校验并安装运行组件。"
                                 } else {
-                                    "当前设备不支持：需要 arm64-v8a。"
+                                    "当前设备不支持：需要 Android 8.0+ 和 arm64-v8a。"
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
