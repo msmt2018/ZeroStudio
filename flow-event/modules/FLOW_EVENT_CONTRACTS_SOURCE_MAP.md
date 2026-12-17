@@ -263,3 +263,7 @@ The 18 aggregate files now document non-obvious stable identifiers, resource ref
 The former data-class value surface is preserved explicitly: constructor parameter names/defaults, `transports` property, seven `componentN` operators, `copy`, structural `equals`/`hashCode`, and data-class-style `toString`. This is a source-level compatibility measure; binary compatibility still requires exact compiler/API verification.
 
 This closes the collection-ownership item for the only collection-valued field found in the 18 Contracts aggregate files. It does not close all domain state invariants, Scope mapping, rate/burst budgets, privacy review, schema evolution or C1 acceptance. No test source or test plan was added.
+
+## 13. Current Contracts production status — 2026-12-18
+
+The 18 aggregate domain files and common identifiers remain the 19-file production inventory. `ConnectivityChanged.transports` now has defensive immutable collection ownership. Its source-level value surface is explicitly retained, but exact compiler/API compatibility has not been verified. All other C1 open items remain open: full state invariants, authoritative producer/consumer call sites, Scope mapping, event cadence/burst and payload bounds, privacy/redaction and schema evolution. No Contracts test source or test plan was added.
