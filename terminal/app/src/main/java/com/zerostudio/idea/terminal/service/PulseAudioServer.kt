@@ -21,7 +21,8 @@ internal object PulseAudioServer {
     private var process: Process? = null
     private var socket: File? = null
 
-    fun supportsMode(mode: Int) = mode == WorkingMode.ALPINE || mode == WorkingMode.ARCH
+    fun supportsMode(mode: Int) = mode == WorkingMode.ALPINE || mode == WorkingMode.ARCH ||
+        mode == WorkingMode.DEBIAN || mode == WorkingMode.DEBIAN_ROOT
 
     fun start(context: Context, readyFile: File): String? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
