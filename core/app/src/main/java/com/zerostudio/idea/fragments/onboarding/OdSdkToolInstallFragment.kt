@@ -482,7 +482,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                         args = emptyArray(),
                         id = "sdkman-bootstrap-${System.currentTimeMillis()}",
                         workingMode = mode,
-                        workingDir = "/root",
+                        workingDir = context.filesDir.absolutePath,
                         rootfsCommand = buildSdkmanBootstrapCommand(),
                       ),
                   )
@@ -505,7 +505,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                         args = emptyArray(),
                         id = "sdkman-java-${version}-${System.currentTimeMillis()}",
                         workingMode = mode,
-                        workingDir = "/root",
+                        workingDir = context.filesDir.absolutePath,
                         rootfsCommand = "export SDKMAN_DIR=/opt/zerostudio/sdkman && source \"\$SDKMAN_DIR/bin/sdkman-init.sh\" && sdk i java $version",
                     ),
                 )
