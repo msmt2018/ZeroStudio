@@ -29,22 +29,30 @@ object RootfsInstaller {
                 throw IllegalStateException("Unable to create local binary directory: $absolutePath")
             }
         }
+        val glibcScript = File(localBin, "init-glibc-host")
+        context.assets.open("init-glibc-host.sh").use { input ->
+            glibcScript.outputStream().use { output -> input.copyTo(output) }
+        }
+        check(glibcScript.setExecutable(true, false) || glibcScript.canExecute()) {
+            "Unable to make shared glibc RootFS engine executable"
+        }
+
         val ubuntuScript = File(localBin, "init-ubuntu-host")
         context.assets.open("init-ubuntu-host.sh").use { input ->
             ubuntuScript.outputStream().use { output -> input.copyTo(output) }
         }
         check(ubuntuScript.setExecutable(true, false) || ubuntuScript.canExecute()) {
-            "Unable to make shared glibc RootFS initializer executable"
+            "Unable to make Ubuntu RootFS entrypoint executable"
         }
-        val script = if (artifact.isDebian) File(localBin, "init-debian-host") else ubuntuScript
-        if (artifact.isDebian) {
-            context.assets.open("init-debian-host.sh").use { input ->
-                script.outputStream().use { output -> input.copyTo(output) }
-            }
-            check(script.setExecutable(true, false) || script.canExecute()) {
-                "Unable to make Debian initializer executable"
-            }
+
+        val debianScript = File(localBin, "init-debian-host")
+        context.assets.open("init-debian-host.sh").use { input ->
+            debianScript.outputStream().use { output -> input.copyTo(output) }
         }
+        check(debianScript.setExecutable(true, false) || debianScript.canExecute()) {
+            "Unable to make Debian RootFS entrypoint executable"
+        }
+        val script = if (artifact.isDebian) debianScript else ubuntuScript
 
         val localLib = File(prefix, "local/lib")
         val tempDir = File(prefix, "tmp/rootfs-install").apply { mkdirs() }
