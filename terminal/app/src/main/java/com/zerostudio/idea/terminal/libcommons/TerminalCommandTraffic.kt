@@ -10,7 +10,9 @@ data class TerminalCommand(
     val workingMode:Int,
     val terminatePreviousSession: Boolean = true,
     val workingDir: String,
-    val env: Array<String> = arrayOf()
+    val env: Array<String> = arrayOf(),
+    /** Execute this command after the selected Linux RootFS has been mounted. */
+    val rootfsCommand: String? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
