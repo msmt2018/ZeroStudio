@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.storage
 
+import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
+
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ConflictId
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
@@ -17,7 +19,7 @@ public sealed interface StorageEvent : Event
  */
 public object StorageTopics {
   public val events: EventTopic<StorageEvent> =
-    EventTopic.of<StorageEvent>("zerostudio.storage.events", schemaVersion = 1)
+    EventTopic.of<StorageEvent>("zerostudio.storage.events", schemaVersion = ContractSchemaVersions.STORAGE)
 }
 
 /**
