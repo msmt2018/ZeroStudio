@@ -356,7 +356,7 @@ private fun TerminalSettings() {
                                     label = { Text("Rootfs 下载 URL") },
                                     placeholder = { Text("https://.../rootfs.tar.gz") },
                                     supportingText = {
-                                        Text("仅支持 HTTPS 直接归档：.tar.gz、.tgz 或 .wsl；普通网页和磁盘镜像不接受。")
+                                        Text("仅支持 HTTPS 直接归档：.tar.gz、.tar.xz、.tgz、.txz 或 .wsl；普通网页和磁盘镜像不接受。")
                                     },
                                     maxLines = 4,
                                 )
