@@ -195,7 +195,7 @@ Contracts 必须保持为 Kotlin/JVM API 模块，仅依赖 Core 中实际需要
 | 阶段 | 工作 | 退出门槛 |
 |---|---|---|
 | C0 Baseline | 核对 Core API、18 topic IDs、source tree、Gradle dependency | source map 与 main Git tree 一致 |
-| C1 Contract review | 逐域审查分类、字段、ID、revision、schema、scope | 所有 public type 有 KDoc 和 owner |
+| C1 Contract review | [~] 已对 18 个领域聚合执行字段边界审查：自由字符串标识符复用 common bounded validator；补充 networkType、previousBranchId、BuildState progress 和搜索分页范围边界。其余 per-field state invariant、Scope mapping、频率/负载预算和 schema evolution 仍待逐域关闭 | 所有 public type 有 owner/KDoc；不变量与兼容策略经审查；不把声明存在误标为集成/验收 |
 | C2 Common validation | Identifier、WorkspacePath、ProgressSnapshot、FailureCode 边界测试 | focused tests 通过 |
 | C3 Real integration | Settings、Network 首批接线审查；后续按实际业务迁移 Workspace/File、Project/Build | 双端 call-site + tests + app compile |
 | C4 Domain batches | Terminal、Storage、Git、Search、Debugger、LSP、Plugin、AI、Security、Preview、Collaboration、Interaction | 仅真实需求接入，无 placeholder |
@@ -239,3 +239,10 @@ Declaration-level KDoc was added to the public `data class` event payloads in th
 ## 14. Public declaration documentation checkpoint — 2026-12-17
 
 All 18 aggregate topic objects and all public enum declarations now have declaration-level KDoc. The 32 common ID value classes also document opaque identity and the absence of authorization semantics. This completes the documentation subtask only; C1 remains open until each public payload field, scope mapping, event cadence/burst bound, payload bound, privacy rule, schema compatibility and real producer/consumer pair is audited. No additional test planning or test source was introduced.
+
+
+## Contracts field-boundary production audit — 2026-12-17 (PR #644)
+
+Reviewed all 18 aggregate production event files and the shared identifier definitions. Existing non-blank string identifier checks now use the common bounded validator (maximum 256 characters) rather than unbounded string acceptance. Added bounded validation for optional network type labels and previous Git branch IDs; aligned the non-event `BuildState` progress snapshot invariant with the corresponding build lifecycle contract; added overflow protection to search result page offset/count ranges. Field KDoc clarifies document revision optionality, workspace-relative path semantics, terminal output chunk metadata, storage capacity/usage sampling, transport sets, diagnostics count-only semantics, pressure severity and aggregate collaboration progress.
+
+This closes only a bounded-input/selected-invariant source slice of C1. It does not establish complete field-by-field state-machine semantics, producer/consumer integration, Scope mapping, event cadence/burst budgets, privacy review, schema compatibility or acceptance. No test source or test plan was added.

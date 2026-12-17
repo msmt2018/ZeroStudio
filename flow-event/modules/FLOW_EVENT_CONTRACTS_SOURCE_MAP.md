@@ -236,3 +236,17 @@ Combined with the earlier five-domain pass (Terminal, AI Assistant, Network, Edi
 - [ ] Integration, exact-head build/test and Accepted remain separate gates.
 
 No test source or test plan was added.
+
+
+## 10. Field-boundary source audit — PR #644, 2026-12-17
+
+The 18 existing domain aggregate files have received a production-source boundary pass. The shared `requireStableId` validator is now reused for plain-string contract identifiers in addition to inline value classes, enforcing non-blank values and a 256-character maximum. Additional checks cover optional network type labels, previous Git branch IDs, BuildState progress-state consistency and search page range overflow. Selected field KDoc clarifies revision/path/output/storage/transport/diagnostics/pressure/progress semantics.
+
+| Area | Source result | Remaining gate |
+|---|---|---|
+| Common identifiers | Shared non-blank, max-256 validator documented and reused | Control-character policy and cross-domain identifier canonicalization remain separate decisions |
+| Interaction / Project / Debugger / Settings / Plugin / Git / Search / AI / Security / Preview | Existing free-form identifier strings now use the bounded validator | Full field invariants, owner/call-site and event-rate audit |
+| Editor / Workspace / Terminal / Storage / LSP / Lifecycle / Collaboration | Added field-level semantic notes where no unbounded identifier string was present | Full field invariants, Scope mapping, privacy/cadence and compatibility review |
+| Network | Optional network type label is bounded; existing status/failure/progress invariants retained | Producer mapping and transport/networkType compatibility review |
+
+No domain is marked Integrated, Tested or Accepted by this audit. No test source or test plan was added.

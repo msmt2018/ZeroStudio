@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.contracts.common
 
 import com.zerostudio.idea.flow.event.core.model.EventVersion
 
+/** Enforces the shared non-blank and bounded representation for contract identifiers. */
 internal fun requireStableId(value: String, name: String) {
   require(value.isNotBlank()) { "$name must not be blank" }
   require(value.length <= 256) { "$name must be at most 256 characters" }
