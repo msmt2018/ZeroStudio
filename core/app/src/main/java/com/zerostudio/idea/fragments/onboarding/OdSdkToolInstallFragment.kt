@@ -114,6 +114,7 @@ import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.getConnectionInfo
 import com.zerostudio.idea.terminal.libcommons.TerminalCommand
+import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.termux_exec.launchInternalTerminal
 import kotlinx.coroutines.delay
@@ -469,8 +470,12 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
               if (mode == WorkingMode.ANDROID) {
                 setupViewModel.setSdkmanError("请先在 Terminal 中选择并安装一个 Linux RootFS。")
               } else {
-                setupViewModel.beginSdkmanInstall()
-                launchInternalTerminal(
+                TerminalRuntimeBootstrap.attach(context)
+                if (!com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs.isFilesDownloaded(mode)) {
+                  setupViewModel.setSdkmanError("当前 Linux RootFS 尚未安装完成，请先完成 RootFS 安装。")
+                } else {
+                  setupViewModel.beginSdkmanInstall()
+                  launchInternalTerminal(
                     context,
                     TerminalCommand(
                         shell = "/system/bin/sh",
@@ -479,8 +484,9 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                         workingMode = mode,
                         workingDir = "/root",
                         rootfsCommand = buildSdkmanBootstrapCommand(),
-                    ),
-                )
+                      ),
+                  )
+                }
               }
             },
             onInstallJava = { version ->
@@ -488,6 +494,10 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
               if (mode == WorkingMode.ANDROID) {
                 setupViewModel.setSdkmanError("请先在 Terminal 中选择并安装一个 Linux RootFS。")
               } else if (version.matches(Regex("[0-9][A-Za-z0-9._+\\-]*"))) {
+                TerminalRuntimeBootstrap.attach(context)
+                if (!com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs.isFilesDownloaded(mode)) {
+                  setupViewModel.setSdkmanError("当前 Linux RootFS 尚未安装完成，请先完成 RootFS 安装。")
+                } else {
                 launchInternalTerminal(
                     context,
                     TerminalCommand(
@@ -499,6 +509,7 @@ class OdSdkToolInstallFragment : Fragment(), SlidePolicy {
                         rootfsCommand = "export SDKMAN_DIR=/opt/zerostudio/sdkman && source \"\$SDKMAN_DIR/bin/sdkman-init.sh\" && sdk i java $version",
                     ),
                 )
+                }
               }
             },
         )
