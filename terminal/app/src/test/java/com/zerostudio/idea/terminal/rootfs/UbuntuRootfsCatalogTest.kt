@@ -54,22 +54,22 @@ class UbuntuRootfsCatalogTest {
 
     @Test
     fun resolvesDebianLxcDefaultRootfs() {
-        val artifact = UbuntuRootfsCatalog.resolve("Debian 13 Trixie", "arm64-v8a")
+        val artifact = UbuntuRootfsCatalog.resolve("Debian 12 Bookworm", "arm64-v8a")
 
         assertNotNull(artifact)
         assertEquals("rootfs.tar.xz", artifact!!.archiveFileName)
-        assertEquals("debian-13-trixie-default-arm64.tar.xz", artifact.localArchiveFileName)
-        assertEquals("debian-13-trixie-default-arm64", artifact.rootfsId)
+        assertEquals("debian-12-bookworm-default-arm64.tar.xz", artifact.localArchiveFileName)
+        assertEquals("debian-12-bookworm-default-arm64", artifact.rootfsId)
         assertEquals("debian", artifact.distribution)
         assertTrue(artifact.isDebian)
-        assertTrue(artifact.downloadUrl.contains("/images/debian/trixie/arm64/default/"))
+        assertTrue(artifact.downloadUrl.contains("/images/debian/bookworm/arm64/default/"))
         assertTrue(artifact.checksumUrl.endsWith("/SHA256SUMS"))
     }
 
     @Test
     fun detectsDebianDistributionFromCatalogArchiveUrls() {
         val artifact = UbuntuRootfsCatalog.resolve(
-            "https://images.linuxcontainers.org/images/debian/trixie/arm64/cloud/20261216_05%3A24/rootfs.tar.xz",
+            "https://images.linuxcontainers.org/images/debian/bookworm/arm64/cloud/20261213_05%3A24/rootfs.tar.xz",
             "arm64-v8a",
         )
 
@@ -119,17 +119,23 @@ class UbuntuRootfsCatalogTest {
     }
 
     @Test
+    fun doesNotExposeUnreleasedDebianPresets() {
+        assertNull(UbuntuRootfsCatalog.resolve("Debian 13 Trixie", "arm64-v8a"))
+        assertNull(UbuntuRootfsCatalog.resolve("Debian 14 Forky", "arm64-v8a"))
+    }
+
+    @Test
     fun groupsVersionsBySelectedDownloadSource() {
         assertTrue(UbuntuRootfsCatalog.versions("ubuntu-wsl-standard").contains("24.04"))
         assertTrue(UbuntuRootfsCatalog.versions("ubuntu-base-minimal").contains("24.04-minimal"))
-        assertTrue(UbuntuRootfsCatalog.versions("debian-lxc-default").contains("Debian 13 Trixie"))
-        assertTrue(UbuntuRootfsCatalog.versions("debian-lxc-cloud").contains("Debian 13 Trixie Cloud"))
+        assertTrue(UbuntuRootfsCatalog.versions("debian-lxc-default").contains("Debian 12 Bookworm"))
+        assertTrue(UbuntuRootfsCatalog.versions("debian-lxc-cloud").contains("Debian 12 Bookworm Cloud"))
     }
 
     @Test
     fun marksUbuntu2404MinimalAndDebianStableAsRecommended() {
         assertTrue(UbuntuRootfsCatalog.isRecommended("24.04-minimal"))
-        assertTrue(UbuntuRootfsCatalog.isRecommended("Debian 13 Trixie"))
+        assertTrue(UbuntuRootfsCatalog.isRecommended("Debian 12 Bookworm"))
     }
 
 
@@ -152,7 +158,7 @@ class UbuntuRootfsCatalogTest {
         assertEquals("ubuntu-noble-wsl-arm64-24.04lts.rootfs.tar.gz", wsl!!.archiveFileName)
 
         val debian = UbuntuRootfsCatalog.resolve(
-            "https://images.linuxcontainers.org/images/debian/trixie/arm64/default/20261216_05%3A24/rootfs.tar.xz",
+            "https://images.linuxcontainers.org/images/debian/bookworm/arm64/default/20261213_05%3A24/rootfs.tar.xz",
             "arm64-v8a",
         )
         assertNotNull(debian)
