@@ -42,7 +42,7 @@ The core environment describes Android-host toolchain locations. It must not rep
 - Ubuntu startup sets guest `HOME=/root`, guest system `PATH` and guest libc behavior; its activation script can retain the injected IDE toolchain paths.
 - PRoot helper libraries remain in Terminal's `local/lib` loader path. The core host `LD_LIBRARY_PATH` is deliberately not forwarded as the guest loader path.
 - Alpine and Arch retain their own guest initialization and shell behavior.
-- Debian Bookworm uses pinned Termux proot-distro v4.7.0 rootfs archives for ARM64, ARMv7 and x86_64. The downloader and installer both verify the upstream SHA-256 before installation. XZ decompression is streamed directly into PRoot's `tar` process to avoid a second uncompressed archive on device storage.
+- Debian Bookworm uses the archive URLs and SHA-256 values declared by the [Termux proot-distro Debian plugin at v4.17.3](https://github.com/termux/proot-distro/blob/v4.17.3/distro-plugins/debian.sh); that plugin pins the Bookworm v4.7.0 rootfs release archives for ARM64, ARMv7 and x86_64. The downloader and installer both verify the upstream SHA-256 before installation. XZ decompression is streamed directly into PRoot's `tar` process to avoid a second uncompressed archive on device storage.
 - Root and non-root modes continue to select their existing startup scripts and privilege paths.
 
 Host paths exposed to a guest are usable only where the corresponding host directory is already reachable through the existing PRoot bind mounts. This integration does not claim that an uninstalled JDK/SDK/NDK is present or that every guest distribution supports every host binary.
