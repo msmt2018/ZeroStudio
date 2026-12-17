@@ -141,3 +141,28 @@ A successful install requires:
 
 The Terminal initializer uses a separate bootstrap marker so older Ubuntu Base
 installs can be initialized on their next install/repair pass.
+
+## 8. Terminal distribution dispatch and Environment contract
+
+Terminal exposes Ubuntu and Debian as separate environment choices. Debian has
+dedicated `WorkingMode.DEBIAN` and `WorkingMode.DEBIAN_ROOT` modes and
+uses the `init-debian-host.sh` entrypoint. That entrypoint delegates to the
+shared glibc/PRoot engine after the distribution has been resolved from the
+artifact metadata; the common engine handles extraction and APT bootstrap by
+reading `/etc/os-release`. The shared implementation avoids duplicating
+PRoot hardening while keeping Debian dispatch explicit and testable.
+
+All IDE/toolchain variables originate in `core/common` `Environment.putEnvironment()`.
+`terminal:app` adds only per-session runtime values (session ID, selected
+RootFS identity, PRoot temporary directory, linker and terminal settings). It
+writes a shell-escaped snapshot to a session-specific file under
+`dev-environment/env.d/sessions/` and mounts the shared directory at
+`/opt/zerostudio` in Alpine, Arch, Ubuntu and Debian guests.
+
+The snapshot preserves host `HOME`, `TMPDIR`, `PATH` and
+`LD_LIBRARY_PATH` under `ANDROIDIDE_HOST_*` aliases. Guest shells restore
+`HOME=/root`, `TMPDIR=/tmp` and their own dynamic-linker scope; the host
+toolchain paths are appended to the guest PATH. This prevents Android Bionic
+loader paths from contaminating Ubuntu/Debian glibc processes while keeping
+JDK, SDK, NDK, CMake, Kotlin, Protobuf, Gradle and IDE paths accessible through
+the app-private bind mount.
