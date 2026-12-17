@@ -607,3 +607,14 @@ Health snapshot lists and startup rollback failure lists must be detached Java-l
 Monitoring DTO invariants are enforced at construction: success/failure counters account for total operations; delivery outcomes are bounded and restricted to publish kinds; latency bucket counts account for sampleCount with saturating arithmetic; aggregate metric totals equal the latency histogram sample count; retained trace size cannot exceed total samples. These are structural counter invariants, not evidence that the observer has Core queue/backpressure coverage.
 
 No test source or test plan was added. R8 failure injection/parent-cancellation/close-failure acceptance and R9 Core queue/backpressure/Diagnostics integration remain open.
+
+## 22. R9 periodic sampler, Core queue observation and Diagnostics projection — 2026-12-18
+
+**SOURCE implemented; ACCEPTANCE open.**
+
+- PeriodicEventSampler uses a caller-owned CoroutineScope, rejects non-positive intervals, does not overlap samples, propagates cancellation and isolates ordinary sample failures. FlowEventHub owns one optional sampler and cancels/joins it before Domain/resource shutdown.
+- CoreQueueObserverAdapter reads only the existing InMemoryEventBus public diagnostic counters. Scope inputs are immutable, unique and capped at 4,096; the returned snapshot contains aggregate counts only. This is not a direct measurement of internal SharedFlow buffer occupancy.
+- DiagnosticsEventExporter exports fixed-cardinality metric and latency data through an injected suspend sink. It intentionally excludes the trace ring because trace observations may carry topic IDs, and excludes all payload and Throwable data.
+- Runtime source inventory: **57 production Kotlin files** (35 base + 22 PR-only; 14 monitoring sources).
+
+Remaining R9 acceptance: exact-head compile/API verification; owner wiring for the Core adapter and Diagnostics sink in the application composition root; an explicit operational retention/consent policy for exported diagnostics; and evidence that sampling cadence and callback cost remain within budget. No test source or test plan was added. Core queue snapshots must not be used as correctness or admission signals.
