@@ -101,6 +101,10 @@ object MkSession {
                 setExecutable(true)
             }
 
+            localBinDir().child("init-glibc-host").apply {
+                writeText(assets.open("init-glibc-host.sh").bufferedReader().use { it.readText() })
+                setExecutable(true)
+            }
             localBinDir().child("init-ubuntu-host").apply {
                 writeText(assets.open("init-ubuntu-host.sh").bufferedReader().use { it.readText() })
                 setExecutable(true)
