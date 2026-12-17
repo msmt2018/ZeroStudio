@@ -127,7 +127,7 @@ else
   RUNTIME_PACKAGES="$RUNTIME_PACKAGES libgcc1"
 fi
 OPTIONAL_PACKAGES=""
-for package in python3-pip python3-venv; do
+for package in python3-pip python3-venv cmake ninja-build clang lld gdb strace libssl-dev zlib1g-dev libffi-dev libxml2-dev libncurses-dev sqlite3 libsqlite3-dev git-lfs; do
   if apt-cache show "$package" >/dev/null 2>&1; then
     OPTIONAL_PACKAGES="$OPTIONAL_PACKAGES $package"
   fi
