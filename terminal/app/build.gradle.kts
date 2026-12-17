@@ -19,10 +19,7 @@ android {
         viewBinding = true
         compose = true
     }
-        kotlinOptions {
-        jvmTarget = "17"
-    }
-    composeOptions {
+composeOptions {
         kotlinCompilerExtensionVersion = "1.5.15"
     }
     packaging {
