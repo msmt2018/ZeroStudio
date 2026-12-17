@@ -16,7 +16,11 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -49,6 +53,7 @@ import me.rerere.rikkahub.ui.theme.RikkahubTheme
 import me.rerere.workspace.RootCapabilityProbe
 import me.rerere.workspace.WorkspaceRuntimeBackend
 import me.rerere.workspace.WorkspaceRuntimeCapability
+import me.rerere.workspace.WorkspaceRuntimeConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -94,7 +99,11 @@ private fun WorkspaceTerminalContent(
         ResourcesCompat.getFont(context, R.font.jetbrains_mono) ?: Typeface.MONOSPACE
     }
     var finished by remember(root) { mutableStateOf(false) }
-    var backend by remember(root) { mutableStateOf(loadWorkspaceTerminalBackend(context, root.orEmpty())) }
+    var settings by remember(root) { mutableStateOf(loadWorkspaceTerminalSettings(context, root.orEmpty())) }
+    var backend by remember(root) { mutableStateOf(settings.backend) }
+    var showRuntimeConfig by remember(root) { mutableStateOf(false) }
+    var draftSettings by remember(root) { mutableStateOf(settings) }
+    var configError by remember(root) { mutableStateOf<String?>(null) }
     var controlDown by remember(root) { mutableStateOf(false) }
     var altDown by remember(root) { mutableStateOf(false) }
     val sessionClient = remember(root) {
@@ -113,6 +122,7 @@ private fun WorkspaceTerminalContent(
         root,
         sessionClient,
         backend,
+        settings,
     ) {
         val current = root
         value = if (current == null) {
@@ -145,6 +155,7 @@ private fun WorkspaceTerminalContent(
                         client = sessionClient,
                         backend = backend,
                         suBinary = capability?.suBinary,
+                        settings = settings.copy(backend = backend),
                     )
                     if (!isActive) {
                         created.finishIfRunning()
@@ -154,6 +165,34 @@ private fun WorkspaceTerminalContent(
                 }
             }
         }
+    }
+
+    if (showRuntimeConfig) {
+        WorkspaceRuntimeConfigDialog(
+            settings = draftSettings,
+            error = configError,
+            onSettingsChange = { draftSettings = it },
+            onDismiss = { showRuntimeConfig = false },
+            onSave = {
+                runCatching {
+                    WorkspaceRuntimeConfig(
+                        backend = backend,
+                        workingDirectory = draftSettings.workingDirectory,
+                        shell = draftSettings.shell,
+                        loginShell = draftSettings.loginShell,
+                        environment = draftSettings.environmentMap(),
+                        bindDev = draftSettings.bindDev,
+                        bindProc = draftSettings.bindProc,
+                        bindSys = draftSettings.bindSys,
+                    )
+                }.onSuccess {
+                    settings = draftSettings.copy(backend = backend)
+                    root?.let { currentRoot -> saveWorkspaceTerminalSettings(context, currentRoot, settings) }
+                    showRuntimeConfig = false
+                    configError = null
+                }.onFailure { configError = it.message ?: "配置无效" }
+            },
+        )
     }
 
     val currentState = sessionState
@@ -166,7 +205,13 @@ private fun WorkspaceTerminalContent(
                 backend = backend,
                 onSelect = {
                     backend = it
-                    root?.let { currentRoot -> saveWorkspaceTerminalBackend(context, currentRoot, it) }
+                    settings = settings.copy(backend = it)
+                    root?.let { currentRoot -> saveWorkspaceTerminalSettings(context, currentRoot, settings) }
+                },
+                onConfigure = {
+                    draftSettings = settings
+                    configError = null
+                    showRuntimeConfig = true
                 },
             )
             when (currentState) {
@@ -281,6 +326,7 @@ private fun WorkspaceTerminalContent(
 private fun WorkspaceRuntimeSelector(
     backend: WorkspaceRuntimeBackend,
     onSelect: (WorkspaceRuntimeBackend) -> Unit,
+    onConfigure: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -294,6 +340,7 @@ private fun WorkspaceRuntimeSelector(
             TerminalExtraKey("chroot", selected = backend == WorkspaceRuntimeBackend.CHROOT) {
                 onSelect(WorkspaceRuntimeBackend.CHROOT)
             }
+            TerminalExtraKey("配置") { onConfigure() }
         }
         Text(
             text = if (backend == WorkspaceRuntimeBackend.PROOT) "用户态运行 · 无需 Root · 默认可用"
@@ -301,6 +348,71 @@ private fun WorkspaceRuntimeSelector(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun WorkspaceRuntimeConfigDialog(
+    settings: WorkspaceTerminalSettings,
+    error: String?,
+    onSettingsChange: (WorkspaceTerminalSettings) -> Unit,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("运行环境配置") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = settings.workingDirectory,
+                    onValueChange = { onSettingsChange(settings.copy(workingDirectory = it)) },
+                    label = { Text("Guest 工作目录") },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = settings.shell,
+                    onValueChange = { onSettingsChange(settings.copy(shell = it)) },
+                    label = { Text("Guest Shell") },
+                    singleLine = true,
+                )
+                RuntimeConfigToggle("Login Shell", settings.loginShell) {
+                    onSettingsChange(settings.copy(loginShell = it))
+                }
+                RuntimeConfigToggle("绑定 /dev", settings.bindDev) {
+                    onSettingsChange(settings.copy(bindDev = it))
+                }
+                RuntimeConfigToggle("绑定 /proc", settings.bindProc) {
+                    onSettingsChange(settings.copy(bindProc = it))
+                }
+                RuntimeConfigToggle("绑定 /sys", settings.bindSys) {
+                    onSettingsChange(settings.copy(bindSys = it))
+                }
+                OutlinedTextField(
+                    value = settings.environmentText,
+                    onValueChange = { onSettingsChange(settings.copy(environmentText = it)) },
+                    label = { Text("环境变量（每行 KEY=VALUE）") },
+                    minLines = 3,
+                    maxLines = 5,
+                )
+                Text(
+                    "固定共享挂载：应用 workspace → /workspace；技能目录 → /skills。chroot 额外要求 Root 与 bind mount 权限。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (error != null) Text(error, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton = { TextButton(onClick = onSave) { Text("保存并重启会话") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun RuntimeConfigToggle(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
