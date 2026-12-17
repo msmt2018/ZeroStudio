@@ -105,6 +105,7 @@ private fun WorkspaceTerminalContent(
     var backend by remember(root) { mutableStateOf(settings.backend) }
     var rootSessionAuthorized by remember(root) { mutableStateOf(false) }
     var showRuntimeConfig by remember(root) { mutableStateOf(false) }
+    var showAuditLog by remember(root) { mutableStateOf(false) }
     var draftSettings by remember(root) { mutableStateOf(settings) }
     var configError by remember(root) { mutableStateOf<String?>(null) }
     var controlDown by remember(root) { mutableStateOf(false) }
@@ -226,6 +227,10 @@ private fun WorkspaceTerminalContent(
         )
     }
 
+    if (showAuditLog) {
+        RootSessionAuditDialog(onDismiss = { showAuditLog = false })
+    }
+
     val currentState = sessionState
     if (currentState !is TerminalSessionUiState.Ready) {
         Column(
@@ -245,6 +250,7 @@ private fun WorkspaceTerminalContent(
                     configError = null
                     showRuntimeConfig = true
                 },
+                onAudit = { showAuditLog = true },
             )
             when (currentState) {
                 is TerminalSessionUiState.NotInstalled -> Text(
@@ -338,6 +344,7 @@ private fun WorkspaceTerminalContent(
                     configError = null
                     showRuntimeConfig = true
                 },
+                onAudit = { showAuditLog = true },
             )
             Box(
                 modifier = Modifier
@@ -412,6 +419,7 @@ private fun WorkspaceRuntimeSelector(
     backend: WorkspaceRuntimeBackend,
     onSelect: (WorkspaceRuntimeBackend) -> Unit,
     onConfigure: () -> Unit,
+    onAudit: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -426,6 +434,7 @@ private fun WorkspaceRuntimeSelector(
                 onSelect(WorkspaceRuntimeBackend.CHROOT)
             }
             TerminalExtraKey("配置") { onConfigure() }
+            TerminalExtraKey("审计记录", onClick = onAudit)
         }
         Text(
             text = if (backend == WorkspaceRuntimeBackend.PROOT) "用户态运行 · 无需 Root · 默认可用"
@@ -493,6 +502,39 @@ private fun WorkspaceRuntimeConfigDialog(
         },
         confirmButton = { TextButton(onClick = onSave) { Text("保存并重启会话") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
+}
+
+@Composable
+private fun RootSessionAuditDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val auditText = remember {
+        context.filesDir.resolve("audit/root-session-audit.log")
+            .takeIf(File::isFile)
+            ?.readText(Charsets.UTF_8)
+            ?.takeLast(20_000)
+            .orEmpty()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Root chroot 会话审计") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    auditText.ifBlank { "暂无 Root chroot 会话审计记录。" },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Text(
+                    "记录包含授权、启动、失败和会话关闭事件；不会保存环境变量值或交互式命令内容。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
     )
 }
 
