@@ -93,6 +93,7 @@ tasks.withType<KotlinCompile>().configureEach {
 
 dependencies {
     implementation(project(":core:rootfs-catalog"))
+    implementation(projects.core.common)
     api(libs.androidx.appcompat)
     api(libs.google.material)
     api(libs.androidx.constraintlayout)

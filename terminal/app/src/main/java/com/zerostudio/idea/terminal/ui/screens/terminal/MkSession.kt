@@ -15,6 +15,7 @@ import com.zerostudio.idea.terminal.libcommons.pendingCommand
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.App
 import com.zerostudio.idea.terminal.App.Companion.getTempDir
+import com.zerostudio.idea.terminal.TerminalProcessEnvironment
 import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
@@ -35,18 +36,6 @@ object MkSession {
     ): TerminalSession {
         with(activity) {
             Rootfs.ensureDevelopmentEnvironment()
-            val envVariables = mapOf(
-                "ANDROID_ART_ROOT" to System.getenv("ANDROID_ART_ROOT"),
-                "ANDROID_DATA" to System.getenv("ANDROID_DATA"),
-                "ANDROID_I18N_ROOT" to System.getenv("ANDROID_I18N_ROOT"),
-                "ANDROID_ROOT" to System.getenv("ANDROID_ROOT"),
-                "ANDROID_RUNTIME_ROOT" to System.getenv("ANDROID_RUNTIME_ROOT"),
-                "ANDROID_TZDATA_ROOT" to System.getenv("ANDROID_TZDATA_ROOT"),
-                "BOOTCLASSPATH" to System.getenv("BOOTCLASSPATH"),
-                "DEX2OATBOOTCLASSPATH" to System.getenv("DEX2OATBOOTCLASSPATH"),
-                "EXTERNAL_STORAGE" to System.getenv("EXTERNAL_STORAGE")
-            )
-
             val ubuntuArtifact: UbuntuRootfsArtifact? = if (
                 workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
             ) {
@@ -131,32 +120,42 @@ object MkSession {
                 it.mkdirs()
             }
 
-            val env = mutableListOf(
-                "PATH=${System.getenv("PATH")}:/sbin:${localBinDir().absolutePath}",
-                "HOME=/sdcard",
-                "PUBLIC_HOME=${getExternalFilesDir(null)?.absolutePath}",
-                "COLORTERM=truecolor",
-                "TERM=xterm-256color",
-                "LANG=C.UTF-8",
-                "BIN=${localBinDir()}",
-                "DEBUG=${BuildConfig.DEBUG}",
-                "PREFIX=${filesDir.parentFile!!.path}",
-                "LD_LIBRARY_PATH=${localLibDir().absolutePath}",
-                "LINKER=${if(File("/system/bin/linker64").exists()){"/system/bin/linker64"}else{"/system/bin/linker"}}",
-                "NATIVE_LIB_DIR=${applicationInfo.nativeLibraryDir}",
-                "PKG=${packageName}",
-                "RISH_APPLICATION_ID=${packageName}",
-                "PKG_PATH=${applicationInfo.sourceDir}",
-                "PROOT_TMP_DIR=${sessionTmpDir.absolutePath}",
-                "TMPDIR=${getTempDir().absolutePath}"
-            )
+            val env = TerminalProcessEnvironment.create(this).apply {
+                put(
+                    "PATH",
+                    TerminalProcessEnvironment.buildPath(get("PATH"), localBinDir().absolutePath),
+                )
+                put("HOME", "/sdcard")
+                put("PUBLIC_HOME", getExternalFilesDir(null)?.absolutePath.orEmpty())
+                put("COLORTERM", "truecolor")
+                put("TERM", "xterm-256color")
+                put("LANG", "C.UTF-8")
+                put("BIN", localBinDir().absolutePath)
+                put("DEBUG", BuildConfig.DEBUG.toString())
+                put("PREFIX", filesDir.parentFile!!.path)
+                // PRoot's Android-host dependencies only. The Ubuntu launcher
+                // explicitly clears this variable before entering guest glibc.
+                put("LD_LIBRARY_PATH", localLibDir().absolutePath)
+                put(
+                    "LINKER",
+                    if (File("/system/bin/linker64").exists()) {
+                        "/system/bin/linker64"
+                    } else {
+                        "/system/bin/linker"
+                    },
+                )
+                put("NATIVE_LIB_DIR", applicationInfo.nativeLibraryDir)
+                put("PKG", packageName)
+                put("RISH_APPLICATION_ID", packageName)
+                put("PKG_PATH", applicationInfo.sourceDir)
+                put("PROOT_TMP_DIR", sessionTmpDir.absolutePath)
+                put("TMPDIR", getTempDir().absolutePath)
+            }
 
             ubuntuArtifact?.let { artifact ->
-                env += "TERMIX_ROOTFS_ID=${artifact.rootfsId}"
-                env += "TERMIX_ROOTFS_ARCHIVE=${artifact.localArchiveFileName}"
-            }
-            if (ubuntuArtifact != null) {
-                env += "TERMIX_ROOTFS_RUNTIME=${if (useProRoot) "proroot" else "proot"}"
+                env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
+                env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
+                env["TERMIX_ROOTFS_RUNTIME"] = if (useProRoot) "proroot" else "proot"
             }
 
             // Do NOT set PROOT_LOADER/PROOT_LOADER32 — let proot use its embedded loader.
@@ -169,25 +168,9 @@ object MkSession {
                 ShellType.ASH -> "/bin/ash"
                 else -> "/bin/ash"
             }
-            env.add("TERMIX_SHELL=$shellPath")
+            env["TERMIX_SHELL"] = shellPath
 
-            env.addAll(envVariables.map { "${it.key}=${it.value}" })
-
-            localDir().child("stat").apply {
-                if (exists().not()){
-                    writeText(stat)
-                }
-            }
-
-            localDir().child("vmstat").apply {
-                if (exists().not()){
-                    writeText(vmstat)
-                }
-            }
-
-            pendingCommand?.env?.let {
-                env.addAll(it)
-            }
+            pendingCommand?.env?.let { TerminalProcessEnvironment.putAssignments(env, it) }
 
             val args: Array<String>
 
@@ -238,7 +221,7 @@ object MkSession {
                 shell,
                 workingDir,
                 args,
-                env.toTypedArray(),
+                env.map { (name, value) -> "$name=$value" }.toTypedArray(),
                 Settings.scrollback_lines,
                 sessionClient,
             )

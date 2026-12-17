@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import java.util.concurrent.TimeUnit
 import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.TerminalProcessEnvironment
 import org.tukaani.xz.XZInputStream
 
 /**
@@ -74,6 +75,8 @@ object UbuntuRootfsInstaller {
             .directory(prefix)
             .redirectErrorStream(true)
         processBuilder.environment().apply {
+            clear()
+            putAll(TerminalProcessEnvironment.create(context))
             put("PREFIX", prefix.absolutePath)
             put("TERMIX_ROOTFS_ID", artifact.rootfsId)
             put("TERMIX_ROOTFS_ARCHIVE", installArchive.name)
@@ -85,8 +88,21 @@ object UbuntuRootfsInstaller {
                 put("PROROOT_TMP_DIR", tempDir.absolutePath)
             }
             put("TMPDIR", tempDir.absolutePath)
+            // Keep only the native libraries required by the Android-host
+            // installer and PRoot. Never forward core/common's generic
+            // LD_LIBRARY_PATH into the guest glibc process.
             put("LD_LIBRARY_PATH", "${filesDir.absolutePath}:${localLib.absolutePath}")
-            put("PATH", "/system/bin:/system/xbin:${localBin.absolutePath}")
+            put(
+                "PATH",
+                TerminalProcessEnvironment.buildPath(
+                    "/system/bin",
+                    "/system/xbin",
+                    localBin.absolutePath,
+                    get("PATH"),
+                ),
+            )
+            put("TERM", "xterm-256color")
+            put("LANG", "C.UTF-8")
         }
 
         onLog("Installing Linux Rootfs ${artifact.release} (${artifact.architecture.ubuntuArchiveAbi})")
