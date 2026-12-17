@@ -8,7 +8,7 @@ import org.junit.Test
 class DebianRootfsCatalogTest {
     @Test
     fun resolvesArm64BookwormArtifact() {
-        val artifact = DebianRootfsCatalog.resolve("bookworm", "arm64-v8a")
+        val artifact = requireNotNull(DebianRootfsCatalog.resolve("bookworm", "arm64-v8a"))
         assertNotNull(artifact)
         assertEquals("debian-bookworm-aarch64", artifact!!.rootfsId)
         assertEquals(
