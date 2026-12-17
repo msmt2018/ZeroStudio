@@ -3,6 +3,7 @@ package com.zerostudio.idea.terminal.rootfs
 import android.content.Context
 import java.io.File
 import java.util.concurrent.TimeUnit
+import com.zerostudio.idea.terminal.settings.Settings
 import org.tukaani.xz.XZInputStream
 
 /**
@@ -55,6 +56,14 @@ object UbuntuRootfsInstaller {
         } else {
             downloadedArchive
         }
+        // The selected backend must also be used for the install-time bootstrap,
+        // not only for the interactive terminal session. The initializer reads
+        // TERMIX_ROOTFS_RUNTIME and dispatches extraction/APT bootstrap accordingly.
+        val runtimeBackend = Settings.rootfs_execution_backend
+        if (runtimeBackend == "proroot") {
+            ProRootRuntime.installFromPackage(context)
+        }
+
         val linker = if (File("/system/bin/linker64").isFile) {
             "/system/bin/linker64"
         } else {
@@ -68,9 +77,13 @@ object UbuntuRootfsInstaller {
             put("PREFIX", prefix.absolutePath)
             put("TERMIX_ROOTFS_ID", artifact.rootfsId)
             put("TERMIX_ROOTFS_ARCHIVE", installArchive.name)
+            put("TERMIX_ROOTFS_RUNTIME", runtimeBackend)
             put("TERMIX_INSTALL_ONLY", "1")
             put("LINKER", linker)
             put("PROOT_TMP_DIR", tempDir.absolutePath)
+            if (runtimeBackend == "proroot") {
+                put("PROROOT_TMP_DIR", tempDir.absolutePath)
+            }
             put("TMPDIR", tempDir.absolutePath)
             put("LD_LIBRARY_PATH", "${filesDir.absolutePath}:${localLib.absolutePath}")
             put("PATH", "/system/bin:/system/xbin:${localBin.absolutePath}")
