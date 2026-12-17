@@ -60,10 +60,36 @@ class UbuntuRootfsCatalogTest {
         assertEquals("rootfs.tar.xz", artifact!!.archiveFileName)
         assertEquals("debian-13-trixie-default-arm64.tar.xz", artifact.localArchiveFileName)
         assertEquals("debian-13-trixie-default-arm64", artifact.rootfsId)
+        assertEquals("debian", artifact.distribution)
+        assertTrue(artifact.isDebian)
         assertTrue(artifact.downloadUrl.contains("/images/debian/trixie/arm64/default/"))
         assertTrue(artifact.checksumUrl.endsWith("/SHA256SUMS"))
     }
 
+    @Test
+    fun detectsDebianDistributionFromCatalogArchiveUrls() {
+        val artifact = UbuntuRootfsCatalog.resolve(
+            "https://images.linuxcontainers.org/images/debian/trixie/arm64/cloud/20261216_05%3A24/rootfs.tar.xz",
+            "arm64-v8a",
+        )
+
+        assertNotNull(artifact)
+        assertEquals("debian", artifact!!.distribution)
+        assertTrue(artifact.isDebian)
+        assertEquals("debian-lxc-cloud", UbuntuRootfsCatalog.sourceId(artifact.downloadUrl))
+    }
+
+    @Test
+    fun customDebianArchiveIsMarkedAsDebian() {
+        val artifact = UbuntuRootfsCatalog.resolveCustom(
+            "https://images.linuxcontainers.org/images/debian/bookworm/arm64/default/20261216_05%3A24/rootfs.tar.xz",
+            "arm64-v8a",
+        )
+
+        assertNotNull(artifact)
+        assertEquals("debian", artifact!!.distribution)
+        assertTrue(artifact.isDebian)
+    }
     @Test
     fun rejectsNonArchiveCustomUrl() {
         assertNull(UbuntuRootfsCatalog.resolveCustom("https://example.org/", "arm64-v8a"))
