@@ -186,9 +186,9 @@ flow-event-runtime/
 |---|---|---|
 | monitoring/EventDropCounter.kt | 饱和递增的丢弃/观察失败计数器 | [branch] |
 | monitoring/EventLatencyTracker.kt | 固定桶、常量内存的延迟直方图与快照 | [branch] |
-| monitoring/EventMonitor.kt | bounded per-Hub monitor owner; serialized observation/snapshot/close lifecycle | [branch] |
-| monitoring/EventMetrics.kt | 按 RuntimeEventKind 固定维度聚合异常、耗时及 publish admission outcome 计数 | [branch] |
-| monitoring/EventMonitor.kt | 可选、closeable、payload-free 的内置 Runtime observer | [branch] |
+| monitoring/ImmutableSnapshot.kt | shared defensive unmodifiable collection snapshot helper | [branch] |
+| monitoring/EventMetrics.kt | 按 RuntimeEventKind 固定维度聚合异常、耗时及 publish admission outcome 计数；snapshot 校验非负计数和耗时边界 | [branch] |
+| monitoring/EventMonitor.kt | 可选、closeable、payload-free 的内置 Runtime observer；串行化 observation/snapshot/close | [branch] |
 | monitoring/EventTrace.kt | 固定容量 trace；超限淘汰最旧记录并计数 | [branch] |
 | monitoring/RuntimeEventFailureKind.kt | 不含 Throwable/message 的失败类别 | [branch] |
 | monitoring/RuntimeEventKind.kt | 固定 cardinality 的 Runtime 操作维度 | [branch] |
