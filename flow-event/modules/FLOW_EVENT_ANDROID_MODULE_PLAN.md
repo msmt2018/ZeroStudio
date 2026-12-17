@@ -126,3 +126,10 @@ Connectivity adapter 通过 `ConnectivityPlatform` 隔离 Android API，`Connect
 ## Editor callback adapter compiler reconciliation — 2026-12-16 (PR #644)
 
 The committed editor callback adapter was reconciled with the implemented Android callback API: `callbackFlowFromListener(capacity, register)` is the available public primitive; there is no `CallbackFlowAdapter` class. The adapter now uses the Core `EventDeliveryOptions.DEFAULT_BUFFER_CAPACITY` constant (64) as its finite default. Lifecycle integration binds the EditorEventAdapter document ID from `DocumentChangeDispatcher.documentId`, avoiding duplicate identity configuration. The compile fixes are SOURCE status only until exact-head Android Gradle verification passes. No test sources were added.
+
+
+## Application diagnostics lifecycle boundary — 2026-12-18
+
+The opt-in Flow Event diagnostics controller is owned by `:core:app`'s Hilt Application composition root, not by `:flow-event:flow-event-android`. The Android adapter module remains platform callback/Lifecycle infrastructure and does not acquire a Diagnostics dependency or retain Activity/Fragment/Context objects. IDEApplication starts diagnostics only after Runtime startup commit; sampling runs in the Runtime Hub-owned scope and is cancelled/joined during Hub close. No Android Lifecycle wrapper was added for this application-level owner.
+
+The default consent is disabled. A Settings UI owner must call `ApplicationDiagnosticsController.setExportConsent`; no such user-facing control is connected yet. Device validation and exact-head Android Gradle compilation remain open. No Android test source or test plan was added.
