@@ -48,6 +48,28 @@ object RootfsSourceCatalog {
     fun load(context: Context): List<RootfsSourcePreset> =
         fromCatalogEntries(SharedRootfsCatalog.load(context))
 
+    /** Versions are ordered by the shared provider's release/build policy. */
+    fun versions(
+        context: Context,
+        sourceId: String,
+        supportedAbis: Array<String>,
+    ): List<RootfsSourcePreset> {
+        val entries = SharedRootfsCatalog.load(context)
+        return SharedRootfsCatalog.versions(entries, sourceId, supportedAbis)
+            .flatMap { version -> fromCatalogEntries(version.builds) }
+    }
+
+    /** Uses the same stable/recommended build selection as Terminal's shared catalogue. */
+    fun recommended(
+        context: Context,
+        sourceId: String,
+        supportedAbis: Array<String>,
+    ): RootfsSourcePreset? {
+        val entries = SharedRootfsCatalog.load(context)
+        val selected = SharedRootfsCatalog.recommended(entries, sourceId, supportedAbis) ?: return null
+        return fromCatalogEntries(listOf(selected)).firstOrNull()
+    }
+
     /** Pure mapping kept separately so catalogue integration is unit-testable. */
     fun fromCatalogEntries(entries: List<RootfsCatalogEntry>): List<RootfsSourcePreset> =
         entries.map { entry ->
