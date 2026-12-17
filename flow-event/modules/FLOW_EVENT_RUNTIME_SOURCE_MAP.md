@@ -399,3 +399,11 @@ Runtime production inventory is now **54 Kotlin files**: 35 base + 19 branch-onl
 
 
 > **Snapshot model validation follow-up (2026-12-18):** Latency snapshots additionally require every bucket count to be no greater than the sample count, and the tracker rejects negative duration samples before bucket selection. These checks complement the immutable list ownership and histogram-shape validation above.
+
+## 21. Health snapshot lock-scope and immutable collection audit — 2026-12-18
+
+- `FlowEventHub.healthSnapshot()` now captures Hub state and the current Domain reference list under the Hub mutex, then releases the mutex before sampling individual Domains. This keeps diagnostic reads from extending the Hub registry critical section; the resulting counts remain best-effort, not transactional.
+- `HubHealthSnapshot.domains` and `EventHubRegistryHealthSnapshot.hubs` now use the shared unmodifiable defensive list snapshot helper instead of Kotlin `toList()`, preventing mutation through Java/Kotlin mutable casts.
+- `RuntimeEventObservation.observedAtNanos` is documented as process-local monotonic time, not wall-clock time or a cross-process ordering token.
+
+No tests or test plans were added.
