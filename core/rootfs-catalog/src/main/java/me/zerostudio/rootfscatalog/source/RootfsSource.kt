@@ -25,7 +25,7 @@ data class RootfsSource(
 
     fun owns(uri: URI): Boolean {
         if (!enabled || uri.scheme != "https" ||
-            !uri.host.equals(baseUri.host, ignoreCase = true)) return false
+            uri.host?.equals(baseUri.host, ignoreCase = true) != true) return false
         val prefix = baseUri.path.trimEnd('/')
         if (uri.path != prefix && !uri.path.startsWith("$prefix/")) return false
         val segments = uri.path.split('/').filter(String::isNotBlank)
