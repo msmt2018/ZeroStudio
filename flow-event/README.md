@@ -338,3 +338,15 @@ No tests or test plans were added because the production-first gate remains clos
 ### Production hardening checkpoint — 2026-12-17
 
 The PR branch now has 55 Runtime production Kotlin files. Runtime-owned Hub/resource/startup identifiers share bounded validation; startup rollback snapshots are Java-level unmodifiable. Monitoring snapshots enforce count, histogram and cross-snapshot consistency invariants. Contracts additionally validates that a platform network label is present only for a single reported transport. These changes remain SOURCE status until exact-head CI and downstream compatibility review; no test source was added.
+
+### Periodic monitoring, Core queue observation and Diagnostics export
+
+FlowEventHub.startPeriodicSampling owns one optional sampler in the Hub coroutine scope. Samples execute sequentially, use a caller-selected positive interval, isolate ordinary sampling failures and are cancelled/joined before Domain teardown. The sampler does not create a process-global scope. The caller callback should remain non-blocking and cancellation-cooperative.
+
+CoreQueueObserverAdapter reads the existing InMemoryEventBus upstream-collector, active-partition, retained-sequence and per-scope in-flight-publisher counters. Scope IDs are supplied by the Runtime owner, bounded at construction and never included in the exported snapshot; publisher counts are aggregated with saturating arithmetic. These values are independent best-effort reads and must not drive admission, synchronization or delivery guarantees.
+
+DiagnosticsEventExporter exports fixed-cardinality Runtime metric rows, latency histogram buckets, dropped-observation count and a process-local monotonic capture timestamp. It intentionally excludes trace entries (which may contain topic IDs), scope IDs, payloads, Throwable objects and exception messages. The sink is injected; Runtime does not depend on a Diagnostics implementation.
+
+### Contracts schema baseline
+
+All 18 aggregate domain topics now pin schemaVersion explicitly rather than relying on EventTopic's default. Seventeen domains explicitly pin version 1; NetworkTopics.events retains its existing version 2. Any incompatible payload change must update the topic schema deliberately and be reviewed against producer/consumer compatibility. This declaration baseline does not itself establish wire compatibility or prove all domains are integrated.
