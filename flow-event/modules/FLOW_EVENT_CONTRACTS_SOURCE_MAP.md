@@ -19,6 +19,7 @@ flow-event-contracts/
 └── src/
     ├── main/kotlin/com/zerostudio/idea/flow/event/contracts/
     │   ├── common/Identifiers.kt
+    │   ├── common/ContractSchemaVersions.kt
     │   ├── interaction/InteractionEvents.kt
     │   ├── editor/EditorEvents.kt
     │   ├── workspace/WorkspaceEvents.kt
