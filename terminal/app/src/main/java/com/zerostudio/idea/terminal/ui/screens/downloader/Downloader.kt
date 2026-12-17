@@ -694,7 +694,7 @@ private suspend fun setupEnvironment(
                 installArchRootfsIfNeeded { line ->
                     runOnUiThread { onInstallLog(line) }
                 }
-            } else if (workingMode == workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)) {
+            } else if (workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)) {
                 val artifact = rootfsArtifact
                     ?: throw IllegalStateException("RootFS artifact was not resolved before installation")
                 runOnUiThread { onStatus("Installing ${artifact.distribution.replaceFirstChar(Char::uppercase)} ${artifact.release}") }
