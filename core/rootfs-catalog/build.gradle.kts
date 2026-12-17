@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.kotlin.android)
 }
 
+dependencies {
+    testImplementation(libs.tests.junit)
+}
+
 android {
     namespace = "me.zerostudio.rootfscatalog"
 
