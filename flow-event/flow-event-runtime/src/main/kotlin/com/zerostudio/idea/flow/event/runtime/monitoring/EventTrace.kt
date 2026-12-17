@@ -15,7 +15,9 @@ internal class EventTrace(private val capacity: Int) {
   private val drops = EventDropCounter()
 
   init {
-    require(capacity > 0) { "trace capacity must be positive" }
+    require(capacity in 1..EventMonitor.MAX_TRACE_CAPACITY) {
+      "trace capacity must be between 1 and ${EventMonitor.MAX_TRACE_CAPACITY}"
+    }
     entries = ArrayDeque(capacity)
   }
 

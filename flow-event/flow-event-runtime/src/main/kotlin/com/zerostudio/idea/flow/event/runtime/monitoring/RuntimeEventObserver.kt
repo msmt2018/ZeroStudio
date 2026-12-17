@@ -6,7 +6,7 @@ package com.zerostudio.idea.flow.event.runtime.monitoring
  * Implementations must not perform blocking I/O, wait on external synchronization, publish
  * recursively into the observed Hub, or retain caller-owned payloads. Runtime isolates observer
  * exceptions from event delivery and closes the observer after Hub shutdown. Do not share one
- * observer instance between Hubs.
+ * stateful observer instance between Hubs; the stateless [NONE] singleton is the safe exception.
  */
 public interface RuntimeEventObserver : AutoCloseable {
   public fun onObservation(observation: RuntimeEventObservation)
@@ -14,7 +14,7 @@ public interface RuntimeEventObserver : AutoCloseable {
   override fun close()
 
   public companion object {
-    /** No-op observer used when monitoring is not configured. */
+    /** Stateless no-op singleton; safe to share between Hubs when monitoring is not configured. */
     public val NONE: RuntimeEventObserver = object : RuntimeEventObserver {
       override fun onObservation(observation: RuntimeEventObservation) = Unit
       override fun close() = Unit

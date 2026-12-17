@@ -10,7 +10,8 @@ import kotlinx.coroutines.CoroutineScope
  *
  * The runtime does not infer bus ownership from [ScopedEventBus]: callers must provide the
  * shutdown and scope-release operations that match their bus implementation. The optional
- * observer is transferred to this Hub and closed with it; it must not be shared between Hubs.
+ * stateful observer is transferred to this Hub and closed with it; it must not be shared between
+ * Hubs. The stateless `RuntimeEventObserver.NONE` singleton is safe to share.
  */
 public class EventHubConfig(
   public val bus: ScopedEventBus,

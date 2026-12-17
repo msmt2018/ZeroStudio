@@ -59,5 +59,7 @@ public class EventMonitor(
 
   public companion object {
     public const val DEFAULT_TRACE_CAPACITY: Int = 256
+    /** Maximum retained observations, preventing caller-selected trace allocation from becoming unbounded. */
+    public const val MAX_TRACE_CAPACITY: Int = 4_096
   }
 }

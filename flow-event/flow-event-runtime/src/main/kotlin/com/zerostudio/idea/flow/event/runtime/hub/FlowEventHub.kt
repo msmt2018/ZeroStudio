@@ -85,17 +85,19 @@ public class FlowEventHub(
     failure: Throwable? = null,
   ) {
     val duration = (System.nanoTime() - startedAtNanos).coerceAtLeast(0L)
-    val observation = RuntimeEventObservation(
-      kind = kind,
-      durationNanos = duration,
-      succeeded = failure == null,
-      failureKind = failure?.let(RuntimeEventFailureKind::from),
-      topicId = topicId,
-      scopeType = scopeType,
-    )
     try {
+      val observation = RuntimeEventObservation(
+        kind = kind,
+        durationNanos = duration,
+        succeeded = failure == null,
+        failureKind = failure?.let(RuntimeEventFailureKind::from),
+        topicId = topicId,
+        scopeType = scopeType,
+      )
       observer.onObservation(observation)
     } catch (_: Exception) {
+      // Invalid optional observation metadata and observer callback failures must never mask
+      // the business operation whose finally block emitted this observation.
       observerFailures.increment()
     }
   }
