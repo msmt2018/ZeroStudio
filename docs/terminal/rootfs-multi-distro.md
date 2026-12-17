@@ -11,12 +11,11 @@ Ubuntu 22.04 WSL is also available as a standard profile. Ubuntu Base archives
 remain available as explicit minimal profiles; they are not the default for
 daily development.
 
-Debian sources use Linux Containers LXC archives:
-- Debian 13 Trixie `default` and `cloud`
-- Debian 12 Bookworm `default` and `cloud`
-- Debian 14 Forky `default` and `cloud`
+Debian currently exposes only the stable Debian 12 Bookworm preset from Linux Containers LXC:
+- Debian 12 Bookworm `default`
+- Debian 12 Bookworm `cloud`
 
-The Terminal selector exposes Ubuntu and Debian as separate environments, including Debian 12/13/14 LXC `default` and `cloud` profiles. The catalog currently resolves Debian archives for ARM64; unsupported device ABIs are rejected before download.
+Debian 13 Trixie and Debian 14 Forky URLs remain in the imported source index for research and future compatibility work, but they are not selectable presets and must not be recommended or installed through the current release selector. The Terminal and Workspace selectors expose Debian 12 Bookworm only. The catalog currently resolves Debian presets for ARM64; unsupported device ABIs are rejected before download.
 The CSV importer in `tools/rootfs/import_merged_catalog.py` is the canonical
 way to materialize the complete source index, including all dated URLs and
 supporting metadata files.
@@ -141,7 +140,9 @@ A successful install requires:
 - successful guest glibc and loader validation
 
 The Terminal initializer uses a separate bootstrap marker so older Ubuntu Base
-installs can be initialized on their next install/repair pass.
+installs can be initialized on their next install/repair pass. The bundled
+source index still retains all classified Debian URLs; release selectors filter
+that index to Bookworm until Trixie has been explicitly validated and enabled.
 
 ## 8. Terminal distribution dispatch and Environment contract
 
@@ -172,3 +173,43 @@ toolchain paths are appended to the guest PATH. This prevents Android Bionic
 loader paths from contaminating Ubuntu/Debian glibc processes while keeping
 JDK, SDK, NDK, CMake, Kotlin, Protobuf, Gradle and IDE paths accessible through
 the app-private bind mount.
+
+
+## 9. ARM64 real-device validation
+
+The current device validation target is one Debian 12 Bookworm ARM64 Rootfs.
+It exercises both Terminal Host and Root sessions against the same installed
+Rootfs and intentionally does not download archives during the test.
+
+Install Debian 12 Bookworm from Terminal first, then connect an ARM64 Android
+device with USB debugging enabled and run:
+
+```sh
+./gradlew :terminal:app:connectedDebugAndroidTest
+```
+
+The `DebianBookwormEnvironmentInstrumentationTest` verifies:
+
+1. The Terminal and shared Rootfs catalogs expose only Bookworm as a Debian
+   preset (default and cloud profiles).
+2. Debian identifies itself as `ID=debian` and
+   `VERSION_CODENAME=bookworm`.
+3. Both Host (non-`-0`) and Root (`-0`) PRoot sessions start successfully.
+4. Environment variables from `core/common Environment.putEnvironment()`
+   reach the guest session snapshot, including `PREFIX`, `JAVA_HOME`,
+   `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `ANDROID_NDK_HOME`,
+   `ANDROID_NDK_ROOT`, `NDK_HOME`, `CMAKE_HOME`,
+   `GRADLE_USER_HOME` and `ANDROIDIDE_TOOLCHAIN_PATH`.
+5. The app-private `/data` bind exposes the corresponding host paths inside
+   the guest when those toolchain directories exist on the device.
+6. The guest reports GNU glibc, does not inherit Android
+   `LD_LIBRARY_PATH`, and does not receive Android-only `/system/bin` or
+   `/vendor/bin` entries in its PATH.
+7. Host and Root sessions use separate `env.d/sessions/<id>.sh` snapshots;
+   a session marker from one session must not appear in the other.
+
+This is a runtime/environment smoke test, not a claim that every JDK, SDK,
+NDK, CMake or Kotlin executable has been installed or is ABI-compatible with
+the guest. Actual tool execution and performance remain separate validation
+items. CI can compile the test, but the PRoot execution result must be collected
+from a physical ARM64 device.
