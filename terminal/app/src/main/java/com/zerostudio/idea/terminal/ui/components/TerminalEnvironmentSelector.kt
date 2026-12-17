@@ -68,16 +68,13 @@ enum class TerminalEnvironmentOption(
     ),
 }
 
-fun terminalEnvironmentFromWorkingMode(mode: Int): TerminalEnvironmentOption = when (mode) {
-    WorkingMode.UBUNTU,
-    WorkingMode.UBUNTU_ROOT -> TerminalEnvironmentOption.UBUNTU
-    WorkingMode.DEBIAN,
-    WorkingMode.DEBIAN_ROOT -> TerminalEnvironmentOption.DEBIAN
-    WorkingMode.ALPINE,
-    WorkingMode.ALPINE_ROOT -> TerminalEnvironmentOption.ALPINE
-    WorkingMode.ARCH,
-    WorkingMode.ARCH_ROOT -> TerminalEnvironmentOption.ARCH
-    WorkingMode.ANDROID -> TerminalEnvironmentOption.ANDROID
+fun terminalEnvironmentFromWorkingMode(mode: Int, distribution: String? = null): TerminalEnvironmentOption = when {
+    mode == WorkingMode.DEBIAN || mode == WorkingMode.DEBIAN_ROOT ||
+        ((mode == WorkingMode.UBUNTU || mode == WorkingMode.UBUNTU_ROOT) && distribution == "debian") -> TerminalEnvironmentOption.DEBIAN
+    mode == WorkingMode.UBUNTU || mode == WorkingMode.UBUNTU_ROOT -> TerminalEnvironmentOption.UBUNTU
+    mode == WorkingMode.ALPINE || mode == WorkingMode.ALPINE_ROOT -> TerminalEnvironmentOption.ALPINE
+    mode == WorkingMode.ARCH || mode == WorkingMode.ARCH_ROOT -> TerminalEnvironmentOption.ARCH
+    mode == WorkingMode.ANDROID -> TerminalEnvironmentOption.ANDROID
     else -> TerminalEnvironmentOption.UBUNTU
 }
 
