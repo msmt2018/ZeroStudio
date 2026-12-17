@@ -106,6 +106,54 @@ internal fun createWorkspaceTerminalSession(
         mSessionName = "$root (${backend.name.lowercase()})"
     }
 }
+internal data class WorkspaceTerminalSettings(
+    val backend: WorkspaceRuntimeBackend = WorkspaceRuntimeBackend.PROOT,
+    val workingDirectory: String = WORKSPACE_DIR,
+    val shell: String = "/bin/bash",
+    val loginShell: Boolean = true,
+    val bindDev: Boolean = true,
+    val bindProc: Boolean = true,
+    val bindSys: Boolean = true,
+    val environmentText: String = "",
+) {
+    fun environmentMap(): Map<String, String> = environmentText.lineSequence()
+        .map(String::trim)
+        .filter { it.isNotEmpty() && !it.startsWith("#") }
+        .associate { line ->
+            val separator = line.indexOf('=')
+            require(separator > 0) { "Invalid environment entry: $line" }
+            line.substring(0, separator).trim() to line.substring(separator + 1)
+        }
+}
+
+internal fun loadWorkspaceTerminalSettings(context: Context, root: String): WorkspaceTerminalSettings {
+    val prefs = context.getSharedPreferences("workspace-terminal-$root", Context.MODE_PRIVATE)
+    val backend = runCatching { WorkspaceRuntimeBackend.valueOf(prefs.getString("runtime_backend", null) ?: "PROOT") }
+        .getOrDefault(WorkspaceRuntimeBackend.PROOT)
+    return WorkspaceTerminalSettings(
+        backend = backend,
+        workingDirectory = prefs.getString("working_directory", WORKSPACE_DIR) ?: WORKSPACE_DIR,
+        shell = prefs.getString("shell", "/bin/bash") ?: "/bin/bash",
+        loginShell = prefs.getBoolean("login_shell", true),
+        bindDev = prefs.getBoolean("bind_dev", true),
+        bindProc = prefs.getBoolean("bind_proc", true),
+        bindSys = prefs.getBoolean("bind_sys", true),
+        environmentText = prefs.getString("environment", "") ?: "",
+    )
+}
+
+internal fun saveWorkspaceTerminalSettings(context: Context, root: String, settings: WorkspaceTerminalSettings) {
+    context.getSharedPreferences("workspace-terminal-$root", Context.MODE_PRIVATE).edit()
+        .putString("runtime_backend", settings.backend.name)
+        .putString("working_directory", settings.workingDirectory)
+        .putString("shell", settings.shell)
+        .putBoolean("login_shell", settings.loginShell)
+        .putBoolean("bind_dev", settings.bindDev)
+        .putBoolean("bind_proc", settings.bindProc)
+        .putBoolean("bind_sys", settings.bindSys)
+        .putString("environment", settings.environmentText)
+        .apply()
+}
 internal fun loadWorkspaceTerminalBackend(context: Context, root: String): WorkspaceRuntimeBackend {
     val value = context.getSharedPreferences("workspace-terminal-$root", Context.MODE_PRIVATE)
         .getString("runtime_backend", WorkspaceRuntimeBackend.PROOT.name)
