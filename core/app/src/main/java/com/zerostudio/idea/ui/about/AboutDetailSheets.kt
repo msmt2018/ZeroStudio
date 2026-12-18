@@ -80,13 +80,14 @@ private val sponsors = listOf(
 @Composable
 fun ContributorsDetailContent(
   contributors: List<AboutContributorUi>,
+  onOpenUrl: (String) -> Unit,
   onOpenAll: () -> Unit
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     SectionHeading("项目贡献者与鸣谢", "来自 GitHub 与 Crowdin 的实时贡献者数据。")
     contributors.take(8).forEach { contributor ->
       Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable { onOpenUrl(contributor.profileUrl) },
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
       ) {
@@ -221,6 +222,7 @@ fun AboutSponsorsSheetContent(onClose: () -> Unit, onOpenUrl: (String) -> Unit) 
 @Composable
 fun AboutContributorsSheetContent(
   contributors: List<AboutContributorUi>,
+  onOpenUrl: (String) -> Unit,
   onClose: () -> Unit
 ) {
   var filter by rememberSaveable { mutableStateOf("全部") }
@@ -238,6 +240,7 @@ fun AboutContributorsSheetContent(
       Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
           .background(MaterialTheme.colorScheme.surfaceContainerLow)
+          .clickable { onOpenUrl(contributor.profileUrl) }
           .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
