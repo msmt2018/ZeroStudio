@@ -466,6 +466,7 @@ fun OnboardingTerminalScreen(
         text = "继续配置",
         icon = Icons.Rounded.ChevronRight,
         contentDescriptionText = "进入工具链安装，第 3 页共 4 页",
+        enabled = rootfsReady,
         onClick = {
           if (rootfsReady) {
             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
