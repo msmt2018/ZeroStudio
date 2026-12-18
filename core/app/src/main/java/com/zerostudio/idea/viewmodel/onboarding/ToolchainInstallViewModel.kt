@@ -53,6 +53,9 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
   private val _sdkmanJavaInstallingVersion = MutableStateFlow<String?>(null)
   val sdkmanJavaInstallingVersion: StateFlow<String?> = _sdkmanJavaInstallingVersion.asStateFlow()
 
+  private val _sdkmanSelectedJavaVersion = MutableStateFlow<String?>(null)
+  val sdkmanSelectedJavaVersion: StateFlow<String?> = _sdkmanSelectedJavaVersion.asStateFlow()
+
   private val sdkmanCoordinator by lazy { SdkmanRootfsCoordinator(getApplication()) }
 
   private val _treeNodes = MutableStateFlow<List<SdkTreeNode>>(emptyList())
@@ -108,6 +111,9 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
         } else emptyList()
         _sdkmanJavaVersions.value = versions
         _sdkmanInstalled.value = Environment.SDKMAN_INIT_SCRIPT.isFile
+        _sdkmanSelectedJavaVersion.value = java.io.File(Environment.SDKMAN_DIR, "java-selected.txt")
+          .takeIf { it.isFile }
+          ?.readText()?.trim()?.takeIf { it.isNotBlank() }
         _sdkmanError.value = null
       }.onFailure { error ->
         _sdkmanError.value = error.message ?: "Unable to read SDKMAN state"
