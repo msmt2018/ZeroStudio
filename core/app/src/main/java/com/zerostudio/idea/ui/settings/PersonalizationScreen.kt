@@ -86,7 +86,7 @@ import org.json.JSONObject
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PersonalizationScreen() {
+fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
   val context = LocalContext.current
   val activity = context as? Activity
   val haptic = LocalHapticFeedback.current
@@ -267,7 +267,7 @@ fun PersonalizationScreen() {
       }
     }
 
-    PredictiveBackPreference()
+    PredictiveBackPreference(onChanged = onPredictiveBackChanged)
 
     if (showCreateDialog) {
       AlertDialog(
