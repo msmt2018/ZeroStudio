@@ -104,7 +104,8 @@ fun AboutScreen(
   onBack: () -> Unit,
   onOpenUrl: (String) -> Unit,
   onOpenEmail: () -> Unit,
-  onCopyBuildInfo: () -> Unit
+  onCopyBuildInfo: () -> Unit,
+  showTopBar: Boolean = true
 ) {
   val widthClass = rememberZeroStudioWindowClass()
   val context = LocalContext.current
@@ -155,29 +156,31 @@ fun AboutScreen(
 
   Scaffold(
     topBar = {
-      TopAppBar(
-        navigationIcon = {
-          IconButton(onClick = {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onBack()
-          }) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+      if (showTopBar) {
+        TopAppBar(
+          navigationIcon = {
+            IconButton(onClick = {
+              haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              onBack()
+            }) {
+              Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+            }
+          },
+          title = { Text(if (widthClass == ZeroStudioWindowClass.COMPACT) "关于" else "关于 ZeroStudio") },
+          actions = {
+            if (widthClass != ZeroStudioWindowClass.COMPACT) {
+              AssistChip(
+                onClick = onCopyBuildInfo,
+                label = {
+                  Text(
+                    "v${BuildInfo.VERSION_NAME_SIMPLE} · ${IDEBuildConfigProvider.getInstance().cpuAbiName}"
+                  )
+                }
+              )
+            }
           }
-        },
-        title = { Text(if (widthClass == ZeroStudioWindowClass.COMPACT) "关于" else "关于 ZeroStudio") },
-        actions = {
-          if (widthClass != ZeroStudioWindowClass.COMPACT) {
-            AssistChip(
-              onClick = onCopyBuildInfo,
-              label = {
-                Text(
-                  "v${BuildInfo.VERSION_NAME_SIMPLE} · ${IDEBuildConfigProvider.getInstance().cpuAbiName}"
-                )
-              }
-            )
-          }
-        }
-      )
+        )
+      }
     }
   ) { innerPadding ->
     when (widthClass) {
