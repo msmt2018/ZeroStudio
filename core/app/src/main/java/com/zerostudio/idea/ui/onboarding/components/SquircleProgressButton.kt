@@ -76,7 +76,7 @@ fun SquircleProgressButton(
 ) {
     val view = LocalView.current
     val dark = isSystemInDarkTheme()
-    val safeTotal = 4
+    val safeTotal = totalSteps.coerceIn(1, 4)
     val safeStep = currentStep.coerceIn(0, safeTotal - 1)
     val idle = if (dark) Color(0x29FFFFFF) else Color(0x2E787880)
     val interactionSource = remember { MutableInteractionSource() }
@@ -86,7 +86,7 @@ fun SquircleProgressButton(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "squircle_progress_press"
     )
-    val segmentColors = (0 until safeTotal).map { index ->
+    val segmentColors = (0 until 4).map { index ->
         val target = when {
             index == safeStep -> ProgressYellow
             index < safeStep -> ProgressDone
@@ -156,7 +156,7 @@ fun SquircleProgressButton(
                 val segmentLength = measure.length / 4f
                 val gapLength = gap.coerceAtMost(segmentLength * 0.35f)
                 val stroke = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                for (index in 0 until safeTotal) {
+                for (index in 0 until 4) {
                     val start = index * segmentLength + gapLength / 2f
                     val end = (index + 1) * segmentLength - gapLength / 2f
                     val segment = Path()
