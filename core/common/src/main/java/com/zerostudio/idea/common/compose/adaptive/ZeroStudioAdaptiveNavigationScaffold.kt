@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -43,6 +44,7 @@ fun ZeroStudioAdaptiveNavigationScaffold(
   onSelected: (String) -> Unit,
   modifier: Modifier = Modifier,
   navigationHeader: (@Composable () -> Unit)? = null,
+  navigationIcon: @Composable () -> Unit = {},
   actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
   content: @Composable (PaddingValues) -> Unit
 ) {
@@ -51,7 +53,7 @@ fun ZeroStudioAdaptiveNavigationScaffold(
       Scaffold(
         modifier = modifier.fillMaxSize(),
         topBar = {
-          TopAppBar(title = { Text(title) }, actions = actions)
+          TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
         },
         bottomBar = {
           NavigationBar {
@@ -72,7 +74,7 @@ fun ZeroStudioAdaptiveNavigationScaffold(
       Row(modifier = modifier.fillMaxSize()) {
         NavigationRail(
           modifier = Modifier.fillMaxHeight(),
-          header = navigationHeader
+          header = { navigationHeader?.invoke() }
         ) {
           items.forEach { item ->
             NavigationRailItem(
