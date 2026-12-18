@@ -89,7 +89,7 @@ class SdkmanRootfsCoordinator(context: Context) {
   private fun buildSdkmanBootstrapCommand(): String = """
     set -Eeuo pipefail
     export SDKMAN_DIR=/opt/zerostudio/sdkman
-    mkdir -p "${'SDKMAN_DIR"}SDKMAN_DIR"
+    mkdir -p "${'$'}SDKMAN_DIR"
     rm -f "${'$'}SDKMAN_DIR/.zerostudio-install.done" "${'$'}SDKMAN_DIR/.zerostudio-install.error"
     trap 'echo "SDKMAN bootstrap failed" > "${'$'}SDKMAN_DIR/.zerostudio-install.error"' ERR
 
