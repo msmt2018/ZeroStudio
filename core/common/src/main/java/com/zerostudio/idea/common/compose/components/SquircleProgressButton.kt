@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -49,23 +50,25 @@ fun SquircleProgressButton(
   text: String? = null,
   icon: ImageVector = Icons.AutoMirrored.Rounded.ArrowForward,
   contentDescriptionText: String,
+  enabled: Boolean = true,
   onClick: () -> Unit
 ) {
   val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
-  val idle = if (MaterialTheme.colorScheme.background == Color(0xFF141218)) {
-    Color.White.copy(alpha = 0.16f)
+  val idle = if (MaterialTheme.colorScheme.surface.luminance() < 0.35f) {
+    ZeroStudioVisualTokens.arcIdleDark
   } else {
-    Color(0x2E787880)
+    ZeroStudioVisualTokens.arcIdleLight
   }
-  val done = Color(0x57EAB308)
-  val active = Color(0xFFEAB308)
+  val done = ZeroStudioVisualTokens.arcDone
+  val active = ZeroStudioVisualTokens.arcActive
 
   LiquidGlassSurface(
     modifier = Modifier
       .width(width)
       .height(56.dp)
+      .alpha(if (enabled) 1f else 0.48f)
       .semantics { contentDescription = contentDescriptionText }
-      .clickable(onClick = onClick),
+      .clickable(enabled = enabled, onClick = onClick),
     level = LiquidGlassLevel.SQUIRCLE,
     shape = shape
   ) {
