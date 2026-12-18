@@ -132,10 +132,13 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
     }
   ) { padding ->
     if (isPersonalization) {
-      PersonalizationScreen(onBack = ::navigateBack)
+      androidx.compose.foundation.layout.Box(modifier = Modifier.padding(padding)) {
+        PersonalizationScreen(onBack = ::navigateBack)
+      }
     } else if (currentGroup != null) {
       SettingsPreferenceGroupPage(
         group = currentGroup,
+        refreshToken = refreshToken,
         modifier = Modifier.padding(padding),
         onOpenGroup = { stack.add(it) },
         onOpenPersonalization = {
@@ -154,13 +157,14 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
 @Composable
 private fun SettingsPreferenceGroupPage(
   group: IPreferenceGroup,
+  refreshToken: Int,
   modifier: Modifier = Modifier,
   onOpenGroup: (IPreferenceGroup) -> Unit,
   onOpenPersonalization: () -> Unit,
   onChanged: () -> Unit
 ) {
   val context = LocalContext.current
-  val children = remember(group, group.children.size) { group.children.toList() }
+  val children = remember(group, group.children.size, refreshToken) { group.children.toList() }
   Column(
     modifier = modifier
       .fillMaxSize()
@@ -197,7 +201,7 @@ private fun SettingsGroupRow(group: IPreferenceGroup, onClick: () -> Unit) {
   val preference = remember(group) { group.onCreateView(context) }
   val title = preference.title?.toString() ?: context.getString(group.title)
   val summary = preference.summary?.toString()
-    ?: runCatching { context.getString(group.summary) }.getOrNull().orEmpty()
+    ?: group.summary?.let { runCatching { context.getString(it) }.getOrNull() }.orEmpty()
 
   SettingsNavigationRow(
     title = title,
@@ -212,7 +216,7 @@ private fun SettingsPreferenceRow(preference: IPreference, onChanged: () -> Unit
   val androidPreference = remember(preference) { preference.onCreateView(context) }
   val title = androidPreference.title?.toString() ?: context.getString(preference.title)
   val summary = androidPreference.summary?.toString()
-    ?: runCatching { context.getString(preference.summary) }.getOrNull().orEmpty()
+    ?: preference.summary?.let { runCatching { context.getString(it) }.getOrNull() }.orEmpty()
 
   if (preference is SwitchPreference) {
     var checked by remember(preference.key) { mutableStateOf(preference.getValue?.invoke() == true) }
