@@ -178,7 +178,7 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
                 settings = settings,
                 onSelect = { theme ->
                   val next = settings.copy(
-                    preset = theme.toZeroStudioPreset(),
+                    preset = theme,
                     monet = null,
                     dynamicColor = false,
                     customThemeName = "",
@@ -221,16 +221,13 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
               customThemeName = "",
               customSeedArgb = null
             )
-            updateSettings(next, theme)
+            updateSettings(next)
           }
         )
         MonetThemeSection(
           selected = settings.monet,
           onSelect = { monet ->
-            updateSettings(
-              settings.copy(monet = monet, dynamicColor = false, customSeedArgb = null),
-              monet.toIdeTheme()
-            )
+            updateSettings(settings.copy(monet = monet, dynamicColor = false, customSeedArgb = null))
           }
         )
         CustomThemeSection(
@@ -371,7 +368,6 @@ private fun ThemePresetSection(
   settings: ZeroStudioThemeSettings,
   onSelect: (ZeroStudioPresetTheme) -> Unit
 ) {
-  val context = LocalContext.current
   val themes = ZeroStudioPresetTheme.entries
   SettingsSectionCard(title = "预设主题", subtitle = "选择 ZeroStudio 的基础色彩方案", icon = Icons.Rounded.ColorLens) {
     FlowRow(
