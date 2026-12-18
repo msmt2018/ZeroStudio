@@ -44,8 +44,8 @@ import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.resources.localization.LocaleProvider
-import com.zerostudio.idea.ui.themes.IDETheme
-import com.zerostudio.idea.ui.themes.IThemeManager
+import com.zerostudio.idea.ui.themes.old.IDETheme
+import com.zerostudio.idea.ui.themes.old.IThemeManager
 import com.zerostudio.idea.utils.RecyclableObjectPool
 import com.zerostudio.idea.utils.flashError
 import dagger.hilt.android.HiltAndroidApp
