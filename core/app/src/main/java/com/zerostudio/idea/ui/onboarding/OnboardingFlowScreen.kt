@@ -27,11 +27,13 @@ import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.components.rememberZeroStudioHazeState
 import com.zerostudio.idea.viewmodel.onboarding.OdSdkSetupViewModel
+import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import kotlinx.coroutines.launch
 
 @Composable
 fun OnboardingFlowScreen(
   setupViewModel: OdSdkSetupViewModel,
+  terminalViewModel: TerminalInitializationViewModel,
   onFinish: () -> Unit
 ) {
   val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
