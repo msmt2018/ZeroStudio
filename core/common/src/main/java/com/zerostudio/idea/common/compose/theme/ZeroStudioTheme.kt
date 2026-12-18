@@ -268,6 +268,7 @@ fun ZeroStudioTheme(
   monet: ZeroStudioMonetTheme? = null,
   dynamicColor: Boolean = false,
   amoledDark: Boolean = false,
+  seedColor: Color? = null,
   content: @Composable () -> Unit
 ) {
   val context = LocalContext.current
@@ -278,7 +279,7 @@ fun ZeroStudioTheme(
     ZeroStudioColorMode.DARK -> true
   }
 
-  val seed = monet?.primary ?: preset.seed
+  val seed = seedColor ?: monet?.primary ?: preset.seed
   val base = when {
     dynamicColor && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S ->
       if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
