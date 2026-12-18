@@ -48,6 +48,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +81,7 @@ import com.zerostudio.idea.common.compose.adaptive.ZeroStudioTwoPaneLayout
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioWindowClass
 import com.zerostudio.idea.common.compose.adaptive.rememberZeroStudioWindowClass
 import com.zerostudio.idea.buildinfo.BuildInfo
+import com.zerostudio.idea.app.BaseApplication
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.utils.BuildInfoUtils
 
@@ -206,7 +208,7 @@ fun AboutScreen(
               label = { Text("关于") }
             )
           }
-          HorizontalDivider(modifier = Modifier.fillMaxHeight().width(1.dp))
+          VerticalDivider(modifier = Modifier.fillMaxHeight().width(1.dp))
           Column(
             modifier = Modifier
               .weight(1f)
@@ -296,7 +298,7 @@ fun AboutScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
       ) {
         when (activeSheet) {
-          AboutSheetType.LICENSES -> AboutLicensesSheetContent(onClose = { activeSheet = null })
+          AboutSheetType.LICENSES -> AboutLicensesSheetContent(onClose = { activeSheet = null }, onOpenUrl = onOpenUrl)
           AboutSheetType.SPONSORS -> AboutSponsorsSheetContent(onClose = { activeSheet = null }, onOpenUrl = onOpenUrl)
           AboutSheetType.CONTRIBUTORS -> AboutContributorsSheetContent(
             onClose = { activeSheet = null },
@@ -400,7 +402,7 @@ private fun MasterNavigationCard(
       )
       HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
       Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenUrl("https://github.com/msmt2018/ZeroStudio") }.padding(12.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onOpenUrl(BuildInfo.REPO_URL) }.padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
       ) {
@@ -470,7 +472,7 @@ private fun SponsorshipSupportCard(onOpenSponsors: () -> Unit, onOpenUrl: (Strin
       }
       Text("所有赞赏均用于维持测试设备、CI 构建服务器与开源生态维护。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { onOpenUrl("https://afdian.com/a/ZeroStudio") }, modifier = Modifier.weight(1f)) {
+        FilledTonalButton(onClick = { onOpenUrl(BaseApplication.SPONSOR_URL) }, modifier = Modifier.weight(1f)) {
           Icon(Icons.Rounded.Favorite, contentDescription = null)
           Spacer(Modifier.width(5.dp))
           Text("爱发电")
@@ -507,11 +509,11 @@ private fun SocialLinksCard(onOpenUrl: (String) -> Unit, onOpenEmail: () -> Unit
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
       AboutActionRow("联系邮箱", "发送邮件给项目团队", Icons.Rounded.Send, onOpenEmail)
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-      AboutActionRow("Telegram 讨论组", "官方讨论与技术交流", Icons.Rounded.Send) { onOpenUrl("https://t.me/ZeroStudio") }
+      AboutActionRow("Telegram 讨论组", "官方讨论与技术交流", Icons.Rounded.Send) { onOpenUrl(BaseApplication.TELEGRAM_GROUP_URL) }
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-      AboutActionRow("Telegram 频道", "项目公告与更新", Icons.Rounded.Send) { onOpenUrl("https://t.me/ZeroStudioChannel") }
+      AboutActionRow("Telegram 频道", "项目公告与更新", Icons.Rounded.Send) { onOpenUrl(BaseApplication.TELEGRAM_CHANNEL_URL) }
       HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-      AboutActionRow("参与贡献", "贡献指南与代码协作", Icons.Rounded.Code) { onOpenUrl("https://github.com/msmt2018/ZeroStudio/blob/main/CONTRIBUTING.md") }
+      AboutActionRow("参与贡献", "贡献指南与代码协作", Icons.Rounded.Code) { onOpenUrl(BaseApplication.CONTRIBUTOR_GUIDE_URL) }
     }
   }
 }
