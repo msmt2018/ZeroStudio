@@ -5,6 +5,10 @@
  */
 package com.zerostudio.idea.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ExperimentalActivityApi
 import androidx.activity.compose.PredictiveBackHandler
@@ -46,6 +50,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import com.blankj.utilcode.util.ClipboardUtils
+import com.zerostudio.idea.app.BaseApplication
+import com.zerostudio.idea.ui.about.AboutScreen
+import com.zerostudio.idea.utils.BuildInfoUtils
 import androidx.compose.ui.unit.dp
 import androidx.preference.Preference
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioAdaptiveNavigationScaffold
@@ -59,6 +67,7 @@ import com.zerostudio.idea.preferences.IPreferenceGroup
 import com.zerostudio.idea.preferences.SwitchPreference
 
 private const val PERSONALIZATION_KEY = "zerostudio_personalization"
+private const val ABOUT_PREFERENCE_KEY = "idepref_about"
 
 @OptIn(ExperimentalActivityApi::class)
 @Composable
@@ -90,6 +99,7 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
     mutableStateOf(rootGroups.firstOrNull()?.key ?: PERSONALIZATION_KEY)
   }
   var previousRootKey by rememberSaveable { mutableStateOf(selectedRootKey) }
+  var showAboutScreen by rememberSaveable { mutableStateOf(false) }
   val stack = remember { mutableStateListOf<IPreferenceGroup>() }
   var refreshToken by remember { mutableIntStateOf(0) }
   var predictiveBackEnabled by rememberSaveable { mutableStateOf(GeneralPreferences.predictiveBackEnabled) }
@@ -98,11 +108,16 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
   val isPersonalization = selectedRootKey == PERSONALIZATION_KEY
   val selectedRoot = rootGroups.firstOrNull { it.key == selectedRootKey } ?: rootGroups.firstOrNull()
   val currentGroup = stack.lastOrNull() ?: selectedRoot
-  val title = if (isPersonalization) "个性化" else currentGroup?.let { context.getString(it.title) } ?: "设置"
-  val canNavigateBack = stack.isNotEmpty() || isPersonalization
+  val title = when {
+    showAboutScreen -> "关于"
+    isPersonalization -> "个性化"
+    else -> currentGroup?.let { context.getString(it.title) } ?: "设置"
+  }
+  val canNavigateBack = showAboutScreen || stack.isNotEmpty() || isPersonalization
 
   fun navigateBack() {
     when {
+      showAboutScreen -> showAboutScreen = false
       stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
       isPersonalization -> selectedRootKey = previousRootKey
       else -> onExit()
@@ -132,6 +147,7 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
         previousRootKey = selectedRootKey
       }
       selectedRootKey = key
+      showAboutScreen = false
       stack.clear()
     },
     navigationIcon = {
@@ -163,10 +179,28 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
           translationX = size.width * 0.055f * progress
         }
     ) {
-    if (isPersonalization) {
-      PersonalizationScreen(onPredictiveBackChanged = { predictiveBackEnabled = it })
-    } else if (currentGroup != null) {
-      SettingsPreferenceGroupPage(
+    when {
+      showAboutScreen -> AboutScreen(
+        onBack = ::navigateBack,
+        onOpenUrl = { url ->
+          runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            .onFailure { Toast.makeText(context, it.message ?: "无法打开链接", Toast.LENGTH_SHORT).show() }
+        },
+        onOpenEmail = {
+          runCatching {
+            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${BaseApplication.EMAIL}")))
+          }.onFailure {
+            Toast.makeText(context, "没有可用的邮件应用", Toast.LENGTH_SHORT).show()
+          }
+        },
+        onCopyBuildInfo = {
+          ClipboardUtils.copyText(BuildInfoUtils.getBuildInfoHeader())
+          Toast.makeText(context, "构建信息已复制", Toast.LENGTH_SHORT).show()
+        },
+        showTopBar = false
+      )
+      isPersonalization -> PersonalizationScreen(onPredictiveBackChanged = { predictiveBackEnabled = it })
+      currentGroup != null -> SettingsPreferenceGroupPage(
         group = currentGroup,
         refreshToken = refreshToken,
         modifier = Modifier,
@@ -176,10 +210,10 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
           selectedRootKey = PERSONALIZATION_KEY
           stack.clear()
         },
+        onOpenAbout = { showAboutScreen = true },
         onChanged = { refreshToken++ }
       )
-    } else {
-      Text("没有可显示的设置项")
+      else -> Text("没有可显示的设置项")
     }
     }
   }
@@ -192,6 +226,7 @@ private fun SettingsPreferenceGroupPage(
   modifier: Modifier = Modifier,
   onOpenGroup: (IPreferenceGroup) -> Unit,
   onOpenPersonalization: () -> Unit,
+  onOpenAbout: () -> Unit,
   onChanged: () -> Unit
 ) {
   val context = LocalContext.current
@@ -219,7 +254,7 @@ private fun SettingsPreferenceGroupPage(
               onClick = onOpenPersonalization
             )
           } else {
-            SettingsPreferenceRow(preference, onChanged = onChanged)
+            SettingsPreferenceRow(preference, onOpenAbout = onOpenAbout, onChanged = onChanged)
           }
         }
       }
@@ -243,7 +278,7 @@ private fun SettingsGroupRow(group: IPreferenceGroup, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SettingsPreferenceRow(preference: IPreference, onChanged: () -> Unit) {
+private fun SettingsPreferenceRow(preference: IPreference, onOpenAbout: () -> Unit, onChanged: () -> Unit) {
   val context = LocalContext.current
   val androidPreference = remember(preference) { preference.onCreateView(context) }
   val title = androidPreference.title?.toString() ?: context.getString(preference.title)
@@ -271,7 +306,8 @@ private fun SettingsPreferenceRow(preference: IPreference, onChanged: () -> Unit
       title = title,
       summary = summary,
       onClick = {
-        androidPreference.performClick()
+        if (preference.key == ABOUT_PREFERENCE_KEY) onOpenAbout()
+        else androidPreference.performClick()
         onChanged()
       }
     )
