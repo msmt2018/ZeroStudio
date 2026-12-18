@@ -45,12 +45,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -64,30 +61,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.ui.state.ToggleableState
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
-import androidx.work.getWorkInfosForUniqueWorkFlow
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
-import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
-import com.zerostudio.idea.environment.EnvironmentInstallWorker
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
-import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
+import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.libcommons.TerminalCommand
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
 import com.zerostudio.idea.terminal.termux_exec.launchInternalTerminal
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
-import com.zerostudio.idea.utils.Environment
-import com.zerostudio.idea.utils.executioncommand.TermuxCommand
-import com.zerostudio.idea.repository.sdkmanager.SdkChecker
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -100,13 +84,13 @@ fun OnboardingToolchainScreen(
   val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
   val lifecycleOwner = LocalLifecycleOwner.current
-  val scope = rememberCoroutineScope()
-  val nodes by setupViewModel.treeNodes.collectAsState()
-  val loading by setupViewModel.isLoading.collectAsState()
-  val sdkmanVersions by setupViewModel.sdkmanJavaVersions.collectAsState()
-  val sdkmanInstalled by setupViewModel.sdkmanInstalled.collectAsState()
-  val sdkmanInstalling by setupViewModel.sdkmanInstalling.collectAsState()
-  val sdkmanError by setupViewModel.sdkmanError.collectAsState()
+  val nodes by setupViewModel.treeNodes.collectAsStateWithLifecycle()
+  val loading by setupViewModel.isLoading.collectAsStateWithLifecycle()
+  val sdkmanVersions by setupViewModel.sdkmanJavaVersions.collectAsStateWithLifecycle()
+  val sdkmanInstalled by setupViewModel.sdkmanInstalled.collectAsStateWithLifecycle()
+  val sdkmanInstalling by setupViewModel.sdkmanInstalling.collectAsStateWithLifecycle()
+  val sdkmanError by setupViewModel.sdkmanError.collectAsStateWithLifecycle()
+  val installState by setupViewModel.installState.collectAsStateWithLifecycle()
 
   var selectedSdk by rememberSaveable { mutableStateOf("37.1") }
   var selectedBuildTools by rememberSaveable { mutableStateOf("37.0.0") }
@@ -119,11 +103,11 @@ fun OnboardingToolchainScreen(
   var applyCmakePatch by rememberSaveable { mutableStateOf(true) }
   var advancedOptionsExpanded by rememberSaveable { mutableStateOf(false) }
   var expandedDropdown by rememberSaveable { mutableStateOf<String?>(null) }
-  var isInstalling by rememberSaveable { mutableStateOf(false) }
-  var installComplete by rememberSaveable { mutableStateOf(false) }
-  var installError by rememberSaveable { mutableStateOf<String?>(null) }
-  var installProgress by rememberSaveable { mutableStateOf(0f) }
-  val logs = remember { mutableStateListOf<String>() }
+  val isInstalling = installState.isInstalling
+  val installComplete = installState.isComplete
+  val installError = installState.error
+  val installProgress = installState.progress
+  val logs = installState.logLines
 
   val buildToolsGroup = nodes.firstOrNull { it.componentType == "build-tools" || it.name == "Build-Tools" }
   val ndkGroup = nodes.firstOrNull { it.componentType == "ndk" || it.name.startsWith("NDK") }
@@ -208,7 +192,7 @@ fun OnboardingToolchainScreen(
           expanded = expandedDropdown == "sdk",
           options = listOf("37.1", "37.0", "36"),
           onToggle = { expandedDropdown = if (expandedDropdown == "sdk") null else "sdk" },
-          onSelect = { selectedSdk = it; installComplete = false; expandedDropdown = null }
+          onSelect = { selectedSdk = it; setupViewModel.resetInstallState(); expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
@@ -405,16 +389,9 @@ fun OnboardingToolchainScreen(
         modifier = Modifier
           .fillMaxWidth()
           .clip(CircleShape)
-          .clickable(enabled = !isInstalling && !installComplete) {
-            scope.launch {
-              isInstalling = true
-              installError = null
-              installProgress = 0.02f
-              logs.clear()
-              logs.add("[boot] prepare OpenJDK $selectedJdk and Android SDK components")
-              val result = runToolchainInstall(
-                context = context,
-                setupViewModel = setupViewModel,
+          .clickable(enabled = !isInstalling && !installComplete && !loading) {
+            setupViewModel.installToolchain(
+              ToolchainInstallOptions(
                 jdkVersion = selectedJdk,
                 sdkApi = selectedSdk,
                 buildTools = selectedBuildTools,
@@ -423,20 +400,9 @@ fun OnboardingToolchainScreen(
                 installGit = installGit,
                 installSsh = installSsh,
                 applyNdkFix = applyNdkFix,
-                applyCmakePatch = applyCmakePatch,
-                onProgress = { installProgress = it },
-                onLog = { logs.add(it) }
+                applyCmakePatch = applyCmakePatch
               )
-              isInstalling = false
-              if (result.isSuccess) {
-                installComplete = true
-                installProgress = 1f
-                logs.add("[ok] OpenJDK and Android SDK toolchain verified")
-              } else {
-                installError = result.exceptionOrNull()?.message ?: "工具链安装失败"
-                logs.add("[error] ${installError}")
-              }
-            }
+            )
           }
           .padding(horizontal = 18.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -631,163 +597,6 @@ private fun ToolchainChoiceChip(label: String, selected: Boolean, onClick: () ->
     )
   }
 }
-
-private suspend fun runToolchainInstall(
-  context: Context,
-  setupViewModel: ToolchainInstallViewModel,
-  jdkVersion: String,
-  sdkApi: String,
-  buildTools: String,
-  ndkRevision: String,
-  cmakeRevision: String,
-  installGit: Boolean,
-  installSsh: Boolean,
-  applyNdkFix: Boolean,
-  applyCmakePatch: Boolean,
-  onProgress: (Float) -> Unit,
-  onLog: (String) -> Unit
-): Result<Unit> = runCatching {
-  withContext(Dispatchers.IO) {
-    Environment.init(context)
-    Environment.prepareBaseDirectoriesAsync().join()
-  }
-
-  onLog("[jdk] installing OpenJDK $jdkVersion through Terminal Runtime package environment")
-  val bootstrapName = "environment-bootstrap-jdk-$jdkVersion"
-  EnvironmentBootstrapWorker.enqueue(context, jdkVersion, installGit = installGit, installSsh = installSsh)
-  val bootstrapOk = awaitOnboardingEnvironmentWork(
-    context,
-    bootstrapName,
-    null,
-    EnvironmentBootstrapWorker.KEY_LOG,
-    onProgress,
-    onLog
-  )
-  check(bootstrapOk) { "OpenJDK $jdkVersion bootstrap failed. See the terminal environment log." }
-  onProgress(0.28f)
-
-  selectSdkNode(setupViewModel, "build-tools", buildTools)
-  selectSdkNode(setupViewModel, "ndk", ndkRevision)
-  selectSdkNode(setupViewModel, "cmake", cmakeRevision)
-  setupViewModel.triggerPendingChangesCheck()
-
-  val installTasks = setupViewModel.getInstallTasks()
-  check(installTasks.isNotEmpty()) { "SDK manifest returned no installable components." }
-  val taskCount = installTasks.size
-  installTasks.forEachIndexed { index, node ->
-    val uniqueId = "${node.componentType}-${node.revision}"
-    onLog("[sdk] installing ${node.name} (${index + 1}/$taskCount)")
-    EnvironmentInstallWorker.enqueue(
-      context = context,
-      name = node.name,
-      revision = node.revision,
-      url = node.downloadUrl,
-      component = node.componentType,
-      applyNdkFix = applyNdkFix,
-      applyCmakePatch = applyCmakePatch,
-      uniqueId = uniqueId
-    )
-    val success = awaitOnboardingEnvironmentWork(
-      context,
-      "environment-install-$uniqueId",
-      EnvironmentInstallWorker.KEY_PROGRESS,
-      EnvironmentInstallWorker.KEY_LOG,
-      onProgress = { onProgress(0.28f + (index + it) / taskCount.coerceAtLeast(1) * 0.62f) },
-      onLog = onLog
-    )
-    check(success) { "Installation failed for ${node.name}." }
-  }
-
-  Environment.init(context)
-  val sdkRootDirectory = Environment.ANDROID_HOME
-  val sdkManager = listOf(
-    java.io.File(sdkRootDirectory, "cmdline-tools/latest/bin/sdkmanager"),
-    java.io.File(sdkRootDirectory, "cmdline-tools/bin/sdkmanager")
-  ).firstOrNull { it.isFile }
-    ?: error("Android SDK command-line tools are missing: sdkmanager was not found.")
-
-  val sdkRoot = sdkRootDirectory.absolutePath
-  val script = """
-    set -eu
-    yes | "$sdkManager" --sdk_root="$sdkRoot" --licenses
-    yes | "$sdkManager" --sdk_root="$sdkRoot" --install "platforms;android-$sdkApi"
-  """.trimIndent()
-  onLog("[sdk] installing Android Platform API $sdkApi")
-  val result = TermuxCommand.run(context) {
-    label("Install Android Platform API $sdkApi")
-    executable("sh")
-    args("-c", script)
-  }
-  check(result.isSuccess) {
-    "Android SDK Platform API $sdkApi installation failed: ${result.stderr}"
-  }
-
-  check(java.io.File(sdkRootDirectory, "platforms/android-$sdkApi/android.jar").isFile) {
-    "Android SDK Platform API $sdkApi was not installed correctly."
-  }
-  check(java.io.File(sdkRootDirectory, "build-tools/$buildTools").isDirectory) {
-    "Android Build-Tools $buildTools was not installed correctly."
-  }
-  check(java.io.File(sdkRootDirectory, "ndk/$ndkRevision").isDirectory) {
-    "Android NDK $ndkRevision was not installed correctly."
-  }
-  check(java.io.File(sdkRootDirectory, "cmake/$cmakeRevision").isDirectory) {
-    "CMake $cmakeRevision was not installed correctly."
-  }
-
-  val valid = SdkChecker.verifyRequired()
-  check(valid) { "Toolchain verification failed. JDK or Android SDK anchor is missing." }
-  onProgress(1f)
-}
-
-private fun selectSdkNode(viewModel: ToolchainInstallViewModel, component: String, revision: String) {
-  fun update(node: SdkTreeNode) {
-    if (node.isGroup) {
-      node.children.forEach { child ->
-        if (child.componentType == component) {
-          child.checkedState = if (child.revision == revision) ToggleableState.On else ToggleableState.Off
-        }
-      }
-      node.updateParentState()
-    } else if (node.componentType == component) {
-      node.checkedState = if (node.revision == revision) ToggleableState.On else ToggleableState.Off
-    }
-    node.children.forEach(::update)
-  }
-  viewModel.treeNodes.value.forEach(::update)
-}
-
-private suspend fun awaitOnboardingEnvironmentWork(
-  context: Context,
-  uniqueName: String,
-  progressKey: String?,
-  logKey: String,
-  onProgress: (Float) -> Unit,
-  onLog: (String) -> Unit
-): Boolean {
-  var lastLog = ""
-  val info = WorkManager.getInstance(context.applicationContext)
-    .getWorkInfosForUniqueWorkFlow(uniqueName)
-    .first { infos ->
-      val current = infos.firstOrNull() ?: return@first false
-      val progress = progressKey?.let { current.progress.getFloat(it, 0f) }
-      val log = current.progress.getString(logKey).orEmpty()
-      withContext(Dispatchers.Main.immediate) {
-        progress?.let(onProgress)
-        if (log.isNotBlank() && log != lastLog) {
-          lastLog = log
-          onLog(log)
-        }
-      }
-      current.state.isFinished
-    }
-    .firstOrNull()
-  info?.outputData?.getString(logKey)?.takeIf { it.isNotBlank() && it != lastLog }?.let {
-    withContext(Dispatchers.Main.immediate) { onLog(it) }
-  }
-  return info?.state == WorkInfo.State.SUCCEEDED
-}
-
 
 private fun refreshSdkmanJavaVersionsInRootfs(
   context: Context,
