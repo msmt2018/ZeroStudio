@@ -881,3 +881,28 @@ flowchart TB
 - 当前依赖关系表示仍有 Entity Source / 清理能力限制，源码注释明确指出依赖清理仍由 DataService 承担。
 
 完整源码清单、调用流程、Phase 语义、桥接开关和 ZeroStudio 设计建议见 [DataNode → Workspace Model Migration](intellij-idea-gradle-workspace-model-migration.md)。
+
+
+---
+
+## 22. 第四轮：AGP、Kotlin Gradle、Build/Test UX 与 Workspace Model 内核
+
+第四轮对四个专项方向进行了源码级补充：
+
+1. **AGP Project Model**：AndroidExtraModelProvider / Worker、V2/V1 模型能力协商、VariantDiscovery、ModelCacheV2Impl、GradleAndroidModelData、AndroidModuleDataService 和 GradleAndroidModelEntity。确认 AGP 模型经 DataNode 兼容层导入，随后写入 Module 关联的 Workspace Entity。
+2. **Kotlin Gradle**：KotlinGradleModelBuilder、KotlinMPPGradleModelBuilder、KotlinGradleProjectResolverExtension、KotlinMppGradleProjectResolver、KAPT Model 和 KSP Generated Source 接入链。
+3. **Build/Test UX**：GradleTaskManager、GradleExecutionHelper、GradleProgressEventConverter、Build View、SMTRunner、TestLauncher、BuildIssue/FileMessage 和 Debugger Proxy。
+4. **Workspace Model 内核**：Entity Schema、SymbolicEntityId、EntitySource、replaceBySource、applyChangesFrom、WorkspaceModel.update、eventLog 与增量缓存。
+
+专项文档：
+- [AGP Project Model](intellij-idea-agp-project-model.md)
+- [Kotlin Gradle Tooling Model](intellij-idea-kotlin-gradle-tooling-model.md)
+- [Gradle Build / Test UX](intellij-idea-gradle-build-test-ux.md)
+- [Workspace Model Internals](intellij-workspace-model-internals.md)
+
+本轮源码基线：
+- IntelliJ Community：`beee6679d2961d92e2946d8fe3be5d035104bb30`
+- Android Plugin：`2ee33b6814d7aaf17861f1db27f480be92874f52`
+- Google KSP：`f06db5a64e610293591eb4a7793fce618a8e9229`
+
+上述专项文档区分了已核验实现、架构推导和待完成审计，不代表已经逐文件审计整个 AGP/Kotlin/Workspace Model 代码库。
