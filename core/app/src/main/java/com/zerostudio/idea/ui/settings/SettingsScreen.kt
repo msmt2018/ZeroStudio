@@ -214,7 +214,7 @@ private fun SettingsDestinationContent(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
       )
       Text(
-        "This group is still provided by the legacy Preference Fragment. Its existing preference keys and behavior remain available while the Compose migration is in progress.",
+        "This category has not yet been migrated. The legacy Preference Fragment remains available below with the existing preference groups and stored keys; this compatibility host is intentionally retained during migration.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
       )
