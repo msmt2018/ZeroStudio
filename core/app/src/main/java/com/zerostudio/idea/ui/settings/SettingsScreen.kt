@@ -10,19 +10,29 @@ import android.content.ContextWrapper
 import android.os.Bundle
 import android.view.View
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -33,115 +43,186 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
-import androidx.fragment.app.commit
 import androidx.fragment.app.FragmentContainerView
-import com.zerostudio.idea.common.ui.adaptive.AdaptiveWindowLayout
+import androidx.fragment.app.commit
 import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
 import com.zerostudio.idea.fragments.IDEPreferencesFragment
 import com.zerostudio.idea.preferences.IDEPreferences as preferenceRoot
 import com.zerostudio.idea.preferences.IPreference
 import com.zerostudio.idea.preferences.addRootPreferences
+import com.zerostudio.idea.ui.adaptive.HingeAwareTwoPane
 import com.zerostudio.idea.ui.adaptive.rememberWindowFoldingInfo
 
-private enum class SettingsDestination { HOME, GENERAL, EDITOR, ABOUT }
+private enum class SettingsDestination(val label: String) {
+  GENERAL("General"),
+  EDITOR("Editor"),
+  PROJECT("Project"),
+  BUILD_RUN("Build & Run"),
+  SDK_MANAGER("SDK Manager"),
+  PRIVACY("Privacy"),
+  DEVELOPER("Developer options"),
+  ABOUT("About"),
+}
 
-/**
- * Compose-owned Settings navigation. WindowManager folding features are observed live so a
- * separating hinge is not confused with a width-only breakpoint. Legacy preferences remain
- * temporarily hosted until each group has a native Compose implementation.
- */
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
   val activity = LocalContext.current.findFragmentActivity()
   val foldingInfo = rememberWindowFoldingInfo(activity)
-  var destination by remember { mutableStateOf(SettingsDestination.HOME) }
+  var destination by remember { mutableStateOf(SettingsDestination.GENERAL) }
   val containerId = remember { View.generateViewId() }
 
-  BackHandler(enabled = destination != SettingsDestination.HOME) {
-    destination = SettingsDestination.HOME
+  BackHandler(enabled = destination != SettingsDestination.GENERAL) {
+    destination = SettingsDestination.GENERAL
   }
 
   ZeroStudioTheme {
-    Box(modifier = modifier.fillMaxSize()) {
-      Scaffold(
-        topBar = {
-          TopAppBar(
-            title = { Text("设置") },
-            actions = {
-              IconButton(onClick = { destination = SettingsDestination.GENERAL }) {
-                Icon(Icons.Outlined.Tune, contentDescription = "常规设置")
-              }
-              TextButton(onClick = { destination = SettingsDestination.EDITOR }) {
-                Text("Editor")
-              }
-              IconButton(onClick = { destination = SettingsDestination.ABOUT }) {
-                Icon(Icons.Outlined.Info, contentDescription = "关于 ZeroStudio")
-              }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-              containerColor = MaterialTheme.colorScheme.surface
-            )
+    Scaffold(
+      topBar = {
+        TopAppBar(
+          title = { Text("Settings") },
+          actions = {
+            IconButton(onClick = { destination = SettingsDestination.GENERAL }) {
+              Icon(Icons.Outlined.Tune, contentDescription = "General settings")
+            }
+            IconButton(onClick = { destination = SettingsDestination.ABOUT }) {
+              Icon(Icons.Outlined.Info, contentDescription = "About ZeroStudio")
+            }
+          },
+          colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface
           )
-        }
-      ) { innerPadding ->
-        AdaptiveWindowLayout(
-          modifier = Modifier.fillMaxSize().padding(innerPadding),
-          hasSeparatingHinge = foldingInfo.createsTwoRegions,
-          compact = { _ ->
-            LegacySettingsHost(
-              activity = activity,
-              containerId = containerId,
-              destination = destination,
+        )
+      },
+      modifier = modifier.fillMaxSize()
+    ) { innerPadding ->
+      val contentModifier = Modifier.fillMaxSize().padding(innerPadding)
+      if (foldingInfo.createsTwoRegions) {
+        HingeAwareTwoPane(
+          foldingInfo = foldingInfo,
+          modifier = contentModifier,
+          first = {
+            SettingsNavigation(
+              selected = destination,
+              onSelected = { destination = it },
               modifier = Modifier.fillMaxSize()
             )
           },
-          medium = { _ ->
-            LegacySettingsHost(
+          second = {
+            SettingsDestinationContent(
+              destination = destination,
               activity = activity,
               containerId = containerId,
-              destination = destination,
               modifier = Modifier.fillMaxSize()
             )
-          },
-          expanded = { _ ->
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-              LegacySettingsHost(
-                activity = activity,
-                containerId = containerId,
-                destination = destination,
-                modifier = Modifier.fillMaxWidth().fillMaxHeight().widthIn(max = 960.dp)
+          }
+        )
+      } else {
+        Row(contentModifier) {
+          NavigationRail {
+            SettingsDestination.entries.forEach { item ->
+              NavigationRailItem(
+                selected = destination == item,
+                onClick = { destination = item },
+                icon = {},
+                label = { Text(item.label) }
               )
             }
           }
-        )
+          HorizontalDivider()
+          SettingsDestinationContent(
+            destination = destination,
+            activity = activity,
+            containerId = containerId,
+            modifier = Modifier.weight(1f).fillMaxHeight()
+          )
+        }
       }
+    }
+  }
+}
 
-      if (destination == SettingsDestination.GENERAL) {
-        GeneralSettingsScreen(
-          onBack = { destination = SettingsDestination.HOME },
-          modifier = Modifier.fillMaxSize()
+@Composable
+private fun SettingsNavigation(
+  selected: SettingsDestination,
+  onSelected: (SettingsDestination) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface) {
+    LazyColumn(
+      modifier = Modifier.fillMaxSize().padding(vertical = 12.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+      item {
+        Text(
+          "Settings",
+          style = MaterialTheme.typography.titleLarge,
+          modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
         )
       }
+      items(SettingsDestination.entries) { item ->
+        val isSelected = selected == item
+        Surface(
+          color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                  else MaterialTheme.colorScheme.surface,
+          shape = MaterialTheme.shapes.medium,
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+            .clickable { onSelected(item) }
+        ) {
+          Text(
+            item.label,
+            color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                    else MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+          )
+        }
+      }
+    }
+  }
+}
 
-      if (destination == SettingsDestination.EDITOR) {
-        EditorSettingsScreen(
-          onBack = { destination = SettingsDestination.HOME },
-          modifier = Modifier.fillMaxSize()
-        )
-      }
-
-      if (destination == SettingsDestination.ABOUT) {
-        AboutScreen(
-          onBack = { destination = SettingsDestination.HOME },
-          modifier = Modifier.fillMaxSize()
-        )
-      }
+@Composable
+private fun SettingsDestinationContent(
+  destination: SettingsDestination,
+  activity: FragmentActivity?,
+  containerId: Int,
+  modifier: Modifier = Modifier,
+) {
+  when (destination) {
+    SettingsDestination.GENERAL -> GeneralSettingsScreen(
+      onBack = {},
+      modifier = modifier
+    )
+    SettingsDestination.EDITOR -> EditorSettingsScreen(
+      onBack = {},
+      modifier = modifier
+    )
+    SettingsDestination.ABOUT -> AboutScreen(
+      onBack = {},
+      modifier = modifier
+    )
+    else -> Column(modifier = modifier) {
+      Text(
+        destination.label,
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+      )
+      Text(
+        "This group is still provided by the legacy Preference Fragment. Its existing preference keys and behavior remain available while the Compose migration is in progress.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+      )
+      LegacySettingsHost(
+        activity = activity,
+        containerId = containerId,
+        modifier = Modifier.weight(1f).fillMaxWidth()
+      )
     }
   }
 }
@@ -150,7 +231,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 private fun LegacySettingsHost(
   activity: FragmentActivity?,
   containerId: Int,
-  destination: SettingsDestination,
   modifier: Modifier,
 ) {
   if (activity == null) {
@@ -159,9 +239,7 @@ private fun LegacySettingsHost(
   }
 
   AndroidView(
-    modifier = modifier.graphicsLayer {
-      alpha = if (destination == SettingsDestination.HOME) 1f else 0f
-    },
+    modifier = modifier.graphicsLayer { alpha = 1f },
     factory = { viewContext ->
       FragmentContainerView(viewContext).apply { id = containerId }
     },
