@@ -18,6 +18,7 @@ import androidx.activity.viewModels
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.zerostudio.idea.R
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.fragments.onboarding.OdSdkSetupViewModel
 import com.zerostudio.idea.preferences.internal.prefManager
@@ -27,8 +28,6 @@ import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import com.zerostudio.idea.ui.onboarding.OnboardingFlowScreen
-import com.zerostudio.idea.utils.isAtLeastV
-import com.zerostudio.idea.utils.resolveAttr
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -145,7 +144,7 @@ class OnboardingActivity : ComponentActivity() {
   private fun validateDeviceAndInstallLocation(): Boolean {
     if (!PackageUtils.isCurrentUserThePrimaryUser(this)) {
       showBlockingError(
-        getString(com.zerostudio.idea.resources.R.string.title_unsupported_user),
+        getString(R.string.title_unsupported_user),
         getString(
           com.zerostudio.idea.resources.R.string.bootstrap_error_not_primary_user_message,
           MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false)
