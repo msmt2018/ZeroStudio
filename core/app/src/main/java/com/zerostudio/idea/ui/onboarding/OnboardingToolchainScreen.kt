@@ -202,7 +202,7 @@ fun OnboardingToolchainScreen(
           expanded = expandedDropdown == "build-tools",
           options = buildToolsOptions,
           onToggle = { expandedDropdown = if (expandedDropdown == "build-tools") null else "build-tools" },
-          onSelect = { selectedBuildTools = it; installComplete = false; expandedDropdown = null }
+          onSelect = { selectedBuildTools = it; setupViewModel.resetInstallState(); expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
@@ -212,7 +212,7 @@ fun OnboardingToolchainScreen(
           expanded = expandedDropdown == "ndk",
           options = ndkOptions,
           onToggle = { expandedDropdown = if (expandedDropdown == "ndk") null else "ndk" },
-          onSelect = { selectedNdk = it; installComplete = false; expandedDropdown = null }
+          onSelect = { selectedNdk = it; setupViewModel.resetInstallState(); expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
@@ -222,7 +222,7 @@ fun OnboardingToolchainScreen(
           expanded = expandedDropdown == "cmake",
           options = cmakeOptions,
           onToggle = { expandedDropdown = if (expandedDropdown == "cmake") null else "cmake" },
-          onSelect = { selectedCmake = it; installComplete = false; expandedDropdown = null }
+          onSelect = { selectedCmake = it; setupViewModel.resetInstallState(); expandedDropdown = null }
         )
       }
     }
@@ -247,7 +247,7 @@ fun OnboardingToolchainScreen(
               selected = selectedJdk == version,
               onClick = {
                 selectedJdk = version
-                installComplete = false
+                setupViewModel.resetInstallState()
                 haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onTelemetry("SegmentTick")
               }
@@ -261,13 +261,13 @@ fun OnboardingToolchainScreen(
       expanded = advancedOptionsExpanded,
       onExpandedChange = { advancedOptionsExpanded = it },
       installGit = installGit,
-      onInstallGitChange = { installGit = it; installComplete = false },
+      onInstallGitChange = { installGit = it; setupViewModel.resetInstallState() },
       installSsh = installSsh,
-      onInstallSshChange = { installSsh = it; installComplete = false },
+      onInstallSshChange = { installSsh = it; setupViewModel.resetInstallState() },
       applyNdkFix = applyNdkFix,
-      onApplyNdkFixChange = { applyNdkFix = it; installComplete = false },
+      onApplyNdkFixChange = { applyNdkFix = it; setupViewModel.resetInstallState() },
       applyCmakePatch = applyCmakePatch,
-      onApplyCmakePatchChange = { applyCmakePatch = it; installComplete = false }
+      onApplyCmakePatchChange = { applyCmakePatch = it; setupViewModel.resetInstallState() }
     )
 
     LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
