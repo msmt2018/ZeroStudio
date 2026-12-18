@@ -906,3 +906,26 @@ flowchart TB
 - Google KSP：`f06db5a64e610293591eb4a7793fce618a8e9229`
 
 上述专项文档区分了已核验实现、架构推导和待完成审计，不代表已经逐文件审计整个 AGP/Kotlin/Workspace Model 代码库。
+
+
+---
+
+## 23. 第五轮：通用 Gradle Connection、Daemon 与 Tooling API 生命周期
+
+第五轮将研究入口从 Android/Kotlin 专属模型移回通用 Gradle Integration 核心，固定审计 `intellij-community@beee6679d2961d92e2946d8fe3be5d035104bb30`。
+
+已核验的核心机制：
+
+- `GradleManager.getExecutionSettingsProvider()` 将全局、链接项目和执行环境配置组装成 `GradleExecutionSettings`。
+- `GradleConnectorFactory` 根据 Distribution Type 选择 Local Installation、指定 Wrapper Properties、项目 Wrapper 或 IDEA 推荐 Gradle Version，并配置 Gradle User Home。
+- `GradleConnectorServiceImpl` 以 projectPath 缓存 ProjectConnection，以完整 ConnectorParams 判断复用；项目关闭时取消操作、清理 Daemon 并断开连接。
+- `GradleExecutionHelper` 统一执行环境、BuildEnvironment 预检、Java Home、JVM 参数、Arguments、Environment、Progress、输出和 Cancellation。
+- Sync 主路径使用 `ProjectConnection.action()` phased Build Action，在 ProjectsLoaded / BuildFinished 阶段运行 `GradleModelFetchAction`，而不是把完整同步简化成单个 ModelBuilder.get()。
+- Resolver Extensions 通过 ProjectImportModelProvider、额外模型类型、Tooling Extension 类路径和 Init Script 扩展模型获取。
+- Task Manager 普通执行使用 BuildLauncher；TestLauncher 只在特定 Gradle 版本、测试任务、重跑意图、参数和执行目标条件下启用。
+
+特别澄清：Gradle Tooling API 不内置 AGP 的 AndroidProject/Variant/Artifact DTO。Tooling API 提供通用连接、模型请求、BuildAction 和任务执行协议；插件或 IDE Tooling Extension 在 Gradle Build 进程中提供具体模型，IDE 侧适配器负责请求和转换。
+
+详细源码链、连接复用策略、Daemon 生命周期、Init Script 注入、模型阶段、BuildLauncher/TestLauncher 区别、ZeroStudio 落地建议及下一轮审计项见 [Connection, Daemon & Tooling API Lifecycle](intellij-idea-gradle-connection-tooling-lifecycle.md)。
+
+本轮尚未完成 Settings UI 每个选项的持久化映射、Wrapper 下载与缓存、Daemon JVM Criteria、Dependency Resolution、Repository、Composite Build 拓扑及各类项目适配器的完整审计；这些仍是明确的后续研究项。
