@@ -11,6 +11,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.platform.LocalContext
 
@@ -25,21 +27,25 @@ data class ZeroStudioThemeConfig(
 
 @Composable
 fun ZeroStudioTheme(
-  config: ZeroStudioThemeConfig = ZeroStudioThemeConfig(),
+  config: ZeroStudioThemeConfig? = null,
   content: @Composable () -> Unit,
 ) {
   val context = LocalContext.current
+  val persistedConfig by ZeroStudioThemeRepository(context).config.collectAsState(
+    initial = ZeroStudioThemeConfig()
+  )
+  val effectiveConfig = config ?: persistedConfig
   val systemDark = isSystemInDarkTheme()
-  val darkTheme = when (config.mode) {
+  val darkTheme = when (effectiveConfig.mode) {
     ZeroStudioThemeMode.SYSTEM -> systemDark
     ZeroStudioThemeMode.LIGHT -> false
     ZeroStudioThemeMode.DARK -> true
   }
   val useDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-    when (config.dynamicColor) {
+    when (effectiveConfig.dynamicColor) {
       DynamicColorMode.ENABLED -> true
       DynamicColorMode.DISABLED -> false
-      DynamicColorMode.FOLLOW_SYSTEM -> config.mode == ZeroStudioThemeMode.SYSTEM
+      DynamicColorMode.FOLLOW_SYSTEM -> effectiveConfig.mode == ZeroStudioThemeMode.SYSTEM
     }
   val colorScheme = when {
     useDynamicColor && darkTheme -> dynamicDarkColorScheme(context)
