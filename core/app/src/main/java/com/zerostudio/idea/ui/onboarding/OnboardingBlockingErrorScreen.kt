@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
+import com.zerostudio.idea.common.compose.adaptive.ZeroStudioContentWidth
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingBlockingError
 
 @Composable
@@ -31,12 +32,13 @@ fun OnboardingBlockingErrorScreen(
   error: OnboardingBlockingError,
   onExit: () -> Unit
 ) {
-  Column(
-    modifier = Modifier.fillMaxSize().padding(24.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.Center
-  ) {
-    LiquidGlassSurface(level = LiquidGlassLevel.CARD) {
+  ZeroStudioContentWidth(maxWidth = 560.dp) {
+    Column(
+      modifier = Modifier.fillMaxSize().padding(24.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center
+    ) {
+      LiquidGlassSurface(level = LiquidGlassLevel.CARD) {
       Column(
         modifier = Modifier.fillMaxWidth().padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -53,6 +55,7 @@ fun OnboardingBlockingErrorScreen(
         Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
           Text("退出")
         }
+      }
       }
     }
   }
