@@ -45,17 +45,19 @@ import com.zerostudio.idea.fragments.IDEPreferencesFragment
 import com.zerostudio.idea.preferences.IDEPreferences as preferenceRoot
 import com.zerostudio.idea.preferences.IPreference
 import com.zerostudio.idea.preferences.addRootPreferences
+import com.zerostudio.idea.ui.adaptive.rememberWindowFoldingInfo
 
 private enum class SettingsDestination { HOME, ABOUT }
 
 /**
- * Compose-owned Settings navigation. The old preference tree is retained as a compatibility
- * host until each setting group is migrated to Compose; this keeps all existing setting keys,
- * persistence, validation and side effects operational during the incremental migration.
+ * Compose-owned Settings navigation. WindowManager folding features are observed live so a
+ * separating hinge is not confused with a width-only breakpoint. Legacy preferences remain
+ * temporarily hosted until each group has a native Compose implementation.
  */
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
   val activity = LocalContext.current.findFragmentActivity()
+  val foldingInfo = rememberWindowFoldingInfo(activity)
   var destination by remember { mutableStateOf(SettingsDestination.HOME) }
   val containerId = remember { View.generateViewId() }
 
@@ -82,6 +84,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
       ) { innerPadding ->
         AdaptiveWindowLayout(
           modifier = Modifier.fillMaxSize().padding(innerPadding),
+          hasSeparatingHinge = foldingInfo.createsTwoRegions,
           compact = { _ ->
             LegacySettingsHost(
               activity = activity,
