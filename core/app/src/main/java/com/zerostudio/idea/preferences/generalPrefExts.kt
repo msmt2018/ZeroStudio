@@ -26,8 +26,8 @@ import com.zerostudio.idea.repository.materials.JavaDecompilerRuntime
 import com.zerostudio.idea.resources.R.drawable
 import com.zerostudio.idea.resources.R.string
 import com.zerostudio.idea.resources.localization.LocaleProvider
-import com.zerostudio.idea.ui.themes.IDETheme
-import com.zerostudio.idea.ui.themes.IThemeManager
+import com.zerostudio.idea.ui.themes.old.IDETheme
+import com.zerostudio.idea.ui.themes.old.IThemeManager
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 
