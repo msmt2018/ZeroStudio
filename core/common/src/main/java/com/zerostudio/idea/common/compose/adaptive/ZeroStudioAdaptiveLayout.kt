@@ -30,8 +30,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.coerceAtLeast
-import androidx.compose.ui.unit.coerceIn
 import androidx.window.core.layout.WindowWidthSizeClass
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
@@ -198,7 +196,7 @@ fun ZeroStudioContentWidth(
   content: @Composable () -> Unit
 ) {
   BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-    val contentWidth = minOf(maxWidth, maxWidth)
+    val contentWidth = minOf(maxWidth, this.maxWidth)
     Box(
       modifier = Modifier
         .width(contentWidth)
