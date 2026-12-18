@@ -62,7 +62,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       description = "通用开发环境，适合完整 Linux 工具链。",
       workingMode = WorkingMode.UBUNTU,
       rootWorkingMode = WorkingMode.UBUNTU_ROOT,
-      versions = UbuntuRootfsCatalog.supportedVersions.filterNot { it.startsWith("Debian ") }
+      versions = listOf("24.04", "22.04", "20.04")
     ),
     OnboardingRootfsDistro(
       id = "debian",
