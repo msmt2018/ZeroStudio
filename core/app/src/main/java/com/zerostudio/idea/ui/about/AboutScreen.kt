@@ -517,7 +517,7 @@ private fun CompactContributorsSummaryCard(
           }
         }
         Spacer(Modifier.weight(1f))
-        FilledTonalButton(onClick = onOpenContributors) { Text("查看全部") }
+        FilledTonalButton(onClick = onOpenAll) { Text("查看全部") }
       }
     }
   }
