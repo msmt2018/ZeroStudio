@@ -67,7 +67,7 @@ fun HingeAwareTwoPane(
         val leftWidth = with(density) { leftPx.toDp() }
         val hingeWidth = with(density) { (rightPx - leftPx).toDp() }
         Row(Modifier.fillMaxSize()) {
-          Box(Modifier.width(leftWidth).weight(0.0001f, fill = false)) { first() }
+          Box(Modifier.width(leftWidth)) { first() }
           Spacer(Modifier.width(hingeWidth))
           Box(Modifier.weight(1f)) { second() }
         }
@@ -78,7 +78,7 @@ fun HingeAwareTwoPane(
         val topHeight = with(density) { topPx.toDp() }
         val hingeHeight = with(density) { (bottomPx - topPx).toDp() }
         Column(Modifier.fillMaxSize()) {
-          Box(Modifier.height(topHeight).weight(0.0001f, fill = false)) { first() }
+          Box(Modifier.height(topHeight)) { first() }
           Spacer(Modifier.height(hingeHeight))
           Box(Modifier.weight(1f)) { second() }
         }
