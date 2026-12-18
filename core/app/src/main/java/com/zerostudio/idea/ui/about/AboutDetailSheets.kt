@@ -54,25 +54,18 @@ import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.buildinfo.BuildInfo
 import com.zerostudio.idea.utils.BuildInfoUtils
 
-private data class AboutContributor(
+internal data class AboutContributorUi(
   val username: String,
   val role: String,
-  val contribution: String,
-  val detail: String
+  val contributionLabel: String,
+  val profileUrl: String,
+  val avatarUrl: String
 )
 
 private data class AboutSponsor(
   val displayName: String,
   val supportType: String,
   val source: String
-)
-
-private val contributors = listOf(
-  AboutContributor("msmt", "核心开发者", "428 commits", "Android runtime · 项目架构"),
-  AboutContributor("tanu", "核心开发者", "196 commits", "构建系统 · 工具链桥接"),
-  AboutContributor("buochan", "UI / 视觉", "114 commits", "Material 3 · 交互与视觉"),
-  AboutContributor("mongkong", "翻译与本地化", "64 commits", "多语言 · 简繁 / 日 / 英"),
-  AboutContributor("soaneru", "社区测试", "42 PRs", "折叠屏验证 · 兼容性反馈")
 )
 
 private val sponsors = listOf(
@@ -86,16 +79,14 @@ private val sponsors = listOf(
 
 @Composable
 fun ContributorsDetailContent(
-  onOpenUrl: (String) -> Unit,
+  contributors: List<AboutContributorUi>,
   onOpenAll: () -> Unit
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    SectionHeading("项目贡献者与鸣谢", "感谢每一位提交代码、报告问题与参与验证的开发者。")
-    contributors.forEach { contributor ->
+    SectionHeading("项目贡献者与鸣谢", "来自 GitHub 与 Crowdin 的实时贡献者数据。")
+    contributors.take(8).forEach { contributor ->
       Card(
-        modifier = Modifier.fillMaxWidth().clickable {
-          onOpenUrl("https://github.com/${contributor.username}")
-        },
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
       ) {
@@ -104,23 +95,20 @@ fun ContributorsDetailContent(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-          ContributorAvatar(contributor.username)
+          ContributorAvatar(contributor.username, contributor.avatarUrl)
           Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(contributor.username, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(contributor.role, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-            Text(contributor.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(contributor.contributionLabel, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          Column(horizontalAlignment = Alignment.End) {
-            Text(contributor.contribution, style = MaterialTheme.typography.labelMedium)
-            Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-          }
+          Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
         }
       }
     }
     FilledTonalButton(onClick = onOpenAll, modifier = Modifier.fillMaxWidth()) {
       Icon(Icons.Rounded.Code, contentDescription = null)
       Spacer(Modifier.size(7.dp))
-      Text("打开完整贡献者列表")
+      Text("查看完整贡献者列表")
     }
   }
 }
@@ -232,16 +220,17 @@ fun AboutSponsorsSheetContent(onClose: () -> Unit, onOpenUrl: (String) -> Unit) 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AboutContributorsSheetContent(
-  onClose: () -> Unit,
-  onOpenUrl: (String) -> Unit,
-  onOpenAll: () -> Unit
+  contributors: List<AboutContributorUi>,
+  onClose: () -> Unit
 ) {
   var filter by rememberSaveable { mutableStateOf("全部") }
-  val visible = contributors.filter { filter == "全部" || it.role.contains(filter) }
+  val visible = contributors.filter {
+    filter == "全部" || (filter == "GitHub" && it.role == "GitHub") || (filter == "翻译" && it.role == "翻译")
+  }
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    SectionHeading("项目贡献者", "感谢 16 位贡献者与社区成员的持续协作。")
+    SectionHeading("项目贡献者", "GitHub 代码贡献与 Crowdin 翻译贡献。")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-      listOf("全部", "核心开发者", "UI", "翻译", "社区").forEach { value ->
+      listOf("全部", "GitHub", "翻译").forEach { value ->
         FilterChip(selected = filter == value, onClick = { filter = value }, label = { Text(value) })
       }
     }
@@ -249,20 +238,18 @@ fun AboutContributorsSheetContent(
       Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
           .background(MaterialTheme.colorScheme.surfaceContainerLow)
-          .clickable { onOpenUrl("https://github.com/${contributor.username}") }
           .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
       ) {
-        ContributorAvatar(contributor.username)
+        ContributorAvatar(contributor.username, contributor.avatarUrl)
         Column(modifier = Modifier.weight(1f)) {
           Text(contributor.username, style = MaterialTheme.typography.titleSmall)
-          Text("${contributor.role} · ${contributor.contribution}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text("${contributor.role} · ${contributor.contributionLabel}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
       }
     }
-    FilledTonalButton(onClick = onOpenAll, modifier = Modifier.fillMaxWidth()) { Text("打开完整贡献者列表") }
     TextButton(onClick = onClose, modifier = Modifier.align(Alignment.End)) { Text("关闭") }
   }
 }
@@ -304,12 +291,24 @@ fun ChangelogAndDiagnosticsContent(
 }
 
 @Composable
-private fun ContributorAvatar(username: String) {
+internal fun ContributorAvatar(
+  username: String,
+  avatarUrl: String,
+  size: androidx.compose.ui.unit.Dp = 42.dp
+) {
   Box(
-    modifier = Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+    modifier = Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
     contentAlignment = Alignment.Center
   ) {
     Text(username.take(2).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer, fontWeight = FontWeight.Bold)
+    if (avatarUrl.isNotBlank()) {
+      coil.compose.AsyncImage(
+        model = avatarUrl,
+        contentDescription = username,
+        modifier = Modifier.size(size).clip(CircleShape),
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+      )
+    }
   }
 }
 
