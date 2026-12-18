@@ -167,14 +167,12 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
         }
     ) {
     if (isPersonalization) {
-      androidx.compose.foundation.layout.Box(modifier = Modifier.padding(padding)) {
-        PersonalizationScreen(onPredictiveBackChanged = { predictiveBackEnabled = it })
-      }
+      PersonalizationScreen(onPredictiveBackChanged = { predictiveBackEnabled = it })
     } else if (currentGroup != null) {
       SettingsPreferenceGroupPage(
         group = currentGroup,
         refreshToken = refreshToken,
-        modifier = Modifier.padding(padding),
+        modifier = Modifier,
         onOpenGroup = { stack.add(it) },
         onOpenPersonalization = {
           previousRootKey = selectedRootKey
