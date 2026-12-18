@@ -89,9 +89,9 @@ class SdkmanRootfsCoordinator(context: Context) {
   private fun buildSdkmanBootstrapCommand(): String = """
     set -Eeuo pipefail
     export SDKMAN_DIR=/opt/zerostudio/sdkman
-    mkdir -p "$SDKMAN_DIR"
-    rm -f "$SDKMAN_DIR/.zerostudio-install.done" "$SDKMAN_DIR/.zerostudio-install.error"
-    trap 'echo "SDKMAN bootstrap failed" > "$SDKMAN_DIR/.zerostudio-install.error"' ERR
+    mkdir -p "\$SDKMAN_DIR"
+    rm -f "\$SDKMAN_DIR/.zerostudio-install.done" "\$SDKMAN_DIR/.zerostudio-install.error"
+    trap 'echo "SDKMAN bootstrap failed" > "\$SDKMAN_DIR/.zerostudio-install.error"' ERR
 
     if command -v apt-get >/dev/null 2>&1; then
       apt-get update
@@ -105,25 +105,25 @@ class SdkmanRootfsCoordinator(context: Context) {
       exit 127
     fi
 
-    if [ ! -s "$SDKMAN_DIR/bin/sdkman-init.sh" ]; then
+    if [ ! -s "\$SDKMAN_DIR/bin/sdkman-init.sh" ]; then
       curl -fsSL "https://get.sdkman.io?ci=true&rcupdate=false" | bash
     fi
 
-    test -s "$SDKMAN_DIR/bin/sdkman-init.sh"
-    source "$SDKMAN_DIR/bin/sdkman-init.sh"
-    sdk list java | tee "$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \\t]+|[ \\t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "$SDKMAN_DIR/java-versions.txt"
-    test -s "$SDKMAN_DIR/java-versions.txt"
-    rm -f "$SDKMAN_DIR/.zerostudio-install.error"
-    touch "$SDKMAN_DIR/.zerostudio-install.done"
+    test -s "\$SDKMAN_DIR/bin/sdkman-init.sh"
+    source "\$SDKMAN_DIR/bin/sdkman-init.sh"
+    sdk list java | tee "\$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \\t]+|[ \\t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "\$SDKMAN_DIR/java-versions.txt"
+    test -s "\$SDKMAN_DIR/java-versions.txt"
+    rm -f "\$SDKMAN_DIR/.zerostudio-install.error"
+    touch "\$SDKMAN_DIR/.zerostudio-install.done"
   """.trimIndent()
 
   private fun buildJavaListCommand(): String = """
     set -Eeuo pipefail
     export SDKMAN_DIR=/opt/zerostudio/sdkman
-    source "$SDKMAN_DIR/bin/sdkman-init.sh"
-    sdk list java | tee "$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \\t]+|[ \\t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "$SDKMAN_DIR/java-versions.txt"
-    test -s "$SDKMAN_DIR/java-versions.txt"
-    touch "$SDKMAN_DIR/$JAVA_LIST_REFRESH_MARKER"
+    source "\$SDKMAN_DIR/bin/sdkman-init.sh"
+    sdk list java | tee "\$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \\t]+|[ \\t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "\$SDKMAN_DIR/java-versions.txt"
+    test -s "\$SDKMAN_DIR/java-versions.txt"
+    touch "\$SDKMAN_DIR/.zerostudio-java-list.done"
   """.trimIndent()
 
   private fun buildJavaInstallCommand(version: String): String {
@@ -131,11 +131,11 @@ class SdkmanRootfsCoordinator(context: Context) {
     return """
       set -Eeuo pipefail
       export SDKMAN_DIR=/opt/zerostudio/sdkman
-      source "$SDKMAN_DIR/bin/sdkman-init.sh"
-      rm -f "$SDKMAN_DIR/.zerostudio-java-$safe.done" "$SDKMAN_DIR/.zerostudio-java-$safe.error"
-      trap 'echo "SDKMAN Java installation failed: $version" > "$SDKMAN_DIR/.zerostudio-java-$safe.error"' ERR
+      source "\$SDKMAN_DIR/bin/sdkman-init.sh"
+      rm -f "\$SDKMAN_DIR/.zerostudio-java-$safe.done" "\$SDKMAN_DIR/.zerostudio-java-$safe.error"
+      trap 'echo "SDKMAN Java installation failed: $version" > "\$SDKMAN_DIR/.zerostudio-java-$safe.error"' ERR
       sdk install java "$version"
-      touch "$SDKMAN_DIR/.zerostudio-java-$safe.done"
+      touch "\$SDKMAN_DIR/.zerostudio-java-$safe.done"
     """.trimIndent()
   }
 
