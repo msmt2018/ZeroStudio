@@ -214,6 +214,7 @@ fun OnboardingToolchainScreen(
           Column(modifier = Modifier.weight(1f)) {
             Text("OpenJDK · 构建运行时", style = MaterialTheme.typography.titleMedium)
             Text("安装到 ZeroStudio 构建环境；Linux RootFS 的 Java 版本已在上一页通过 SDKMAN 安装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("RootFS JDK：${sdkmanSelectedJavaVersion ?: "未选择"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
           }
           Text("JDK $selectedJdk LTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
