@@ -122,7 +122,10 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
 
   fun navigateBack() {
     when {
-      showAboutScreen -> showAboutScreen = false
+      showAboutScreen -> {
+        showAboutScreen = false
+        selectedRootKey = previousRootKey
+      }
       stack.isNotEmpty() -> stack.removeAt(stack.lastIndex)
       isPersonalization -> selectedRootKey = previousRootKey
       else -> onExit()
@@ -148,11 +151,22 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
     items = rootItems,
     selectedKey = selectedRootKey,
     onSelected = { key ->
-      if (key == PERSONALIZATION_KEY) {
-        previousRootKey = selectedRootKey
+      when {
+        key == PERSONALIZATION_KEY -> {
+          previousRootKey = selectedRootKey
+          selectedRootKey = key
+          showAboutScreen = false
+        }
+        key.contains("about", ignoreCase = true) -> {
+          previousRootKey = selectedRootKey
+          selectedRootKey = key
+          showAboutScreen = true
+        }
+        else -> {
+          selectedRootKey = key
+          showAboutScreen = false
+        }
       }
-      selectedRootKey = key
-      showAboutScreen = false
       stack.clear()
     },
     navigationIcon = {
@@ -215,7 +229,10 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
           selectedRootKey = PERSONALIZATION_KEY
           stack.clear()
         },
-        onOpenAbout = { showAboutScreen = true },
+        onOpenAbout = {
+          previousRootKey = selectedRootKey
+          showAboutScreen = true
+        },
         onChanged = { refreshToken++ }
       )
       else -> Text("没有可显示的设置项")
