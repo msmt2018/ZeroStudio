@@ -85,6 +85,9 @@ fun ContributorsDetailContent(
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
     SectionHeading("项目贡献者与鸣谢", "来自 GitHub 与 Crowdin 的实时贡献者数据。")
+    if (contributors.isEmpty()) {
+      Text("暂时无法加载贡献者数据。请检查网络连接后重试。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     contributors.take(8).forEach { contributor ->
       Card(
         modifier = Modifier.fillMaxWidth().clickable { onOpenUrl(contributor.profileUrl) },
@@ -235,6 +238,9 @@ fun AboutContributorsSheetContent(
       listOf("全部", "GitHub", "翻译").forEach { value ->
         FilterChip(selected = filter == value, onClick = { filter = value }, label = { Text(value) })
       }
+    }
+    if (visible.isEmpty()) {
+      Text("没有可显示的贡献者数据。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     visible.forEach { contributor ->
       Row(
