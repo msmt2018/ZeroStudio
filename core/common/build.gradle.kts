@@ -1,18 +1,7 @@
 /*
- *  This file is part of AndroidIDE.
- *
- *  AndroidIDE is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  AndroidIDE is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
+ * This file is part of ZeroStudio.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
 import com.zerostudio.idea.build.config.BuildConfig
@@ -39,10 +28,10 @@ dependencies {
   api(libs.androidx.animated.vectors)
   api(libs.androidx.nav.ui)
   api(libs.androidx.nav.fragment)
+  api(libs.androidx.window.v1alpha9)
 
   api(libs.androidx.core.ktx)
   api(libs.common.kotlin)
-
 
   api(projects.core.resources)
   api(projects.editor.lexers)
