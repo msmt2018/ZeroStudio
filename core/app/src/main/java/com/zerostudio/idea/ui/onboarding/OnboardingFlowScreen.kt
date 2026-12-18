@@ -22,12 +22,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.components.rememberZeroStudioHazeState
-import dev.chrisbanes.haze.HazeState
 import com.zerostudio.idea.fragments.onboarding.OdSdkSetupViewModel
 import kotlinx.coroutines.launch
 
@@ -40,7 +38,6 @@ fun OnboardingFlowScreen(
   val hazeState = rememberZeroStudioHazeState()
   val scope = rememberCoroutineScope()
   var colorMode by rememberSaveable { mutableStateOf(ZeroStudioColorMode.SYSTEM) }
-  var hapticLabel by rememberSaveable { mutableStateOf("Haptic Ready") }
   var capabilityCaption by rememberSaveable {
     mutableStateOf("轻触上方胶囊体验触觉反馈与环境说明")
   }
@@ -65,12 +62,12 @@ fun OnboardingFlowScreen(
       ) {
         OnboardingHeader(
           stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 04",
-          hapticLabel = hapticLabel,
+          hapticLabel = "Haptic Ready",
           darkTheme = isDark,
           onThemeToggle = {
             colorMode = if (isDark) ZeroStudioColorMode.LIGHT else ZeroStudioColorMode.DARK
           },
-          onTelemetry = { hapticLabel = it }
+          onTelemetry = {}
         )
 
         HorizontalPager(
@@ -82,7 +79,7 @@ fun OnboardingFlowScreen(
             0 -> OnboardingWelcomeScreen(
               activeCapabilityCaption = capabilityCaption,
               onSelectCapability = { capabilityCaption = it },
-              onTelemetry = { hapticLabel = it },
+              onTelemetry = {},
               onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
             )
             1 -> OnboardingPermissionsScreen(
