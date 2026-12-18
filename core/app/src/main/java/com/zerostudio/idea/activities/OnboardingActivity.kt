@@ -23,6 +23,9 @@ import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.viewmodel.onboarding.OdSdkSetupViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
+import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.settings.TerminalSettings
+import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
@@ -106,7 +109,10 @@ class OnboardingActivity : ComponentActivity() {
 
   private suspend fun verifySetupReady(): Boolean = withContext(Dispatchers.IO) {
     Environment.init(this@OnboardingActivity)
-    SdkChecker.verifyRequired() &&
+    val workingMode = TerminalSettings.working_Mode
+    workingMode != WorkingMode.ANDROID &&
+      Rootfs.isFilesDownloaded(workingMode) &&
+      SdkChecker.verifyRequired() &&
       Environment.SDKMAN_INIT_SCRIPT.isFile &&
       Environment.SDKMAN_JAVA_VERSIONS_FILE.isFile &&
       Environment.SDKMAN_JAVA_VERSIONS_FILE.length() > 0L
