@@ -189,23 +189,22 @@ fun AboutScreen(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
           ) {
             NavigationRailItem(
-              selected = false,
-              onClick = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-              icon = { Icon(Icons.Rounded.Palette, contentDescription = null) },
-              label = { Text("主题") }
+              selected = activePane == AboutDetailPane.CONTRIBUTORS,
+              onClick = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); activePane = AboutDetailPane.CONTRIBUTORS },
+              icon = { Icon(Icons.Rounded.Group, contentDescription = null) },
+              label = { Text("贡献") }
             )
             NavigationRailItem(
-              selected = false,
-              onClick = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
-              icon = { Icon(Icons.Rounded.Web, contentDescription = null) },
-              label = { Text("界面") }
-            )
-            HorizontalDivider(modifier = Modifier.width(40.dp).padding(vertical = 8.dp))
-            NavigationRailItem(
-              selected = true,
-              onClick = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick) },
+              selected = activePane == AboutDetailPane.LICENSES,
+              onClick = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); activePane = AboutDetailPane.LICENSES },
               icon = { Icon(Icons.Rounded.Info, contentDescription = null) },
-              label = { Text("关于") }
+              label = { Text("协议") }
+            )
+            NavigationRailItem(
+              selected = activePane == AboutDetailPane.CHANGELOG,
+              onClick = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); activePane = AboutDetailPane.CHANGELOG },
+              icon = { Icon(Icons.Rounded.History, contentDescription = null) },
+              label = { Text("诊断") }
             )
           }
           VerticalDivider(modifier = Modifier.fillMaxHeight().width(1.dp))
@@ -240,6 +239,10 @@ fun AboutScreen(
               onOpenUrl = onOpenUrl,
               onOpenContributors = onOpenContributors,
               onCopyBuildInfo = onCopyBuildInfo
+            )
+            SponsorshipSupportCard(
+              onOpenSponsors = { activeSheet = AboutSheetType.SPONSORS },
+              onOpenUrl = onOpenUrl
             )
           }
         }
