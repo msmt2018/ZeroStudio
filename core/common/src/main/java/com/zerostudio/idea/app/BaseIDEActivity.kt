@@ -25,7 +25,7 @@ import androidx.fragment.app.Fragment
 import com.google.android.material.R.attr
 import com.zerostudio.idea.eventbus.events.preferences.PreferenceChangeEvent
 import com.zerostudio.idea.tasks.cancelIfActive
-import com.zerostudio.idea.ui.themes.IThemeManager
+import com.zerostudio.idea.ui.themes.old.IThemeManager
 import com.zerostudio.idea.utils.resolveAttr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
