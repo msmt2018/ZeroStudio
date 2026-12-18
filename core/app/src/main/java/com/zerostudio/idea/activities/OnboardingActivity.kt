@@ -40,7 +40,7 @@ import com.zerostudio.idea.fragments.onboarding.OnboardingInfoFragment
 import com.zerostudio.idea.fragments.onboarding.PermissionsFragment
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
-import com.zerostudio.idea.ui.themes.IThemeManager
+import com.zerostudio.idea.ui.themes.old.IThemeManager
 import com.zerostudio.idea.utils.*
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
