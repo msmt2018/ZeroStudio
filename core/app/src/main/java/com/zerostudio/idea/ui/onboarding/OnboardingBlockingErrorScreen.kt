@@ -22,9 +22,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.zerostudio.idea.common.compose.adaptive.ZeroStudioContentWidth
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
-import com.zerostudio.idea.common.compose.adaptive.ZeroStudioContentWidth
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingBlockingError
 
 @Composable
@@ -39,23 +39,33 @@ fun OnboardingBlockingErrorScreen(
       verticalArrangement = Arrangement.Center
     ) {
       LiquidGlassSurface(level = LiquidGlassLevel.CARD) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-      ) {
-        Icon(
-          Icons.Rounded.ErrorOutline,
-          contentDescription = null,
-          modifier = Modifier.padding(8.dp),
-          tint = MaterialTheme.colorScheme.error
-        )
-        Text(error.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text(error.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-        Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
-          Text("退出")
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(22.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+          Icon(
+            Icons.Rounded.ErrorOutline,
+            contentDescription = null,
+            modifier = Modifier.padding(8.dp),
+            tint = MaterialTheme.colorScheme.error
+          )
+          Text(
+            error.title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
+          )
+          Text(
+            error.message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+          )
+          Button(onClick = onExit, modifier = Modifier.fillMaxWidth()) {
+            Text("退出")
+          }
         }
-      }
       }
     }
   }
