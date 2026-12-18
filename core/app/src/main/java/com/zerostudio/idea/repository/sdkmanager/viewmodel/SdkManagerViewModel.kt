@@ -46,6 +46,9 @@ class SdkManagerViewModel : ViewModel() {
   private val _hasPendingChanges = MutableStateFlow(false)
   val hasPendingChanges: StateFlow<Boolean> = _hasPendingChanges.asStateFlow()
 
+  private val _pendingTaskCount = MutableStateFlow(0)
+  val pendingTaskCount: StateFlow<Int> = _pendingTaskCount.asStateFlow()
+
   private val _loadError = MutableStateFlow<String?>(null)
   val loadError: StateFlow<String?> = _loadError.asStateFlow()
 
@@ -117,12 +120,10 @@ class SdkManagerViewModel : ViewModel() {
   }
 
   private fun checkPendingChanges() {
-    var hasChanges = false
+    var pendingCount = 0
     fun checkNode(node: SdkTreeNode) {
-      if (!node.isGroup) {
-        if (node.checkedState != node.originalCheckedState) {
-          hasChanges = true
-        }
+      if (!node.isGroup && node.checkedState != node.originalCheckedState) {
+        pendingCount++
       }
       node.children.forEach { checkNode(it) }
     }
@@ -130,7 +131,8 @@ class SdkManagerViewModel : ViewModel() {
     _platformsTree.value.forEach { checkNode(it) }
     _toolsTree.value.forEach { checkNode(it) }
 
-    _hasPendingChanges.value = hasChanges
+    _pendingTaskCount.value = pendingCount
+    _hasPendingChanges.value = pendingCount > 0
   }
 
   fun getPendingTasks(): Pair<List<SdkTreeNode>, List<SdkTreeNode>> {
