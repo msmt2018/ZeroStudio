@@ -53,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -85,11 +84,11 @@ fun OnboardingToolchainScreen(
   val sdkmanJavaInstallingVersion by setupViewModel.sdkmanJavaInstallingVersion.collectAsStateWithLifecycle()
   val installState by setupViewModel.installState.collectAsStateWithLifecycle()
 
-  var selectedSdk by rememberSaveable { mutableStateOf("37.1") }
-  var selectedBuildTools by rememberSaveable { mutableStateOf("37.0.0") }
-  var selectedNdk by rememberSaveable { mutableStateOf("29.0.14206865") }
-  var selectedCmake by rememberSaveable { mutableStateOf("3.31.1") }
-  var selectedJdk by rememberSaveable { mutableStateOf("21") }
+  var selectedSdk by rememberSaveable { mutableStateOf("35") }
+  var selectedBuildTools by rememberSaveable { mutableStateOf("35.0.0") }
+  var selectedNdk by rememberSaveable { mutableStateOf("27.2.12479018") }
+  var selectedCmake by rememberSaveable { mutableStateOf("3.30.5") }
+  var selectedJdk by rememberSaveable { mutableStateOf("17") }
   var installGit by rememberSaveable { mutableStateOf(true) }
   var installSsh by rememberSaveable { mutableStateOf(true) }
   var applyNdkFix by rememberSaveable { mutableStateOf(true) }
@@ -106,11 +105,11 @@ fun OnboardingToolchainScreen(
   val ndkGroup = nodes.firstOrNull { it.componentType == "ndk" || it.name.startsWith("NDK") }
   val cmakeGroup = nodes.firstOrNull { it.componentType == "cmake" || it.name == "CMake" }
   val buildToolsOptions = buildToolsGroup?.children?.map { it.revision }?.takeIf { it.isNotEmpty() }
-    ?: listOf("37.0.0", "36.0.0", "35.0.0")
+    ?: listOf("35.0.0", "34.0.0", "33.0.3")
   val ndkOptions = ndkGroup?.children?.map { it.revision }?.takeIf { it.isNotEmpty() }
-    ?: listOf("29.0.14206865", "28.2.13676358", "27.2.12479018")
+    ?: listOf("27.2.12479018", "26.3.11579264", "25.2.9519653")
   val cmakeOptions = cmakeGroup?.children?.map { it.revision }?.takeIf { it.isNotEmpty() }
-    ?: listOf("3.31.1", "3.30.5", "3.22.1")
+    ?: listOf("3.30.5", "3.22.1")
 
   androidx.compose.runtime.LaunchedEffect(nodes) {
     if (buildToolsGroup?.children?.none { it.revision == selectedBuildTools } == true) {
@@ -183,7 +182,7 @@ fun OnboardingToolchainScreen(
           subtitle = "必选核心组件",
           currentValue = "API $selectedSdk",
           expanded = expandedDropdown == "sdk",
-          options = listOf("37.1", "37.0", "36"),
+          options = listOf("35", "34", "33"),
           onToggle = { expandedDropdown = if (expandedDropdown == "sdk") null else "sdk" },
           onSelect = { selectedSdk = it; setupViewModel.resetInstallState(); expandedDropdown = null }
         )
@@ -228,13 +227,13 @@ fun OnboardingToolchainScreen(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Icon(Icons.Rounded.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
           Column(modifier = Modifier.weight(1f)) {
-            Text("OpenJDK", style = MaterialTheme.typography.titleMedium)
-            Text("由 Terminal Runtime 对应的 Termux 环境安装与校验", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("OpenJDK · 构建运行时", style = MaterialTheme.typography.titleMedium)
+            Text("安装到 ZeroStudio 构建环境；Linux RootFS 的 Java 版本由下方 SDKMAN 管理。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
           Text("JDK $selectedJdk LTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-          listOf("21", "17").forEach { version ->
+          listOf("17", "21").forEach { version ->
             ToolchainChoiceChip(
               label = "JDK $version",
               selected = selectedJdk == version,
