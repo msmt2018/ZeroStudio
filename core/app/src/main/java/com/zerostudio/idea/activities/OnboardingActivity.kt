@@ -14,7 +14,6 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.ui.onboarding.OnboardingFlowScreen
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
@@ -38,8 +37,6 @@ class OnboardingActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    TerminalRuntimeBootstrap.attach(this)
-    hostViewModel.validateDeviceAndInstallLocation()
 
     setContent {
       val hostState by hostViewModel.uiState.collectAsStateWithLifecycle()
