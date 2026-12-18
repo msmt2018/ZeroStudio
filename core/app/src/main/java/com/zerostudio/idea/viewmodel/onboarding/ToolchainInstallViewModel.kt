@@ -14,6 +14,7 @@ import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallCoordinator
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
+import com.zerostudio.idea.domain.usecase.toolchain.SdkmanRootfsCoordinator
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.utils.Environment
 import java.net.HttpURLConnection
@@ -48,6 +49,11 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
 
   private val _sdkmanError = MutableStateFlow<String?>(null)
   val sdkmanError: StateFlow<String?> = _sdkmanError.asStateFlow()
+
+  private val _sdkmanJavaInstallingVersion = MutableStateFlow<String?>(null)
+  val sdkmanJavaInstallingVersion: StateFlow<String?> = _sdkmanJavaInstallingVersion.asStateFlow()
+
+  private val sdkmanCoordinator by lazy { SdkmanRootfsCoordinator(getApplication()) }
 
   private val _treeNodes = MutableStateFlow<List<SdkTreeNode>>(emptyList())
   val treeNodes: StateFlow<List<SdkTreeNode>> = _treeNodes.asStateFlow()
@@ -109,29 +115,86 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
     }
   }
 
-  fun beginSdkmanInstall() {
+  fun installSdkman() {
+    if (_sdkmanInstalling.value) return
     Environment.init(getApplication())
     Environment.SDKMAN_INSTALL_MARKER.delete()
     Environment.SDKMAN_INSTALL_ERROR.delete()
+
+    val launchError = sdkmanCoordinator.installSdkman()
+    if (launchError != null) {
+      _sdkmanError.value = launchError
+      return
+    }
+
     _sdkmanInstalling.value = true
     _sdkmanError.value = null
     viewModelScope.launch {
-      val result = withContext(Dispatchers.IO) {
-        val deadline = System.currentTimeMillis() + 20 * 60 * 1000L
-        while (System.currentTimeMillis() < deadline) {
-          if (Environment.SDKMAN_INSTALL_MARKER.isFile) return@withContext null
-          if (Environment.SDKMAN_INSTALL_ERROR.isFile) {
-            return@withContext Environment.SDKMAN_INSTALL_ERROR.readText().trim()
-              .ifBlank { "SDKMAN installation failed" }
-          }
-          delay(1000)
-        }
-        "SDKMAN installation timed out. Check the Terminal RootFS session."
-      }
+      val result = awaitSdkmanMarkers(
+        done = Environment.SDKMAN_INSTALL_MARKER,
+        error = Environment.SDKMAN_INSTALL_ERROR,
+        timeoutMillis = 20 * 60 * 1000L
+      )
       _sdkmanInstalling.value = false
       if (result != null) _sdkmanError.value = result
       refreshSdkmanState()
     }
+  }
+
+  fun refreshSdkmanJavaVersions() {
+    Environment.init(getApplication())
+    val marker = sdkmanCoordinator.javaListRefreshMarker()
+    marker.delete()
+    val launchError = sdkmanCoordinator.refreshJavaVersions()
+    if (launchError != null) {
+      _sdkmanError.value = launchError
+      return
+    }
+    viewModelScope.launch {
+      val result = awaitSdkmanMarkers(
+        done = marker,
+        timeoutMillis = 3 * 60 * 1000L
+      )
+      if (result != null) _sdkmanError.value = result
+      refreshSdkmanState()
+    }
+  }
+
+  fun installSdkmanJava(version: String) {
+    if (_sdkmanJavaInstallingVersion.value != null) return
+    val launchError = sdkmanCoordinator.installJava(version)
+    if (launchError != null) {
+      _sdkmanError.value = launchError
+      return
+    }
+
+    Environment.init(getApplication())
+    val done = sdkmanCoordinator.javaDoneMarker(version)
+    val error = sdkmanCoordinator.javaErrorMarker(version)
+    _sdkmanJavaInstallingVersion.value = version
+    _sdkmanError.value = null
+    viewModelScope.launch {
+      val result = awaitSdkmanMarkers(done = done, error = error, timeoutMillis = 30 * 60 * 1000L)
+      _sdkmanJavaInstallingVersion.value = null
+      if (result != null) _sdkmanError.value = result
+      refreshSdkmanState()
+    }
+  }
+
+  private suspend fun awaitSdkmanMarkers(
+    done: java.io.File,
+    error: java.io.File? = null,
+    timeoutMillis: Long
+  ): String? = withContext(Dispatchers.IO) {
+    val deadline = System.currentTimeMillis() + timeoutMillis
+    while (System.currentTimeMillis() < deadline) {
+      if (done.isFile) return@withContext null
+      if (error?.isFile == true) {
+        return@withContext error.readText().trim().ifBlank { "SDKMAN operation failed" }
+      }
+      delay(1000)
+    }
+    "SDKMAN operation timed out. Check the Terminal RootFS session."
   }
 
   fun loadData(mirrorUrl: String = currentMirror) {
