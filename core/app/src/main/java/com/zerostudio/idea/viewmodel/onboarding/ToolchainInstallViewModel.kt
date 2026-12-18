@@ -10,10 +10,10 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
-import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
-import com.zerostudio.idea.environment.EnvironmentInstallWorker
 import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
+import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallCoordinator
+import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.utils.Environment
 import java.net.HttpURLConnection
@@ -23,8 +23,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+data class ToolchainInstallUiState(
+  val isInstalling: Boolean = false,
+  val progress: Float = 0f,
+  val logLines: List<String> = emptyList(),
+  val isComplete: Boolean = false,
+  val error: String? = null
+)
 
 class ToolchainInstallViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -48,6 +57,9 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
 
   private val _hasPendingChanges = MutableStateFlow(false)
   val hasPendingChanges: StateFlow<Boolean> = _hasPendingChanges.asStateFlow()
+
+  private val _installState = MutableStateFlow(ToolchainInstallUiState())
+  val installState: StateFlow<ToolchainInstallUiState> = _installState.asStateFlow()
 
   private var currentMirror: String = ""
 
@@ -297,6 +309,71 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
 
   private fun checkPendingChanges() {
     triggerPendingChangesCheck()
+  }
+
+
+  fun resetInstallState() {
+    if (_installState.value.isInstalling) return
+    _installState.value = ToolchainInstallUiState()
+  }
+
+  fun installToolchain(options: ToolchainInstallOptions) {
+    if (_installState.value.isInstalling) return
+
+    selectSdkNode("build-tools", options.buildTools)
+    selectSdkNode("ndk", options.ndkRevision)
+    selectSdkNode("cmake", options.cmakeRevision)
+    triggerPendingChangesCheck()
+    val tasks = getInstallTasks()
+    if (tasks.isEmpty()) {
+      _installState.value = ToolchainInstallUiState(error = "SDK manifest returned no installable components.")
+      return
+    }
+
+    _installState.value = ToolchainInstallUiState(isInstalling = true, progress = 0f)
+    viewModelScope.launch {
+      runCatching {
+        ToolchainInstallCoordinator(getApplication()).install(
+          tasks = tasks,
+          options = options,
+          onProgress = { progress ->
+            _installState.update { it.copy(progress = progress.coerceIn(0f, 1f)) }
+          },
+          onLog = { line ->
+            _installState.update { current ->
+              current.copy(logLines = (current.logLines + line).takeLast(100))
+            }
+          }
+        )
+      }.onSuccess {
+        _installState.update { it.copy(isInstalling = false, progress = 1f, isComplete = true, error = null) }
+      }.onFailure { error ->
+        _installState.update {
+          it.copy(
+            isInstalling = false,
+            isComplete = false,
+            error = error.message ?: "Toolchain installation failed"
+          )
+        }
+      }
+    }
+  }
+
+  private fun selectSdkNode(component: String, revision: String) {
+    fun update(node: SdkTreeNode) {
+      if (node.isGroup) {
+        node.children.forEach { child ->
+          if (child.componentType == component) {
+            child.checkedState = if (child.revision == revision) ToggleableState.On else ToggleableState.Off
+          }
+        }
+        node.updateParentState()
+      } else if (node.componentType == component) {
+        node.checkedState = if (node.revision == revision) ToggleableState.On else ToggleableState.Off
+      }
+      node.children.forEach(::update)
+    }
+    _treeNodes.value.forEach(::update)
   }
 
   fun getInstallTasks(): List<SdkTreeNode> {
