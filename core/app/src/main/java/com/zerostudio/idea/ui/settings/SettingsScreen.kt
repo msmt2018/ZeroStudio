@@ -6,8 +6,9 @@
 package com.zerostudio.idea.ui.settings
 
 import android.os.Bundle
+import android.content.Context
+import android.content.ContextWrapper
 import android.view.View
-import android.view.View.generateViewId
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,9 +51,9 @@ private enum class SettingsDestination { HOME, ABOUT }
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
   val context = LocalContext.current
-  val activity = context as? FragmentActivity
+  val activity = context.findFragmentActivity()
   var destination by remember { mutableStateOf(SettingsDestination.HOME) }
-  val containerId = remember { generateViewId() }
+  val containerId = remember { View.generateViewId() }
 
   BackHandler(enabled = destination == SettingsDestination.ABOUT) {
     destination = SettingsDestination.HOME
@@ -121,3 +122,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 }
 
 private const val LEGACY_SETTINGS_TAG = "zerostudio:legacy-settings"
+
+private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+  is FragmentActivity -> this
+  is ContextWrapper -> baseContext.findFragmentActivity()
+  else -> null
+}
