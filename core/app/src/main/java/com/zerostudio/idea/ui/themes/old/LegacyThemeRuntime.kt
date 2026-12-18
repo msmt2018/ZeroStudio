@@ -5,7 +5,10 @@
  */
 package com.zerostudio.idea.ui.themes.old
 
+import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
+import com.google.android.material.color.DynamicColors
+import com.zerostudio.idea.preferences.internal.GeneralPreferences
 
 /**
  * Compatibility boundary for AppCompat's process-wide night-mode runtime.
@@ -14,6 +17,14 @@ import androidx.appcompat.app.AppCompatDelegate
  * while legacy AppCompat Activities and preference screens remain in the application.
  */
 object LegacyThemeRuntime {
+  /** Initializes the remaining AppCompat compatibility runtime at application startup. */
+  fun initialize(application: Application) {
+    applyNightMode(GeneralPreferences.uiMode)
+    if (IThemeManager.getInstance().getCurrentTheme() == IDETheme.MATERIAL_YOU) {
+      DynamicColors.applyToActivitiesIfAvailable(application)
+    }
+  }
+
   fun currentNightMode(): Int = AppCompatDelegate.getDefaultNightMode()
 
   fun applyNightMode(mode: Int) {
