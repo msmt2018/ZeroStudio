@@ -65,6 +65,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +77,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Observer
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zerostudio.idea.contributors.GitHubContributor
+import com.zerostudio.idea.contributors.CrowdinTranslator
+import com.zerostudio.idea.viewmodel.ContributorsViewModel
+import com.zerostudio.idea.utils.getConnectionInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioTwoPaneLayout
@@ -94,10 +104,51 @@ fun AboutScreen(
   onBack: () -> Unit,
   onOpenUrl: (String) -> Unit,
   onOpenEmail: () -> Unit,
-  onOpenContributors: () -> Unit,
   onCopyBuildInfo: () -> Unit
 ) {
   val widthClass = rememberZeroStudioWindowClass()
+  val context = LocalContext.current
+  val lifecycleOwner = LocalLifecycleOwner.current
+  val contributorsViewModel: ContributorsViewModel = viewModel()
+  var githubContributors by remember { mutableStateOf(emptyList<GitHubContributor>()) }
+  var crowdinTranslators by remember { mutableStateOf(emptyList<CrowdinTranslator>()) }
+  val contributorItems = remember(githubContributors, crowdinTranslators) {
+    githubContributors.map { contributor ->
+      AboutContributorUi(
+        username = contributor.username,
+        role = "GitHub",
+        contributionLabel = "${contributor.contributions} contributions",
+        profileUrl = contributor.profileUrl,
+        avatarUrl = contributor.avatarUrl
+      )
+    } + crowdinTranslators.map { translator ->
+      AboutContributorUi(
+        username = translator.username,
+        role = "翻译",
+        contributionLabel = "Crowdin translator",
+        profileUrl = translator.profileUrl,
+        avatarUrl = translator.avatarUrl
+      )
+    }
+  }
+  val contributorSummary = if (contributorItems.isEmpty()) {
+    "离线或暂无贡献者数据"
+  } else {
+    "GitHub ${githubContributors.size} · Crowdin ${crowdinTranslators.size}"
+  }
+  DisposableEffect(lifecycleOwner, contributorsViewModel) {
+    val githubObserver = Observer<List<GitHubContributor>> { githubContributors = it }
+    val crowdinObserver = Observer<List<CrowdinTranslator>> { crowdinTranslators = it }
+    contributorsViewModel._githubContributors.observe(lifecycleOwner, githubObserver)
+    contributorsViewModel._crowdinTranslators.observe(lifecycleOwner, crowdinObserver)
+    onDispose {
+      contributorsViewModel._githubContributors.removeObserver(githubObserver)
+      contributorsViewModel._crowdinTranslators.removeObserver(crowdinObserver)
+    }
+  }
+  LaunchedEffect(contributorsViewModel) {
+    if (getConnectionInfo(context).isConnected) contributorsViewModel.fetchAll()
+  }
   val haptic = LocalHapticFeedback.current
   var activePane by rememberSaveable { mutableStateOf(AboutDetailPane.CONTRIBUTORS) }
   var activeSheet by rememberSaveable { mutableStateOf<AboutSheetType?>(null) }
@@ -174,8 +225,9 @@ fun AboutScreen(
             ) { pane ->
               AboutDetailContent(
                 pane = pane,
+                contributors = contributorItems,
                 onOpenUrl = onOpenUrl,
-                onOpenContributors = onOpenContributors,
+                onOpenAll = { activeSheet = AboutSheetType.CONTRIBUTORS },
                 onCopyBuildInfo = onCopyBuildInfo
               )
             }
@@ -236,8 +288,9 @@ fun AboutScreen(
             }
             AboutDetailContent(
               pane = activePane,
+              contributors = contributorItems,
               onOpenUrl = onOpenUrl,
-              onOpenContributors = onOpenContributors,
+              onOpenAll = { activeSheet = AboutSheetType.CONTRIBUTORS },
               onCopyBuildInfo = onCopyBuildInfo
             )
             SponsorshipSupportCard(
@@ -259,11 +312,12 @@ fun AboutScreen(
         ) {
           HeroIdentityCard(onCopyBuildInfo = onCopyBuildInfo, onOpenUrl = onOpenUrl)
           CompactContributorsSummaryCard(
+            contributors = contributorItems.take(5),
+            summary = contributorSummary,
             onOpenAll = {
               haptic.performHapticFeedback(HapticFeedbackType.LongPress)
               activeSheet = AboutSheetType.CONTRIBUTORS
-            },
-            onOpenContributors = onOpenContributors
+            }
           )
           SponsorshipSupportCard(
             onOpenSponsors = {
@@ -304,9 +358,9 @@ fun AboutScreen(
           AboutSheetType.LICENSES -> AboutLicensesSheetContent(onClose = { activeSheet = null }, onOpenUrl = onOpenUrl)
           AboutSheetType.SPONSORS -> AboutSponsorsSheetContent(onClose = { activeSheet = null }, onOpenUrl = onOpenUrl)
           AboutSheetType.CONTRIBUTORS -> AboutContributorsSheetContent(
-            onClose = { activeSheet = null },
+            contributors = contributorItems,
             onOpenUrl = onOpenUrl,
-            onOpenAll = onOpenContributors
+            onClose = { activeSheet = null }
           )
           AboutSheetType.CHANGELOG -> ChangelogAndDiagnosticsContent(onCopyBuildInfo = onCopyBuildInfo, onOpenUrl = onOpenUrl)
           null -> Unit
@@ -433,7 +487,11 @@ private fun MasterNavigationCard(
 }
 
 @Composable
-private fun CompactContributorsSummaryCard(onOpenAll: () -> Unit, onOpenContributors: () -> Unit) {
+private fun CompactContributorsSummaryCard(
+  contributors: List<AboutContributorUi>,
+  summary: String,
+  onOpenAll: () -> Unit
+) {
   Card(
     modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenAll),
     shape = RoundedCornerShape(20.dp),
@@ -443,15 +501,18 @@ private fun CompactContributorsSummaryCard(onOpenAll: () -> Unit, onOpenContribu
       Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column {
           Text("项目贡献者", style = MaterialTheme.typography.titleMedium)
-          Text("16 位贡献者 · 核心开发与社区协作", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.Rounded.Group, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
       }
       Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        listOf("ms", "ta", "bu", "mo", "so").forEach { initials ->
+        contributors.forEach { contributor ->
+          ContributorAvatar(contributor.username, contributor.avatarUrl, size = 34.dp)
+        }
+        if (contributors.isEmpty()) {
           Surface(modifier = Modifier.size(34.dp), shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
             Box(contentAlignment = Alignment.Center) {
-              Text(initials, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+              Icon(Icons.Rounded.Group, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
             }
           }
         }
@@ -540,12 +601,13 @@ private fun AboutActionRow(title: String, summary: String, icon: androidx.compos
 @Composable
 private fun AboutDetailContent(
   pane: AboutDetailPane,
+  contributors: List<AboutContributorUi>,
   onOpenUrl: (String) -> Unit,
-  onOpenContributors: () -> Unit,
+  onOpenAll: () -> Unit,
   onCopyBuildInfo: () -> Unit
 ) {
   when (pane) {
-    AboutDetailPane.CONTRIBUTORS -> ContributorsDetailContent(onOpenUrl = onOpenUrl, onOpenAll = onOpenContributors)
+    AboutDetailPane.CONTRIBUTORS -> ContributorsDetailContent(contributors = contributors, onOpenUrl = onOpenUrl, onOpenAll = onOpenAll)
     AboutDetailPane.LICENSES -> OpenSourceLicensesContent(onOpenUrl = onOpenUrl)
     AboutDetailPane.CHANGELOG -> ChangelogAndDiagnosticsContent(onCopyBuildInfo = onCopyBuildInfo, onOpenUrl = onOpenUrl)
   }
