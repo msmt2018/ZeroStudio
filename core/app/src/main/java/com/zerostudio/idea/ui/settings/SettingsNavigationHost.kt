@@ -68,6 +68,11 @@ import com.zerostudio.idea.preferences.SwitchPreference
 
 private const val PERSONALIZATION_KEY = "zerostudio_personalization"
 private const val ABOUT_PREFERENCE_KEY = "idepref_about"
+private val PERSONALIZATION_PREFERENCE_KEYS = setOf(
+  GeneralPreferences.SELECTED_THEME,
+  GeneralPreferences.UI_MODE,
+  GeneralPreferences.DYNAMIC_COLOR_ENABLED
+)
 
 @OptIn(ExperimentalActivityApi::class)
 @Composable
@@ -238,25 +243,26 @@ private fun SettingsPreferenceGroupPage(
       .padding(horizontal = 14.dp, vertical = 10.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {
+    var personalizationEntryAdded = false
     children.forEach { preference ->
-      when (preference) {
-        is IPreferenceGroup -> SettingsGroupRow(preference, onClick = { onOpenGroup(preference) })
-        else -> {
-          val title = runCatching { context.getString(preference.title) }.getOrDefault("")
-          if (
-            preference.key == GeneralPreferences.SELECTED_THEME ||
-            preference.key == GeneralPreferences.UI_MODE ||
-            preference.key == GeneralPreferences.DYNAMIC_COLOR_ENABLED
-          ) {
+      when {
+        preference is IPreferenceGroup ->
+          SettingsGroupRow(preference, onClick = { onOpenGroup(preference) })
+        preference.key in PERSONALIZATION_PREFERENCE_KEYS -> {
+          if (!personalizationEntryAdded) {
             SettingsNavigationRow(
-              title = if (title.isBlank()) "个性化" else title,
-              summary = "主题颜色、白昼/黑昼模式、动态取色与个性化选项",
+              title = "个性化",
+              summary = "主题颜色、白昼/黑昼模式、动态取色与界面外观",
               onClick = onOpenPersonalization
             )
-          } else {
-            SettingsPreferenceRow(preference, onOpenAbout = onOpenAbout, onChanged = onChanged)
+            personalizationEntryAdded = true
           }
         }
+        else -> SettingsPreferenceRow(
+          preference,
+          onOpenAbout = onOpenAbout,
+          onChanged = onChanged
+        )
       }
     }
   }
