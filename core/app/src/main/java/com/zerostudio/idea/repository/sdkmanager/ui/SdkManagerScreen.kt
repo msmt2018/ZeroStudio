@@ -23,6 +23,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,12 +36,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogProperties
 import com.zerostudio.idea.R
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.repository.sdkmanager.services.SdkInstallerManager
-import com.zerostudio.idea.repository.sdkmanager.tree.SdkTreeView
 import com.zerostudio.idea.repository.sdkmanager.viewmodel.SdkManagerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -141,77 +142,57 @@ fun SdkToolsTab(viewModel: SdkManagerViewModel) {
   SdkTreeViewWrapper(nodes = treeNodes, isPlatformsTab = false, viewModel = viewModel)
 }
 
-/** 将底层的 RecyclerView (SdkTreeView) 包裹进 Compose，并绘制 Material 3 风格的多列表头。 */
+/** Native Compose SDK package tree; legacy RecyclerView classes remain for compatibility. */
 @Composable
-fun SdkTreeViewWrapper(
-    nodes: List<SdkTreeNode>,
-    isPlatformsTab: Boolean,
-    viewModel: SdkManagerViewModel,
-) {
+fun SdkTreeViewWrapper(nodes: List<SdkTreeNode>, isPlatformsTab: Boolean, viewModel: SdkManagerViewModel) {
+  val visibleNodes = remember(nodes) {
+    buildList {
+      fun append(node: SdkTreeNode) {
+        add(node)
+        if (node.isGroup && node.isExpanded) node.children.forEach(::append)
+      }
+      nodes.forEach(::append)
+    }
+  }
   Column(modifier = Modifier.fillMaxSize()) {
     Text(
-        text =
-            if (isPlatformsTab)
-                "Each Android SDK Platform package includes the Android platform and sources pertaining to an API level by default."
-            else "Manager for the Android SDK Tools used by AndroidIDE.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(16.dp),
+      text = if (isPlatformsTab) "Each Android SDK Platform package includes the Android platform and sources pertaining to an API level by default." else "Manager for the Android SDK Tools used by AndroidIDE.",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.padding(16.dp),
     )
-
-    Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Spacer(modifier = Modifier.width(36.dp)) // 为折叠箭头预留空间
-      Text(
-          "Name",
-          modifier = Modifier.weight(0.45f),
-          fontWeight = FontWeight.SemiBold,
-          fontSize = 12.sp,
-      )
-      Text(
-          "API Level",
-          modifier = Modifier.weight(0.15f),
-          fontWeight = FontWeight.SemiBold,
-          fontSize = 12.sp,
-      )
-      Text(
-          "Revision",
-          modifier = Modifier.weight(0.15f),
-          fontWeight = FontWeight.SemiBold,
-          fontSize = 12.sp,
-      )
-      Text(
-          "Status",
-          modifier = Modifier.weight(0.25f),
-          fontWeight = FontWeight.SemiBold,
-          fontSize = 12.sp,
-      )
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text("Name", Modifier.weight(0.45f), fontWeight = FontWeight.SemiBold)
+      Text("API", Modifier.weight(0.12f), fontWeight = FontWeight.SemiBold)
+      Text("Revision", Modifier.weight(0.16f), fontWeight = FontWeight.SemiBold)
+      Text("Status", Modifier.weight(0.27f), fontWeight = FontWeight.SemiBold)
     }
-    Divider()
-
-    AndroidView(
-        factory = { context ->
-          SdkTreeView(context).apply {
-            bindData(nodes) { clickedNode ->
-              viewModel.toggleCheck(clickedNode, isPlatformsTab)
-              // 刷新视图
-              refreshViews()
-            }
+    HorizontalDivider()
+    LazyColumn(Modifier.fillMaxSize()) {
+      items(items = visibleNodes, key = { it.id }) { node ->
+        Row(
+          modifier = Modifier.fillMaxWidth().clickable {
+            if (node.isGroup) viewModel.toggleExpand(node, isPlatformsTab) else viewModel.toggleCheck(node, isPlatformsTab)
+          }.padding(start = (16 + node.level * 20).dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          if (node.isGroup) {
+            Icon(imageVector = if (node.isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight, contentDescription = if (node.isExpanded) "Collapse" else "Expand", modifier = Modifier.size(24.dp))
+          } else Spacer(Modifier.width(24.dp))
+          TriStateCheckbox(state = node.checkedState, onClick = { viewModel.toggleCheck(node, isPlatformsTab) })
+          Text(node.name, Modifier.weight(0.45f), style = if (node.isGroup) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium, fontWeight = if (node.isGroup) FontWeight.SemiBold else FontWeight.Normal)
+          Text(node.apiLevel, Modifier.weight(0.12f), style = MaterialTheme.typography.bodySmall)
+          Text(node.revision, Modifier.weight(0.16f), style = MaterialTheme.typography.bodySmall)
+          val status = when (node.status) {
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.NOT_INSTALLED -> "Not installed"
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED -> "Installed"
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.UPDATE_AVAILABLE -> "Update available"
           }
-        },
-        update = { view ->
-          view.bindData(nodes) { clickedNode ->
-            viewModel.toggleCheck(clickedNode, isPlatformsTab)
-            view.refreshViews()
-          }
-        },
-        modifier = Modifier.fillMaxSize(),
-    )
+          Text(if (node.isGroup) "" else status, Modifier.weight(0.27f), style = MaterialTheme.typography.labelSmall, color = if (node.status == com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+      }
+    }
   }
 }
 
