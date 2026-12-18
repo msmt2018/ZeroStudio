@@ -477,9 +477,9 @@ fun OnboardingToolchainScreen(
         text = "进入应用",
         icon = Icons.Rounded.ChevronRight,
         contentDescriptionText = "完成引导并进入应用",
-        enabled = installComplete && sdkmanInstalled,
+        enabled = installComplete && sdkmanInstalled && sdkmanVersions.isNotEmpty(),
         onClick = {
-          if (installComplete && sdkmanInstalled) {
+          if (installComplete && sdkmanInstalled && sdkmanVersions.isNotEmpty()) {
             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
             onTelemetry("ToggleOn")
             onFinish()
