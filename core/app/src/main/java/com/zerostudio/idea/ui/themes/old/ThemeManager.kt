@@ -19,7 +19,6 @@ package com.zerostudio.idea.ui.themes.old
 
 import android.app.Activity
 import android.util.TypedValue
-import androidx.appcompat.app.AppCompatDelegate
 import com.google.android.material.color.DynamicColors
 import com.google.auto.service.AutoService
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
@@ -41,9 +40,7 @@ class ThemeManager : IThemeManager {
   override fun applyTheme(activity: Activity) {
     // Force update Night Mode configuration first
     val nightModePref = GeneralPreferences.uiMode
-    if (AppCompatDelegate.getDefaultNightMode() != nightModePref) {
-      AppCompatDelegate.setDefaultNightMode(nightModePref)
-    }
+    LegacyThemeRuntime.applyNightMode(nightModePref)
 
     // Apply Custom Static Theme
     val theme = getCurrentTheme()
@@ -105,10 +102,9 @@ class ThemeManager : IThemeManager {
   }
 
   private fun isNightModeActive(activity: Activity): Boolean {
-    val mode = AppCompatDelegate.getDefaultNightMode()
-    return when (mode) {
-      AppCompatDelegate.MODE_NIGHT_YES -> true
-      AppCompatDelegate.MODE_NIGHT_NO -> false
+    return when (LegacyThemeRuntime.currentNightMode()) {
+      androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES -> true
+      androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO -> false
       else -> activity.isSystemInDarkMode()
     }
   }
