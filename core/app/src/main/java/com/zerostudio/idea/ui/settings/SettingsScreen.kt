@@ -51,7 +51,6 @@ import androidx.fragment.app.commit
 import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
 import com.zerostudio.idea.fragments.IDEPreferencesFragment
 import com.zerostudio.idea.preferences.IPreference
-import com.zerostudio.idea.preferences.DeveloperOptionsPreferences
 import com.zerostudio.idea.preferences.PrivacyPreferences
 import com.zerostudio.idea.preferences.ProjectSettingPreferencesScreen
 import com.zerostudio.idea.preferences.SdkManagerPreference
@@ -204,6 +203,7 @@ private fun SettingsDestinationContent(
     )
     SettingsDestination.PROJECT -> ProjectSettingsScreen(modifier = modifier)
     SettingsDestination.BUILD_RUN -> BuildRunSettingsScreen(modifier = modifier)
+    SettingsDestination.DEVELOPER -> DeveloperSettingsScreen(modifier = modifier)
     SettingsDestination.ABOUT -> AboutScreen(
       onBack = {},
       modifier = modifier
@@ -254,7 +254,6 @@ private fun LegacySettingsHost(
           SettingsDestination.PROJECT -> ProjectSettingPreferencesScreen()
           SettingsDestination.SDK_MANAGER -> SdkManagerPreference()
           SettingsDestination.PRIVACY -> PrivacyPreferences()
-          SettingsDestination.DEVELOPER -> DeveloperOptionsPreferences()
           else -> return@AndroidView
         }
         fragmentManager.commit {
