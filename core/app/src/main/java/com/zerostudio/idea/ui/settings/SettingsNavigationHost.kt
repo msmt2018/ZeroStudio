@@ -6,6 +6,8 @@
 package com.zerostudio.idea.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ExperimentalActivityApi
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,12 +44,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.preference.Preference
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioAdaptiveNavigationScaffold
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioNavigationItem
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
 import com.zerostudio.idea.preferences.IDEPreferences
 import com.zerostudio.idea.preferences.IPreference
 import com.zerostudio.idea.preferences.IPreferenceGroup
@@ -55,6 +60,7 @@ import com.zerostudio.idea.preferences.SwitchPreference
 
 private const val PERSONALIZATION_KEY = "zerostudio_personalization"
 
+@OptIn(ExperimentalActivityApi::class)
 @Composable
 fun SettingsNavigationHost(onExit: () -> Unit) {
   val context = LocalContext.current
@@ -86,6 +92,8 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
   var previousRootKey by rememberSaveable { mutableStateOf(selectedRootKey) }
   val stack = remember { mutableStateListOf<IPreferenceGroup>() }
   var refreshToken by remember { mutableIntStateOf(0) }
+  var predictiveBackEnabled by rememberSaveable { mutableStateOf(GeneralPreferences.predictiveBackEnabled) }
+  var backProgress by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
 
   val isPersonalization = selectedRootKey == PERSONALIZATION_KEY
   val selectedRoot = rootGroups.firstOrNull { it.key == selectedRootKey } ?: rootGroups.firstOrNull()
@@ -101,7 +109,22 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
     }
   }
 
-  BackHandler(enabled = canNavigateBack) { navigateBack() }
+  if (canNavigateBack) {
+    if (predictiveBackEnabled) {
+      PredictiveBackHandler(enabled = true) { progress ->
+        try {
+          progress.collect { event -> backProgress = event.progress }
+          backProgress = 0f
+          navigateBack()
+        } catch (cancelled: CancellationException) {
+          backProgress = 0f
+          throw cancelled
+        }
+      }
+    } else {
+      BackHandler(enabled = true) { navigateBack() }
+    }
+  }
 
   ZeroStudioAdaptiveNavigationScaffold(
     title = title,
@@ -131,9 +154,21 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
       }
     }
   ) { padding ->
+    androidx.compose.foundation.layout.Box(
+      modifier = Modifier
+        .padding(padding)
+        .fillMaxSize()
+        .graphicsLayer {
+          val progress = backProgress.coerceIn(0f, 1f)
+          val scale = 1f - (0.018f * progress)
+          scaleX = scale
+          scaleY = scale
+          translationX = size.width * 0.055f * progress
+        }
+    ) {
     if (isPersonalization) {
       androidx.compose.foundation.layout.Box(modifier = Modifier.padding(padding)) {
-        PersonalizationScreen()
+        PersonalizationScreen(onPredictiveBackChanged = { predictiveBackEnabled = it })
       }
     } else if (currentGroup != null) {
       SettingsPreferenceGroupPage(
@@ -149,7 +184,8 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
         onChanged = { refreshToken++ }
       )
     } else {
-      Text("没有可显示的设置项", modifier = Modifier.padding(padding))
+      Text("没有可显示的设置项")
+    }
     }
   }
 }
