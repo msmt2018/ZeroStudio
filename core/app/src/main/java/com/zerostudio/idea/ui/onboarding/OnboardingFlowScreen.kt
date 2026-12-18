@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.components.rememberZeroStudioHazeState
+import com.zerostudio.idea.common.compose.adaptive.ZeroStudioContentWidth
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
@@ -75,14 +76,15 @@ fun OnboardingFlowScreen(
         darkTheme = isDark,
         hazeState = hazeState
       ) {
-        Column(
-          modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBars)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-          verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-          OnboardingHeader(
+        ZeroStudioContentWidth(maxWidth = 760.dp) {
+          Column(
+            modifier = Modifier
+              .fillMaxSize()
+              .windowInsetsPadding(WindowInsets.systemBars)
+              .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+          ) {
+            OnboardingHeader(
             stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 04",
             hapticLabel = "Haptic Ready",
             darkTheme = isDark,
@@ -137,6 +139,7 @@ fun OnboardingFlowScreen(
               )
             }
           }
+        }
         }
       }
     }
