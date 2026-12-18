@@ -66,7 +66,7 @@ fun SquircleProgressButton(
       .height(56.dp)
       .semantics { contentDescription = contentDescriptionText }
       .clickable(onClick = onClick),
-    level = LiquidGlassLevel.CTA,
+    level = LiquidGlassLevel.SQUIRCLE,
     shape = shape
   ) {
     Box(modifier = Modifier.fillMaxSize()) {
