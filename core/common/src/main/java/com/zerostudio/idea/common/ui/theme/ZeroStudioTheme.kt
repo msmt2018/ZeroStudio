@@ -13,6 +13,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.platform.LocalContext
 
@@ -31,7 +32,8 @@ fun ZeroStudioTheme(
   content: @Composable () -> Unit,
 ) {
   val context = LocalContext.current
-  val persistedConfig by ZeroStudioThemeRepository(context).config.collectAsState(
+  val themeRepository = remember(context) { ZeroStudioThemeRepository(context) }
+  val persistedConfig by themeRepository.config.collectAsState(
     initial = ZeroStudioThemeConfig()
   )
   val effectiveConfig = config ?: persistedConfig
