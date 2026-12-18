@@ -228,17 +228,17 @@ Gradle 的 Java 项目导入实现包括：
 
 | 源码 / 包 | 主要职责 |
 |---|---|
-| `plugins/gradle/src/org/jetbrains/plugins/gradle/service/execution/GradleExecutionHelper.java` | Tooling API 执行环境、连接和执行辅助 |
-| `plugins/gradle/src/org/jetbrains/plugins/gradle/service/execution/GradleInitScriptUtil.java` | 生成和管理 IDE 所需 Init Script |
+| `plugins/gradle/src/org/jetbrains/plugins/gradle/service/execution/GradleExecutionHelper.kt` | Tooling API 执行环境、连接和执行辅助 |
+| `plugins/gradle/src/org/jetbrains/plugins/gradle/service/execution/GradleInitScriptUtil.kt` | 生成和管理 IDE 所需 Init Script |
 | `plugins/gradle/src/org/jetbrains/plugins/gradle/service/execution/GradleWrapperHelper.java` | Wrapper 检测和相关辅助 |
 | `plugins/gradle/src/org/jetbrains/plugins/gradle/service/GradleInstallationManager.java` | Gradle 安装和发行版定位 |
-| `plugins/gradle/src/org/jetbrains/plugins/gradle/service/modelAction/GradleModelFetchActionRunner.java` | 模型抓取 Action 的执行辅助 |
-| `plugins/gradle/src/org/jetbrains/plugins/gradle/service/modelAction/GradleIdeaModelHolder.java` | 模型抓取结果的持有与访问 |
+| `plugins/gradle/src/org/jetbrains/plugins/gradle/service/modelAction/GradleModelFetchActionRunner.kt` | 模型抓取 Action 的执行辅助 |
+| `plugins/gradle/src/org/jetbrains/plugins/gradle/service/modelAction/GradleIdeaModelHolder.kt` | 模型抓取结果的持有与访问 |
 | `plugins/gradle/src/org/jetbrains/plugins/gradle/service/syncAction/` | Gradle 同步 Action、同步扩展和同步阶段逻辑 |
 | `plugins/gradle/src/org/jetbrains/plugins/gradle/service/project/` | 外部项目解析、数据树构建、Resolver 扩展 |
 | `plugins/gradle/src/org/jetbrains/plugins/gradle/service/task/` | 任务发现和执行管理 |
 | `plugins/gradle/src/org/jetbrains/plugins/gradle/model/` | Gradle 外部模型和 IDE 侧模型 DTO |
-| `plugins/gradle/tooling-extension/`（若当前分支存在） | Gradle 侧 Tooling Model / ModelBuilder 扩展实现 |
+| `plugins/gradle/tooling-extension-impl/`（若当前分支存在） | Gradle 侧 Tooling Model / ModelBuilder 扩展实现 |
 
 > 注意：上表是源码阅读入口地图，不保证每个类在所有 IDEA 版本中都保持相同名称或路径。应在目标 commit 中核对文件是否存在，并沿调用关系继续追踪。
 
@@ -803,3 +803,10 @@ ZeroStudio 当前架构文档记录了两条任务执行路径：
 
 只有完成这些检查后，才能把“源码级全量审计完成”作为研究结论。
 
+
+
+## 20. 第二轮源码核验补充
+
+第二轮基于 `msmt2018/intellij-community` 的实际文件进一步确认：当前同步不应被简化为单一 DataNode 导入链。除 `GradleProjectResolver` 生成 External System DataNode 兼容模型外，当前实现还包含 `GradleModelFetchAction`、`GradleModelControllerImpl`、`GradleSyncProjectConfigurator`、`GradleSyncContributor`、`GradleSyncExtension` 和 `WorkspaceModel.update` 构成的分阶段同步路径。详细调用链、类职责、时序图和 ZeroStudio 对照见 [Source Deep Dive](intellij-idea-gradle-integration-source-deep-dive.md)。
+
+源码路径校正：`GradleExecutionHelper`、`GradleInitScriptUtil`、`GradleModelFetchActionRunner`、`GradleIdeaModelHolder` 在当前 master 对应 Kotlin 源文件（`.kt`），Tooling Extension 实现位于 `plugins/gradle/tooling-extension-impl`。
