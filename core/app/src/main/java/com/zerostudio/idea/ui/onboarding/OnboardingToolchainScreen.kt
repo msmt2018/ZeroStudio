@@ -73,7 +73,7 @@ import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
 import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
 import com.zerostudio.idea.environment.EnvironmentInstallWorker
-import com.zerostudio.idea.viewmodel.onboarding.OdSdkSetupViewModel
+import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.libcommons.TerminalCommand
@@ -92,7 +92,7 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingToolchainScreen(
-  setupViewModel: OdSdkSetupViewModel,
+  setupViewModel: ToolchainInstallViewModel,
   onPrevious: () -> Unit,
   onFinish: () -> Unit,
   onTelemetry: (String) -> Unit
@@ -634,7 +634,7 @@ private fun ToolchainChoiceChip(label: String, selected: Boolean, onClick: () ->
 
 private suspend fun runToolchainInstall(
   context: Context,
-  setupViewModel: OdSdkSetupViewModel,
+  setupViewModel: ToolchainInstallViewModel,
   jdkVersion: String,
   sdkApi: String,
   buildTools: String,
@@ -740,7 +740,7 @@ private suspend fun runToolchainInstall(
   onProgress(1f)
 }
 
-private fun selectSdkNode(viewModel: OdSdkSetupViewModel, component: String, revision: String) {
+private fun selectSdkNode(viewModel: ToolchainInstallViewModel, component: String, revision: String) {
   fun update(node: SdkTreeNode) {
     if (node.isGroup) {
       node.children.forEach { child ->
@@ -791,7 +791,7 @@ private suspend fun awaitOnboardingEnvironmentWork(
 
 private fun refreshSdkmanJavaVersionsInRootfs(
   context: Context,
-  setupViewModel: OdSdkSetupViewModel
+  setupViewModel: ToolchainInstallViewModel
 ) {
   val mode = TerminalSettings.working_Mode
   if (mode == WorkingMode.ANDROID) {
@@ -824,7 +824,7 @@ sdk list java | tee "$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \t]+|[ \
 test -s "$SDKMAN_DIR/java-versions.txt"
 """.trimIndent()
 
-private fun installSdkmanInRootfs(context: Context, setupViewModel: OdSdkSetupViewModel) {
+private fun installSdkmanInRootfs(context: Context, setupViewModel: ToolchainInstallViewModel) {
   val mode = TerminalSettings.working_Mode
   if (mode == WorkingMode.ANDROID) {
     setupViewModel.setSdkmanError("请先在 Terminal 中选择并安装一个 Linux RootFS。")
@@ -852,7 +852,7 @@ private fun installSdkmanInRootfs(context: Context, setupViewModel: OdSdkSetupVi
 private fun installSdkmanJavaInRootfs(
   context: Context,
   version: String,
-  setupViewModel: OdSdkSetupViewModel
+  setupViewModel: ToolchainInstallViewModel
 ) {
   val mode = TerminalSettings.working_Mode
   if (mode == WorkingMode.ANDROID) {
