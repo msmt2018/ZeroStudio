@@ -121,7 +121,7 @@ class SdkmanRootfsCoordinator(context: Context) {
     set -Eeuo pipefail
     export SDKMAN_DIR=/opt/zerostudio/sdkman
     source "\$SDKMAN_DIR/bin/sdkman-init.sh"
-    sdk list java | tee "\$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \\t]+|[ \\t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "\$SDKMAN_DIR/java-versions.txt"
+    sdk list java | tee "\$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "\$SDKMAN_DIR/java-versions.txt"
     test -s "\$SDKMAN_DIR/java-versions.txt"
     touch "\$SDKMAN_DIR/.zerostudio-java-list.done"
   """.trimIndent()
