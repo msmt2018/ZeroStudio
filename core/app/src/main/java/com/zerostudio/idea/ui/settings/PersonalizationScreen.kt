@@ -5,13 +5,11 @@
  */
 package com.zerostudio.idea.ui.settings
 
-import android.app.Activity
 import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -79,38 +77,23 @@ import com.zerostudio.idea.common.compose.theme.ZeroStudioPresetTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemeSettings
-import com.zerostudio.idea.preferences.internal.GeneralPreferences
-import com.zerostudio.idea.ui.themes.IDETheme
-import com.zerostudio.idea.ui.themes.IThemeManager
 import org.json.JSONObject
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
   val context = LocalContext.current
-  val activity = context as? Activity
   val haptic = LocalHapticFeedback.current
   var settings by remember {
-    mutableStateOf(ZeroStudioThemePreferenceStore.read(context).synchronizedWithLegacy())
+    mutableStateOf(ZeroStudioThemePreferenceStore.read(context))
   }
   var showCreateDialog by rememberSaveable { mutableStateOf(false) }
   var customName by rememberSaveable { mutableStateOf(settings.customThemeName) }
   var customHex by rememberSaveable { mutableStateOf("#6750A4") }
 
-  fun updateSettings(next: ZeroStudioThemeSettings, legacyTheme: IDETheme? = null) {
+  fun updateSettings(next: ZeroStudioThemeSettings) {
     settings = next
     ZeroStudioThemePreferenceStore.write(context, next)
-    val mode = when (next.colorMode) {
-      ZeroStudioColorMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-      ZeroStudioColorMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-      ZeroStudioColorMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-    }
-    GeneralPreferences.uiMode = mode
-    AppCompatDelegate.setDefaultNightMode(mode)
-    legacyTheme?.let {
-      GeneralPreferences.selectedTheme = it.name
-      activity?.let { host -> IThemeManager.getInstance().applyTheme(host) }
-    }
   }
 
   val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -132,7 +115,7 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
           customThemeName = name,
           customSeedArgb = seed.value.toLong()
         )
-        updateSettings(next, IDETheme.DEFAULT)
+        updateSettings(next)
         Toast.makeText(context, "主题已导入：$name", Toast.LENGTH_SHORT).show()
       }.onFailure {
         Toast.makeText(context, "主题导入失败：${it.message}", Toast.LENGTH_LONG).show()
@@ -175,11 +158,7 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
         isDark = settings.colorMode == ZeroStudioColorMode.DARK ||
           (settings.colorMode == ZeroStudioColorMode.SYSTEM && androidx.compose.foundation.isSystemInDarkTheme()),
         onDynamicColorChanged = { enabled ->
-          val target = if (enabled) IDETheme.MATERIAL_YOU else settings.preset.toIdeTheme()
-          updateSettings(
-            settings.copy(dynamicColor = enabled, monet = null, customSeedArgb = null),
-            target
-          )
+          updateSettings(settings.copy(dynamicColor = enabled, monet = null, customSeedArgb = null))
         },
         onAmoledChanged = { enabled ->
           updateSettings(settings.copy(amoledDark = enabled))
@@ -205,16 +184,13 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
                     customThemeName = "",
                     customSeedArgb = null
                   )
-                  updateSettings(next, theme)
+                  updateSettings(next)
                 }
               )
               MonetThemeSection(
                 selected = settings.monet,
                 onSelect = { monet ->
-                  updateSettings(
-                    settings.copy(monet = monet, dynamicColor = false, customSeedArgb = null),
-                    monet.toIdeTheme()
-                  )
+                  updateSettings(settings.copy(monet = monet, dynamicColor = false, customSeedArgb = null))
                 }
               )
             }
@@ -301,7 +277,7 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
                   customThemeName = customName.ifBlank { "自定义主题" },
                   customSeedArgb = color.value.toLong()
                 )
-                updateSettings(next, IDETheme.DEFAULT)
+                updateSettings(next)
                 showCreateDialog = false
               }
               .onFailure {
@@ -393,10 +369,10 @@ private fun ThemeSystemOptions(
 @Composable
 private fun ThemePresetSection(
   settings: ZeroStudioThemeSettings,
-  onSelect: (IDETheme) -> Unit
+  onSelect: (ZeroStudioPresetTheme) -> Unit
 ) {
   val context = LocalContext.current
-  val themes = IDETheme.entries.filter { !it.isDynamic && !it.name.startsWith("MONET_") }
+  val themes = ZeroStudioPresetTheme.entries
   SettingsSectionCard(title = "预设主题", subtitle = "选择 ZeroStudio 的基础色彩方案", icon = Icons.Rounded.ColorLens) {
     FlowRow(
       modifier = Modifier.fillMaxWidth(),
@@ -404,10 +380,10 @@ private fun ThemePresetSection(
       verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
       themes.forEach { theme ->
-        val selected = GeneralPreferences.selectedTheme == theme.name && settings.customSeedArgb == null
+        val selected = settings.preset == theme && settings.customSeedArgb == null
         ThemeSwatch(
-          title = context.getString(theme.title),
-          color = theme.seedColor(),
+          title = theme.label,
+          color = theme.seed,
           selected = selected,
           onClick = { onSelect(theme) }
         )
@@ -578,104 +554,4 @@ private fun SettingsSwitchRow(
     }
     Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
   }
-}
-
-private fun ZeroStudioThemeSettings.synchronizedWithLegacy(): ZeroStudioThemeSettings {
-  val current = IDETheme.safeValueOf(GeneralPreferences.selectedTheme)
-  val mode = when (GeneralPreferences.uiMode) {
-    AppCompatDelegate.MODE_NIGHT_NO -> ZeroStudioColorMode.LIGHT
-    AppCompatDelegate.MODE_NIGHT_YES -> ZeroStudioColorMode.DARK
-    else -> ZeroStudioColorMode.SYSTEM
-  }
-  return copy(
-    colorMode = mode,
-    dynamicColor = current.isDynamic,
-    monet = current.toMonet()
-  )
-}
-
-private fun IDETheme.toMonet(): ZeroStudioMonetTheme? = when (this) {
-  IDETheme.MONET_ROSE -> ZeroStudioMonetTheme.ROSE
-  IDETheme.MONET_PEACH -> ZeroStudioMonetTheme.PEACH
-  IDETheme.MONET_AMBER -> ZeroStudioMonetTheme.AMBER
-  IDETheme.MONET_LIME -> ZeroStudioMonetTheme.LIME
-  IDETheme.MONET_SAGE -> ZeroStudioMonetTheme.SAGE
-  IDETheme.MONET_TEAL -> ZeroStudioMonetTheme.TEAL
-  IDETheme.MONET_SKY -> ZeroStudioMonetTheme.SKY
-  IDETheme.MONET_INDIGO -> ZeroStudioMonetTheme.INDIGO
-  IDETheme.MONET_PLUM -> ZeroStudioMonetTheme.PLUM
-  IDETheme.MONET_FUCHSIA -> ZeroStudioMonetTheme.FUCHSIA
-  else -> null
-}
-
-private fun ZeroStudioPresetTheme.toIdeTheme(): IDETheme = when (this) {
-  ZeroStudioPresetTheme.SAKURA -> IDETheme.SAKURA_PINK
-  ZeroStudioPresetTheme.BAY -> IDETheme.BLUE_WAVE
-  ZeroStudioPresetTheme.MEADOW -> IDETheme.MINTY_FRESH
-  ZeroStudioPresetTheme.AUTUMN -> IDETheme.AUTUMN_BREEZE
-  ZeroStudioPresetTheme.CORAL -> IDETheme.CORAL_REEF
-  ZeroStudioPresetTheme.VIOLET -> IDETheme.ROYAL_AMETHYST
-  ZeroStudioPresetTheme.TEAL -> IDETheme.MONET_TEAL
-  ZeroStudioPresetTheme.CRIMSON -> IDETheme.CRIMSON_RED
-  ZeroStudioPresetTheme.INDIGO -> IDETheme.AZURE_SKY
-  ZeroStudioPresetTheme.ICE -> IDETheme.ARCTIC_ICE
-  ZeroStudioPresetTheme.NEUTRAL -> IDETheme.SLATE_GREY
-  ZeroStudioPresetTheme.MINIMAL -> IDETheme.INK_PAPER
-  ZeroStudioPresetTheme.POLAR -> IDETheme.NORDIC_FROST
-  ZeroStudioPresetTheme.AMBER -> IDETheme.COFFEE_ROAST
-  ZeroStudioPresetTheme.GOLD -> IDETheme.GOLDEN_HOUR
-  ZeroStudioPresetTheme.CLAUDE -> IDETheme.DEFAULT
-}
-
-private fun IDETheme.toZeroStudioPreset(): ZeroStudioPresetTheme = when (this) {
-  IDETheme.SAKURA_PINK -> ZeroStudioPresetTheme.SAKURA
-  IDETheme.BLUE_WAVE, IDETheme.AZURE_SKY -> ZeroStudioPresetTheme.BAY
-  IDETheme.MINTY_FRESH, IDETheme.ZEN_MATCHA, IDETheme.FOREST_MOSS -> ZeroStudioPresetTheme.MEADOW
-  IDETheme.SUNNY_GLOW, IDETheme.AUTUMN_BREEZE -> ZeroStudioPresetTheme.AUTUMN
-  IDETheme.CORAL_REEF, IDETheme.VOLCANIC_MAGMA -> ZeroStudioPresetTheme.CORAL
-  IDETheme.ROYAL_AMETHYST, IDETheme.ELECTRIC_VIOLET, IDETheme.LAVENDER_BLUSH -> ZeroStudioPresetTheme.VIOLET
-  IDETheme.MONET_TEAL -> ZeroStudioPresetTheme.TEAL
-  IDETheme.CRIMSON_RED, IDETheme.CARBON_RED -> ZeroStudioPresetTheme.CRIMSON
-  IDETheme.ARCTIC_ICE, IDETheme.NORDIC_FROST -> ZeroStudioPresetTheme.ICE
-  IDETheme.SLATE_GREY, IDETheme.INK_PAPER -> ZeroStudioPresetTheme.NEUTRAL
-  IDETheme.COFFEE_ROAST -> ZeroStudioPresetTheme.AMBER
-  IDETheme.GOLDEN_HOUR -> ZeroStudioPresetTheme.GOLD
-  else -> ZeroStudioPresetTheme.CLAUDE
-}
-
-private fun ZeroStudioMonetTheme.toIdeTheme(): IDETheme = when (this) {
-  ZeroStudioMonetTheme.ROSE, ZeroStudioMonetTheme.LILY, ZeroStudioMonetTheme.GIVERNY -> IDETheme.MONET_ROSE
-  ZeroStudioMonetTheme.PEACH, ZeroStudioMonetTheme.SUNRISE -> IDETheme.MONET_PEACH
-  ZeroStudioMonetTheme.AMBER, ZeroStudioMonetTheme.HAYSTACK, ZeroStudioMonetTheme.VENICE -> IDETheme.MONET_AMBER
-  ZeroStudioMonetTheme.LIME -> IDETheme.MONET_LIME
-  ZeroStudioMonetTheme.SAGE -> IDETheme.MONET_SAGE
-  ZeroStudioMonetTheme.TEAL -> IDETheme.MONET_TEAL
-  ZeroStudioMonetTheme.SKY -> IDETheme.MONET_SKY
-  ZeroStudioMonetTheme.INDIGO, ZeroStudioMonetTheme.ROUEN -> IDETheme.MONET_INDIGO
-  ZeroStudioMonetTheme.PLUM -> IDETheme.MONET_PLUM
-  ZeroStudioMonetTheme.FUCHSIA -> IDETheme.MONET_FUCHSIA
-}
-
-private fun IDETheme.seedColor(): Color = schemeLight?.primary ?: when (this) {
-  IDETheme.BLUE_WAVE -> Color(0xFF4378A2)
-  IDETheme.SUNNY_GLOW, IDETheme.GOLDEN_HOUR -> Color(0xFFE6A938)
-  IDETheme.CRIMSON_RED, IDETheme.CARBON_RED -> Color(0xFFB83B5E)
-  IDETheme.ROYAL_AMETHYST, IDETheme.ELECTRIC_VIOLET -> Color(0xFF7C4DFF)
-  IDETheme.MINTY_FRESH, IDETheme.ZEN_MATCHA, IDETheme.FOREST_MOSS -> Color(0xFF627F55)
-  IDETheme.SAKURA_PINK -> Color(0xFFF2B8C6)
-  IDETheme.AUTUMN_BREEZE, IDETheme.COFFEE_ROAST -> Color(0xFF9C6644)
-  IDETheme.CORAL_REEF, IDETheme.VOLCANIC_MAGMA -> Color(0xFFE86A42)
-  IDETheme.AZURE_SKY, IDETheme.OCEANIC_ABYSS -> Color(0xFF3B4CCA)
-  IDETheme.ARCTIC_ICE, IDETheme.NORDIC_FROST -> Color(0xFF56CFE1)
-  IDETheme.MONET_ROSE -> Color(0xFFB85A76)
-  IDETheme.MONET_PEACH -> Color(0xFFD97B48)
-  IDETheme.MONET_AMBER -> Color(0xFF9B6B32)
-  IDETheme.MONET_LIME -> Color(0xFF6D8B45)
-  IDETheme.MONET_SAGE -> Color(0xFF66846B)
-  IDETheme.MONET_TEAL -> Color(0xFF2A8C82)
-  IDETheme.MONET_SKY -> Color(0xFF4B83A8)
-  IDETheme.MONET_INDIGO -> Color(0xFF4B5C9C)
-  IDETheme.MONET_PLUM -> Color(0xFF76517F)
-  IDETheme.MONET_FUCHSIA -> Color(0xFF9A4D83)
-  else -> Color(0xFF6750A4)
 }
