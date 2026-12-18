@@ -55,8 +55,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -77,8 +75,6 @@ import com.zerostudio.idea.ui.onboarding.components.OnboardingGlassLevel
 import com.zerostudio.idea.ui.onboarding.components.OnboardingVisualTokens
 import com.zerostudio.idea.ui.onboarding.components.onboardingGlassSurface
 import com.zerostudio.idea.ui.onboarding.components.onboardingLiquidWell
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 private data class PermissionEntry(
     val title: String,
@@ -104,32 +100,19 @@ fun OnboardingComposeScreen(
 ) {
     var page by remember { mutableIntStateOf(0) }
     var useDarkTheme by remember { mutableStateOf(darkTheme) }
-    val scope = rememberCoroutineScope()
     var selectedCapability by remember { mutableIntStateOf(0) }
     var expandedTool by remember { mutableStateOf("Android NDK") }
     var replaying by remember { mutableStateOf(false) }
-    var terminalProgress by remember { mutableIntStateOf(100) }
+    var terminalProgress by remember { mutableIntStateOf(0) }
     val permissions = remember {
         mutableStateListOf(
-            PermissionEntry("通知权限", "显示 Gradle 构建与终端后台任务进度。", Icons.Outlined.Notifications, true),
+            PermissionEntry("通知权限", "显示 Gradle 构建与终端后台任务进度。", Icons.Outlined.Notifications),
             PermissionEntry("存储权限", "读写项目源码、依赖缓存与构建产物。", Icons.Outlined.Storage),
             PermissionEntry("所有文件访问权限", "支持外部工作区导入与 Git 仓库管理。", Icons.Outlined.Lock),
             PermissionEntry("安装软件包", "编译完成后直接部署并调试目标 APK。", Icons.Outlined.Code)
         )
     }
     val grantedCount = permissions.count { it.grantedInitially }
-
-    LaunchedEffect(replaying) {
-        if (replaying) {
-            terminalProgress = 15
-            delay(280)
-            terminalProgress = 65
-            delay(370)
-            terminalProgress = 100
-            replaying = false
-        }
-    }
-
     OnboardingAmbientBackground(
         page = page,
         darkTheme = useDarkTheme,
@@ -161,12 +144,8 @@ fun OnboardingComposeScreen(
                             entries = permissions,
                             onRequest = onRequestPermission,
                             onRequestAll = {
-                                scope.launch {
-                                    permissions.filterNot { it.grantedInitially }.forEach { entry ->
-                                        onRequestPermission(entry.title)
-                                        delay(OnboardingVisualTokens.PermissionCascadeDelayMillis)
-                                    }
-                                }
+                                permissions.filterNot { it.grantedInitially }
+                                    .forEach { entry -> onRequestPermission(entry.title) }
                             }
                         )
                         2 -> ToolchainPage(
@@ -176,7 +155,7 @@ fun OnboardingComposeScreen(
                         else -> TerminalPage(
                             progress = terminalProgress,
                             replaying = replaying,
-                            onReplay = { replaying = true }
+                            onReplay = { /* Runtime-backed PTY replay is not wired yet. */ }
                         )
                     }
                 }
@@ -402,7 +381,7 @@ private fun ToolchainPage(expandedTool: String, onExpand: (String) -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(version, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            if (index == 0) Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
+                            if (index == 0) Icon(Icons.Outlined.Terminal, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -417,7 +396,7 @@ private fun ToolchainPage(expandedTool: String, onExpand: (String) -> Unit) {
 
 @Composable
 private fun TerminalPage(progress: Int, replaying: Boolean, onReplay: () -> Unit) {
-    PageHeading("终端初始化", "正在部署 Zsh PTY、JDK 17 与 Android SDK 工具链。", Icons.Outlined.Terminal)
+    PageHeading("终端初始化", "等待启动真实环境初始化任务；此页面不会伪造安装进度或成功状态。", Icons.Outlined.Terminal)
     Card(
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         shape = RoundedCornerShape(22.dp),
@@ -425,7 +404,7 @@ private fun TerminalPage(progress: Int, replaying: Boolean, onReplay: () -> Unit
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("环境配置就绪", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text("等待初始化服务", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Text("$progress%", fontFamily = FontFamily.Monospace)
             }
             androidx.compose.material3.LinearProgressIndicator(
@@ -435,10 +414,10 @@ private fun TerminalPage(progress: Int, replaying: Boolean, onReplay: () -> Unit
         }
     }
     listOf(
-        "OpenJDK 17.0.13 LTS" to "已校验",
-        "SDK Platform 35 & Build-Tools 35.0.0" to "已解压",
-        "Android NDK r27c & CMake 3.30.5" to "已链接",
-        "Zsh 5.9 PTY & Git 2.47.1" to "就绪"
+        "JDK" to "等待环境检测",
+        "Android SDK / Build-Tools" to "等待环境检测",
+        "Android NDK / CMake" to "等待环境检测",
+        "Zsh PTY / Git" to "等待环境检测"
     ).forEach { (name, state) ->
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
@@ -446,7 +425,7 @@ private fun TerminalPage(progress: Int, replaying: Boolean, onReplay: () -> Unit
         ) {
             Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
             Text(name, modifier = Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.bodyMedium)
-            Text(state, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelSmall)
+            Text(state, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
         }
     }
     Surface(
@@ -458,26 +437,16 @@ private fun TerminalPage(progress: Int, replaying: Boolean, onReplay: () -> Unit
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("zerostudio@android:~$ init-env", color = Color(0xFFE6E0E9),
                     fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                Text(
-                    "重放日志",
-                    color = Color(0xFFCFBCFF),
-                    modifier = Modifier.clickable(enabled = !replaying, onClick = onReplay).padding(6.dp),
-                    fontSize = 12.sp
-                )
+                Text("日志由运行时提供", color = Color(0xFFCFBCFF), modifier = Modifier.padding(6.dp), fontSize = 12.sp)
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                when (progress) {
-                    in 0..20 -> "正在重新初始化..."
-                    in 21..80 -> "正在校验 NDK 与 JDK 17..."
-                    else -> "环境配置就绪"
-                },
+                 "等待 Onboarding runtime 提供真实 PTY 输出与安装状态…",
                 color = Color(0xFFB8E6C1),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 12.sp
             )
-            if (replaying) CircularProgressIndicator(modifier = Modifier.padding(top = 8.dp).size(18.dp), strokeWidth = 2.dp)
-        }
+                    }
     }
 }
 
