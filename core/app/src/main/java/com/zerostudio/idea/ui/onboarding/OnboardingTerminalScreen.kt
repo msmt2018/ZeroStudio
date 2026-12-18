@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -66,6 +67,7 @@ import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 @Composable
 fun OnboardingTerminalScreen(
   viewModel: TerminalInitializationViewModel,
+  onPrevious: () -> Unit,
   onNext: () -> Unit
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -276,18 +278,25 @@ fun OnboardingTerminalScreen(
       )
     }
 
-    SquircleProgressButton(
-      currentStep = 2,
-      totalSteps = 4,
-      icon = Icons.Rounded.CheckCircle,
-      text = if (state.rootfsReady) "继续" else "等待 RootFS 初始化",
-      contentDescriptionText = "进入工具链安装，第 3 页共 4 页",
-      enabled = state.rootfsReady,
-      onClick = {
-        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-        onNext()
-      }
-    )
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+      TextButton(onClick = onPrevious) { Text("上一步") }
+      SquircleProgressButton(
+        currentStep = 2,
+        totalSteps = 4,
+        icon = Icons.Rounded.CheckCircle,
+        text = if (state.rootfsReady) "继续" else "等待 RootFS 初始化",
+        contentDescriptionText = "进入工具链安装，第 3 页共 4 页",
+        enabled = state.rootfsReady,
+        onClick = {
+          haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+          onNext()
+        }
+      )
+    }
   }
 }
 
@@ -352,7 +361,7 @@ private fun backendLabel(id: String): String = when (id) {
 
 private fun distroIcon(id: String) = when (id) {
   "ubuntu" -> Icons.Rounded.Laptop
-  "debian" -> Icons.Rounded.Architecture
+  "debian" -> Icons.Rounded.Settings
   "alpine" -> Icons.Rounded.Android
   else -> Icons.Rounded.Terminal
 }
