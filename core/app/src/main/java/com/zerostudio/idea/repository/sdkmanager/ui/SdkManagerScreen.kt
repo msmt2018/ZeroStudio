@@ -25,6 +25,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -282,52 +285,103 @@ fun SdkTreeViewWrapper(
             node.apiLevel.contains(query, ignoreCase = true) ||
             node.revision.contains(query, ignoreCase = true)
         if (matches) add(node)
-        if (node.isGroup && showDetails) {
-          node.children.forEach(::append)
-        } else if (node.isGroup && node.isExpanded) {
-          node.children.forEach(::append)
-        }
+        if (node.isGroup && showDetails) node.children.forEach(::append)
+        else if (node.isGroup && node.isExpanded) node.children.forEach(::append)
       }
       nodes.forEach(::append)
     }
   }
-  Column(modifier = Modifier.fillMaxSize()) {
-    Text(
-      text = if (isPlatformsTab) "Each Android SDK Platform package includes the Android platform and sources pertaining to an API level by default." else "Manager for the Android SDK Tools used by AndroidIDE.",
-      style = MaterialTheme.typography.bodySmall,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.padding(16.dp),
-    )
-    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-      Text("Name", Modifier.weight(0.45f), fontWeight = FontWeight.SemiBold)
-      Text("API", Modifier.weight(0.12f), fontWeight = FontWeight.SemiBold)
-      Text("Revision", Modifier.weight(0.16f), fontWeight = FontWeight.SemiBold)
-      Text("Status", Modifier.weight(0.27f), fontWeight = FontWeight.SemiBold)
-    }
-    HorizontalDivider()
-    LazyColumn(Modifier.fillMaxSize()) {
-      items(items = visibleNodes, key = { it.id }) { node ->
-        Row(
-          modifier = Modifier.fillMaxWidth().clickable {
-            if (node.isGroup) viewModel.toggleExpand(node, isPlatformsTab) else viewModel.toggleCheck(node, isPlatformsTab)
-          }.padding(start = (16 + node.level * 20).dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          if (node.isGroup) {
-            Icon(imageVector = if (node.isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight, contentDescription = if (node.isExpanded) "Collapse" else "Expand", modifier = Modifier.size(24.dp))
-          } else Spacer(Modifier.width(24.dp))
-          TriStateCheckbox(state = node.checkedState, onClick = { viewModel.toggleCheck(node, isPlatformsTab) })
-          Text(node.name, Modifier.weight(0.45f), style = if (node.isGroup) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium, fontWeight = if (node.isGroup) FontWeight.SemiBold else FontWeight.Normal)
-          Text(node.apiLevel, Modifier.weight(0.12f), style = MaterialTheme.typography.bodySmall)
-          Text(node.revision, Modifier.weight(0.16f), style = MaterialTheme.typography.bodySmall)
-          val status = when (node.status) {
-            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.NOT_INSTALLED -> "Not installed"
-            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED -> "Installed"
-            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.UPDATE_AVAILABLE -> "Update available"
+
+  Surface(
+      modifier = Modifier.fillMaxSize(),
+      shape = MaterialTheme.shapes.extraLarge,
+      color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+  ) {
+    if (visibleNodes.isEmpty()) {
+      Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text("未找到匹配的 SDK 软件包", color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    } else {
+      LazyColumn(
+          modifier = Modifier.fillMaxSize(),
+          contentPadding = PaddingValues(vertical = 4.dp),
+      ) {
+        items(items = visibleNodes, key = { it.id }) { node ->
+          val statusLabel = when (node.status) {
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.NOT_INSTALLED -> "未安装"
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED -> "已安装"
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.UPDATE_AVAILABLE -> "可更新"
           }
-          Text(if (node.isGroup) "" else status, Modifier.weight(0.27f), style = MaterialTheme.typography.labelSmall, color = if (node.status == com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+          val statusColor = when (node.status) {
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.NOT_INSTALLED -> MaterialTheme.colorScheme.onSurfaceVariant
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED -> MaterialTheme.colorScheme.primary
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.UPDATE_AVAILABLE -> MaterialTheme.colorScheme.tertiary
+          }
+          Row(
+              modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable {
+                    if (node.isGroup) viewModel.toggleExpand(node, isPlatformsTab)
+                    else viewModel.toggleCheck(node, isPlatformsTab)
+                  }
+                  .padding(
+                      start = (12 + node.level * 20).dp,
+                      end = 16.dp,
+                      top = 10.dp,
+                      bottom = 10.dp,
+                  ),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            if (node.isGroup) {
+              IconButton(
+                  onClick = { viewModel.toggleExpand(node, isPlatformsTab) },
+                  modifier = Modifier.size(32.dp),
+              ) {
+                Icon(
+                    imageVector = if (node.isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
+                    contentDescription = if (node.isExpanded) "收起" else "展开",
+                )
+              }
+            } else {
+              Spacer(Modifier.width(32.dp))
+            }
+            TriStateCheckbox(
+                state = node.checkedState,
+                onClick = { viewModel.toggleCheck(node, isPlatformsTab) },
+            )
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                  node.name,
+                  style = if (node.isGroup) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                  fontWeight = if (node.isGroup) FontWeight.SemiBold else FontWeight.Normal,
+              )
+              val metadata = listOf(node.apiLevel, node.revision).filter { it.isNotBlank() }.joinToString(" · ")
+              if (metadata.isNotBlank()) {
+                Text(metadata, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+            }
+            if (!node.isGroup) {
+              Surface(
+                  shape = MaterialTheme.shapes.large,
+                  color = when (node.status) {
+                    com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED -> MaterialTheme.colorScheme.secondaryContainer
+                    com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.UPDATE_AVAILABLE -> MaterialTheme.colorScheme.tertiaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                  },
+              ) {
+                Text(
+                    statusLabel,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = statusColor,
+                )
+              }
+            }
+          }
+          HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
       }
     }
   }
