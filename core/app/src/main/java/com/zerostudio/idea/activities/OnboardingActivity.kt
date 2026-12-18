@@ -20,7 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.R
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
-import com.zerostudio.idea.fragments.onboarding.OdSdkSetupViewModel
+import com.zerostudio.idea.viewmodel.onboarding.OdSdkSetupViewModel
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
