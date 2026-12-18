@@ -267,6 +267,8 @@ fun PersonalizationScreen() {
       }
     }
 
+    PredictiveBackPreference()
+
     if (showCreateDialog) {
       AlertDialog(
         onDismissRequest = { showCreateDialog = false },
