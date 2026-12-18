@@ -68,7 +68,8 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.weight
-import com.zerostudio.idea.common.compose.adaptive.ZeroStudioTwoPaneLayout
+import com.zerostudio.idea.common.compose.adaptive.ZeroStudioFoldAwareTwoPaneLayout
+import com.zerostudio.idea.common.compose.adaptive.rememberZeroStudioFoldableInfo
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioWindowClass
 import com.zerostudio.idea.common.compose.adaptive.rememberZeroStudioWindowClass
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
@@ -165,9 +166,10 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
         }
       )
 
-      val windowClass = rememberZeroStudioWindowClass()
+      val foldableInfo = rememberZeroStudioFoldableInfo()
+      val windowClass = if (foldableInfo.isSeparating) ZeroStudioWindowClass.EXPANDED else rememberZeroStudioWindowClass()
       if (windowClass == ZeroStudioWindowClass.EXPANDED) {
-        ZeroStudioTwoPaneLayout(
+        ZeroStudioFoldAwareTwoPaneLayout(
           masterWidth = 430.dp,
           master = {
             Column(
