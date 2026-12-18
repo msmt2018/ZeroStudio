@@ -166,22 +166,6 @@ Workspace / GradleProject / AndroidModule / JavaModule
 | IDE 与构建耦合 | 项目模型初始化与执行链路存在关联 | 构建执行独立于 Workspace |
 | 维护负担 | AGP DTO、序列化 Adapter、代理接口持续维护 | 优先使用 Gradle 官方模型和插件扩展机制 |
 
-### 2.3 本次重构不是换一种 IPC 编码
-
-仓库原有 `tooling/transport-design/` 提出过 Protobuf 替换 JSON-RPC + Gson 的方案。该方案仍然保留：
-
-- 独立 Tooling JVM。
-- 独立 Tooling JAR。
-- Android 与 Worker 之间的 stdin/stdout IPC。
-- 自定义消息协议。
-- 自定义 DTO 投影和模型传输。
-
-因此，它只能降低特定传输开销，不能实现本设计的目标。**Protobuf 不应被视为本架构的最终替代方案，也不应以“换协议”代替移除不必要的中间层。**
-
-旧传输设计可作为历史研究资料保留，但其“推荐结论”不再作为目标架构依据。
-
----
-
 ## 3. 核心架构原则与不可违反的约束
 
 ### 3.1 总体原则
@@ -211,7 +195,7 @@ Workspace / GradleProject / AndroidModule / JavaModule
 
 - 不把 Tooling JVM 中的对象包装成 `IProject`、`IAndroidProject` 远程接口。
 - 不让 Android 端通过 RPC 代理方法访问远端对象。
-- 不建立 Gson / Protobuf 等协议来复制任意 Gradle/AGP 对象图。
+- 不建立自定义序列化协议来复制任意 Gradle/AGP 对象图。
 - 不让 UI 持有 Gradle Daemon 内部对象或 AGP 内部对象。
 - 不把项目类型接口作为构建执行的必要条件。
 
@@ -1667,14 +1651,6 @@ ZeroStudio 达到以下状态时，才可认为完成核心架构迁移：
 
 **理由：** IDE 项目理解能力不能反向成为 Gradle 本身构建的必要条件。
 
-### ADR-010：旧 Protobuf IPC 方案不作为最终架构
-
-**决策：** `tooling/transport-design/` 的 Protobuf IPC 设计保留为历史技术研究，不作为本次目标架构。
-
-**理由：** 它仍然保留独立 Worker、IPC、DTO 和模型投影，没有实现消除中间业务协议的目标。
-
----
-
 ## 22. 术语与官方资料
 
 ### 22.1 术语
@@ -1728,6 +1704,5 @@ ZeroStudio 应演进为：
 4. **Kotlin DSL / Groovy DSL 由独立 Script Integration 支持。**
 5. **Tooling API 优先直接集成 APK，但 ART 兼容性必须以 PoC 为准。**
 6. **Gradle Daemon 保留独立运行环境。**
-7. **不再用 JSON-RPC、Gson 或 Protobuf 替代方案维持一套自定义远程模型系统。**
 
 这份文档定义目标架构。后续源码改造必须以此为约束，先建立统一执行 Facade 和 ART PoC，再迁移 Workspace、AGP 与 Script Integration；不能先删除旧实现导致构建链路中断，也不能在新代码中继续扩大旧代理架构。
