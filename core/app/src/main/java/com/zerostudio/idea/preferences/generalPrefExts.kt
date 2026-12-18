@@ -17,7 +17,6 @@
 
 package com.zerostudio.idea.preferences
 
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.preference.Preference
 import com.zerostudio.idea.R
@@ -26,9 +25,6 @@ import com.zerostudio.idea.repository.materials.JavaDecompilerRuntime
 import com.zerostudio.idea.resources.R.drawable
 import com.zerostudio.idea.resources.R.string
 import com.zerostudio.idea.resources.localization.LocaleProvider
-import com.zerostudio.idea.ui.themes.IDETheme
-import com.zerostudio.idea.ui.themes.IThemeManager
-import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 
 @Parcelize
@@ -54,9 +50,6 @@ class InterfaceConfig(
 ) : IPreferenceGroup() {
 
   init {
-    addPreference(UiMode())
-
-    addPreference(ThemeSelector())
     addPreference(LocaleSelector())
     addPreference(DecompilerEngineSelector())
   }
@@ -86,76 +79,6 @@ class TerminalConfig(
 
   init {
     addPreference(UseSytemShell())
-  }
-}
-
-@Parcelize
-class UiMode(
-    override val key: String = GeneralPreferences.UI_MODE,
-    override val title: Int = R.string.idepref_general_uiMode,
-    override val summary: Int? = R.string.idepref_general_uiMode_summary,
-    override val icon: Int? = R.drawable.ic_ui_mode,
-) : SingleChoicePreference() {
-
-  @IgnoredOnParcel override val dialogCancellable = true
-
-  override fun getEntries(preference: Preference): Array<PreferenceChoices.Entry> {
-    val context = preference.context
-    val currentUiMode = GeneralPreferences.uiMode
-
-    return Array(3) { index ->
-      val (label, mode) =
-          when (index) {
-            0 -> context.getString(R.string.uiMode_light) to AppCompatDelegate.MODE_NIGHT_NO
-            1 -> context.getString(R.string.uiMode_dark) to AppCompatDelegate.MODE_NIGHT_YES
-            2 ->
-                context.getString(R.string.uiMode_system) to
-                    AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-            else -> throw IllegalStateException("Invalid index")
-          }
-
-      PreferenceChoices.Entry(label, currentUiMode == mode, mode)
-    }
-  }
-
-  override fun onChoiceConfirmed(
-      preference: Preference,
-      entry: PreferenceChoices.Entry?,
-      position: Int,
-  ) {
-    GeneralPreferences.uiMode = (entry?.data as? Int?) ?: AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-  }
-}
-
-@Parcelize
-class ThemeSelector(
-    override val key: String = GeneralPreferences.SELECTED_THEME,
-    override val title: Int = R.string.idepref_general_themeSelector_title,
-    override val summary: Int? = R.string.idepref_general_themeSelector_summary,
-    override val icon: Int? = R.drawable.ic_color_scheme,
-) : SingleChoicePreference() {
-
-  @IgnoredOnParcel private val themes = IDETheme.entries
-
-  override fun getEntries(preference: Preference): Array<PreferenceChoices.Entry> {
-    val context = preference.context
-    val currentTheme = IThemeManager.getInstance().getCurrentTheme()
-    return Array(themes.size) { index ->
-      val ideTheme = themes[index]
-      PreferenceChoices.Entry(
-          label = ContextCompat.getString(context, ideTheme.title),
-          _isChecked = currentTheme.name == ideTheme.name,
-          data = ideTheme,
-      )
-    }
-  }
-
-  override fun onChoiceConfirmed(
-      preference: Preference,
-      entry: PreferenceChoices.Entry?,
-      position: Int,
-  ) {
-    GeneralPreferences.selectedTheme = (entry?.data as? IDETheme?)?.name ?: IDETheme.DEFAULT.name
   }
 }
 
