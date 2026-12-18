@@ -350,18 +350,33 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     <main class="relative z-10 flex-1 flex flex-col gap-gutter-md">
       <!-- Compact 3D Gradle Hero + Title -->
       <section class="liquid-glass-card rounded-xl p-gutter-md flex items-center gap-gutter-md">
-        <img src="https://lh3.googleusercontent.com/aida/ALJJyrB7ZYTmcQxz0Uj-SVhF40q6HlWdkgUEsadHMTwVwJ9Al5PPDCNSfYpZPfAB-dd0EtFFZ86VxCz_34zBOdGappwLMDFNkPRXg_stG_MHGFWpDXRiw5rB8vl_MVqJ_2l9USDEWJOhuDQpwUCeCSK8KsitfnsRts4RYbHQAJAKiBrj2DrgNsHLeFvwiKYDMvHs155NbG3R8wNrSTyMbOkBPt5l1wGOqYr_1wjE3eCjjI2clMDtzMhcUiGvvH0" alt="Gradle 与 Android 工具链 3D 插画" class="hero-float w-20 h-20 shrink-0 object-contain drop-shadow-md select-none">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrAfjYq8OfZzZmwPL6cizbJz0zCgxCFKSO15AYM3prIg28JvN1Jh5GjgaqqtHvZPjjX9PKpkosyAwebm_Pg6qB3rVZfvO4WE_PjY7_CByy-oaHDxU1CPYpuEWT5-K3sVjCteAfQPxpt4E0H_iN_h4gj_nabvfaWbkpBxMQfVD5ksgqRq4wxIW5Yzu1fzG4dvzruN2eNERf_z_J7v22e6ZUd5evGpoGx3u12-ETARnSoHszU7kKC97wmm1BA" alt="Gradle 与 Android 工具链 3D 插画" class="hero-float w-20 h-20 shrink-0 object-contain drop-shadow-md select-none">
         <div class="flex flex-col gap-gutter-xs min-w-0">
           <h1 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="headline-md">SDK 与工具链</h1>
           <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">为每个构建工具选择目标版本与附加环境。</p>
         </div>
       </section>
 
+      <!-- Top Quick Repair Toggle: 修复 NDK / CMake -->
+      <section class="liquid-glass-card rounded-xl px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <span class="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary">build_circle</span>
+          <div class="flex flex-col">
+            <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">修复 NDK / CMake</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">自动校验并修复原生编译链</span>
+          </div>
+        </div>
+        <button type="button" data-on="false" class="extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm shrink-0 whitespace-nowrap" onclick="toggleExtra(this)">
+          <span class="material-symbols-outlined text-label-lg">build_circle</span>
+          <span data-design-text-token="label-sm">未开启</span>
+        </button>
+      </section>
+
       <!-- Compact Dropdown / Accordion Toolchain List -->
       <section class="flex flex-col gap-gutter-sm">
         <div class="flex items-center justify-between px-gutter-xs">
           <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">SDK 与构建工具链</span>
-          <span id="pkg-summary" class="font-mono text-mono-sm tabular-nums text-light-primary dark:text-dark-primary" data-design-text-token="mono-sm">已选 5 项 · 1.24 GB</span>
+          <span id="pkg-summary" class="font-mono text-mono-sm tabular-nums text-light-primary dark:text-dark-primary" data-design-text-token="mono-sm">已选 4 项 · 1.08 GB</span>
         </div>
 
         <div class="liquid-glass-card rounded-xl p-gutter-md flex flex-col gap-gutter-sm">
@@ -437,54 +452,27 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             </div>
           </div>
 
-          <!-- Row 4: CMake & Java JDK -->
+          <!-- Row 4: CMake -->
           <div class="border-t border-light-outline-variant/40 dark:border-dark-outline-variant/40 pt-gutter-sm flex items-center justify-between gap-gutter-sm">
             <div class="flex items-center gap-gutter-sm min-w-0">
-              <span class="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary">coffee</span>
-              <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap" data-design-text-token="title-md">JDK &amp; CMake</span>
+              <span class="material-symbols-outlined text-title-lg text-light-primary dark:text-dark-primary">construction</span>
+              <div class="flex flex-col">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">CMake</span>
+                <span class="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="mono-sm">原生 C/C++ 构建系统</span>
+              </div>
             </div>
-            <div class="flex items-center gap-gutter-xs shrink-0">
-              <button type="button" class="liquid-glass-pill inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-md font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface shrink-0 whitespace-nowrap" onclick="toggleDropdown(&#39;dd-jdk&#39;, this)">
-                <span id="val-jdk" data-design-text-token="mono-sm">JDK 17</span>
-                <span class="material-symbols-outlined text-label-lg">expand_more</span>
-              </button>
-              <button type="button" class="liquid-glass-pill inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-md font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface shrink-0 whitespace-nowrap" onclick="triggerHaptic(&#39;SegmentTick&#39;, this)">
-                <span data-design-text-token="mono-sm">3.30.5</span>
-                <span class="material-symbols-outlined text-label-lg">expand_more</span>
-              </button>
-            </div>
+            <button type="button" class="liquid-glass-pill inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-md font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface shrink-0 whitespace-nowrap" onclick="toggleDropdown(&#39;dd-cmake&#39;, this)">
+              <span id="val-cmake" data-design-text-token="mono-sm">3.30.5</span>
+              <span class="material-symbols-outlined text-title-md">expand_more</span>
+            </button>
           </div>
-          <div id="dd-jdk" hidden class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-high p-gutter-xs flex flex-col gap-gutter-xs">
-            <button type="button" class="w-full text-left px-gutter-md py-gutter-xs rounded-sm bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm" onclick="selectDropdown(&#39;dd-jdk&#39;, &#39;val-jdk&#39;, &#39;JDK 17&#39;, this)" data-design-text-token="mono-sm">OpenJDK 17 LTS</button>
-            <button type="button" class="w-full text-left px-gutter-md py-gutter-xs rounded-sm text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm" onclick="selectDropdown(&#39;dd-jdk&#39;, &#39;val-jdk&#39;, &#39;JDK 21&#39;, this)" data-design-text-token="mono-sm">OpenJDK 21 LTS</button>
-            <button type="button" class="w-full text-left px-gutter-md py-gutter-xs rounded-sm text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm" onclick="selectDropdown(&#39;dd-jdk&#39;, &#39;val-jdk&#39;, &#39;JDK 11&#39;, this)" data-design-text-token="mono-sm">OpenJDK 11</button>
+          <div id="dd-cmake" hidden class="rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-high p-gutter-xs flex flex-col gap-gutter-xs">
+            <button type="button" class="w-full text-left px-gutter-md py-gutter-xs rounded-sm bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm" onclick="selectDropdown(&#39;dd-cmake&#39;, &#39;val-cmake&#39;, &#39;3.30.5&#39;, this)" data-design-text-token="mono-sm">3.30.5 (推荐)</button>
+            <button type="button" class="w-full text-left px-gutter-md py-gutter-xs rounded-sm text-light-on-surface dark:text-dark-on-surface font-mono text-mono-sm" onclick="selectDropdown(&#39;dd-cmake&#39;, &#39;val-cmake&#39;, &#39;3.22.1&#39;, this)" data-design-text-token="mono-sm">3.22.1 (LTS)</button>
           </div>
         </div>
       </section>
 
-      <!-- Additional Configuration -->
-      <section class="liquid-glass-card rounded-xl p-gutter-md flex flex-wrap gap-gutter-sm">
-        <button type="button" data-on="true" class="extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" onclick="toggleExtra(this)">
-          <span class="material-symbols-outlined text-label-lg">check</span>
-          <span data-design-text-token="label-sm">安装 Git</span>
-        </button>
-        <button type="button" data-on="true" class="extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" onclick="toggleExtra(this)">
-          <span class="material-symbols-outlined text-label-lg">key</span>
-          <span data-design-text-token="label-sm">安装 SSH</span>
-        </button>
-        <button type="button" data-on="true" class="extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm" onclick="toggleExtra(this)">
-          <span class="material-symbols-outlined text-label-lg">cloud_download</span>
-          <span data-design-text-token="label-sm">GitHub 镜像</span>
-        </button>
-        <button type="button" data-on="false" class="extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm" onclick="toggleExtra(this)">
-          <span class="material-symbols-outlined text-label-lg">build_circle</span>
-          <span data-design-text-token="label-sm">修复 NDK / CMake</span>
-        </button>
-        <button type="button" data-on="false" class="extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm" onclick="toggleExtra(this)">
-          <span class="material-symbols-outlined text-label-lg">offline_pin</span>
-          <span data-design-text-token="label-sm">离线安装</span>
-        </button>
-      </section>
     </main>
 
     <!-- Bottom Sculpted Liquid Glass Dock -->
@@ -569,9 +557,14 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       var on = btn.getAttribute('data-on') !== 'true';
       btn.setAttribute('data-on', on ? 'true' : 'false');
       if (on) {
-        btn.className = 'extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm';
+        btn.className = 'extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm shrink-0 whitespace-nowrap';
       } else {
-        btn.className = 'extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm';
+        btn.className = 'extra-pill ripple-host inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm shrink-0 whitespace-nowrap';
+      }
+      var spans = btn.querySelectorAll('span');
+      if (spans.length >= 2) {
+        spans[0].textContent = on ? 'check' : 'build_circle';
+        spans[1].textContent = on ? '已开启' : '未开启';
       }
       triggerHaptic(on ? 'ToggleOn' : 'ToggleOff', btn);
     }
