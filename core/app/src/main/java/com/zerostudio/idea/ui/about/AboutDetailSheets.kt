@@ -62,6 +62,8 @@ internal data class AboutContributorUi(
   val avatarUrl: String
 )
 
+private data class LicenseEntry(val name: String, val license: String, val description: String, val url: String)
+
 private data class AboutSponsor(
   val displayName: String,
   val supportType: String,
@@ -138,15 +140,13 @@ fun OpenSourceLicensesContent(onOpenUrl: (String) -> Unit) {
       }
     }
     listOf(
-      Triple("AndroidIDE baseline", "GPL-3.0", "msmt2018/ZeroStudio · upstream baseline"),
-      Triple("Sora Editor", "LGPL-2.1", "Android code editor component"),
-      Triple("Gradle Tooling API", "Apache-2.0", "Gradle build and project model"),
-      Triple("Tree-sitter", "MIT", "Incremental parsing and syntax tree engine")
-    ).forEach { (name, license, description) ->
+      LicenseEntry("AndroidIDE baseline", "GPL-3.0", "Android IDE foundation and application architecture", "https://github.com/AndroidIDEOfficial/AndroidIDE"),
+      LicenseEntry("Sora Editor", "LGPL-2.1", "Android code editor component", "https://github.com/Rosemoe/sora-editor"),
+      LicenseEntry("Gradle Tooling API", "Apache-2.0", "Gradle build and project model", "https://github.com/gradle/gradle"),
+      LicenseEntry("Tree-sitter", "MIT", "Incremental parsing and syntax tree engine", "https://github.com/tree-sitter/tree-sitter")
+    ).forEach { entry ->
       Card(
-        modifier = Modifier.fillMaxWidth().clickable {
-          onOpenUrl("https://github.com/msmt2018/ZeroStudio/tree/main")
-        },
+        modifier = Modifier.fillMaxWidth().clickable { onOpenUrl(entry.url) },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
       ) {
@@ -156,10 +156,10 @@ fun OpenSourceLicensesContent(onOpenUrl: (String) -> Unit) {
           verticalAlignment = Alignment.CenterVertically
         ) {
           Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(name, style = MaterialTheme.typography.titleSmall)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(entry.name, style = MaterialTheme.typography.titleSmall)
+            Text(entry.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          AssistChip(onClick = { onOpenUrl("https://github.com/msmt2018/ZeroStudio") }, label = { Text(license) })
+          AssistChip(onClick = { onOpenUrl(entry.url) }, label = { Text(entry.license) })
         }
       }
     }
