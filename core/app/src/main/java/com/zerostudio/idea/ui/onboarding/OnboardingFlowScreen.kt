@@ -85,61 +85,61 @@ fun OnboardingFlowScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
           ) {
             OnboardingHeader(
-            stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 04",
-            hapticLabel = "Haptic Ready",
-            darkTheme = isDark,
-            onThemeToggle = {
-              colorMode = if (isDark) ZeroStudioColorMode.LIGHT else ZeroStudioColorMode.DARK
-            },
-            onTelemetry = {}
-          )
+              stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 04",
+              hapticLabel = "Haptic Ready",
+              darkTheme = isDark,
+              onThemeToggle = {
+                colorMode = if (isDark) ZeroStudioColorMode.LIGHT else ZeroStudioColorMode.DARK
+              },
+              onTelemetry = {}
+            )
 
-          hostState.warningMessage?.let { warning ->
-            LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(14.dp)) {
-              Text(
-                warning,
-                modifier = Modifier.padding(12.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.tertiary
-              )
+            hostState.warningMessage?.let { warning ->
+              LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(14.dp)) {
+                Text(
+                  warning,
+                  modifier = Modifier.padding(12.dp),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.tertiary
+                )
+              }
+            }
+
+            HorizontalPager(
+              state = pagerState,
+              modifier = Modifier.weight(1f),
+              userScrollEnabled = false
+            ) { page ->
+              when (page) {
+                0 -> OnboardingWelcomeScreen(
+                  activeCapabilityCaption = capabilityCaption,
+                  onSelectCapability = { capabilityCaption = it },
+                  onTelemetry = {},
+                  onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
+                )
+                1 -> OnboardingPermissionsScreen(
+                  onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
+                  onNext = { scope.launch { pagerState.animateScrollToPage(2) } },
+                  onTelemetry = {}
+                )
+                2 -> OnboardingTerminalScreen(
+                  viewModel = terminalViewModel,
+                  toolchainViewModel = setupViewModel,
+                  onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
+                  onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
+                )
+                else -> OnboardingToolchainScreen(
+                  setupViewModel = setupViewModel,
+                  onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
+                  onFinish = onFinish,
+                  completionError = hostState.completionError,
+                  isCompleting = hostState.isCompleting,
+                  onClearCompletionError = onClearCompletionError,
+                  onTelemetry = {}
+                )
+              }
             }
           }
-
-          HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1f),
-            userScrollEnabled = false
-          ) { page ->
-            when (page) {
-              0 -> OnboardingWelcomeScreen(
-                activeCapabilityCaption = capabilityCaption,
-                onSelectCapability = { capabilityCaption = it },
-                onTelemetry = {},
-                onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
-              )
-              1 -> OnboardingPermissionsScreen(
-                onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
-                onNext = { scope.launch { pagerState.animateScrollToPage(2) } },
-                onTelemetry = {}
-              )
-              2 -> OnboardingTerminalScreen(
-                viewModel = terminalViewModel,
-                toolchainViewModel = setupViewModel,
-                onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
-                onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
-              )
-              else -> OnboardingToolchainScreen(
-                setupViewModel = setupViewModel,
-                onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
-                onFinish = onFinish,
-                completionError = hostState.completionError,
-                isCompleting = hostState.isCompleting,
-                onClearCompletionError = onClearCompletionError,
-                onTelemetry = {}
-              )
-            }
-          }
-        }
         }
       }
     }
