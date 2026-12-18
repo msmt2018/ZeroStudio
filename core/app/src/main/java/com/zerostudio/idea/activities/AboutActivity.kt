@@ -33,9 +33,6 @@ class AboutActivity : ComponentActivity() {
           onBack = ::finish,
           onOpenUrl = ::openExternalUrl,
           onOpenEmail = ::openEmail,
-          onOpenContributors = {
-            startActivity(Intent(this, ContributorsActivity::class.java))
-          },
           onCopyBuildInfo = {
             ClipboardUtils.copyText(BuildInfoUtils.getBuildInfoHeader())
             Toast.makeText(this, "构建信息已复制", Toast.LENGTH_SHORT).show()
