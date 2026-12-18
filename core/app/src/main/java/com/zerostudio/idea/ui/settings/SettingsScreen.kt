@@ -203,6 +203,7 @@ private fun SettingsDestinationContent(
       onBack = {},
       modifier = modifier
     )
+    SettingsDestination.PROJECT -> ProjectSettingsScreen(modifier = modifier)
     SettingsDestination.ABOUT -> AboutScreen(
       onBack = {},
       modifier = modifier
