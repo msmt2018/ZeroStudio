@@ -33,7 +33,10 @@ import com.zerostudio.idea.preferences.internal.GeneralPreferences
  * It deliberately does not control Android's system predictive-back animations.
  */
 @Composable
-fun PredictiveBackPreference(\n  modifier: Modifier = Modifier,\n  onChanged: (Boolean) -> Unit = {}\n) {
+fun PredictiveBackPreference(
+  modifier: Modifier = Modifier,
+  onChanged: (Boolean) -> Unit = {}
+) {
   var enabled by remember { mutableStateOf(GeneralPreferences.predictiveBackEnabled) }
 
   Card(
@@ -79,6 +82,7 @@ fun PredictiveBackPreference(\n  modifier: Modifier = Modifier,\n  onChanged: (B
         onCheckedChange = { value ->
           GeneralPreferences.predictiveBackEnabled = value
           enabled = value
+          onChanged(value)
         }
       )
     }
