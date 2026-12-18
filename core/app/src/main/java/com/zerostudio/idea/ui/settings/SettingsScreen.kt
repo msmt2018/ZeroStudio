@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -47,7 +48,7 @@ import com.zerostudio.idea.preferences.IPreference
 import com.zerostudio.idea.preferences.addRootPreferences
 import com.zerostudio.idea.ui.adaptive.rememberWindowFoldingInfo
 
-private enum class SettingsDestination { HOME, ABOUT }
+private enum class SettingsDestination { HOME, GENERAL, ABOUT }
 
 /**
  * Compose-owned Settings navigation. WindowManager folding features are observed live so a
