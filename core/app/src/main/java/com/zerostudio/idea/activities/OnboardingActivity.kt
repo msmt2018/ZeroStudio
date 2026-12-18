@@ -115,7 +115,8 @@ class OnboardingActivity : ComponentActivity() {
       SdkChecker.verifyRequired() &&
       Environment.SDKMAN_INIT_SCRIPT.isFile &&
       Environment.SDKMAN_JAVA_VERSIONS_FILE.isFile &&
-      Environment.SDKMAN_JAVA_VERSIONS_FILE.length() > 0L
+      Environment.SDKMAN_JAVA_VERSIONS_FILE.length() > 0L &&
+      java.io.File(Environment.SDKMAN_DIR, "java-selected.txt").let { it.isFile && it.readText().isNotBlank() }
   }
 
   private fun checkAllPermissionsGranted(): Boolean {
