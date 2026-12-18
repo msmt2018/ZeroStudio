@@ -51,85 +51,190 @@ import java.util.concurrent.atomic.AtomicInteger
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
-  var selectedTabIndex by remember { mutableStateOf(0) }
-  val tabs = listOf("SDK Platforms", "SDK Tools", "SDK Update Sites")
+  var selectedTabIndex by remember { mutableIntStateOf(1) }
+  var showSearch by remember { mutableStateOf(false) }
+  var searchQuery by remember { mutableStateOf("") }
+  var showDetails by remember { mutableStateOf(true) }
+  val tabs = listOf("SDK 平台", "SDK 工具", "更新网站")
 
   val isLoading by viewModel.isLoading.collectAsState()
   val hasPendingChanges by viewModel.hasPendingChanges.collectAsState()
   val loadError by viewModel.loadError.collectAsState()
-
+  val (pendingInstall, pendingDelete) = remember(viewModel, hasPendingChanges) {
+    viewModel.getPendingTasks()
+  }
   var showActionDialog by remember { mutableStateOf(false) }
 
   Scaffold(
       topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.sdk_manager)) },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) {
+              Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+            }
+            Text(
+                "Android SDK",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            IconButton(onClick = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }) {
+              Icon(Icons.Default.Search, contentDescription = "搜索软件包")
+            }
+          }
+          if (showSearch) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                singleLine = true,
+                placeholder = { Text("筛选 NDK、CMake、Build-Tools 或 API…") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                  IconButton(onClick = { searchQuery = "" }) {
+                    Icon(Icons.Default.Close, contentDescription = "清除")
+                  }
+                },
+            )
+          }
+        }
       },
       bottomBar = {
-        BottomActionRow(
-            hasPendingChanges = hasPendingChanges,
-            onCancel = onClose,
-            onApply = { showActionDialog = true },
-        )
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = 2.dp,
+        ) {
+          Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+                if (hasPendingChanges) "待应用 ${pendingInstall.size + pendingDelete.size} 项" else "已同步",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            OutlinedButton(onClick = onClose) { Text("取消") }
+            FilledTonalButton(
+                onClick = { showActionDialog = true },
+                enabled = hasPendingChanges,
+            ) { Text("应用") }
+            Button(
+                onClick = { if (hasPendingChanges) showActionDialog = true else onClose() },
+            ) { Text("确定") }
+          }
+        }
       },
   ) { paddingValues ->
     Column(
-        modifier =
-            Modifier.fillMaxSize()
-                .padding(paddingValues)
-                .background(MaterialTheme.colorScheme.background)
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(paddingValues)
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      TabRow(selectedTabIndex = selectedTabIndex) {
+      Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = MaterialTheme.shapes.large,
+          color = MaterialTheme.colorScheme.surfaceContainerLow,
+          border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+      ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("Android SDK 位置", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(
+                com.zerostudio.idea.utils.Environment.ANDROID_HOME.absolutePath,
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+          }
+        }
+      }
+
+      Row(
+          modifier = Modifier.fillMaxWidth()
+              .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge)
+              .padding(4.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
         tabs.forEachIndexed { index, title ->
-          Tab(
-              selected = selectedTabIndex == index,
-              onClick = { selectedTabIndex = index },
-              text = { Text(title) },
-          )
+          val selected = selectedTabIndex == index
+          Surface(
+              modifier = Modifier.weight(1f).clickable { selectedTabIndex = index },
+              shape = MaterialTheme.shapes.extraLarge,
+              color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+          ) {
+            Box(Modifier.padding(horizontal = 6.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+              Text(
+                  title,
+                  style = MaterialTheme.typography.labelMedium,
+                  color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
+      }
+
+      Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+            when (selectedTabIndex) {
+              0 -> "至少安装一个 Android SDK 平台版本"
+              1 -> "勾选「显示详情」可管理 NDK / CMake 多版本"
+              else -> "管理 SDK 更新仓库地址"
+            },
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (selectedTabIndex != 2) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = showDetails, onCheckedChange = { showDetails = it })
+            Text("显示详情", style = MaterialTheme.typography.labelSmall)
+          }
         }
       }
 
       if (isLoading) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Loading SDK definitions...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("正在加载 SDK 软件包…", color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
       } else if (loadError != null) {
-        Box(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Unable to load SDK package catalog", style = MaterialTheme.typography.titleMedium)
+            Text("无法加载 SDK 软件包目录", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Text(
-                loadError.orEmpty(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Text(loadError.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(16.dp))
-            Button(onClick = viewModel::loadData) { Text("Retry") }
+            Button(onClick = viewModel::loadData) { Text("重试") }
           }
         }
       } else {
         when (selectedTabIndex) {
-          0 -> SdkPlatformTab(viewModel)
-          1 -> SdkToolsTab(viewModel)
-          2 ->
-              Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    "Update Sites configuration is handled internally by manifest.json.",
-                    color = Color.Gray,
-                )
-              }
+          0 -> SdkPlatformTab(viewModel, searchQuery, showDetails)
+          1 -> SdkToolsTab(viewModel, searchQuery, showDetails)
+          2 -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(
+                "更新网站配置由 manifest.json 管理。",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
         }
       }
     }
@@ -149,25 +254,39 @@ fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
 }
 
 @Composable
-fun SdkPlatformTab(viewModel: SdkManagerViewModel) {
+fun SdkPlatformTab(viewModel: SdkManagerViewModel, query: String, showDetails: Boolean) {
   val treeNodes by viewModel.platformsTree.collectAsState()
-  SdkTreeViewWrapper(nodes = treeNodes, isPlatformsTab = true, viewModel = viewModel)
+  SdkTreeViewWrapper(nodes = treeNodes, isPlatformsTab = true, viewModel = viewModel, query = query, showDetails = showDetails)
 }
 
 @Composable
-fun SdkToolsTab(viewModel: SdkManagerViewModel) {
+fun SdkToolsTab(viewModel: SdkManagerViewModel, query: String, showDetails: Boolean) {
   val treeNodes by viewModel.toolsTree.collectAsState()
-  SdkTreeViewWrapper(nodes = treeNodes, isPlatformsTab = false, viewModel = viewModel)
+  SdkTreeViewWrapper(nodes = treeNodes, isPlatformsTab = false, viewModel = viewModel, query = query, showDetails = showDetails)
 }
 
 /** Native Compose SDK package tree; legacy RecyclerView classes remain for compatibility. */
 @Composable
-fun SdkTreeViewWrapper(nodes: List<SdkTreeNode>, isPlatformsTab: Boolean, viewModel: SdkManagerViewModel) {
-  val visibleNodes = remember(nodes) {
+fun SdkTreeViewWrapper(
+    nodes: List<SdkTreeNode>,
+    isPlatformsTab: Boolean,
+    viewModel: SdkManagerViewModel,
+    query: String = "",
+    showDetails: Boolean = true,
+) {
+  val visibleNodes = remember(nodes, query, showDetails) {
     buildList {
       fun append(node: SdkTreeNode) {
-        add(node)
-        if (node.isGroup && node.isExpanded) node.children.forEach(::append)
+        val matches = query.isBlank() ||
+            node.name.contains(query, ignoreCase = true) ||
+            node.apiLevel.contains(query, ignoreCase = true) ||
+            node.revision.contains(query, ignoreCase = true)
+        if (matches) add(node)
+        if (node.isGroup && showDetails) {
+          node.children.forEach(::append)
+        } else if (node.isGroup && node.isExpanded) {
+          node.children.forEach(::append)
+        }
       }
       nodes.forEach(::append)
     }
