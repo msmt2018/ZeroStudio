@@ -20,7 +20,7 @@ data class ZeroStudioThemeSettings(
   val customThemeName: String = "",
   val customSeedArgb: Long? = null
 ) {
-  val customSeedColor: Color? get() = customSeedArgb?.let(::Color)
+  val customSeedColor: Color? get() = customSeedArgb?.let { Color(it) }
 }
 
 object ZeroStudioThemePreferenceStore {
