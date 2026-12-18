@@ -14,6 +14,8 @@ import androidx.appcompat.app.AppCompatDelegate
  * while legacy AppCompat Activities and preference screens remain in the application.
  */
 object LegacyThemeRuntime {
+  fun currentNightMode(): Int = AppCompatDelegate.getDefaultNightMode()
+
   fun applyNightMode(mode: Int) {
     if (AppCompatDelegate.getDefaultNightMode() != mode) {
       AppCompatDelegate.setDefaultNightMode(mode)
