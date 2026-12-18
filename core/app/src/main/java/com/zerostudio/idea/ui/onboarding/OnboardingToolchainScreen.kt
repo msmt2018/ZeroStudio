@@ -613,19 +613,40 @@ private suspend fun runToolchainInstall(
   }
 
   Environment.init(context)
-  val sdkManager = java.io.File(Environment.ANDROID_HOME, "cmdline-tools/latest/bin/sdkmanager")
-  if (sdkManager.isFile) {
-    val sdkRoot = Environment.ANDROID_HOME.absolutePath
-    val script = "yes | \"$sdkManager\" --sdk_root=\"$sdkRoot\" --install \"platforms;android-$sdkApi\""
-    onLog("[sdk] installing Android Platform API $sdkApi")
-    val result = TermuxCommand.run(context) {
-      label("Install Android Platform API $sdkApi")
-      executable("sh")
-      args("-c", script)
-    }
-    check(result.isSuccess) { "Android SDK Platform API $sdkApi installation failed: ${result.stderr}" }
-  } else {
-    onLog("[warn] sdkmanager not found; SDK Platform API package will be checked by the final environment verifier")
+  val sdkRootDirectory = Environment.ANDROID_HOME
+  val sdkManager = listOf(
+    java.io.File(sdkRootDirectory, "cmdline-tools/latest/bin/sdkmanager"),
+    java.io.File(sdkRootDirectory, "cmdline-tools/bin/sdkmanager")
+  ).firstOrNull { it.isFile }
+    ?: error("Android SDK command-line tools are missing: sdkmanager was not found.")
+
+  val sdkRoot = sdkRootDirectory.absolutePath
+  val script = """
+    set -Eeuo pipefail
+    yes | "$sdkManager" --sdk_root="$sdkRoot" --licenses
+    yes | "$sdkManager" --sdk_root="$sdkRoot" --install "platforms;android-$sdkApi"
+  """.trimIndent()
+  onLog("[sdk] installing Android Platform API $sdkApi")
+  val result = TermuxCommand.run(context) {
+    label("Install Android Platform API $sdkApi")
+    executable("sh")
+    args("-c", script)
+  }
+  check(result.isSuccess) {
+    "Android SDK Platform API $sdkApi installation failed: ${result.stderr}"
+  }
+
+  check(java.io.File(sdkRootDirectory, "platforms/android-$sdkApi/android.jar").isFile) {
+    "Android SDK Platform API $sdkApi was not installed correctly."
+  }
+  check(java.io.File(sdkRootDirectory, "build-tools/$buildTools").isDirectory) {
+    "Android Build-Tools $buildTools was not installed correctly."
+  }
+  check(java.io.File(sdkRootDirectory, "ndk/$ndkRevision").isDirectory) {
+    "Android NDK $ndkRevision was not installed correctly."
+  }
+  check(java.io.File(sdkRootDirectory, "cmake/$cmakeRevision").isDirectory) {
+    "CMake $cmakeRevision was not installed correctly."
   }
 
   val valid = SdkChecker.verifyRequired()
