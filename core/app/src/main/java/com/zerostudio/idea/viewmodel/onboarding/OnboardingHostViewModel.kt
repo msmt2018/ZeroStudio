@@ -42,6 +42,7 @@ data class OnboardingBlockingError(
 data class OnboardingHostUiState(
   val blockingError: OnboardingBlockingError? = null,
   val completionError: String? = null,
+  val warningMessage: String? = null,
   val isCompleting: Boolean = false,
   val navigateToMain: Boolean = false
 )
@@ -60,7 +61,8 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   fun validateDeviceAndInstallLocation() {
     viewModelScope.launch(Dispatchers.IO) {
       val error = resolveBlockingError()
-      _uiState.update { it.copy(blockingError = error) }
+      val warning = resolveArchitectureWarning()
+      _uiState.update { it.copy(blockingError = error, warningMessage = warning) }
     }
   }
 
@@ -186,12 +188,22 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       )
     }
 
-    if (configProvider.cpuArch != configProvider.deviceArch &&
-      !prefManager.getBoolean(KEY_ARCHCONFIG_WARNING_IS_SHOWN, false)
-    ) {
-      prefManager.putBoolean(KEY_ARCHCONFIG_WARNING_IS_SHOWN, true)
-    }
     return null
+  }
+
+  private fun resolveArchitectureWarning(): String? {
+    val configProvider = IDEBuildConfigProvider.getInstance()
+    if (
+      configProvider.cpuArch == configProvider.deviceArch ||
+      prefManager.getBoolean(KEY_ARCHCONFIG_WARNING_IS_SHOWN, false)
+    ) return null
+
+    prefManager.putBoolean(KEY_ARCHCONFIG_WARNING_IS_SHOWN, true)
+    return appContext.getString(
+      com.zerostudio.idea.resources.R.string.msg_experimental_flavor,
+      configProvider.cpuArch.abi,
+      configProvider.deviceArch.abi
+    )
   }
 
   private companion object {
