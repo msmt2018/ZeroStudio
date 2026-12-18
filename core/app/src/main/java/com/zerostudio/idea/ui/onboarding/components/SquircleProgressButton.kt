@@ -119,16 +119,39 @@ fun SquircleProgressButton(
                 val inset = 5.5.dp.toPx()
                 val strokeWidth = 3.2.dp.toPx()
                 val gap = 7.dp.toPx()
-                val arcBounds = androidx.compose.ui.geometry.RoundRect(
-                    left = inset,
-                    top = inset,
-                    right = size.width - inset,
-                    bottom = size.height - inset,
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                        (cornerRadius.toPx() - inset).coerceAtLeast(5.dp.toPx())
+                val left = inset
+                val top = inset
+                val right = size.width - inset
+                val bottom = size.height - inset
+                val midX = size.width / 2f
+                val radius = (cornerRadius.toPx() - inset).coerceAtLeast(5.dp.toPx())
+                // Start at top-center so the four equal measured sections map clockwise
+                // to top-right, bottom-right, bottom-left and top-left.
+                val track = Path().apply {
+                    moveTo(midX, top)
+                    lineTo(right - radius, top)
+                    arcTo(
+                        androidx.compose.ui.geometry.Rect(right - radius * 2f, top, right, top + radius * 2f),
+                        -90f, 90f, false
                     )
-                )
-                val track = Path().apply { addRoundRect(arcBounds) }
+                    lineTo(right, bottom - radius)
+                    arcTo(
+                        androidx.compose.ui.geometry.Rect(right - radius * 2f, bottom - radius * 2f, right, bottom),
+                        0f, 90f, false
+                    )
+                    lineTo(left + radius, bottom)
+                    arcTo(
+                        androidx.compose.ui.geometry.Rect(left, bottom - radius * 2f, left + radius * 2f, bottom),
+                        90f, 90f, false
+                    )
+                    lineTo(left, top + radius)
+                    arcTo(
+                        androidx.compose.ui.geometry.Rect(left, top, left + radius * 2f, top + radius * 2f),
+                        180f, 90f, false
+                    )
+                    lineTo(midX, top)
+                    close()
+                }
                 val measure = PathMeasure().apply { setPath(track, false) }
                 val segmentLength = measure.length / 4f
                 val gapLength = gap.coerceAtMost(segmentLength * 0.35f)
