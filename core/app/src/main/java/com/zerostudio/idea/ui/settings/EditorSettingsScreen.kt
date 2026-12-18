@@ -119,7 +119,6 @@ private fun EditorSwitchRow(
         },
       )
     }
-  }
 }
 
 @Composable
@@ -129,11 +128,7 @@ private fun EditorChoiceRow(
   choices: List<String>,
   onSelected: (String) -> Unit,
 ) {
-  androidx.compose.material3.ExposedDropdownMenuBox(
-    expanded = false,
-    onExpandedChange = {},
-  ) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
+  OutlinedCard(Modifier.fillMaxWidth()) {
       Row(
         Modifier.fillMaxWidth().padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
