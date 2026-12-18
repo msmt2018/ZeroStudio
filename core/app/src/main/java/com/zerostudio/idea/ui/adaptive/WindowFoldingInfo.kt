@@ -8,6 +8,8 @@ package com.zerostudio.idea.ui.adaptive
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import kotlinx.coroutines.flow.collect
@@ -50,9 +52,10 @@ fun rememberWindowFoldingInfo(activity: FragmentActivity?): WindowFoldingInfo {
       value = WindowFoldingInfo()
       return@produceState
     }
-    WindowInfoTracker.getOrCreate(activity)
-      .windowLayoutInfo(activity)
-      .collect { layoutInfo ->
+    activity.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+      WindowInfoTracker.getOrCreate(activity)
+        .windowLayoutInfo(activity)
+        .collect { layoutInfo ->
         val feature = layoutInfo.displayFeatures
           .filterIsInstance<FoldingFeature>()
           .firstOrNull()
@@ -71,6 +74,7 @@ fun rememberWindowFoldingInfo(activity: FragmentActivity?): WindowFoldingInfo {
           )
         }
       }
+    }
   }
   return result.value
 }
