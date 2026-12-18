@@ -229,6 +229,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     val state = _uiState.value
     val distro = distros.first { it.id == state.selectedDistroId }
     TerminalSettings.rootfs_execution_backend = state.selectedBackendId
+    TerminalSettings.rootfs_backend_confirmed = true
     TerminalSettings.working_Mode = distro.mode(state.rootMode)
     when (distro.id) {
       "ubuntu" -> TerminalSettings.linux_distribution_version = state.selectedVersion
