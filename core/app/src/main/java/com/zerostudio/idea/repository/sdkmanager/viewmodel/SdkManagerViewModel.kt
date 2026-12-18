@@ -46,6 +46,9 @@ class SdkManagerViewModel : ViewModel() {
   private val _hasPendingChanges = MutableStateFlow(false)
   val hasPendingChanges: StateFlow<Boolean> = _hasPendingChanges.asStateFlow()
 
+  private val _loadError = MutableStateFlow<String?>(null)
+  val loadError: StateFlow<String?> = _loadError.asStateFlow()
+
   init {
     loadData()
   }
@@ -53,6 +56,7 @@ class SdkManagerViewModel : ViewModel() {
   fun loadData() {
     viewModelScope.launch {
       _isLoading.value = true
+      _loadError.value = null
       try {
         val platforms = SdkRepository.getSdkPlatformsTree()
         val tools = SdkRepository.getSdkToolsTree()
@@ -64,7 +68,8 @@ class SdkManagerViewModel : ViewModel() {
         _toolsTree.value = tools
         checkPendingChanges()
       } catch (e: Exception) {
-        e.printStackTrace()
+        _loadError.value = e.message?.takeIf { it.isNotBlank() }
+          ?: e::class.java.simpleName
       } finally {
         _isLoading.value = false
       }
