@@ -1,0 +1,101 @@
+/*
+ * This file is part of ZeroStudio.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package com.zerostudio.idea.ui.onboarding
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
+import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
+import com.zerostudio.idea.fragments.onboarding.OdSdkSetupViewModel
+import kotlinx.coroutines.launch
+
+@Composable
+fun OnboardingFlowScreen(
+  setupViewModel: OdSdkSetupViewModel,
+  onFinish: () -> Unit
+) {
+  val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+  val scope = rememberCoroutineScope()
+  var colorMode by rememberSaveable { mutableStateOf(ZeroStudioColorMode.SYSTEM) }
+  var hapticLabel by rememberSaveable { mutableStateOf("Haptic Ready") }
+  var capabilityCaption by rememberSaveable {
+    mutableStateOf("轻触上方胶囊体验触觉反馈与环境说明")
+  }
+  val isDark = when (colorMode) {
+    ZeroStudioColorMode.SYSTEM -> androidx.compose.foundation.isSystemInDarkTheme()
+    ZeroStudioColorMode.LIGHT -> false
+    ZeroStudioColorMode.DARK -> true
+  }
+
+  ZeroStudioTheme(colorMode = colorMode) {
+    OnboardingAmbientBackground {
+      Column(
+        modifier = Modifier
+          .fillMaxSize()
+          .windowInsetsPadding(WindowInsets.systemBars)
+          .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+      ) {
+        OnboardingHeader(
+          stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 04",
+          hapticLabel = hapticLabel,
+          darkTheme = isDark,
+          onThemeToggle = {
+            colorMode = if (isDark) ZeroStudioColorMode.LIGHT else ZeroStudioColorMode.DARK
+          },
+          onTelemetry = { hapticLabel = it }
+        )
+
+        HorizontalPager(
+          state = pagerState,
+          modifier = Modifier.weight(1f),
+          userScrollEnabled = false
+        ) { page ->
+          when (page) {
+            0 -> OnboardingWelcomeScreen(
+              activeCapabilityCaption = capabilityCaption,
+              onSelectCapability = { capabilityCaption = it },
+              onTelemetry = { hapticLabel = it },
+              onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
+            )
+            1 -> OnboardingPermissionsScreen(
+              onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
+              onNext = { scope.launch { pagerState.animateScrollToPage(2) } },
+              onTelemetry = { hapticLabel = it }
+            )
+            2 -> OnboardingTerminalScreen(
+              onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
+              onNext = { scope.launch { pagerState.animateScrollToPage(3) } },
+              onTelemetry = { hapticLabel = it }
+            )
+            else -> OnboardingToolchainScreen(
+              setupViewModel = setupViewModel,
+              onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
+              onFinish = onFinish,
+              onTelemetry = { hapticLabel = it }
+            )
+          }
+        }
+      }
+    }
+  }
+}
