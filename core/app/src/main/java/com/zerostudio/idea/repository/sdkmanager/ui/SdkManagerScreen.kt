@@ -254,6 +254,7 @@ fun ActionConfirmAndRunDialog(
   var isFinished by remember { mutableStateOf(false) }
   var currentProgress by remember { mutableStateOf(0f) }
   var currentTaskName by remember { mutableStateOf("") }
+  var failedTasks by remember { mutableIntStateOf(0) }
 
   // 修复选项
   var applyNdkFix by remember { mutableStateOf(true) }
@@ -324,7 +325,15 @@ fun ActionConfirmAndRunDialog(
       onDismissRequest = { if (!isRunning) onDismiss() },
       properties =
           DialogProperties(dismissOnBackPress = !isRunning, dismissOnClickOutside = !isRunning),
-      title = { Text(if (isFinished) "Tasks Completed" else "Confirm Changes") },
+      title = {
+        Text(
+            when {
+              !isFinished -> "Confirm Changes"
+              failedTasks == 0 -> "Tasks Completed"
+              else -> "Completed with $failedTasks failure(s)"
+            }
+        )
+      },
       text = {
         Column(modifier = Modifier.fillMaxWidth()) {
           // 任务确认预览阶段
@@ -435,7 +444,8 @@ fun ActionConfirmAndRunDialog(
                   for (node in toDelete) {
                     currentTaskName = "Removing ${node.name}"
                     currentProgress = 0f
-                    SdkInstallerManager.deletePackage(node, ::addLog)
+                    val deleted = SdkInstallerManager.deletePackage(node, ::addLog)
+                    if (!deleted) failedTasks++
                     currentProgress = 1f
                   }
 
@@ -453,6 +463,7 @@ fun ActionConfirmAndRunDialog(
                             onLog = ::addLog,
                         )
                     if (!success) {
+                      failedTasks++
                       addLog("ERROR: Failed to install ${node.name}. Continuing next task.")
                     }
                   }
