@@ -46,6 +46,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberSaveable
@@ -85,9 +86,13 @@ fun OnboardingTerminalScreen(
 
   val haptic = LocalHapticFeedback.current
   val selectedDistro = viewModel.distros.first { it.id == state.selectedDistroId }
-  var showConfiguration by rememberSaveable { mutableStateOf(false) }
+  var showConfiguration by rememberSaveable { mutableStateOf(true) }
   var showVersionOptions by rememberSaveable { mutableStateOf(false) }
   var showJavaVersions by rememberSaveable { mutableStateOf(false) }
+
+  LaunchedEffect(state.rootfsReady) {
+    if (state.rootfsReady) showConfiguration = false
+  }
 
   val canContinue = state.rootfsReady && sdkmanInstalled &&
     !selectedJavaVersion.isNullOrBlank() && sdkmanJavaInstallingVersion == null
