@@ -36,7 +36,17 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.state.ToggleableState
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.getWorkInfosForUniqueWorkFlow
+import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
+import com.zerostudio.idea.environment.EnvironmentInstallWorker
+import com.zerostudio.idea.fragments.onboarding.OdSdkSetupViewModel
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
+import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.libcommons.TerminalCommand
 import com.zerostudio.idea.terminal.model.WorkingMode
@@ -48,6 +58,7 @@ import com.zerostudio.idea.ui.compose.glass.ZeroStudioAmbientBackground
 import com.zerostudio.idea.utils.Environment
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -66,12 +77,19 @@ internal data class OnboardingPermission(
 )
 
 @Composable
-fun OnboardingFlow(onFinished: () -> Unit) {
+fun OnboardingFlow(
+    onFinished: () -> Unit,
+    darkTheme: Boolean,
+    onToggleDarkTheme: () -> Unit,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val hazeState = rememberHazeState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val setupViewModel: OdSdkSetupViewModel = viewModel()
+    val treeNodes by setupViewModel.treeNodes.collectAsStateWithLifecycle()
+    val treeLoading by setupViewModel.isLoading.collectAsStateWithLifecycle()
 
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
     var permissions by remember { mutableStateOf(readPermissions(context)) }
@@ -82,6 +100,14 @@ fun OnboardingFlow(onFinished: () -> Unit) {
     var sdkmanBusy by remember { mutableStateOf(false) }
     var sdkmanError by remember { mutableStateOf<String?>(null) }
     var finishBusy by remember { mutableStateOf(false) }
+    var selectedJdk by rememberSaveable { mutableStateOf("17") }
+    var installGit by rememberSaveable { mutableStateOf(false) }
+    var installSsh by rememberSaveable { mutableStateOf(false) }
+    var nodeRevision by remember { mutableIntStateOf(0) }
+    var installRunning by remember { mutableStateOf(false) }
+    var installProgress by remember { mutableStateOf(0f) }
+    var installLog by remember { mutableStateOf("") }
+    var toolchainError by remember { mutableStateOf<String?>(null) }
 
     fun refreshState() {
         permissions = readPermissions(context)
@@ -119,18 +145,88 @@ fun OnboardingFlow(onFinished: () -> Unit) {
     fun requestPermission(key: String) {
         when (key) {
             "notifications" -> {
-                if (Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
-                else openPermissionSettings(context, Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                if (Build.VERSION.SDK_INT >= 33) {
+                    permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                } else {
+                    openPermissionSettings(context, Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                }
             }
             "storage" -> {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    openPermissionSettings(context, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-                } else {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
                     permissionLauncher.launch(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
                 }
             }
+            "all_files" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                openPermissionSettings(context, Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
+            }
             "install" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 openPermissionSettings(context, Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+            }
+        }
+    }
+
+    fun requestNextPermission() {
+        permissions.firstOrNull { !it.granted }?.let { requestPermission(it.key) }
+    }
+
+    val visibleNodes = remember(treeNodes, nodeRevision) { treeNodes.toList() }
+
+    fun toggleNode(node: SdkTreeNode) {
+        val next = if (node.checkedState == ToggleableState.On) ToggleableState.Off else ToggleableState.On
+        if (node.isGroup) node.updateChildrenState(next) else {
+            node.checkedState = next
+            node.updateParentState()
+        }
+        setupViewModel.triggerPendingChangesCheck()
+        nodeRevision++
+    }
+
+    fun expandNode(node: SdkTreeNode) {
+        node.isExpanded = !node.isExpanded
+        nodeRevision++
+    }
+
+    fun installToolchain() {
+        if (installRunning) return
+        val tasks = setupViewModel.getInstallTasks()
+        installRunning = true
+        installProgress = 0f
+        installLog = "正在准备 JDK $selectedJdk…"
+        toolchainError = null
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) { Environment.prepareBaseDirectoriesAsync().join() }
+                val bootstrapName = "environment-bootstrap-jdk-$selectedJdk"
+                EnvironmentBootstrapWorker.enqueue(context, selectedJdk, installGit, installSsh)
+                val bootstrapInfo = awaitOnboardingWork(context, bootstrapName)
+                check(bootstrapInfo?.state == WorkInfo.State.SUCCEEDED) {
+                    bootstrapInfo?.outputData?.getString(EnvironmentBootstrapWorker.KEY_LOG) ?: "JDK bootstrap failed."
+                }
+                installProgress = if (tasks.isEmpty()) 1f else 1f / (tasks.size + 1)
+                for ((index, node) in tasks.withIndex()) {
+                    installLog = "正在安装 ${node.name}…"
+                    val uniqueId = "${node.componentType}-${node.revision}"
+                    EnvironmentInstallWorker.enqueue(
+                        context = context,
+                        name = node.name,
+                        revision = node.revision,
+                        url = node.downloadUrl,
+                        component = node.componentType,
+                        uniqueId = uniqueId,
+                    )
+                    val info = awaitOnboardingWork(context, "environment-install-$uniqueId")
+                    check(info?.state == WorkInfo.State.SUCCEEDED) {
+                        info?.outputData?.getString(EnvironmentInstallWorker.KEY_LOG) ?: "安装失败：${node.name}"
+                    }
+                    installProgress = (index + 2).toFloat() / (tasks.size + 1).toFloat()
+                }
+                installProgress = 1f
+                installLog = "JDK 与所选 Android SDK 组件安装完成。"
+                refreshState()
+            } catch (error: Throwable) {
+                toolchainError = error.message ?: "工具链安装失败"
+            } finally {
+                installRunning = false
             }
         }
     }
@@ -150,39 +246,68 @@ fun OnboardingFlow(onFinished: () -> Unit) {
                 ZeroStudioAdaptiveLayout(
                     compact = {
                         when (target) {
-                            OnboardingStep.Welcome -> OnboardingWelcomeScreen(hazeState)
-                            OnboardingStep.Permissions -> OnboardingPermissionsScreen(hazeState, permissions, ::requestPermission)
-                            OnboardingStep.Terminal -> OnboardingTerminalScreen(hazeState, terminalReady, terminalBusy) {
-                                terminalBusy = true
-                                scope.launch {
-                                    runCatching {
-                                        TerminalRuntimeBootstrap.ensureInitialized(context)
-                                        val mode = TerminalSettings.working_Mode
-                                        val rootfsReady = mode != WorkingMode.ANDROID && Rootfs.isFilesDownloaded(mode)
-                                        launchInternalTerminal(
-                                            context,
-                                            TerminalCommand(
-                                                shell = "/system/bin/sh",
-                                                args = emptyArray(),
-                                                id = "onboarding-terminal-${System.currentTimeMillis()}",
-                                                workingMode = mode,
-                                                workingDir = context.filesDir.absolutePath,
-                                                rootfsCommand = if (rootfsReady) {
-                                                    "printf '\\nZeroStudio terminal environment is ready.\\n'; exec bash -l"
-                                                } else null,
-                                            ),
-                                        )
-                                    }.onFailure { snackbarHostState.showSnackbar(it.message ?: "终端初始化失败") }
-                                    terminalBusy = false
-                                    refreshState()
-                                }
-                            }
+                            OnboardingStep.Welcome -> OnboardingWelcomeScreen(
+                                hazeState = hazeState,
+                                darkTheme = darkTheme,
+                                onToggleDarkTheme = onToggleDarkTheme,
+                            )
+                            OnboardingStep.Permissions -> OnboardingPermissionsScreen(
+                                hazeState = hazeState,
+                                permissions = permissions,
+                                onRequestPermission = ::requestPermission,
+                                onRequestAll = ::requestNextPermission,
+                            )
+                            OnboardingStep.Terminal -> OnboardingTerminalScreen(
+                                hazeState = hazeState,
+                                ready = terminalReady,
+                                busy = terminalBusy,
+                                onInitialize = {
+                                    terminalBusy = true
+                                    scope.launch {
+                                        runCatching {
+                                            TerminalRuntimeBootstrap.ensureInitialized(context)
+                                            val mode = TerminalSettings.working_Mode
+                                            val rootfsReady = mode != WorkingMode.ANDROID && Rootfs.isFilesDownloaded(mode)
+                                            launchInternalTerminal(
+                                                context,
+                                                TerminalCommand(
+                                                    shell = "/system/bin/sh",
+                                                    args = emptyArray(),
+                                                    id = "onboarding-terminal-${System.currentTimeMillis()}",
+                                                    workingMode = mode,
+                                                    workingDir = context.filesDir.absolutePath,
+                                                    rootfsCommand = if (rootfsReady) {
+                                                        "printf '\\nZeroStudio terminal environment is ready.\\n'; exec bash -l"
+                                                    } else null,
+                                                ),
+                                            )
+                                        }.onFailure { snackbarHostState.showSnackbar(it.message ?: "终端初始化失败") }
+                                        terminalBusy = false
+                                        refreshState()
+                                    }
+                                },
+                            )
                             OnboardingStep.Toolchain -> OnboardingToolchainScreen(
                                 hazeState = hazeState,
                                 sdkmanInstalled = sdkmanReady,
                                 javaVersions = javaVersions,
-                                installing = sdkmanBusy,
-                                error = sdkmanError,
+                                sdkmanInstalling = sdkmanBusy,
+                                sdkmanError = sdkmanError,
+                                nodes = visibleNodes,
+                                loading = treeLoading,
+                                installRunning = installRunning,
+                                installProgress = installProgress,
+                                installLog = installLog,
+                                toolchainError = toolchainError,
+                                selectedJdk = selectedJdk,
+                                installGit = installGit,
+                                installSsh = installSsh,
+                                onJdkChange = { selectedJdk = it },
+                                onGitChange = { installGit = it },
+                                onSshChange = { installSsh = it },
+                                onToggleNode = ::toggleNode,
+                                onExpandNode = ::expandNode,
+                                onInstallToolchain = ::installToolchain,
                                 onInstallSdkman = {
                                     val mode = TerminalSettings.working_Mode
                                     if (mode == WorkingMode.ANDROID || !Rootfs.isFilesDownloaded(mode)) {
@@ -218,7 +343,7 @@ fun OnboardingFlow(onFinished: () -> Unit) {
                                                 id = "onboarding-java-${version}-${System.currentTimeMillis()}",
                                                 workingMode = mode,
                                                 workingDir = context.filesDir.absolutePath,
-                                                rootfsCommand = "export SDKMAN_DIR=/opt/zerostudio/sdkman && source \"\$SDKMAN_DIR/bin/sdkman-init.sh\" && sdk i java $version",
+                                                rootfsCommand = "export SDKMAN_DIR=/opt/zerostudio/sdkman && source \"\\$SDKMAN_DIR/bin/sdkman-init.sh\" && sdk i java $version && touch \"\\$SDKMAN_DIR/.java-installed-$version\"",
                                             ),
                                         )
                                     }
@@ -267,22 +392,32 @@ fun OnboardingFlow(onFinished: () -> Unit) {
     }
 }
 
+private suspend fun awaitOnboardingWork(context: Context, uniqueName: String): WorkInfo? =
+    WorkManager.getInstance(context.applicationContext)
+        .getWorkInfosForUniqueWorkFlow(uniqueName)
+        .first { infos -> infos.firstOrNull()?.state?.isFinished == true }
+        .firstOrNull()
+
 private fun readPermissions(context: Context): List<OnboardingPermission> = buildList {
     add(OnboardingPermission(
         "notifications",
         "通知权限",
-        "用于构建任务、终端任务和后台操作状态通知。",
+        "展示 Gradle 构建与终端后台任务进度。",
         NotificationManagerCompat.from(context).areNotificationsEnabled(),
     ))
     val storageGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        android.os.Environment.isExternalStorageManager()
+        true
     } else {
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
     }
-    add(OnboardingPermission("storage", "文件访问权限", "访问项目目录、源码、构建产物与导入文件。", storageGranted))
+    add(OnboardingPermission("storage", "存储", "读写项目源码、依赖缓存与构建产物。", storageGranted))
+    val allFilesGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        android.os.Environment.isExternalStorageManager()
+    } else storageGranted
+    add(OnboardingPermission("all_files", "所有文件访问权限", "支持外部工作区导入与 Git 仓库管理。", allFilesGranted))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        add(OnboardingPermission("install", "安装应用权限", "允许 IDE 安装由构建流程生成的 APK。", context.packageManager.canRequestPackageInstalls()))
+        add(OnboardingPermission("install", "安装软件包", "编译完成后直接部署并调试目标 APK。", context.packageManager.canRequestPackageInstalls()))
     }
 }
 

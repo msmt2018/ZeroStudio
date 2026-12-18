@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,10 +27,10 @@ internal fun OnboardingFooter(
     ) {
         Text(
             when (index) {
-                0 -> "欢迎使用"
-                1 -> if (canContinue) "权限已就绪" else "仍有权限待授予"
-                2 -> if (canContinue) "终端已就绪" else "需要先初始化 Linux RootFS"
-                else -> "完成环境配置"
+                0 -> "轻触胶囊体验触觉反馈与环境说明"
+                1 -> if (canContinue) "4 项权限已就绪" else "仍有权限待授权"
+                2 -> if (canContinue) "终端环境已就绪" else "需要先安装 Linux RootFS"
+                else -> "工具链配置完成后即可开始"
             },
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodySmall,
@@ -39,7 +38,7 @@ internal fun OnboardingFooter(
         )
         Button(onClick = onContinue, enabled = canContinue && !busy) {
             if (busy) CircularProgressIndicator(Modifier.padding(end = 8.dp), strokeWidth = 2.dp)
-            Text(if (index == 3) "开始使用" else "继续")
+            Text(if (index == 3) "进入应用" else "下一步")
         }
     }
 }

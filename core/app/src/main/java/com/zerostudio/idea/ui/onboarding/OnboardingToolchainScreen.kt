@@ -54,6 +54,7 @@ internal fun OnboardingToolchainScreen(
     installRunning: Boolean,
     installProgress: Float,
     installLog: String,
+    toolchainError: String?,
     selectedJdk: String,
     installGit: Boolean,
     installSsh: Boolean,
@@ -128,6 +129,7 @@ internal fun OnboardingToolchainScreen(
                     if (installRunning) CircularProgressIndicator(strokeWidth = 2.dp)
                     Text(if (installRunning) "正在安装工具链…" else "安装所选工具链", Modifier.padding(start = 8.dp))
                 }
+                if (toolchainError != null) Text(toolchainError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (installRunning) {
                     LinearProgressIndicator(progress = { installProgress.coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
                     if (installLog.isNotBlank()) Text(installLog, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

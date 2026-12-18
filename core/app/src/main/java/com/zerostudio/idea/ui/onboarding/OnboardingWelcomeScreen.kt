@@ -14,83 +14,101 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.DeveloperMode
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.HazeState
+import com.zerostudio.idea.R
 import com.zerostudio.idea.ui.compose.adaptive.ZeroStudioCenteredContent
 import com.zerostudio.idea.ui.compose.glass.ZeroStudioGlassSurface
+import dev.chrisbanes.haze.HazeState
 
 @Composable
-internal fun OnboardingWelcomeScreen(hazeState: HazeState) {
-    ZeroStudioCenteredContent(Modifier.fillMaxSize().padding(horizontal = 24.dp), maxWidth = 620.dp) {
+internal fun OnboardingWelcomeScreen(
+    hazeState: HazeState,
+    darkTheme: Boolean,
+    onToggleDarkTheme: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    ZeroStudioCenteredContent(Modifier.fillMaxSize().padding(horizontal = 24.dp), maxWidth = 640.dp) {
         Column(
-            Modifier.fillMaxSize().padding(top = 18.dp, bottom = 24.dp),
+            Modifier.fillMaxSize().padding(top = 8.dp, bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(240.dp).background(
-                        Brush.radialGradient(listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f), Color.Transparent)),
-                        CircleShape,
-                    ),
-                )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.weight(1f))
                 Surface(
-                    Modifier.size(156.dp).shadow(28.dp, CircleShape),
+                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 6.dp,
+                    tonalElevation = 1.dp,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.Code, null, Modifier.size(78.dp), tint = MaterialTheme.colorScheme.primary)
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Code, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text("Haptic Ready", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
                     }
                 }
-                Icon(Icons.Rounded.Terminal, null, Modifier.align(Alignment.BottomEnd).padding(end = 18.dp).size(44.dp), tint = MaterialTheme.colorScheme.tertiary)
-                Icon(Icons.Rounded.DeveloperMode, null, Modifier.align(Alignment.TopStart).padding(start = 18.dp).size(36.dp), tint = MaterialTheme.colorScheme.secondary)
+                IconButton(onClick = onToggleDarkTheme) {
+                    Icon(if (darkTheme) Icons.Rounded.WbSunny else Icons.Rounded.DarkMode, contentDescription = "切换明暗主题")
+                }
             }
-            Spacer(Modifier.height(34.dp))
-            Text("构建你的开发工作台", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Box(Modifier.fillMaxWidth().height(270.dp), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(270.dp).clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)),
+                )
+                androidx.compose.foundation.Image(
+                    painter = painterResource(R.drawable.onboarding_hero),
+                    contentDescription = "ZeroStudio 3D Android 开发者与代码云端工作台",
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                )
+            }
             Spacer(Modifier.height(12.dp))
+            Text("欢迎", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Text(
-                "从源码编辑、终端环境到 Android 工具链，ZeroStudio 将移动端开发所需的工作流整合在一个工作空间。",
+                "学习、构建、启动，一切尽在您的 Android 设备上。",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(22.dp))
             ZeroStudioGlassSurface(hazeState, Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    FeatureLine("源码与工程", "编辑、管理和构建 Android 项目")
-                    FeatureLine("Linux 终端", "通过独立 RootFS 提供命令行环境")
-                    FeatureLine("开发工具链", "配置 JDK、Android SDK 与构建组件")
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    WelcomeFeature(Icons.Rounded.Code, "Kotlin & Gradle")
+                    WelcomeFeature(Icons.Rounded.Memory, "NDK & CMake")
+                    WelcomeFeature(Icons.Rounded.Terminal, "Zsh 终端")
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Text("让开发环境在设备上就绪。", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
 
 @Composable
-private fun FeatureLine(title: String, summary: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-        Column(Modifier.padding(start = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+private fun WelcomeFeature(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(label, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
     }
 }
