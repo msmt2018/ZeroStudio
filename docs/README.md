@@ -13,6 +13,7 @@ ZeroStudio 的架构、模块边界、开发路线、Compose 迁移规则和测�
 ## Research
 
 - [IntelliJ IDEA Gradle Integration — Architecture & Source Research](research/intellij-idea-gradle-integration-architecture.md)
+- [IntelliJ IDEA Gradle Integration — Source Deep Dive](research/intellij-idea-gradle-integration-source-deep-dive.md)
 
 ## Documentation Rules
 
