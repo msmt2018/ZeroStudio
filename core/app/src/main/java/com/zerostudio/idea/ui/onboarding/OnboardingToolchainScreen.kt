@@ -102,11 +102,11 @@ fun OnboardingToolchainScreen(
   val sdkmanInstalling by setupViewModel.sdkmanInstalling.collectAsState()
   val sdkmanError by setupViewModel.sdkmanError.collectAsState()
 
-  var selectedSdk by rememberSaveable { mutableStateOf("35") }
-  var selectedBuildTools by rememberSaveable { mutableStateOf("35.0.0") }
-  var selectedNdk by rememberSaveable { mutableStateOf("27.2.12479018") }
-  var selectedCmake by rememberSaveable { mutableStateOf("3.30.5") }
-  var selectedJdk by rememberSaveable { mutableStateOf("17") }
+  var selectedSdk by rememberSaveable { mutableStateOf("37.1") }
+  var selectedBuildTools by rememberSaveable { mutableStateOf("37.0.0") }
+  var selectedNdk by rememberSaveable { mutableStateOf("29.0.14206865") }
+  var selectedCmake by rememberSaveable { mutableStateOf("3.31.1") }
+  var selectedJdk by rememberSaveable { mutableStateOf("21") }
   var fixNdkCmake by rememberSaveable { mutableStateOf(false) }
   var expandedDropdown by rememberSaveable { mutableStateOf<String?>(null) }
   var isInstalling by rememberSaveable { mutableStateOf(false) }
@@ -119,11 +119,11 @@ fun OnboardingToolchainScreen(
   val ndkGroup = nodes.firstOrNull { it.componentType == "ndk" || it.name.startsWith("NDK") }
   val cmakeGroup = nodes.firstOrNull { it.componentType == "cmake" || it.name == "CMake" }
   val buildToolsOptions = buildToolsGroup?.children?.map { it.revision }?.takeIf { it.isNotEmpty() }
-    ?: listOf("35.0.0", "34.0.0", "33.0.3")
+    ?: listOf("37.0.0", "36.0.0", "35.0.0")
   val ndkOptions = ndkGroup?.children?.map { it.revision }?.takeIf { it.isNotEmpty() }
-    ?: listOf("27.2.12479018", "26.3.11579264", "25.2.9519653")
+    ?: listOf("29.0.14206865", "28.2.13676358", "27.2.12479018")
   val cmakeOptions = cmakeGroup?.children?.map { it.revision }?.takeIf { it.isNotEmpty() }
-    ?: listOf("3.30.5", "3.22.1")
+    ?: listOf("3.31.1", "3.30.5", "3.22.1")
 
   androidx.compose.runtime.LaunchedEffect(nodes) {
     if (buildToolsGroup?.children?.none { it.revision == selectedBuildTools } == true) {
@@ -201,7 +201,7 @@ fun OnboardingToolchainScreen(
         ) {
           Text("SDK 与构建工具链", style = MaterialTheme.typography.titleMedium)
           Text(
-            if (loading) "正在读取清单…" else "已选 4 项 · 1.08 GB",
+            if (loading) "正在读取清单…" else "已选 4 项 · 当前构建配置",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary
           )
@@ -211,14 +211,14 @@ fun OnboardingToolchainScreen(
           subtitle = "必选核心组件",
           currentValue = "API $selectedSdk",
           expanded = expandedDropdown == "sdk",
-          options = listOf("35", "34", "33"),
+          options = listOf("37.1", "37.0", "36"),
           onToggle = { expandedDropdown = if (expandedDropdown == "sdk") null else "sdk" },
           onSelect = { selectedSdk = it; expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
           title = "Build-Tools",
-          subtitle = "62 MB · aapt2 / d8",
+          subtitle = "aapt2 / d8 / d8 desugaring",
           currentValue = selectedBuildTools,
           expanded = expandedDropdown == "build-tools",
           options = buildToolsOptions,
@@ -229,7 +229,7 @@ fun OnboardingToolchainScreen(
         ToolchainDropdownRow(
           title = "Android NDK",
           subtitle = "Side-by-side 原生编译链",
-          currentValue = selectedNdk.removeSuffix(".12479018").let { if (it.startsWith("27.2")) "r27c" else it },
+          currentValue = selectedNdk.let { if (it.startsWith("29.")) "r29" else if (it.startsWith("27.2")) "r27c" else it },
           expanded = expandedDropdown == "ndk",
           options = ndkOptions,
           onToggle = { expandedDropdown = if (expandedDropdown == "ndk") null else "ndk" },
@@ -262,7 +262,7 @@ fun OnboardingToolchainScreen(
           Text("JDK $selectedJdk LTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-          listOf("17", "21").forEach { version ->
+          listOf("21", "17").forEach { version ->
             ToolchainChoiceChip(
               label = "JDK $version",
               selected = selectedJdk == version,
