@@ -55,7 +55,11 @@ import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
 import com.zerostudio.idea.fragments.IDEPreferencesFragment
 import com.zerostudio.idea.preferences.IDEPreferences as preferenceRoot
 import com.zerostudio.idea.preferences.IPreference
-import com.zerostudio.idea.preferences.addRootPreferences
+import com.zerostudio.idea.preferences.BuildAndRunPreferences
+import com.zerostudio.idea.preferences.DeveloperOptionsPreferences
+import com.zerostudio.idea.preferences.PrivacyPreferences
+import com.zerostudio.idea.preferences.ProjectSettingPreferencesScreen
+import com.zerostudio.idea.preferences.SdkManagerPreference
 import com.zerostudio.idea.ui.adaptive.HingeAwareTwoPane
 import com.zerostudio.idea.ui.adaptive.rememberWindowFoldingInfo
 
@@ -222,6 +226,7 @@ private fun SettingsDestinationContent(
       LegacySettingsHost(
         activity = activity,
         containerId = containerId,
+        destination = destination,
         modifier = Modifier.weight(1f).fillMaxWidth()
       )
     }
@@ -232,6 +237,7 @@ private fun SettingsDestinationContent(
 private fun LegacySettingsHost(
   activity: FragmentActivity?,
   containerId: Int,
+  destination: SettingsDestination,
   modifier: Modifier,
 ) {
   if (activity == null) {
@@ -246,22 +252,30 @@ private fun LegacySettingsHost(
     },
     update = { container ->
       val fragmentManager = activity.supportFragmentManager
-      if (fragmentManager.findFragmentByTag(LEGACY_SETTINGS_TAG) == null) {
-        val children = synchronized(preferenceRoot) {
-          (preferenceRoot.children as? MutableList<IPreference>)?.clear()
-          preferenceRoot.addRootPreferences()
-          ArrayList(preferenceRoot.children)
+      val tag = LEGACY_SETTINGS_TAG_PREFIX + destination.name
+      if (fragmentManager.findFragmentByTag(tag) == null && !fragmentManager.isStateSaved) {
+        val selectedPreference: IPreference = when (destination) {
+          SettingsDestination.PROJECT -> ProjectSettingPreferencesScreen()
+          SettingsDestination.BUILD_RUN -> BuildAndRunPreferences()
+          SettingsDestination.SDK_MANAGER -> SdkManagerPreference()
+          SettingsDestination.PRIVACY -> PrivacyPreferences()
+          SettingsDestination.DEVELOPER -> DeveloperOptionsPreferences()
+          else -> return@AndroidView
         }
-        val fragment = IDEPreferencesFragment().apply {
-          arguments = Bundle().apply {
-            putParcelableArrayList(IDEPreferencesFragment.EXTRA_CHILDREN, children)
+        fragmentManager.commit {
+          setReorderingAllowed(true)
+          fragmentManager.fragments
+            .filter { it.tag?.startsWith(LEGACY_SETTINGS_TAG_PREFIX) == true }
+            .forEach { remove(it) }
+          val fragment = IDEPreferencesFragment().apply {
+            arguments = Bundle().apply {
+              putParcelableArrayList(
+                IDEPreferencesFragment.EXTRA_CHILDREN,
+                arrayListOf(selectedPreference)
+              )
+            }
           }
-        }
-        if (!fragmentManager.isStateSaved) {
-          fragmentManager.commit {
-            setReorderingAllowed(true)
-            add(container.id, fragment, LEGACY_SETTINGS_TAG)
-          }
+          add(container.id, fragment, tag)
         }
       }
     }
@@ -274,4 +288,4 @@ private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (th
   else -> null
 }
 
-private const val LEGACY_SETTINGS_TAG = "zerostudio:legacy-settings"
+private const val LEGACY_SETTINGS_TAG_PREFIX = "zerostudio:legacy-settings:"
