@@ -83,6 +83,7 @@ private data class OnboardingRootfsDistro(
   val title: String,
   val subtitle: String,
   val workingMode: Int,
+  val rootWorkingMode: Int,
   val versions: List<String> = emptyList()
 )
 
@@ -92,6 +93,7 @@ private val onboardingRootfsDistros = listOf(
     title = "Ubuntu",
     subtitle = "标准开发环境",
     workingMode = WorkingMode.UBUNTU,
+    rootWorkingMode = WorkingMode.UBUNTU_ROOT,
     versions = UbuntuRootfsCatalog.supportedVersions.filterNot { it.startsWith("Debian ") }
   ),
   OnboardingRootfsDistro(
@@ -99,19 +101,22 @@ private val onboardingRootfsDistros = listOf(
     title = "Debian",
     subtitle = "稳定发行版",
     workingMode = WorkingMode.DEBIAN,
+    rootWorkingMode = WorkingMode.DEBIAN_ROOT,
     versions = DebianRootfsCatalog.supportedVersions
   ),
   OnboardingRootfsDistro(
     id = "alpine",
     title = "Alpine",
     subtitle = "轻量级环境",
-    workingMode = WorkingMode.ALPINE
+    workingMode = WorkingMode.ALPINE,
+    rootWorkingMode = WorkingMode.ALPINE_ROOT
   ),
   OnboardingRootfsDistro(
     id = "arch",
     title = "Arch Linux",
     subtitle = "滚动更新",
-    workingMode = WorkingMode.ARCH
+    workingMode = WorkingMode.ARCH,
+    rootWorkingMode = WorkingMode.ARCH_ROOT
   )
 )
 
@@ -126,9 +131,20 @@ fun OnboardingTerminalScreen(
   val haptic = LocalHapticFeedback.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val backends = remember { RootfsRuntimeBackend.available() }
-  var selectedBackend by rememberSaveable { mutableStateOf(RootfsRuntimeBackend.PROOT.id) }
-  var selectedDistroId by rememberSaveable { mutableStateOf("ubuntu") }
-  var selectedVersion by rememberSaveable { mutableStateOf("24.04") }
+  val initialWorkingMode = remember { TerminalSettings.working_Mode }
+  val initialDistroId = remember { distroIdForWorkingMode(initialWorkingMode) }
+  var selectedBackend by rememberSaveable { mutableStateOf(TerminalSettings.rootfs_execution_backend) }
+  var selectedDistroId by rememberSaveable { mutableStateOf(initialDistroId) }
+  var rootMode by rememberSaveable { mutableStateOf(isRootWorkingMode(initialWorkingMode)) }
+  var selectedVersion by rememberSaveable {
+    mutableStateOf(
+      when (initialDistroId) {
+        "ubuntu" -> TerminalSettings.linux_distribution_version
+        "debian" -> TerminalSettings.debian_distribution_version
+        else -> ""
+      }
+    )
+  }
   var showConfiguration by rememberSaveable { mutableStateOf(false) }
   var showVersionOptions by rememberSaveable { mutableStateOf(false) }
   var runtimeReady by rememberSaveable { mutableStateOf(false) }
@@ -137,13 +153,13 @@ fun OnboardingTerminalScreen(
   var initializationError by rememberSaveable { mutableStateOf<String?>(null) }
 
   val distro = onboardingRootfsDistros.first { it.id == selectedDistroId }
-  val selectedMode = distro.workingMode
+  val selectedMode = distro.mode(rootMode)
 
   suspend fun refreshTerminalReadiness() {
     runCatching {
       withContext(Dispatchers.IO) {
         TerminalRuntimeBootstrap.ensureInitialized(context)
-        applyTerminalRootfsSelection(selectedBackend, distro, selectedVersion)
+        applyTerminalRootfsSelection(selectedBackend, distro, selectedVersion, rootMode)
         Rootfs.isFilesDownloaded(selectedMode)
       }
     }.onSuccess { installed ->
@@ -289,6 +305,30 @@ fun OnboardingTerminalScreen(
               }
             }
 
+            Text("运行身份", style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+              SelectionChip(
+                label = "普通用户",
+                selected = !rootMode,
+                onClick = {
+                  rootMode = false
+                  rootfsReady = false
+                  sessionRequested = false
+                  haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+              )
+              SelectionChip(
+                label = "Root 模式",
+                selected = rootMode,
+                onClick = {
+                  rootMode = true
+                  rootfsReady = false
+                  sessionRequested = false
+                  haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                }
+              )
+            }
+
             Text("Linux 发行版", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
               onboardingRootfsDistros.forEach { option ->
@@ -400,7 +440,7 @@ fun OnboardingTerminalScreen(
               .clickable(enabled = runtimeReady) {
                 haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
                 onTelemetry("ToggleOn")
-                startTerminalSession(context, selectedBackend, distro, selectedVersion)
+                startTerminalSession(context, selectedBackend, distro, selectedVersion, rootMode)
                 sessionRequested = true
               }
               .padding(horizontal = 16.dp, vertical = 11.dp),
@@ -503,13 +543,32 @@ private fun SelectionChip(label: String, selected: Boolean, onClick: () -> Unit)
   }
 }
 
+
+private fun OnboardingRootfsDistro.mode(rootMode: Boolean): Int =
+  if (rootMode) rootWorkingMode else workingMode
+
+private fun distroIdForWorkingMode(mode: Int): String = when (mode) {
+  WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT -> "ubuntu"
+  WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT -> "debian"
+  WorkingMode.ARCH, WorkingMode.ARCH_ROOT -> "arch"
+  else -> "alpine"
+}
+
+private fun isRootWorkingMode(mode: Int): Boolean = mode in setOf(
+  WorkingMode.ALPINE_ROOT,
+  WorkingMode.ARCH_ROOT,
+  WorkingMode.UBUNTU_ROOT,
+  WorkingMode.DEBIAN_ROOT
+)
+
 private suspend fun applyTerminalRootfsSelection(
   backendId: String,
   distro: OnboardingRootfsDistro,
-  version: String
+  version: String,
+  rootMode: Boolean
 ) {
   TerminalSettings.rootfs_execution_backend = backendId
-  TerminalSettings.working_Mode = distro.workingMode
+  TerminalSettings.working_Mode = distro.mode(rootMode)
   when (distro.id) {
     "ubuntu" -> TerminalSettings.linux_distribution_version = version
     "debian" -> TerminalSettings.debian_distribution_version = version
@@ -520,11 +579,12 @@ private fun startTerminalSession(
   context: Context,
   backendId: String,
   distro: OnboardingRootfsDistro,
-  version: String
+  version: String,
+  rootMode: Boolean
 ) {
   TerminalRuntimeBootstrap.attach(context)
   TerminalSettings.rootfs_execution_backend = backendId
-  TerminalSettings.working_Mode = distro.workingMode
+  TerminalSettings.working_Mode = distro.mode(rootMode)
   when (distro.id) {
     "ubuntu" -> TerminalSettings.linux_distribution_version = version
     "debian" -> TerminalSettings.debian_distribution_version = version
@@ -535,7 +595,7 @@ private fun startTerminalSession(
     shell = "/system/bin/sh",
     args = arrayOf("-c", "true"),
     id = "zerostudio-onboarding-${UUID.randomUUID()}",
-    workingMode = distro.workingMode,
+    workingMode = distro.mode(rootMode),
     workingDir = context.filesDir.absolutePath,
     rootfsCommand = "printf '%s\\n' '[ZeroStudio] RootFS terminal session is ready'; uname -a; command -v bash"
   )
