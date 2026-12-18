@@ -42,6 +42,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -107,7 +108,11 @@ fun OnboardingToolchainScreen(
   var selectedNdk by rememberSaveable { mutableStateOf("29.0.14206865") }
   var selectedCmake by rememberSaveable { mutableStateOf("3.31.1") }
   var selectedJdk by rememberSaveable { mutableStateOf("21") }
-  var fixNdkCmake by rememberSaveable { mutableStateOf(false) }
+  var installGit by rememberSaveable { mutableStateOf(true) }
+  var installSsh by rememberSaveable { mutableStateOf(true) }
+  var applyNdkFix by rememberSaveable { mutableStateOf(true) }
+  var applyCmakePatch by rememberSaveable { mutableStateOf(true) }
+  var advancedOptionsExpanded by rememberSaveable { mutableStateOf(false) }
   var expandedDropdown by rememberSaveable { mutableStateOf<String?>(null) }
   var isInstalling by rememberSaveable { mutableStateOf(false) }
   var installComplete by rememberSaveable { mutableStateOf(false) }
@@ -163,29 +168,11 @@ fun OnboardingToolchainScreen(
             Text("为每个构建工具选择目标版本与附加环境。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Row(
-            modifier = Modifier
-              .clip(CircleShape)
-              .background(if (fixNdkCmake) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh)
-              .clickable {
-                fixNdkCmake = !fixNdkCmake
-                haptic.performHapticFeedback(if (fixNdkCmake) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                onTelemetry(if (fixNdkCmake) "ToggleOn" else "ToggleOff")
-              }
-              .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-          ) {
-            Icon(if (fixNdkCmake) Icons.Rounded.Check else Icons.Rounded.SettingsSuggest, contentDescription = null, modifier = Modifier.size(16.dp))
-            Text("修复 NDK / CMake", style = MaterialTheme.typography.labelSmall)
-          }
-          Text(if (fixNdkCmake) "已开启" else "未开启", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
+        Text(
+          "默认启用 NDK 与 CMake 兼容性补丁；可在高级安装选项中调整。",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
       }
     }
 
@@ -213,7 +200,7 @@ fun OnboardingToolchainScreen(
           expanded = expandedDropdown == "sdk",
           options = listOf("37.1", "37.0", "36"),
           onToggle = { expandedDropdown = if (expandedDropdown == "sdk") null else "sdk" },
-          onSelect = { selectedSdk = it; expandedDropdown = null }
+          onSelect = { selectedSdk = it; installComplete = false; expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
@@ -223,7 +210,7 @@ fun OnboardingToolchainScreen(
           expanded = expandedDropdown == "build-tools",
           options = buildToolsOptions,
           onToggle = { expandedDropdown = if (expandedDropdown == "build-tools") null else "build-tools" },
-          onSelect = { selectedBuildTools = it; expandedDropdown = null }
+          onSelect = { selectedBuildTools = it; installComplete = false; expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
@@ -233,7 +220,7 @@ fun OnboardingToolchainScreen(
           expanded = expandedDropdown == "ndk",
           options = ndkOptions,
           onToggle = { expandedDropdown = if (expandedDropdown == "ndk") null else "ndk" },
-          onSelect = { selectedNdk = it; expandedDropdown = null }
+          onSelect = { selectedNdk = it; installComplete = false; expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
@@ -243,7 +230,7 @@ fun OnboardingToolchainScreen(
           expanded = expandedDropdown == "cmake",
           options = cmakeOptions,
           onToggle = { expandedDropdown = if (expandedDropdown == "cmake") null else "cmake" },
-          onSelect = { selectedCmake = it; expandedDropdown = null }
+          onSelect = { selectedCmake = it; installComplete = false; expandedDropdown = null }
         )
       }
     }
@@ -268,6 +255,7 @@ fun OnboardingToolchainScreen(
               selected = selectedJdk == version,
               onClick = {
                 selectedJdk = version
+                installComplete = false
                 haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 onTelemetry("SegmentTick")
               }
@@ -276,6 +264,19 @@ fun OnboardingToolchainScreen(
         }
       }
     }
+
+    ToolchainAdvancedOptions(
+      expanded = advancedOptionsExpanded,
+      onExpandedChange = { advancedOptionsExpanded = it },
+      installGit = installGit,
+      onInstallGitChange = { installGit = it; installComplete = false },
+      installSsh = installSsh,
+      onInstallSshChange = { installSsh = it; installComplete = false },
+      applyNdkFix = applyNdkFix,
+      onApplyNdkFixChange = { applyNdkFix = it; installComplete = false },
+      applyCmakePatch = applyCmakePatch,
+      onApplyCmakePatchChange = { applyCmakePatch = it; installComplete = false }
+    )
 
     LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
       Column(
@@ -402,7 +403,10 @@ fun OnboardingToolchainScreen(
                 buildTools = selectedBuildTools,
                 ndkRevision = selectedNdk,
                 cmakeRevision = selectedCmake,
-                fixNdkCmake = fixNdkCmake,
+                installGit = installGit,
+                installSsh = installSsh,
+                applyNdkFix = applyNdkFix,
+                applyCmakePatch = applyCmakePatch,
                 onProgress = { installProgress = it },
                 onLog = { logs.add(it) }
               )
@@ -466,6 +470,68 @@ fun OnboardingToolchainScreen(
         }
       )
     }
+  }
+}
+
+
+@Composable
+private fun ToolchainAdvancedOptions(
+  expanded: Boolean,
+  onExpandedChange: (Boolean) -> Unit,
+  installGit: Boolean,
+  onInstallGitChange: (Boolean) -> Unit,
+  installSsh: Boolean,
+  onInstallSshChange: (Boolean) -> Unit,
+  applyNdkFix: Boolean,
+  onApplyNdkFixChange: (Boolean) -> Unit,
+  applyCmakePatch: Boolean,
+  onApplyCmakePatchChange: (Boolean) -> Unit
+) {
+  LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onExpandedChange(!expanded) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+      ) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text("高级安装选项", style = MaterialTheme.typography.titleMedium)
+          Text("Git / SSH 与 NDK、CMake 兼容补丁", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
+      }
+      AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          ToolchainToggleRow("安装 Git", "为版本控制和源码获取准备 Git", installGit, onInstallGitChange)
+          ToolchainToggleRow("安装 OpenSSH", "为远程开发和 SSH 连接准备客户端", installSsh, onInstallSshChange)
+          ToolchainToggleRow("应用 NDK 兼容补丁", "修复 Android NDK 在当前运行环境中的兼容问题", applyNdkFix, onApplyNdkFixChange)
+          ToolchainToggleRow("应用 CMake 兼容补丁", "修复 CMake 工具链和路径兼容问题", applyCmakePatch, onApplyCmakePatchChange)
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ToolchainToggleRow(
+  title: String,
+  summary: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(title, style = MaterialTheme.typography.titleSmall)
+      Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Switch(checked = checked, onCheckedChange = onCheckedChange)
   }
 }
 
@@ -557,7 +623,10 @@ private suspend fun runToolchainInstall(
   buildTools: String,
   ndkRevision: String,
   cmakeRevision: String,
-  fixNdkCmake: Boolean,
+  installGit: Boolean,
+  installSsh: Boolean,
+  applyNdkFix: Boolean,
+  applyCmakePatch: Boolean,
   onProgress: (Float) -> Unit,
   onLog: (String) -> Unit
 ): Result<Unit> = runCatching {
@@ -568,7 +637,7 @@ private suspend fun runToolchainInstall(
 
   onLog("[jdk] installing OpenJDK $jdkVersion through Terminal Runtime package environment")
   val bootstrapName = "environment-bootstrap-jdk-$jdkVersion"
-  EnvironmentBootstrapWorker.enqueue(context, jdkVersion, installGit = true, installSsh = true)
+  EnvironmentBootstrapWorker.enqueue(context, jdkVersion, installGit = installGit, installSsh = installSsh)
   val bootstrapOk = awaitOnboardingEnvironmentWork(
     context,
     bootstrapName,
@@ -597,8 +666,8 @@ private suspend fun runToolchainInstall(
       revision = node.revision,
       url = node.downloadUrl,
       component = node.componentType,
-      applyNdkFix = fixNdkCmake,
-      applyCmakePatch = fixNdkCmake,
+      applyNdkFix = applyNdkFix,
+      applyCmakePatch = applyCmakePatch,
       uniqueId = uniqueId
     )
     val success = awaitOnboardingEnvironmentWork(
@@ -622,7 +691,7 @@ private suspend fun runToolchainInstall(
 
   val sdkRoot = sdkRootDirectory.absolutePath
   val script = """
-    set -Eeuo pipefail
+    set -eu
     yes | "$sdkManager" --sdk_root="$sdkRoot" --licenses
     yes | "$sdkManager" --sdk_root="$sdkRoot" --install "platforms;android-$sdkApi"
   """.trimIndent()
