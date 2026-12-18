@@ -63,6 +63,7 @@ fun SquircleProgressButton(
   LiquidGlassSurface(
     modifier = Modifier
       .width(width)
+      .height(56.dp)
       .semantics { contentDescription = contentDescriptionText }
       .clickable(onClick = onClick),
     level = LiquidGlassLevel.CTA,
