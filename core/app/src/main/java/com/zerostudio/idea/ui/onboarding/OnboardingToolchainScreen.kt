@@ -68,7 +68,7 @@ import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
 import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
 import com.zerostudio.idea.environment.EnvironmentInstallWorker
-import com.zerostudio.idea.fragments.onboarding.OdSdkSetupViewModel
+import com.zerostudio.idea.viewmodel.onboarding.OdSdkSetupViewModel
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.libcommons.TerminalCommand
