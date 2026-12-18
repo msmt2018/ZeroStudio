@@ -51,9 +51,7 @@ import androidx.fragment.app.commit
 import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
 import com.zerostudio.idea.fragments.IDEPreferencesFragment
 import com.zerostudio.idea.preferences.IPreference
-import com.zerostudio.idea.preferences.PrivacyPreferences
 import com.zerostudio.idea.preferences.ProjectSettingPreferencesScreen
-import com.zerostudio.idea.preferences.SdkManagerPreference
 import com.zerostudio.idea.ui.adaptive.HingeAwareTwoPane
 import com.zerostudio.idea.ui.adaptive.rememberWindowFoldingInfo
 
@@ -123,7 +121,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
       } else {
         Row(contentModifier) {
           NavigationRail {
-            SettingsDestination.entries.forEach { item ->
+            SettingsDestination.entries.filter { it != SettingsDestination.ABOUT }.forEach { item ->
               NavigationRailItem(
                 selected = destination == item,
                 onClick = { destination = item },
@@ -163,7 +161,7 @@ private fun SettingsNavigation(
           modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
         )
       }
-      items(SettingsDestination.entries) { item ->
+      items(SettingsDestination.entries.filter { it != SettingsDestination.ABOUT }) { item ->
         val isSelected = selected == item
         Surface(
           color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
@@ -204,6 +202,8 @@ private fun SettingsDestinationContent(
     SettingsDestination.PROJECT -> ProjectSettingsScreen(modifier = modifier)
     SettingsDestination.BUILD_RUN -> BuildRunSettingsScreen(modifier = modifier)
     SettingsDestination.DEVELOPER -> DeveloperSettingsScreen(modifier = modifier)
+    SettingsDestination.SDK_MANAGER -> SdkManagerSettingsScreen(modifier = modifier)
+    SettingsDestination.PRIVACY -> PrivacySettingsScreen(modifier = modifier)
     SettingsDestination.ABOUT -> AboutScreen(
       onBack = {},
       modifier = modifier
@@ -252,8 +252,6 @@ private fun LegacySettingsHost(
       if (fragmentManager.findFragmentByTag(tag) == null && !fragmentManager.isStateSaved) {
         val selectedPreference: IPreference = when (destination) {
           SettingsDestination.PROJECT -> ProjectSettingPreferencesScreen()
-          SettingsDestination.SDK_MANAGER -> SdkManagerPreference()
-          SettingsDestination.PRIVACY -> PrivacyPreferences()
           else -> return@AndroidView
         }
         fragmentManager.commit {
