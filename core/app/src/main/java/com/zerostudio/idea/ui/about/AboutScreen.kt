@@ -87,7 +87,8 @@ import com.zerostudio.idea.viewmodel.ContributorsViewModel
 import com.zerostudio.idea.utils.getConnectionInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.common.compose.adaptive.ZeroStudioTwoPaneLayout
+import com.zerostudio.idea.common.compose.adaptive.ZeroStudioFoldAwareTwoPaneLayout
+import com.zerostudio.idea.common.compose.adaptive.rememberZeroStudioFoldableInfo
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioWindowClass
 import com.zerostudio.idea.common.compose.adaptive.rememberZeroStudioWindowClass
 import com.zerostudio.idea.buildinfo.BuildInfo
@@ -107,7 +108,8 @@ fun AboutScreen(
   onCopyBuildInfo: () -> Unit,
   showTopBar: Boolean = true
 ) {
-  val widthClass = rememberZeroStudioWindowClass()
+  val foldableInfo = rememberZeroStudioFoldableInfo()
+  val widthClass = if (foldableInfo.isSeparating) ZeroStudioWindowClass.EXPANDED else rememberZeroStudioWindowClass()
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val contributorsViewModel: ContributorsViewModel = viewModel()
@@ -185,7 +187,7 @@ fun AboutScreen(
   ) { innerPadding ->
     when (widthClass) {
       ZeroStudioWindowClass.EXPANDED -> {
-        ZeroStudioTwoPaneLayout(
+        ZeroStudioFoldAwareTwoPaneLayout(
           modifier = Modifier.fillMaxSize().padding(innerPadding),
           masterWidth = 380.dp,
           master = {
