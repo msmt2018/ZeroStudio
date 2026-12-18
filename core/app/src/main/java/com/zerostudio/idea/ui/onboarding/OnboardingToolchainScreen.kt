@@ -5,7 +5,6 @@
  */
 package com.zerostudio.idea.ui.onboarding
 
-import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -66,12 +65,6 @@ import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
-import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
-import com.zerostudio.idea.terminal.libcommons.TerminalCommand
-import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
-import com.zerostudio.idea.terminal.termux_exec.launchInternalTerminal
-import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -81,7 +74,6 @@ fun OnboardingToolchainScreen(
   onFinish: () -> Unit,
   onTelemetry: (String) -> Unit
 ) {
-  val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val nodes by setupViewModel.treeNodes.collectAsStateWithLifecycle()
@@ -90,6 +82,7 @@ fun OnboardingToolchainScreen(
   val sdkmanInstalled by setupViewModel.sdkmanInstalled.collectAsStateWithLifecycle()
   val sdkmanInstalling by setupViewModel.sdkmanInstalling.collectAsStateWithLifecycle()
   val sdkmanError by setupViewModel.sdkmanError.collectAsStateWithLifecycle()
+  val sdkmanJavaInstallingVersion by setupViewModel.sdkmanJavaInstallingVersion.collectAsStateWithLifecycle()
   val installState by setupViewModel.installState.collectAsStateWithLifecycle()
 
   var selectedSdk by rememberSaveable { mutableStateOf("37.1") }
@@ -296,7 +289,7 @@ fun OnboardingToolchainScreen(
                 .fillMaxWidth()
                 .clip(CircleShape)
                 .clickable(enabled = !sdkmanInstalling) {
-                  installSdkmanInRootfs(context, setupViewModel)
+                  setupViewModel.installSdkman()
                 }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
               horizontalArrangement = Arrangement.SpaceBetween,
@@ -322,7 +315,7 @@ fun OnboardingToolchainScreen(
               Text("可用 Java / JDK 版本", style = MaterialTheme.typography.labelLarge)
               Text("${sdkmanVersions.size} 个版本", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { refreshSdkmanJavaVersionsInRootfs(context, setupViewModel) }) {
+            TextButton(onClick = { setupViewModel.refreshSdkmanJavaVersions() }) {
               Text("刷新")
             }
             Icon(
@@ -341,14 +334,18 @@ fun OnboardingToolchainScreen(
                   modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .clickable { installSdkmanJavaInRootfs(context, version, setupViewModel) }
+                    .clickable(enabled = sdkmanJavaInstallingVersion == null) { setupViewModel.installSdkmanJava(version) }
                     .background(MaterialTheme.colorScheme.surfaceContainerLow)
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically
                 ) {
                   Text(version, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                  Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                  if (sdkmanJavaInstallingVersion == version) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                  } else {
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                  }
                 }
               }
             }
@@ -597,124 +594,3 @@ private fun ToolchainChoiceChip(label: String, selected: Boolean, onClick: () ->
     )
   }
 }
-
-private fun refreshSdkmanJavaVersionsInRootfs(
-  context: Context,
-  setupViewModel: ToolchainInstallViewModel
-) {
-  val mode = TerminalSettings.working_Mode
-  if (mode == WorkingMode.ANDROID) {
-    setupViewModel.setSdkmanError("当前未选择 Linux RootFS。")
-    return
-  }
-  TerminalRuntimeBootstrap.attach(context)
-  if (!Rootfs.isFilesDownloaded(mode)) {
-    setupViewModel.setSdkmanError("当前 Linux RootFS 尚未安装完成。")
-    return
-  }
-  launchInternalTerminal(
-    context,
-    TerminalCommand(
-      shell = "/system/bin/sh",
-      args = emptyArray(),
-      id = "sdkman-refresh-${System.currentTimeMillis()}",
-      workingMode = mode,
-      workingDir = context.filesDir.absolutePath,
-      rootfsCommand = buildSdkmanRefreshCommand()
-    )
-  )
-}
-
-private fun buildSdkmanRefreshCommand(): String = """
-set -euo pipefail
-export SDKMAN_DIR=/opt/zerostudio/sdkman
-source "$SDKMAN_DIR/bin/sdkman-init.sh"
-sdk list java | tee "$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "$SDKMAN_DIR/java-versions.txt"
-test -s "$SDKMAN_DIR/java-versions.txt"
-""".trimIndent()
-
-private fun installSdkmanInRootfs(context: Context, setupViewModel: ToolchainInstallViewModel) {
-  val mode = TerminalSettings.working_Mode
-  if (mode == WorkingMode.ANDROID) {
-    setupViewModel.setSdkmanError("请先在 Terminal 中选择并安装一个 Linux RootFS。")
-    return
-  }
-  TerminalRuntimeBootstrap.attach(context)
-  if (!Rootfs.isFilesDownloaded(mode)) {
-    setupViewModel.setSdkmanError("当前 Linux RootFS 尚未安装完成，请先完成终端初始化。")
-    return
-  }
-  setupViewModel.beginSdkmanInstall()
-  launchInternalTerminal(
-    context,
-    TerminalCommand(
-      shell = "/system/bin/sh",
-      args = emptyArray(),
-      id = "sdkman-bootstrap-${System.currentTimeMillis()}",
-      workingMode = mode,
-      workingDir = context.filesDir.absolutePath,
-      rootfsCommand = buildSdkmanBootstrapCommand()
-    )
-  )
-}
-
-private fun installSdkmanJavaInRootfs(
-  context: Context,
-  version: String,
-  setupViewModel: ToolchainInstallViewModel
-) {
-  val mode = TerminalSettings.working_Mode
-  if (mode == WorkingMode.ANDROID) {
-    setupViewModel.setSdkmanError("请先在 Terminal 中选择并安装一个 Linux RootFS。")
-    return
-  }
-  if (!version.matches(Regex("[0-9][A-Za-z0-9._+\\-]*"))) return
-  TerminalRuntimeBootstrap.attach(context)
-  if (!Rootfs.isFilesDownloaded(mode)) {
-    setupViewModel.setSdkmanError("当前 Linux RootFS 尚未安装完成，请先完成终端初始化。")
-    return
-  }
-  launchInternalTerminal(
-    context,
-    TerminalCommand(
-      shell = "/system/bin/sh",
-      args = emptyArray(),
-      id = "sdkman-java-$version-${System.currentTimeMillis()}",
-      workingMode = mode,
-      workingDir = context.filesDir.absolutePath,
-      rootfsCommand = "export SDKMAN_DIR=/opt/zerostudio/sdkman && source \"\$SDKMAN_DIR/bin/sdkman-init.sh\" && sdk i java $version"
-    )
-  )
-}
-
-private fun buildSdkmanBootstrapCommand(): String = """
-set -Eeuo pipefail
-export SDKMAN_DIR=/opt/zerostudio/sdkman
-mkdir -p /opt/zerostudio/sdkman
-rm -f /opt/zerostudio/sdkman/.zerostudio-install.done /opt/zerostudio/sdkman/.zerostudio-install.error
-trap 'echo SDKMAN bootstrap failed > /opt/zerostudio/sdkman/.zerostudio-install.error' ERR
-
-if command -v apt-get >/dev/null 2>&1; then
-    apt-get update
-    DEBIAN_FRONTEND=noninteractive apt-get install -y curl zip unzip ca-certificates bash
-elif command -v apk >/dev/null 2>&1; then
-    apk add --no-cache curl zip unzip ca-certificates bash
-elif command -v pacman >/dev/null 2>&1; then
-    pacman -Sy --noconfirm curl zip unzip ca-certificates bash
-else
-    echo 'Unsupported Linux package manager: install curl, zip, unzip and bash manually.' >&2
-    exit 127
-fi
-
-if [ ! -s /opt/zerostudio/sdkman/bin/sdkman-init.sh ]; then
-    curl -fsSL "https://get.sdkman.io?ci=true&rcupdate=false" | bash
-fi
-
-test -s /opt/zerostudio/sdkman/bin/sdkman-init.sh
-source /opt/zerostudio/sdkman/bin/sdkman-init.sh
-sdk list java | tee /opt/zerostudio/sdkman/java-list.txt | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > /opt/zerostudio/sdkman/java-versions.txt
-test -s /opt/zerostudio/sdkman/java-versions.txt
-rm -f /opt/zerostudio/sdkman/.zerostudio-install.error
-touch /opt/zerostudio/sdkman/.zerostudio-install.done
-echo 'SDKMAN is ready. Java versions were written to /opt/zerostudio/sdkman/java-versions.txt'
-""".trimIndent()
