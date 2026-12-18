@@ -26,6 +26,7 @@ import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import com.zerostudio.idea.utils.Environment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +54,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   private val appContext = application.applicationContext
   private val _uiState = MutableStateFlow(OnboardingHostUiState())
+  private var validationJob: Job? = null
   val uiState: StateFlow<OnboardingHostUiState> = _uiState.asStateFlow()
 
   fun validateDeviceAndInstallLocation() {
@@ -63,8 +65,14 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   }
 
   fun validateAndNavigateIfReady() {
-    if (_uiState.value.navigateToMain || _uiState.value.blockingError != null) return
-    viewModelScope.launch {
+    if (
+      _uiState.value.navigateToMain ||
+      _uiState.value.isCompleting ||
+      _uiState.value.blockingError != null ||
+      validationJob?.isActive == true
+    ) return
+
+    validationJob = viewModelScope.launch {
       if (!checkAllPermissionsGranted() || !verifySetupReady()) return@launch
       val persisted = withContext(Dispatchers.IO) {
         StartupStateStore.markSetupComplete(appContext)
