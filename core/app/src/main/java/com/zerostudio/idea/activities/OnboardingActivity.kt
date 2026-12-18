@@ -20,7 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.R
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
-import com.zerostudio.idea.viewmodel.onboarding.OdSdkSetupViewModel
+import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.model.WorkingMode
@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 @AndroidEntryPoint
 class OnboardingActivity : ComponentActivity() {
 
-  private val setupViewModel: OdSdkSetupViewModel by viewModels()
+  private val setupViewModel: ToolchainInstallViewModel by viewModels()
   private val terminalViewModel: TerminalInitializationViewModel by viewModels()
   private var startupValidationJob: Job? = null
   private var navigatedToMain = false
