@@ -13,7 +13,7 @@ import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
-import com.zerostudio.idea.terminal.settings.TerminalSettings
+import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
 import com.zerostudio.idea.terminal.termux_exec.launchInternalTerminal
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.libcommons.TerminalCommand
