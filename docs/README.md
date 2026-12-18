@@ -15,6 +15,10 @@ ZeroStudio 的架构、模块边界、开发路线、Compose 迁移规则和测�
 - [IntelliJ IDEA Gradle Integration — Architecture & Source Research](research/intellij-idea-gradle-integration-architecture.md)
 - [IntelliJ IDEA Gradle Integration — Source Deep Dive](research/intellij-idea-gradle-integration-source-deep-dive.md)
 - [IntelliJ IDEA Gradle Integration — DataNode to Workspace Model Migration](research/intellij-idea-gradle-workspace-model-migration.md)
+- [Android Gradle Plugin — Android Project Model, Variants, Artifacts & Dependencies](research/intellij-idea-agp-project-model.md)
+- [Kotlin Gradle — Tooling Model, KMP, KAPT & KSP](research/intellij-idea-kotlin-gradle-tooling-model.md)
+- [Gradle Build / Test UX — Events, Test Runner, Diagnostics & Debug](research/intellij-idea-gradle-build-test-ux.md)
+- [Workspace Model — Entity Schema, Symbolic ID, Source & Transactions](research/intellij-workspace-model-internals.md)
 
 ## Documentation Rules
 
