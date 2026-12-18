@@ -35,6 +35,8 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material.icons.outlined.Storage
@@ -53,6 +55,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -75,6 +78,7 @@ import com.zerostudio.idea.ui.onboarding.components.OnboardingVisualTokens
 import com.zerostudio.idea.ui.onboarding.components.onboardingGlassSurface
 import com.zerostudio.idea.ui.onboarding.components.onboardingLiquidWell
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private data class PermissionEntry(
     val title: String,
@@ -99,6 +103,8 @@ fun OnboardingComposeScreen(
     darkTheme: Boolean = androidx.compose.foundation.isSystemInDarkTheme()
 ) {
     var page by remember { mutableIntStateOf(0) }
+    var useDarkTheme by remember { mutableStateOf(darkTheme) }
+    val scope = rememberCoroutineScope()
     var selectedCapability by remember { mutableIntStateOf(0) }
     var expandedTool by remember { mutableStateOf("Android NDK") }
     var replaying by remember { mutableStateOf(false) }
@@ -126,7 +132,7 @@ fun OnboardingComposeScreen(
 
     OnboardingAmbientBackground(
         page = page,
-        darkTheme = darkTheme,
+        darkTheme = useDarkTheme,
         modifier = modifier.fillMaxSize()
     ) {
         Column(
@@ -135,7 +141,7 @@ fun OnboardingComposeScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            OnboardingHeader(page = page + 1, darkTheme = darkTheme)
+            OnboardingHeader(page = page + 1, darkTheme = useDarkTheme, onToggleTheme = { useDarkTheme = !useDarkTheme })
             Spacer(Modifier.height(16.dp))
             AnimatedContent(
                 targetState = page,
@@ -155,8 +161,11 @@ fun OnboardingComposeScreen(
                             entries = permissions,
                             onRequest = onRequestPermission,
                             onRequestAll = {
-                                permissions.indices.forEach { index ->
-                                    onRequestPermission(permissions[index].title)
+                                scope.launch {
+                                    permissions.filterNot { it.grantedInitially }.forEach { entry ->
+                                        onRequestPermission(entry.title)
+                                        delay(OnboardingVisualTokens.PermissionCascadeDelayMillis)
+                                    }
                                 }
                             }
                         )
@@ -189,7 +198,7 @@ fun OnboardingComposeScreen(
 }
 
 @Composable
-private fun OnboardingHeader(page: Int, darkTheme: Boolean) {
+private fun OnboardingHeader(page: Int, darkTheme: Boolean, onToggleTheme: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -210,15 +219,31 @@ private fun OnboardingHeader(page: Int, darkTheme: Boolean) {
                 color = MaterialTheme.colorScheme.onSurface
             )
         }
-        Row(
-            modifier = Modifier.onboardingGlassSurface(
-                OnboardingGlassLevel.Pill, CircleShape, darkTheme
-            ).padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Outlined.Vibration, null, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Haptic Ready", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.onboardingGlassSurface(
+                    OnboardingGlassLevel.Pill, CircleShape, darkTheme
+                ).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Outlined.Vibration, null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Haptic Ready", fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                modifier = Modifier.size(40.dp).clickable(onClick = onToggleTheme),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        if (darkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                        contentDescription = if (darkTheme) "切换到浅色主题" else "切换到深色主题",
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
         }
     }
 }
