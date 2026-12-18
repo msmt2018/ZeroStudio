@@ -91,6 +91,7 @@ fun OnboardingFlowScreen(
             )
             2 -> OnboardingTerminalScreen(
               viewModel = terminalViewModel,
+              toolchainViewModel = setupViewModel,
               onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
               onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
             )
