@@ -440,37 +440,61 @@ fun ActionConfirmAndRunDialog(
               onClick = {
                 isRunning = true
                 coroutineScope.launch {
-                  // 执行卸载任务
+                  // Process every package independently: one failed operation must not
+                  // prevent the remaining queued SDK changes from being attempted.
                   for (node in toDelete) {
                     currentTaskName = "Removing ${node.name}"
                     currentProgress = 0f
-                    val deleted = SdkInstallerManager.deletePackage(node, ::addLog)
-                    if (!deleted) failedTasks++
-                    currentProgress = 1f
+                    try {
+                      val deleted = SdkInstallerManager.deletePackage(node, ::addLog)
+                      if (!deleted) {
+                        failedTasks++
+                        addLog("ERROR: Failed to remove ${node.name}. Continuing next task.")
+                      }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                      throw cancelled
+                    } catch (error: Exception) {
+                      failedTasks++
+                      addLog("ERROR: Removing ${node.name}: ${error.message ?: error.javaClass.simpleName}")
+                    } finally {
+                      currentProgress = 1f
+                    }
                   }
 
-                  // 执行安装任务 (调用 TermuxCommand DSL 及终端解压算法)
                   for (node in toInstall) {
                     currentTaskName = "Installing ${node.name}"
                     currentProgress = 0f
-                    val success =
-                        SdkInstallerManager.downloadAndInstall(
-                            context = context,
-                            node = node,
-                            applyNdkFix = applyNdkFix,
-                            applyCmakePatch = applyCmakePatch,
-                            onProgress = { currentProgress = it },
-                            onLog = ::addLog,
-                        )
-                    if (!success) {
+                    try {
+                      val success =
+                          SdkInstallerManager.downloadAndInstall(
+                              context = context,
+                              node = node,
+                              applyNdkFix = applyNdkFix,
+                              applyCmakePatch = applyCmakePatch,
+                              onProgress = { progress ->
+                                coroutineScope.launch(Dispatchers.Main.immediate) {
+                                  currentProgress = progress.coerceIn(0f, 1f)
+                                }
+                              },
+                              onLog = ::addLog,
+                          )
+                      if (!success) {
+                        failedTasks++
+                        addLog("ERROR: Failed to install ${node.name}. Continuing next task.")
+                      }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                      throw cancelled
+                    } catch (error: Exception) {
                       failedTasks++
-                      addLog("ERROR: Failed to install ${node.name}. Continuing next task.")
+                      addLog("ERROR: Installing ${node.name}: ${error.message ?: error.javaClass.simpleName}")
+                    } finally {
+                      currentProgress = 1f
                     }
                   }
 
                   isFinished = true
                   isRunning = false
-                  currentTaskName = "All tasks completed."
+                  currentTaskName = if (failedTasks == 0) "All tasks completed." else "Finished with $failedTasks failure(s)."
                   currentProgress = 1f
                 }
               },
