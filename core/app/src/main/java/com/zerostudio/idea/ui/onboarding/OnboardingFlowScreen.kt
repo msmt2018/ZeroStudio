@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.components.rememberZeroStudioHazeState
-import com.zerostudio.idea.fragments.onboarding.OdSdkSetupViewModel
+import com.zerostudio.idea.viewmodel.onboarding.OdSdkSetupViewModel
 import kotlinx.coroutines.launch
 
 @Composable
