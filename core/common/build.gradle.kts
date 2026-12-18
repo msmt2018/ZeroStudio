@@ -29,6 +29,7 @@ dependencies {
   api(libs.androidx.nav.ui)
   api(libs.androidx.nav.fragment)
   api(libs.androidx.window.v1alpha9)
+  implementation(libs.androidx.datastore.preferences)
 
   api(libs.androidx.core.ktx)
   api(libs.common.kotlin)
