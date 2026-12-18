@@ -179,7 +179,8 @@ private fun SettingsPreferenceGroupPage(
           val title = runCatching { context.getString(preference.title) }.getOrDefault("")
           if (
             preference.key == GeneralPreferences.SELECTED_THEME ||
-            preference.key == GeneralPreferences.UI_MODE
+            preference.key == GeneralPreferences.UI_MODE ||
+            preference.key == GeneralPreferences.DYNAMIC_COLOR_ENABLED
           ) {
             SettingsNavigationRow(
               title = if (title.isBlank()) "个性化" else title,
