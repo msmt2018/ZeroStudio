@@ -86,9 +86,7 @@ import org.json.JSONObject
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PersonalizationScreen(
-  onBack: () -> Unit
-) {
+fun PersonalizationScreen() {
   val context = LocalContext.current
   val activity = context as? Activity
   val haptic = LocalHapticFeedback.current
