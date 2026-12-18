@@ -22,6 +22,7 @@ import com.zerostudio.idea.R
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.viewmodel.onboarding.OdSdkSetupViewModel
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
+import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
@@ -51,6 +52,7 @@ class OnboardingActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
+    TerminalRuntimeBootstrap.attach(this)
 
     if (!validateDeviceAndInstallLocation()) {
       finish()
@@ -82,9 +84,7 @@ class OnboardingActivity : ComponentActivity() {
         return@launch
       }
 
-      val environmentReady = withContext(Dispatchers.IO) {
-        SdkChecker.verifyRequired()
-      }
+      val environmentReady = verifySetupReady()
       if (!environmentReady) {
         Toast.makeText(this@OnboardingActivity, "JDK 或 Android SDK 尚未通过完整校验。", Toast.LENGTH_LONG).show()
         return@launch
@@ -99,6 +99,14 @@ class OnboardingActivity : ComponentActivity() {
       }
       navigateToMain()
     }
+  }
+
+  private suspend fun verifySetupReady(): Boolean = withContext(Dispatchers.IO) {
+    Environment.init(this@OnboardingActivity)
+    SdkChecker.verifyRequired() &&
+      Environment.SDKMAN_INIT_SCRIPT.isFile &&
+      Environment.SDKMAN_JAVA_VERSIONS_FILE.isFile &&
+      Environment.SDKMAN_JAVA_VERSIONS_FILE.length() > 0L
   }
 
   private fun checkAllPermissionsGranted(): Boolean {
@@ -126,7 +134,7 @@ class OnboardingActivity : ComponentActivity() {
   private fun validateAndNavigateIfReady() {
     if (navigatedToMain || isFinishing || isDestroyed || startupValidationJob?.isActive == true) return
     startupValidationJob = lifecycleScope.launch {
-      if (SdkChecker.verifyRequired() && checkAllPermissionsGranted()) {
+      if (verifySetupReady() && checkAllPermissionsGranted()) {
         val persisted = withContext(Dispatchers.IO) {
           StartupStateStore.markSetupComplete(this@OnboardingActivity)
         }
