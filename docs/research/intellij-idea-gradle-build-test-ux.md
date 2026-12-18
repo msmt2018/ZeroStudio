@@ -307,7 +307,7 @@ GradleDebuggerSupport 处理 EEL / remote execution 下的 debugger port proxy�
 
 1. 从 Gradle JVM 参数中解析 JDWP debug port。
 2. 检查本地/远程 execution 环境。
-3. 远程时建立反向 TCP proxy。
+3. 远程时建立 IDE 本地与远程 Gradle JVM 之间的端口转发/代理。
 4. 将 Gradle JVM debug port 替换为 proxy port。
 5. 等待 IDE debugger attach。
 6. 将本地 debugger socket 连接到远端 JVM socket。
