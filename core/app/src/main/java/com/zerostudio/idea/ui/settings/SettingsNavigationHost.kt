@@ -109,21 +109,18 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
     }
   }
 
-  if (canNavigateBack) {
-    if (predictiveBackEnabled) {
-      PredictiveBackHandler(enabled = true) { progress ->
-        try {
-          progress.collect { event -> backProgress = event.progress }
-          backProgress = 0f
-          navigateBack()
-        } catch (cancelled: CancellationException) {
-          backProgress = 0f
-          throw cancelled
-        }
-      }
-    } else {
-      BackHandler(enabled = true) { navigateBack() }
+  PredictiveBackHandler(enabled = canNavigateBack && predictiveBackEnabled) { progress ->
+    try {
+      progress.collect { event -> backProgress = event.progress }
+      navigateBack()
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } finally {
+      backProgress = 0f
     }
+  }
+  BackHandler(enabled = canNavigateBack && !predictiveBackEnabled) {
+    navigateBack()
   }
 
   ZeroStudioAdaptiveNavigationScaffold(
