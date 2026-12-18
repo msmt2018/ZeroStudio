@@ -56,9 +56,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
@@ -74,14 +71,10 @@ fun OnboardingToolchainScreen(
   onTelemetry: (String) -> Unit
 ) {
   val haptic = LocalHapticFeedback.current
-  val lifecycleOwner = LocalLifecycleOwner.current
   val nodes by setupViewModel.treeNodes.collectAsStateWithLifecycle()
   val loading by setupViewModel.isLoading.collectAsStateWithLifecycle()
-  val sdkmanVersions by setupViewModel.sdkmanJavaVersions.collectAsStateWithLifecycle()
   val sdkmanInstalled by setupViewModel.sdkmanInstalled.collectAsStateWithLifecycle()
-  val sdkmanInstalling by setupViewModel.sdkmanInstalling.collectAsStateWithLifecycle()
-  val sdkmanError by setupViewModel.sdkmanError.collectAsStateWithLifecycle()
-  val sdkmanJavaInstallingVersion by setupViewModel.sdkmanJavaInstallingVersion.collectAsStateWithLifecycle()
+  val sdkmanSelectedJavaVersion by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
   val installState by setupViewModel.installState.collectAsStateWithLifecycle()
 
   var selectedSdk by rememberSaveable { mutableStateOf("35") }
@@ -121,14 +114,6 @@ fun OnboardingToolchainScreen(
     if (cmakeGroup?.children?.none { it.revision == selectedCmake } == true) {
       selectedCmake = cmakeOptions.first()
     }
-  }
-
-  androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
-    val observer = LifecycleEventObserver { _, event ->
-      if (event == Lifecycle.Event.ON_RESUME) setupViewModel.refreshSdkmanState()
-    }
-    lifecycleOwner.lifecycle.addObserver(observer)
-    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
   Column(
@@ -228,7 +213,7 @@ fun OnboardingToolchainScreen(
           Icon(Icons.Rounded.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
           Column(modifier = Modifier.weight(1f)) {
             Text("OpenJDK · 构建运行时", style = MaterialTheme.typography.titleMedium)
-            Text("安装到 ZeroStudio 构建环境；Linux RootFS 的 Java 版本由下方 SDKMAN 管理。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("安装到 ZeroStudio 构建环境；Linux RootFS 的 Java 版本已在上一页通过 SDKMAN 安装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
           Text("JDK $selectedJdk LTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         }
@@ -262,99 +247,7 @@ fun OnboardingToolchainScreen(
       onApplyCmakePatchChange = { applyCmakePatch = it; setupViewModel.resetInstallState() }
     )
 
-    LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-      ) {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Column {
-            Text("SDKMAN · Linux Java 管理", style = MaterialTheme.typography.titleMedium)
-            Text("安装到共享 app-private 路径，并挂载到当前 RootFS。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-          if (sdkmanInstalled) {
-            Icon(Icons.Rounded.Check, contentDescription = "SDKMAN 已安装", tint = MaterialTheme.colorScheme.primary)
-          }
-        }
 
-        if (!sdkmanInstalled) {
-          LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = CircleShape) {
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clip(CircleShape)
-                .clickable(enabled = !sdkmanInstalling) {
-                  setupViewModel.installSdkman()
-                }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically
-            ) {
-              Text(if (sdkmanInstalling) "正在安装 SDKMAN…" else "安装 SDKMAN 并读取 Java 版本", style = MaterialTheme.typography.labelLarge)
-              if (sdkmanInstalling) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-              else Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            }
-          }
-        } else {
-          var versionsExpanded by rememberSaveable { mutableStateOf(false) }
-          Row(
-            modifier = Modifier
-              .fillMaxWidth()
-              .clip(RoundedCornerShape(12.dp))
-              .background(MaterialTheme.colorScheme.surfaceContainerLow)
-              .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Column(modifier = Modifier.weight(1f).clickable { versionsExpanded = !versionsExpanded }) {
-              Text("可用 Java / JDK 版本", style = MaterialTheme.typography.labelLarge)
-              Text("${sdkmanVersions.size} 个版本", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            TextButton(onClick = { setupViewModel.refreshSdkmanJavaVersions() }) {
-              Text("刷新")
-            }
-            Icon(
-              if (versionsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-              contentDescription = "展开或收起版本列表",
-              modifier = Modifier.clickable { versionsExpanded = !versionsExpanded }
-            )
-          }
-          AnimatedVisibility(versionsExpanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-              if (sdkmanVersions.isEmpty()) {
-                Text("暂无缓存版本列表，请点击“刷新”从当前 RootFS 查询 SDKMAN。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              }
-              sdkmanVersions.forEach { version ->
-                Row(
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .clickable(enabled = sdkmanJavaInstallingVersion == null) { setupViewModel.installSdkmanJava(version) }
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically
-                ) {
-                  Text(version, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-                  if (sdkmanJavaInstallingVersion == version) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                  } else {
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                  }
-                }
-              }
-            }
-          }
-        }
-        if (sdkmanError != null) {
-          Text(sdkmanError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
-      }
-    }
 
     if (isInstalling || logs.isNotEmpty()) {
       LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(18.dp)) {
@@ -439,9 +332,9 @@ fun OnboardingToolchainScreen(
         text = "进入应用",
         icon = Icons.Rounded.ChevronRight,
         contentDescriptionText = "完成引导并进入应用",
-        enabled = installComplete && sdkmanInstalled && sdkmanVersions.isNotEmpty(),
+        enabled = installComplete && sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank(),
         onClick = {
-          if (installComplete && sdkmanInstalled && sdkmanVersions.isNotEmpty()) {
+          if (installComplete && sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank()) {
             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
             onTelemetry("ToggleOn")
             onFinish()
