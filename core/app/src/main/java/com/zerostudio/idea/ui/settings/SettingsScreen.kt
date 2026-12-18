@@ -11,6 +11,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -106,6 +108,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             SettingsNavigation(
               selected = destination,
               onSelected = { destination = it },
+              horizontal = foldingInfo.isHorizontalHinge && foldingInfo.isHalfOpened,
               modifier = Modifier.fillMaxSize()
             )
           },
@@ -147,36 +150,61 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 private fun SettingsNavigation(
   selected: SettingsDestination,
   onSelected: (SettingsDestination) -> Unit,
+  horizontal: Boolean,
   modifier: Modifier = Modifier,
 ) {
+  val destinations = remember {
+    SettingsDestination.entries.filter { it != SettingsDestination.ABOUT }
+  }
   Surface(modifier = modifier, color = MaterialTheme.colorScheme.surface) {
-    LazyColumn(
-      modifier = Modifier.fillMaxSize().padding(vertical = 12.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-      item {
-        Text(
-          "Settings",
-          style = MaterialTheme.typography.titleLarge,
-          modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
-        )
-      }
-      items(SettingsDestination.entries.filter { it != SettingsDestination.ABOUT }) { item ->
-        val isSelected = selected == item
-        Surface(
-          color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
-                  else MaterialTheme.colorScheme.surface,
-          shape = MaterialTheme.shapes.medium,
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
-            .clickable { onSelected(item) }
-        ) {
-          Text(
-            item.label,
-            color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
-                    else MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+    if (horizontal) {
+      // In tabletop posture the upper physical display is the navigation region.
+      // Keep the controls in one compact, horizontally scrollable strip rather than
+      // rendering a vertical list that consumes the short upper display.
+      Row(
+        modifier = Modifier.fillMaxSize()
+          .horizontalScroll(rememberScrollState())
+          .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+      ) {
+        destinations.forEach { item ->
+          FilterChip(
+            selected = selected == item,
+            onClick = { onSelected(item) },
+            label = { Text(item.label) }
           )
+        }
+      }
+    } else {
+      LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+      ) {
+        item {
+          Text(
+            "Settings",
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+          )
+        }
+        items(destinations) { item ->
+          val isSelected = selected == item
+          Surface(
+            color = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
+                    else MaterialTheme.colorScheme.surface,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+              .clickable { onSelected(item) }
+          ) {
+            Text(
+              item.label,
+              color = if (isSelected) MaterialTheme.colorScheme.onSecondaryContainer
+                      else MaterialTheme.colorScheme.onSurface,
+              style = MaterialTheme.typography.bodyLarge,
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+            )
+          }
         }
       }
     }
