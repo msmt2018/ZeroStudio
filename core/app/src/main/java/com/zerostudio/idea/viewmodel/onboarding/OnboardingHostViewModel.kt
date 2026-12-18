@@ -58,6 +58,10 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   private var validationJob: Job? = null
   val uiState: StateFlow<OnboardingHostUiState> = _uiState.asStateFlow()
 
+  init {
+    validateDeviceAndInstallLocation()
+  }
+
   fun validateDeviceAndInstallLocation() {
     viewModelScope.launch(Dispatchers.IO) {
       val error = resolveBlockingError()
