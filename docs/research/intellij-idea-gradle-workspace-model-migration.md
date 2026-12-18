@@ -683,3 +683,19 @@ ZeroStudio 应避免同样的隐患：
 - [Gradle plugin descriptor](https://github.com/msmt2018/intellij-community/blob/beee6679d2961d92e2946d8fe3be5d035104bb30/plugins/gradle/plugin-resources/intellij.gradle.xml)
 - [Gradle sync action package](https://github.com/msmt2018/intellij-community/tree/beee6679d2961d92e2946d8fe3be5d035104bb30/plugins/gradle/src/org/jetbrains/plugins/gradle/service/syncAction)
 - [Gradle project data services](https://github.com/msmt2018/intellij-community/tree/beee6679d2961d92e2946d8fe3be5d035104bb30/plugins/gradle/src/org/jetbrains/plugins/gradle/service/project/data)
+
+
+---
+
+## 16. 第四轮 Workspace Model 内核与 AGP Entity 补充
+
+第四轮进一步核验了 Entity Schema、Symbolic ID、Entity Source 和增量事务语义，并对照 Android Studio 的 GradleAndroidModelEntity。
+
+- IDEA GradleBuildEntity / GradleProjectEntity 使用父子关系和 SymbolicEntityId 表达 Build / Project 身份。
+- GradleProjectEntityId 由 GradleBuildEntityId + identityPath 组成，避免不同 Included Build 中相同 project path 冲突。
+- GradleEntitySource 使用 projectPath + phase 控制 Gradle 模型所有权与替换范围。
+- GradleBaseSyncExtension 通过 replaceBySource 按 source 和 phase 选择性替换。
+- GradleSyncProjectConfigurator 在事务外执行模型抓取与 Contributor 构造，在 WorkspaceModel.update 中提交。
+- Android Gradle Model Entity 则以 ModuleEntity 为 Parent，使用 ModuleId 作为 Symbolic ID，并继承 ModuleEntity 的 EntitySource。
+
+完整 Entity Schema、硬/软引用、事务、applyChangesFrom、eventLog 和 ZeroStudio 设计见 [Workspace Model Internals](intellij-workspace-model-internals.md)。
