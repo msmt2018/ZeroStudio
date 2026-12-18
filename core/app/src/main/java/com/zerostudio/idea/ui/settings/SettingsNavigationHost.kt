@@ -234,7 +234,6 @@ private fun SettingsPreferenceGroupPage(
   onOpenAbout: () -> Unit,
   onChanged: () -> Unit
 ) {
-  val context = LocalContext.current
   val children = remember(group, group.children.size, refreshToken) { group.children.toList() }
   Column(
     modifier = modifier
