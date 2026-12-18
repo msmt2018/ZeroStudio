@@ -24,6 +24,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,7 +49,7 @@ import com.zerostudio.idea.preferences.IPreference
 import com.zerostudio.idea.preferences.addRootPreferences
 import com.zerostudio.idea.ui.adaptive.rememberWindowFoldingInfo
 
-private enum class SettingsDestination { HOME, GENERAL, ABOUT }
+private enum class SettingsDestination { HOME, GENERAL, EDITOR, ABOUT }
 
 /**
  * Compose-owned Settings navigation. WindowManager folding features are observed live so a
@@ -75,6 +76,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             actions = {
               IconButton(onClick = { destination = SettingsDestination.GENERAL }) {
                 Icon(Icons.Outlined.Tune, contentDescription = "常规设置")
+              }
+              TextButton(onClick = { destination = SettingsDestination.EDITOR }) {
+                Text("Editor")
               }
               IconButton(onClick = { destination = SettingsDestination.ABOUT }) {
                 Icon(Icons.Outlined.Info, contentDescription = "关于 ZeroStudio")
@@ -120,6 +124,13 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 
       if (destination == SettingsDestination.GENERAL) {
         GeneralSettingsScreen(
+          onBack = { destination = SettingsDestination.HOME },
+          modifier = Modifier.fillMaxSize()
+        )
+      }
+
+      if (destination == SettingsDestination.EDITOR) {
+        EditorSettingsScreen(
           onBack = { destination = SettingsDestination.HOME },
           modifier = Modifier.fillMaxSize()
         )
