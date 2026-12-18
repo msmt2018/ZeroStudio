@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
+import com.zerostudio.idea.common.compose.components.rememberZeroStudioHazeState
+import dev.chrisbanes.haze.HazeState
 import com.zerostudio.idea.fragments.onboarding.OdSdkSetupViewModel
 import kotlinx.coroutines.launch
 
@@ -35,6 +37,7 @@ fun OnboardingFlowScreen(
   onFinish: () -> Unit
 ) {
   val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+  val hazeState = rememberZeroStudioHazeState()
   val scope = rememberCoroutineScope()
   var colorMode by rememberSaveable { mutableStateOf(ZeroStudioColorMode.SYSTEM) }
   var hapticLabel by rememberSaveable { mutableStateOf("Haptic Ready") }
@@ -48,7 +51,11 @@ fun OnboardingFlowScreen(
   }
 
   ZeroStudioTheme(colorMode = colorMode) {
-    OnboardingAmbientBackground {
+    OnboardingAmbientBackground(
+      pageIndex = pagerState.currentPage,
+      darkTheme = isDark,
+      hazeState = hazeState
+    ) {
       Column(
         modifier = Modifier
           .fillMaxSize()
