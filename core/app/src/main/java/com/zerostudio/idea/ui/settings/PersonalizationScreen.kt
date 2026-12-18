@@ -158,7 +158,6 @@ fun PersonalizationScreen(
       verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
       PersonalizationHeader(
-        onBack = onBack,
         selectedName = settings.customThemeName.takeIf { settings.customSeedArgb != null }
           ?: settings.monet?.label
           ?: settings.preset.label
@@ -318,7 +317,7 @@ fun PersonalizationScreen(
 }
 
 @Composable
-private fun PersonalizationHeader(onBack: () -> Unit, selectedName: String) {
+private fun PersonalizationHeader(selectedName: String) {
   Row(
     modifier = Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.SpaceBetween,
@@ -342,6 +341,7 @@ private fun PersonalizationHeader(onBack: () -> Unit, selectedName: String) {
   }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun ColorModeSection(selected: ZeroStudioColorMode, onSelected: (ZeroStudioColorMode) -> Unit) {
   SettingsSectionCard(title = "颜色模式", subtitle = "选择应用的整体明暗模式", icon = Icons.Rounded.DarkMode) {
