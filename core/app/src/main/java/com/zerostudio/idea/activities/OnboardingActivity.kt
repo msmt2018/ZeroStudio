@@ -21,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.R
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.viewmodel.onboarding.OdSdkSetupViewModel
+import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.preferences.internal.prefManager
@@ -40,6 +41,7 @@ import kotlinx.coroutines.withContext
 class OnboardingActivity : ComponentActivity() {
 
   private val setupViewModel: OdSdkSetupViewModel by viewModels()
+  private val terminalViewModel: TerminalInitializationViewModel by viewModels()
   private var startupValidationJob: Job? = null
   private var navigatedToMain = false
   private var firstResume = true
