@@ -5,6 +5,7 @@
  */
 package com.zerostudio.idea.common.compose.adaptive
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.weight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationDrawerItem
@@ -48,14 +50,36 @@ fun ZeroStudioAdaptiveNavigationScaffold(
   actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
   content: @Composable (PaddingValues) -> Unit
 ) {
-  when (rememberZeroStudioWindowClass()) {
-    ZeroStudioWindowClass.COMPACT -> {
-      Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-          TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
-        },
-        bottomBar = {
+  val windowClass = rememberZeroStudioWindowClass()
+  val foldable = rememberZeroStudioFoldableInfo()
+  val useFoldAwareNavigation = foldable.isSeparating &&
+    (windowClass != ZeroStudioWindowClass.COMPACT || foldable.orientation == ZeroStudioFoldOrientation.HORIZONTAL)
+
+  if (useFoldAwareNavigation) {
+    ZeroStudioFoldAwareTwoPaneLayout(
+      modifier = modifier.fillMaxSize(),
+      master = {
+        if (foldable.orientation == ZeroStudioFoldOrientation.VERTICAL) {
+          PermanentDrawerSheet(
+            modifier = Modifier.fillMaxHeight(),
+            drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+          ) {
+            Column(
+              modifier = Modifier.padding(12.dp),
+              verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+              navigationHeader?.invoke()
+              items.forEach { item ->
+                NavigationDrawerItem(
+                  selected = selectedKey == item.key,
+                  onClick = { onSelected(item.key) },
+                  icon = { Icon(item.icon, contentDescription = null) },
+                  label = { Text(item.label) }
+                )
+              }
+            }
+          }
+        } else {
           NavigationBar {
             items.take(5).forEach { item ->
               NavigationBarItem(
@@ -66,60 +90,91 @@ fun ZeroStudioAdaptiveNavigationScaffold(
               )
             }
           }
-        },
-        content = content
-      )
-    }
-    ZeroStudioWindowClass.MEDIUM -> {
-      Row(modifier = modifier.fillMaxSize()) {
-        NavigationRail(
-          modifier = Modifier.fillMaxHeight(),
-          header = { navigationHeader?.invoke() }
-        ) {
-          items.forEach { item ->
-            NavigationRailItem(
-              selected = selectedKey == item.key,
-              onClick = { onSelected(item.key) },
-              icon = { Icon(item.icon, contentDescription = null) },
-              label = { Text(item.label, maxLines = 1) },
-              alwaysShowLabel = true
-            )
-          }
         }
+      },
+      detail = {
         Scaffold(
-          modifier = Modifier.weight(1f),
-          topBar = { TopAppBar(title = { Text(title) }, actions = actions) },
+          topBar = { TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions) },
           content = content
         )
       }
-    }
-    ZeroStudioWindowClass.EXPANDED -> {
-      PermanentNavigationDrawer(
-        modifier = modifier.fillMaxSize(),
-        drawerContent = {
-          PermanentDrawerSheet(
-            modifier = Modifier.fillMaxHeight(),
-            drawerContainerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow
-          ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-              navigationHeader?.invoke()
-              items.forEach { item ->
-                NavigationDrawerItem(
+    )
+  } else {
+    when (windowClass) {
+      ZeroStudioWindowClass.COMPACT -> {
+        Scaffold(
+          modifier = modifier.fillMaxSize(),
+          topBar = {
+            TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions)
+          },
+          bottomBar = {
+            NavigationBar {
+              items.take(5).forEach { item ->
+                NavigationBarItem(
                   selected = selectedKey == item.key,
                   onClick = { onSelected(item.key) },
                   icon = { Icon(item.icon, contentDescription = null) },
-                  label = { Text(item.label) },
-                  modifier = Modifier.padding(vertical = 3.dp)
+                  label = { Text(item.label, maxLines = 1) }
                 )
               }
             }
-          }
-        }
-      ) {
-        Scaffold(
-          topBar = { TopAppBar(title = { Text(title) }, actions = actions) },
+          },
           content = content
         )
+      }
+      ZeroStudioWindowClass.MEDIUM -> {
+        Row(modifier = modifier.fillMaxSize()) {
+          NavigationRail(
+            modifier = Modifier.fillMaxHeight(),
+            header = { navigationHeader?.invoke() }
+          ) {
+            items.forEach { item ->
+              NavigationRailItem(
+                selected = selectedKey == item.key,
+                onClick = { onSelected(item.key) },
+                icon = { Icon(item.icon, contentDescription = null) },
+                label = { Text(item.label, maxLines = 1) },
+                alwaysShowLabel = true
+              )
+            }
+          }
+          Scaffold(
+            modifier = Modifier.weight(1f),
+            topBar = { TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions) },
+            content = content
+          )
+        }
+      }
+      ZeroStudioWindowClass.EXPANDED -> {
+        PermanentNavigationDrawer(
+          modifier = modifier.fillMaxSize(),
+          drawerContent = {
+            PermanentDrawerSheet(
+              modifier = Modifier.fillMaxHeight(),
+              drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+              Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+              ) {
+                navigationHeader?.invoke()
+                items.forEach { item ->
+                  NavigationDrawerItem(
+                    selected = selectedKey == item.key,
+                    onClick = { onSelected(item.key) },
+                    icon = { Icon(item.icon, contentDescription = null) },
+                    label = { Text(item.label) }
+                  )
+                }
+              }
+            }
+          }
+        ) {
+          Scaffold(
+            topBar = { TopAppBar(title = { Text(title) }, navigationIcon = navigationIcon, actions = actions) },
+            content = content
+          )
+        }
       }
     }
   }
