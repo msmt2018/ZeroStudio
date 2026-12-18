@@ -99,6 +99,7 @@ import com.github.appintro.SlidePolicy
 import com.google.gson.Gson
 import com.zerostudio.idea.R
 import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
+import com.zerostudio.idea.ui.onboarding.OdSdkSetupViewModel
 import com.zerostudio.idea.activities.OnboardingActivity
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.flow.event.android.lifecycle.LifecycleEventCollector
