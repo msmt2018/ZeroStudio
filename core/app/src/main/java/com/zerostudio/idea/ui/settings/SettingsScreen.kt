@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +39,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.commit
 import androidx.fragment.app.FragmentContainerView
-import com.zerostudio.idea.common.ui.adaptive.AdaptiveWindowInfo
 import com.zerostudio.idea.common.ui.adaptive.AdaptiveWindowLayout
 import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
 import com.zerostudio.idea.fragments.IDEPreferencesFragment
@@ -82,7 +82,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
       ) { innerPadding ->
         AdaptiveWindowLayout(
           modifier = Modifier.fillMaxSize().padding(innerPadding),
-          compact = {
+          compact = { _ ->
             LegacySettingsHost(
               activity = activity,
               containerId = containerId,
@@ -90,7 +90,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
               modifier = Modifier.fillMaxSize()
             )
           },
-          medium = {
+          medium = { _ ->
             LegacySettingsHost(
               activity = activity,
               containerId = containerId,
@@ -98,7 +98,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
               modifier = Modifier.fillMaxSize()
             )
           },
-          expanded = {
+          expanded = { _ ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
               LegacySettingsHost(
                 activity = activity,
