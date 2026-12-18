@@ -41,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +57,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
@@ -182,18 +180,7 @@ fun OnboardingTerminalScreen(
     }
   }
 
-  DisposableEffect(lifecycleOwner, selectedBackend, selectedDistroId, selectedVersion) {
-    val observer = LifecycleEventObserver { _, event ->
-      if (event == Lifecycle.Event.ON_RESUME) {
-        // The terminal Activity owns rootfs installation and session startup.
-        // Re-check its real filesystem state after the user returns here.
-      }
-    }
-    lifecycleOwner.lifecycle.addObserver(observer)
-    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-  }
-
-  LaunchedEffect(lifecycleOwner, selectedBackend, selectedDistroId, selectedVersion) {
+  LaunchedEffect(lifecycleOwner, selectedBackend, selectedDistroId, selectedVersion, rootMode) {
     lifecycleOwner.lifecycle.currentState
     while (isActive) {
       if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
