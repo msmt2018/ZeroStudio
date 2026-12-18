@@ -17,8 +17,6 @@
 
 package com.zerostudio.idea.preferences
 
-import android.content.Intent
-import com.zerostudio.idea.activities.AboutActivity
 import com.zerostudio.idea.app.IDEApplication
 import com.zerostudio.idea.resources.R
 
@@ -40,6 +38,6 @@ val about =
         title = R.string.idepref_about_title,
         summary = R.string.idepref_about_summary,
     ) {
-      it.context.startActivity(Intent(it.context, AboutActivity::class.java))
+      // Compose SettingsNavigationHost intercepts this key and opens AboutScreen in-place.
       true
     }
