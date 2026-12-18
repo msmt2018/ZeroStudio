@@ -64,6 +64,7 @@ class OnboardingActivity : ComponentActivity() {
     setContent {
       OnboardingFlowScreen(
         setupViewModel = setupViewModel,
+        terminalViewModel = terminalViewModel,
         onFinish = ::onSetupCompleted
       )
     }
