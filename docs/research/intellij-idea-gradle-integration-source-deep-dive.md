@@ -865,3 +865,19 @@ flowchart TB
 - [ ] 为所有源码引用固定同一 commit SHA，生成版本化源码审计基线。
 
 **审计状态：** 核心同步、模型抓取、执行上下文和任务执行主链已完成第二轮重点核验；DataNode Data Service、所有 Contributor/Extension、Android/Kotlin 专用模型和完整测试矩阵仍待专项审计。
+
+
+---
+
+## 21. 第三轮：DataNode → Workspace Model 迁移专项
+
+第三轮已经对固定源码基线 `msmt2018/intellij-community@beee6679d2961d92e2946d8fe3be5d035104bb30` 下的 DataService、Contributor、SyncExtension、EntitySource、Phase 和迁移 Bridge 进行专项审计。
+
+关键结论：
+- 旧 DataService 仍注册，且分别承担 Source Set Module 创建、Composite Build Settings 回写和 Gradle Extensions Settings 保存等不同职责。
+- Contributor 按 Static / Dynamic Phase 生产 Workspace Entity；Entity Source 使用 projectPath + phase 控制归属和替换。
+- SyncExtension 在 WorkspaceModel.update 中协调 Sync Storage 与 Project Storage；JPS 兼容、依赖合并和依赖替换仍需要专门处理。
+- SyncContributorCleanup、ModuleToGradleProjectConnector、SyntheticEntitySourceMarker 是源码明确存在的迁移期 Bridge；不能宣称 DataNode/DataService 已被完全移除。
+- 当前依赖关系表示仍有 Entity Source / 清理能力限制，源码注释明确指出依赖清理仍由 DataService 承担。
+
+完整源码清单、调用流程、Phase 语义、桥接开关和 ZeroStudio 设计建议见 [DataNode → Workspace Model Migration](intellij-idea-gradle-workspace-model-migration.md)。
