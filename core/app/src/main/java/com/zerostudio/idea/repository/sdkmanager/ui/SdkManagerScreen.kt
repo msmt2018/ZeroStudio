@@ -56,6 +56,7 @@ fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
 
   val isLoading by viewModel.isLoading.collectAsState()
   val hasPendingChanges by viewModel.hasPendingChanges.collectAsState()
+  val loadError by viewModel.loadError.collectAsState()
 
   var showActionDialog by remember { mutableStateOf(false) }
 
@@ -99,6 +100,23 @@ fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.height(16.dp))
             Text("Loading SDK definitions...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+      } else if (loadError != null) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Unable to load SDK package catalog", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                loadError.orEmpty(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = viewModel::loadData) { Text("Retry") }
           }
         }
       } else {
