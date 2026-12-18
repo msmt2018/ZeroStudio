@@ -28,13 +28,17 @@ import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.components.rememberZeroStudioHazeState
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
+import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostUiState
 import kotlinx.coroutines.launch
 
 @Composable
 fun OnboardingFlowScreen(
   setupViewModel: ToolchainInstallViewModel,
   terminalViewModel: TerminalInitializationViewModel,
-  onFinish: () -> Unit
+  hostState: OnboardingHostUiState,
+  onFinish: () -> Unit,
+  onExit: () -> Unit,
+  onClearCompletionError: () -> Unit
 ) {
   val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
   val hazeState = rememberZeroStudioHazeState()
@@ -50,12 +54,24 @@ fun OnboardingFlowScreen(
   }
 
   ZeroStudioTheme(colorMode = colorMode) {
-    OnboardingAmbientBackground(
-      pageIndex = pagerState.currentPage,
-      darkTheme = isDark,
-      hazeState = hazeState
-    ) {
-      Column(
+    if (hostState.blockingError != null) {
+      OnboardingAmbientBackground(
+        pageIndex = pagerState.currentPage,
+        darkTheme = isDark,
+        hazeState = hazeState
+      ) {
+        OnboardingBlockingErrorScreen(
+          error = hostState.blockingError!!,
+          onExit = onExit
+        )
+      }
+    } else {
+      OnboardingAmbientBackground(
+        pageIndex = pagerState.currentPage,
+        darkTheme = isDark,
+        hazeState = hazeState
+      ) {
+        Column(
         modifier = Modifier
           .fillMaxSize()
           .windowInsetsPadding(WindowInsets.systemBars)
@@ -99,11 +115,15 @@ fun OnboardingFlowScreen(
               setupViewModel = setupViewModel,
               onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
               onFinish = onFinish,
+              completionError = hostState.completionError,
+              isCompleting = hostState.isCompleting,
+              onClearCompletionError = onClearCompletionError,
               onTelemetry = {}
             )
           }
         }
       }
+    }
     }
   }
 }
