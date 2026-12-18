@@ -1346,8 +1346,6 @@ ZeroStudio/
 - C：最薄 JVM Client Backend（仅作为 ART 失败或兼容后端）。
 - D：CLI Backend（仅用于终端语义对照）。
 
-Protobuf 旧方案可以作为历史实验数据对照，但不是目标架构候选的默认终点。
-
 ---
 
 ## 18. 兼容性、安全与故障隔离
