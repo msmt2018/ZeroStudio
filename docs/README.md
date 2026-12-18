@@ -10,6 +10,10 @@ ZeroStudio 的架构、模块边界、开发路线、Compose 迁移规则和测�
 - [Material 3 Component Catalog & Templates](../core/actions/MATERIAL3_COMPONENT_CATALOG_AND_TEMPLATES.md)
 - [Current Action Core Review](../core/actions/CORE_ACTIONS_REVIEW.md)
 
+## Research
+
+- [IntelliJ IDEA Gradle Integration — Architecture & Source Research](research/intellij-idea-gradle-integration-architecture.md)
+
 ## Documentation Rules
 
 - 明确区分当前已实现源码、目标设计和待验证假设。
