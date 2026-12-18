@@ -57,7 +57,17 @@ enum class ZeroStudioMonetTheme(
   HAYSTACK("干草堆", Color(0xFFC88D55), Color(0xFF7C6A87), Color(0xFFE8C597)),
   GIVERNY("吉维尼", Color(0xFF5D8A66), Color(0xFFC97B93), Color(0xFFD6CFA8)),
   ROUEN("鲁昂教堂", Color(0xFF8C7AA8), Color(0xFFC4A484), Color(0xFF5B6B82)),
-  VENICE("威尼斯", Color(0xFFB85A6C), Color(0xFF5C7FA3), Color(0xFFE3B26F))
+  VENICE("威尼斯", Color(0xFFB85A6C), Color(0xFF5C7FA3), Color(0xFFE3B26F)),
+  ROSE("莫奈玫瑰", Color(0xFFB85A76), Color(0xFF8B6F92), Color(0xFFE8B9C7)),
+  PEACH("莫奈蜜桃", Color(0xFFD97B48), Color(0xFFAA765F), Color(0xFFE9B78E)),
+  AMBER("莫奈琥珀", Color(0xFF9B6B32), Color(0xFF826C4A), Color(0xFFE0B35A)),
+  LIME("莫奈青柠", Color(0xFF6D8B45), Color(0xFF7D8061), Color(0xFFC6D58A)),
+  SAGE("莫奈鼠尾草", Color(0xFF66846B), Color(0xFF7B8F7C), Color(0xFFB7C9A8)),
+  TEAL("莫奈青碧", Color(0xFF2A8C82), Color(0xFF5B8987), Color(0xFF9DC9C3)),
+  SKY("莫奈天蓝", Color(0xFF4B83A8), Color(0xFF6F8FA5), Color(0xFFB8D7E8)),
+  INDIGO("莫奈靛青", Color(0xFF4B5C9C), Color(0xFF68779E), Color(0xFFAEB8D8)),
+  PLUM("莫奈梅紫", Color(0xFF76517F), Color(0xFF90718E), Color(0xFFD0B3D5)),
+  FUCHSIA("莫奈紫红", Color(0xFF9A4D83), Color(0xFF8B648D), Color(0xFFD7A8C9))
 }
 
 @Immutable
