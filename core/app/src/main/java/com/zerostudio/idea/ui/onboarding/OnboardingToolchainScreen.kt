@@ -42,6 +42,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -60,6 +61,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.state.ToggleableState
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -95,6 +99,7 @@ fun OnboardingToolchainScreen(
 ) {
   val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
+  val lifecycleOwner = LocalLifecycleOwner.current
   val scope = rememberCoroutineScope()
   val nodes by setupViewModel.treeNodes.collectAsState()
   val loading by setupViewModel.isLoading.collectAsState()
@@ -142,9 +147,12 @@ fun OnboardingToolchainScreen(
     }
   }
 
-  androidx.compose.runtime.LaunchedEffect(Unit) {
-    setupViewModel.refreshSdkmanState()
-    setupViewModel.loadData()
+  androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME) setupViewModel.refreshSdkmanState()
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
   Column(
@@ -321,17 +329,23 @@ fun OnboardingToolchainScreen(
             modifier = Modifier
               .fillMaxWidth()
               .clip(RoundedCornerShape(12.dp))
-              .clickable { versionsExpanded = !versionsExpanded }
               .background(MaterialTheme.colorScheme.surfaceContainerLow)
               .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Column {
+            Column(modifier = Modifier.weight(1f).clickable { versionsExpanded = !versionsExpanded }) {
               Text("可用 Java / JDK 版本", style = MaterialTheme.typography.labelLarge)
               Text("${sdkmanVersions.size} 个版本", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(if (versionsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
+            TextButton(onClick = { refreshSdkmanJavaVersionsInRootfs(context, setupViewModel) }) {
+              Text("刷新")
+            }
+            Icon(
+              if (versionsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+              contentDescription = "展开或收起版本列表",
+              modifier = Modifier.clickable { versionsExpanded = !versionsExpanded }
+            )
           }
           AnimatedVisibility(versionsExpanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -770,6 +784,41 @@ private suspend fun awaitOnboardingEnvironmentWork(
   }
   return info?.state == WorkInfo.State.SUCCEEDED
 }
+
+
+private fun refreshSdkmanJavaVersionsInRootfs(
+  context: Context,
+  setupViewModel: OdSdkSetupViewModel
+) {
+  val mode = TerminalSettings.working_Mode
+  if (mode == WorkingMode.ANDROID) {
+    setupViewModel.setSdkmanError("当前未选择 Linux RootFS。")
+    return
+  }
+  TerminalRuntimeBootstrap.attach(context)
+  if (!Rootfs.isFilesDownloaded(mode)) {
+    setupViewModel.setSdkmanError("当前 Linux RootFS 尚未安装完成。")
+    return
+  }
+  launchInternalTerminal(
+    context,
+    TerminalCommand(
+      shell = "/system/bin/sh",
+      args = emptyArray(),
+      id = "sdkman-refresh-${System.currentTimeMillis()}",
+      workingMode = mode,
+      workingDir = context.filesDir.absolutePath,
+      rootfsCommand = buildSdkmanRefreshCommand()
+    )
+  )
+}
+
+private fun buildSdkmanRefreshCommand(): String = """
+export SDKMAN_DIR=/opt/zerostudio/sdkman
+source "$SDKMAN_DIR/bin/sdkman-init.sh"
+sdk list java | tee "$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \\t]+|[ \\t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "$SDKMAN_DIR/java-versions.txt"
+test -s "$SDKMAN_DIR/java-versions.txt"
+""".trimIndent()
 
 private fun installSdkmanInRootfs(context: Context, setupViewModel: OdSdkSetupViewModel) {
   val mode = TerminalSettings.working_Mode
