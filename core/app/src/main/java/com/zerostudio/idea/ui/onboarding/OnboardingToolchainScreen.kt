@@ -68,6 +68,9 @@ fun OnboardingToolchainScreen(
   setupViewModel: ToolchainInstallViewModel,
   onPrevious: () -> Unit,
   onFinish: () -> Unit,
+  completionError: String?,
+  isCompleting: Boolean,
+  onClearCompletionError: () -> Unit,
   onTelemetry: (String) -> Unit
 ) {
   val haptic = LocalHapticFeedback.current
@@ -250,6 +253,24 @@ fun OnboardingToolchainScreen(
 
 
 
+    if (completionError != null) {
+      LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(16.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(12.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            completionError,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+          )
+          TextButton(onClick = onClearCompletionError) { Text("知道了") }
+        }
+      }
+    }
+
     if (isInstalling || logs.isNotEmpty()) {
       LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(18.dp)) {
         Column(
@@ -333,7 +354,7 @@ fun OnboardingToolchainScreen(
         text = "进入应用",
         icon = Icons.Rounded.ChevronRight,
         contentDescriptionText = "完成引导并进入应用",
-        enabled = installComplete && sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank(),
+        enabled = installComplete && sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank() && !isCompleting,
         onClick = {
           if (installComplete && sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank()) {
             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
