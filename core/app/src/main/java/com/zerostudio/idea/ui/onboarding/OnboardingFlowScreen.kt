@@ -87,12 +87,12 @@ fun OnboardingFlowScreen(
             1 -> OnboardingPermissionsScreen(
               onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
               onNext = { scope.launch { pagerState.animateScrollToPage(2) } },
-              onTelemetry = { hapticLabel = it }
+              onTelemetry = {}
             )
             2 -> OnboardingTerminalScreen(
+              viewModel = terminalViewModel,
               onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
-              onNext = { scope.launch { pagerState.animateScrollToPage(3) } },
-              onTelemetry = { hapticLabel = it }
+              onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
             )
             else -> OnboardingToolchainScreen(
               setupViewModel = setupViewModel,
