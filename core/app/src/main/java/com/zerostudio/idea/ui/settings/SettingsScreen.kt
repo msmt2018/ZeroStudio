@@ -5,14 +5,17 @@
  */
 package com.zerostudio.idea.ui.settings
 
-import android.os.Bundle
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Bundle
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
@@ -23,11 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +38,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.commit
 import androidx.fragment.app.FragmentContainerView
+import com.zerostudio.idea.common.ui.adaptive.AdaptiveWindowInfo
+import com.zerostudio.idea.common.ui.adaptive.AdaptiveWindowLayout
 import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
 import com.zerostudio.idea.fragments.IDEPreferencesFragment
 import com.zerostudio.idea.preferences.IDEPreferences as preferenceRoot
@@ -44,14 +49,13 @@ import com.zerostudio.idea.preferences.addRootPreferences
 private enum class SettingsDestination { HOME, ABOUT }
 
 /**
- * Compose-owned Settings host. The existing preference tree is temporarily hosted in a
- * FragmentContainerView so every legacy setting, dialog, callback and persistence contract
- * remains available while individual preference groups are migrated to native Compose.
+ * Compose-owned Settings navigation. The old preference tree is retained as a compatibility
+ * host until each setting group is migrated to Compose; this keeps all existing setting keys,
+ * persistence, validation and side effects operational during the incremental migration.
  */
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
-  val context = LocalContext.current
-  val activity = context.findFragmentActivity()
+  val activity = LocalContext.current.findFragmentActivity()
   var destination by remember { mutableStateOf(SettingsDestination.HOME) }
   val containerId = remember { View.generateViewId() }
 
@@ -76,39 +80,35 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
           )
         }
       ) { innerPadding ->
-        if (activity != null) {
-          AndroidView(
-            modifier = Modifier.fillMaxSize().padding(innerPadding).graphicsLayer {
-              alpha = if (destination == SettingsDestination.HOME) 1f else 0f
-            },
-            factory = { viewContext ->
-              FragmentContainerView(viewContext).apply { id = containerId }
-            },
-            update = { container ->
-              val fragmentManager = activity.supportFragmentManager
-              if (fragmentManager.findFragmentByTag(LEGACY_SETTINGS_TAG) == null) {
-                val children = synchronized(preferenceRoot) {
-                  (preferenceRoot.children as? MutableList<IPreference>)?.clear()
-                  preferenceRoot.addRootPreferences()
-                  ArrayList(preferenceRoot.children)
-                }
-                val fragment = IDEPreferencesFragment().apply {
-                  arguments = Bundle().apply {
-                    putParcelableArrayList(IDEPreferencesFragment.EXTRA_CHILDREN, children)
-                  }
-                }
-                if (!fragmentManager.isStateSaved) {
-                  fragmentManager.commit {
-                    setReorderingAllowed(true)
-                    add(container.id, fragment, LEGACY_SETTINGS_TAG)
-                  }
-                }
-              }
+        AdaptiveWindowLayout(
+          modifier = Modifier.fillMaxSize().padding(innerPadding),
+          compact = {
+            LegacySettingsHost(
+              activity = activity,
+              containerId = containerId,
+              destination = destination,
+              modifier = Modifier.fillMaxSize()
+            )
+          },
+          medium = {
+            LegacySettingsHost(
+              activity = activity,
+              containerId = containerId,
+              destination = destination,
+              modifier = Modifier.fillMaxSize()
+            )
+          },
+          expanded = {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+              LegacySettingsHost(
+                activity = activity,
+                containerId = containerId,
+                destination = destination,
+                modifier = Modifier.fillMaxWidth().fillMaxHeight().widthIn(max = 960.dp)
+              )
             }
-          )
-        } else {
-          Text("Settings host requires FragmentActivity.")
-        }
+          }
+        )
       }
 
       if (destination == SettingsDestination.ABOUT) {
@@ -121,10 +121,53 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
   }
 }
 
-private const val LEGACY_SETTINGS_TAG = "zerostudio:legacy-settings"
+@Composable
+private fun LegacySettingsHost(
+  activity: FragmentActivity?,
+  containerId: Int,
+  destination: SettingsDestination,
+  modifier: Modifier,
+) {
+  if (activity == null) {
+    Text("Settings host requires FragmentActivity.")
+    return
+  }
+
+  AndroidView(
+    modifier = modifier.graphicsLayer {
+      alpha = if (destination == SettingsDestination.HOME) 1f else 0f
+    },
+    factory = { viewContext ->
+      FragmentContainerView(viewContext).apply { id = containerId }
+    },
+    update = { container ->
+      val fragmentManager = activity.supportFragmentManager
+      if (fragmentManager.findFragmentByTag(LEGACY_SETTINGS_TAG) == null) {
+        val children = synchronized(preferenceRoot) {
+          (preferenceRoot.children as? MutableList<IPreference>)?.clear()
+          preferenceRoot.addRootPreferences()
+          ArrayList(preferenceRoot.children)
+        }
+        val fragment = IDEPreferencesFragment().apply {
+          arguments = Bundle().apply {
+            putParcelableArrayList(IDEPreferencesFragment.EXTRA_CHILDREN, children)
+          }
+        }
+        if (!fragmentManager.isStateSaved) {
+          fragmentManager.commit {
+            setReorderingAllowed(true)
+            add(container.id, fragment, LEGACY_SETTINGS_TAG)
+          }
+        }
+      }
+    }
+  )
+}
 
 private tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
   is FragmentActivity -> this
   is ContextWrapper -> baseContext.findFragmentActivity()
   else -> null
 }
+
+private const val LEGACY_SETTINGS_TAG = "zerostudio:legacy-settings"
