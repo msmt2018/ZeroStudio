@@ -47,8 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.hapticfeedback.performHapticFeedback
+import android.view.HapticFeedbackConstants
 
 private val ProgressYellow = Color(0xFFEAB308)
 private val ProgressDone = Color(0x57EAB308)
@@ -77,7 +76,7 @@ fun SquircleProgressButton(
 ) {
     val view = LocalView.current
     val dark = isSystemInDarkTheme()
-    val safeTotal = totalSteps.coerceIn(1, 4)
+    val safeTotal = 4
     val safeStep = currentStep.coerceIn(0, safeTotal - 1)
     val idle = if (dark) Color(0x29FFFFFF) else Color(0x2E787880)
     val interactionSource = remember { MutableInteractionSource() }
@@ -106,7 +105,7 @@ fun SquircleProgressButton(
         modifier = modifier
             .width(width)
             .height(height)
-            .graphicsLayerScale(scale)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
             .shadow(8.dp, shape, ambientColor = ProgressYellow.copy(alpha = 0.2f))
             .clip(shape)
             .background(background)
@@ -150,7 +149,7 @@ fun SquircleProgressButton(
                 role = Role.Button
             ) {
                 onTelemetry("ToggleOn")
-                view.performHapticFeedback(HapticFeedbackType.LongPress)
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 onClick()
             },
         contentAlignment = Alignment.Center
@@ -190,9 +189,3 @@ fun SquircleProgressButton(
     }
 }
 
-@Composable
-private fun Modifier.graphicsLayerScale(scale: Float): Modifier =
-    this.then(Modifier.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    })
