@@ -63,9 +63,7 @@ fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
   val isLoading by viewModel.isLoading.collectAsState()
   val hasPendingChanges by viewModel.hasPendingChanges.collectAsState()
   val loadError by viewModel.loadError.collectAsState()
-  val (pendingInstall, pendingDelete) = remember(viewModel, hasPendingChanges) {
-    viewModel.getPendingTasks()
-  }
+  val pendingTaskCount by viewModel.pendingTaskCount.collectAsState()
   var showActionDialog by remember { mutableStateOf(false) }
 
   Scaffold(
@@ -117,7 +115,7 @@ fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
               horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
-                if (hasPendingChanges) "待应用 ${pendingInstall.size + pendingDelete.size} 项" else "已同步",
+                if (hasPendingChanges) "待应用 $pendingTaskCount 项" else "已同步",
                 modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
