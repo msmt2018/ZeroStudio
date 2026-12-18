@@ -98,7 +98,7 @@ fun OnboardingFlowScreen(
               setupViewModel = setupViewModel,
               onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
               onFinish = onFinish,
-              onTelemetry = { hapticLabel = it }
+              onTelemetry = {}
             )
           }
         }
