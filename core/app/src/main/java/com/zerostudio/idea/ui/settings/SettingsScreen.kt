@@ -62,7 +62,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
   var destination by remember { mutableStateOf(SettingsDestination.HOME) }
   val containerId = remember { View.generateViewId() }
 
-  BackHandler(enabled = destination == SettingsDestination.ABOUT) {
+  BackHandler(enabled = destination != SettingsDestination.HOME) {
     destination = SettingsDestination.HOME
   }
 
@@ -73,6 +73,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
           TopAppBar(
             title = { Text("设置") },
             actions = {
+              IconButton(onClick = { destination = SettingsDestination.GENERAL }) {
+                Icon(Icons.Outlined.Tune, contentDescription = "常规设置")
+              }
               IconButton(onClick = { destination = SettingsDestination.ABOUT }) {
                 Icon(Icons.Outlined.Info, contentDescription = "关于 ZeroStudio")
               }
@@ -112,6 +115,13 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
               )
             }
           }
+        )
+      }
+
+      if (destination == SettingsDestination.GENERAL) {
+        GeneralSettingsScreen(
+          onBack = { destination = SettingsDestination.HOME },
+          modifier = Modifier.fillMaxSize()
         )
       }
 
