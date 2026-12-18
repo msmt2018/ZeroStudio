@@ -351,7 +351,7 @@ fun OnboardingToolchainScreen(
       SquircleProgressButton(
         currentStep = 3,
         width = 176.dp,
-        text = "进入应用",
+        text = if (isCompleting) "正在校验环境…" else "进入应用",
         icon = Icons.Rounded.ChevronRight,
         contentDescriptionText = "完成引导并进入应用",
         enabled = installComplete && sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank() && !isCompleting,
@@ -359,6 +359,7 @@ fun OnboardingToolchainScreen(
           if (installComplete && sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank()) {
             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
             onTelemetry("ToggleOn")
+            onClearCompletionError()
             onFinish()
           }
         }
