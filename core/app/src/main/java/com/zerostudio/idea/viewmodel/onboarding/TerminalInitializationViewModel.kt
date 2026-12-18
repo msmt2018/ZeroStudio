@@ -102,8 +102,10 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       selectedBackendId = initialBackendId,
       selectedDistroId = initialDistroId,
       selectedVersion = when (initialDistroId) {
-        "ubuntu" -> TerminalSettings.linux_distribution_version
-        "debian" -> TerminalSettings.debian_distribution_version
+        "ubuntu" -> TerminalSettings.linux_distribution_version.takeIf { it in initialDistro.versions }
+          ?: initialDistro.versions.firstOrNull().orEmpty()
+        "debian" -> TerminalSettings.debian_distribution_version.takeIf { it in initialDistro.versions }
+          ?: initialDistro.versions.firstOrNull().orEmpty()
         else -> ""
       },
       rootMode = isRootWorkingMode(initialMode)
