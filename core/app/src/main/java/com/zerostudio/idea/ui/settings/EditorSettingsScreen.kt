@@ -119,6 +119,7 @@ private fun EditorSwitchRow(
         },
       )
     }
+  }
 }
 
 @Composable
@@ -129,15 +130,17 @@ private fun EditorChoiceRow(
   onSelected: (String) -> Unit,
 ) {
   OutlinedCard(Modifier.fillMaxWidth()) {
-      Row(
-        Modifier.fillMaxWidth().padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(title)
-        TextButton(onClick = { onSelected(if (value == "2") "4" else if (value == "4") "6" else if (value == "6") "8" else "2") }) {
-          Text(value)
-        }
+    Row(
+      Modifier.fillMaxWidth().padding(16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Text(title)
+      TextButton(onClick = {
+        val index = choices.indexOf(value).coerceAtLeast(0)
+        onSelected(choices[(index + 1) % choices.size])
+      }) {
+        Text(value)
       }
     }
   }
