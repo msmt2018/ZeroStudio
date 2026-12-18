@@ -29,7 +29,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -91,7 +91,7 @@ object SdkInstallerManager {
               var lastProgress = 0f
 
               while (input.read(data).also { count = it } != -1) {
-                if (!coroutineContext.isActive) throw Exception("Installation cancelled by user.")
+                coroutineContext.ensureActive()
                 total += count
                 output.write(data, 0, count)
 
@@ -106,6 +106,9 @@ object SdkInstallerManager {
             }
           }
           onLog(">> Download completed successfully.")
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+          tempArchive.delete()
+          throw cancelled
         } catch (e: Exception) {
           onLog("ERROR during download: ${e.message}")
           tempArchive.delete()
