@@ -133,7 +133,7 @@ fun SettingsNavigationHost(onExit: () -> Unit) {
   ) { padding ->
     if (isPersonalization) {
       androidx.compose.foundation.layout.Box(modifier = Modifier.padding(padding)) {
-        PersonalizationScreen(onBack = ::navigateBack)
+        PersonalizationScreen()
       }
     } else if (currentGroup != null) {
       SettingsPreferenceGroupPage(
