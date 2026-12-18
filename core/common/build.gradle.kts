@@ -64,6 +64,7 @@ dependencies {
   api("androidx.compose.material3:material3")
   api("androidx.compose.material:material-icons-extended")
   api("androidx.compose.material3.adaptive:adaptive:1.3.0")
+  api(libs.androidx.window.v1alpha9)
   api(libs.haze)
 
   testImplementation(libs.tests.junit)
