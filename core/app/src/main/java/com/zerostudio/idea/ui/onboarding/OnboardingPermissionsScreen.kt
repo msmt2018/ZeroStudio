@@ -96,6 +96,7 @@ fun OnboardingPermissionsScreen(
   val lifecycleOwner = LocalLifecycleOwner.current
   var refreshToken by rememberSaveable { mutableIntStateOf(0) }
   var grantAllRequested by rememberSaveable { mutableStateOf(false) }
+  var lastAutoRequestedPermission by rememberSaveable { mutableStateOf<String?>(null) }
 
   val notificationLauncher = rememberLauncherForActivityResult(
     ActivityResultContracts.RequestPermission()
@@ -119,14 +120,42 @@ fun OnboardingPermissionsScreen(
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
+  fun requestPermission(permissionId: String) {
+    requestOnboardingPermission(
+      context = context,
+      permissionId = permissionId,
+      requestRuntime = { permissionName -> notificationLauncher.launch(permissionName) },
+      requestStorage = { permissionNames -> storageLauncher.launch(permissionNames) },
+      requestSettings = { intent ->
+        runCatching { settingsLauncher.launch(intent) }
+          .onFailure {
+            if (it is ActivityNotFoundException) {
+              context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+          }
+      }
+    )
+  }
+
   LaunchedEffect(grantAllRequested, refreshToken) {
     if (!grantAllRequested) return@LaunchedEffect
-    if (allGranted) {
-      grantAllRequested = false
-      return@LaunchedEffect
+    val nextMissing = onboardingPermissions.firstOrNull {
+      !isOnboardingPermissionGranted(context, it.id)
     }
-    // A system permission/settings page can only grant one capability at a time.
-    // The next request is intentionally user-driven after returning to this screen.
+    when {
+      nextMissing == null -> {
+        grantAllRequested = false
+        lastAutoRequestedPermission = null
+      }
+      nextMissing.id == lastAutoRequestedPermission -> {
+        // A denied/cancelled system request stops the sequence instead of reopening settings.
+        grantAllRequested = false
+      }
+      else -> {
+        lastAutoRequestedPermission = nextMissing.id
+        requestPermission(nextMissing.id)
+      }
+    }
   }
 
   Column(
@@ -186,20 +215,7 @@ fun OnboardingPermissionsScreen(
           onClick = {
             haptic.performHapticFeedback(if (granted) HapticFeedbackType.TextHandleMove else HapticFeedbackType.ToggleOn)
             onTelemetry(if (granted) "TextHandleMove" else "ToggleOn")
-            requestOnboardingPermission(
-              context = context,
-              permissionId = permission.id,
-              requestRuntime = { permissionName -> notificationLauncher.launch(permissionName) },
-              requestStorage = { permissionNames -> storageLauncher.launch(permissionNames) },
-              requestSettings = { intent ->
-                runCatching { settingsLauncher.launch(intent) }
-                  .onFailure {
-                    if (it is ActivityNotFoundException) {
-                      context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                  }
-              }
-            )
+            requestPermission(permission.id)
           }
         )
       }
@@ -221,17 +237,8 @@ fun OnboardingPermissionsScreen(
             .clickable {
               haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
               onTelemetry("ToggleOn")
+              lastAutoRequestedPermission = null
               grantAllRequested = true
-              val firstMissing = permissionStates.firstOrNull { !it.second }?.first
-              if (firstMissing != null) {
-                requestOnboardingPermission(
-                  context = context,
-                  permissionId = firstMissing.id,
-                  requestRuntime = { notificationLauncher.launch(it) },
-                  requestStorage = { storageLauncher.launch(it) },
-                  requestSettings = { settingsLauncher.launch(it) }
-                )
-              }
             }
             .padding(horizontal = 16.dp, vertical = 10.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
