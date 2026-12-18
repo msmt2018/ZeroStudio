@@ -810,3 +810,17 @@ ZeroStudio 当前架构文档记录了两条任务执行路径：
 第二轮基于 `msmt2018/intellij-community` 的实际文件进一步确认：当前同步不应被简化为单一 DataNode 导入链。除 `GradleProjectResolver` 生成 External System DataNode 兼容模型外，当前实现还包含 `GradleModelFetchAction`、`GradleModelControllerImpl`、`GradleSyncProjectConfigurator`、`GradleSyncContributor`、`GradleSyncExtension` 和 `WorkspaceModel.update` 构成的分阶段同步路径。详细调用链、类职责、时序图和 ZeroStudio 对照见 [Source Deep Dive](intellij-idea-gradle-integration-source-deep-dive.md)。
 
 源码路径校正：`GradleExecutionHelper`、`GradleInitScriptUtil`、`GradleModelFetchActionRunner`、`GradleIdeaModelHolder` 在当前 master 对应 Kotlin 源文件（`.kt`），Tooling Extension 实现位于 `plugins/gradle/tooling-extension-impl`。
+
+
+---
+
+## 21. 后续专项研究入口
+
+IDEA Gradle Integration 的后续专项审计已拆分为四篇独立文档：
+
+- [Android Gradle Plugin Project Model](intellij-idea-agp-project-model.md)：AndroidProject、Variant、Artifact、Manifest、Resource、Build Type、Product Flavor 和依赖模型。
+- [Kotlin Gradle Tooling Model](intellij-idea-kotlin-gradle-tooling-model.md)：KotlinCompilation、KMP、Source Set、依赖解析、KAPT、KSP。
+- [Gradle Build / Test UX](intellij-idea-gradle-build-test-ux.md)：Build Event、Build View、Task Tree、Test Runner、诊断、错误导航和 Debug。
+- [Workspace Model Internals](intellij-workspace-model-internals.md)：Entity Schema、SymbolicEntityId、EntitySource、replaceBySource、事务与 eventLog。
+
+源码审计基线分别固定在 IntelliJ Community、Android Plugin 和 Google KSP commit，具体 SHA 见各专项文档。
