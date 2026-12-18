@@ -5,12 +5,7 @@
  */
 package com.zerostudio.idea.ui.onboarding
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -39,68 +34,53 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
+import com.zerostudio.idea.common.compose.components.ZeroStudioHazeProvider
+import com.zerostudio.idea.common.compose.components.zeroStudioHazeSource
+import com.zerostudio.idea.common.compose.theme.ZeroStudioVisualTokens
+import dev.chrisbanes.haze.HazeState
 
 @Composable
-fun OnboardingAmbientBackground(content: @Composable BoxScope.() -> Unit) {
-  val transition = rememberInfiniteTransition(label = "onboarding_ambient")
-  val drift by transition.animateFloat(
-    initialValue = -18f,
-    targetValue = 18f,
-    animationSpec = infiniteRepeatable(
-      animation = tween(12000, easing = FastOutSlowInEasing),
-      repeatMode = RepeatMode.Reverse
-    ),
-    label = "ambient_drift"
-  )
-
-  Box(
-    modifier = Modifier
-      .fillMaxSize()
-      .background(MaterialTheme.colorScheme.background)
-  ) {
+fun OnboardingAmbientBackground(
+  pageIndex: Int,
+  darkTheme: Boolean,
+  hazeState: HazeState,
+  content: @Composable BoxScope.() -> Unit
+) {
+  val palette = ZeroStudioVisualTokens.onboardingPalette(pageIndex, darkTheme)
+  ZeroStudioHazeProvider(state = hazeState) {
     Box(
       modifier = Modifier
-        .align(Alignment.TopStart)
-        .padding(start = 0.dp, top = 4.dp)
-        .size(280.dp)
-        .background(
-          Brush.radialGradient(
-            listOf(
-              MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
-              MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0f)
-            )
-          ),
-          CircleShape
-        )
-        .blur(44.dp)
-    )
-    Box(
-      modifier = Modifier
-        .align(Alignment.CenterEnd)
-        .padding(end = drift.dp)
-        .size(300.dp)
-        .background(
-          Brush.radialGradient(
-            listOf(Color(0xFF56CFE1).copy(alpha = 0.24f), Color.Transparent)
-          ),
-          CircleShape
-        )
-        .blur(48.dp)
-    )
-    Box(
-      modifier = Modifier
-        .align(Alignment.BottomStart)
-        .padding(start = 32.dp, bottom = 8.dp)
-        .size(260.dp)
-        .background(
-          Brush.radialGradient(
-            listOf(Color(0xFFF2B8C6).copy(alpha = 0.28f), Color.Transparent)
-          ),
-          CircleShape
-        )
-        .blur(48.dp)
-    )
-    content()
+        .fillMaxSize()
+        .background(palette.surface)
+        .zeroStudioHazeSource(hazeState)
+    ) {
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        palette.orbs.forEach { orb ->
+          val radius = orb.diameter.toPx() / 2f
+          val center = when (orb.alignment) {
+            Alignment.TopStart -> Offset(radius + orb.offsetX.toPx(), radius + orb.offsetY.toPx())
+            Alignment.CenterEnd -> Offset(size.width - radius + orb.offsetX.toPx(), size.height / 2f + orb.offsetY.toPx())
+            Alignment.BottomStart -> Offset(radius + orb.offsetX.toPx(), size.height - radius + orb.offsetY.toPx())
+            else -> Offset(size.width / 2f + orb.offsetX.toPx(), size.height / 2f + orb.offsetY.toPx())
+          }
+          drawCircle(
+            brush = Brush.radialGradient(
+              colorStops = arrayOf(
+                0f to orb.color,
+                0.45f to orb.color.copy(alpha = orb.color.alpha * 0.55f),
+                0.78f to orb.color.copy(alpha = orb.color.alpha * 0.15f),
+                1f to Color.Transparent
+              ),
+              center = center,
+              radius = radius
+            ),
+            radius = radius,
+            center = center
+          )
+        }
+      }
+      content()
+    }
   }
 }
 
@@ -144,9 +124,7 @@ fun OnboardingHeader(
     ) {
       LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = CircleShape) {
         Row(
-          modifier = Modifier
-            .background(Color.Transparent)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
