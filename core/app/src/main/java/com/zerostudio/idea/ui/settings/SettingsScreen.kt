@@ -51,7 +51,6 @@ import androidx.fragment.app.commit
 import com.zerostudio.idea.common.ui.theme.ZeroStudioTheme
 import com.zerostudio.idea.fragments.IDEPreferencesFragment
 import com.zerostudio.idea.preferences.IPreference
-import com.zerostudio.idea.preferences.BuildAndRunPreferences
 import com.zerostudio.idea.preferences.DeveloperOptionsPreferences
 import com.zerostudio.idea.preferences.PrivacyPreferences
 import com.zerostudio.idea.preferences.ProjectSettingPreferencesScreen
@@ -204,6 +203,7 @@ private fun SettingsDestinationContent(
       modifier = modifier
     )
     SettingsDestination.PROJECT -> ProjectSettingsScreen(modifier = modifier)
+    SettingsDestination.BUILD_RUN -> BuildRunSettingsScreen(modifier = modifier)
     SettingsDestination.ABOUT -> AboutScreen(
       onBack = {},
       modifier = modifier
@@ -252,7 +252,6 @@ private fun LegacySettingsHost(
       if (fragmentManager.findFragmentByTag(tag) == null && !fragmentManager.isStateSaved) {
         val selectedPreference: IPreference = when (destination) {
           SettingsDestination.PROJECT -> ProjectSettingPreferencesScreen()
-          SettingsDestination.BUILD_RUN -> BuildAndRunPreferences()
           SettingsDestination.SDK_MANAGER -> SdkManagerPreference()
           SettingsDestination.PRIVACY -> PrivacyPreferences()
           SettingsDestination.DEVELOPER -> DeveloperOptionsPreferences()
