@@ -135,7 +135,7 @@ class SdkmanRootfsCoordinator(context: Context) {
       rm -f "\$SDKMAN_DIR/.zerostudio-java-$safe.done" "\$SDKMAN_DIR/.zerostudio-java-$safe.error"
       trap 'echo "SDKMAN Java installation failed: $version" > "\$SDKMAN_DIR/.zerostudio-java-$safe.error"' ERR
       sdk install java "$version"
-      printf '%s\\n' "$version" > "\$SDKMAN_DIR/java-selected.txt"
+      printf '%s\n' "$version" > "\$SDKMAN_DIR/java-selected.txt"
       touch "\$SDKMAN_DIR/.zerostudio-java-$safe.done"
     """.trimIndent()
   }
