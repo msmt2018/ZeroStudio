@@ -8,9 +8,10 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Tracks outstanding LSP4J requests by document version.
  *
- * Bucket creation, insertion, removal and empty-bucket retirement are all performed inside
- * ConcurrentHashMap.compute operations for the same key. This prevents a tracker from adding a
- * future to a bucket after another thread has detached that bucket from the map.
+ * Bucket creation, insertion, removal and empty-bucket retirement are performed inside
+ * ConcurrentHashMap.compute operations. The lifecycle lock additionally fences close/cancel
+ * operations against new registrations, so no request can be inserted after a cancellation sweep
+ * has detached the corresponding buckets.
  */
 class LspRequestRegistry : AutoCloseable {
   private data class RequestKey(
@@ -18,6 +19,7 @@ class LspRequestRegistry : AutoCloseable {
     val version: DocumentVersion,
   )
 
+  private val lifecycleLock = Any()
   private val requests = ConcurrentHashMap<RequestKey, MutableSet<CompletableFuture<*>>>()
 
   @Volatile
@@ -29,11 +31,13 @@ class LspRequestRegistry : AutoCloseable {
     future: CompletableFuture<T>,
   ): CompletableFuture<T> {
     val key = RequestKey(documentId, version)
-    requests.compute(key) { _, existing ->
+    synchronized(lifecycleLock) {
       check(!closed) { "LSP request registry is closed" }
-      val bucket = existing ?: ConcurrentHashMap.newKeySet<CompletableFuture<*>>()
-      bucket.add(future)
-      bucket
+      requests.compute(key) { _, existing ->
+        val bucket = existing ?: ConcurrentHashMap.newKeySet<CompletableFuture<*>>()
+        bucket.add(future)
+        bucket
+      }
     }
 
     future.whenComplete { _, _ ->
@@ -55,21 +59,29 @@ class LspRequestRegistry : AutoCloseable {
   }
 
   private fun cancelMatching(predicate: (RequestKey) -> Boolean) {
-    val toCancel = mutableListOf<CompletableFuture<*>>()
-    requests.keys.toList().forEach { key ->
-      if (!predicate(key)) return@forEach
-      requests.computeIfPresent(key) { _, bucket ->
-        toCancel += bucket
-        null
+    val toCancel = synchronized(lifecycleLock) {
+      val selected = mutableListOf<CompletableFuture<*>>()
+      requests.keys.toList().forEach { key ->
+        if (predicate(key)) {
+          requests.computeIfPresent(key) { _, bucket ->
+            selected.addAll(bucket)
+            null
+          }
+        }
       }
+      selected
     }
     toCancel.forEach { it.cancel(true) }
   }
 
   override fun close() {
-    closed = true
-    val toCancel = requests.values.flatMap { it.toList() }
-    requests.clear()
+    val toCancel = synchronized(lifecycleLock) {
+      if (closed) return
+      closed = true
+      val selected = requests.values.flatMap { it.toList() }
+      requests.clear()
+      selected
+    }
     toCancel.forEach { it.cancel(true) }
   }
 }
