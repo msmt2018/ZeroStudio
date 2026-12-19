@@ -33,7 +33,8 @@ class FileDocumentProvider(override val id: String = "file") : DocumentProvider 
     if (!Files.isRegularFile(target) || !Files.isReadable(target)) {
       throw DocumentIoFailure.PermissionDenied("Resource is not a readable regular file: $target")
     }
-    DocumentInputHandle(FileInputStream(target.toFile()), metadata(target, source))
+    val resource = metadata(target, source)
+    DocumentInputHandle(FileInputStream(target.toFile()), resource)
   }
 
   override suspend fun openOutput(source: DocumentSource, requireAtomicReplace: Boolean): DocumentOutputHandle =
@@ -44,9 +45,9 @@ class FileDocumentProvider(override val id: String = "file") : DocumentProvider 
       if (Files.exists(destination) && !Files.isWritable(destination)) {
         throw DocumentIoFailure.ReadOnlyResource(destination.toString())
       }
+      val original = if (Files.exists(destination)) metadata(destination, source) else null
       val temporary = parent.resolve(".${destination.fileName}.zerostudio-${UUID.randomUUID()}.tmp")
       val stream = FileOutputStream(temporary.toFile())
-      val original = if (Files.exists(destination)) metadata(destination, source) else null
       val expectedRevision = original?.providerRevision
       ManagedDocumentOutputHandle(
         metadata = original ?: DocumentResourceMetadata(source.uri, source.displayName, source.mimeType),
