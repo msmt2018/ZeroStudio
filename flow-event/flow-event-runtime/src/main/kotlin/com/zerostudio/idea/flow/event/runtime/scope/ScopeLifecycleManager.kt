@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.scope
 
+import com.zerostudio.idea.flow.event.runtime.internal.mergeFailure
+
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.runtime.domain.DomainState
 import com.zerostudio.idea.flow.event.runtime.domain.EventDomain
@@ -123,10 +125,4 @@ public abstract class ScopeLifecycleManager protected constructor(
     failure?.let { throw it }
   }
 
-  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
-    if (current == null) return next
-    if (current === next) return current
-    current.addSuppressed(next)
-    return current
-  }
 }
