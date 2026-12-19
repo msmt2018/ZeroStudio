@@ -130,7 +130,7 @@ class DocumentSaveCoordinator(
       val plan = DocumentSerializationPlan(
         charset = charset,
         bom = outputBom,
-        lineEndingMap = initial.lineEndingMap.takeIf { options.preserveMixedLineEndings },
+        lineEndingMap = initial.lineEndingMap.takeIf { options.preserveMixedLineEndings && initial.preserveMixedLineEndings },
         defaultLineEnding = dominant,
         insertFinalNewline = options.insertFinalNewline,
         trimTrailingWhitespace = options.trimTrailingWhitespace,
