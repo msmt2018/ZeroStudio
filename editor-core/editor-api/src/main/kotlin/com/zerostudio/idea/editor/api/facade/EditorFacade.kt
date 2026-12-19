@@ -442,10 +442,7 @@ class DefaultEditorFacade(
     val minimum = (candidate - 3L).coerceAtLeast(0L)
     while (candidate >= minimum) {
       val offset = TextOffset(candidate)
-      if (runCatching {
-          snapshot.coordinateAt(offset, TextCoordinateEncoding.UTF8)
-        }.isSuccess
-      ) return offset
+      if (isValidUtf8Boundary(snapshot, offset)) return offset
       candidate--
     }
     return TextOffset(0L)
@@ -458,7 +455,13 @@ class DefaultEditorFacade(
     encoding: TextCoordinateEncoding,
   ): Boolean {
     if (offset.byteOffset > snapshot.byteLength) return false
-    val coordinate = runCatching { snapshot.coordinateAt(offset, encoding) }.getOrNull() ?: return false
+    val coordinate = try {
+      snapshot.coordinateAt(offset, encoding)
+    } catch (_: IllegalArgumentException) {
+      return false
+    } catch (_: IllegalStateException) {
+      return false
+    }
     return isValidCoordinate(snapshot, coordinate, allowColumnEqual)
   }
 
@@ -479,7 +482,14 @@ class DefaultEditorFacade(
 
     // The logical line bound is checked above. offsetAt additionally rejects positions that split
     // a UTF-8 scalar or UTF-16 surrogate pair.
-    return runCatching { snapshot.offsetAt(coordinate) }.isSuccess
+    return try {
+      snapshot.offsetAt(coordinate)
+      true
+    } catch (_: IllegalArgumentException) {
+      false
+    } catch (_: IllegalStateException) {
+      false
+    }
   }
 
   /**
@@ -594,10 +604,7 @@ class DefaultEditorFacade(
   ): Long {
     var candidate = requested
     repeat(4) {
-      if (runCatching {
-          snapshot.coordinateAt(TextOffset(candidate), TextCoordinateEncoding.UTF8)
-        }.isSuccess
-      ) return candidate
+      if (isValidUtf8Boundary(snapshot, TextOffset(candidate))) return candidate
       if (candidate == 0L) return 0L
       candidate--
     }
@@ -618,6 +625,22 @@ class DefaultEditorFacade(
       candidate++
     }
     return candidate.coerceAtMost(snapshot.byteLength)
+  }
+
+  /**
+   * Returns false only for invalid coordinate boundaries. CancellationException and every
+   * unexpected failure propagate to the caller instead of being converted into a fallback offset.
+   */
+  private suspend fun isValidUtf8Boundary(
+    snapshot: com.zerostudio.idea.editor.api.document.DocumentSnapshot,
+    offset: TextOffset,
+  ): Boolean = try {
+    snapshot.coordinateAt(offset, TextCoordinateEncoding.UTF8)
+    true
+  } catch (_: IllegalArgumentException) {
+    false
+  } catch (_: IllegalStateException) {
+    false
   }
 
   /** Converts a UTF-8 byte displacement in [text] to its UTF-16 String index. */
