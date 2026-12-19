@@ -5,6 +5,8 @@ import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.RequestId
 import com.zerostudio.idea.flow.event.contracts.common.ServerId
+import com.zerostudio.idea.flow.event.contracts.common.DiagnosticId
+import com.zerostudio.idea.flow.event.contracts.common.Severity
 
 /**
  * Reported transition labels in the Language Server domain.
@@ -96,4 +98,14 @@ public data class LanguageServerCapabilitiesChanged(
   /** Revision of the server capability snapshot, not a transport sequence.
    */
   public val capabilitiesRevision: ContractRevision,
+) : LanguageServerEvent
+
+/** One diagnostic's stable identity and severity changed for a specific document revision. */
+public data class DiagnosticEntryChanged(
+  public val serverId: ServerId,
+  public val documentId: DocumentId,
+  public val documentRevision: ContractRevision,
+  public val diagnosticId: DiagnosticId,
+  public val severity: Severity,
+  public val removed: Boolean,
 ) : LanguageServerEvent
