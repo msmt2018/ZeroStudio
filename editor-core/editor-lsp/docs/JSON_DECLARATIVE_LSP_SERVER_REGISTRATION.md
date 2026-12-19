@@ -22,14 +22,14 @@
 - 复用当前 LSP4J Launcher、TransportFactory、SessionFactory、SessionManager 和 SessionRegistry。
 - 将项目工作区路径转换为服务器真正可访问的 file URI。
 - 管理服务器启动、初始化超时、停止、崩溃、重启和状态事件。
-- 支持终端/Termux 中的服务器进程桥接，但不将 Termux 视为 Android 应用内的子进程。
+- LSP 服务器统一通过 ZeroStudio Terminal 的 Linux RootFS 后端执行（PRoot / proroot；具备真实 root 与隔离挂载能力后才可启用 chroot），不依赖 Termux。
 - 对命令执行、配置导入、环境变量、工作目录和网络监听进行安全控制。
 
 非目标：
 
 - 本阶段不实现 LSP 协议或 JSON-RPC 编解码；必须使用 Eclipse LSP4J。
 - 本阶段不提供 TOML/YAML/Lua 解析。
-- 本阶段不承诺所有 Android 设备均能执行任意外部 ELF、Node、Python 或 Termux 命令。
+- 不承诺任意 Android 存储路径在所有系统版本、ROM 和权限状态下均可访问；RootFS 只能继承 Android 宿主应用实际获准访问的路径。
 - 不把 SAF 的 content URI 直接传给 LSP 服务器。
 - 不以 WakeLock 作为进程存活保证。
 - 不将 LSP 注册等同于服务器安装。注册定义只描述如何找到或连接服务器。
@@ -51,11 +51,11 @@
 | `lsp/LanguageServers.kt` | 内置服务器预设、语言扩展名映射、默认命令和服务器配置 |
 | `lsp/ServerConnections.kt` | Process / Socket / Stream 连接抽象与连接创建 |
 | `lsp/DocumentPaths.kt` | 本地文件路径、URI 和文档路径转换 |
-| `README_CN.md` | Termux TCP 桥接、共享存储、LSP 文件 URI 和 Android 进程限制说明 |
+| `README_CN.md` | 旧版共享存储、LSP 文件 URI 和 Android 进程限制说明；其中 Termux 专属实现不沿用 |
 
 旧版 `LanguageServerSpec.kt` 已采用每个服务器一个 JSON 文件的约定，文件名提供服务器 ID；JSON 正文包含 extensions、languageIds、rootMarkers、initializationOptions、initializeTimeout 和 connection。该模式是本次配置发现的直接参考。
 
-旧版 README 也明确指出：SAF 的 `content://` URI 对普通 LSP 服务器没有意义；服务器必须能通过真实文件系统路径读取项目文件。Termux 服务器可通过共享存储和 TCP 桥接连接。
+旧版 README 关于 `content://` 不能直接作为 LSP 文件 URI 的约束仍然有效；但旧版 Termux 启动方式不适用于本项目。ZeroStudio 的 LSP 命令必须由项目自带 Terminal 的 RootFS 后端执行，并通过 RootFS 可见的真实路径访问工作区。
 
 ### 2.2 参考实现 B：当前 editor-lsp 模块
 
@@ -67,7 +67,7 @@
 |---|---|
 | `model/LspServerDefinition.kt` | 规范化服务器定义、JSONC 解析、连接配置模型、扩展名和 language ID 映射 |
 | `model/LspServerDefinitionStore.kt` | 用户配置文件的读写、列表、校验、原子保存、预设草稿 |
-| `client/LspServerTransportFactory.kt` | AUTO / PROCESS / SOCKET 连接解析、可执行文件定位、Termux 命令启动、Socket 连接 |
+| `client/LspServerTransportFactory.kt` | AUTO / PROCESS / SOCKET 解析；通过 Terminal RootFS 执行命令并建立可供 LSP4J 使用的字节流通道 |
 | `client/ProcessLspTransport.kt` | 进程 stdin/stdout LSP 通道，stderr 独立消费 |
 | `Lsp4jSessionFactory.kt` | 使用 LSP4J 连接既有 Transport |
 | `LspServerSessionManager.kt` | initialize 生命周期、超时、注册已初始化会话 |
@@ -88,10 +88,10 @@
 2. 处理多个配置来源的优先级、覆盖和冲突，而不是简单合并文件列表。
 3. 在注册之前验证配置和执行策略，并向 UI 暴露诊断。
 4. 将项目 URI 映射为 LSP 进程可访问的真实 file URI。
-5. 明确 AUTO 的本地可执行文件和 Termux 回退边界。
+5. 明确 AUTO 的 RootFS executable 定位、RootFS 会话启动和传输通道边界。
 6. 将配置更新与运行中 Session 的重启/停止行为关联。
 7. 为文件发现、配置冲突、启动、连接、初始化、路径映射和恢复提供集成测试。
-8. 验证 Android 版本、Termux 版本、目标 ROM 后台限制及真实设备行为。
+8. 验证 Android 版本、Terminal RootFS 类型、PRoot/proroot/chroot 后端、存储权限和真实设备行为。
 
 ## 3. 总体架构
 
@@ -107,7 +107,7 @@ flowchart TD
   S --> R[Language and Workspace Resolver]
   R --> P[Launch Policy and Workspace Path Resolver]
   P --> T[LspServerTransportFactory]
-  T --> X[Process / Socket / Termux Bridge]
+  T --> X[Terminal RootFS Process / Socket Bridge]
   X --> L[Lsp4jSessionFactory]
   L --> Q[LspServerSessionManager]
   Q --> G[LspSessionRegistry]
@@ -258,31 +258,9 @@ Server ID 必须满足：
 }
 ```
 
-### 4.5 SOCKET + Termux 示例
+### 4.5 SOCKET 示例（外部已运行服务）
 
-```json
-{
-  "enabled": false,
-  "extensions": ["c", "h", "cpp", "hpp"],
-  "languageIds": {"h": "c", "hpp": "cpp"},
-  "rootMarkers": [".git", "compile_commands.json", "CMakeLists.txt"],
-  "connection": {
-    "type": "socket",
-    "host": "127.0.0.1",
-    "port": 5007,
-    "termux": {
-      "command": "clangd",
-      "arguments": ["--background-index", "--header-insertion=never"],
-      "workdir": "/data/data/com.termux/files/home/projects/example"
-    }
-  },
-  "initializationOptions": {},
-  "initializeTimeout": 60
-}
-```
-
-Termux 命令应通过 Termux 官方 RUN_COMMAND Service 的授权机制启动，不允许通过拼接 shell 字符串执行未经转义的用户输入。若使用 `socat`，其监听端口和转发目标应只绑定 loopback，避免无意暴露到局域网。
-
+本节只描述用户明确配置的外部 socket 服务，不再定义 Termux 专属启动字段。\n
 ### 4.6 字段规范
 
 | 字段 | 类型 | 必需 | 默认/约束 |
@@ -298,7 +276,7 @@ Termux 命令应通过 Termux 官方 RUN_COMMAND Service 的授权机制启动�
 | `connection.host` | String | SOCKET/AUTO | 默认 127.0.0.1；默认不接受公网监听 |
 | `connection.port` | Integer | SOCKET/AUTO | 1..65535 |
 | `connection.env` | Object<String,String> | 否 | 只允许策略批准的变量 |
-| `connection.termux` | Object | 否 | socket 连接失败时可选启动命令 |
+| `connection.execution` | Object | PROCESS | 目标执行环境；本项目 RootFS 服务器使用 `backend=terminal-rootfs` |
 | `initializationOptions` | JSON value | 否 | 透传给 LSP initialize |
 | `initializeTimeout` | Number | 否 | 秒；正数；转换为毫秒 |
 | `requestTimeout` | Number | 否 | 秒；正数；后续可由客户端策略使用 |
@@ -450,7 +428,7 @@ sequenceDiagram
 
 SAF 返回的 `content://` URI 不能直接作为普通 LSP 服务器的文件 URI。LSP 服务器通常会在自己的进程/运行环境中调用操作系统文件 API，要求 URI 指向它能访问的真实文件系统路径。
 
-编辑器项目层和 Terminal 共享目录的方案必须明确存储后端，不能将“SAF 已授权”误认为“Termux 可访问”。
+编辑器项目层和 Terminal 共享目录的方案必须明确存储后端，不能将“SAF 已授权”误认为“RootFS 可通过普通 bind mount 直接访问”。
 
 ### 7.2 推荐路径模型
 
@@ -466,22 +444,47 @@ ProjectId
 
 - Android 侧 DocumentTree URI 或私有目录。
 - Host 可访问的本地路径（若存在）。
-- Terminal/Termux 可访问的路径（若存在）。
+- Terminal RootFS 内映射后的 guest path，以及对应 Android host source path。
 - 路径映射类型：DIRECT / SHARED_DIRECTORY / MIRROR / UNSUPPORTED。
 - 映射能力：read / write / watch / rename / delete。
 - 同步策略、冲突策略和当前映射状态。
 
 ### 7.3 路径策略
 
-**DIRECT**：项目本身位于应用和服务器均可访问的同一文件系统目录。直接生成 file URI。
+**DIRECT**：项目本身位于 Android app-private 目录或已验证可访问的共享目录，且 Terminal RootFS 已将 host path 映射到稳定 guest path。向 LSP 发送 guest path 对应的 file URI，不得误用 Android Host 路径。
 
-**SHARED_DIRECTORY**：项目位于 Android 共享存储目录，编辑器与 Termux 通过同一路径访问。必须检查 Android 存储权限、Termux 的共享存储授权和目录可见性。
+**SHARED_DIRECTORY**：项目位于 Android 共享存储目录，Android Host 与 Terminal RootFS 通过 bind mapping 暴露同一底层目录。必须先验证应用对 host source 的实际读写权限，再验证 PRoot/proroot 的 guest mapping。
 
-**MIRROR**：项目通过 SAF 提供，服务器无法访问原始路径。将项目镜像到应用和 Terminal 均可访问的目录。同步器负责双向同步、版本检查和冲突处理。
+**MIRROR**：项目通过 SAF `content://` 提供、无法获得可供 RootFS bind 的真实 host path，或 provider 的权限/语义不支持直接映射。通过 ContentResolver 在 Android Host 侧读写，并将内容镜像到 app-private 的 Terminal 可访问目录；同步器负责双向同步、版本检查、冲突处理和文件操作回写。
 
 **UNSUPPORTED**：找不到双方可访问的路径，也无法建立镜像。禁用需要磁盘路径的 LSP 连接，并显示原因；不能伪造 file URI。
 
-### 7.4 URI 规则
+### 7.4 Android Storage 到 RootFS 的挂载穿透
+
+Storage 访问分为两层，不能混为一谈：Android Host 的权限决定应用能否读取/写入 host source；Terminal 的 bind mapping 决定 RootFS 内出现哪个 guest path。PRoot 的 `-b host_path:guest_path` 是用户态路径重定向，不会绕过 Android scoped storage、SELinux、文件系统权限或 URI grant。
+
+目标必须覆盖并验证以下路径类别：
+
+| Android Host 路径 | RootFS guest 映射目标 | 约束 |
+|---|---|---|
+| `/storage/emulated/0/` | `/storage/emulated/0/`，并可按发行版约定提供 `/sdcard/` | 仅在 Android Host 进程确实有访问权限时可读写；需验证目录枚举、创建、覆盖、删除、重命名和大文件 I/O |
+| `/storage/emulated/0/Android/data/<app-id>/` | 同路径或 Terminal 明确约定的 guest path | Android 版本与 ROM 可能限制访问；不能假设 MANAGE_EXTERNAL_STORAGE 一定能解除 Android/data 限制；需逐版本验证真实访问能力 |
+| Terminal app-private RootFS / shared development dir | `/opt/zerostudio` 等稳定 guest path | 由 Terminal 自身管理，不能暴露无关 app-private 数据 |
+| SAF `content://` tree/document | 不直接 bind | 使用 ContentResolver 读写或镜像到 app-private 可访问目录；只有取得真实可访问文件路径且权限有效时才可映射 |
+
+挂载/映射实现职责：
+
+1. `terminal:app` 负责查询 Android 侧授权状态、解析可访问 host path、构造每个 session 的 mount plan，并把 mount plan 传给 RootFS launcher。
+2. `terminal:app` 的 `MkSession` / RootFS session builder 负责在启动会话前创建并校验映射源、目标目录，避免把不存在的 guest target 交给后端。
+3. `terminal:proot` 负责审计并扩展 PRoot bind 参数处理/路径重定向行为，确保多个 bind 规则、嵌套路径、符号链接和重配置时保持确定性；不应在 C 层硬编码某台设备的 `/storage` 绝对路径。
+4. `proroot` 后端使用其已支持的 bind 参数和自身约束；不得把 PRoot 特有参数未经核实传给 proroot。
+5. `chroot` 后端必须在真实 mount namespace/权限条件满足后执行 bind mount，并在 session 结束时按引用计数或会话所有权清理；当前未实现时应返回 UNSUPPORTED。
+6. 映射失败必须报告具体 host source、guest target、errno/权限原因和后端，不得静默回退到一个看似成功但不可写的目录。
+7. 多个 Terminal session 应使用一致的共享 storage mapping；session 私有临时目录仍独立，避免相互覆盖。
+
+对于 `/storage/emulated/0/` 和 `Android/data` 的完整覆盖，不能仅修改 PRoot C 源码：必须同时处理 Android 权限申请/状态、Storage Access Framework、Terminal app 的 session mount plan、发行版启动脚本以及后端 bind 参数。只有 host 侧权限真正允许的路径才能穿透进 RootFS；RootFS fake-root 不会增加 Android Host 权限。
+
+### 7.5 URI 规则
 
 - 使用规范化绝对路径构造 file URI，不能通过字符串拼接手工编码空格、#、非 ASCII 字符。
 - 文件 URI 的路径必须位于当前 Workspace 授权根目录下，防止 `../` 越界。
@@ -502,15 +505,15 @@ ProjectId
 
 rootMarkers 是文件名或目录名，不是任意路径表达式。查找必须限制在当前项目根目录以内，不能向上无限遍历。
 
-## 8. 连接模式与 Termux 约定
+## 8. 连接模式与 Terminal RootFS 执行约定
 
 ### 8.1 AUTO
 
 - 先通过注入的 `LspExecutableLocator` 检查应用允许执行的本地工具链目录。
 - 找到可执行文件后使用 PROCESS 启动。
-- 未找到时，只有定义中明确配置了可用桥接策略，且用户已授权 Termux，才尝试 SOCKET/Termux。
+- 未找到时，在 Terminal RootFS 已安装、已启动且具备对应工具链时，尝试 RootFS PROCESS；不得回退到 Termux。
 - 不允许通过系统 PATH 任意搜索并执行不受信任的二进制。
-- 不允许将 Termux 私有路径当作应用可执行路径。
+- 不允许把 RootFS 内的 `/usr/bin/...` 当成 Android 宿主可直接执行的路径；必须通过 Terminal 后端执行。
 
 ### 8.2 PROCESS
 
@@ -526,26 +529,63 @@ rootMarkers 是文件名或目录名，不是任意路径表达式。查找必�
 - 非 loopback 主机需要显式安全确认和策略放行。
 - 连接超时、重试间隔和总启动超时均有上限。
 - Socket transport 关闭时释放 Socket。
-- 如果配置有 Termux 启动命令，连接失败后最多启动一次，再进入有界重试。
+- 如果配置指定 RootFS 启动策略，连接失败后最多重新创建一次受控执行通道，再进入有界重试。
 
-### 8.4 Termux
+### 8.4 Terminal RootFS
 
-Android 应用通常不能直接执行 Termux 私有目录中的二进制。Termux 方案应通过用户安装的 Termux 和其 RUN_COMMAND Service 授权机制启动命令，再通过 loopback TCP bridge 连接。
+ZeroStudio 项目内的终端不是 Termux。LSP 服务器命令必须在 ZeroStudio Terminal 已配置的 Linux RootFS 中执行，由 Terminal 后端负责选择并调用运行时：
 
-建议流程：
+- 默认后端：PRoot（以 Android 应用 UID 运行）。
+- 可选后端：proroot（按项目现有 ARM64/API/运行时约束执行）。
+- chroot：只有设备真实 root、挂载权限、隔离与清理流程全部实现并通过设备验证后才可启用；不得把 PRoot fake-root 当成 chroot 或真实 root。
+- Alpine / Arch / Ubuntu / Debian 等 RootFS 由当前 Terminal 的发行版启动器选择；LSP 配置不得自行拼接 PRoot/chroot 启动参数或绕过 Terminal 后端。
 
-1. 检查 Termux 是否安装。
-2. 检查 RUN_COMMAND 权限是否已授予。
-3. 由用户确认首次执行的服务器命令。
-4. 使用显式 executable + arguments + workdir 启动。
-5. 连接 loopback socket。
-6. LSP4J 使用该 socket 的 input/output stream。
-7. Termux 命令日志走单独日志通道，不混入 LSP stdout。
-8. 用户停止 Session 时关闭 socket；如果桥接服务有独立生命周期，再按 Termux 管理策略发送停止命令。
+LSP 服务器是非交互进程，不能直接复用交互终端的 PTY 字节流作为 LSP stdio：终端回显、提示符、颜色控制序列和 Shell 输出会破坏 JSON-RPC framing。Terminal 应提供独立的 RootFS 命令执行通道，至少支持 argv、工作目录、环境变量、stdin/stdout/stderr、退出码和取消；stdout 原样专用于 LSP4J，stderr 单独采集。若当前 TerminalSession 只能提供 PTY，则需要由 Terminal 后端在 RootFS 内启动受控 loopback socket bridge，再由 LSP4J 连接该 bridge；bridge 只绑定 loopback 并有随机会话凭据，不能开放局域网端口。
 
-`socat` 的 EXEC 参数存在 shell 解析风险。优先使用可安全传递 argv 的启动包装器；若不得不使用 EXEC 字符串，必须对每个参数进行 POSIX shell quoting，并经过严格测试。不得直接拼接配置字符串。
+目标执行链：
 
-## 9. 保活、前台服务与 WakeLock
+```text
+LspServerDefinition
+  -> LspServerResolver
+  -> RootfsExecutionRequest
+  -> terminal:app RootFS Session/Command API
+  -> selected PRoot / proroot backend
+  -> distro launcher (Ubuntu/Debian/Alpine/Arch)
+  -> RootFS executable + argv + cwd + env
+  -> dedicated stdio pipe or authenticated loopback bridge
+  -> LspTransport
+  -> LSP4J
+```
+
+配置应声明 RootFS 运行目标，而不是声明 Termux 应用或外部终端：
+
+```json
+{
+  "enabled": false,
+  "extensions": ["rs"],
+  "languageIds": {"rs": "rust"},
+  "rootMarkers": [".git", "Cargo.toml"],
+  "connection": {
+    "type": "process",
+    "execution": {
+      "backend": "terminal-rootfs",
+      "distribution": "auto",
+      "executable": "/usr/bin/rust-analyzer",
+      "arguments": ["--stdio"],
+      "workingDirectory": "workspace"
+    },
+    "env": {"RUST_LOG": "warn"}
+  },
+  "initializeTimeout": 60
+}
+```
+
+此为目标配置契约示例，需在实现时纳入当前 LspServerDefinition schema；在模型和 Terminal 执行 API 尚未实现前，不得把该字段当作现有可运行能力。executable 和 workingDirectory 均为 RootFS 视角路径。distribution=auto 表示使用当前项目/终端已选 RootFS，不表示任意发行版都已安装该服务器。
+
+Terminal 的执行 API 必须传递参数数组，不能把 JSON 中的命令拼接成 `sh -c` 字符串。需要 Shell 语义时，必须由受控脚本文件承载，并将脚本路径与参数分别传递。LSP Server 的 stdout 不得混入 Shell prompt、登录 banner 或启动脚本输出。
+
+`SOCKET` 仍可用于用户明确配置的服务端，但本项目内置 RootFS 服务器默认应使用 Terminal RootFS 执行通道；不能为了模拟 Termux 而强制所有 LSP 服务器走 TCP。`AUTO` 的首选顺序为：已批准的 Terminal RootFS executable -> 应用自带且明确允许的宿主 executable -> 显式 SOCKET；不得隐式尝试第三方终端应用。
+## 9. Terminal RootFS 会话生命周期、保活与 WakeLock
 
 进程管理与设备唤醒是两个不同问题。
 
@@ -553,8 +593,8 @@ Android 应用通常不能直接执行 Termux 私有目录中的二进制。Term
 - Partial WakeLock 不能绕过后台执行限制、进程优先级、厂商 ROM 清理策略。
 - 不应为每个 LSP Server 各自申请一个 WakeLock。
 - 默认不持有 WakeLock；仅在用户开启“持续后台运行”时，由统一的后台运行服务按需持有，并设置超时/释放条件。
-- 如果 Terminal 需要持续运行，应由 Terminal 自己管理前台服务和通知。
-- ZeroStudio 不应假定能够直接控制其他应用的通知栏开关，也不应把 Termux 的 Acquire Wakelock 设置当作 ZeroStudio 自身的 API。
+- LSP RootFS 子进程的父级生命周期属于 Terminal session；Terminal 应统一管理 session、子进程回收和前台服务/通知。LSP 模块不得私自启动另一套终端会话守护进程。
+- ZeroStudio 不应依赖第三方终端应用的通知栏或 WakeLock 设置；应通过自身 Terminal 的正式生命周期 API 管理。
 - 用户切回编辑器时，先检查 Session/transport 状态；若进程已退出，按重启策略恢复，而不是认为 WakeLock 必然保证进程存活。
 
 Android 前台服务类型、启动限制和权限必须按目标 SDK 与系统版本单独验证。前台服务也不构成绝对不被回收的承诺。
@@ -635,7 +675,7 @@ JSON 是配置数据，不是可信执行脚本。
 
 必须执行：
 
-- 首次启用 PROCESS/AUTO/Termux 命令前展示命令、参数、工作目录和来源，并由用户确认。
+- 首次启用 PROCESS/AUTO RootFS 命令前展示发行版、后端、executable、参数、工作目录、环境变量差异和配置来源，并由用户确认。
 - 默认禁用新导入定义。
 - 只允许可信工具链目录中的本地 executable。
 - 不通过 shell 执行 command array。
@@ -667,7 +707,7 @@ JSON 是配置数据，不是可信执行脚本。
 |---|---|
 | `model/LspServerDefinition.kt` | JSONC 字段校验、兼容策略、连接模型、规范化 |
 | `model/LspServerDefinitionStore.kt` | 用户定义读写、原子保存、大小限制、单文件错误隔离 |
-| `client/LspServerTransportFactory.kt` | AUTO/PROCESS/SOCKET 策略、Termux bridge、超时与安全 |
+| `client/LspServerTransportFactory.kt` | AUTO/PROCESS/SOCKET 策略、Terminal RootFS execution adapter、专用 stdio/socket bridge、超时与安全 |
 | `LspServerSessionManager.kt` | 同步启动去重、初始化超时、失败清理和 Session 注册 |
 | `LspSessionRegistry.kt` | server ID / language ID 索引和 workspace 作用域 |
 | `LspInitializeParamsFactory.kt` | rootUri、workspaceFolders 和初始化参数 |
@@ -720,7 +760,7 @@ Parser 不一定需要独立成多个类；当前 `LspServerDefinition.parse()` 
 - `LspServerDefinitionDiscovery` 是来源扫描，不负责修改配置。
 - `LspServerResolver` 只返回选定定义和诊断，不启动进程。
 - `LspServerRegistrationCoordinator` 编排 resolver、path resolver 和 SessionManager。
-- Android SAF、Termux Intent 和前台服务 API 必须留在 Android 平台适配层，不要泄漏到纯 Kotlin 模型层。
+- Android SAF、存储权限、Terminal session API、PRoot/proroot/chroot launcher 和前台服务 API 必须留在 Android/Terminal 平台适配层，不要泄漏到纯 Kotlin LSP 模型层。
 
 ## 14. 对外调用示意
 
@@ -831,8 +871,8 @@ UI 不应将“配置存在”显示成“服务器已安装”，也不应将�
 - PROCESS argv 保持参数边界，不进行 shell 展开。
 - stderr 大量输出不阻塞 stdout LSP 消息。
 - SOCKET 可连接、拒绝、超时、中断。
-- AUTO 本地命中和 Termux fallback。
-- Termux 未安装、权限未授权、命令启动失败。
+- AUTO RootFS executable 命中、后端不可用和显式 SOCKET fallback。
+- RootFS 未安装、Terminal session 未就绪、bind mount 权限不足、命令启动失败。
 - initialize 成功、失败、超时。
 - 重复 start 去重。
 - 同 ID 不同 workspace 不串会话。
@@ -858,8 +898,8 @@ UI 不应将“配置存在”显示成“服务器已安装”，也不应将�
 
 - Android 版本和 targetSdk 对应的后台启动行为。
 - 应用自带 native executable 的 PROCESS。
-- Termux RUN_COMMAND 权限和 Socket bridge。
-- Termux 共享目录对中文路径和大项目的读写。
+- PRoot/proroot 后端的 RootFS 命令启动、stdio 隔离和 Socket bridge。
+- `/storage/emulated/0/` 的读写、目录枚举、中文路径、重命名、删除和大文件 I/O。
 - 编辑器切后台、锁屏、切回后的 Session 状态。
 - WakeLock 关闭/开启时的行为差异。
 - 不同 OEM ROM 的进程回收情况。
@@ -915,14 +955,14 @@ UI 不应将“配置存在”显示成“服务器已安装”，也不应将�
 
 验收：编辑器、Terminal、LSP 看到同一文件内容；无法映射时明确失败，不发送伪造 URI。
 
-### P4：Termux 与后台生命周期
+### P4：Terminal RootFS 执行与 Storage Mount Bridge
 
-- RUN_COMMAND 授权和命令启动。
-- loopback bridge。
+- 在 `terminal:app` 定义 RootFS 命令执行 API，提供 argv/cwd/env/stdin/stdout/stderr/exitCode/cancel。
+- 在 `terminal:app` 构造 Storage Mount Plan，覆盖所有 host 侧实际可访问的共享存储路径；明确 SAF mirror。\n- 审计并按需扩展 `terminal:proot` 的 bind/path translation 实现；同步核对 proroot/chroot 后端能力，不混用参数。\n- 提供不经过交互 PTY 的 LSP 专用 stdio transport，或经过认证的 loopback socket bridge。
 - 进程退出检测和恢复。
 - 前台服务/WakeLock 策略。
 
-验收：真实 Android 设备验证并记录系统版本、Termux 版本、ROM、权限和后台行为。
+验收：真实 Android 设备验证并记录系统版本、ROM、存储授权状态、RootFS 发行版和执行后端；逐项证明读/写/创建/删除/重命名，而不是只检查路径存在。
 
 ### P5：编辑器功能接入
 
@@ -941,10 +981,10 @@ UI 不应将“配置存在”显示成“服务器已安装”，也不应将�
 4. 配置发现和 LSP 进程启动严格分离。
 5. 同 ID 来源覆盖按项目 > 全局 > 内置；不做字段级深度合并。
 6. 多服务器匹配同一扩展名必须显式解决冲突。
-7. AUTO / PROCESS / SOCKET 复用现有 TransportFactory。
+7. AUTO / PROCESS / SOCKET 复用现有 TransportFactory；RootFS 命令通过 Terminal 执行适配层，不依赖 Termux。
 8. LSP 协议、JSON-RPC、消息帧和 DTO 统一使用 LSP4J。
 9. SAF content URI 不能直接作为 LSP file URI；需要共享路径或镜像。
-10. Termux 通过授权服务和 loopback bridge 协作，不视为应用子进程。
+10. LSP 服务器由 ZeroStudio Terminal 的 PRoot/proroot RootFS 后端执行；chroot 仅在真实 root 与挂载隔离实现通过验证后启用。
 11. WakeLock 不能保证进程不被系统回收。
 12. 任何“已支持/已完成”状态都必须有源码、测试和设备证据。
 
