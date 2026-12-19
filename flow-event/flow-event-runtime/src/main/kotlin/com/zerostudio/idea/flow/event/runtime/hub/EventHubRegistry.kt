@@ -57,7 +57,14 @@ public class EventHubRegistry {
   }
 
   public suspend fun find(id: EventHubId): FlowEventHub? = mutex.withLock {
-    if (stateRef.get() == EventHubRegistryState.OPEN) hubs[id] else null
+    if (stateRef.get() != EventHubRegistryState.OPEN) return@withLock null
+    val hub = hubs[id] ?: return@withLock null
+    if (hub.state != HubState.OPEN) {
+      hubs.remove(id, hub)
+      null
+    } else {
+      hub
+    }
   }
 
   public suspend fun close() {
