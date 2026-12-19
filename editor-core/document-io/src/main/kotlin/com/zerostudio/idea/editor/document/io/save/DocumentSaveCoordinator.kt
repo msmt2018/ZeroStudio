@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.document.io.save
 
+import com.zerostudio.idea.editor.api.document.DocumentSaveHandler
 import com.zerostudio.idea.editor.api.document.DocumentSaveOptions
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.document.EditorDocument
@@ -28,6 +29,9 @@ class DocumentSaveCoordinator(
 ) {
   private val locks = ConcurrentHashMap<String, Mutex>()
 
+  fun saveHandler(initial: com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata): DocumentSaveHandler =
+    DocumentSaveHandler { snapshot -> saveSnapshot(snapshot, initial) }
+
   suspend fun save(document: EditorDocument): SaveResult = document.save()
 
   suspend fun saveAs(
@@ -55,8 +59,11 @@ class DocumentSaveCoordinator(
     initial: com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata,
     options: DocumentSaveOptions = DocumentSaveOptions(),
   ): SaveResult {
-    val source = DocumentSource(initial.resource.uri, initial.resource.displayName, initial.resource.mimeType)
-    return persist(snapshot, initial, source, options, checkSourceConflict = true)
+    val lock = locks.computeIfAbsent(snapshot.documentId.value) { Mutex() }
+    return lock.withLock {
+      val source = DocumentSource(initial.resource.uri, initial.resource.displayName, initial.resource.mimeType)
+      persist(snapshot, metadataStore.get(snapshot.documentId) ?: initial, source, options, checkSourceConflict = true)
+    }
   }
 
   private suspend fun persist(
