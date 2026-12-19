@@ -33,6 +33,13 @@ public class InMemoryEventBusIndexCloseTest {
 
     try {
       awaitCondition { bus.activePartitionCount == scopes.size * topics.size }
+      awaitCondition {
+        scopes.indices.all { scopeIndex ->
+          topics.indices.all { topicIndex ->
+            bus.subscriberCount(topics[topicIndex], scopes[scopeIndex]) == 1
+          }
+        }
+      }
       scopes.forEachIndexed { scopeIndex, scopeId ->
         topics.forEachIndexed { topicIndex, topic ->
           assertEquals(
