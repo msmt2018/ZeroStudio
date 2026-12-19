@@ -10,7 +10,7 @@ public value class WorkspacePath(public val value: String) {
     val drivePrefix = normalized.length >= 2 &&
       normalized[0].isLetter() && normalized[1] == ':'
     require(!normalized.startsWith('/') && !drivePrefix) { "WorkspacePath must be relative" }
-    require(normalized.none(Character::isISOControl)) { "WorkspacePath must not contain control characters" }
+    require(normalized.none { Character.isISOControl(it) }) { "WorkspacePath must not contain control characters" }
     require(normalized.split('/').none { it == ".." }) { "WorkspacePath must not contain parent traversal" }
   }
 
