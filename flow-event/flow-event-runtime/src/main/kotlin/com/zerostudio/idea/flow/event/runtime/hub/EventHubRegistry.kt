@@ -59,12 +59,9 @@ public class EventHubRegistry {
   public suspend fun find(id: EventHubId): FlowEventHub? = mutex.withLock {
     if (stateRef.get() != EventHubRegistryState.OPEN) return@withLock null
     val hub = hubs[id] ?: return@withLock null
-    if (hub.state != HubState.OPEN) {
-      hubs.remove(id, hub)
-      null
-    } else {
-      hub
-    }
+    // Lookup visibility is separate from shutdown ownership. Keep the Hub registered so close()
+    // still awaits its shared completion and propagates any failure from independent shutdown.
+    hub.takeIf { it.state == HubState.OPEN }
   }
 
   public suspend fun close() {
