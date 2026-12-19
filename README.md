@@ -26,7 +26,11 @@
 <img src="https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg" alt="License"></p>
 
 
-![page preview](docs/About/pages.png)\r\n\r\n## Developer documentation\r\n\r\nThe repository architecture, module boundaries, development roadmap, coding standards, Compose migration rules, and testing requirements are maintained in the [ZeroStudio documentation center](./docs/README.md).
+![page preview](docs/About/pages.png)
+
+## Developer documentation
+
+The repository architecture, module boundaries, development roadmap, coding standards, Compose migration rules, and testing requirements are maintained in the [ZeroStudio documentation center](./docs/README.md).
 
 
 ## Features
@@ -73,12 +77,6 @@
     - [ ] More waiting ...
 - [x] Built in Kotlin+JSON written MCP server, tools can be freely defined
 - [x] Regular expression preview
-
-To make your Markdown document look more professional and user-friendly (perfect for a GitHub README), I have added formatting elements like tables, blockquotes, and code blocks.
-
-Here is the decorated version:
-
----
 ## ⚡️Offline SDK build tool installation package download channel(离线sdk构建工具安装包下载渠道)
 [github Release page](https://github.com/msmt2018/SDK-tool-for-Android-platform/releases/tag/ZeroStudio_OfflineResourceInstallationPackage)
 
