@@ -99,6 +99,70 @@ public class SubscriptionRegistry<T : Any> {
   }
 
   /**
+   * Registers an exact-scope value without asserting a synthetic scope topology.
+   *
+   * This is the legacy ScopeId-only path. A later typed EventScope registration may establish
+   * the topology for the same ID without conflicting with an invented CUSTOM scope.
+   */
+  internal fun registerExact(
+    topicId: String,
+    scopeId: ScopeId,
+    value: T,
+  ): SubscriptionRegistration {
+    require(topicId.isNotBlank()) { "topicId must not be blank" }
+    val id = synchronized(writerLock) {
+      check(nextRegistrationId > 0L && nextRegistrationId < Long.MAX_VALUE) {
+        "Subscription registration identity space exhausted"
+      }
+      val registrationId = nextRegistrationId++
+      val registration = Registration(
+        registrationId,
+        topicId,
+        scopeId,
+        EventScopeMatcher.Mode.EXACT,
+        value,
+        emptyList(),
+      )
+      registrations[registrationId] = registration
+      val topicBuckets = mutableTopics.getOrPut(topicId) { HashMap() }
+      topicBuckets.getOrPut(scopeId) { MutableBucket() }.exact.add(registration)
+      publishSnapshot()
+      registrationId
+    }
+    return SubscriptionRegistration { remove(id) }
+  }
+
+  /** Visits only the exact bucket for [scopeId], without constructing or validating a scope. */
+  internal fun forEachExactMatching(
+    topicId: String,
+    scopeId: ScopeId,
+    action: (T) -> Unit,
+  ): Int {
+    val bucket = routingSnapshot[topicId]?.buckets?.get(scopeId) ?: return 0
+    var visited = 0
+    for (registration in bucket.exact) {
+      action(registration.value)
+      visited++
+    }
+    return visited
+  }
+
+  /** Suspending counterpart of [forEachExactMatching] over one immutable routing snapshot. */
+  internal suspend fun forEachExactMatchingSuspending(
+    topicId: String,
+    scopeId: ScopeId,
+    action: suspend (T) -> Unit,
+  ): Int {
+    val bucket = routingSnapshot[topicId]?.buckets?.get(scopeId) ?: return 0
+    var visited = 0
+    for (registration in bucket.exact) {
+      action(registration.value)
+      visited++
+    }
+    return visited
+  }
+
+  /**
    * Registers a group of subscriptions and publishes one routing snapshot for the whole group.
    *
    * All topic/scope topology constraints are validated before the registry is mutated. The
