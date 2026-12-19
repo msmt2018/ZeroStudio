@@ -7,6 +7,7 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.document.io.api.DocumentIoStage
 import com.zerostudio.idea.editor.document.io.encoding.BomCodec
 import com.zerostudio.idea.editor.document.io.encoding.TextDecoderPipeline
+import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
 import com.zerostudio.idea.editor.document.io.metadata.LineEndingTracker
 import com.zerostudio.idea.editor.document.storage.PieceTreeEditorDocument
 import kotlinx.coroutines.CancellationException
@@ -15,6 +16,7 @@ import java.util.UUID
 class StreamingDocumentLoader(
   private val decoder: TextDecoderPipeline = TextDecoderPipeline(),
   private val saveHandlerFactory: (DocumentInitialMetadata) -> DocumentSaveHandler,
+  private val metadataStore: DocumentIoMetadataStore? = null,
 ) {
   suspend fun load(
     plan: DocumentLoadPlan,
@@ -49,6 +51,7 @@ class StreamingDocumentLoader(
         metadata = loadedMetadata.toDocumentMetadata(plan.options.readOnly),
         saveHandler = saveHandlerFactory(loadedMetadata),
       )
+      metadataStore?.put(document.id, loadedMetadata)
       val bytes = Math.addExact(stats.bytesRead, BomCodec.byteLength(plan.bom).toLong())
       onProgress?.invoke(DocumentLoadProgress(DocumentIoStage.COMPLETED, bytes, plan.input.metadata.byteLength, decodedCharacters))
       return DocumentLoadResult(document, loadedMetadata, bytes, decodedCharacters)
