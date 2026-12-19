@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asFlow
 
 /**
  * Multi-subscriber broadcast stream backed by one thread-safe SharedFlow.
@@ -79,5 +80,5 @@ public class SharedEventStream<T>(
   }
 
   /** Exposes the stream as a cold collection boundary without exposing its mutable producer. */
-  public fun asFlow(): Flow<T> = flow
+  public fun asFlow(): Flow<T> = flow.asFlow()
 }
