@@ -40,7 +40,7 @@ public class ConnectivityChanged(
   public val connectivity: Connectivity,
   /** Bounded platform network classification label; no URL or request payload is included.
    */
-  public val networkType: String? = null,
+  public val networkType: NetworkTransportType? = null,
   public val hasNetwork: Boolean = connectivity != Connectivity.DISCONNECTED,
   public val hasInternetCapability: Boolean = connectivity == Connectivity.CONNECTED,
   public val isValidated: Boolean = connectivity == Connectivity.CONNECTED,
@@ -60,7 +60,7 @@ public class ConnectivityChanged(
     )
 
   public operator fun component1(): Connectivity = connectivity
-  public operator fun component2(): String? = networkType
+  public operator fun component2(): NetworkTransportType? = networkType
   public operator fun component3(): Boolean = hasNetwork
   public operator fun component4(): Boolean = hasInternetCapability
   public operator fun component5(): Boolean = isValidated
@@ -69,7 +69,7 @@ public class ConnectivityChanged(
 
   public fun copy(
     connectivity: Connectivity = this.connectivity,
-    networkType: String? = this.networkType,
+    networkType: NetworkTransportType? = this.networkType,
     hasNetwork: Boolean = this.hasNetwork,
     hasInternetCapability: Boolean = this.hasInternetCapability,
     isValidated: Boolean = this.isValidated,
@@ -112,12 +112,8 @@ public class ConnectivityChanged(
       "isValidated=$isValidated, isMetered=$isMetered, transports=$transports)"
 
   init {
-    require(networkType == null || (networkType.isNotBlank() && networkType.length <= 256 &&
-      networkType.none(Character::isISOControl))) {
-      "networkType must be non-blank and at most 256 characters when provided"
-    }
-    require(networkType == null || transports.size == 1) {
-      "networkType may be populated only when exactly one transport is reported"
+    require(networkType == null || transports.singleOrNull() == networkType) {
+      "networkType must match the only reported transport"
     }
     require(hasNetwork || (!hasInternetCapability && !isValidated && !isMetered && transports.isEmpty())) {
       "A disconnected network cannot advertise capabilities, metering, or transports"
