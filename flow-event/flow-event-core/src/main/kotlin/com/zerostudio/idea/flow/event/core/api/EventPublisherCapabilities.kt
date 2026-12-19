@@ -36,8 +36,18 @@ public data class EventPublisherCapabilities(
   }
 
   public companion object {
-    /** Capabilities of the process-local in-memory broadcast bus. */
+    /** Capabilities of a standalone SharedFlow broadcast stream. */
     public val IN_MEMORY_BROADCAST: EventPublisherCapabilities =
+      EventPublisherCapabilities(
+        replay = true,
+        lossyOverflow = false,
+        orderedPerPartition = false,
+        durable = false,
+        maxBufferCapacity = 65_536,
+      )
+
+    /** Capabilities of the serialized, partitioned InMemoryEventBus backend. */
+    public val IN_MEMORY_SCOPED_BUS: EventPublisherCapabilities =
       EventPublisherCapabilities(
         replay = false,
         lossyOverflow = false,
