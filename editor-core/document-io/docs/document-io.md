@@ -4,7 +4,7 @@ Streaming load/save, encoding, BOM metadata, line-ending preservation, final-new
 
 ## Status
 
-Android Library module scaffold. Public APIs, implementation sources, dependency edges and tests will be introduced during the corresponding source-migration phase. This module intentionally has no placeholder runtime API and does not duplicate code from existing modules.
+Architecture and implementation specification. Planned source files are not implemented until their source, wiring, tests and validation evidence exist. See [the complete architecture](document-io.md) and [the source file map](document-io-source-file-map.md).
 
 ## Constraints
 
