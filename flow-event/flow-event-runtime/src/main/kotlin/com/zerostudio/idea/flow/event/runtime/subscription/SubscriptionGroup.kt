@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.runtime.subscription
 
+import com.zerostudio.idea.flow.event.core.subscription.CompletionAwareSubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -21,7 +22,10 @@ public class SubscriptionGroup {
   private var state: State = State.OPEN
 
   public val size: Int
-    get() = synchronized(lock) { handles.size }
+    get() = synchronized(lock) {
+      handles.removeAll { it.isCompleted }
+      handles.size
+    }
 
   public suspend fun add(handle: SubscriptionHandle) {
     val accepted = synchronized(lock) {
@@ -32,7 +36,7 @@ public class SubscriptionGroup {
       } else {
         // Job.invokeOnCompletion may invoke synchronously when the Job is already complete.
         // Java monitor reentrancy makes that safe; the callback also checks set membership.
-        handle.invokeOnCompletion {
+        (handle as? CompletionAwareSubscriptionHandle)?.invokeOnCompletion {
           synchronized(lock) {
             handles.remove(handle)
           }
