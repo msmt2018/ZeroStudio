@@ -956,7 +956,6 @@ class TextLayoutEngine(
     contentHeightPx = 0f,
     hasMoreAbove = visibleRange.start.byteOffset > 0L,
     hasMoreBelow = visibleRange.end.byteOffset < snapshot.byteLength,
-    documentId = snapshot.documentId,
   )
 
   private fun stripTrailingLineSeparator(text: String): String = when {
