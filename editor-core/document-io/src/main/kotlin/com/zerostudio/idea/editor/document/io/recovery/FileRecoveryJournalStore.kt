@@ -35,6 +35,20 @@ class FileRecoveryJournalStore(
     }
   }
 
+  override suspend fun lastRecord(): RecoveryRecord? = mutex.withLock {
+    ensureOpen()
+    withContext(Dispatchers.IO) {
+      var last: RecoveryRecord? = null
+      if (Files.exists(path)) BufferedInputStream(Files.newInputStream(path)).use { input ->
+        while (true) {
+          val record = codec.readRecord(input) ?: break
+          last = record
+        }
+      }
+      last
+    }
+  }
+
   override suspend fun sync() = mutex.withLock {
     ensureOpen()
     withContext(Dispatchers.IO) {
