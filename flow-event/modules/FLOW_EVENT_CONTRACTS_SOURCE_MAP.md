@@ -115,7 +115,7 @@ src/test/kotlin/com/zerostudio/idea/flow/event/contracts/
 
 - CommonTypesTest：ID、WorkspacePath、ProgressSnapshot、SequenceRange、ByteQuantity、不可变集合。
 - DomainCatalogTest：18 域覆盖、Topic 唯一、Schema 对齐、Scope/预算、索引一致性。
-- DomainTopicSubscriptionTest：18 个 typed Topics 通过 Core InMemoryEventBus 发布/订阅。
+- DomainTopicSubscriptionTest：18 个 typed Topics 均验证 Core InMemoryEventBus exact 与 SELF_AND_DESCENDANTS 层级发布/订阅。
 - NetworkConnectivityInvariantTest：EnumSet 防御性复制、断网全零、networkType/transport 约束。
 - DomainStateMachineInvariantsTest：终态、失败、进度、冲突、可用性与数值边界。
 - ContractPrivacyReflectionTest：Event 与 State 字段的禁持类型守门。
