@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +31,7 @@ public class StateEventStream<T>(
   public val flow: StateFlow<T> = mutable.asStateFlow()
 
   /** Read-only collection boundary typed as Flow when consumers should not depend on StateFlow. */
+  @OptIn(ExperimentalCoroutinesApi::class)
   public fun asFlow(): Flow<T> = flow.asFlow()
 
   /** Compatibility alias for APIs that describe the exposed StateFlow as state. */
