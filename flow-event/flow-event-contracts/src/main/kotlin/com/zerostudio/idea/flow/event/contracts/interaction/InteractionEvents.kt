@@ -19,11 +19,7 @@ public data class ActionTriggered(
   public val actionId: ActionId,
   public val windowId: WindowId? = null,
   public val correlationId: CorrelationId? = null,
-) : InteractionEvent {
-  init {
-    
-  }
-}
+) : InteractionEvent
 
 /**
  * NavigationRequested is a Interaction-domain contract describing an authoritative cross-module fact.
