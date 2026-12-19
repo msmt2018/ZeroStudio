@@ -54,7 +54,7 @@ public class TransactionBatcher(
     ) {
       val batch = flush()
       if (batch != null) {
-        emitted = ArrayList(2).also { it.add(batch) }
+        emitted = ArrayList<DocumentChangeBatch>(2).also { it.add(batch) }
       }
     }
 
@@ -69,7 +69,7 @@ public class TransactionBatcher(
     ) {
       val batch = flush()
       if (batch != null) {
-        val output = emitted ?: ArrayList(2).also { emitted = it }
+        val output = emitted ?: ArrayList<DocumentChangeBatch>(2).also { emitted = it }
         output.add(batch)
       }
     }
