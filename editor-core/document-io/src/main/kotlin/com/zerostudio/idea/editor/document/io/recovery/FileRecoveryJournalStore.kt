@@ -73,12 +73,13 @@ class FileRecoveryJournalStore(
       catch (_: java.nio.file.AtomicMoveNotSupportedException) {
         Files.move(temporary, path, REPLACE_EXISTING)
       }
+      Unit
     }
   }
 
   override suspend fun delete() = mutex.withLock {
     ensureOpen()
-    withContext(Dispatchers.IO) { Files.deleteIfExists(path) }
+    withContext(Dispatchers.IO) { Files.deleteIfExists(path); Unit }
   }
 
   override fun close() { closed.set(true) }
