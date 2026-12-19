@@ -7,6 +7,7 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.document.io.api.DocumentIoStage
 import com.zerostudio.idea.editor.document.io.encoding.BomCodec
 import com.zerostudio.idea.editor.document.io.encoding.TextDecoderPipeline
+import com.zerostudio.idea.editor.document.io.metadata.LineEndingTracker
 import com.zerostudio.idea.editor.document.storage.PieceTreeEditorDocument
 import kotlinx.coroutines.CancellationException
 import java.util.UUID
@@ -21,6 +22,7 @@ class StreamingDocumentLoader(
     onProgress: ((DocumentLoadProgress) -> Unit)? = null,
   ): DocumentLoadResult {
     val builder = PieceTreeDocumentBuilder(plan.charset)
+    val lineEndings = LineEndingTracker()
     var decodedCharacters = 0L
     try {
       val stats = decoder.decode(
@@ -29,20 +31,27 @@ class StreamingDocumentLoader(
         invalidPolicy = if (plan.strictDecoding) InvalidByteSequencePolicy.REJECT else InvalidByteSequencePolicy.REPLACE,
         unmappablePolicy = if (plan.strictDecoding) UnmappableCharacterPolicy.REJECT else UnmappableCharacterPolicy.REPLACE,
       ) { chunk ->
+        lineEndings.accept(chunk)
         builder.appendDecodedChunk(chunk)
         decodedCharacters = Math.addExact(decodedCharacters, chunk.length.toLong())
         onProgress?.invoke(DocumentLoadProgress(DocumentIoStage.DECODING, 0L, plan.input.metadata.byteLength, decodedCharacters))
       }
+      val eol = lineEndings.finish()
+      val loadedMetadata = initialMetadata.withLineEndingStatistics(
+        mapOf("LF" to eol.lf, "CRLF" to eol.crlf, "CR" to eol.cr),
+        eol.map,
+        eol.hasFinalNewline,
+      )
       val storage = builder.build()
       val document = PieceTreeEditorDocument(
         id = DocumentId(UUID.randomUUID().toString()),
         storage = storage,
-        metadata = initialMetadata.toDocumentMetadata(plan.options.readOnly),
-        saveHandler = saveHandlerFactory(initialMetadata),
+        metadata = loadedMetadata.toDocumentMetadata(plan.options.readOnly),
+        saveHandler = saveHandlerFactory(loadedMetadata),
       )
       val bytes = Math.addExact(stats.bytesRead, BomCodec.byteLength(plan.bom).toLong())
       onProgress?.invoke(DocumentLoadProgress(DocumentIoStage.COMPLETED, bytes, plan.input.metadata.byteLength, decodedCharacters))
-      return DocumentLoadResult(document, initialMetadata, bytes, decodedCharacters)
+      return DocumentLoadResult(document, loadedMetadata, bytes, decodedCharacters)
     } catch (cancelled: CancellationException) {
       throw cancelled
     } finally {
