@@ -26,10 +26,7 @@ public interface SubscriptionHandle : EventSubscription {
 }
 
 /** Optional completion notification capability for handles backed by a coroutine Job. */
-public interface CompletionAwareSubscriptionHandle : SubscriptionHandle {
-  /** Registers a callback invoked exactly once when the underlying subscription reaches a terminal state. */
-  public fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): kotlinx.coroutines.DisposableHandle
-}
+public interface CompletionAwareSubscriptionHandle : SubscriptionHandle
 
 private class JobSubscriptionHandle(
   private val job: Job,
