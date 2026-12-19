@@ -1,0 +1,151 @@
+package com.zerostudio.idea.editor.document.io.encoding
+
+import com.zerostudio.idea.editor.api.document.DocumentEncodingController
+import com.zerostudio.idea.editor.api.document.EditorDocument
+import com.zerostudio.idea.editor.api.encoding.*
+import com.zerostudio.idea.editor.api.model.DocumentEncodingState
+import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.TextBom
+import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
+import java.io.OutputStream
+import java.nio.charset.Charset
+import java.nio.charset.CharacterCodingException
+
+class EncodingChangeCoordinator(
+  private val documentLookup: (DocumentId) -> EditorDocument?,
+  private val registry: TextEncodingRegistry,
+  private val metadataStore: DocumentIoMetadataStore,
+  private val encoder: TextEncoderPipeline = TextEncoderPipeline(),
+  private val readBufferBytes: Int = 256 * 1024,
+) : DocumentEncodingController {
+  init { require(readBufferBytes > 0) }
+
+  override suspend fun preview(
+    documentId: DocumentId,
+    request: EncodingChangeRequest,
+  ): EncodingChangePreview {
+    val document = documentLookup(documentId)
+      ?: return rejectedPreview(documentId, request.expectedVersion, DocumentEncodingState(), 0L,
+        EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT, "Document is unavailable")
+    val initial = metadataStore.get(documentId)
+    val current = initial?.encoding ?: document.metadata.textEncoding
+    val snapshot = document.snapshot()
+    try {
+      if (snapshot.version != request.expectedVersion) {
+        return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
+          EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT, "Document version changed")
+      }
+      if (request.mode == EncodingChangeMode.REDECODE_SOURCE) {
+        return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
+          EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE,
+          "Source re-decode requires a source-byte reload transaction")
+      }
+      val target = registry.charset(request.targetEncoding)
+        ?: return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
+          EncodingChangeRejection.TARGET_ENCODING_UNAVAILABLE, request.targetEncoding.canonicalName)
+      val bom = when (request.bomPolicy) {
+        EncodingBomPolicy.PRESERVE -> current.outputBom
+        EncodingBomPolicy.ADD -> BomCodec.defaultFor(target)
+        EncodingBomPolicy.REMOVE -> TextBom.NONE
+        EncodingBomPolicy.MATCH_TARGET -> BomCodec.defaultFor(target)
+      }
+      if (bom != TextBom.NONE && BomCodec.defaultFor(target) == TextBom.NONE) {
+        return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
+          EncodingChangeRejection.BOM_UNSUPPORTED, "Target charset has no supported BOM")
+      }
+      val sink = object : OutputStream() {
+        override fun write(value: Int) = Unit
+        override fun write(bytes: ByteArray, offset: Int, length: Int) = Unit
+      }
+      val session = encoder.session(sink, target, bom, request.unmappableCharacterPolicy == UnmappableCharacterPolicy.REPLACE)
+      var offset = 0L
+      try {
+        while (offset < snapshot.byteLength) {
+          val chunk = snapshot.read(
+            com.zerostudio.idea.editor.api.model.TextRange(
+              com.zerostudio.idea.editor.api.model.TextOffset(offset),
+              com.zerostudio.idea.editor.api.model.TextOffset(snapshot.byteLength),
+            ),
+            readBufferBytes,
+          )
+          check(chunk.range.end.byteOffset > offset) { "Snapshot read made no forward progress" }
+          session.write(chunk.text)
+          offset = chunk.range.end.byteOffset
+        }
+        session.finish()
+      } catch (failure: CharacterCodingException) {
+        return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
+          EncodingChangeRejection.UNMAPPABLE_CHARACTERS, failure.message)
+      }
+      val proposed = current.copy(outputEncoding = request.targetEncoding, outputBom = bom)
+      val warnings = buildSet {
+        if (target.newEncoder().isLegalReplacement.not()) add(EncodingChangeWarning.OUTPUT_ENCODING_IS_STATEFUL)
+      }
+      return EncodingChangePreview(
+        documentId = documentId,
+        documentVersion = snapshot.version,
+        currentState = current,
+        proposedState = proposed,
+        originalByteLength = snapshot.byteLength,
+        estimatedOutputByteLength = session.bytesWritten,
+        unmappableCodePointCount = 0L,
+        invalidByteSequenceCount = 0L,
+        preservesUnicodeText = true,
+        canApply = true,
+        warnings = warnings,
+      )
+    } finally {
+      snapshot.close()
+    }
+  }
+
+  override suspend fun apply(
+    documentId: DocumentId,
+    request: EncodingChangeRequest,
+  ): EncodingChangeResult {
+    val preview = preview(documentId, request)
+    if (!preview.canApply) {
+      return EncodingChangeResult.Rejected(
+        preview.rejectionReason ?: EncodingChangeRejection.TARGET_ENCODING_UNAVAILABLE,
+      )
+    }
+    val document = documentLookup(documentId)
+      ?: return EncodingChangeResult.Rejected(EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT)
+    if (document.version != request.expectedVersion) {
+      return EncodingChangeResult.VersionConflict(request.expectedVersion, document.version)
+    }
+    val updated = metadataStore.update(documentId) { it.copy(encoding = preview.proposedState) }
+    if (!updated) return EncodingChangeResult.Rejected(EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE)
+    return EncodingChangeResult.Applied(
+      newVersion = document.version,
+      state = preview.proposedState,
+      outputByteLength = preview.estimatedOutputByteLength,
+    )
+  }
+
+  private fun rejectedPreview(
+    id: DocumentId,
+    version: DocumentVersion,
+    state: DocumentEncodingState,
+    length: Long,
+    reason: EncodingChangeRejection,
+    detail: String?,
+  ) = EncodingChangePreview(
+    documentId = id,
+    documentVersion = version,
+    currentState = state,
+    proposedState = state,
+    originalByteLength = length,
+    estimatedOutputByteLength = null,
+    unmappableCodePointCount = null,
+    invalidByteSequenceCount = null,
+    preservesUnicodeText = requestModePreservesText(reason),
+    canApply = false,
+    warnings = emptySet(),
+    rejectionReason = reason,
+  )
+
+  private fun requestModePreservesText(reason: EncodingChangeRejection): Boolean =
+    reason != EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE
+}
