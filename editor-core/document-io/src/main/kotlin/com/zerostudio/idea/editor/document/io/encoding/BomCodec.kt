@@ -5,6 +5,15 @@ import java.io.InputStream
 import java.io.OutputStream
 
 object BomCodec {
+  fun defaultFor(charset: java.nio.charset.Charset): TextBom = when (charset.name().uppercase()) {
+    "UTF-8" -> TextBom.UTF_8
+    "UTF-16BE" -> TextBom.UTF_16_BE
+    "UTF-16LE" -> TextBom.UTF_16_LE
+    "UTF-32BE" -> TextBom.UTF_32_BE
+    "UTF-32LE" -> TextBom.UTF_32_LE
+    else -> TextBom.NONE
+  }
+
   fun byteLength(bom: TextBom): Int = when (bom) {
     TextBom.NONE, TextBom.OTHER -> 0
     TextBom.UTF_8 -> 3
