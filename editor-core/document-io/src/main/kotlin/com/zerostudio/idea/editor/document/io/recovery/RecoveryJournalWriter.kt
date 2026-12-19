@@ -1,0 +1,67 @@
+package com.zerostudio.idea.editor.document.io.recovery
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+
+class RecoveryJournalWriter(
+  scope: CoroutineScope,
+  private val store: RecoveryJournalStore,
+  queueCapacity: Int = 256,
+  private val groupCommitSize: Int = 16,
+  private val onFailure: (Throwable) -> Unit = {},
+) {
+  private sealed interface Command {
+    data class Append(val record: RecoveryRecord) : Command
+    data class Flush(val completion: CompletableDeferred<Unit>) : Command
+  }
+
+  private val queue = Channel<Command>(queueCapacity)
+  private val job: Job
+
+  init {
+    require(queueCapacity > 0 && groupCommitSize > 0)
+    job = scope.launch {
+      var pending = 0
+      try {
+        for (command in queue) {
+          when (command) {
+            is Command.Append -> {
+              store.append(command.record)
+              pending++
+              if (pending >= groupCommitSize) {
+                store.sync()
+                pending = 0
+              }
+            }
+            is Command.Flush -> {
+              store.sync()
+              pending = 0
+              command.completion.complete(Unit)
+            }
+          }
+        }
+        if (pending > 0) store.sync()
+      } catch (failure: Throwable) {
+        onFailure(failure)
+        queue.close(failure)
+      }
+    }
+  }
+
+  fun offer(record: RecoveryRecord): Boolean = queue.trySend(Command.Append(record)).isSuccess
+
+  suspend fun flush() {
+    val completion = CompletableDeferred<Unit>()
+    queue.send(Command.Flush(completion))
+    completion.await()
+  }
+
+  suspend fun closeAndDrain() {
+    queue.close()
+    job.join()
+    store.close()
+  }
+}
