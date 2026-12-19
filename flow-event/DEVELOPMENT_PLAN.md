@@ -1365,3 +1365,16 @@ The Runtime diagnostics path is now connected to the real application compositio
 Operational limits are explicit: consent defaults off; monitor creation is lazy and consent-gated; sampling has a 30-second hard minimum, 60-second default and one-interval initial delay; scope aggregation defaults to 64 and is hard-capped at 256; local retention is limited to 12 snapshots/one hour; no disk/database/log/network export exists. Revocation serializes against an in-flight sink write, then cancels/joins the sampler and clears monitor/sink memory. Exported snapshots omit trace, Topic/Scope IDs, payloads, Throwable data, paths and account identities.
 
 Open work: connect a user-facing Settings control to `setExportConsent`; measure Core projection and sink callback cost on target devices; verify application startup/revocation/close paths; obtain exact-head Gradle/API CI. Core counters remain best-effort lifecycle diagnostics, not queue depth or admission guarantees. R8 and R9 remain not Accepted. No test source or test plan was added. Contracts C1 remains partial: full per-domain invariants, producer/consumer call-site evidence, Scope mapping, rate/burst/payload bounds, privacy and schema evolution are still open.
+
+---
+
+## Flow Event Core implementation checkpoint — 2026-12-19 (PR #658)
+
+**状态：SOURCE 已补齐一轮；C1/C2 exact-head 验收进行中，未标记 Accepted。**
+
+- `InMemoryEventBusScopeIndexStressTest` 已修正为按 Scope 分组取消两个 Topic 的收集器，避免展平后的 `(scope, topic)` 索引与 Scope 奇偶断言不一致。仍验证一半 Scope 完全回收、另一半 Scope 在中途保持两个活跃分区。
+- `SubscriptionRegistry` 增加内部 topology-free exact 注册与遍历能力；legacy `ScopeId` API 不再伪造 `EventScopeType.CUSTOM`。typed exact 注册独立持有真实拓扑租约，legacy exact 桶可与同一 ScopeId 的 typed exact 订阅共享；拓扑引用仍按租约释放。
+- `InMemoryEventBus` 的 legacy `publish/tryPublish` 走 exact bucket 直达路径；legacy `events` 不再创建伪造 `CUSTOM EventScope`。新增 legacy 与 typed exact 双向互操作回归测试。
+- 新增 `CoreEventBusDiagnosticsTest`，覆盖聚合快照计数、Scope ID 重复输入拒绝、超过 `MAX_SCOPE_IDS` 上限拒绝，以及订阅退出后的计数归零。
+- 当前源码地图计数：生产源码仍为 47 个 Kotlin 文件；测试源码增加至 38 个 Kotlin 文件（本轮新增 diagnostics 测试文件 1 个，其他为既有测试内扩展）。
+- 这批修改尚需 exact-head `:flow-event:flow-event-core:test :flow-event:flow-event-core:check` 结果确认；JMH 原始 JSON/GC 数据尚未采集。CI 结果未完成前，不宣称 C1/C2 Accepted。
