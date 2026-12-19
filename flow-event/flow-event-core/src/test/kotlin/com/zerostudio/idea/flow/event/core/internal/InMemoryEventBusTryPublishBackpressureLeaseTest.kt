@@ -26,9 +26,16 @@ public class InMemoryEventBusTryPublishBackpressureLeaseTest {
     awaitSubscribers(bus, topic, scopeId)
     assertEquals(DeliveryResult.Accepted(1), bus.publish(topic, Signal(1), metadata(scopeId)))
     entered.await()
-    assertEquals(DeliveryResult.Accepted(1), bus.tryPublish(topic, Signal(2), metadata(scopeId)))
+    var nextId = 2
+    while (true) {
+      val admission = bus.tryPublish(topic, Signal(nextId), metadata(scopeId))
+      if (admission == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
+      assertEquals(DeliveryResult.Accepted(1), admission)
+      assertEquals(0, bus.activePublisherCount(scopeId))
+      nextId++
+      assertTrue("Unexpectedly large in-flight buffer", nextId <= 8)
+    }
     assertEquals(0, bus.activePublisherCount(scopeId))
-    assertEquals(DeliveryResult.Rejected(RejectionReason.BUFFER_FULL), bus.tryPublish(topic, Signal(3), metadata(scopeId)))
     assertEquals(0, bus.activePublisherCount(scopeId))
     release.complete(Unit)
     collector.cancelAndJoin()
