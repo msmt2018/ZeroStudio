@@ -2,7 +2,6 @@ package com.zerostudio.idea.flow.event.editor.api
 
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
-import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
 import com.zerostudio.idea.flow.event.editor.stream.DocumentChangeDispatcher
 import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamPublishResult
 import com.zerostudio.idea.flow.event.editor.transaction.CommittedTransactionInput
@@ -32,11 +31,7 @@ public class EditorEventAdapter(
   private val batcher: TransactionBatcher = TransactionBatcher(
     TransactionBatcherConfig(
       maxInlineBytes = dispatcher.streamConfig.maxInlineBatchBytes,
-      maxStructuralItems = minOf(
-        dispatcher.streamConfig.maxBatchStructuralItems,
-        EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH,
-        EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH,
-      ),
+      maxStructuralItems = dispatcher.streamConfig.maxBatchStructuralItems,
     ),
   ),
   private val finalFlushTimeoutMillis: Long = 2_000L,
