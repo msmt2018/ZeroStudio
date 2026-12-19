@@ -12,8 +12,10 @@ import com.zerostudio.idea.editor.document.io.metadata.LineEndingKind
 import com.zerostudio.idea.editor.document.io.provider.DefaultDocumentProviderRouter
 import com.zerostudio.idea.editor.api.encoding.TextEncodingRegistry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.nio.charset.Charset
 import java.util.concurrent.ConcurrentHashMap
 
@@ -40,10 +42,7 @@ class DocumentSaveCoordinator(
       val snapshot = document.snapshot()
       try {
         val saved = persist(snapshot, initial, destination, options, checkSourceConflict = false)
-        if (saved is SaveResult.Saved) {
-          metadataStore.put(document.id, initial.copy(resource = savedResource(destination, initial)))
-          document.history.markSaved(snapshot.version)
-        }
+        if (saved is SaveResult.Saved) document.history.markSaved(snapshot.version)
         saved
       } finally {
         snapshot.close()
@@ -95,10 +94,12 @@ class DocumentSaveCoordinator(
         insertFinalNewline = options.insertFinalNewline,
         trimTrailingWhitespace = options.trimTrailingWhitespace,
       )
-      val result = saver.save(snapshot, output, plan)
+      val result = withContext(Dispatchers.IO) { saver.save(snapshot, output, plan) }
       output = null
+      metadataStore.update(snapshot.documentId) { it.copy(resource = result.outputMetadata) }
       return SaveResult.Saved(result.snapshotVersion)
     } catch (cancelled: CancellationException) {
+      output?.let { runCatching { it.abort() } }
       throw cancelled
     } catch (failure: Throwable) {
       output?.let { runCatching { it.abort() } }
@@ -106,16 +107,8 @@ class DocumentSaveCoordinator(
     }
   }
 
-  private suspend fun savedResource(
-    destination: DocumentSource,
-    initial: com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata,
-  ): com.zerostudio.idea.editor.document.io.api.DocumentResourceMetadata {
-    val provider = router.resolve(destination)
-    return provider.metadata(destination)
-  }
-
-  private fun supportsBom(charset: Charset): Boolean {
-    val name = charset.name().uppercase()
-    return name.startsWith("UTF-8") || name.startsWith("UTF-16") || name.startsWith("UTF-32")
-  }
+  private fun supportsBom(charset: Charset): Boolean =
+    charset.name().uppercase().startsWith("UTF-8") ||
+      charset.name().uppercase().startsWith("UTF-16") ||
+      charset.name().uppercase().startsWith("UTF-32")
 }
