@@ -306,3 +306,19 @@ Added `common/ContractSchemaVersions.kt` as the single compile-time source for t
 5. The current integer `EventTopic.schemaVersion` is a local contract identity/check, not a wire protocol version, serialization guarantee or migration engine. The 17×1 / Network×2 baseline remains declaration-only until source/binary and producer/consumer verification completes.
 
 This policy closes the documentation baseline for schema evolution, not the C1 acceptance gate. Real producer/consumer call sites, per-domain state invariants, Scope mapping, cadence/burst and payload bounds, privacy/redaction and exact compiler/API compatibility remain open. No test source or test plan was added.
+
+
+---
+
+## 2026-12-19 — Contracts 架构拆分实施记录
+
+- 将 18 个领域聚合文件中的 sealed Event root 与 Topic object 拆分为独立 `*Topics.kt`；原 `*Events.kt` 仅保留事件、状态和领域枚举。
+- 将单体 `common/Identifiers.kt` 拆分为 15 个职责明确的 common 文件；Core 已拥有的 EventVersion 通过 `ContractRevision` typealias 引用。
+- 新增 `DomainContractCatalog`，静态索引 18 个领域的 Topic、Schema、主/允许 Scope、DeliveryMode、ReliabilityLevel、payload budget、PrivacyTier 与禁止内容摘要。
+- 补充 18 域事件族和强类型 ID：Interaction Tab/Panel/Focus/Toolbar、Editor read-only/language/encoding、Workspace external conflict、Debugger stack frame/sequence range、Network retry/auth、Storage database/quota、Settings reset/appearance、LSP diagnostic entry、Git file-status/diff summary、Search workspace scan、AI model-context、Security trust/certificate、Lifecycle process importance 等。
+- 强化 WorkspacePath 词法边界、FileChanged move/rename previousPath 必须不同、ConnectivityChanged 断网状态全零、搜索分页和序列区间防溢出、状态机终态一致性。
+- 新增 CommonTypes、DomainCatalog、NetworkConnectivity、DomainStateMachine、ContractPrivacyReflection 测试；保留既有 DomainTopicSubscription Core 路由集成测试。
+- E1–E9 未创建；专属 ID 也不提前保留为死值类。
+- 新架构与源码地图已同步到 `FLOW_EVENT_CONTRACTS_ARCHITECTURE_AND_PLAN.md` 和 `FLOW_EVENT_CONTRACTS_SOURCE_MAP.md`。
+
+**当前状态：** 代码结构与文件地图已落地；等待 exact-head `:flow-event:flow-event-contracts:test :flow-event:flow-event-contracts:check` 结果。下游 producer/consumer 联调与 ABI 冻结仍未完成。
