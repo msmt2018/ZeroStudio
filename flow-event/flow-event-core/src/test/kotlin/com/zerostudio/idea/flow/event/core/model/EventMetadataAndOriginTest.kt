@@ -11,11 +11,11 @@ class EventMetadataAndOriginTest {
 
   @Test
   fun typedOriginConstructorPreservesSchemaAndDomainVersionIndependently() {
-    val metadata = EventMetadata(
-      correlationId = CorrelationId("operation:compile"),
-      causationId = CausationId("event:previous"),
+    val metadata = EventMetadata.fromOrigin(
       origin = EventOrigin("editor.document"),
       scopeId = ScopeId("document:42"),
+      correlationId = CorrelationId("operation:compile"),
+      causationId = CausationId("event:previous"),
       schemaVersion = 3,
       eventVersion = EventVersion(19),
     )
