@@ -51,11 +51,11 @@
 | `lsp/LanguageServers.kt` | 内置服务器预设、语言扩展名映射、默认命令和服务器配置 |
 | `lsp/ServerConnections.kt` | Process / Socket / Stream 连接抽象与连接创建 |
 | `lsp/DocumentPaths.kt` | 本地文件路径、URI 和文档路径转换 |
-| `README_CN.md` | 旧版共享存储、LSP 文件 URI 和 Android 进程限制说明；其中 Termux 专属实现不沿用 |
+| `README_CN.md` | 旧版共享存储、LSP 文件 URI 和 Android 进程限制说明；旧实现不沿用 |
 
 旧版 `LanguageServerSpec.kt` 已采用每个服务器一个 JSON 文件的约定，文件名提供服务器 ID；JSON 正文包含 extensions、languageIds、rootMarkers、initializationOptions、initializeTimeout 和 connection。该模式是本次配置发现的直接参考。
 
-旧版 README 关于 `content://` 不能直接作为 LSP 文件 URI 的约束仍然有效；但旧版 Termux 启动方式不适用于本项目。ZeroStudio 的 LSP 命令必须由项目自带 Terminal 的 RootFS 后端执行，并通过 RootFS 可见的真实路径访问工作区。
+旧版 README 关于 `content://` 不能直接作为 LSP 文件 URI 的约束仍然有效；旧版外部终端启动方式不适用于本项目。ZeroStudio 的 LSP 命令必须由项目自带 Terminal 的 RootFS 后端执行，并通过 RootFS 可见的真实路径访问工作区。
 
 ### 2.2 参考实现 B：当前 editor-lsp 模块
 
@@ -260,7 +260,8 @@ Server ID 必须满足：
 
 ### 4.5 SOCKET 示例（外部已运行服务）
 
-本节只描述用户明确配置的外部 socket 服务，不再定义 Termux 专属启动字段。\n
+本节只描述用户明确配置的外部 socket 服务，不定义第三方终端启动字段。
+
 ### 4.6 字段规范
 
 | 字段 | 类型 | 必需 | 默认/约束 |
@@ -468,7 +469,7 @@ Storage 访问分为两层，不能混为一谈：Android Host 的权限决定�
 | Android Host 路径 | RootFS guest 映射目标 | 约束 |
 |---|---|---|
 | `/storage/emulated/0/` | `/storage/emulated/0/`，并可按发行版约定提供 `/sdcard/` | 仅在 Android Host 进程确实有访问权限时可读写；需验证目录枚举、创建、覆盖、删除、重命名和大文件 I/O |
-| `/storage/emulated/0/Android/data/<app-id>/` | 同路径或 Terminal 明确约定的 guest path | Android 版本与 ROM 可能限制访问；不能假设 MANAGE_EXTERNAL_STORAGE 一定能解除 Android/data 限制；需逐版本验证真实访问能力 |
+| `/storage/emulated/0/Android/data/<package-name>/` | 同路径或 Terminal 明确约定的 guest path | 仅对本应用实际获准访问的应用专属目录可映射；其他应用的 Android/data 通常受系统限制。MANAGE_EXTERNAL_STORAGE 不应被视为跨应用绕过保证；需逐版本验证 |
 | Terminal app-private RootFS / shared development dir | `/opt/zerostudio` 等稳定 guest path | 由 Terminal 自身管理，不能暴露无关 app-private 数据 |
 | SAF `content://` tree/document | 不直接 bind | 使用 ContentResolver 读写或镜像到 app-private 可访问目录；只有取得真实可访问文件路径且权限有效时才可映射 |
 
@@ -482,7 +483,7 @@ Storage 访问分为两层，不能混为一谈：Android Host 的权限决定�
 6. 映射失败必须报告具体 host source、guest target、errno/权限原因和后端，不得静默回退到一个看似成功但不可写的目录。
 7. 多个 Terminal session 应使用一致的共享 storage mapping；session 私有临时目录仍独立，避免相互覆盖。
 
-对于 `/storage/emulated/0/` 和 `Android/data` 的完整覆盖，不能仅修改 PRoot C 源码：必须同时处理 Android 权限申请/状态、Storage Access Framework、Terminal app 的 session mount plan、发行版启动脚本以及后端 bind 参数。只有 host 侧权限真正允许的路径才能穿透进 RootFS；RootFS fake-root 不会增加 Android Host 权限。
+对于 `/storage/emulated/0/` 和 `Android/data` 的完整覆盖，不能仅修改 PRoot C 源码：必须同时处理 Android 权限申请/状态、Storage Access Framework、Terminal app 的 session mount plan、发行版启动脚本以及后端 bind 参数。`/storage/emulated/0/Android/data/<package-name>/` 需区分本应用目录和其他应用目录；后者通常不可由普通应用任意访问。只有 host 侧权限真正允许的路径才能穿透进 RootFS；RootFS fake-root 不会增加 Android Host 权限。
 
 ### 7.5 URI 规则
 
@@ -511,7 +512,7 @@ rootMarkers 是文件名或目录名，不是任意路径表达式。查找必�
 
 - 先通过注入的 `LspExecutableLocator` 检查应用允许执行的本地工具链目录。
 - 找到可执行文件后使用 PROCESS 启动。
-- 未找到时，在 Terminal RootFS 已安装、已启动且具备对应工具链时，尝试 RootFS PROCESS；不得回退到 Termux。
+- 先检查当前 Terminal RootFS 的已批准 executable；未找到时再检查应用自带且明确允许的宿主 executable；最后才考虑显式配置的 SOCKET。
 - 不允许通过系统 PATH 任意搜索并执行不受信任的二进制。
 - 不允许把 RootFS 内的 `/usr/bin/...` 当成 Android 宿主可直接执行的路径；必须通过 Terminal 后端执行。
 
@@ -533,7 +534,7 @@ rootMarkers 是文件名或目录名，不是任意路径表达式。查找必�
 
 ### 8.4 Terminal RootFS
 
-ZeroStudio 项目内的终端不是 Termux。LSP 服务器命令必须在 ZeroStudio Terminal 已配置的 Linux RootFS 中执行，由 Terminal 后端负责选择并调用运行时：
+LSP 服务器命令必须在 ZeroStudio Terminal 已配置的 Linux RootFS 中执行，由 Terminal 后端负责选择并调用运行时：
 
 - 默认后端：PRoot（以 Android 应用 UID 运行）。
 - 可选后端：proroot（按项目现有 ARM64/API/运行时约束执行）。
@@ -557,7 +558,7 @@ LspServerDefinition
   -> LSP4J
 ```
 
-配置应声明 RootFS 运行目标，而不是声明 Termux 应用或外部终端：
+配置应声明 RootFS 运行目标，而不是声明第三方终端应用：
 
 ```json
 {
@@ -584,7 +585,7 @@ LspServerDefinition
 
 Terminal 的执行 API 必须传递参数数组，不能把 JSON 中的命令拼接成 `sh -c` 字符串。需要 Shell 语义时，必须由受控脚本文件承载，并将脚本路径与参数分别传递。LSP Server 的 stdout 不得混入 Shell prompt、登录 banner 或启动脚本输出。
 
-`SOCKET` 仍可用于用户明确配置的服务端，但本项目内置 RootFS 服务器默认应使用 Terminal RootFS 执行通道；不能为了模拟 Termux 而强制所有 LSP 服务器走 TCP。`AUTO` 的首选顺序为：已批准的 Terminal RootFS executable -> 应用自带且明确允许的宿主 executable -> 显式 SOCKET；不得隐式尝试第三方终端应用。
+`SOCKET` 仍可用于用户明确配置的服务端，但本项目内置 RootFS 服务器默认应使用 Terminal RootFS 执行通道；不能强制所有 LSP 服务器走 TCP。`AUTO` 的首选顺序为：已批准的 Terminal RootFS executable -> 应用自带且明确允许的宿主 executable -> 显式 SOCKET。
 ## 9. Terminal RootFS 会话生命周期、保活与 WakeLock
 
 进程管理与设备唤醒是两个不同问题。
@@ -981,7 +982,7 @@ UI 不应将“配置存在”显示成“服务器已安装”，也不应将�
 4. 配置发现和 LSP 进程启动严格分离。
 5. 同 ID 来源覆盖按项目 > 全局 > 内置；不做字段级深度合并。
 6. 多服务器匹配同一扩展名必须显式解决冲突。
-7. AUTO / PROCESS / SOCKET 复用现有 TransportFactory；RootFS 命令通过 Terminal 执行适配层，不依赖 Termux。
+7. AUTO / PROCESS / SOCKET 复用现有 TransportFactory；RootFS 命令通过 Terminal 执行适配层。
 8. LSP 协议、JSON-RPC、消息帧和 DTO 统一使用 LSP4J。
 9. SAF content URI 不能直接作为 LSP file URI；需要共享路径或镜像。
 10. LSP 服务器由 ZeroStudio Terminal 的 PRoot/proroot RootFS 后端执行；chroot 仅在真实 root 与挂载隔离实现通过验证后启用。
