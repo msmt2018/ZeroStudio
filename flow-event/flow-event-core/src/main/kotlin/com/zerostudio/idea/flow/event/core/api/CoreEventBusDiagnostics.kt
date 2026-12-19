@@ -13,12 +13,18 @@ public data class CoreEventBusSnapshot(
   public val activePartitions: Int,
   public val retainedSequenceCounters: Int,
   public val activePublishers: Long,
+  public val backpressureRejections: Long = 0L,
+  public val backpressureTimeouts: Long = 0L,
+  public val droppedEvents: Long = 0L,
 ) {
   init {
     require(activeUpstreamCollectors >= 0)
     require(activePartitions >= 0)
     require(retainedSequenceCounters >= 0)
     require(activePublishers >= 0L)
+    require(backpressureRejections >= 0L)
+    require(backpressureTimeouts >= 0L)
+    require(droppedEvents >= 0L)
   }
 }
 
