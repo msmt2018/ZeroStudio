@@ -78,9 +78,14 @@ class LifecycleEventStreamTest {
     val firstEventReceived = CompletableDeferred<Unit>()
     val releaseCollector = CompletableDeferred<Unit>()
     val collector = async(start = CoroutineStart.UNDISPATCHED) {
-      lifecycle.asEventFlow().collect {
-        firstEventReceived.complete(Unit)
-        releaseCollector.await()
+      try {
+        lifecycle.asEventFlow().collect {
+          firstEventReceived.complete(Unit)
+          releaseCollector.await()
+        }
+        null
+      } catch (cause: Throwable) {
+        cause
       }
     }
 
@@ -91,14 +96,7 @@ class LifecycleEventStreamTest {
     // Release the active callback before awaiting collection failure; the collector must
     // return from its current handler to observe the channel's terminal overflow exception.
     releaseCollector.complete(Unit)
-    val failure = try {
-      withTimeout(2_000L) { collector.await() }
-      null
-    } catch (cause: Throwable) {
-      cause
-    } finally {
-      collector.cancel()
-    }
+    val failure = withTimeout(2_000L) { collector.await() }
 
     assertTrue(failure is CallbackFlowOverflowException)
     assertEquals(0, lifecycle.observerCount)
