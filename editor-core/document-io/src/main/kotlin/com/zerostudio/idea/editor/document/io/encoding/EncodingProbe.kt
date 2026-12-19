@@ -5,6 +5,9 @@ import com.zerostudio.idea.editor.api.encoding.EncodingDetectionReport
 import com.zerostudio.idea.editor.api.encoding.EncodingDetectionOptions
 import com.zerostudio.idea.editor.api.encoding.TextEncodingDetectionService
 import com.zerostudio.idea.editor.document.io.api.DocumentInputHandle
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.PushbackInputStream
 
 data class EncodingProbeResult(
@@ -15,8 +18,9 @@ data class EncodingProbeResult(
 class EncodingProbe(
   private val detectionService: TextEncodingDetectionService,
   private val options: EncodingDetectionOptions = EncodingDetectionOptions(),
+  private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-  suspend fun probe(handle: DocumentInputHandle): EncodingProbeResult {
+  suspend fun probe(handle: DocumentInputHandle): EncodingProbeResult = withContext(dispatcher) {
     val input = PushbackInputStream(handle.stream, EncodingDetectionInput.MAX_SAMPLE_BYTES)
     val sample = ByteArray(EncodingDetectionInput.MAX_SAMPLE_BYTES)
     var count = 0
@@ -50,6 +54,6 @@ class EncodingProbe(
       ),
       options,
     )
-    return EncodingProbeResult(input, detection)
+    EncodingProbeResult(input, detection)
   }
 }
