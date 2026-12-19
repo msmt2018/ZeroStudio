@@ -36,6 +36,7 @@ import com.zerostudio.idea.editor.api.session.EditorState
 import com.zerostudio.idea.editor.api.session.EditorStateListener
 import com.zerostudio.idea.editor.api.session.EditorStateSubscription
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -137,6 +138,25 @@ class DefaultEditorFacadeTest {
     assertFalse(facade.isValidPosition(TextCoordinate(0L, 2L, TextCoordinateEncoding.UTF16)))
     assertTrue(facade.isValidPosition(TextCoordinate(0L, 3L, TextCoordinateEncoding.UTF16)))
     assertTrue(facade.isValidPosition(TextCoordinate(0L, 2L, TextCoordinateEncoding.UTF32)))
+  }
+
+  @Test
+  fun rangeValidationPropagatesCoroutineCancellationFromSnapshotCoordinateReads() = runBlocking {
+    val document = FakeDocument("content")
+    val gate = CompletableDeferred<Unit>()
+    document.coordinateReadGate = gate
+    val facade = DefaultEditorFacade(document, FakeSession(document))
+    val operation = async(start = CoroutineStart.UNDISPATCHED) {
+      facade.validateRange(TextRange(TextOffset(0L), TextOffset(3L)))
+    }
+
+    operation.cancel()
+    try {
+      operation.await()
+      throw AssertionError("Expected coroutine cancellation to propagate")
+    } catch (_: CancellationException) {
+      // Cancellation is control flow and must not become a successful fallback range.
+    }
   }
 
   @Test
