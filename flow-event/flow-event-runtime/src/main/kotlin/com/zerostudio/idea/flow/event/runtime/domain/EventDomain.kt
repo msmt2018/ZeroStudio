@@ -83,7 +83,7 @@ public class EventDomain internal constructor(
     event: T,
     metadata: EventMetadata,
   ): ScopedDeliveryResult {
-    val startedAt = System.nanoTime()
+    val startedAt = hub.observationStartNanos()
     var failure: Throwable? = null
     var deliveryOutcome: RuntimeEventDeliveryOutcome? = null
     try {
@@ -138,7 +138,7 @@ public class EventDomain internal constructor(
     event: T,
     metadata: EventMetadata,
   ): ScopedDeliveryResult {
-    val startedAt = System.nanoTime()
+    val startedAt = hub.observationStartNanos()
     var failure: Throwable? = null
     var deliveryOutcome: RuntimeEventDeliveryOutcome? = null
     try {
@@ -175,7 +175,7 @@ public class EventDomain internal constructor(
     options: SubscriptionOptions<T> = SubscriptionOptions(),
     onEvent: suspend (EventEnvelope<T>) -> Unit,
   ): SubscriptionHandle {
-    val startedAt = System.nanoTime()
+    val startedAt = hub.observationStartNanos()
     var failure: Throwable? = null
     gate.lock()
     try {
@@ -216,7 +216,7 @@ public class EventDomain internal constructor(
     id: String,
     releaseResource: suspend () -> Unit,
   ): ResourceLease {
-    val startedAt = System.nanoTime()
+    val startedAt = hub.observationStartNanos()
     var failure: Throwable? = null
     gate.lock()
     try {
@@ -244,7 +244,7 @@ public class EventDomain internal constructor(
     id: OperationId,
     worker: Job,
   ): OperationHandle {
-    val startedAt = System.nanoTime()
+    val startedAt = hub.observationStartNanos()
     var failure: Throwable? = null
     gate.lock()
     try {
@@ -272,7 +272,7 @@ public class EventDomain internal constructor(
     timeout: Duration,
     cancelTransport: () -> Unit,
   ): PendingRequest<T> {
-    val startedAt = System.nanoTime()
+    val startedAt = hub.observationStartNanos()
     var failure: Throwable? = null
     gate.lock()
     try {
@@ -337,7 +337,7 @@ public class EventDomain internal constructor(
       return
     }
 
-    val closeStartedAt = System.nanoTime()
+    val closeStartedAt = hub.observationStartNanos()
     var failure: Throwable? = null
     withContext(NonCancellable) {
       val operationsToCancel = synchronized(lifecycleLock) { activeOperations.toList() }
