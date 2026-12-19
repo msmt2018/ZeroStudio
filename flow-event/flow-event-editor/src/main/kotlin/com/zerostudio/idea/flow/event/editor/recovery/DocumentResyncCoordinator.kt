@@ -3,9 +3,11 @@ package com.zerostudio.idea.flow.event.editor.recovery
 import com.zerostudio.idea.flow.event.editor.processor.ConsumerSyncState
 import com.zerostudio.idea.flow.event.editor.processor.DocumentChangeProcessor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 /**
@@ -74,8 +76,18 @@ public class DocumentResyncCoordinator(
             )
           }
 
-          cursorRebaser.rebase(installedState)
-          processor.installValidatedSnapshot(installedState)
+          try {
+            // Validate the processor transition before moving the independent stream cursor.
+            processor.validateSnapshot(installedState)
+            cursorRebaser.rebase(installedState)
+            processor.installValidatedSnapshot(installedState)
+          } catch (failure: Throwable) {
+            withContext(NonCancellable) {
+              processor.markOutOfSync()
+            }
+            throw failure
+          }
+
           session.transition(ResyncPhase.COMPLETED)
           ResyncResult.Synchronized(installedState, descriptor)
         }
