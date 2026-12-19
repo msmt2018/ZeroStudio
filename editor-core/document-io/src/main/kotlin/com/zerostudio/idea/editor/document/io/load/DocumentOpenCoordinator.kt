@@ -11,9 +11,9 @@ import com.zerostudio.idea.editor.document.io.api.DocumentIoFailure
 import com.zerostudio.idea.editor.document.io.encoding.EncodingProbe
 import com.zerostudio.idea.editor.document.io.encoding.EncodingSelectionPolicy
 import com.zerostudio.idea.editor.document.io.provider.DefaultDocumentProviderRouter
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.locks.ReentrantLock
-import kotlin.concurrent.withLock
 
 class DocumentOpenCoordinator(
   private val router: DefaultDocumentProviderRouter,
@@ -22,10 +22,11 @@ class DocumentOpenCoordinator(
   private val loader: StreamingDocumentLoader,
   private val defaultEncoding: TextEncodingId = TextEncodingId("UTF-8"),
 ) {
-  private val locks = ConcurrentHashMap<String, ReentrantLock>()
+  private val locks = ConcurrentHashMap<String, Mutex>()
 
   suspend fun open(source: DocumentSource, options: DocumentOpenOptions = DocumentOpenOptions()): DocumentOpenResult {
-    val lock = locks.computeIfAbsent(source.uri.toString()) { ReentrantLock() }
+    val key = source.uri.normalize().toString()
+    val lock = locks.computeIfAbsent(key) { Mutex() }
     return lock.withLock {
       var handle: com.zerostudio.idea.editor.document.io.api.DocumentInputHandle? = null
       try {
@@ -38,7 +39,7 @@ class DocumentOpenCoordinator(
         )
         val charset = java.nio.charset.Charset.forName(encodingId.canonicalName)
         val bom = probed.report.detectedBom
-        val metadata = com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata(
+        val metadata = DocumentInitialMetadata(
           resource = handle.metadata,
           encoding = DocumentEncodingState(
             sourceEncoding = encodingId,
@@ -50,10 +51,7 @@ class DocumentOpenCoordinator(
           ),
           detectedBom = bom,
         )
-        val result = loader.load(
-          DocumentLoadPlan(source, handle, encodingId, charset, bom, options),
-          metadata,
-        )
+        val result = loader.load(DocumentLoadPlan(source, handle, encodingId, charset, bom, options), metadata)
         handle = null
         DocumentOpenResult.Opened(result.document)
       } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -64,7 +62,7 @@ class DocumentOpenCoordinator(
         DocumentOpenResult.Failed(failure)
       } finally {
         handle?.close()
-        if (!lock.hasQueuedThreads()) locks.remove(source.uri.toString(), lock)
+        if (!lock.isLocked) locks.remove(key, lock)
       }
     }
   }
