@@ -1,46 +1,72 @@
+/*
+ * This file is part of ZeroStudio.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 package com.zerostudio.idea.activities
 
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import com.zerostudio.idea.ui.compose.theme.ZeroStudioTheme
-import com.zerostudio.idea.ui.onboarding.OnboardingFlow
-import com.zerostudio.idea.ui.themes.IThemeManager
+import com.zerostudio.idea.ui.onboarding.OnboardingFlowScreen
+import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostViewModel
+import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
+import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
+import dagger.hilt.android.AndroidEntryPoint
 
-/** Compose host only. Onboarding state and feature workflows are owned by the Compose flow. */
+@AndroidEntryPoint
 class OnboardingActivity : ComponentActivity() {
-    companion object {
-        const val EXTRA_SHOW_ENVIRONMENT_SETUP = "startup.show_environment_setup"
-    }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        IThemeManager.getInstance().applyTheme(this)
-        super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.statusBarColor = android.graphics.Color.TRANSPARENT
-        window.navigationBarColor = android.graphics.Color.TRANSPARENT
-        setContent {
-            var darkTheme by rememberSaveable { mutableStateOf(isSystemInDarkTheme()) }
-            ZeroStudioTheme(darkTheme = darkTheme) {
-                OnboardingFlow(
-                    darkTheme = darkTheme,
-                    onToggleDarkTheme = { darkTheme = !darkTheme },
-                    onFinished = {
-                        startActivity(Intent(this, MainActivity::class.java))
-                        finish()
-                    },
-                )
-            }
-            WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !darkTheme
-            WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = !darkTheme
-        }
+  private val setupViewModel: ToolchainInstallViewModel by viewModels()
+  private val terminalViewModel: TerminalInitializationViewModel by viewModels()
+  private val hostViewModel: OnboardingHostViewModel by viewModels()
+
+  private var navigatedToMain = false
+  private var firstResume = true
+
+  companion object {
+    const val EXTRA_SHOW_ENVIRONMENT_SETUP = "startup.show_environment_setup"
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+
+    setContent {
+      val hostState by hostViewModel.uiState.collectAsStateWithLifecycle()
+      LaunchedEffect(hostState.navigateToMain) {
+        if (hostState.navigateToMain) navigateToMain()
+      }
+      OnboardingFlowScreen(
+        setupViewModel = setupViewModel,
+        terminalViewModel = terminalViewModel,
+        hostState = hostState,
+        onFinish = hostViewModel::completeSetup,
+        onExit = ::finish,
+        onClearCompletionError = hostViewModel::clearCompletionError
+      )
     }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    if (firstResume) {
+      firstResume = false
+    } else {
+      hostViewModel.validateAndNavigateIfReady()
+    }
+  }
+
+  private fun navigateToMain() {
+    if (navigatedToMain || isFinishing || isDestroyed) return
+    navigatedToMain = true
+    startActivity(Intent(this, MainActivity::class.java))
+    finish()
+  }
 }
