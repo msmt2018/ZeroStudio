@@ -148,11 +148,10 @@ public fun <T> Flow<T>.sampleWithClock(
       }
     }
     val ticker = launch {
-      var deadline = clock.nowNanos() + periodNanos
       while (true) {
+        val deadline = clock.nowNanos() + periodNanos
         clock.awaitUntil(deadline)
         if (ticks.trySend(Unit).isFailure) return@launch
-        deadline += periodNanos
       }
     }
 
