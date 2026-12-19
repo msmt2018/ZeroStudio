@@ -110,7 +110,11 @@ class ScopedEventBusTest {
   fun legacyAndTypedExactSubscriptionsShareOneScopeWithoutSyntheticTopologyConflicts() = runBlocking {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<Signal>("scoped.route.legacy-typed-interoperability")
-    val typedScope = scope("shared-legacy-typed", EventScopeType.PROJECT)
+    val workspace = scope("shared-legacy-workspace", EventScopeType.WORKSPACE)
+    val typedScope = scope("shared-legacy-typed", EventScopeType.PROJECT, workspace)
+    val parentEvent = async {
+      bus.eventsScoped(topic, workspace, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
+    }
     val legacyEvents = async {
       bus.events(topic, typedScope.id).take(2).toList()
     }
@@ -128,7 +132,7 @@ class ScopedEventBusTest {
     }
 
     assertEquals(
-      ScopedDeliveryResult.Accepted(2),
+      ScopedDeliveryResult.Accepted(3),
       bus.publishScoped(topic, Signal(11), typedScope, metadata(typedScope.id)),
     )
     assertEquals(
@@ -138,6 +142,7 @@ class ScopedEventBusTest {
 
     assertEquals(listOf(11, 12), legacyEvents.await().map { it.payload.value })
     assertEquals(listOf(11, 12), typedEvents.await().map { it.payload.value })
+    assertEquals(11, parentEvent.await().payload.value)
     awaitPartitions(bus, 0)
     bus.close()
   }
