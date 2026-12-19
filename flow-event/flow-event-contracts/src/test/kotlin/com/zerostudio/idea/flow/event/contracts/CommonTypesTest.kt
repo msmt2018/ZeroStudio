@@ -1,11 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts
 
 import com.zerostudio.idea.flow.event.contracts.common.*
-import com.zerostudio.idea.flow.event.contracts.common.*
-import com.zerostudio.idea.flow.event.contracts.common.*
-import com.zerostudio.idea.flow.event.contracts.common.*
-import com.zerostudio.idea.flow.event.contracts.common.*
-import com.zerostudio.idea.flow.event.contracts.common.*
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -63,8 +58,26 @@ class CommonTypesTest {
     )
     oversizedIds.forEach { factory -> assertRejected { factory() } }
 
+    val controlIds = listOf<() -> Any>(
+      { WorkspaceId("x\\u0001") }, { ProjectId("x\\u0001") }, { ModuleId("x\\u0001") },
+      { DocumentId("x\\u0001") }, { EditorInstanceId("x\\u0001") }, { FileId("x\\u0001") },
+      { RepositoryId("x\\u0001") }, { WindowId("x\\u0001") }, { PreviewId("x\\u0001") },
+      { PluginId("x\\u0001") }, { ExtensionId("x\\u0001") }, { ServerId("x\\u0001") },
+      { AccountId("x\\u0001") }, { ActorId("x\\u0001") }, { DeviceId("x\\u0001") },
+      { TaskId("x\\u0001") }, { BuildId("x\\u0001") }, { OperationId("x\\u0001") },
+      { RequestId("x\\u0001") }, { SessionId("x\\u0001") }, { TransferId("x\\u0001") },
+      { SearchId("x\\u0001") }, { ConversationId("x\\u0001") }, { AgentId("x\\u0001") },
+      { ToolCallId("x\\u0001") }, { ResourceId("x\\u0001") }, { CapabilityId("x\\u0001") },
+      { PermissionId("x\\u0001") }, { BreakpointId("x\\u0001") }, { ConflictId("x\\u0001") },
+      { NotificationId("x\\u0001") }, { DiagnosticId("x\\u0001") }, { MessageId("x\\u0001") },
+      { ComponentId("x\\u0001") }, { SettingKey("x\\u0001") }, { ActionId("x\\u0001") },
+      { RouteId("x\\u0001") }, { SnapshotId("x\\u0001") }, { BranchId("x\\u0001") },
+      { StashId("x\\u0001") }, { SymbolId("x\\u0001") }, { WarningCode("x\\u0001") },
+      { MetricId("x\\u0001") }, { DiffResourceId("x\\u0001") },
+    )
+    controlIds.forEach { factory -> assertRejected { factory() } }
+
     assertEquals(256, DocumentId("x".repeat(256)).value.length)
-    assertRejected { WorkspaceId("id\\u0001control") }
   }
 
   @Test
