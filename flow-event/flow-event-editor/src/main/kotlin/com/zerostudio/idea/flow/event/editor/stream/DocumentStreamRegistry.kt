@@ -1,18 +1,20 @@
 package com.zerostudio.idea.flow.event.editor.stream
 
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
-import java.util.concurrent.ConcurrentHashMap
 
 /** Runtime-owned registry of one bounded delta stream per open logical Document. */
 public class DocumentStreamRegistry {
-  private val streams = ConcurrentHashMap<DocumentId, DocumentChangeStream>()
+  private val stateLock = Any()
+  private val streams = HashMap<DocumentId, DocumentChangeStream>()
 
   public fun register(stream: DocumentChangeStream) {
-    check(stream.state.value.lifecycle == DocumentStreamLifecycle.OPEN) {
-      "Only an open document stream can be registered"
-    }
-    check(streams.putIfAbsent(stream.documentId, stream) == null) {
-      "A document stream is already registered for this DocumentId"
+    synchronized(stateLock) {
+      check(stream.state.value.lifecycle == DocumentStreamLifecycle.OPEN) {
+        "Only an open document stream can be registered"
+      }
+      check(streams.putIfAbsent(stream.documentId, stream) == null) {
+        "A document stream is already registered for this DocumentId"
+      }
     }
   }
 
@@ -27,36 +29,57 @@ public class DocumentStreamRegistry {
     onRetiring: suspend (DocumentChangeStream) -> Unit,
   ): Boolean {
     require(replacement.documentId == documentId)
-    check(replacement.state.value.lifecycle == DocumentStreamLifecycle.OPEN)
-    val current = streams[documentId]
-    if (current == null) {
-      return streams.putIfAbsent(documentId, replacement) == null
-    }
-    require(replacement.streamGeneration > current.streamGeneration) {
-      "A replacement stream must use a strictly newer generation"
-    }
+    val current =
+      synchronized(stateLock) {
+        check(replacement.state.value.lifecycle == DocumentStreamLifecycle.OPEN)
+        val existing = streams[documentId]
+        if (existing == null) {
+          streams[documentId] = replacement
+          return true
+        }
+        require(replacement.streamGeneration > existing.streamGeneration) {
+          "A replacement stream must use a strictly newer generation"
+        }
+        existing
+      }
+
     onRetiring(current)
     current.close(policy)
-    // close() reports whether DRAIN completed gracefully, not whether the stream
-    // reached its terminal state. A timed-out drain is still a closed stream.
-    if (current.state.value.lifecycle != DocumentStreamLifecycle.CLOSED) return false
-    if (streams.replace(documentId, current, replacement)) return true
-    return streams.putIfAbsent(documentId, replacement) == null
+
+    // Commit only if this operation still owns the exact entry it retired. Never
+    // fall back to putIfAbsent: another registration/replacement may have won.
+    return synchronized(stateLock) {
+      if (
+        current.state.value.lifecycle != DocumentStreamLifecycle.CLOSED ||
+        streams[documentId] !== current
+      ) {
+        false
+      } else {
+        streams[documentId] = replacement
+        true
+      }
+    }
   }
 
-  public fun get(documentId: DocumentId): DocumentChangeStream? = streams[documentId]
+  public fun get(documentId: DocumentId): DocumentChangeStream? =
+    synchronized(stateLock) { streams[documentId] }
 
   public suspend fun close(
     documentId: DocumentId,
     policy: DocumentStreamClosePolicy,
   ): Boolean {
-    val stream = streams[documentId] ?: return true
+    val stream = synchronized(stateLock) { streams[documentId] } ?: return true
     val drained = stream.close(policy)
-    if (stream.state.value.lifecycle == DocumentStreamLifecycle.CLOSED) {
-      streams.remove(documentId, stream)
+    synchronized(stateLock) {
+      if (
+        stream.state.value.lifecycle == DocumentStreamLifecycle.CLOSED &&
+        streams[documentId] === stream
+      ) {
+        streams.remove(documentId)
+      }
     }
     return drained
   }
 
-  public fun size(): Int = streams.size
+  public fun size(): Int = synchronized(stateLock) { streams.size }
 }
