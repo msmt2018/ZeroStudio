@@ -78,9 +78,7 @@ public data class DiagnosticsRevisionPublished(
   /** Authoritative document revision against which the diagnostic count was computed.
    */
   public val documentRevision: ContractRevision,
-  /** Count only; diagnostic messages, ranges and source text remain on the diagnostics API. */
-  /** Number of diagnostics only; messages, ranges, source text and fixes stay on the diagnostics API.
-   */
+  /** Number of diagnostics only; messages, ranges, source text and fixes stay on the diagnostics API. */
   public val diagnosticCount: Int,
 ) : LanguageServerEvent {
   init {
