@@ -201,7 +201,7 @@ class EventStreamFactoryTest {
         backpressure = BackpressurePolicy.FAIL_FAST,
         bufferCapacity = 2,
       ),
-      onDropped = dropped::add,
+      onDropped = { dropped += it },
     )
 
     assertEquals(2, stream.capacity)
