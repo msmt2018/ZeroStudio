@@ -11,7 +11,6 @@ import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.cancelAndJoin
 
 /**
@@ -21,17 +20,20 @@ import kotlinx.coroutines.cancelAndJoin
  * subscription package and is returned by both bus-level and managed Flow subscriptions.
  */
 public interface SubscriptionHandle : EventSubscription {
-  /** Registers a callback invoked exactly once when the underlying subscription reaches a terminal state. */
-  public fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): DisposableHandle
-
   public companion object {
     public fun from(job: Job): SubscriptionHandle = JobSubscriptionHandle(job)
   }
 }
 
+/** Optional completion notification capability for handles backed by a coroutine Job. */
+public interface CompletionAwareSubscriptionHandle : SubscriptionHandle {
+  /** Registers a callback invoked exactly once when the underlying subscription reaches a terminal state. */
+  public fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): kotlinx.coroutines.DisposableHandle
+}
+
 private class JobSubscriptionHandle(
   private val job: Job,
-) : SubscriptionHandle {
+) : CompletionAwareSubscriptionHandle {
   override fun start(): Boolean = job.start()
 
   override val isActive: Boolean
