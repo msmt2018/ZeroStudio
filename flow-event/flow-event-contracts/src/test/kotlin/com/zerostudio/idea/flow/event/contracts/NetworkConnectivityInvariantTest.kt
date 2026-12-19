@@ -13,7 +13,7 @@ class NetworkConnectivityInvariantTest {
     val source = linkedSetOf(NetworkTransportType.WIFI)
     val event = ConnectivityChanged(
       connectivity = Connectivity.CONNECTED,
-      networkType = "wifi",
+      networkType = NetworkTransportType.WIFI,
       transports = source,
     )
     source.add(NetworkTransportType.VPN)
