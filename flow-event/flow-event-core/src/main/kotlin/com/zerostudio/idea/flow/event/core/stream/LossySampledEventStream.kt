@@ -74,7 +74,9 @@ public class LossySampledEventStream<T>(
   }
 
   private fun recordDropped(element: T) {
-    dropped.updateAndGet { current -> if (current == Long.MAX_VALUE) current else current + 1L }
-    onDropped?.invoke(element)
+    synchronized(offerLock) {
+      dropped.updateAndGet { current -> if (current == Long.MAX_VALUE) current else current + 1L }
+      onDropped?.invoke(element)
+    }
   }
 }
