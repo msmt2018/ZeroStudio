@@ -1,10 +1,10 @@
 package com.zerostudio.idea.flow.event.contracts.preview
 
 import com.zerostudio.idea.flow.event.contracts.common.PropertyKey
-import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ComponentId
 import com.zerostudio.idea.flow.event.contracts.common.PreviewId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.core.model.EventVersion
 
