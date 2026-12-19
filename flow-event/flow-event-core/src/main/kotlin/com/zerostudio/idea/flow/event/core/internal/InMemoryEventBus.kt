@@ -201,7 +201,7 @@ public class InMemoryEventBus(
             }
             if (!accepted && isClosed()) rejectedPartitions++
           } finally {
-            endPublish(stream)
+            endPublish(topic.id, stream)
           }
         }
       }
@@ -304,7 +304,7 @@ public class InMemoryEventBus(
               }
             }
           } finally {
-            endPublish(stream)
+            endPublish(topic.id, stream)
           }
         }
       }
@@ -663,20 +663,34 @@ public class InMemoryEventBus(
 
   private fun releaseStream(key: TopicScopeKey, stream: TopicStream<*>) {
     synchronized(lock) {
-      if (stream.activeCollectors > 0) stream.activeCollectors--
-      if (!closed && stream.activeCollectors == 0 && streams[key] === stream) {
-        streams.remove(key)
-        decrementActivePartitionLocked(key.scopeId)
-        stream.registration?.close()
-        stream.topologyRegistration?.close()
-        val remainingPartitions = (topicPartitionCounts[key.topicId] ?: 1) - 1
-        if (remainingPartitions == 0) {
-          topicPartitionCounts.remove(key.topicId)
-          schemas.remove(key.topicId)
-        } else {
-          topicPartitionCounts[key.topicId] = remainingPartitions
-        }
+      check(stream.activeCollectors > 0) { "Active stream collector count underflow" }
+      stream.activeCollectors--
+      if (!closed && stream.activeCollectors == 0 && stream.activePublishers == 0) {
+        evictStreamLocked(key, stream)
       }
+    }
+  }
+
+  /**
+   * Releases a partition only after both its upstream collectors and publisher leases are gone.
+   *
+   * A publisher may hold an immutable routing snapshot after the final collector begins
+   * cancellation. Keeping the partition/schema registration until that publisher unwinds prevents
+   * a second schema from being admitted while the old partition is still executing.
+   * Must be called while [lock] is held.
+   */
+  private fun evictStreamLocked(key: TopicScopeKey, stream: TopicStream<*>) {
+    if (streams[key] !== stream) return
+    streams.remove(key)
+    decrementActivePartitionLocked(key.scopeId)
+    stream.registration?.close()
+    stream.topologyRegistration?.close()
+    val remainingPartitions = (topicPartitionCounts[key.topicId] ?: 1) - 1
+    if (remainingPartitions == 0) {
+      topicPartitionCounts.remove(key.topicId)
+      schemas.remove(key.topicId)
+    } else {
+      topicPartitionCounts[key.topicId] = remainingPartitions
     }
   }
 
@@ -717,25 +731,34 @@ public class InMemoryEventBus(
    */
   private fun beginPublish(topicId: String, stream: TopicStream<*>): Boolean =
     synchronized(lock) {
-      if (closed) return@synchronized false
+      if (closed || stream.activeCollectors == 0) return@synchronized false
       val key = TopicScopeKey(topicId, stream.scopeId, stream.mode)
       if (streams[key] !== stream) return@synchronized false
       val active = activePublishersByScope[stream.scopeId] ?: 0
-      check(active < Int.MAX_VALUE) {
+      check(active < Int.MAX_VALUE && stream.activePublishers < Int.MAX_VALUE) {
         "Active publisher count exhausted for scope " + stream.scopeId
       }
       activePublishersByScope[stream.scopeId] = active + 1
+      stream.activePublishers++
       true
     }
 
   /** Releases a publisher lease after admission, rejection or cancellation has fully unwound. */
-  private fun endPublish(stream: TopicStream<*>) {
+  private fun endPublish(topicId: String, stream: TopicStream<*>) {
     synchronized(lock) {
       val active = activePublishersByScope[stream.scopeId]
         ?: error("Missing publisher lease for scope " + stream.scopeId)
       check(active > 0) { "Active publisher count underflow for scope " + stream.scopeId }
+      check(stream.activePublishers > 0) { "Partition publisher lease count underflow" }
       if (active == 1) activePublishersByScope.remove(stream.scopeId)
       else activePublishersByScope[stream.scopeId] = active - 1
+      stream.activePublishers--
+      if (!closed && stream.activeCollectors == 0 && stream.activePublishers == 0) {
+        evictStreamLocked(
+          TopicScopeKey(topicId, stream.scopeId, stream.mode),
+          stream,
+        )
+      }
     }
   }
 
@@ -783,6 +806,7 @@ public class InMemoryEventBus(
     @Volatile
     var activeEmission: Job? = null
     var activeCollectors: Int = 0
+    var activePublishers: Int = 0
     var registration: SubscriptionRegistration? = null
     var topologyRegistration: SubscriptionRegistration? = null
     private var nextSequence: Long = initialSequence
