@@ -618,6 +618,29 @@ class PieceTreeDocumentBuffer private constructor(
   }
 
   companion object {
+    /**
+     * Incremental decoded-text builder used by document-io. It accepts bounded character chunks
+     * and creates exactly one authoritative Piece Tree buffer at build time.
+     */
+    class Builder(
+      private val charset: Charset = Charsets.UTF_8,
+      private val defaultEol: EndOfLine = EndOfLine.LF,
+    ) {
+      private val delegate = PieceTreeTextBufferBuilder()
+      private var built = false
+
+      fun appendChunk(text: CharSequence) {
+        check(!built) { "Piece Tree builder is already finalized" }
+        if (text.isNotEmpty()) delegate.acceptChunk(text.toString())
+      }
+
+      fun build(): PieceTreeDocumentBuffer {
+        check(!built) { "Piece Tree builder is already finalized" }
+        built = true
+        return PieceTreeDocumentBuffer(delegate.build(defaultEol, normalizeEOL = true), charset)
+      }
+    }
+
     const val READ_CHUNK_CHARS = 64 * 1024
 
     /**
