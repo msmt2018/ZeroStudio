@@ -24,7 +24,7 @@ public fun interface MonotonicClock {
     while (true) {
       val remaining = deadlineNanos - nowNanos()
       if (remaining <= 0L) return
-      val millis = (remaining / NANOS_PER_MILLISECOND).coerceAtLeast(1L)
+      val millis = (remaining / 1_000_000L).coerceAtLeast(1L)
       delay(millis)
     }
   }
@@ -36,6 +36,5 @@ public fun interface MonotonicClock {
 
     @JvmField
     public val MAX_SAFE_INTERVAL_NANOS: Long = Long.MAX_VALUE / 2L
-    private const val NANOS_PER_MILLISECOND: Long = 1_000_000L
   }
 }
