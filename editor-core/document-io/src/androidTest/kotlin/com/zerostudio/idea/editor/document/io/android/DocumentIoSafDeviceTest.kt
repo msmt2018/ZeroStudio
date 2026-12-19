@@ -1,16 +1,22 @@
 package com.zerostudio.idea.editor.document.io.android
 
 import android.net.Uri
-import android.test.InstrumentationTestCase
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zerostudio.idea.editor.api.document.DocumentSource
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
 
-class DocumentIoSafDeviceTest : InstrumentationTestCase() {
-  fun testContentUriMappingAndProviderRoutingContract() {
+@RunWith(AndroidJUnit4::class)
+class DocumentIoSafDeviceTest {
+  @Test fun contentUriMappingAndProviderRoutingContract() {
     val uri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload%2Fsample.txt")
     val source = AndroidUriDocumentSourceMapper.toDocumentSource(uri)
     assertEquals(uri.toString(), source.uri.toString())
     assertEquals(uri, AndroidUriDocumentSourceMapper.toAndroidUri(source))
-    val provider = AndroidSafDocumentProvider(instrumentation.targetContext.contentResolver)
+    val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+    val provider = AndroidSafDocumentProvider(context.contentResolver)
     assertTrue(provider.supports(source))
   }
 }
