@@ -15,10 +15,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 
 private val LocalZeroStudioHazeState = staticCompositionLocalOf<HazeState?> { null }
 
@@ -44,13 +44,13 @@ fun Modifier.zeroStudioHazeEffect(
   val state = LocalZeroStudioHazeState.current ?: return this
   val background = if (dark) Color(0xFF141218) else Color(0xFFFDF7FF)
   val tint = if (dark) Color(0x24FFFFFF) else Color(0x52FFFFFF)
-  return hazeEffect(
-    state = state,
-    style = HazeStyle(
-      backgroundColor = background,
-      tint = HazeTint(color = tint),
-      blurRadius = blurRadius,
-      noiseFactor = 0.03f
-    )
+  return hazeBlur(
+    input = dev.chrisbanes.haze.HazeInput.Backdrop(state),
+    style = HazeBlurStyle {
+      backgroundColor(background)
+      colorEffects(listOf(HazeColorEffect.tint(tint)))
+      blurRadius(blurRadius)
+      noiseFactor(0.03f)
+    }
   )
 }
