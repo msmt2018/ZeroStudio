@@ -2,7 +2,6 @@ package com.zerostudio.idea.editor.document.io.load
 
 import com.zerostudio.idea.editor.api.model.DocumentMetadata
 import com.zerostudio.idea.editor.api.model.DocumentEncodingState
-import com.zerostudio.idea.editor.api.model.EncodingSelectionOrigin
 import com.zerostudio.idea.editor.api.model.LineEnding
 import com.zerostudio.idea.editor.api.model.TextBom
 import com.zerostudio.idea.editor.document.io.api.DocumentResourceMetadata
@@ -39,7 +38,7 @@ data class DocumentInitialMetadata(
       hasFinalNewline = hasFinalNewline,
       isReadOnly = readOnly || resource.isReadOnly,
       sourceName = resource.displayName,
-      textEncoding = encoding.copy(selectionOrigin = EncodingSelectionOrigin.AUTOMATIC_DETECTION),
+      textEncoding = encoding,
     )
   }
 
