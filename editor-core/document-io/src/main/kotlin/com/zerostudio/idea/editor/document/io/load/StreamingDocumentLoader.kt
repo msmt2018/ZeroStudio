@@ -67,7 +67,7 @@ class StreamingDocumentLoader(
       throw cancelled
     } finally {
       runCatching { plan.input.close() }
-      plan.inputHandle.close()
+      runCatching { plan.inputHandle.close() }
     }
   }
 }
