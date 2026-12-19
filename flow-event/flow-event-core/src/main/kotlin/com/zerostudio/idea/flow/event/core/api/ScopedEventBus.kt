@@ -6,6 +6,8 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 
 /**
  * Scope-hierarchy-aware extension of the basic event bus contract.
@@ -29,6 +31,23 @@ public interface ScopedEventBus : EventPublisher, EventSubscriber {
     eventScope: EventScope,
     metadata: EventMetadata,
   ): ScopedDeliveryResult
+
+  /**
+   * Attempts scope-aware admission within [timeout]. The deadline applies to the complete fan-out;
+   * already accepted partitions are not rolled back if a later partition suspends or times out.
+   */
+  public suspend fun <T : Event> publishScopedWithTimeout(
+    topic: EventTopic<T>,
+    event: T,
+    eventScope: EventScope,
+    metadata: EventMetadata,
+    timeout: Duration,
+  ): ScopedDeliveryResult {
+    require(timeout.isPositive()) { "timeout must be positive" }
+    return withTimeoutOrNull(timeout) {
+      publishScoped(topic, event, eventScope, metadata)
+    } ?: ScopedDeliveryResult.Rejected(RejectionReason.TIMEOUT)
+  }
 
   /**
    * Attempts immediate fan-out without suspension.
