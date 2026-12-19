@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.terminal
 
+import com.zerostudio.idea.flow.event.contracts.common.DeviceId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
@@ -172,7 +173,7 @@ public data class DeviceBridgeChanged(
   /** Identity of the terminal session that owns this event.
    */
   public val sessionId: SessionId,
-  public val deviceId: ResourceId,
+  public val deviceId: DeviceId,
   public val status: DeviceBridgeStatus,
   /** Identity of the submitted command operation, stable across its lifecycle events.
    */
