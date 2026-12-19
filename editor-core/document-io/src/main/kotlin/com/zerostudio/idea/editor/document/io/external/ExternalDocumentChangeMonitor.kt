@@ -14,7 +14,8 @@ class ExternalDocumentChangeMonitor(
   suspend fun check(document: EditorDocument): ExternalDocumentChange? {
     val initial = metadataStore.get(document.id) ?: return null
     val key = document.id.value
-    if (!debouncer.shouldProcess(key)) return null
+    debouncer.signal(key)
+    debouncer.awaitQuietPeriod(key)
     val source = com.zerostudio.idea.editor.api.document.DocumentSource(
       initial.resource.uri, initial.resource.displayName, initial.resource.mimeType,
     )
