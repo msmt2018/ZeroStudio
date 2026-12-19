@@ -9,6 +9,7 @@ import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** BUFFER_FULL is an explicit outcome and must release the synchronous publisher lease. */
