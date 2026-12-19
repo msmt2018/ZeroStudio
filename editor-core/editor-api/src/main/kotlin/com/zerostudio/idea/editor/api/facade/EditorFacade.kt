@@ -12,6 +12,7 @@ import com.zerostudio.idea.editor.api.model.TextCoordinate
 import com.zerostudio.idea.editor.api.model.TextCoordinateEncoding
 import com.zerostudio.idea.editor.api.session.EditorSession
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import java.util.ConcurrentModificationException
 
 /**
@@ -457,6 +458,8 @@ class DefaultEditorFacade(
     if (offset.byteOffset > snapshot.byteLength) return false
     val coordinate = try {
       snapshot.coordinateAt(offset, encoding)
+    } catch (cancellation: CancellationException) {
+      throw cancellation
     } catch (_: IllegalArgumentException) {
       return false
     } catch (_: IllegalStateException) {
@@ -634,6 +637,8 @@ class DefaultEditorFacade(
   ): Boolean = try {
     snapshot.coordinateAt(offset, TextCoordinateEncoding.UTF8)
     true
+  } catch (cancellation: CancellationException) {
+    throw cancellation
   } catch (_: IllegalArgumentException) {
     false
   } catch (_: IllegalStateException) {
