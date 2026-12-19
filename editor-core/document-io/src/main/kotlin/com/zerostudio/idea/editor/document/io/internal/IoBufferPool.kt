@@ -15,7 +15,10 @@ class IoBufferPool(
   inner class Lease internal constructor(val bytes: ByteArray) : AutoCloseable {
     private val closed = AtomicBoolean(false)
     override fun close() {
-      if (closed.compareAndSet(false, true) && bytes.size == bufferSize) pool.offer(bytes)
+      if (closed.compareAndSet(false, true) && bytes.size == bufferSize) {
+        bytes.fill(0)
+        pool.offer(bytes)
+      }
     }
   }
 
