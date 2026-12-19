@@ -89,11 +89,10 @@ public data class FeatureFlagChanged(
 public data class ConfigurationLoaded(
   /** Stable identity of the configuration being loaded or rejected.
    */
-  public val configurationId: String,
+  public val configurationId: ResourceId,
   public val revision: ContractRevision,
 ) : SettingsEvent {
   init {
-    requireStableId(configurationId, "configurationId")
   }
 }
 
