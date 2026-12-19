@@ -51,8 +51,8 @@ public data class FileChanged(
 ) : WorkspaceEvent {
   init {
     require((transition == FileTransition.MOVED || transition == FileTransition.RENAMED) ==
-      (previousPath != null)) {
-      "A previousPath is required only for move and rename events"
+      (previousPath != null && previousPath != path)) {
+      "Move and rename events require a distinct previousPath; other transitions forbid it"
     }
   }
 }
