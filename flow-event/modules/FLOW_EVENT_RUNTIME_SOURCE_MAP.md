@@ -488,3 +488,6 @@ The branch also adds a disabled-observer fast path (no observation start timesta
 **Known contract blocker:** current Contracts sources expose per-domain event topics and `ContractSchemaVersions`, but do not expose `DomainContractCatalog` or a domain descriptor with `allowedScopeTypes`. `DomainContractExtensions.kt` is therefore not present. Do not create a Runtime-local shadow catalog; add and review the Contracts-owned catalog first.
 
 The test tree currently contains 8 files, not the 14-file target. No missing tests are counted as accepted, and no exact-head Runtime `test/check` result is claimed by this source inventory. [EXT] files remain absent until real call sites are available.
+
+
+R1 follow-up correction: `EventHubRegistry.find` returns null for a non-OPEN Hub but retains it in the registry's ownership collection. Removing a CLOSING Hub would let registry close finish before the Hub teardown and suppress the Hub's close failure. SubscriptionGroup completion-driven auto-eviction remains dependent on the completion-aware Core subscription API from PR #658; it is not yet implemented against the current main API.
