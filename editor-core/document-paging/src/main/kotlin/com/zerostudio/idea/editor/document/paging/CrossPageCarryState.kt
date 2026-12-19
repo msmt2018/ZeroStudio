@@ -39,6 +39,27 @@ data class CrossPageCarryState(
     tokenContinuation = tokenContinuation.copyOf(),
   )
 
+  override fun equals(other: Any?): Boolean {
+    if (this === other) return true
+    if (other !is CrossPageCarryState) return false
+    return pendingUtf8Bytes.contentEquals(other.pendingUtf8Bytes) &&
+      pendingCarriageReturn == other.pendingCarriageReturn &&
+      parserContinuation.contentEquals(other.parserContinuation) &&
+      tokenContinuation.contentEquals(other.tokenContinuation) &&
+      maximumParserContinuationBytes == other.maximumParserContinuationBytes &&
+      maximumTokenContinuationBytes == other.maximumTokenContinuationBytes
+  }
+
+  override fun hashCode(): Int {
+    var result = pendingUtf8Bytes.contentHashCode()
+    result = 31 * result + pendingCarriageReturn.hashCode()
+    result = 31 * result + parserContinuation.contentHashCode()
+    result = 31 * result + tokenContinuation.contentHashCode()
+    result = 31 * result + maximumParserContinuationBytes
+    result = 31 * result + maximumTokenContinuationBytes
+    return result
+  }
+
   companion object {
     const val MAX_UTF8_PREFIX_BYTES = 3
     const val DEFAULT_MAX_CONTINUATION_BYTES = 4 * 1024
