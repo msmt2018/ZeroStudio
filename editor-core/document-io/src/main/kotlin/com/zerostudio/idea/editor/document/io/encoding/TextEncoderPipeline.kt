@@ -31,7 +31,7 @@ class TextEncoderPipeline(private val outputBufferBytes: Int = 64 * 1024) {
       .onUnmappableCharacter(if (replaceUnmappable) CodingErrorAction.REPLACE else CodingErrorAction.REPORT)
     private val bytes = ByteBuffer.allocate(outputBufferBytes)
     private var finished = false
-    var bytesWritten: Long = 0L
+    var bytesWritten: Long = BomCodec.byteLength(com.zerostudio.idea.editor.api.model.TextBom.NONE).toLong()
       private set
 
     fun write(text: CharSequence) {
