@@ -12,6 +12,7 @@ import com.zerostudio.idea.editor.document.io.encoding.BomCodec
 import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
 import com.zerostudio.idea.editor.document.io.metadata.LineEndingKind
 import com.zerostudio.idea.editor.document.io.provider.DefaultDocumentProviderRouter
+import com.zerostudio.idea.editor.document.io.recovery.RecoveryCleanupCoordinator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +28,7 @@ class DocumentSaveCoordinator(
   private val metadataStore: DocumentIoMetadataStore,
   private val saver: StreamingDocumentSaver = StreamingDocumentSaver(),
   private val conflictDetector: SaveConflictDetector = SaveConflictDetector(),
+  private val recoveryCleanup: RecoveryCleanupCoordinator? = null,
 ) {
   private class LockEntry {
     val mutex = Mutex()
@@ -47,7 +49,10 @@ class DocumentSaveCoordinator(
     try {
       val source = DocumentSource(initial.resource.uri, initial.resource.displayName, initial.resource.mimeType)
       val result = persist(snapshot, initial, source, options, checkSourceConflict = true)
-      if (result is SaveResult.Saved) document.history.markSaved(snapshot.version)
+      if (result is SaveResult.Saved) {
+        document.history.markSaved(snapshot.version)
+        recoveryCleanup?.afterDurableSave(snapshot.version, document.version)
+      }
       result
     } finally {
       snapshot.close()
@@ -65,7 +70,10 @@ class DocumentSaveCoordinator(
     try {
       val sameSource = destination.uri.normalize() == initial.resource.uri.normalize()
       val saved = persist(snapshot, initial, destination, options, checkSourceConflict = sameSource)
-      if (saved is SaveResult.Saved) document.history.markSaved(snapshot.version)
+      if (saved is SaveResult.Saved) {
+        document.history.markSaved(snapshot.version)
+        recoveryCleanup?.afterDurableSave(snapshot.version, document.version)
+      }
       saved
     } finally {
       snapshot.close()
