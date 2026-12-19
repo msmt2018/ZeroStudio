@@ -38,7 +38,9 @@ class RecoveryRetentionManager(private val policy: RecoveryRetentionPolicy = Rec
       val tooOld = nowMillis - candidate.lastModifiedAtMillis > policy.maximumAgeMillis
       val tooMany = count > policy.maximumSessions
       val tooLarge = total > policy.maximumTotalBytes
-      if ((tooOld || tooMany || tooLarge) && protected.none { it.sessionId == candidate.sessionId }) {
+      val tooLargeForDocument = candidate.bytes > policy.maximumJournalBytesPerDocument
+      if ((tooOld || tooMany || tooLarge || tooLargeForDocument) &&
+        protected.none { it.sessionId == candidate.sessionId }) {
         result += candidate.sessionId
         total -= candidate.bytes
         count--
