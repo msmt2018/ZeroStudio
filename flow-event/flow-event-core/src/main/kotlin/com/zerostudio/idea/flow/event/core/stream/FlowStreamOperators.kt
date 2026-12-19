@@ -30,7 +30,7 @@ public fun <T> Flow<T>.chunkedBySizeOrTime(
     "windowNanos must be within the safe positive monotonic interval"
   }
 
-  return channelFlow {
+  return (channelFlow {
     val input = Channel<T>(Channel.RENDEZVOUS)
     val timerSignals = Channel<Long>(Channel.CONFLATED)
     val producer = launch {
@@ -96,7 +96,7 @@ public fun <T> Flow<T>.chunkedBySizeOrTime(
       input.cancel()
       timerSignals.cancel()
     }
-  }.buffer(Channel.RENDEZVOUS)
+  }).buffer(Channel.RENDEZVOUS)
 }
 
 /** Emits at most the first upstream value in each [windowNanos] interval. */
