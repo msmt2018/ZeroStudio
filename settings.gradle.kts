@@ -194,6 +194,7 @@ include(
     ":editor-core:editor-core",
     ":editor-core:editor-language",
     ":editor-core:editor-lsp",
+    ":editor-core:editor-lsp-android",
     ":editor-core:editor-presentation",
     ":editor-core:editor-runtime",
     ":editor-core:editor-tools",
