@@ -39,7 +39,7 @@ class EncodingProbe(
     val detection = detectionService.detect(
       EncodingDetectionInput(
         sample = sample.copyOf(count),
-        totalByteLength = total ?: count.toLong(),
+        totalByteLength = total ?: Long.MAX_VALUE,
         isCompleteSample = complete,
         fileName = handle.metadata.displayName,
       ),
