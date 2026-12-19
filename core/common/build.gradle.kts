@@ -53,15 +53,17 @@ dependencies {
   api(projects.utilities.flashbar)
   api(projects.utilities.shared)
 
-  val composeBom = platform("androidx.compose:compose-bom:2025.11.00")
+  val composeBom = platform(libs.androidx.compose.bom)
 
   implementation("androidx.core:core-ktx:1.16.0")
   implementation("androidx.activity:activity-compose:1.10.1")
-  implementation(composeBom)
-  implementation("androidx.compose.ui:ui")
-  implementation("androidx.compose.ui:ui-graphics")
-  implementation("androidx.compose.ui:ui-tooling-preview")
-  implementation("androidx.compose.material3:material3")
+  api(composeBom)
+  api(libs.androidx.compose.ui)
+  api(libs.androidx.compose.ui.graphics)
+  api(libs.androidx.compose.ui.tooling.preview)
+  api(libs.androidx.compose.material3)
+  api(libs.haze)
+  api(libs.haze.blur)
   implementation("androidx.compose.material:material-icons-extended")
 
   testImplementation(libs.tests.junit)
