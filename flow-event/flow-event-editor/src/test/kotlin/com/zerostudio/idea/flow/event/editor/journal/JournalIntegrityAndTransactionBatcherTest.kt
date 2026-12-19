@@ -13,6 +13,18 @@ import com.zerostudio.idea.flow.event.editor.model.Utf8ByteLength
 import com.zerostudio.idea.flow.event.editor.transaction.TransactionBatcher
 import com.zerostudio.idea.flow.event.editor.transaction.TransactionBatcherConfig
 import com.zerostudio.idea.flow.event.editor.transaction.TransactionBatchingMode
+import com.zerostudio.idea.flow.event.editor.api.CommittedDocumentTransactionSource
+import com.zerostudio.idea.flow.event.editor.api.EditorEventAdapter
+import com.zerostudio.idea.flow.event.editor.stream.DocumentChangeDispatcher
+import com.zerostudio.idea.flow.event.editor.stream.DocumentChangeStream
+import com.zerostudio.idea.flow.event.editor.stream.DocumentStreamClosePolicy
+import com.zerostudio.idea.flow.event.editor.transaction.CommittedTransactionInput
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -69,6 +81,58 @@ public class JournalIntegrityAndTransactionBatcherTest {
     assertEquals(1, emitted.size)
     assertEquals(2, emitted.single().changes.size)
     assertEquals(0, batcher.pendingTransactionCount)
+  }
+
+  @Test
+  public fun adapterDispatchesOneInteractiveCommitBeforeSourceCompletes() = runBlocking {
+    val documentId = DocumentId("adapter-test-document")
+    val input = CommittedTransactionInput(
+      documentId = documentId,
+      projectId = null,
+      streamGeneration = StreamGeneration(1L),
+      sequence = DocumentSequence(1L),
+      beforeRevision = DocumentRevision(0L),
+      afterRevision = DocumentRevision(1L),
+      transactionId = TransactionId("adapter-test-transaction"),
+      operationId = null,
+      sourceEditorInstanceId = null,
+      origin = CommitOrigin.USER,
+      edits = listOf(
+        TextEditDescriptor(
+          range = TextByteRange(0L, 0L),
+          insertedByteLength = 1L,
+          inlineReplacement = "x",
+        ),
+      ),
+      changedRangesAfterCommit = listOf(TextByteRange(0L, 1L)),
+    )
+    val stream = DocumentChangeStream(
+      documentId = documentId,
+      streamGeneration = StreamGeneration(1L),
+      initialRevision = DocumentRevision(0L),
+      initialSequence = DocumentSequence(0L),
+    )
+    val adapter = EditorEventAdapter(
+      documentId = documentId,
+      source = CommittedDocumentTransactionSource {
+        flow {
+          emit(input)
+          awaitCancellation()
+        }
+      },
+      dispatcher = DocumentChangeDispatcher(stream),
+    )
+
+    val job = adapter.start(this)
+    try {
+      withTimeout(1_000L) {
+        stream.state.first { it.lastCommittedSequence == DocumentSequence(1L) }
+      }
+      assertEquals(DocumentRevision(1L), stream.state.value.lastCommittedRevision)
+    } finally {
+      job.cancelAndJoin()
+      stream.close(DocumentStreamClosePolicy.IMMEDIATE)
+    }
   }
 
   private fun change(

@@ -114,15 +114,17 @@ public class EditorEventAdapter(
               }
 
               val input = received.getOrThrow()
-              val wasEmpty = batcher.pendingTransactionCount == 0
+              val pendingBeforeAppend = batcher.pendingTransactionCount
               val change = CommittedTransactionMapper.map(input)
-              batcher.append(change).forEach { batch ->
+              val emitted = batcher.append(change)
+              emitted.forEach { batch ->
                 dispatch(batch, onDispatchResult, onJournalRejected)
               }
-              if (wasEmpty && batcher.pendingTransactionCount > 0) {
-                pendingSinceNanos = System.nanoTime()
-              } else if (batcher.pendingTransactionCount == 0) {
+              if (batcher.pendingTransactionCount == 0) {
                 pendingSinceNanos = 0L
+              } else if (pendingBeforeAppend == 0 || emitted.isNotEmpty()) {
+                // A non-contiguous append may flush the previous burst and start a new one.
+                pendingSinceNanos = System.nanoTime()
               }
             }
           } finally {
