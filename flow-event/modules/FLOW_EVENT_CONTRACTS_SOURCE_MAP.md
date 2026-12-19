@@ -72,7 +72,7 @@ flow-event/flow-event-contracts/
 | ByteQuantity.kt | 非负字节数量 |
 | CollectionSnapshots.kt | list/set/EnumSet 防御性不可变快照 |
 | ContractRevision.kt | Core EventVersion 的业务 revision alias |
-| ContractSchemaVersions.kt | 18 个 Topic 的结构版本；Network 为 v2，其余 v1 |
+| ContractSchemaVersions.kt | 18 个 Topic 的结构版本；v2：INTERACTION/WORKSPACE/PROJECT_BUILD/TERMINAL/DEBUGGER/NETWORK/STORAGE/SETTINGS/PLUGIN/GIT/SEARCH/ASSISTANT/SECURITY；v1：EDITOR/LANGUAGE_SERVER/PREVIEW/LIFECYCLE/COLLABORATION |
 | PayloadPolicy.kt | ContractKind、PrivacyTier、DomainPayloadBudget |
 | DomainCatalog.kt | 18 域唯一治理目录及 O(1) domain/topic 索引 |
 
