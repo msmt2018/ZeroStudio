@@ -67,7 +67,7 @@ class ManagedFlowSubscriptionTest {
     val source = MutableSharedFlow<EventEnvelope<Signal>>(extraBufferCapacity = 1)
     val ready = CompletableDeferred<Unit>()
     val received = CompletableDeferred<Int>()
-    val handle = source.asSharedFlow().subscribeIn(
+    val handle = source.subscribeIn(
       ownerScope = owner,
       options = SubscriptionOptions(),
       onSubscriptionReady = { ready.complete(Unit) },
