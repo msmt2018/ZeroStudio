@@ -118,7 +118,7 @@ class FileRecoveryCheckpointStore(
       }
       val lineCount = input.readLong()
       val packedLength = input.readInt()
-      require(lineCount >= 0L && packedLength >= 0 && packedLength.toLong() == (lineCount + 3L) / 4L)
+      require(lineCount >= 0L && packedLength in 0..MAX_PACKED_BYTES && packedLength.toLong() == (lineCount + 3L) / 4L)
       val packed = ByteArray(packedLength)
       input.readFully(packed)
       val outputCharset = input.readUTF()
@@ -172,5 +172,6 @@ class FileRecoveryCheckpointStore(
   companion object {
     private const val META_MAGIC = 0x5A524350
     private const val META_VERSION = 2
+    private const val MAX_PACKED_BYTES = 256 * 1024 * 1024
   }
 }
