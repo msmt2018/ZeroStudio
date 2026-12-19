@@ -107,7 +107,12 @@ class FileRecoveryCheckpointStore(
       val hash = input.readUTF()
       val charset = input.readUTF()
       val bom = input.readUTF()
-      val finalNewline = if (input.readByte().toInt() == -1) null else input.readBoolean()
+      val finalNewline = when (input.readByte().toInt()) {
+        -1 -> null
+        0 -> false
+        1 -> true
+        else -> throw IllegalArgumentException("Invalid final-newline flag")
+      }
       val runCount = input.readInt()
       require(runCount in 0..MAX_RUNS)
       val runs = ArrayList<LineEndingMap.Run>(runCount)
@@ -126,7 +131,7 @@ class FileRecoveryCheckpointStore(
     val destination = metadataPath(Path.of(checkpoint.contentPath))
     val temporary = destination.resolveSibling(destination.fileName.toString() + ".tmp")
     FileOutputStream(temporary.toFile()).use { file ->
-      DataOutputStream(file).use { output ->
+      val output = DataOutputStream(file)
         output.writeInt(META_MAGIC)
         output.writeInt(META_VERSION)
         output.writeUTF(checkpoint.documentId.value)
@@ -145,9 +150,8 @@ class FileRecoveryCheckpointStore(
           output.writeInt(it.kind.ordinal)
           output.writeLong(it.lineCount)
         }
-        output.flush()
-        file.fd.sync()
-      }
+      output.flush()
+      file.fd.sync()
     }
     moveCommitted(temporary, destination)
   }
