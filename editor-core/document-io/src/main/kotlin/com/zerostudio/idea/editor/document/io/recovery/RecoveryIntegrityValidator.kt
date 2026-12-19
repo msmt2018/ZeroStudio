@@ -12,13 +12,14 @@ data class RecoveryIntegrityReport(
 class RecoveryIntegrityValidator {
   suspend fun validate(store: RecoveryJournalStore): RecoveryIntegrityReport {
     var count = 0L
-    var sequence = 0L
+    var sequence: Long? = null
     var version: Long? = null
     var failure: String? = null
     try {
       store.forEachRecord { record ->
-        if (record.sequence != sequence + 1L) {
-          failure = "Expected sequence ${sequence + 1L}, got ${record.sequence}"
+        val previousSequence = sequence
+        if (record.sequence <= 0L || (previousSequence != null && record.sequence != previousSequence + 1L)) {
+          failure = "Recovery sequence is not contiguous at ${record.sequence}"
           throw StopValidation()
         }
         if (version != null && record.baseVersion.value != version) {
@@ -36,7 +37,7 @@ class RecoveryIntegrityValidator {
     } catch (error: Throwable) {
       failure = error.message ?: error.javaClass.simpleName
     }
-    return RecoveryIntegrityReport(count, sequence, version, failure)
+    return RecoveryIntegrityReport(count, sequence ?: 0L, version, failure)
   }
 
   private class StopValidation : RuntimeException()
