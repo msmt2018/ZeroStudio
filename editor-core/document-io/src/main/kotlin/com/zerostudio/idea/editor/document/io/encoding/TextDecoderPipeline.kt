@@ -27,6 +27,7 @@ class TextDecoderPipeline(
     charset: Charset,
     invalidPolicy: InvalidByteSequencePolicy,
     unmappablePolicy: UnmappableCharacterPolicy,
+    onProgress: ((bytesRead: Long, decodedCharacters: Long) -> Unit)? = null,
     onChunk: (String) -> Unit,
   ): DecodeStatistics = withContext(dispatcher) {
     val counter = AtomicLong()
@@ -48,6 +49,7 @@ class TextDecoderPipeline(
         if (count == 0) continue
         onChunk(String(buffer, 0, count))
         characters = Math.addExact(characters, count.toLong())
+        onProgress?.invoke(counter.get(), characters)
       }
     }
     DecodeStatistics(counter.get(), characters)
