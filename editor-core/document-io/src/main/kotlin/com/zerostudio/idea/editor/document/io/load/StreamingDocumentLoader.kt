@@ -66,7 +66,8 @@ class StreamingDocumentLoader(
     } catch (cancelled: CancellationException) {
       throw cancelled
     } finally {
-      plan.input.close()
+      runCatching { plan.input.close() }
+      plan.inputHandle.close()
     }
   }
 }
