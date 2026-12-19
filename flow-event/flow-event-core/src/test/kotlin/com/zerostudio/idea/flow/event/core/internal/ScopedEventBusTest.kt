@@ -36,6 +36,32 @@ class ScopedEventBusTest {
   private data class Signal(val value: Int) : Event
 
   @Test
+  fun rejectsConflictingTypedTopologyWhenExactPartitionAlreadyExists() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("scoped.topology.existing-partition")
+    val firstRoot = scope("topology-root-a", EventScopeType.APPLICATION)
+    val secondRoot = scope("topology-root-b", EventScopeType.APPLICATION)
+    val registeredScope = scope("topology-shared-child", EventScopeType.PROJECT, firstRoot)
+    val conflictingScope = scope("topology-shared-child", EventScopeType.PROJECT, secondRoot)
+    val collector = launch {
+      bus.eventsScoped(topic, registeredScope, EventScopeMatcher.Mode.EXACT).collect { }
+    }
+    awaitSubscribers(bus, topic, registeredScope to EventScopeMatcher.Mode.EXACT)
+
+    try {
+      bus.eventsScoped(topic, conflictingScope, EventScopeMatcher.Mode.EXACT).collect { }
+      throw AssertionError("Expected conflicting scope ancestry to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("Conflicting scope topology"))
+    }
+
+    assertEquals(1, bus.subscriberCount(topic, registeredScope, EventScopeMatcher.Mode.EXACT))
+    collector.cancelAndJoin()
+    awaitPartitions(bus, 0)
+    bus.close()
+  }
+
+  @Test
   fun routesToAllMatchingAncestorsWithoutCrossingSiblingScopes() = runBlocking {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<Signal>("scoped.route.ancestors")
