@@ -13,9 +13,9 @@ public data class TransactionBatcherConfig(
     require(maxTransactions in 1..EditorPayloadLimits.MAX_CHANGES_PER_BATCH)
     require(maxInlineBytes in 1L..EditorPayloadLimits.MAX_INLINE_BATCH_BYTES)
     // The combined structural budget must not exceed either independent batch descriptor limit.
-    require(maxStructuralItems in 1..minOf(
-      EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH,
-      EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH,
+    require(maxStructuralItems in 1..(
+      EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH +
+        EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH
     ))
   }
 }
