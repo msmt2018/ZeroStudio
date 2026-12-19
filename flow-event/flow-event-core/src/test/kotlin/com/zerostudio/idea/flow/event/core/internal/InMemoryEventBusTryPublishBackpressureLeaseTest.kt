@@ -37,7 +37,7 @@ public class InMemoryEventBusTryPublishBackpressureLeaseTest {
       assertTrue("Unexpectedly large in-flight buffer", nextId <= 8)
     }
     assertEquals(0, bus.activePublisherCount(scopeId))
-    assertEquals(0, bus.activePublisherCount(scopeId))
+    assertTrue(bus.snapshot(listOf(scopeId)).backpressureRejections > 0L)
     release.complete(Unit)
     collector.cancelAndJoin()
     withTimeout(TIMEOUT) { while (bus.activeUpstreamCount != 0) yield() }
