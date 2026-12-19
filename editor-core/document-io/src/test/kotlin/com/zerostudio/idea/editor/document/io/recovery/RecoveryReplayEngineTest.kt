@@ -26,6 +26,7 @@ class RecoveryReplayEngineTest {
   private class MemoryStore(private val records: List<RecoveryRecord>) : RecoveryJournalStore {
     override suspend fun append(record: RecoveryRecord) = Unit
     override suspend fun sync() = Unit
+    override suspend fun lastRecord() = records.lastOrNull()
     override suspend fun forEachRecord(consumer: suspend (RecoveryRecord) -> Unit) { records.forEach { consumer(it) } }
     override suspend fun truncateAfter(sequence: Long) = Unit
     override suspend fun delete() = Unit
