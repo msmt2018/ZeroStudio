@@ -2,26 +2,41 @@ package com.zerostudio.idea.editor.document.io.metadata
 
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata
-import java.util.concurrent.ConcurrentHashMap
+import java.util.LinkedHashMap
 
-class DocumentIoMetadataStore {
-  private val values = ConcurrentHashMap<DocumentId, DocumentInitialMetadata>()
+/** Bounded metadata side store; it never owns document text or snapshots. */
+class DocumentIoMetadataStore(private val maximumEntries: Int = 512) {
+  private val lock = Any()
+  private val values = LinkedHashMap<DocumentId, DocumentInitialMetadata>(16, 0.75f, true)
 
-  fun put(documentId: DocumentId, metadata: DocumentInitialMetadata) {
+  init { require(maximumEntries > 0) }
+
+  fun put(documentId: DocumentId, metadata: DocumentInitialMetadata) = synchronized(lock) {
     values[documentId] = metadata
-  }
-
-  fun get(documentId: DocumentId): DocumentInitialMetadata? = values[documentId]
-
-  fun update(documentId: DocumentId, transform: (DocumentInitialMetadata) -> DocumentInitialMetadata): Boolean {
-    var updated = false
-    values.computeIfPresent(documentId) { _, current ->
-      updated = true
-      transform(current)
+    while (values.size > maximumEntries) {
+      val eldest = values.entries.iterator()
+      if (eldest.hasNext()) {
+        eldest.next()
+        eldest.remove()
+      } else break
     }
-    return updated
   }
 
-  fun remove(documentId: DocumentId): DocumentInitialMetadata? = values.remove(documentId)
-  fun clear() = values.clear()
+  fun get(documentId: DocumentId): DocumentInitialMetadata? = synchronized(lock) {
+    values[documentId]
+  }
+
+  fun update(documentId: DocumentId, transform: (DocumentInitialMetadata) -> DocumentInitialMetadata): Boolean =
+    synchronized(lock) {
+      val current = values[documentId] ?: return@synchronized false
+      values[documentId] = transform(current)
+      true
+    }
+
+  fun remove(documentId: DocumentId): DocumentInitialMetadata? = synchronized(lock) {
+    values.remove(documentId)
+  }
+
+  fun clear() = synchronized(lock) { values.clear() }
+  fun size(): Int = synchronized(lock) { values.size }
 }
