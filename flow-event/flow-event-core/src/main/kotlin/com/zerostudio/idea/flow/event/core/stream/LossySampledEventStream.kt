@@ -21,6 +21,7 @@ public class LossySampledEventStream<T>(
   private val onDropped: ((T) -> Unit)? = null,
 ) {
   private val dropped = AtomicLong(0L)
+  private val offerLock = Any()
 
   init {
     require(capacity > 0) { "Lossy sampled stream capacity must be positive" }
@@ -52,15 +53,16 @@ public class LossySampledEventStream<T>(
    * Dropped means at least one element was discarded during this offer. With DROP_OLDEST the
    * newly offered value may still have been accepted; the result reports observed loss.
    */
-  public fun tryEmit(value: T): StreamEmissionResult {
+  public fun tryEmit(value: T): StreamEmissionResult = synchronized(offerLock) {
     val before = dropped.get()
     val result: ChannelResult<Unit> = channel.trySend(value)
     if (result.isFailure) {
-      return if (result.isClosed) StreamEmissionResult.Closed else StreamEmissionResult.BufferFull
+      if (result.isClosed) StreamEmissionResult.Closed else StreamEmissionResult.BufferFull
+    } else {
+      val after = dropped.get()
+      if (after != before) StreamEmissionResult.Dropped(after - before)
+      else StreamEmissionResult.Accepted(0)
     }
-    val after = dropped.get()
-    return if (after != before) StreamEmissionResult.Dropped(after - before)
-    else StreamEmissionResult.Accepted(0)
   }
 
   /** Closes the queue while allowing already accepted values to drain. */
