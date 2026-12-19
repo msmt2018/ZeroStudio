@@ -1,7 +1,18 @@
 /*
- * This file is part of ZeroStudio.
- * Copyright (C) 2026 android_zero
- * SPDX-License-Identifier: GPL-3.0-or-later
+ *  This file is part of AndroidIDE.
+ *
+ *  AndroidIDE is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  AndroidIDE is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
  */
 
 import com.zerostudio.idea.build.config.BuildConfig
@@ -9,9 +20,13 @@ import com.zerostudio.idea.build.config.BuildConfig
 plugins {
   id("com.android.library")
   id("kotlin-android")
+  id("org.jetbrains.kotlin.plugin.compose")
 }
 
-android { namespace = "${BuildConfig.packageName}.common" }
+android {
+  namespace = "${BuildConfig.packageName}.common"
+  buildFeatures { compose = true }
+}
 
 dependencies {
   api(projects.editorCore.soraEditor)
@@ -28,11 +43,10 @@ dependencies {
   api(libs.androidx.animated.vectors)
   api(libs.androidx.nav.ui)
   api(libs.androidx.nav.fragment)
-  api(libs.androidx.window.v1alpha9)
-  implementation(libs.androidx.datastore.preferences)
 
   api(libs.androidx.core.ktx)
   api(libs.common.kotlin)
+
 
   api(projects.core.resources)
   api(projects.editor.lexers)
@@ -43,17 +57,15 @@ dependencies {
   api(projects.utilities.flashbar)
   api(projects.utilities.shared)
 
-  val composeBom = platform("androidx.compose:compose-bom:2025.11.00")
-
-  implementation("androidx.core:core-ktx:1.16.0")
-  implementation("androidx.activity:activity-compose:1.10.1")
-  implementation(composeBom)
-  implementation("androidx.compose.ui:ui")
-  implementation("androidx.compose.foundation:foundation")
-  implementation("androidx.compose.ui:ui-graphics")
-  implementation("androidx.compose.ui:ui-tooling-preview")
-  implementation("androidx.compose.material3:material3")
-  implementation("androidx.compose.material:material-icons-extended")
+  api(platform(libs.androidx.compose.bom))
+  api("androidx.compose.ui:ui")
+  api("androidx.compose.ui:ui-graphics")
+  api("androidx.compose.foundation:foundation")
+  api("androidx.compose.material3:material3")
+  api("androidx.compose.material:material-icons-extended")
+  api("androidx.compose.material3.adaptive:adaptive:1.3.0")
+  api(libs.androidx.window.v1alpha9)
+  api(libs.haze)
 
   testImplementation(libs.tests.junit)
   testImplementation(libs.tests.google.truth)

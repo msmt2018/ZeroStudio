@@ -21,6 +21,7 @@ package com.zerostudio.idea.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Trace
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.zerostudio.idea.BuildConfig
 import com.zerostudio.idea.activities.editor.IDELogcatReader
@@ -42,7 +43,6 @@ import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.resources.localization.LocaleProvider
-import com.zerostudio.idea.ui.themes.old.LegacyThemeRuntime
 import com.zerostudio.idea.utils.RecyclableObjectPool
 import com.zerostudio.idea.utils.flashError
 import dagger.hilt.android.HiltAndroidApp
@@ -140,8 +140,6 @@ class IDEApplication : BaseApplication() {
       )
     }
     flowEventScope.launch { connectivityEventBridge.run() }
-
-    LegacyThemeRuntime.initialize(this)
 
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
@@ -309,12 +307,7 @@ class IDEApplication : BaseApplication() {
           stopLogcatReader()
         }
       }
-      GeneralPreferences.UI_MODE -> {
-        val mode = GeneralPreferences.uiMode
-        if (mode != AppCompatDelegate.getDefaultNightMode()) {
-          LegacyThemeRuntime.applyNightMode(mode)
-        }
-      }
+      GeneralPreferences.UI_MODE -> Unit // Compose appearance is driven by ZeroStudioThemePreferenceStore.
       GeneralPreferences.SELECTED_LOCALE -> {
         val selectedLocale = GeneralPreferences.selectedLocale
         val localeListCompat =
