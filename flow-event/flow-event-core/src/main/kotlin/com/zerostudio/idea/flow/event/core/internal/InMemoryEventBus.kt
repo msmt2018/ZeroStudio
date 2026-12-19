@@ -499,8 +499,6 @@ public class InMemoryEventBus(
     if (acceptedImmediately) return true
     if (stream.closedSignal.isCompleted) return false
 
-    if (stream.closedSignal.isCompleted) return false
-
     // The emitter belongs to the bus lifetime, not the publisher Job. A child of a local
     // coroutineScope would make that scope wait for SharedFlow.emit to finish even after close
     // selected the shutdown signal. The bus-owned SupervisorJob lets close release publishers
