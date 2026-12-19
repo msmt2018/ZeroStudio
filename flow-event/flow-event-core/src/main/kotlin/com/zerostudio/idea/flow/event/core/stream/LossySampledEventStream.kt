@@ -56,7 +56,7 @@ public class LossySampledEventStream<T>(
     val before = dropped.get()
     val result: ChannelResult<Unit> = channel.trySend(value)
     if (result.isFailure) {
-      return if (channel.isClosedForSend) StreamEmissionResult.Closed else StreamEmissionResult.BufferFull
+      return if (result.isClosed) StreamEmissionResult.Closed else StreamEmissionResult.BufferFull
     }
     val after = dropped.get()
     return if (after != before) StreamEmissionResult.Dropped(after - before)
