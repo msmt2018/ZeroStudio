@@ -76,6 +76,7 @@ class FileDocumentProvider(override val id: String = "file") : DocumentProvider 
           }
         },
         abortAction = { withContext(Dispatchers.IO) { Files.deleteIfExists(temporary) } },
+        closeAction = { runCatching { Files.deleteIfExists(temporary) } },
       )
     }
 
