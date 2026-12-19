@@ -38,8 +38,7 @@ public enum class NetworkTransportType {
  */
 public class ConnectivityChanged(
   public val connectivity: Connectivity,
-  /** Bounded platform network classification label; no URL or request payload is included.
-   */
+  /** Finite transport classification; null when no single transport can be named. */
   public val networkType: NetworkTransportType? = null,
   public val hasNetwork: Boolean = connectivity != Connectivity.DISCONNECTED,
   public val hasInternetCapability: Boolean = connectivity == Connectivity.CONNECTED,
