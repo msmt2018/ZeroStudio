@@ -100,13 +100,12 @@ public class DocumentChangeStream(
 
   public fun events(registration: DocumentConsumerRegistration): Flow<DocumentChange> =
     merge(
-      messages.asSharedFlow(),
+      messages.asSharedFlow().onSubscription { attach(registration) },
       flow {
         closedSignal.await()
         emit(DocumentStreamMessage.Closed)
       },
     )
-      .onSubscription { attach(registration) }
       .takeWhile { it !is DocumentStreamMessage.Closed }
       .transform { message ->
         if (message is DocumentStreamMessage.Batch) {
