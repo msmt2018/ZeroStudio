@@ -80,7 +80,7 @@ class EncodingChangeCoordinator(
       }
       val proposed = current.copy(outputEncoding = request.targetEncoding, outputBom = bom)
       val warnings = buildSet {
-        if (target.newEncoder().isLegalReplacement.not()) add(EncodingChangeWarning.OUTPUT_ENCODING_IS_STATEFUL)
+        if (registry.find(request.targetEncoding)?.isStateful == true) add(EncodingChangeWarning.OUTPUT_ENCODING_IS_STATEFUL)
       }
       return EncodingChangePreview(
         documentId = documentId,
@@ -89,8 +89,8 @@ class EncodingChangeCoordinator(
         proposedState = proposed,
         originalByteLength = snapshot.byteLength,
         estimatedOutputByteLength = session.bytesWritten,
-        unmappableCodePointCount = 0L,
-        invalidByteSequenceCount = 0L,
+        unmappableCodePointCount = null,
+        invalidByteSequenceCount = null,
         preservesUnicodeText = true,
         canApply = true,
         warnings = warnings,
