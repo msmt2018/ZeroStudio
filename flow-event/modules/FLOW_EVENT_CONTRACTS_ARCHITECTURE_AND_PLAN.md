@@ -136,4 +136,6 @@ Command/Clipboard、Test/Coverage、Toolchain、App Update/Install、Consent/Ent
 - **P4 E1–E9**：未启用，按真实 producer/consumer 门禁执行。
 - **P5 downstream/ABI**：尚未完成；需联合编译和 ABI 基线。
 
+**Schema 当前版本：** v2：INTERACTION、WORKSPACE、PROJECT_BUILD、TERMINAL、DEBUGGER、NETWORK、STORAGE、SETTINGS、PLUGIN、GIT、SEARCH、ASSISTANT、SECURITY；v1：EDITOR、LANGUAGE_SERVER、PREVIEW、LIFECYCLE、COLLABORATION。提升版本是因为本轮对已有 payload 字段类型/不变量做了破坏性收紧。
+
 **当前验收状态：源码重构进行中；不标记 P1–P3 Accepted，不宣称 CI 通过，不宣称 ABI 冻结。**
