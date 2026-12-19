@@ -5,7 +5,6 @@ import com.zerostudio.idea.editor.api.model.DocumentEncodingState
 import com.zerostudio.idea.editor.api.model.LineEnding
 import com.zerostudio.idea.editor.api.model.TextBom
 import com.zerostudio.idea.editor.document.io.api.DocumentResourceMetadata
-import com.zerostudio.idea.editor.document.io.metadata.LineEndingKind
 import com.zerostudio.idea.editor.document.io.metadata.LineEndingMap
 
 data class DocumentInitialMetadata(
@@ -15,6 +14,7 @@ data class DocumentInitialMetadata(
   val lineEndingMap: LineEndingMap = LineEndingMap(emptyList()),
   val lineEndingCounts: Map<String, Long> = emptyMap(),
   val hasFinalNewline: Boolean? = null,
+  val preserveMixedLineEndings: Boolean = true,
 ) {
   fun toDocumentMetadata(readOnly: Boolean): DocumentMetadata {
     val lineEnding = when {
