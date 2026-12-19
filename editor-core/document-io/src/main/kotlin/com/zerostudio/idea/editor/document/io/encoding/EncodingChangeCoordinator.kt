@@ -8,6 +8,8 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextBom
 import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.OutputStream
 import java.nio.charset.Charset
 import java.nio.charset.CharacterCodingException
