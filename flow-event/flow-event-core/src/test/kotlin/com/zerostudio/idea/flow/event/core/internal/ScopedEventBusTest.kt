@@ -105,6 +105,42 @@ class ScopedEventBusTest {
   }
 
   @Test
+  fun legacyAndTypedExactSubscriptionsShareOneScopeWithoutSyntheticTopologyConflicts() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("scoped.route.legacy-typed-interoperability")
+    val typedScope = scope("shared-legacy-typed", EventScopeType.PROJECT)
+    val legacyEvents = async {
+      bus.events(topic, typedScope.id).take(2).toList()
+    }
+    val typedEvents = async {
+      bus.eventsScoped(topic, typedScope, EventScopeMatcher.Mode.EXACT).take(2).toList()
+    }
+
+    awaitSubscribers(
+      bus,
+      topic,
+      typedScope to EventScopeMatcher.Mode.EXACT,
+    )
+    withTimeout(2_000L) {
+      while (bus.subscriberCount(topic, typedScope.id) < 2) yield()
+    }
+
+    assertEquals(
+      ScopedDeliveryResult.Accepted(2),
+      bus.publishScoped(topic, Signal(11), typedScope, metadata(typedScope.id)),
+    )
+    assertEquals(
+      com.zerostudio.idea.flow.event.core.delivery.DeliveryResult.Accepted(2),
+      bus.publish(topic, Signal(12), metadata(typedScope.id)),
+    )
+
+    assertEquals(listOf(11, 12), legacyEvents.await().map { it.payload.value })
+    assertEquals(listOf(11, 12), typedEvents.await().map { it.payload.value })
+    awaitPartitions(bus, 0)
+    bus.close()
+  }
+
+  @Test
   fun managedHierarchicalSubscriptionCanBeCancelledAndReleasesItsPartition() = runBlocking {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<Signal>("scoped.subscription.lifecycle")
