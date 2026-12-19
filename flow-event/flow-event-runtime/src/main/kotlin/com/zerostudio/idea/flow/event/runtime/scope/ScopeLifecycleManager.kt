@@ -12,13 +12,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
 
-/** Lifecycle of a manager and the child scopes it owns. */
-public enum class ScopeManagerState {
-  OPEN,
-  CLOSING,
-  CLOSED,
-}
-
 /**
  * Creates and owns direct child domains of one parent domain.
  *
