@@ -27,7 +27,7 @@ class DocumentOpenCoordinator(
   suspend fun open(source: DocumentSource, options: DocumentOpenOptions = DocumentOpenOptions()): DocumentOpenResult {
     val key = source.uri.normalize().toString()
     val lock = locks.computeIfAbsent(key) { Mutex() }
-    return lock.withLock {
+    val result = lock.withLock {
       var handle: com.zerostudio.idea.editor.document.io.api.DocumentInputHandle? = null
       try {
         val provider = router.resolve(source)
@@ -51,9 +51,12 @@ class DocumentOpenCoordinator(
           ),
           detectedBom = bom,
         )
-        val result = loader.load(DocumentLoadPlan(source, handle, encodingId, charset, bom, options), metadata)
+        val loaded = loader.load(
+          DocumentLoadPlan(source, handle, encodingId, charset, bom, options, inputStream = probed.input),
+          metadata,
+        )
         handle = null
-        DocumentOpenResult.Opened(result.document)
+        DocumentOpenResult.Opened(loaded.document)
       } catch (cancelled: kotlinx.coroutines.CancellationException) {
         throw cancelled
       } catch (failure: DocumentIoFailure) {
@@ -62,8 +65,9 @@ class DocumentOpenCoordinator(
         DocumentOpenResult.Failed(failure)
       } finally {
         handle?.close()
-        if (!lock.isLocked) locks.remove(key, lock)
       }
     }
+    if (!lock.isLocked && !lock.hasQueuedThreads()) locks.remove(key, lock)
+    return result
   }
 }
