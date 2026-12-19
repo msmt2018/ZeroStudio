@@ -8,7 +8,8 @@ data class DocumentResourceMetadata(
   val mimeType: String? = null,
   val byteLength: Long? = null,
   val modifiedAtMillis: Long? = null,
-  val providerRevision: DocumentProviderRevision? = null,
+  /** Opaque provider-owned revision; never a DocumentVersion. */
+  val providerRevision: String? = null,
   val isReadOnly: Boolean = false,
 ) {
   init {
