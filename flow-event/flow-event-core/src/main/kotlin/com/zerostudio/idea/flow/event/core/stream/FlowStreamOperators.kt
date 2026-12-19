@@ -24,7 +24,7 @@ public fun <T> Flow<T>.chunkedBySizeOrTime(
   windowNanos: Long,
   clock: MonotonicClock = MonotonicClock.SYSTEM,
 ): Flow<List<T>> {
-  require(maxSize > 0) { "maxSize must be positive" }
+  require(maxSize in 1..MAX_BATCH_SIZE) { "maxSize must be within 1..$MAX_BATCH_SIZE" }
   require(windowNanos in 1L..MonotonicClock.MAX_SAFE_INTERVAL_NANOS) {
     "windowNanos must be within the safe positive monotonic interval"
   }
@@ -261,3 +261,5 @@ public fun <T> Flow<T>.debounceWithClock(
     }
   }
 }
+
+private const val MAX_BATCH_SIZE: Int = 65_536
