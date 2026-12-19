@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.contracts.security
 
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.AccountId
 import com.zerostudio.idea.flow.event.contracts.common.ActionId
 import com.zerostudio.idea.flow.event.contracts.common.WarningCode
