@@ -138,7 +138,9 @@ class EditorEventHub(
     }
 
     override fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): DisposableHandle =
-      delegate.invokeOnCompletion(handler)
+      checkNotNull(delegate as? CompletionAwareSubscriptionHandle) {
+        "Editor subscriptions must expose their underlying Job completion"
+      }.invokeOnCompletion(handler)
   }
 
   private fun removeSubscription(handle: TrackedSubscriptionHandle) {
