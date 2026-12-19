@@ -23,6 +23,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,12 +39,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.DialogProperties
 import com.zerostudio.idea.R
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.repository.sdkmanager.services.SdkInstallerManager
-import com.zerostudio.idea.repository.sdkmanager.tree.SdkTreeView
 import com.zerostudio.idea.repository.sdkmanager.viewmodel.SdkManagerViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,67 +54,188 @@ import java.util.concurrent.atomic.AtomicInteger
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
-  var selectedTabIndex by remember { mutableStateOf(0) }
-  val tabs = listOf("SDK Platforms", "SDK Tools", "SDK Update Sites")
+  var selectedTabIndex by remember { mutableIntStateOf(1) }
+  var showSearch by remember { mutableStateOf(false) }
+  var searchQuery by remember { mutableStateOf("") }
+  var showDetails by remember { mutableStateOf(true) }
+  val tabs = listOf("SDK 平台", "SDK 工具", "更新网站")
 
   val isLoading by viewModel.isLoading.collectAsState()
   val hasPendingChanges by viewModel.hasPendingChanges.collectAsState()
-
+  val loadError by viewModel.loadError.collectAsState()
+  val pendingTaskCount by viewModel.pendingTaskCount.collectAsState()
   var showActionDialog by remember { mutableStateOf(false) }
 
   Scaffold(
       topBar = {
-        TopAppBar(
-            title = { Text(stringResource(R.string.sdk_manager)) },
-            colors =
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) {
+              Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+            }
+            Text(
+                "Android SDK",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            IconButton(onClick = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }) {
+              Icon(Icons.Default.Search, contentDescription = "搜索软件包")
+            }
+          }
+          if (showSearch) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                singleLine = true,
+                placeholder = { Text("筛选 NDK、CMake、Build-Tools 或 API…") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                  IconButton(onClick = { searchQuery = "" }) {
+                    Icon(Icons.Default.Close, contentDescription = "清除")
+                  }
+                },
+            )
+          }
+        }
       },
       bottomBar = {
-        BottomActionRow(
-            hasPendingChanges = hasPendingChanges,
-            onCancel = onClose,
-            onApply = { showActionDialog = true },
-        )
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = 2.dp,
+        ) {
+          Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+                if (hasPendingChanges) "待应用 $pendingTaskCount 项" else "已同步",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            OutlinedButton(onClick = onClose) { Text("取消") }
+            FilledTonalButton(
+                onClick = { showActionDialog = true },
+                enabled = hasPendingChanges,
+            ) { Text("应用") }
+            Button(
+                onClick = { if (hasPendingChanges) showActionDialog = true else onClose() },
+            ) { Text("确定") }
+          }
+        }
       },
   ) { paddingValues ->
     Column(
-        modifier =
-            Modifier.fillMaxSize()
-                .padding(paddingValues)
-                .background(MaterialTheme.colorScheme.background)
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(paddingValues)
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      TabRow(selectedTabIndex = selectedTabIndex) {
+      Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = MaterialTheme.shapes.large,
+          color = MaterialTheme.colorScheme.surfaceContainerLow,
+          border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+      ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Column(modifier = Modifier.weight(1f)) {
+            Text("Android SDK 位置", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(
+                com.zerostudio.idea.utils.Environment.ANDROID_HOME.absolutePath,
+                style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+          }
+        }
+      }
+
+      Row(
+          modifier = Modifier.fillMaxWidth()
+              .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.extraLarge)
+              .padding(4.dp),
+          horizontalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
         tabs.forEachIndexed { index, title ->
-          Tab(
-              selected = selectedTabIndex == index,
-              onClick = { selectedTabIndex = index },
-              text = { Text(title) },
-          )
+          val selected = selectedTabIndex == index
+          Surface(
+              modifier = Modifier.weight(1f).clickable { selectedTabIndex = index },
+              shape = MaterialTheme.shapes.extraLarge,
+              color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+          ) {
+            Box(Modifier.padding(horizontal = 6.dp, vertical = 10.dp), contentAlignment = Alignment.Center) {
+              Text(
+                  title,
+                  style = MaterialTheme.typography.labelMedium,
+                  color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
+      }
+
+      Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+            when (selectedTabIndex) {
+              0 -> "至少安装一个 Android SDK 平台版本"
+              1 -> "勾选「显示详情」可管理 NDK / CMake 多版本"
+              else -> "管理 SDK 更新仓库地址"
+            },
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (selectedTabIndex != 2) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = showDetails, onCheckedChange = { showDetails = it })
+            Text("显示详情", style = MaterialTheme.typography.labelSmall)
+          }
         }
       }
 
       if (isLoading) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator()
             Spacer(modifier = Modifier.height(16.dp))
-            Text("Loading SDK definitions...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("正在加载 SDK 软件包…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+      } else if (loadError != null) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("无法加载 SDK 软件包目录", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Text(loadError.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = viewModel::loadData) { Text("重试") }
           }
         }
       } else {
         when (selectedTabIndex) {
-          0 -> SdkPlatformTab(viewModel)
-          1 -> SdkToolsTab(viewModel)
-          2 ->
-              Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    "Update Sites configuration is handled internally by manifest.json.",
-                    color = Color.Gray,
-                )
-              }
+          0 -> SdkPlatformTab(viewModel, searchQuery, showDetails)
+          1 -> SdkToolsTab(viewModel, searchQuery, showDetails)
+          2 -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(
+                "更新网站配置由 manifest.json 管理。",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
         }
       }
     }
@@ -130,88 +255,133 @@ fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
 }
 
 @Composable
-fun SdkPlatformTab(viewModel: SdkManagerViewModel) {
+fun SdkPlatformTab(viewModel: SdkManagerViewModel, query: String, showDetails: Boolean) {
   val treeNodes by viewModel.platformsTree.collectAsState()
-  SdkTreeViewWrapper(nodes = treeNodes, isPlatformsTab = true, viewModel = viewModel)
+  SdkTreeViewWrapper(nodes = treeNodes, isPlatformsTab = true, viewModel = viewModel, query = query, showDetails = showDetails)
 }
 
 @Composable
-fun SdkToolsTab(viewModel: SdkManagerViewModel) {
+fun SdkToolsTab(viewModel: SdkManagerViewModel, query: String, showDetails: Boolean) {
   val treeNodes by viewModel.toolsTree.collectAsState()
-  SdkTreeViewWrapper(nodes = treeNodes, isPlatformsTab = false, viewModel = viewModel)
+  SdkTreeViewWrapper(nodes = treeNodes, isPlatformsTab = false, viewModel = viewModel, query = query, showDetails = showDetails)
 }
 
-/** 将底层的 RecyclerView (SdkTreeView) 包裹进 Compose，并绘制 Material 3 风格的多列表头。 */
+/** Native Compose SDK package tree; legacy RecyclerView classes remain for compatibility. */
 @Composable
 fun SdkTreeViewWrapper(
     nodes: List<SdkTreeNode>,
     isPlatformsTab: Boolean,
     viewModel: SdkManagerViewModel,
+    query: String = "",
+    showDetails: Boolean = true,
 ) {
-  Column(modifier = Modifier.fillMaxSize()) {
-    Text(
-        text =
-            if (isPlatformsTab)
-                "Each Android SDK Platform package includes the Android platform and sources pertaining to an API level by default."
-            else "Manager for the Android SDK Tools used by AndroidIDE.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(16.dp),
-    )
-
-    Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Spacer(modifier = Modifier.width(36.dp)) // 为折叠箭头预留空间
-      Text(
-          "Name",
-          modifier = Modifier.weight(0.45f),
-          fontWeight = FontWeight.SemiBold,
-          fontSize = 12.sp,
-      )
-      Text(
-          "API Level",
-          modifier = Modifier.weight(0.15f),
-          fontWeight = FontWeight.SemiBold,
-          fontSize = 12.sp,
-      )
-      Text(
-          "Revision",
-          modifier = Modifier.weight(0.15f),
-          fontWeight = FontWeight.SemiBold,
-          fontSize = 12.sp,
-      )
-      Text(
-          "Status",
-          modifier = Modifier.weight(0.25f),
-          fontWeight = FontWeight.SemiBold,
-          fontSize = 12.sp,
-      )
+  val visibleNodes = remember(nodes, query, showDetails) {
+    buildList {
+      fun append(node: SdkTreeNode) {
+        val matches = query.isBlank() ||
+            node.name.contains(query, ignoreCase = true) ||
+            node.apiLevel.contains(query, ignoreCase = true) ||
+            node.revision.contains(query, ignoreCase = true)
+        if (matches) add(node)
+        if (node.isGroup && showDetails) node.children.forEach(::append)
+        else if (node.isGroup && node.isExpanded) node.children.forEach(::append)
+      }
+      nodes.forEach(::append)
     }
-    Divider()
+  }
 
-    AndroidView(
-        factory = { context ->
-          SdkTreeView(context).apply {
-            bindData(nodes) { clickedNode ->
-              viewModel.toggleCheck(clickedNode, isPlatformsTab)
-              // 刷新视图
-              refreshViews()
+  Surface(
+      modifier = Modifier.fillMaxSize(),
+      shape = MaterialTheme.shapes.extraLarge,
+      color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+  ) {
+    if (visibleNodes.isEmpty()) {
+      Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+        Text("未找到匹配的 SDK 软件包", color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+    } else {
+      LazyColumn(
+          modifier = Modifier.fillMaxSize(),
+          contentPadding = PaddingValues(vertical = 4.dp),
+      ) {
+        items(items = visibleNodes, key = { it.id }) { node ->
+          val statusLabel = when (node.status) {
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.NOT_INSTALLED -> "未安装"
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED -> "已安装"
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.UPDATE_AVAILABLE -> "可更新"
+          }
+          val statusColor = when (node.status) {
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.NOT_INSTALLED -> MaterialTheme.colorScheme.onSurfaceVariant
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED -> MaterialTheme.colorScheme.primary
+            com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.UPDATE_AVAILABLE -> MaterialTheme.colorScheme.tertiary
+          }
+          Row(
+              modifier = Modifier
+                  .fillMaxWidth()
+                  .clickable {
+                    if (node.isGroup) viewModel.toggleExpand(node, isPlatformsTab)
+                    else viewModel.toggleCheck(node, isPlatformsTab)
+                  }
+                  .padding(
+                      start = (12 + node.level * 20).dp,
+                      end = 16.dp,
+                      top = 10.dp,
+                      bottom = 10.dp,
+                  ),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            if (node.isGroup) {
+              IconButton(
+                  onClick = { viewModel.toggleExpand(node, isPlatformsTab) },
+                  modifier = Modifier.size(32.dp),
+              ) {
+                Icon(
+                    imageVector = if (node.isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
+                    contentDescription = if (node.isExpanded) "收起" else "展开",
+                )
+              }
+            } else {
+              Spacer(Modifier.width(32.dp))
+            }
+            TriStateCheckbox(
+                state = node.checkedState,
+                onClick = { viewModel.toggleCheck(node, isPlatformsTab) },
+            )
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                  node.name,
+                  style = if (node.isGroup) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
+                  fontWeight = if (node.isGroup) FontWeight.SemiBold else FontWeight.Normal,
+              )
+              val metadata = listOf(node.apiLevel, node.revision).filter { it.isNotBlank() }.joinToString(" · ")
+              if (metadata.isNotBlank()) {
+                Text(metadata, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+            }
+            if (!node.isGroup) {
+              Surface(
+                  shape = MaterialTheme.shapes.large,
+                  color = when (node.status) {
+                    com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.INSTALLED -> MaterialTheme.colorScheme.secondaryContainer
+                    com.zerostudio.idea.repository.sdkmanager.models.InstallStatus.UPDATE_AVAILABLE -> MaterialTheme.colorScheme.tertiaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                  },
+              ) {
+                Text(
+                    statusLabel,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = statusColor,
+                )
+              }
             }
           }
-        },
-        update = { view ->
-          view.bindData(nodes) { clickedNode ->
-            viewModel.toggleCheck(clickedNode, isPlatformsTab)
-            view.refreshViews()
-          }
-        },
-        modifier = Modifier.fillMaxSize(),
-    )
+          HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        }
+      }
+    }
   }
 }
 
@@ -255,6 +425,7 @@ fun ActionConfirmAndRunDialog(
   var isFinished by remember { mutableStateOf(false) }
   var currentProgress by remember { mutableStateOf(0f) }
   var currentTaskName by remember { mutableStateOf("") }
+  var failedTasks by remember { mutableIntStateOf(0) }
 
   // 修复选项
   var applyNdkFix by remember { mutableStateOf(true) }
@@ -325,7 +496,15 @@ fun ActionConfirmAndRunDialog(
       onDismissRequest = { if (!isRunning) onDismiss() },
       properties =
           DialogProperties(dismissOnBackPress = !isRunning, dismissOnClickOutside = !isRunning),
-      title = { Text(if (isFinished) "Tasks Completed" else "Confirm Changes") },
+      title = {
+        Text(
+            when {
+              !isFinished -> "Confirm Changes"
+              failedTasks == 0 -> "Tasks Completed"
+              else -> "Completed with $failedTasks failure(s)"
+            }
+        )
+      },
       text = {
         Column(modifier = Modifier.fillMaxWidth()) {
           // 任务确认预览阶段
@@ -432,35 +611,61 @@ fun ActionConfirmAndRunDialog(
               onClick = {
                 isRunning = true
                 coroutineScope.launch {
-                  // 执行卸载任务
+                  // Process every package independently: one failed operation must not
+                  // prevent the remaining queued SDK changes from being attempted.
                   for (node in toDelete) {
                     currentTaskName = "Removing ${node.name}"
                     currentProgress = 0f
-                    SdkInstallerManager.deletePackage(node, ::addLog)
-                    currentProgress = 1f
+                    try {
+                      val deleted = SdkInstallerManager.deletePackage(node, ::addLog)
+                      if (!deleted) {
+                        failedTasks++
+                        addLog("ERROR: Failed to remove ${node.name}. Continuing next task.")
+                      }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                      throw cancelled
+                    } catch (error: Exception) {
+                      failedTasks++
+                      addLog("ERROR: Removing ${node.name}: ${error.message ?: error.javaClass.simpleName}")
+                    } finally {
+                      currentProgress = 1f
+                    }
                   }
 
-                  // 执行安装任务 (调用 TermuxCommand DSL 及终端解压算法)
                   for (node in toInstall) {
                     currentTaskName = "Installing ${node.name}"
                     currentProgress = 0f
-                    val success =
-                        SdkInstallerManager.downloadAndInstall(
-                            context = context,
-                            node = node,
-                            applyNdkFix = applyNdkFix,
-                            applyCmakePatch = applyCmakePatch,
-                            onProgress = { currentProgress = it },
-                            onLog = ::addLog,
-                        )
-                    if (!success) {
-                      addLog("ERROR: Failed to install ${node.name}. Continuing next task.")
+                    try {
+                      val success =
+                          SdkInstallerManager.downloadAndInstall(
+                              context = context,
+                              node = node,
+                              applyNdkFix = applyNdkFix,
+                              applyCmakePatch = applyCmakePatch,
+                              onProgress = { progress ->
+                                coroutineScope.launch(Dispatchers.Main.immediate) {
+                                  currentProgress = progress.coerceIn(0f, 1f)
+                                }
+                              },
+                              onLog = ::addLog,
+                          )
+                      if (!success) {
+                        failedTasks++
+                        addLog("ERROR: Failed to install ${node.name}. Continuing next task.")
+                      }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                      throw cancelled
+                    } catch (error: Exception) {
+                      failedTasks++
+                      addLog("ERROR: Installing ${node.name}: ${error.message ?: error.javaClass.simpleName}")
+                    } finally {
+                      currentProgress = 1f
                     }
                   }
 
                   isFinished = true
                   isRunning = false
-                  currentTaskName = "All tasks completed."
+                  currentTaskName = if (failedTasks == 0) "All tasks completed." else "Finished with $failedTasks failure(s)."
                   currentProgress = 1f
                 }
               },

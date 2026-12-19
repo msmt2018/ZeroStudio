@@ -1,20 +1,8 @@
 /*
- *  This file is part of AndroidIDE.
- *
- *  AndroidIDE is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  AndroidIDE is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
+ * This file is part of ZeroStudio.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
-
 package com.zerostudio.idea.preferences
 
 import android.content.Intent
@@ -33,42 +21,35 @@ internal fun IDEPreferences.addRootPreferences() {
 
 @Parcelize
 class ConfigurationPreferences(
-    override val key: String = "idepref_configure",
-    override val title: Int = string.configure,
-    override val children: List<IPreference> = mutableListOf(),
+  override val key: String = "idepref_configure",
+  override val title: Int = string.configure,
+  override val children: List<IPreference> = mutableListOf(),
 ) : IPreferenceGroup() {
-
   init {
     addPreference(GeneralPreferencesScreen())
     addPreference(EditorPreferencesScreen())
-
     addPreference(ProjectSettingPreferencesScreen())
     addPreference(BuildAndRunPreferences())
     addPreference(SdkManagerPreference())
   }
 }
 
-// Projects related settings
 @Parcelize
 class ProjectSettingPreferencesScreen(
-    override val key: String = "idepref_general_project",
-    override val title: Int = R.string.title_settings_projects,
-    override val children: List<IPreference> = mutableListOf(),
+  override val key: String = "idepref_general_project",
+  override val title: Int = R.string.title_settings_projects,
+  override val children: List<IPreference> = mutableListOf(),
 ) : IPreferenceGroup() {
-
-  init {
-    addPreference(TemplateBasicSettingsScreen())
-  }
+  init { addPreference(TemplateBasicSettingsScreen()) }
 }
 
 @Parcelize
 class SdkManagerPreference(
-    override val key: String = "idepref_sdk_manager",
-    override val title: Int = R.string.sdk_manager,
-    override val summary: Int? = R.string.sdk_manager_summary,
-    override val icon: Int? = R.drawable.ic_tools_android_build_sdkmanager,
+  override val key: String = "idepref_sdk_manager",
+  override val title: Int = R.string.sdk_manager,
+  override val summary: Int? = R.string.sdk_manager_summary,
+  override val icon: Int? = R.drawable.ic_tools_android_build_sdkmanager,
 ) : SimplePreference() {
-
   override fun onPreferenceClick(preference: Preference): Boolean {
     preference.context.startActivity(Intent(preference.context, SdkManagerActivity::class.java))
     return true
@@ -77,37 +58,27 @@ class SdkManagerPreference(
 
 @Parcelize
 class PrivacyPreferences(
-    override val key: String = "idepref_privacy",
-    override val title: Int = string.title_privacy,
-    override val children: List<IPreference> = mutableListOf(),
+  override val key: String = "idepref_privacy",
+  override val title: Int = string.title_privacy,
+  override val children: List<IPreference> = mutableListOf(),
 ) : IPreferenceGroup() {
-
-  init {
-    addPreference(StatPreferencesScreen())
-  }
+  init { addPreference(StatPreferencesScreen()) }
 }
 
 @Parcelize
 class DeveloperOptionsPreferences(
-    override val key: String = "idepref_devOpts",
-    override val title: Int = string.title_developer_options,
-    override val children: List<IPreference> = mutableListOf(),
+  override val key: String = "idepref_devOpts",
+  override val title: Int = string.title_developer_options,
+  override val children: List<IPreference> = mutableListOf(),
 ) : IPreferenceGroup() {
-
-  init {
-    addPreference(DeveloperOptionsScreen())
-  }
+  init { addPreference(DeveloperOptionsScreen()) }
 }
 
 @Parcelize
 class AboutPreferences(
-    override val key: String = "idepref_category_about",
-    override val title: Int = string.about,
-    override val children: List<IPreference> = mutableListOf(),
+  override val key: String = "idepref_category_about",
+  override val title: Int = string.about,
+  override val children: List<IPreference> = mutableListOf(),
 ) : IPreferenceGroup() {
-
-  init {
-    addPreference(changelog)
-    addPreference(about)
-  }
+  init { addPreference(changelog) }
 }
