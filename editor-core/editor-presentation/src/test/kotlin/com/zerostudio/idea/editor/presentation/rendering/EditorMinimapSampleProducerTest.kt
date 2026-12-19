@@ -99,7 +99,7 @@ class EditorMinimapSampleProducerTest {
 
   @Test(expected = IllegalArgumentException::class)
   fun rejectsAggregateSegmentOverflowBeforeConstructingTheModel() = runBlocking {
-    val snapshot = AsciiSnapshot(List(1_025) { "x" }.joinToString("\\n"))
+    val snapshot = AsciiSnapshot(List(1_025) { "x" }.joinToString("\n"))
     val segments = List(EditorMinimapModel.MAX_SEGMENTS_PER_SAMPLE) { index ->
       EditorMinimapSegment(index / 32f, (index + 1) / 32f, index)
     }
