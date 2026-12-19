@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.workspace
 
+import com.zerostudio.idea.flow.event.contracts.common.ConflictId
 import com.zerostudio.idea.flow.event.contracts.common.FileId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
@@ -229,3 +230,11 @@ public data class FileMetadataChanged(
     }
   }
 }
+
+/** External modification conflict discovered by the workspace file owner. */
+public data class ExternalFileConflictDetected(
+  public val workspaceId: WorkspaceId,
+  public val fileId: FileId,
+  public val conflictId: ConflictId,
+  public val metadataRevision: EventVersion,
+) : WorkspaceEvent
