@@ -5,11 +5,13 @@ import com.zerostudio.idea.actions.core.feature.editor.EditorHistoryActionProvid
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionActionProvider
 import com.zerostudio.idea.actions.core.feature.editor.EditorTextClipboardActionProvider
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
+import com.zerostudio.idea.actions.core.model.ActionContextId
 import com.zerostudio.idea.editor.api.session.EditorSession
 import java.io.Closeable
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 
