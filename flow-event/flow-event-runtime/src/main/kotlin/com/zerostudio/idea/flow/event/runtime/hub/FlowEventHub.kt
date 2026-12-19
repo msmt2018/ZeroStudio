@@ -68,6 +68,13 @@ public class FlowEventHub(
   public val state: HubState
     get() = stateRef.get()
 
+  /** Whether this Hub has an active observer; callers use this to bypass timing and allocation. */
+  internal val isObserving: Boolean
+    get() = observer !== RuntimeEventObserver.NONE
+
+  internal fun observationStartNanos(): Long? =
+    if (isObserving) System.nanoTime() else null
+
   /**
    * Starts one Hub-owned periodic health sampler.
    *
@@ -115,14 +122,16 @@ public class FlowEventHub(
 
   internal fun observe(
     kind: RuntimeEventKind,
-    startedAtNanos: Long,
+    startedAtNanos: Long?,
     topicId: String? = null,
     scopeType: EventScopeType? = null,
     deliveryOutcome: RuntimeEventDeliveryOutcome? = null,
     failure: Throwable? = null,
   ) {
-    val duration = (System.nanoTime() - startedAtNanos).coerceAtLeast(0L)
+    if (startedAtNanos == null || !isObserving) return
     try {
+      val duration = System.nanoTime() - startedAtNanos
+      check(duration >= 0L) { "Monotonic observation duration exceeded the supported interval" }
       val observation = RuntimeEventObservation(
         kind = kind,
         durationNanos = duration,
@@ -188,7 +197,7 @@ public class FlowEventHub(
       return
     }
 
-    val closeStartedAt = System.nanoTime()
+    val closeStartedAt = observationStartNanos()
     var failure: Throwable? = null
     withContext(NonCancellable) {
       try {
@@ -301,7 +310,7 @@ public class FlowEventHub(
       depth = depth,
     ).also { domain ->
       domains[scope.id.value] = domain
-      observe(RuntimeEventKind.DOMAIN_CREATED, System.nanoTime(), scopeType = scope.type)
+      observe(RuntimeEventKind.DOMAIN_CREATED, observationStartNanos(), scopeType = scope.type)
     }
   }
 
