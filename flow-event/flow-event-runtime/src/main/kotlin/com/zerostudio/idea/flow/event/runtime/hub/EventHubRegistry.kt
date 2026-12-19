@@ -55,7 +55,16 @@ public class EventHubRegistry {
   }
 
   public suspend fun find(id: EventHubId): FlowEventHub? = mutex.withLock {
-    if (stateRef.get() == EventHubRegistryState.OPEN) hubs[id] else null
+    if (stateRef.get() != EventHubRegistryState.OPEN) return@withLock null
+    val hub = hubs[id] ?: return@withLock null
+    if (hub.state == HubState.OPEN) {
+      hub
+    } else {
+      // A parent Job may close a hub independently of this registry. Remove stale entries
+      // lazily so lookups never hand callers a terminal hub and IDs can be reused safely.
+      hubs.remove(id, hub)
+      null
+    }
   }
 
   public suspend fun close() {
