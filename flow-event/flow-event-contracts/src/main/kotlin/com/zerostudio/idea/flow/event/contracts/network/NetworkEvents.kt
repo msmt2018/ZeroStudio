@@ -248,3 +248,35 @@ public data class WebSocketChanged(
     }
   }
 }
+
+/** Retry scheduling state; it does not carry request URLs or retry payloads. */
+public data class RetryLifecycleChanged(
+  public val requestId: RequestId,
+  public val attempt: Int,
+  public val maxAttempts: Int,
+  public val scheduled: Boolean,
+) : NetworkEvent {
+  init {
+    require(attempt > 0) { "attempt must be positive" }
+    require(maxAttempts > 0 && attempt <= maxAttempts) {
+      "attempt must be within the configured retry limit"
+    }
+  }
+}
+
+/** Authentication state for an opaque service identity. */
+public enum class NetworkAuthOutcome { AUTHENTICATED, UNAUTHENTICATED, TOKEN_EXPIRED }
+
+/** Authentication outcome only; credentials and tokens are never represented. */
+public data class NetworkAuthStateChanged(
+  public val serviceId: ResourceId,
+  public val outcome: NetworkAuthOutcome,
+  public val failureCode: FailureCode? = null,
+) : NetworkEvent {
+  init {
+    require((outcome == NetworkAuthOutcome.UNAUTHENTICATED ||
+      outcome == NetworkAuthOutcome.TOKEN_EXPIRED) == (failureCode != null)) {
+      "A failure code is required for unauthenticated or expired authentication state"
+    }
+  }
+}
