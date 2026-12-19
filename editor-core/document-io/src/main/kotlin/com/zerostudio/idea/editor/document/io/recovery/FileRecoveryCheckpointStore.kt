@@ -7,8 +7,6 @@ import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata
 import com.zerostudio.idea.editor.document.io.internal.ChecksumEngine
-import com.zerostudio.idea.editor.document.io.metadata.LineEndingKind
-import com.zerostudio.idea.editor.document.io.metadata.LineEndingMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -72,7 +70,8 @@ class FileRecoveryCheckpointStore(
       charsetName = metadata.encoding.sourceEncoding.canonicalName,
       bomName = metadata.encoding.sourceBom.name,
       hasFinalNewline = metadata.hasFinalNewline,
-      lineEndingRuns = metadata.lineEndingMap.runs,
+      lineTerminatorCount = metadata.lineEndingMap.lineTerminatorCount,
+      lineEndingPackedBytes = metadata.lineEndingMap.packedBytes(),
     )
     writeMetadata(checkpoint)
     checkpoint
@@ -113,16 +112,14 @@ class FileRecoveryCheckpointStore(
         1 -> true
         else -> throw IllegalArgumentException("Invalid final-newline flag")
       }
-      val runCount = input.readInt()
-      require(runCount in 0..MAX_RUNS)
-      val runs = ArrayList<LineEndingMap.Run>(runCount)
-      repeat(runCount) {
-        val kind = LineEndingKind.entries[input.readInt()]
-        runs += LineEndingMap.Run(kind, input.readLong())
-      }
+      val lineCount = input.readLong()
+      val packedLength = input.readInt()
+      require(lineCount >= 0L && packedLength >= 0 && packedLength.toLong() == (lineCount + 3L) / 4L)
+      val packed = ByteArray(packedLength)
+      input.readFully(packed)
       RecoveryCheckpoint(
         documentId, version, sourceUri, revision, sequence, contentPath, bytes,
-        hash, charset, bom, finalNewline, runs,
+        hash, charset, bom, finalNewline, lineCount, packed,
       )
     }
   }
@@ -145,11 +142,9 @@ class FileRecoveryCheckpointStore(
         output.writeUTF(checkpoint.charsetName)
         output.writeUTF(checkpoint.bomName)
         output.writeByte(if (checkpoint.hasFinalNewline == null) -1 else if (checkpoint.hasFinalNewline) 1 else 0)
-        output.writeInt(checkpoint.lineEndingRuns.size)
-        checkpoint.lineEndingRuns.forEach {
-          output.writeInt(it.kind.ordinal)
-          output.writeLong(it.lineCount)
-        }
+        output.writeLong(checkpoint.lineTerminatorCount)
+        output.writeInt(checkpoint.lineEndingPackedBytes.size)
+        output.write(checkpoint.lineEndingPackedBytes)
       output.flush()
       file.fd.sync()
     }
@@ -166,6 +161,5 @@ class FileRecoveryCheckpointStore(
   companion object {
     private const val META_MAGIC = 0x5A524350
     private const val META_VERSION = 1
-    private const val MAX_RUNS = 10_000_000
   }
 }
