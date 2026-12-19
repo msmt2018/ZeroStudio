@@ -1,47 +1,102 @@
 package com.zerostudio.idea.editor.document.io.metadata
 
-import java.util.Collections
+import java.io.ByteArrayOutputStream
 
-/** Run-length encoded line terminator sequence. Runs store no per-line object. */
-class LineEndingMap(runs: List<Run>) {
+/** Two-bit packed terminator map: one quarter byte per line terminator, independent of run shape. */
+class LineEndingMap private constructor(
+  private val packed: ByteArray,
+  val lineTerminatorCount: Long,
+) {
   data class Run(val kind: LineEndingKind, val lineCount: Long) {
     init { require(lineCount > 0L) }
   }
 
-  val runs: List<Run> = Collections.unmodifiableList(runs.toList())
-  val lineTerminatorCount: Long = this.runs.fold(0L) { total, run -> Math.addExact(total, run.lineCount) }
+  constructor(runs: List<Run>) : this(pack(runs), runs.fold(0L) { total, run ->
+    Math.addExact(total, run.lineCount)
+  })
 
   init {
-    require(this.runs.zipWithNext().all { (a, b) -> a.kind != b.kind }) {
-      "Adjacent equal line-ending runs must be merged"
-    }
+    require(lineTerminatorCount >= 0L)
+    require(packed.size.toLong() == (lineTerminatorCount + 3L) / 4L)
   }
 
   fun kindAt(lineIndex: Long): LineEndingKind {
     require(lineIndex >= 0L && lineIndex < lineTerminatorCount)
-    var cursor = lineIndex
-    for (run in runs) {
-      if (cursor < run.lineCount) return run.kind
-      cursor -= run.lineCount
+    val byteIndex = (lineIndex / 4L).toInt()
+    val shift = ((lineIndex % 4L) * 2L).toInt()
+    return when ((packed[byteIndex].toInt() ushr shift) and 0x03) {
+      0 -> LineEndingKind.LF
+      1 -> LineEndingKind.CRLF
+      2 -> LineEndingKind.CR
+      else -> error("Reserved line-ending code")
     }
-    error("Line-ending index is inconsistent")
   }
 
+  fun packedBytes(): ByteArray = packed.copyOf()
+
+  /** Materializes run descriptors only when a caller explicitly requests them. */
+  val runs: List<Run>
+    get() {
+      if (lineTerminatorCount == 0L) return emptyList()
+      val result = ArrayList<Run>()
+      var kind = kindAt(0)
+      var count = 1L
+      var index = 1L
+      while (index < lineTerminatorCount) {
+        val next = kindAt(index)
+        if (next == kind) count++
+        else {
+          result += Run(kind, count)
+          kind = next
+          count = 1L
+        }
+        index++
+      }
+      result += Run(kind, count)
+      return result
+    }
+
   class Builder {
-    private val runs = ArrayList<Run>()
+    private val output = ByteArrayOutputStream()
+    private var currentByte = 0
+    private var usedCodes = 0
     private var count = 0L
 
     fun append(kind: LineEndingKind) {
-      val last = runs.lastOrNull()
-      if (last != null && last.kind == kind) {
-        runs[runs.lastIndex] = last.copy(lineCount = Math.addExact(last.lineCount, 1L))
-      } else {
-        runs += Run(kind, 1L)
+      val code = when (kind) {
+        LineEndingKind.LF -> 0
+        LineEndingKind.CRLF -> 1
+        LineEndingKind.CR -> 2
       }
+      currentByte = currentByte or (code shl (usedCodes * 2))
+      usedCodes++
       count = Math.addExact(count, 1L)
+      if (usedCodes == 4) flushByte()
     }
 
-    fun build(): LineEndingMap = LineEndingMap(runs)
+    fun build(): LineEndingMap {
+      if (usedCodes > 0) flushByte()
+      return LineEndingMap(output.toByteArray(), count)
+    }
+
     val size: Long get() = count
+
+    private fun flushByte() {
+      output.write(currentByte)
+      currentByte = 0
+      usedCodes = 0
+    }
+  }
+
+  companion object {
+    fun fromPacked(bytes: ByteArray, count: Long): LineEndingMap = LineEndingMap(bytes.copyOf(), count)
+
+    private fun pack(runs: List<Run>): ByteArray {
+      val builder = Builder()
+      runs.forEach { run ->
+        repeat(Math.toIntExact(run.lineCount)) { builder.append(run.kind) }
+      }
+      return builder.build().packedBytes()
+    }
   }
 }
