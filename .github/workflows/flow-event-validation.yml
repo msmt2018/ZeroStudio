@@ -57,6 +57,7 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
             :flow-event:flow-event-core:test \
             :flow-event:flow-event-contracts:test \
+            :flow-event:flow-event-contracts:check \
             :flow-event:flow-event-editor:test \
             :flow-event:flow-event-runtime:test \
             :flow-event:flow-event-android:compileDebugKotlin \
