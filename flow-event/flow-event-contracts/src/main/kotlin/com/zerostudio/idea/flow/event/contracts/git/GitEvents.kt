@@ -1,6 +1,9 @@
 package com.zerostudio.idea.flow.event.contracts.git
 
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
+import com.zerostudio.idea.flow.event.contracts.common.BranchId
+import com.zerostudio.idea.flow.event.contracts.common.StashId
+import com.zerostudio.idea.flow.event.contracts.common.DiffResourceId
 import com.zerostudio.idea.flow.event.contracts.common.ConflictId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
@@ -32,15 +35,13 @@ public data class BranchChanged(
   public val repositoryId: RepositoryId,
   /** Stable branch identity within this repository; it is not a display label.
    */
-  public val branchId: String,
+  public val branchId: BranchId,
   /** Previous stable branch identity; absent when the branch was first selected.
    */
-  public val previousBranchId: String? = null,
+  public val previousBranchId: BranchId? = null,
 ) : GitEvent {
   init {
-    requireStableId(branchId, "branchId")
     require(previousBranchId == null || previousBranchId != branchId) { "A branch cannot change to itself" }
-    previousBranchId?.let { requireStableId(it, "previousBranchId") }
   }
 }
 
@@ -101,10 +102,26 @@ public data class StashChanged(
   public val repositoryId: RepositoryId,
   /** Stable stash identity within the repository; stash contents remain external.
    */
-  public val stashId: String,
+  public val stashId: StashId,
   public val transition: StashTransition,
 ) : GitEvent {
   init {
-    requireStableId(stashId, "stashId")
   }
 }
+
+/** Aggregate repository file-status update; no paths or diff contents are included. */
+public data class RepositoryFileStatusChanged(
+  public val repositoryId: RepositoryId,
+  public val revision: com.zerostudio.idea.flow.event.core.model.EventVersion,
+  public val changedFileCount: Int,
+) : GitEvent {
+  init { require(changedFileCount >= 0) { "changedFileCount must be non-negative" } }
+}
+
+/** Availability of an opaque diff summary resource, not the diff text itself. */
+public data class DiffSummaryAvailable(
+  public val repositoryId: RepositoryId,
+  public val operationId: OperationId,
+  public val diffResourceId: DiffResourceId,
+  public val revision: com.zerostudio.idea.flow.event.core.model.EventVersion,
+) : GitEvent
