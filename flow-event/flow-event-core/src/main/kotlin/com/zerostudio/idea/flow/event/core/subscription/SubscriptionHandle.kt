@@ -25,9 +25,12 @@ public interface SubscriptionHandle : EventSubscription {
   }
 }
 
+/** Optional completion notification capability for handles backed by a coroutine Job. */
+public interface CompletionAwareSubscriptionHandle : SubscriptionHandle
+
 private class JobSubscriptionHandle(
   private val job: Job,
-) : SubscriptionHandle {
+) : CompletionAwareSubscriptionHandle {
   override fun start(): Boolean = job.start()
 
   override val isActive: Boolean
@@ -47,6 +50,9 @@ private class JobSubscriptionHandle(
   override fun close() {
     job.cancel()
   }
+
+  override fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): kotlinx.coroutines.DisposableHandle =
+    job.invokeOnCompletion(handler = handler)
 }
 
 /** Collects a topic with the default exact-scope subscription policy. */

@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.api
 
+import com.zerostudio.idea.flow.event.core.model.requireIdentifier
+
 /**
  * Stable, typed event identity.
  *
@@ -12,7 +14,7 @@ public class EventTopic<T : Event>(
   public val schemaVersion: Int = 1,
 ) {
   init {
-    require(id.isNotBlank()) { "Topic id must not be blank" }
+    requireIdentifier(id, "Topic id")
     require(schemaVersion > 0) { "schemaVersion must be positive" }
   }
 
@@ -29,6 +31,16 @@ public class EventTopic<T : Event>(
     "EventTopic(id=$id, eventClass=${eventClass.name}, schemaVersion=$schemaVersion)"
 
   public companion object {
+    /** Java-friendly factory that avoids value-class construction and reflection. */
+    @JvmStatic
+    @JvmOverloads
+    public fun <T : Event> of(
+      id: String,
+      eventClass: Class<T>,
+      schemaVersion: Int = 1,
+    ): EventTopic<T> = EventTopic(id, eventClass, schemaVersion)
+
+    /** Kotlin reified factory for strongly typed call sites. */
     public inline fun <reified T : Event> of(
       id: String,
       schemaVersion: Int = 1,

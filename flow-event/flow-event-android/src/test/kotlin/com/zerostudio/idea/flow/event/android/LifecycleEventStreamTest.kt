@@ -4,9 +4,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import com.zerostudio.idea.flow.event.android.callback.CallbackFlowOverflowException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -14,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LifecycleEventStreamTest {
@@ -68,6 +72,36 @@ class LifecycleEventStreamTest {
     assertEquals(0, lifecycle.observerCount)
   }
 
+
+  @Test
+  fun bufferOverflowFailsInsteadOfCompletingNormally() = runBlocking {
+    val lifecycle = TestLifecycle()
+    val firstEventReceived = CompletableDeferred<Unit>()
+    val releaseCollector = CompletableDeferred<Unit>()
+    val collector = async(start = CoroutineStart.UNDISPATCHED) {
+      try {
+        lifecycle.asEventFlow().collect {
+          firstEventReceived.complete(Unit)
+          releaseCollector.await()
+        }
+        null
+      } catch (cause: Throwable) {
+        cause
+      }
+    }
+
+    lifecycle.dispatch(Lifecycle.Event.ON_CREATE)
+    withTimeout(2_000L) { firstEventReceived.await() }
+    repeat(256) { lifecycle.dispatch(Lifecycle.Event.ON_START) }
+
+    // Release the active callback before awaiting collection failure; the collector must
+    // return from its current handler to observe the channel's terminal overflow exception.
+    releaseCollector.complete(Unit)
+    val failure = withTimeout(2_000L) { collector.await() }
+
+    assertTrue(failure is CallbackFlowOverflowException)
+    assertEquals(0, lifecycle.observerCount)
+  }
 
   @Test
   fun collectorCancellationRemovesItsObserver() = runBlocking {

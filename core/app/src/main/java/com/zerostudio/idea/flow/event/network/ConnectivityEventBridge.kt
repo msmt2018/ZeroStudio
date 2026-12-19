@@ -117,7 +117,7 @@ class ConnectivityEventBridge @Inject constructor(
     val eventTransports = transports.mapTo(linkedSetOf()) { it.toContractType() }
     return ConnectivityChanged(
       connectivity = eventConnectivity,
-      networkType = eventTransports.singleOrNull()?.name,
+      networkType = eventTransports.singleOrNull(),
       hasNetwork = hasNetwork,
       hasInternetCapability = hasInternetCapability,
       isValidated = isValidated,

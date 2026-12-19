@@ -298,3 +298,59 @@ The three tests are present in the PR branch source tree. Their execution status
 Core exposes `CoreEventBusDiagnostics` as an optional public capability. Implementations accept a bounded, unique collection of ScopeIds as input-only aggregation keys and return aggregate active-upstream, active-partition, retained-sequence and active-publisher counters. The current InMemoryEventBus implementation does not return ScopeIds or retain the caller's collection.
 
 These counters are independent best-effort reads. They are not SharedFlow buffer occupancy, per-topic queue depth, delivery receipt, processing acknowledgement, admission control, synchronization or authorization. Runtime may adapt them for diagnostics only. A future Core backend that cannot provide the capability must omit it rather than fabricate values. No Core test source or test plan was added in this documentation increment.
+
+
+---
+
+## 2026-12-19 Core architecture v2 — supersedes the legacy source map
+
+本节以 2026-12-19 新版《ZeroStudio Flow Event Core — 完整开发计划与源码文件地图》为准，覆盖并逐步替换本文早期的旧源码地图。旧文档中 `EventIdentity.kt`、旧的候选文件路径和 46/37 文件基线均仅保留历史意义。
+
+### 新版边界与实现状态
+
+- Gradle：`:flow-event:flow-event-core`；纯 Kotlin/JVM；唯一生产依赖为 `api(libs.kotlinx.coroutines.core)`；测试依赖 JUnit。
+- 禁止 Android/Compose、Contracts、Runtime、Editor、持久化、数据库、网络、日志框架、反射/DI 依赖。
+- Admission、Receipt、Processing、Durable ACK 四阶段严格分离；Core 的内存实现不承诺 Durable、ACK、自动重试、跨进程或 exactly-once。
+- 三种基础语义 Shared / State / Channel 已有；新增 LossySampledEventStream 显式统计 undelivered/drop，并由 EventStreamFactory 做策略校验。
+- 新增 MonotonicClock、chunkedBySizeOrTime、throttleFirst、throttleLatest、sampleWithClock/sampleLatest、debounceWithClock；均为冷流组合，不用 withContext 切换上游发射上下文。
+- 新增 EventDeduplicator 与 distinctByEventId 有界滑窗；新增 ReentrantPublishGuard CoroutineContext.Element，并接入 InMemoryEventBus 的 suspend publish 路径。
+- 新增 EventTraceContext、EventPublisherCapabilities、独立 CorrelationId/CausationId/ScopeId 文件；删除合并的 EventIdentity.kt。
+- EventSubscription 已将 invokeOnCompletion 纳入公共句柄契约；EventDispatcher 支持显式 CoroutineContext，但拒绝替换调用者 Job。
+- InMemoryEventBus 暴露 per-partition ORDERED 能力声明与 aggregate backpressure rejection 计数；Durable/ACK/replay 仍明确不支持。
+
+### 新版目标源码地图（本轮已落盘部分）
+
+```text
+api/          Event.kt, EventTopic.kt, EventPublisher.kt, EventSubscriber.kt,
+              EventStream.kt, EventSubscription.kt, ScopedEventBus.kt,
+              EventPublisherCapabilities.kt, CoreEventBusDiagnostics.kt
+model/        EventId.kt, EventSequence.kt, EventVersion.kt, CorrelationId.kt,
+              CausationId.kt, ScopeId.kt, EventOrigin.kt, EventMetadata.kt,
+              EventEnvelope.kt, EventTraceContext.kt
+scope/        EventScopeType.kt, EventScopeId.kt, EventScope.kt, EventScopeMatcher.kt
+delivery/     DeliveryMode.kt, ReliabilityLevel.kt, BufferPolicy.kt, OverflowPolicy.kt,
+              BackpressurePolicy.kt, DeliveryResult.kt, EventDeliveryOptions.kt,
+              StreamEmissionResult.kt
+dispatch/     EventDispatcher.kt, EventDispatchResult.kt, EventDispatchers.kt
+error/        SubscriberFailure.kt, EventDeliveryException.kt, EventErrorHandler.kt,
+              EventReentrantPublishException.kt
+stream/       EventStreamConfig.kt, SharedEventStream.kt, StateEventStream.kt,
+              ChannelEventStream.kt, LossySampledEventStream.kt, EventStreamFactory.kt,
+              FlowStreamOperators.kt
+subscription/ SubscriptionOptions.kt, ManagedFlowSubscription.kt, SubscriptionHandle.kt,
+              SubscriptionSpec.kt, SubscriptionRegistrationGroup.kt, SubscriptionRegistry.kt
+guard/        ReentrantPublishGuard.kt
+util/         EventValidation.kt, FlowExtensions.kt, MonotonicClock.kt, EventDeduplicator.kt
+internal/     InMemoryEventBus.kt
+```
+
+### 当前验收状态（不等同于 Accepted）
+
+- 本轮新增和拆分的生产源码预计为 57 个 Kotlin 文件；测试源码预计为 44 个 Kotlin 文件。计数需在最终 Git Tree 审核后锁定。
+- 已新增测试覆盖 EventTraceContext、EventPublisherCapabilities、ReentrantPublishGuard、LossySampledEventStream、FlowStreamOperators、EventDeduplicator、ID/Sequence 与 Metadata/Origin。
+- 已扩展 Dispatcher context、Subscription completion callback、Java-style EventTopic factory、diagnostics backpressure rejection 测试。
+- exact-head `:flow-event:flow-event-core:test :flow-event:flow-event-core:check` 尚未取得完整通过证据；当前分支 CI 正在/等待验证。没有将源码落盘状态标记为 Accepted。
+- 仍需完成剩余旧生产文件逐项审查与重构、所有测试文件地图同步、无 Java CancellationException / 无 GlobalScope 静态扫描、依赖图审查、exact-head CI、长时并发/回收验收和 JMH 原始 JSON/GC 归档。
+
+
+**补充重构（2026-12-19）**：`StreamEmissionResult.kt` 已归位到 `delivery/`，不再放在 `stream/`；`LossySampledEventStream` 强制要求 `onDropped` 回调，并在 overflow/cancel 的每个 undelivered element 上更新饱和计数；`ManagedFlowSubscription` 增加 SharedFlow/StateFlow 专用 `onSubscriptionReady` overload，回调在订阅真正注册后执行。`FlowStreamOperators` 的 channelFlow 输出显式使用 rendezvous buffer，避免隐藏的默认缓冲改变背压。

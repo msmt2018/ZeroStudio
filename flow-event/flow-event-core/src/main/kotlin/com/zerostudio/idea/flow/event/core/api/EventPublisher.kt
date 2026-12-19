@@ -2,6 +2,8 @@ package com.zerostudio.idea.flow.event.core.api
 
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 
 public interface EventPublisher {
   /**
@@ -26,4 +28,18 @@ public interface EventPublisher {
     event: T,
     metadata: EventMetadata,
   ): DeliveryResult
+  /**
+   * Attempts admission within [timeout]. Only this operation's own deadline is translated into
+   * [DeliveryResult.Rejected] with TIMEOUT; caller cancellation remains cancellation.
+   */
+  public suspend fun <T : Event> publishWithTimeout(
+    topic: EventTopic<T>,
+    event: T,
+    metadata: EventMetadata,
+    timeout: Duration,
+  ): DeliveryResult {
+    require(timeout.isPositive()) { "timeout must be positive" }
+    return withTimeoutOrNull(timeout) { publish(topic, event, metadata) }
+      ?: DeliveryResult.Rejected(com.zerostudio.idea.flow.event.core.delivery.RejectionReason.TIMEOUT)
+  }
 }

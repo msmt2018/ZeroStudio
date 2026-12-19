@@ -1365,3 +1365,47 @@ The Runtime diagnostics path is now connected to the real application compositio
 Operational limits are explicit: consent defaults off; monitor creation is lazy and consent-gated; sampling has a 30-second hard minimum, 60-second default and one-interval initial delay; scope aggregation defaults to 64 and is hard-capped at 256; local retention is limited to 12 snapshots/one hour; no disk/database/log/network export exists. Revocation serializes against an in-flight sink write, then cancels/joins the sampler and clears monitor/sink memory. Exported snapshots omit trace, Topic/Scope IDs, payloads, Throwable data, paths and account identities.
 
 Open work: connect a user-facing Settings control to `setExportConsent`; measure Core projection and sink callback cost on target devices; verify application startup/revocation/close paths; obtain exact-head Gradle/API CI. Core counters remain best-effort lifecycle diagnostics, not queue depth or admission guarantees. R8 and R9 remain not Accepted. No test source or test plan was added. Contracts C1 remains partial: full per-domain invariants, producer/consumer call-site evidence, Scope mapping, rate/burst/payload bounds, privacy and schema evolution are still open.
+
+---
+
+## Flow Event Core implementation checkpoint — 2026-12-19 (PR #658)
+
+**状态：SOURCE 已补齐一轮；C1/C2 exact-head 验收进行中，未标记 Accepted。**
+
+- `InMemoryEventBusScopeIndexStressTest` 已修正为按 Scope 分组取消两个 Topic 的收集器，避免展平后的 `(scope, topic)` 索引与 Scope 奇偶断言不一致。仍验证一半 Scope 完全回收、另一半 Scope 在中途保持两个活跃分区。
+- `SubscriptionRegistry` 增加内部 topology-free exact 注册与遍历能力；legacy `ScopeId` API 不再伪造 `EventScopeType.CUSTOM`。typed exact 注册独立持有真实拓扑租约，legacy exact 桶可与同一 ScopeId 的 typed exact 订阅共享；拓扑引用仍按租约释放。
+- `InMemoryEventBus` 的 legacy `publish/tryPublish` 走 exact bucket 直达路径；legacy `events` 不再创建伪造 `CUSTOM EventScope`。新增 legacy 与 typed exact 双向互操作回归测试。
+- 新增 `CoreEventBusDiagnosticsTest`，覆盖聚合快照计数、Scope ID 重复输入拒绝、超过 `MAX_SCOPE_IDS` 上限拒绝，以及订阅退出后的计数归零。
+- 当前源码地图计数：生产源码仍为 47 个 Kotlin 文件；测试源码增加至 38 个 Kotlin 文件（本轮新增 diagnostics 测试文件 1 个，其他为既有测试内扩展）。
+- 这批修改尚需 exact-head `:flow-event:flow-event-core:test :flow-event:flow-event-core:check` 结果确认；JMH 原始 JSON/GC 数据尚未采集。CI 结果未完成前，不宣称 C1/C2 Accepted。
+
+
+---
+
+## Flow Event Core v2 implementation checkpoint — 2026-12-19
+
+按 2026-12-19 新版 Core 完整开发计划开始重构。新版计划取代旧版 Core 源码地图中的 `EventIdentity.kt` 合并身份模型，并新增 `guard/`、`LossySampledEventStream`、`FlowStreamOperators`、`MonotonicClock`、`EventDeduplicator`、`EventTraceContext`、`EventPublisherCapabilities` 等原语。
+
+本轮已落盘：拆分 CorrelationId/CausationId/ScopeId；强化 ScopeId/EventOrigin/Topic/Envelope 标识校验；EventMetadata 增加独立 EventVersion 元数据；EventSubscription 公共句柄加入 invokeOnCompletion；EventDispatcher 支持显式 CoroutineContext 且禁止替换 caller Job；EventTopic 增加 Java class-token 工厂；StateEventStream 增加只读 asFlow；InMemoryEventBus 接入 coroutine-context reentrancy guard、per-partition ORDERED capability 与 aggregate backpressure rejection 计数。
+
+流扩展新增：LossySampledEventStream（DROP_OLDEST/DROP_LATEST + droppedCount/onDropped + close/cancel）、EventStreamFactory lossy 策略校验、MonotonicClock 可注入 deadline 等待、chunkedBySizeOrTime、throttleFirst、throttleLatest、sampleWithClock/sampleLatest、debounceWithClock、EventDeduplicator 和 distinctByEventId。冷流算子不使用 withContext 切换上游上下文；所有缓冲/去重容量均有界。
+
+新增/重整测试：EventTraceContextTest、EventPublisherCapabilitiesTest、ReentrantPublishGuardTest、LossySampledEventStreamTest、FlowStreamOperatorsTest、EventDeduplicatorTest、EventIdAndSequenceTest、EventMetadataAndOriginTest；并扩展 EventSubscription、EventStreamFactory、EventDispatchers、InMemoryEventBus diagnostics 测试。旧 EventIdentity.kt 与旧的 EventIdentityTest/EventMetadataTest 已删除并按新文件地图拆分。
+
+**状态：源码重构进行中；C1 exact-head test/check 尚未通过验收。** 预计当前 Core 生产源码 57 个 Kotlin 文件、测试源码 44 个 Kotlin 文件，需在最终 Git Tree 清点后锁定。后续必须继续逐文件审查剩余既有源码、同步完整地图、静态检查依赖/取消/GlobalScope 边界，并完成 exact-head CI、并发/租约/序列回收和 JMH 原始数据归档。未取得证据前不标记 Accepted。
+
+
+补充：`StreamEmissionResult.kt` 已移动至 `delivery/`；LossySampledEventStream 的 `onDropped` 回调现在为必填，并覆盖 overflow 与 cancel 的 undelivered accounting；SharedFlow/StateFlow 托管订阅新增 `onSubscriptionReady` 注册屏障；时间窗口 Flow 算子显式使用 rendezvous 输出缓冲。
+
+## Core v2 audit follow-up — 2026-12-19
+
+本轮基于新版 57 生产文件 / 44 测试文件地图继续做了实现审查与修正：
+
+- `SharedEventStream.asFlow()` / `StateEventStream.asFlow()` 改用 kotlinx.coroutines 1.11.0 的 `SharedFlow.asFlow()` 适配器，并通过测试确认返回的 Flow 不能再强转回 SharedFlow/StateFlow。KDoc 明确：隐藏热流运行时类型不改变底层 hot/shared 语义，不将其误称为 cold flow。
+- `EventStreamFactory.lossySampled(options, onDropped)` 将丢弃回调改为必填，避免调用方漏接 LossAccounting；`DROP_OLDEST` / `DROP_LATEST` 的丢弃必须通过 `droppedCount` 与回调观察。
+- `EventPublisherCapabilities` 的内存后端容量声明与实际接受的非负 Int buffer 范围对齐，并增加边界测试。
+- `SubscriptionRegistry.validateScopeTopology()` 增加对已存在 exact 分区的后续 typed scope 视图的拓扑校验；避免同一 topic/scopeId 的第二个 typed collector 使用不同 parent 链时绕过校验。
+- `InMemoryEventBus` 为每个 TopicStream 增加分区级 publisher lease 计数；最后一个 collector 退出时，如仍有 publisher 在途，则延迟回收分区注册和 topic schema。最后一个 publisher lease 释放后再统一 eviction，避免旧路由快照仍在执行时提前释放 schema 绑定。
+- 新增回归测试：现存 exact 分区的冲突 ancestry 拒绝；Flow 视图隐藏 SharedFlow / StateFlow 运行时类型；能力描述符最大容量边界。
+
+**当前验收状态：** 最新代码已推送至 PR #658；exact-head Flow Event Modules Verification 正在执行。JMH 仅在 workflow_dispatch 运行，本轮尚未采集 1/4/8 线程原始数据。CI 完成前不标记 C1 Accepted。

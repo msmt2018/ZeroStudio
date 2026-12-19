@@ -92,7 +92,7 @@ class FoldingCommandController(
     FoldingState(snapshot.documentId, snapshot.documentVersion, ids)
   }
 
-  fun foldAll(): FoldingCommandSnapshot = mutate { snapshot, _ ->
+  fun foldAll(): FoldingCommandSnapshot = mutate { snapshot, state ->
     FoldingState(
       snapshot.documentId,
       snapshot.documentVersion,

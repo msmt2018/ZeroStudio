@@ -6,6 +6,7 @@ import com.zerostudio.idea.flow.event.contracts.ai.ConversationTransition
 import com.zerostudio.idea.flow.event.contracts.collaboration.CollaborationTopics
 import com.zerostudio.idea.flow.event.contracts.collaboration.Presence
 import com.zerostudio.idea.flow.event.contracts.collaboration.PresenceChanged
+import com.zerostudio.idea.flow.event.contracts.common.ActionId
 import com.zerostudio.idea.flow.event.contracts.common.ActorId
 import com.zerostudio.idea.flow.event.contracts.common.BreakpointId
 import com.zerostudio.idea.flow.event.contracts.common.ConversationId
@@ -77,11 +78,15 @@ import com.zerostudio.idea.flow.event.contracts.workspace.FileTransition
 import com.zerostudio.idea.flow.event.contracts.workspace.WorkspaceTopics
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.EventVersion
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.scope.EventScope
+import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
+import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -120,7 +125,7 @@ class DomainTopicSubscriptionTest {
 
     val bus = InMemoryEventBus()
     try {
-      assertTopicDelivers(bus, InteractionTopics.events, ActionTriggered("open.command.palette"))
+      assertTopicDelivers(bus, InteractionTopics.events, ActionTriggered(ActionId("open.command.palette")))
       assertTopicDelivers(
         bus,
         EditorTopics.events,
@@ -232,6 +237,129 @@ class DomainTopicSubscriptionTest {
     } finally {
       bus.close()
     }
+  }
+
+  @Test
+  fun allBusinessDomainTopicsDeliverFromLeafScopesToAllowedAncestors() = runBlocking {
+    val bus = InMemoryEventBus()
+    try {
+      assertHierarchicalTopicDelivers(
+        bus, InteractionTopics.events, ActionTriggered(ActionId("open.command.palette")),
+        EventScopeType.APPLICATION, EventScopeType.WINDOW,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, EditorTopics.events,
+        DocumentDirtyChanged(DocumentId("document:hierarchy"), EventVersion(2), dirty = true),
+        EventScopeType.PROJECT, EventScopeType.DOCUMENT,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, WorkspaceTopics.events,
+        FileChanged(WorkspaceId("workspace:hierarchy"), FileId("file:hierarchy"),
+          FileTransition.MODIFIED, WorkspacePath("src/Hierarchy.kt"), metadataRevision = EventVersion(2)),
+        EventScopeType.APPLICATION, EventScopeType.WORKSPACE,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, ProjectBuildTopics.events,
+        ProjectLifecycleChanged(ProjectId("project:hierarchy"), ProjectTransition.OPENED, EventVersion(2)),
+        EventScopeType.WORKSPACE, EventScopeType.PROJECT,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, TerminalTopics.events,
+        TerminalLifecycleChanged(ResourceId("terminal:hierarchy"), TerminalTransition.CREATED),
+        EventScopeType.PROJECT, EventScopeType.TERMINAL_SESSION,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, DebuggerTopics.events,
+        BreakpointChanged(SessionId("debug:hierarchy"), BreakpointId("breakpoint:hierarchy"), BreakpointTransition.ADDED),
+        EventScopeType.PROJECT, EventScopeType.DEBUG_SESSION,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, NetworkTopics.events, ConnectivityChanged(Connectivity.CONNECTED),
+        EventScopeType.APPLICATION, EventScopeType.SESSION,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, StorageTopics.events,
+        CacheChanged(ResourceId("cache:hierarchy"), CacheTransition.INVALIDATED, EventVersion(2)),
+        EventScopeType.APPLICATION, EventScopeType.PROJECT,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, SettingsTopics.events,
+        PreferenceRemoved(SettingKey("editor.hierarchy"), EventVersion(2)),
+        EventScopeType.APPLICATION, EventScopeType.WORKSPACE,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, PluginTopics.events,
+        PluginLifecycleChanged(PluginId("plugin:hierarchy"), PluginTransition.ENABLED),
+        EventScopeType.APPLICATION, EventScopeType.PLUGIN,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, LanguageServerTopics.events,
+        DiagnosticsRevisionPublished(ServerId("lsp:hierarchy"), DocumentId("document:lsp-hierarchy"),
+          EventVersion(2), diagnosticCount = 0),
+        EventScopeType.PROJECT, EventScopeType.LANGUAGE_SERVER,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, GitTopics.events,
+        RepositoryLifecycleChanged(RepositoryId("repository:hierarchy"), RepositoryTransition.OPENED),
+        EventScopeType.WORKSPACE, EventScopeType.PROJECT,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, SearchTopics.events,
+        SearchLifecycleChanged(SearchId("search:hierarchy"), SearchStatus.STARTED),
+        EventScopeType.WORKSPACE, EventScopeType.PROJECT,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, AssistantTopics.events,
+        ConversationChanged(ConversationId("conversation:hierarchy"), ConversationTransition.CREATED),
+        EventScopeType.APPLICATION, EventScopeType.SESSION,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, SecurityTopics.events,
+        PermissionChanged(PermissionId("files.read"), PermissionDecision.GRANTED, RequestId("permission:hierarchy")),
+        EventScopeType.APPLICATION, EventScopeType.ACCOUNT,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, PreviewTopics.events,
+        PreviewLifecycleChanged(PreviewId("preview:hierarchy"), PreviewStatus.STARTED),
+        EventScopeType.WINDOW, EventScopeType.CUSTOM,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, LifecycleTopics.events, AppModeChanged(AppMode.NORMAL),
+        EventScopeType.APPLICATION, EventScopeType.WINDOW,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, CollaborationTopics.events,
+        PresenceChanged(SessionId("collaboration:hierarchy"), ActorId("actor:hierarchy"),
+          Presence.ACTIVE, EventVersion(2)),
+        EventScopeType.WORKSPACE, EventScopeType.SESSION,
+      )
+    } finally {
+      bus.close()
+    }
+  }
+
+  private suspend fun <T : Event> assertHierarchicalTopicDelivers(
+    bus: InMemoryEventBus,
+    topic: EventTopic<T>,
+    event: T,
+    ancestorType: EventScopeType,
+    leafType: EventScopeType,
+  ) = coroutineScope {
+    val parent = EventScope(ScopeId("contracts:parent:${topic.id}"), ancestorType)
+    val leaf = EventScope(ScopeId("contracts:leaf:${topic.id}"), leafType, parent)
+    val collector = async(start = CoroutineStart.UNDISPATCHED) {
+      bus.eventsScoped(topic, parent, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
+    }
+    withTimeout(2_000) {
+      while (bus.subscriberCount(topic, parent, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS) == 0) yield()
+    }
+    val result = bus.publishScoped(topic, event, leaf, EventMetadata(
+      source = "flow-event-contracts-hierarchy-test",
+      scopeId = leaf.id,
+      schemaVersion = topic.schemaVersion,
+    ))
+    assertEquals(ScopedDeliveryResult.Accepted(1), result)
+    assertEquals(event, withTimeout(2_000) { collector.await() }.payload)
   }
 
   private suspend fun <T : Event> assertTopicDelivers(

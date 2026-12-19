@@ -1,27 +1,14 @@
 package com.zerostudio.idea.flow.event.contracts.debugger
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.BreakpointId
+import com.zerostudio.idea.flow.event.contracts.common.ByteQuantity
+import com.zerostudio.idea.flow.event.contracts.common.MetricId
+import com.zerostudio.idea.flow.event.contracts.common.OperationId
+import com.zerostudio.idea.flow.event.contracts.common.SequenceRange
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.SessionId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
-
-/** Debugger and inspection facts; profiler samples are referenced in bounded batches. */
-public sealed interface DebuggerEvent : Event
-
-/**
- * Stable typed topic definitions for the Debugger / Profiler contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object DebuggerTopics {
-  public val events: EventTopic<DebuggerEvent> =
-    EventTopic.of<DebuggerEvent>("zerostudio.debugger.events", schemaVersion = ContractSchemaVersions.DEBUGGER)
-}
 
 /**
  * Finite classification values used by domain event payloads in the Debugger / Profiler domain.
@@ -78,7 +65,7 @@ public data class InspectionLifecycleChanged(
   public val sessionId: SessionId,
   /** Stable identity of the inspection operation.
    */
-  public val operationId: String,
+  public val operationId: OperationId,
   public val status: InspectionStatus,
   public val progress: ProgressSnapshot? = null,
   /** Count of inspection findings only; finding text and source ranges are not embedded.
@@ -87,7 +74,6 @@ public data class InspectionLifecycleChanged(
   public val failureCode: FailureCode? = null,
 ) : DebuggerEvent {
   init {
-    requireStableId(operationId, "operationId")
     require(status == InspectionStatus.PROGRESS == (progress != null)) {
       "Progress data is required only for inspection progress"
     }
@@ -118,21 +104,9 @@ public data class ProfileSampleBatchAvailable(
   /** Opaque reference to a bounded profiler sample batch; sample payloads remain external.
    */
   public val batch: ResourceId,
-  /** Sequence number of the first sample, scoped to this session and profile kind.
-   */
-  public val firstSequence: Long,
-  /** Number of samples represented by the referenced batch.
-   */
-  public val sampleCount: Int,
-) : DebuggerEvent {
-  init {
-    require(firstSequence >= 0L) { "firstSequence must be non-negative" }
-    require(sampleCount > 0) { "sampleCount must be positive" }
-    require(firstSequence <= Long.MAX_VALUE - (sampleCount - 1L)) {
-      "sample sequence range overflow"
-    }
-  }
-}
+  /** Inclusive sample sequence interval scoped to this session and profile kind. */
+  public val sequenceRange: SequenceRange,
+) : DebuggerEvent
 
 /**
  * Reported lifecycle or progress states in the Debugger / Profiler domain.
@@ -169,12 +143,11 @@ public data class PerformanceThresholdExceeded(
   public val sessionId: SessionId,
   /** Stable metric identifier, not a user-facing metric label.
    */
-  public val metricId: String,
+  public val metricId: MetricId,
   public val threshold: Long,
   public val observed: Long,
 ) : DebuggerEvent {
   init {
-    requireStableId(metricId, "metricId")
     require(threshold >= 0L && observed >= 0L) { "metric values must be non-negative" }
     require(observed > threshold) { "observed must exceed threshold" }
   }
@@ -196,11 +169,17 @@ public data class MemoryPressureChanged(
   public val pressure: MemoryPressure,
   /** Optional memory quantity observed by the pressure monitor, expressed in bytes.
    */
-  public val observedBytes: Long? = null,
+  public val observedBytes: ByteQuantity? = null,
 ) : DebuggerEvent {
   init {
-    require(observedBytes == null || observedBytes >= 0L) {
-      "observedBytes must be non-negative"
-    }
   }
+}
+
+/** Stack depth summary for a debugger stop; raw frame names and source text are excluded. */
+public data class StackFrameChanged(
+  public val sessionId: SessionId,
+  public val revision: com.zerostudio.idea.flow.event.core.model.EventVersion,
+  public val depth: Int,
+) : DebuggerEvent {
+  init { require(depth >= 0) { "depth must be non-negative" } }
 }

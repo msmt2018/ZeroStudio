@@ -1,26 +1,12 @@
 package com.zerostudio.idea.flow.event.contracts.interaction
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
+import com.zerostudio.idea.flow.event.contracts.common.ActionId
+import com.zerostudio.idea.flow.event.contracts.common.ComponentId
+import com.zerostudio.idea.flow.event.contracts.common.RouteId
 import com.zerostudio.idea.flow.event.contracts.common.WindowId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.CorrelationId
 import com.zerostudio.idea.flow.event.core.model.EventVersion
-
-/** Cross-module IDE interaction facts; local widget callbacks remain local. */
-public sealed interface InteractionEvent : Event
-
-/**
- * Stable typed topic definitions for the IDE Interaction contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object InteractionTopics {
-  public val events: EventTopic<InteractionEvent> =
-    EventTopic.of<InteractionEvent>("zerostudio.interaction.events", schemaVersion = ContractSchemaVersions.INTERACTION)
-}
 
 /**
  * ActionTriggered is a Interaction-domain contract describing an authoritative cross-module fact.
@@ -30,14 +16,10 @@ public object InteractionTopics {
 public data class ActionTriggered(
   /** Stable action identifier emitted by the action owner; it is not a display label.
    */
-  public val actionId: String,
+  public val actionId: ActionId,
   public val windowId: WindowId? = null,
   public val correlationId: CorrelationId? = null,
-) : InteractionEvent {
-  init {
-    requireStableId(actionId, "actionId")
-  }
-}
+) : InteractionEvent
 
 /**
  * NavigationRequested is a Interaction-domain contract describing an authoritative cross-module fact.
@@ -47,14 +29,10 @@ public data class ActionTriggered(
 public data class NavigationRequested(
   /** Stable route identifier resolved by the navigation owner; route arguments are not embedded.
    */
-  public val routeId: String,
+  public val routeId: RouteId,
   public val windowId: WindowId,
   public val correlationId: CorrelationId? = null,
-) : InteractionEvent {
-  init {
-    requireStableId(routeId, "routeId")
-  }
-}
+) : InteractionEvent
 
 /**
  * Reported transition labels in the IDE Interaction domain.
@@ -86,14 +64,10 @@ public enum class DialogOutcome { OPENED, CLOSED, CONFIRMED, CANCELLED, DISMISSE
 public data class DialogCompleted(
   /** Stable dialog identity; dialog text and view references are not embedded.
    */
-  public val dialogId: String,
+  public val dialogId: ResourceId,
   public val outcome: DialogOutcome,
   public val windowId: WindowId,
-) : InteractionEvent {
-  init {
-    requireStableId(dialogId, "dialogId")
-  }
-}
+) : InteractionEvent
 
 /**
  * TabSelected is a Interaction-domain contract describing an authoritative cross-module fact.
@@ -104,12 +78,8 @@ public data class TabSelected(
   public val windowId: WindowId,
   /** Stable identity of the selected tab, not its visible title.
    */
-  public val tabId: String,
-) : InteractionEvent {
-  init {
-    requireStableId(tabId, "tabId")
-  }
-}
+  public val tabId: ResourceId,
+) : InteractionEvent
 
 /**
  * MenuActionTriggered is a Interaction-domain contract describing an authoritative cross-module fact.
@@ -119,28 +89,22 @@ public data class TabSelected(
 public data class MenuActionTriggered(
   /** Stable menu identifier; menu contents and UI objects are not embedded.
    */
-  public val menuId: String,
+  public val menuId: ResourceId,
   /** Stable action identifier emitted by the action owner; it is not a display label.
    */
-  public val actionId: String,
+  public val actionId: ActionId,
   public val windowId: WindowId,
-) : InteractionEvent {
-  init {
-    requireStableId(menuId, "menuId")
-    requireStableId(actionId, "actionId")
-  }
-}
+) : InteractionEvent
 
-/** Latest selection is a state snapshot and should normally be held by StateFlow. */
 /**
- * SelectionState is a Interaction-domain contract describing an authoritative cross-module fact.
+ * SelectionState is an immutable latest-selection snapshot; it does not implement Event and is normally held by StateFlow.
  * The owning Interaction producer emits it after the corresponding state transition; consumers
  * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
  */
 public data class SelectionState(
   /** Stable identity of the selection owner; it is not an authorization principal.
    */
-  public val ownerId: String,
+  public val ownerId: ResourceId,
   /** Opaque handle to the selected resource; null exactly when selectedCount is zero.
    */
   public val selection: ResourceId?,
@@ -152,10 +116,44 @@ public data class SelectionState(
   public val revision: EventVersion,
 ) {
   init {
-    requireStableId(ownerId, "ownerId")
+    
     require(selectedCount >= 0) { "selectedCount must be non-negative" }
     require(selectedCount == 0 == (selection == null)) {
       "A selected resource is required when the selection is non-empty"
     }
   }
 }
+
+/** Lifecycle transitions for a tab within one window. */
+public enum class TabTransition { CREATED, CLOSED, MOVED, PINNED, UNPINNED }
+
+/** A stable tab lifecycle fact; titles and UI handles are excluded. */
+public data class TabLifecycleChanged(
+  public val windowId: WindowId,
+  public val tabId: ResourceId,
+  public val transition: TabTransition,
+) : InteractionEvent
+
+/** Lifecycle transitions for dockable panels. */
+public enum class PanelTransition { OPENED, CLOSED, RESIZED, DOCKED, FLOATED }
+
+/** A panel lifecycle fact without geometry or view references. */
+public data class PanelLifecycleChanged(
+  public val windowId: WindowId,
+  public val panelId: ResourceId,
+  public val transition: PanelTransition,
+) : InteractionEvent
+
+/** Focus target transition; the component identifier is opaque and bounded. */
+public data class FocusTransitioned(
+  public val windowId: WindowId,
+  public val targetComponentId: ComponentId,
+  public val focused: Boolean,
+) : InteractionEvent
+
+/** Toolbar action fact; labels and view references are excluded. */
+public data class ToolbarActionTriggered(
+  public val windowId: WindowId,
+  public val toolbarId: ResourceId,
+  public val actionId: ActionId,
+) : InteractionEvent

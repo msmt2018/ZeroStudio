@@ -30,7 +30,6 @@ public class DiagnosticsEventSnapshot(
       "metrics must contain every RuntimeEventKind exactly once in declaration order"
     }
     require(droppedObservationCount >= 0L)
-    require(capturedAtNanos >= 0L)
     require(domainCount >= 0)
     require(activeSubscriptionCount >= 0)
     require(activeOperationCount >= 0)

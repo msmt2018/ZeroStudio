@@ -39,6 +39,9 @@ public class DocumentChange(
   public val changedRangesAfterCommit: List<TextByteRange> =
     Collections.unmodifiableList(ArrayList(changedRangesAfterCommit))
 
+  /** Cached once at construction; batching and batch validation reuse this immutable value. */
+  internal val inlinePayloadBytes: Long = TransactionPayloadBudget.inlineBytes(this.edits)
+
   init {
     require(afterRevision == beforeRevision.next()) {
       "A committed transaction must advance exactly one document revision"
@@ -61,7 +64,7 @@ public class DocumentChange(
     require(this.changedRangesAfterCommit.size <= EditorPayloadLimits.MAX_CHANGED_RANGES_PER_CHANGE) {
       "Too many inline changed ranges; use a full-replacement snapshot transition"
     }
-    require(TransactionPayloadBudget.inlineBytes(this.edits) <= EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES) {
+    require(inlinePayloadBytes <= EditorPayloadLimits.MAX_INLINE_CHANGE_BYTES) {
       "Inline replacement payload exceeds the transaction budget; use payload references"
     }
     require(this.changedRangesAfterCommit.isNotEmpty() || isFullReplacement) {

@@ -1,28 +1,13 @@
 package com.zerostudio.idea.flow.event.contracts.security
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.AccountId
+import com.zerostudio.idea.flow.event.contracts.common.ActionId
+import com.zerostudio.idea.flow.event.contracts.common.WarningCode
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.NotificationId
 import com.zerostudio.idea.flow.event.contracts.common.PermissionId
 import com.zerostudio.idea.flow.event.contracts.common.RequestId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
-
-/** Security facts contain safe identifiers and reason codes only, never secrets or raw PII. */
-public sealed interface SecurityEvent : Event
-
-/**
- * Stable typed topic definitions for the Security / Notification contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object SecurityTopics {
-  public val events: EventTopic<SecurityEvent> =
-    EventTopic.of<SecurityEvent>("zerostudio.security.events", schemaVersion = ContractSchemaVersions.SECURITY)
-}
 
 /**
  * Finite classification values used by domain event payloads in the Security / Notification domain.
@@ -72,13 +57,12 @@ public data class AuthenticationChanged(
 public data class SecurityWarningRaised(
   /** Stable machine-readable warning code; human-readable warning text is not embedded.
    */
-  public val warningCode: String,
+  public val warningCode: WarningCode,
   /** Opaque resource reference associated with the warning; sensitive resource data is not embedded.
    */
   public val resourceId: ResourceId? = null,
 ) : SecurityEvent {
   init {
-    requireStableId(warningCode, "warningCode")
   }
 }
 
@@ -108,12 +92,27 @@ public data class NotificationChanged(
   public val transition: NotificationTransition,
   /** Stable notification action identifier; action labels and executable callbacks are not embedded.
    */
-  public val actionId: String? = null,
+  public val actionId: ActionId? = null,
 ) : SecurityEvent {
   init {
     require(transition == NotificationTransition.ACTION_INVOKED == (actionId != null)) {
       "actionId is required only when a notification action is invoked"
     }
-    actionId?.let { requireStableId(it, "actionId") }
   }
+}
+
+/** Trust decision for an opaque resource identity. */
+public data class TrustStateChanged(
+  public val resourceId: ResourceId,
+  public val trusted: Boolean,
+  public val revision: com.zerostudio.idea.flow.event.core.model.EventVersion,
+) : SecurityEvent
+
+/** Certificate metadata only; certificate material and private keys are never embedded. */
+public data class CertificateChanged(
+  public val resourceId: ResourceId,
+  public val revision: com.zerostudio.idea.flow.event.core.model.EventVersion,
+  public val expiresAtEpochMillis: Long,
+) : SecurityEvent {
+  init { require(expiresAtEpochMillis >= 0L) { "expiresAtEpochMillis must be non-negative" } }
 }

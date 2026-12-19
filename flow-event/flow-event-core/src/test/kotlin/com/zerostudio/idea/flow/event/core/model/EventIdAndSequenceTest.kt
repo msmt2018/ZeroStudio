@@ -6,7 +6,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class EventIdentityTest {
+class EventIdAndSequenceTest {
   @Test
   fun randomEventIdsAreUuidV4AndUseTheRfc4122Variant() {
     val first = EventId.random()
@@ -24,11 +24,20 @@ class EventIdentityTest {
     val uniqueIdentifiers = identifiers.toHashSet()
 
     assertEquals(identifiers.size, uniqueIdentifiers.size)
-    assertTrue(
-      identifiers.all { identifier ->
-        val uuid = UUID.fromString(identifier.value)
-        uuid.version() == 4 && uuid.variant() == 2
-      },
-    )
+    assertTrue(identifiers.all { identifier ->
+      val uuid = UUID.fromString(identifier.value)
+      uuid.version() == 4 && uuid.variant() == 2
+    })
+  }
+
+  @Test
+  fun eventSequenceIsZeroBasedAndRejectsNegativeValues() {
+    assertEquals(0L, EventSequence(0L).value)
+    assertEquals(Long.MAX_VALUE, EventSequence(Long.MAX_VALUE).value)
+  }
+
+  @Test(expected = IllegalArgumentException::class)
+  fun negativeEventSequenceIsRejected() {
+    EventSequence(-1L)
   }
 }

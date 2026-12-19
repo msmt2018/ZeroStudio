@@ -3,6 +3,7 @@ package com.zerostudio.idea.flow.event.android
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import com.zerostudio.idea.flow.event.android.callback.CallbackFlowOverflowException
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -38,8 +39,14 @@ public fun Lifecycle.asEventFlow(): Flow<LifecycleSignal> = callbackFlow {
         stateAfterEvent = source.lifecycle.currentState,
       ),
     )
-    if (result.isFailure) {
-      close(result.exceptionOrNull())
+    if (result.isClosed) {
+      return@LifecycleEventObserver
+    } else if (result.isFailure) {
+      close(
+        CallbackFlowOverflowException(
+          "Lifecycle Flow buffer is full; refusing silent loss of lifecycle transitions",
+        ),
+      )
     } else if (event == Lifecycle.Event.ON_DESTROY) {
       close()
     }

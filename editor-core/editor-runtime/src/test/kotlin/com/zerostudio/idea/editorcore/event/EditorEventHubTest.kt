@@ -8,6 +8,9 @@ import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -104,6 +107,26 @@ class EditorEventHubTest {
     handle.cancelAndJoin()
     assertEquals(0, hub.activeSubscriptionCount)
 
+    hub.close()
+    core.close()
+  }
+
+  @Test
+  fun ownerCancellationAutomaticallyRemovesTrackedSubscription() = runBlocking {
+    val core = InMemoryEventBus()
+    val owner = SupervisorJob()
+    val hub = EditorEventHub(core, core, CoroutineScope(coroutineContext + owner))
+    val scope = ScopeId("editor:owner-cancellation-test")
+
+    hub.subscribe(scope) { }
+    withTimeout(2_000L) {
+      while (core.subscriberCount(EditorEventHub.DOMAIN_TOPIC, scope) == 0) yield()
+    }
+    assertEquals(1, hub.activeSubscriptionCount)
+
+    owner.cancelAndJoin()
+
+    assertEquals(0, hub.activeSubscriptionCount)
     hub.close()
     core.close()
   }

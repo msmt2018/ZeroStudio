@@ -1,37 +1,46 @@
 package com.zerostudio.idea.flow.event.runtime.subscription
 
+import com.zerostudio.idea.flow.event.core.subscription.CompletionAwareSubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Owns a set of subscriptions as one lifecycle resource.
  *
- * Registration and close are serialized. A subscription offered after shutdown is cancelled
- * before [add] fails, so a race cannot leak an unowned collection.
+ * Terminal subscriptions are removed as soon as their underlying Job completes, so [size]
+ * represents currently owned, non-terminal subscriptions rather than historical registrations.
+ * Registration, completion callbacks and close are serialized by [lock].
  */
 public class SubscriptionGroup {
   private enum class State { OPEN, CLOSING, CLOSED }
 
-  private val mutex = Mutex()
+  private val lock = Any()
   private val closeCompleted = CompletableDeferred<Unit>()
   private val handles = LinkedHashSet<SubscriptionHandle>()
-  private val handleCount = AtomicInteger()
   private var state: State = State.OPEN
 
   public val size: Int
-    get() = handleCount.get()
+    get() = synchronized(lock) {
+      handles.removeAll { it.isCompleted }
+      handles.size
+    }
 
   public suspend fun add(handle: SubscriptionHandle) {
-    val accepted = mutex.withLock {
+    val accepted = synchronized(lock) {
       if (state != State.OPEN) {
         false
+      } else if (!handles.add(handle)) {
+        true
       } else {
-        if (handles.add(handle)) handleCount.incrementAndGet()
+        // Job.invokeOnCompletion may invoke synchronously when the Job is already complete.
+        // Java monitor reentrancy makes that safe; the callback also checks set membership.
+        (handle as? CompletionAwareSubscriptionHandle)?.invokeOnCompletion {
+          synchronized(lock) {
+            handles.remove(handle)
+          }
+        }
         true
       }
     }
@@ -43,17 +52,12 @@ public class SubscriptionGroup {
   }
 
   public suspend fun close() {
-    val toClose = mutex.withLock {
-      when (state) {
-        State.OPEN -> {
-          state = State.CLOSING
-          handles.toList().also {
-            handles.clear()
-            handleCount.set(0)
-          }
-        }
-        State.CLOSING -> null
-        State.CLOSED -> null
+    val toClose = synchronized(lock) {
+      if (state != State.OPEN) {
+        null
+      } else {
+        state = State.CLOSING
+        handles.toList().also { handles.clear() }
       }
     }
 
@@ -72,7 +76,7 @@ public class SubscriptionGroup {
         }
       }
 
-      mutex.withLock { state = State.CLOSED }
+      synchronized(lock) { state = State.CLOSED }
       val closeFailure = failure
       if (closeFailure == null) {
         closeCompleted.complete(Unit)

@@ -25,7 +25,7 @@ public class InMemoryEventBusScopeIndexStressTest {
       EventTopic.of<Signal>("scope-index-stress.second"),
     )
     val scopes = List(SCOPE_COUNT) { index -> ScopeId("workspace:scope-index-stress-$index") }
-    val collectors = scopes.flatMap { scopeId ->
+    val collectorsByScope = scopes.map { scopeId ->
       topics.map { topic -> launch { bus.events(topic, scopeId).collect { } } }
     }
 
@@ -33,16 +33,19 @@ public class InMemoryEventBusScopeIndexStressTest {
       awaitCondition { bus.activePartitionCount == SCOPE_COUNT * topics.size }
       scopes.forEach { scopeId -> assertEquals(2, bus.activePartitionCount(scopeId)) }
 
-      collectors.forEachIndexed { index, job ->
-        if (index % 2 == 0) job.cancelAndJoin()
+      collectorsByScope.forEachIndexed { index, collectors ->
+        if (index % 2 == 0) collectors.forEach { it.cancelAndJoin() }
       }
-      awaitCondition { scopes.filterIndexed { index, _ -> index % 2 == 0 }
-        .all { bus.activePartitionCount(it) == 0 } }
+      awaitCondition {
+        scopes.filterIndexed { index, _ -> index % 2 == 0 }
+          .all { bus.activePartitionCount(it) == 0 }
+      }
       scopes.filterIndexed { index, _ -> index % 2 == 1 }.forEach {
         assertEquals(2, bus.activePartitionCount(it))
       }
-      collectors.forEachIndexed { index, job ->
-        if (index % 2 == 1) job.cancelAndJoin()
+
+      collectorsByScope.forEachIndexed { index, collectors ->
+        if (index % 2 == 1) collectors.forEach { it.cancelAndJoin() }
       }
       awaitCondition { bus.activePartitionCount == 0 }
 
@@ -52,7 +55,7 @@ public class InMemoryEventBusScopeIndexStressTest {
       }
       assertEquals(0, bus.retainedSequenceCount)
     } finally {
-      collectors.forEach { it.cancelAndJoin() }
+      collectorsByScope.flatten().forEach { it.cancelAndJoin() }
       bus.close()
     }
   }

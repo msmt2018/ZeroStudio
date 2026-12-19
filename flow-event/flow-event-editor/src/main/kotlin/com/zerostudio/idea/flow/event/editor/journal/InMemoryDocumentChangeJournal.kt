@@ -273,11 +273,26 @@ public class InMemoryDocumentChangeJournal(
   }
 
   private fun closeLeases(leases: Iterable<ChangePayloadRetentionLease>) {
-    leases.forEach { lease -> runCatching { lease.close() } }
+    var cancellation: CancellationException? = null
+    var failure: Exception? = null
+    for (lease in leases) {
+      try {
+        lease.close()
+      } catch (cancelled: CancellationException) {
+        if (cancellation == null) cancellation = cancelled else cancellation.addSuppressed(cancelled)
+      } catch (cause: Exception) {
+        if (failure == null) failure = cause else failure.addSuppressed(cause)
+      }
+    }
+    cancellation?.let { cancelled ->
+      failure?.let(cancelled::addSuppressed)
+      throw cancelled
+    }
+    failure?.let { throw it }
   }
 
   private fun closeLeases(lease: ChangePayloadRetentionLease) {
-    runCatching { lease.close() }
+    closeLeases(listOf(lease))
   }
 
   private fun estimateBytes(change: DocumentChange): Long {

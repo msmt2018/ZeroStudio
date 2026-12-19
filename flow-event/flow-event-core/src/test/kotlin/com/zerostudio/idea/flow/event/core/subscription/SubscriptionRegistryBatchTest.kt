@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Test
 
 class SubscriptionRegistryBatchTest {
@@ -174,6 +175,21 @@ class SubscriptionRegistryBatchTest {
     assertEquals(setOf("first", "second"), received.toSet())
     assertEquals(0, registry.size)
     assertEquals(0, registry.forEachMatching("events", workspace) { })
+  }
+
+  @Test
+  fun concurrentGroupCloseExecutesTheReleaseActionExactlyOnce() {
+    val releaseCalls = AtomicInteger(0)
+    val group = SubscriptionRegistrationGroup(size = 1) {
+      releaseCalls.incrementAndGet()
+    }
+    val threads = List(16) { Thread { group.close() } }
+
+    threads.forEach(Thread::start)
+    threads.forEach(Thread::join)
+
+    assertTrue(group.isClosed)
+    assertEquals(1, releaseCalls.get())
   }
 
   @Test

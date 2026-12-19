@@ -3,7 +3,6 @@ package com.zerostudio.idea.flow.event.editor.transaction
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
 import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
-import com.zerostudio.idea.flow.event.editor.model.TransactionPayloadBudget
 
 public data class TransactionBatcherConfig(
   public val maxTransactions: Int = 64,
@@ -13,7 +12,14 @@ public data class TransactionBatcherConfig(
   init {
     require(maxTransactions in 1..EditorPayloadLimits.MAX_CHANGES_PER_BATCH)
     require(maxInlineBytes in 1L..EditorPayloadLimits.MAX_INLINE_BATCH_BYTES)
-    require(maxStructuralItems in 1..(EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH + EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH))
+    // DocumentChangeBatch validates descriptor and changed-range ceilings independently.
+    // The batcher's combined budget may therefore span the sum of both hard limits.
+    require(
+      maxStructuralItems in 1..(
+        EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH +
+          EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH
+        ),
+    )
   }
 }
 
@@ -29,10 +35,14 @@ public class TransactionBatcher(
   private var pendingStructuralItems = 0
 
   public fun append(change: DocumentChange): List<DocumentChangeBatch> {
-    val emitted = ArrayList<DocumentChangeBatch>(2)
-    val changeBytes = TransactionPayloadBudget.inlineBytes(change.edits)
-    val changeStructuralItems = change.edits.size + change.changedRangesAfterCommit.size
-    require(changeStructuralItems <= config.maxStructuralItems) {
+    // No result-list allocation on the common path: allocate only when a batch is emitted.
+    var emitted: ArrayList<DocumentChangeBatch>? = null
+
+    val changeBytes = change.inlinePayloadBytes
+    val changeStructuralItemsLong =
+      change.edits.size.toLong() + change.changedRangesAfterCommit.size.toLong()
+
+    require(changeStructuralItemsLong <= config.maxStructuralItems.toLong()) {
       "A single committed change exceeds the configured structural-item budget"
     }
     require(changeBytes <= config.maxInlineBytes) {
@@ -41,28 +51,38 @@ public class TransactionBatcher(
 
     if (
       pending.isNotEmpty() &&
-      (!isContiguous(pending.last(), change) ||
-        pendingStructuralItems + changeStructuralItems > config.maxStructuralItems)
+      (!isContiguous(pending[pending.lastIndex], change) ||
+        changeBytes > config.maxInlineBytes - pendingInlineBytes ||
+        changeStructuralItemsLong > (config.maxStructuralItems - pendingStructuralItems).toLong())
     ) {
-      flush()?.let(emitted::add)
+      val batch = flush()
+      if (batch != null) {
+        emitted = ArrayList<DocumentChangeBatch>(2).also { it.add(batch) }
+      }
     }
 
-    pending += change
-    pendingInlineBytes = Math.addExact(pendingInlineBytes, changeBytes)
-    pendingStructuralItems = Math.addExact(pendingStructuralItems, changeStructuralItems)
+    pending.add(change)
+    pendingInlineBytes += changeBytes
+    pendingStructuralItems += changeStructuralItemsLong.toInt()
+
     if (
       pending.size >= config.maxTransactions ||
       pendingInlineBytes >= config.maxInlineBytes ||
       pendingStructuralItems >= config.maxStructuralItems
     ) {
-      flush()?.let(emitted::add)
+      val batch = flush()
+      if (batch != null) {
+        val output = emitted ?: ArrayList<DocumentChangeBatch>(2).also { emitted = it }
+        output.add(batch)
+      }
     }
-    return emitted
+
+    return emitted ?: emptyList()
   }
 
   public fun flush(): DocumentChangeBatch? {
     if (pending.isEmpty()) return null
-    val batch = DocumentChangeBatch(pending.toList())
+    val batch = DocumentChangeBatch(pending)
     pending.clear()
     pendingInlineBytes = 0L
     pendingStructuralItems = 0
