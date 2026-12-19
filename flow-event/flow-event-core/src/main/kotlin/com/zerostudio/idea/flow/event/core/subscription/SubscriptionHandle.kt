@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.cancelAndJoin
 
 /**
@@ -20,6 +21,9 @@ import kotlinx.coroutines.cancelAndJoin
  * subscription package and is returned by both bus-level and managed Flow subscriptions.
  */
 public interface SubscriptionHandle : EventSubscription {
+  /** Registers a callback invoked exactly once when the underlying subscription reaches a terminal state. */
+  public fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): DisposableHandle
+
   public companion object {
     public fun from(job: Job): SubscriptionHandle = JobSubscriptionHandle(job)
   }
@@ -47,6 +51,9 @@ private class JobSubscriptionHandle(
   override fun close() {
     job.cancel()
   }
+
+  override fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): kotlinx.coroutines.DisposableHandle =
+    job.invokeOnCompletion(handler = handler)
 }
 
 /** Collects a topic with the default exact-scope subscription policy. */
