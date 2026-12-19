@@ -33,9 +33,6 @@ public data class NavigationRequested(
   public val windowId: WindowId,
   public val correlationId: CorrelationId? = null,
 ) : InteractionEvent {
-  init {
-    
-  }
 }
 
 /**
@@ -72,9 +69,6 @@ public data class DialogCompleted(
   public val outcome: DialogOutcome,
   public val windowId: WindowId,
 ) : InteractionEvent {
-  init {
-    
-  }
 }
 
 /**
@@ -88,9 +82,6 @@ public data class TabSelected(
    */
   public val tabId: ResourceId,
 ) : InteractionEvent {
-  init {
-    
-  }
 }
 
 /**
@@ -107,15 +98,10 @@ public data class MenuActionTriggered(
   public val actionId: String,
   public val windowId: WindowId,
 ) : InteractionEvent {
-  init {
-    
-    requireStableId(actionId, "actionId")
-  }
 }
 
-/** Latest selection is a state snapshot and should normally be held by StateFlow. */
 /**
- * SelectionState is a Interaction-domain contract describing an authoritative cross-module fact.
+ * SelectionState is an immutable latest-selection snapshot; it does not implement Event and is normally held by StateFlow.
  * The owning Interaction producer emits it after the corresponding state transition; consumers
  * use its stable identifiers/revisions for coordination. cross-module action, navigation, window, dialog, tab, menu and selection facts; widget-local callbacks remain local.
  */
