@@ -26,11 +26,6 @@ private enum class FloatingToolbarSlot {
     TOOLBAR,
 }
 
-private enum class FloatingToolbarSlot {
-    CONTENT,
-    TOOLBAR,
-}
-
 /**
  * Material 3 Expressive floating selection-action surface.
  *
