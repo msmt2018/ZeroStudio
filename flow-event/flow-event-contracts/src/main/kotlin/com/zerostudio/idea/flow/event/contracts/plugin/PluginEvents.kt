@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.contracts.plugin
 
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.CapabilityId
+import com.zerostudio.idea.flow.event.contracts.common.ExtensionId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.PluginId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
@@ -46,11 +47,10 @@ public data class ExtensionLifecycleChanged(
   public val pluginId: PluginId,
   /** Stable extension identity within its owning plugin; not an extension display name.
    */
-  public val extensionId: String,
+  public val extensionId: ExtensionId,
   public val transition: ExtensionTransition,
 ) : PluginEvent {
   init {
-    requireStableId(extensionId, "extensionId")
   }
 }
 
