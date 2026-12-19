@@ -34,13 +34,18 @@ class EncodingProbe(
       }
     }
     if (count > 0) input.unread(sample, 0, count)
-    val total = handle.metadata.byteLength
-    val complete = eof || (total != null && total == count.toLong())
+    val knownTotal = handle.metadata.byteLength
+    val complete = eof || (knownTotal != null && knownTotal == count.toLong())
+    val total = when {
+      knownTotal == null && eof -> count.toLong()
+      knownTotal == null -> Long.MAX_VALUE
+      else -> maxOf(knownTotal, count.toLong())
+    }
     val detection = detectionService.detect(
       EncodingDetectionInput(
         sample = sample.copyOf(count),
-        totalByteLength = total ?: Long.MAX_VALUE,
-        isCompleteSample = complete,
+        totalByteLength = total,
+        isCompleteSample = complete && total == count.toLong(),
         fileName = handle.metadata.displayName,
       ),
       options,
