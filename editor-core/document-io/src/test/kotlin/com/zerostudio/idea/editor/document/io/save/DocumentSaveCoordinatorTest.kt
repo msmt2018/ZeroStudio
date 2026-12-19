@@ -26,9 +26,14 @@ class DocumentSaveCoordinatorTest {
       CompositeTextEncodingRegistry(),
       store,
     )
-    val result = coordinator.saveSnapshot(document.snapshot(), store.get(document.id)!!)
-    assertTrue(result is com.zerostudio.idea.editor.api.document.SaveResult.Conflict)
-    assertTrue(provider.bytes(uri)!!.contentEquals("external".toByteArray()))
-    document.close()
+    val snapshot = document.snapshot()
+    try {
+      val result = coordinator.saveSnapshot(snapshot, store.get(document.id)!!)
+      assertTrue(result is com.zerostudio.idea.editor.api.document.SaveResult.Conflict)
+      assertTrue(provider.bytes(uri)!!.contentEquals("external".toByteArray()))
+    } finally {
+      snapshot.close()
+      document.close()
+    }
   }
 }
