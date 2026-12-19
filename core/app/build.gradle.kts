@@ -346,7 +346,6 @@ dependencies {
   implementation(libs.common.kotlin)
 
   // Dependencies in composite build
-  implementation(libs.composite.appintro)
   implementation(libs.composite.javapoet)
 
   // java格式化

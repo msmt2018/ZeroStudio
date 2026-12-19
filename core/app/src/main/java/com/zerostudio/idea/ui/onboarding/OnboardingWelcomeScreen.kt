@@ -1,6 +1,21 @@
+/*
+ * This file is part of ZeroStudio.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 package com.zerostudio.idea.ui.onboarding
 
+import android.graphics.BitmapFactory
+import android.util.Base64InputStream
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,104 +26,190 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.R
-import com.zerostudio.idea.ui.compose.adaptive.ZeroStudioCenteredContent
-import com.zerostudio.idea.ui.compose.glass.ZeroStudioGlassSurface
-import dev.chrisbanes.haze.HazeState
+import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
+import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
+import com.zerostudio.idea.common.compose.components.SquircleProgressButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
-internal fun OnboardingWelcomeScreen(
-    hazeState: HazeState,
-    darkTheme: Boolean,
-    onToggleDarkTheme: () -> Unit,
+fun OnboardingWelcomeScreen(
+  activeCapabilityCaption: String,
+  onSelectCapability: (String) -> Unit,
+  onTelemetry: (String) -> Unit,
+  onNext: () -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
-    ZeroStudioCenteredContent(Modifier.fillMaxSize().padding(horizontal = 24.dp), maxWidth = 640.dp) {
-        Column(
-            Modifier.fillMaxSize().padding(top = 8.dp, bottom = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Surface(
-                    onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    tonalElevation = 1.dp,
-                ) {
-                    Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Code, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                        Text("Haptic Ready", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-                IconButton(onClick = onToggleDarkTheme) {
-                    Icon(if (darkTheme) Icons.Rounded.WbSunny else Icons.Rounded.DarkMode, contentDescription = "切换明暗主题")
-                }
-            }
-            Box(Modifier.fillMaxWidth().height(270.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(270.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)),
-                )
-                androidx.compose.foundation.Image(
-                    painter = painterResource(R.drawable.onboarding_hero),
-                    contentDescription = "ZeroStudio 3D Android 开发者与代码云端工作台",
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Text("欢迎", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(
-                "学习、构建、启动，一切尽在您的 Android 设备上。",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(22.dp))
-            ZeroStudioGlassSurface(hazeState, Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 18.dp, horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    WelcomeFeature(Icons.Rounded.Code, "Kotlin & Gradle")
-                    WelcomeFeature(Icons.Rounded.Memory, "NDK & CMake")
-                    WelcomeFeature(Icons.Rounded.Terminal, "Zsh 终端")
-                }
-            }
+  val haptic = LocalHapticFeedback.current
+  val transition = rememberInfiniteTransition(label = "welcome_hero")
+  val floatY by transition.animateFloat(
+    initialValue = 0f,
+    targetValue = -10f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(2750, easing = FastOutSlowInEasing),
+      repeatMode = RepeatMode.Reverse
+    ),
+    label = "welcome_float"
+  )
+
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(top = 8.dp, bottom = 8.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.SpaceBetween
+  ) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .weight(1f, fill = false),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center
+    ) {
+      OnboardingWelcomeArtwork(
+        modifier = Modifier
+          .size(260.dp)
+          .graphicsLayer { translationY = floatY }
+      )
+      Spacer(Modifier.height(16.dp))
+      Text(
+        text = "欢迎",
+        style = MaterialTheme.typography.displaySmall,
+        color = MaterialTheme.colorScheme.onSurface
+      )
+      Spacer(Modifier.height(8.dp))
+      Text(
+        text = "学习、构建、启动，一切尽在您的 Android 设备上。",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 24.dp)
+      )
+      Spacer(Modifier.height(18.dp))
+
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        CapabilityPill("Kotlin & Gradle", Icons.Rounded.Code) {
+          haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+          onTelemetry("SegmentTick")
+          onSelectCapability("Kotlin & Gradle 构建引擎")
         }
+        CapabilityPill("NDK & CMake", Icons.Rounded.Memory) {
+          haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+          onTelemetry("SegmentTick")
+          onSelectCapability("原生 NDK / CMake 编译链")
+        }
+      }
+      Spacer(Modifier.height(8.dp))
+      CapabilityPill("Zsh 终端", Icons.Rounded.Terminal) {
+        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onTelemetry("SegmentTick")
+        onSelectCapability("内置 Zsh 终端与 Git 环境")
+      }
+      Spacer(Modifier.height(12.dp))
+      Text(
+        text = activeCapabilityCaption,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
+        textAlign = TextAlign.Center
+      )
     }
+
+    Spacer(Modifier.height(18.dp))
+    SquircleProgressButton(
+      currentStep = 0,
+      width = 224.dp,
+      text = "开始配置",
+      contentDescriptionText = "开始配置，第 1 页共 4 页",
+      onClick = {
+        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+        onTelemetry("ToggleOn")
+        onNext()
+      }
+    )
+  }
 }
 
 @Composable
-private fun WelcomeFeature(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(label, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+private fun CapabilityPill(
+  label: String,
+  icon: androidx.compose.ui.graphics.vector.ImageVector,
+  onClick: () -> Unit
+) {
+  LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = CircleShape) {
+    Row(
+      modifier = Modifier
+        .clip(CircleShape)
+        .clickable(onClick = onClick)
+        .padding(horizontal = 12.dp, vertical = 9.dp),
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+      Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface)
     }
+  }
+}
+
+@Composable
+private fun OnboardingWelcomeArtwork(modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null) {
+    value = withContext(Dispatchers.IO) {
+      runCatching {
+        context.assets.open("onboarding/welcome_hero.png.b64").use { source ->
+          Base64InputStream(source, android.util.Base64.DEFAULT).use { decoded ->
+            BitmapFactory.decodeStream(decoded)?.asImageBitmap()
+          }
+        }
+      }.getOrNull()
+    }
+  }
+
+  if (bitmap != null) {
+    Image(
+      bitmap = bitmap!!,
+      contentDescription = "ZeroStudio 3D 工作台插画",
+      modifier = modifier
+    )
+  } else {
+    Box(
+      modifier = modifier.background(
+        androidx.compose.ui.graphics.Brush.radialGradient(
+          listOf(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.background)
+        ),
+        CircleShape
+      ),
+      contentAlignment = Alignment.Center
+    ) {
+      Icon(Icons.Rounded.Code, contentDescription = null, modifier = Modifier.size(84.dp), tint = MaterialTheme.colorScheme.primary)
+    }
+  }
 }

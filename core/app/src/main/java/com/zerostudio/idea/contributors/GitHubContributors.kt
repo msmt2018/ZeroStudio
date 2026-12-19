@@ -44,4 +44,5 @@ data class GitHubContributor(
     @SerializedName("login") override val username: String,
     @SerializedName("avatar_url") override val avatarUrl: String,
     @SerializedName("html_url") override val profileUrl: String,
+    @SerializedName("contributions") val contributions: Int = 0,
 ) : Contributor
