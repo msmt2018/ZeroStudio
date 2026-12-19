@@ -1,6 +1,10 @@
 package com.zerostudio.idea.flow.event.core.util
 
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import java.util.LinkedHashMap
 
 /**
@@ -39,5 +43,23 @@ public class EventDeduplicator(
   @Synchronized
   public fun clear() {
     retained.clear()
+  }
+}
+
+/**
+ * Filters duplicate event identities within one bounded per-collection sliding window.
+ *
+ * Each collection gets an independent deduplicator. This operator preserves the first occurrence
+ * and upstream order; it does not provide durable idempotency across process restarts.
+ */
+public fun <T : Event> Flow<EventEnvelope<T>>.distinctByEventId(
+  maxRetained: Int,
+): Flow<EventEnvelope<T>> {
+  require(maxRetained > 0) { "maxRetained must be positive" }
+  return flow {
+    val deduplicator = EventDeduplicator(maxRetained)
+    collect { envelope ->
+      if (deduplicator.firstOccurrence(envelope.metadata.eventId)) emit(envelope)
+    }
   }
 }
