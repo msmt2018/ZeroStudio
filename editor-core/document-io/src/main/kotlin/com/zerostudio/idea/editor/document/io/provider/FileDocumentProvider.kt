@@ -86,15 +86,17 @@ class FileDocumentProvider(override val id: String = "file") : DocumentProvider 
   }
 
   private fun metadata(path: Path, source: DocumentSource): DocumentResourceMetadata {
-    val size = Files.size(path)
-    val modified = Files.getLastModifiedTime(path).toMillis()
+    val attributes = Files.readAttributes(path, java.nio.file.attribute.BasicFileAttributes::class.java)
+    val size = attributes.size()
+    val modified = attributes.lastModifiedTime().toMillis()
+    val revision = "${attributes.fileKey() ?: path.toAbsolutePath().normalize()}:$size:${attributes.lastModifiedTime()}"
     return DocumentResourceMetadata(
       uri = source.uri,
       displayName = source.displayName ?: path.fileName?.toString(),
       mimeType = source.mimeType ?: Files.probeContentType(path),
       byteLength = size,
       modifiedAtMillis = modified,
-      providerRevision = "$size:$modified",
+      providerRevision = revision,
       isReadOnly = !Files.isWritable(path),
     )
   }
