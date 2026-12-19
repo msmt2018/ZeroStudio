@@ -371,7 +371,6 @@ class TextLayoutEngine(
       contentHeightPx = minOf(y, constraints.heightPx),
       hasMoreAbove = visibleRange.start.byteOffset > 0L,
       hasMoreBelow = hasMoreBelow,
-      documentId = snapshot.documentId,
     )
     layoutSnapshotCache.put(result, constraints)
     return result
