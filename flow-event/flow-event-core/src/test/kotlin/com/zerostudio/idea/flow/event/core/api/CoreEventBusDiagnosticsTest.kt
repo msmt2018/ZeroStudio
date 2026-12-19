@@ -1,6 +1,8 @@
 package com.zerostudio.idea.flow.event.core.api
 
 import com.zerostudio.idea.flow.event.core.internal.InMemoryEventBus
+import com.zerostudio.idea.flow.event.core.delivery.EventDeliveryOptions
+import com.zerostudio.idea.flow.event.core.delivery.ReliabilityLevel
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
@@ -9,6 +11,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -33,6 +36,7 @@ public class CoreEventBusDiagnosticsTest {
       assertEquals(1, snapshot.activePartitions)
       assertEquals(0, snapshot.retainedSequenceCounters)
       assertEquals(0L, snapshot.activePublishers)
+      assertEquals(snapshot.activePublishers, snapshot.activeScopePublisherLeases)
     } finally {
       collector.cancelAndJoin()
       bus.close()
@@ -47,6 +51,20 @@ public class CoreEventBusDiagnosticsTest {
       ),
       bus.snapshot(emptyList()),
     )
+  }
+
+  @Test
+  public fun inMemoryBusDeclaresOrderedButNeverDurableCapabilities() {
+    val bus = InMemoryEventBus(
+      EventDeliveryOptions(reliability = ReliabilityLevel.ORDERED),
+    )
+    try {
+      assertEquals(true, bus.capabilities.orderedPerPartition)
+      assertFalse(bus.capabilities.durable)
+      assertEquals(64, bus.capabilities.maxBufferCapacity)
+    } finally {
+      bus.close()
+    }
   }
 
   @Test
