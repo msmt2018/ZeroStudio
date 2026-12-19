@@ -589,10 +589,12 @@ public class InMemoryEventBus(
       }
       @Suppress("UNCHECKED_CAST")
       val typed = existing as TopicStream<T>
-      if (scope != null && mode == EventScopeMatcher.Mode.EXACT &&
-        typed.topologyRegistration == null
-      ) {
-        typed.topologyRegistration = subscriptions.registerTopology(topic.id, scope)
+      if (scope != null && mode == EventScopeMatcher.Mode.EXACT) {
+        if (typed.topologyRegistration == null) {
+          typed.topologyRegistration = subscriptions.registerTopology(topic.id, scope)
+        } else {
+          subscriptions.validateScopeTopology(topic.id, scope)
+        }
       }
       typed.activeCollectors++
       return@synchronized typed
