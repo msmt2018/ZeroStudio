@@ -146,7 +146,8 @@ class DocumentSaveCoordinator(
       )
       val result = withContext(Dispatchers.IO) { saver.save(snapshot, outputHandle, plan) }
       output = null
-      metadataStore.update(snapshot.documentId) { it.copy(resource = result.outputMetadata) }
+      val updated = metadataStore.update(snapshot.documentId) { it.copy(resource = result.outputMetadata) }
+      if (!updated) metadataStore.put(snapshot.documentId, initial.copy(resource = result.outputMetadata))
       return SaveResult.Saved(result.snapshotVersion)
     } catch (cancelled: CancellationException) {
       output?.let { runCatching { it.abort() } }
