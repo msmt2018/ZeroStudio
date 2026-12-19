@@ -27,13 +27,13 @@ class StreamingDocumentSaver(
     plan: DocumentSerializationPlan,
     onProgress: ((SaveProgress) -> Unit)? = null,
   ): StreamingSaveResult {
-    val stream = output.outputStream()
-    val session = encoder.session(stream, plan.charset, plan.bom, plan.replaceUnmappable)
-    var offset = 0L
-    var lineIndex = 0L
-    var lastChunkEndedWithNewline = false
-    val pendingWhitespace = StringBuilder()
     try {
+      val stream = output.outputStream()
+      val session = encoder.session(stream, plan.charset, plan.bom, plan.replaceUnmappable)
+      var offset = 0L
+      var lineIndex = 0L
+      var lastChunkEndedWithNewline = false
+      val pendingWhitespace = StringBuilder()
       onProgress?.invoke(SaveProgress(SaveStage.SNAPSHOT, 0L, 0L, snapshot.byteLength))
       while (offset < snapshot.byteLength) {
         coroutineContext.ensureActive()
