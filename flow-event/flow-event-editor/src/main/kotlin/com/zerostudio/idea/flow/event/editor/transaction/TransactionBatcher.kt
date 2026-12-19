@@ -4,22 +4,35 @@ import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
 import com.zerostudio.idea.flow.event.editor.model.EditorPayloadLimits
 
+public enum class TransactionBatchingMode {
+  /** One committed edit is emitted immediately; intended for interactive typing and IME input. */
+  INTERACTIVE_SINGLE,
+
+  /** Contiguous commits are grouped until a count, byte, structural or time budget is reached. */
+  BULK_BURST,
+}
+
 public data class TransactionBatcherConfig(
-  public val maxTransactions: Int = 64,
+  public val mode: TransactionBatchingMode = TransactionBatchingMode.INTERACTIVE_SINGLE,
+  public val maxTransactions: Int =
+    if (mode == TransactionBatchingMode.INTERACTIVE_SINGLE) 1 else 64,
   public val maxInlineBytes: Long = EditorPayloadLimits.MAX_INLINE_BATCH_BYTES,
   public val maxStructuralItems: Int = 4_096,
+  public val maxBatchDelayMillis: Long = 16L,
 ) {
   init {
     require(maxTransactions in 1..EditorPayloadLimits.MAX_CHANGES_PER_BATCH)
+    require(mode != TransactionBatchingMode.INTERACTIVE_SINGLE || maxTransactions == 1) {
+      "INTERACTIVE_SINGLE must emit each committed transaction immediately"
+    }
     require(maxInlineBytes in 1L..EditorPayloadLimits.MAX_INLINE_BATCH_BYTES)
-    // DocumentChangeBatch validates descriptor and changed-range ceilings independently.
-    // The batcher's combined budget may therefore span the sum of both hard limits.
     require(
       maxStructuralItems in 1..(
         EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH +
           EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH
         ),
     )
+    require(maxBatchDelayMillis > 0L)
   }
 }
 
@@ -35,14 +48,12 @@ public class TransactionBatcher(
   private var pendingStructuralItems = 0
 
   public fun append(change: DocumentChange): List<DocumentChangeBatch> {
-    // No result-list allocation on the common path: allocate only when a batch is emitted.
     var emitted: ArrayList<DocumentChangeBatch>? = null
-
     val changeBytes = change.inlinePayloadBytes
-    val changeStructuralItemsLong =
+    val changeStructuralItems =
       change.edits.size.toLong() + change.changedRangesAfterCommit.size.toLong()
 
-    require(changeStructuralItemsLong <= config.maxStructuralItems.toLong()) {
+    require(changeStructuralItems <= config.maxStructuralItems.toLong()) {
       "A single committed change exceeds the configured structural-item budget"
     }
     require(changeBytes <= config.maxInlineBytes) {
@@ -53,7 +64,7 @@ public class TransactionBatcher(
       pending.isNotEmpty() &&
       (!isContiguous(pending[pending.lastIndex], change) ||
         changeBytes > config.maxInlineBytes - pendingInlineBytes ||
-        changeStructuralItemsLong > (config.maxStructuralItems - pendingStructuralItems).toLong())
+        changeStructuralItems > (config.maxStructuralItems - pendingStructuralItems).toLong())
     ) {
       val batch = flush()
       if (batch != null) {
@@ -62,8 +73,8 @@ public class TransactionBatcher(
     }
 
     pending.add(change)
-    pendingInlineBytes += changeBytes
-    pendingStructuralItems += changeStructuralItemsLong.toInt()
+    pendingInlineBytes = Math.addExact(pendingInlineBytes, changeBytes)
+    pendingStructuralItems = Math.addExact(pendingStructuralItems, changeStructuralItems.toInt())
 
     if (
       pending.size >= config.maxTransactions ||

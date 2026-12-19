@@ -3,6 +3,7 @@ package com.zerostudio.idea.flow.event.editor.journal
 import com.zerostudio.idea.flow.event.editor.processor.ChangeApplyResult
 import com.zerostudio.idea.flow.event.editor.processor.ConsumerSyncState
 import com.zerostudio.idea.flow.event.editor.processor.DocumentChangeProcessor
+import com.zerostudio.idea.flow.event.editor.processor.RejectionReason
 import com.zerostudio.idea.flow.event.editor.stream.DocumentChangeStream
 
 /**
@@ -77,9 +78,15 @@ public class JournalReplayCoordinator(
               return JournalReplayOutcome.IntegrityFailure(entry.cursor)
             }
 
-            when (processor.acceptFromJournal(entry.change)) {
+            when (val applied = processor.acceptFromJournal(entry.change)) {
               is ChangeApplyResult.Applied -> appliedCount++
               is ChangeApplyResult.Duplicate -> Unit
+              is ChangeApplyResult.Rejected -> {
+                if (applied.reason == RejectionReason.PROJECTION_REQUIRES_SNAPSHOT) {
+                  return requireSnapshot(SnapshotRequiredReason.FULL_REPLACEMENT)
+                }
+                return requireSnapshot(SnapshotRequiredReason.CONSUMER_CONTINUITY_LOST)
+              }
               else -> return requireSnapshot(SnapshotRequiredReason.CONSUMER_CONTINUITY_LOST)
             }
             cursor = entry.cursor
@@ -89,6 +96,10 @@ public class JournalReplayCoordinator(
         }
       }
     }
+
+    // A page limit is not proof that the consumer reached the stream head. Keep it explicitly
+    // paused so callers cannot mistake a partial replay for a synchronized projection.
+    markSnapshotRequired()
     return JournalReplayOutcome.MoreAvailable(cursor, appliedCount)
   }
 
