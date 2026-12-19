@@ -6,7 +6,7 @@ import com.zerostudio.idea.flow.event.contracts.editor.SaveOutcome
 import com.zerostudio.idea.flow.event.contracts.git.GitOperationChanged
 import com.zerostudio.idea.flow.event.contracts.git.GitOperationKind
 import com.zerostudio.idea.flow.event.contracts.git.GitOperationStatus
-import com.zerostudio.idea.flow.event.contracts.network.PerformanceThresholdExceeded
+import com.zerostudio.idea.flow.event.contracts.debugger.PerformanceThresholdExceeded
 import com.zerostudio.idea.flow.event.contracts.preview.PreviewResourceChanged
 import com.zerostudio.idea.flow.event.contracts.project.BuildLifecycleChanged
 import com.zerostudio.idea.flow.event.contracts.project.BuildStatus
