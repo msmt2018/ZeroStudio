@@ -53,7 +53,7 @@ class DocumentPageCache(
         evictionCandidates.removeAll { it.pageIndex == candidate }
         continue
       }
-      candidates.removeAll { it.pageIndex == candidate }
+      evictionCandidates.removeAll { it.pageIndex == candidate }
       residentBytes -= removed.page.residentBytes
       projectedResidentBytes -= removed.page.residentBytes
     }
