@@ -3,11 +3,8 @@ package com.zerostudio.idea.flow.event.contracts
 import com.zerostudio.idea.flow.event.contracts.common.BusinessEventDomain
 import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
 import com.zerostudio.idea.flow.event.contracts.common.DomainContractCatalog
-import com.zerostudio.idea.flow.event.contracts.common.DomainContractDescriptor
-import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
