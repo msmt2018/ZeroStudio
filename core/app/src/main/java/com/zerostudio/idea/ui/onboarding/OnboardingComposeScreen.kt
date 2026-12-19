@@ -363,7 +363,7 @@ private fun PermissionsPage(
 
 @Composable
 private fun ToolchainPage(expandedTool: String, onExpand: (String) -> Unit) {
-    var fixNativeToolchain by remember { mutableStateOf(false) }
+    var repairNativeToolchain by remember { mutableStateOf(false) }
     val selectedVersions = remember {
         androidx.compose.runtime.mutableStateMapOf(
             "Android SDK Platform" to "API 35",
@@ -372,106 +372,208 @@ private fun ToolchainPage(expandedTool: String, onExpand: (String) -> Unit) {
             "CMake" to "3.30.5"
         )
     }
-    val extras = remember { mutableStateListOf<String>() }
     val tools = listOf(
-        Triple("Android SDK Platform", "必选核心组件", listOf("API 35", "API 34", "API 33")),
-        Triple("Build-Tools", "aapt2 / d8 / apksigner", listOf("35.0.0", "34.0.0", "33.0.3")),
-        Triple("Android NDK", "Side-by-side 原生编译链", listOf("r27c", "r26d", "r25c")),
-        Triple("CMake", "原生 C/C++ 构建系统", listOf("3.30.5", "3.22.1"))
+        ToolchainRowSpec("Android SDK Platform", "必选核心组件", Icons.Outlined.Code, listOf(
+            "API 35" to "API 35 · Android 15（推荐）",
+            "API 34" to "API 34 · Android 14",
+            "API 33" to "API 33 · Android 13"
+        )),
+        ToolchainRowSpec("Build-Tools", "62 MB · aapt2 / d8", Icons.Outlined.FlashOn, listOf(
+            "35.0.0" to "35.0.0（最新稳定版）",
+            "34.0.0" to "34.0.0",
+            "33.0.3" to "33.0.3"
+        )),
+        ToolchainRowSpec("Android NDK", "Side-by-side 原生编译链", Icons.Outlined.Storage, listOf(
+            "r27c" to "r27c（27.2.12479018 · LTS）",
+            "r26d" to "r26d（26.3.11579264）",
+            "r25c" to "r25c（25.2.9519653）"
+        )),
+        ToolchainRowSpec("CMake", "原生 C/C++ 构建系统", Icons.Outlined.Terminal, listOf(
+            "3.30.5" to "3.30.5（推荐）",
+            "3.22.1" to "3.22.1（LTS）"
+        ))
     )
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Card(
+
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f))
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f),
+            tonalElevation = 1.dp
         ) {
             Row(
-                Modifier.fillMaxWidth().padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
                     painter = painterResource(R.drawable.onboarding_toolchain_hero),
-                    contentDescription = "SDK 工具链 3D 积木与机械组件插画",
+                    contentDescription = "SDK 与构建工具链 3D 插画",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(84.dp)
+                    modifier = Modifier.size(88.dp)
                 )
-                Column(Modifier.weight(1f)) {
-                    Text("SDK 与工具链", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("SDK 与工具链", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium)
                     Text(
-                        "为项目构建选择 SDK、原生编译工具与附加环境。",
-                        style = MaterialTheme.typography.bodySmall,
+                        "为每个构建工具选择目标版本与附加环境。",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
-        Card(
+
+        Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.64f))
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.74f),
+            tonalElevation = 1.dp
         ) {
             Row(
-                Modifier.fillMaxWidth().clickable { fixNativeToolchain = !fixNativeToolchain }.padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth()
+                    .clickable(
+                        role = androidx.compose.ui.semantics.Role.Switch,
+                        onClickLabel = if (repairNativeToolchain) "关闭原生工具链修复" else "开启原生工具链修复"
+                    ) { repairNativeToolchain = !repairNativeToolchain }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text("修复 NDK / CMake", style = MaterialTheme.typography.titleSmall)
-                    Text("安装前校验并修复原生编译链", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("修复 NDK / CMake", style = MaterialTheme.typography.titleMedium)
+                    Text("自动校验并修复原生编译链", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = fixNativeToolchain, onCheckedChange = { fixNativeToolchain = it })
+                Surface(
+                    shape = CircleShape,
+                    color = if (repairNativeToolchain) MaterialTheme.colorScheme.secondaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            if (repairNativeToolchain) Icons.Outlined.CheckCircle else Icons.Outlined.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = if (repairNativeToolchain) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            if (repairNativeToolchain) "已开启" else "未开启",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (repairNativeToolchain) MaterialTheme.colorScheme.onSecondaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("SDK 与构建工具链", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.weight(1f))
-            Text("版本选择", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f))
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+            Text("SDK 与构建工具链", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.weight(1f))
+            Text("已选 4 项 · 1.08 GB", style = MaterialTheme.typography.labelLarge, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+            tonalElevation = 1.dp
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
                 tools.forEachIndexed { index, tool ->
-                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Row(
-                            Modifier.fillMaxWidth().clickable { onExpand(if (expandedTool == tool.first) "" else tool.first) }.padding(vertical = 5.dp),
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable(
+                                    role = androidx.compose.ui.semantics.Role.Button,
+                                    onClickLabel = if (expandedTool == tool.title) "收起版本列表" else "展开版本列表"
+                                ) { onExpand(if (expandedTool == tool.title) "" else tool.title) }
+                                .padding(vertical = 5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(tool.first, style = MaterialTheme.typography.titleSmall)
-                                Text(tool.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(tool.icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(23.dp))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(tool.title, style = MaterialTheme.typography.titleMedium)
+                                Text(tool.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.76f)) {
-                                Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(selectedVersions[tool.first].orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                    Spacer(Modifier.width(4.dp))
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        selectedVersions.getValue(tool.title),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = if (expandedTool == tool.title) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
                                     Icon(
-                                        if (expandedTool == tool.first) Icons.Outlined.ChevronLeft else Icons.Outlined.ArrowForward,
-                                        contentDescription = if (expandedTool == tool.first) "收起版本列表" else "展开版本列表",
-                                        modifier = Modifier.size(15.dp)
+                                        imageVector = Icons.Outlined.ArrowForward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (expandedTool == tool.title) -90f else 90f }
                                     )
                                 }
                             }
                         }
-                        androidx.compose.animation.AnimatedVisibility(visible = expandedTool == tool.first) {
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = expandedTool == tool.title,
+                            enter = androidx.compose.animation.expandVertically() + fadeIn(),
+                            exit = androidx.compose.animation.shrinkVertically() + fadeOut()
+                        ) {
                             Column(
-                                Modifier.fillMaxWidth().padding(top = 4.dp)
-                                    .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(14.dp))
-                                    .padding(5.dp)
+                                modifier = Modifier.fillMaxWidth()
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                    .padding(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                tool.third.forEach { version ->
+                                tool.options.forEach { (value, label) ->
+                                    val selected = selectedVersions.getValue(tool.title) == value
                                     Row(
-                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                                            .background(if (selectedVersions[tool.first] == version) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                                            .clickable { selectedVersions[tool.first] = version; onExpand("") }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                                            .clickable(
+                                                role = androidx.compose.ui.semantics.Role.RadioButton,
+                                                onClickLabel = "选择$label"
+                                            ) {
+                                                selectedVersions[tool.title] = value
+                                                onExpand("")
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(version, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                                        if (selectedVersions[tool.first] == version) {
-                                            Icon(Icons.Outlined.CheckCircle, contentDescription = "已选择", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
+                                        Text(
+                                            label,
+                                            modifier = Modifier.weight(1f),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontFamily = FontFamily.Monospace,
+                                            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        if (selected) {
+                                            Icon(Icons.Outlined.CheckCircle, contentDescription = "已选择", tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                 }
@@ -484,20 +586,15 @@ private fun ToolchainPage(expandedTool: String, onExpand: (String) -> Unit) {
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("附加配置", style = MaterialTheme.typography.titleSmall)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Git", "SSH", "GitHub 镜像").forEach { option ->
-                    FilterChip(
-                        selected = option in extras,
-                        onClick = { if (option in extras) extras.remove(option) else extras.add(option) },
-                        label = { Text(option) }
-                    )
-                }
-            }
-        }
     }
 }
+
+private data class ToolchainRowSpec(
+    val title: String,
+    val subtitle: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val options: List<Pair<String, String>>
+)
 
 @Composable
 private fun TerminalPage(progress: Int, replaying: Boolean, onReplay: () -> Unit) {
