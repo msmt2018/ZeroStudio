@@ -7,6 +7,7 @@ import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
 import com.zerostudio.idea.flow.event.contracts.common.ProjectId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.TaskId
 import com.zerostudio.idea.flow.event.core.model.EventVersion
 
@@ -182,11 +183,10 @@ public data class ArtifactChanged(
   public val projectId: ProjectId,
   /** Stable artifact identity; artifact contents remain outside the event payload.
    */
-  public val artifactId: String,
+  public val artifactId: ResourceId,
   public val transition: ArtifactTransition,
 ) : ProjectBuildEvent {
   init {
-    requireStableId(artifactId, "artifactId")
   }
 }
 
