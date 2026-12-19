@@ -1378,3 +1378,18 @@ Open work: connect a user-facing Settings control to `setExportConsent`; measure
 - 新增 `CoreEventBusDiagnosticsTest`，覆盖聚合快照计数、Scope ID 重复输入拒绝、超过 `MAX_SCOPE_IDS` 上限拒绝，以及订阅退出后的计数归零。
 - 当前源码地图计数：生产源码仍为 47 个 Kotlin 文件；测试源码增加至 38 个 Kotlin 文件（本轮新增 diagnostics 测试文件 1 个，其他为既有测试内扩展）。
 - 这批修改尚需 exact-head `:flow-event:flow-event-core:test :flow-event:flow-event-core:check` 结果确认；JMH 原始 JSON/GC 数据尚未采集。CI 结果未完成前，不宣称 C1/C2 Accepted。
+
+
+---
+
+## Flow Event Core v2 implementation checkpoint — 2026-12-19
+
+按 2026-12-19 新版 Core 完整开发计划开始重构。新版计划取代旧版 Core 源码地图中的 `EventIdentity.kt` 合并身份模型，并新增 `guard/`、`LossySampledEventStream`、`FlowStreamOperators`、`MonotonicClock`、`EventDeduplicator`、`EventTraceContext`、`EventPublisherCapabilities` 等原语。
+
+本轮已落盘：拆分 CorrelationId/CausationId/ScopeId；强化 ScopeId/EventOrigin/Topic/Envelope 标识校验；EventMetadata 增加独立 EventVersion 元数据；EventSubscription 公共句柄加入 invokeOnCompletion；EventDispatcher 支持显式 CoroutineContext 且禁止替换 caller Job；EventTopic 增加 Java class-token 工厂；StateEventStream 增加只读 asFlow；InMemoryEventBus 接入 coroutine-context reentrancy guard、per-partition ORDERED capability 与 aggregate backpressure rejection 计数。
+
+流扩展新增：LossySampledEventStream（DROP_OLDEST/DROP_LATEST + droppedCount/onDropped + close/cancel）、EventStreamFactory lossy 策略校验、MonotonicClock 可注入 deadline 等待、chunkedBySizeOrTime、throttleFirst、throttleLatest、sampleWithClock/sampleLatest、debounceWithClock、EventDeduplicator 和 distinctByEventId。冷流算子不使用 withContext 切换上游上下文；所有缓冲/去重容量均有界。
+
+新增/重整测试：EventTraceContextTest、EventPublisherCapabilitiesTest、ReentrantPublishGuardTest、LossySampledEventStreamTest、FlowStreamOperatorsTest、EventDeduplicatorTest、EventIdAndSequenceTest、EventMetadataAndOriginTest；并扩展 EventSubscription、EventStreamFactory、EventDispatchers、InMemoryEventBus diagnostics 测试。旧 EventIdentity.kt 与旧的 EventIdentityTest/EventMetadataTest 已删除并按新文件地图拆分。
+
+**状态：源码重构进行中；C1 exact-head test/check 尚未通过验收。** 预计当前 Core 生产源码 57 个 Kotlin 文件、测试源码 44 个 Kotlin 文件，需在最终 Git Tree 清点后锁定。后续必须继续逐文件审查剩余既有源码、同步完整地图、静态检查依赖/取消/GlobalScope 边界，并完成 exact-head CI、并发/租约/序列回收和 JMH 原始数据归档。未取得证据前不标记 Accepted。
