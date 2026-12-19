@@ -58,7 +58,13 @@ class DocumentOpenCoordinator(
               outputEncoding = encodingId,
               sourceBom = bom,
               outputBom = bom,
-              selectionOrigin = if (bom != TextBom.NONE) EncodingSelectionOrigin.BOM_DETECTION else EncodingSelectionOrigin.AUTOMATIC_DETECTION,
+              selectionOrigin = when (selected.reason) {
+                "byte-order-mark" -> EncodingSelectionOrigin.BOM_DETECTION
+                "detector-recommendation" -> EncodingSelectionOrigin.AUTOMATIC_DETECTION
+                "explicit" -> EncodingSelectionOrigin.EXPLICIT_OPEN_ARGUMENT
+                "project-default" -> EncodingSelectionOrigin.PROJECT_DEFAULT
+                else -> EncodingSelectionOrigin.APPLICATION_DEFAULT
+              },
               detectionConfidence = probed.report.candidates.firstOrNull { it.encoding == encodingId }?.confidence,
             ),
             detectedBom = bom,
