@@ -77,7 +77,7 @@ class ConnectivityEventBridgeTest {
       val connected =
         ConnectivityChanged(
           connectivity = Connectivity.CONNECTED,
-          networkType = "WIFI",
+          networkType = NetworkTransportType.WIFI,
           hasNetwork = true,
           hasInternetCapability = true,
           isValidated = true,
@@ -114,7 +114,7 @@ class ConnectivityEventBridgeTest {
       val unvalidated =
         ConnectivityChanged(
           connectivity = Connectivity.UNAVAILABLE,
-          networkType = "CELLULAR",
+          networkType = NetworkTransportType.CELLULAR,
           hasNetwork = true,
           hasInternetCapability = true,
           isValidated = false,
