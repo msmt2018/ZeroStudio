@@ -381,12 +381,10 @@ public class InMemoryEventBus(
     require(scopeIds.size <= CoreEventBusDiagnostics.MAX_SCOPE_IDS) {
       "scope count exceeds the Core diagnostics bound"
     }
-    val boundedScopes = ArrayList(scopeIds)
-    require(boundedScopes.toSet().size == boundedScopes.size) {
-      "scope IDs must be unique"
-    }
+    val seenScopes = HashSet<ScopeId>(scopeIds.size)
     var publishers = 0L
-    for (scopeId in boundedScopes) {
+    for (scopeId in scopeIds) {
+      require(seenScopes.add(scopeId)) { "scope IDs must be unique" }
       val count = activePublisherCount(scopeId).toLong()
       publishers = if (Long.MAX_VALUE - publishers < count) Long.MAX_VALUE else publishers + count
     }
@@ -583,17 +581,24 @@ public class InMemoryEventBus(
       policy = bufferPolicy,
     ).also {
       it.activeCollectors = 1
-      it.registration = if (mode == EventScopeMatcher.Mode.EXACT) {
-        subscriptions.registerExact(topic.id, scopeId, it)
-      } else {
-        subscriptions.register(topic.id, checkNotNull(scope), mode, it)
+      try {
+        if (scope != null && mode == EventScopeMatcher.Mode.EXACT) {
+          it.topologyRegistration = subscriptions.registerTopology(topic.id, scope)
+        }
+        it.registration = if (mode == EventScopeMatcher.Mode.EXACT) {
+          subscriptions.registerExact(topic.id, scopeId, it)
+        } else {
+          subscriptions.register(topic.id, checkNotNull(scope), mode, it)
+        }
+        incrementActivePartitionLocked(scopeId)
+        streams[key] = it
+        topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
+      } catch (failure: Throwable) {
+        it.registration?.close()
+        it.topologyRegistration?.close()
+        if ((topicPartitionCounts[topic.id] ?: 0) == 0) schemas.remove(topic.id)
+        throw failure
       }
-      if (scope != null && mode == EventScopeMatcher.Mode.EXACT) {
-        it.topologyRegistration = subscriptions.registerTopology(topic.id, scope)
-      }
-      incrementActivePartitionLocked(scopeId)
-      streams[key] = it
-      topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
     }
   }
 
