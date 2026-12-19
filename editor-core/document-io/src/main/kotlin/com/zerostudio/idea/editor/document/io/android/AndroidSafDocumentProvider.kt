@@ -27,7 +27,6 @@ class AndroidSafDocumentProvider(
       observeChanges = CapabilitySupport.UNKNOWN,
       durableSync = CapabilitySupport.UNKNOWN,
     )
-  }
 
   override suspend fun metadata(source: DocumentSource): DocumentResourceMetadata = withContext(Dispatchers.IO) {
     val uri = AndroidUriDocumentSourceMapper.toAndroidUri(source)
