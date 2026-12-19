@@ -1,0 +1,86 @@
+package com.zerostudio.idea.editor.document.io.recovery
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.nio.file.StandardOpenOption.CREATE
+import java.nio.file.StandardOpenOption.WRITE
+import java.nio.file.StandardOpenOption.APPEND
+import java.util.concurrent.atomic.AtomicBoolean
+
+class FileRecoveryJournalStore(
+  private val path: Path,
+  private val codec: RecoveryJournalCodec = RecoveryJournalCodec(),
+) : RecoveryJournalStore {
+  private val mutex = Mutex()
+  private val closed = AtomicBoolean(false)
+
+  override suspend fun append(record: RecoveryRecord) = mutex.withLock {
+    ensureOpen()
+    withContext(Dispatchers.IO) {
+      Files.createDirectories(path.toAbsolutePath().parent)
+      FileChannel.open(path, CREATE, WRITE, APPEND).use { channel ->
+        val bytes = ByteBuffer.wrap(codec.encode(record))
+        while (bytes.hasRemaining()) channel.write(bytes)
+      }
+    }
+  }
+
+  override suspend fun sync() = mutex.withLock {
+    ensureOpen()
+    withContext(Dispatchers.IO) {
+      if (Files.exists(path)) FileChannel.open(path, WRITE).use { it.force(true) }
+    }
+  }
+
+  override suspend fun forEachRecord(consumer: suspend (RecoveryRecord) -> Unit) = mutex.withLock {
+    ensureOpen()
+    withContext(Dispatchers.IO) {
+      if (Files.exists(path)) BufferedInputStream(Files.newInputStream(path)).use { input ->
+        while (true) {
+          val record = codec.readRecord(input) ?: break
+          consumer(record)
+        }
+      }
+    }
+  }
+
+  override suspend fun truncateAfter(sequence: Long) = mutex.withLock {
+    ensureOpen()
+    require(sequence >= 0L)
+    withContext(Dispatchers.IO) {
+      if (!Files.exists(path)) return@withContext
+      val temporary = path.resolveSibling(path.fileName.toString() + ".compact.tmp")
+      BufferedInputStream(Files.newInputStream(path)).use { input ->
+        BufferedOutputStream(Files.newOutputStream(temporary, CREATE, WRITE)).use { output ->
+          while (true) {
+            val record = codec.readRecord(input) ?: break
+            if (record.sequence <= sequence) output.write(codec.encode(record))
+          }
+        }
+      }
+      FileChannel.open(temporary, WRITE).use { it.force(true) }
+      try { Files.move(temporary, path, ATOMIC_MOVE, REPLACE_EXISTING) }
+      catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+        Files.move(temporary, path, REPLACE_EXISTING)
+      }
+    }
+  }
+
+  override suspend fun delete() = mutex.withLock {
+    ensureOpen()
+    withContext(Dispatchers.IO) { Files.deleteIfExists(path) }
+  }
+
+  override fun close() { closed.set(true) }
+  private fun ensureOpen() { check(!closed.get()) { "Recovery journal store is closed" } }
+}
