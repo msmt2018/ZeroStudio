@@ -1,6 +1,7 @@
 package com.zerostudio.idea.flow.event.contracts.preview
 
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
+import com.zerostudio.idea.flow.event.contracts.common.PropertyKey
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ComponentId
 import com.zerostudio.idea.flow.event.contracts.common.PreviewId
@@ -45,12 +46,11 @@ public data class WebViewNavigationFinished(
   public val previewId: PreviewId,
   /** Stable navigation identity within the preview; URL and response body are not embedded.
    */
-  public val navigationId: String,
+  public val navigationId: ResourceId,
   public val outcome: NavigationOutcome,
   public val failureCode: FailureCode? = null,
 ) : PreviewEvent {
   init {
-    requireStableId(navigationId, "navigationId")
     require(outcome == NavigationOutcome.FAILED == (failureCode != null)) {
       "A failure code is required only for failed navigation"
     }
@@ -117,12 +117,11 @@ public data class ComponentPropertyChanged(
   public val componentId: ComponentId,
   /** Stable design-property key; property values and component source are not embedded.
    */
-  public val propertyKey: String,
+  public val propertyKey: PropertyKey,
   /** Revision of the preview/design state represented by this event.
    */
   public val revision: EventVersion,
 ) : PreviewEvent {
   init {
-    requireStableId(propertyKey, "propertyKey")
   }
 }
