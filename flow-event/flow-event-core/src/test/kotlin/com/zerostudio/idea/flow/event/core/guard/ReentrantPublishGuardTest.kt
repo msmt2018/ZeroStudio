@@ -4,7 +4,7 @@ import com.zerostudio.idea.flow.event.core.error.EventReentrantPublishException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class ReentrantPublishGuardTest {
@@ -12,16 +12,19 @@ class ReentrantPublishGuardTest {
   fun nestedPublicationIsRejectedAtConfiguredDepthAndGuardRecovers() = runBlocking {
     val guard = ReentrantPublishGuard(maximumDepth = 2)
 
-    assertThrows(EventReentrantPublishException::class.java) {
-      kotlinx.coroutines.runBlocking {
+    val failure = try {
+      guard.guarded {
         guard.guarded {
-          guard.guarded {
-            guard.guarded { "unreachable" }
-          }
+          guard.guarded { "unreachable" }
         }
       }
+      null
+    } catch (expected: EventReentrantPublishException) {
+      expected
     }
 
+    assertNotNull(failure)
+    assertEquals(2, failure?.maximumDepth)
     assertEquals("recovered", guard.guarded { "recovered" })
   }
 
