@@ -20,6 +20,8 @@ class LspDocumentSyncCoordinator(
   private val uriMapper: LspDocumentUriMapper,
   private val maxDocumentSyncBytes: Long,
   private val syncSettings: LspDocumentSyncSettings,
+  /** Must be copied from the initialized LSP session's negotiated positionEncoding. */
+  private val positionEncoding: String,
 ) {
   private val openedDocuments = ConcurrentHashMap.newKeySet<String>()
 
@@ -43,6 +45,7 @@ class LspDocumentSyncCoordinator(
       languageId = languageId,
       snapshot = snapshot,
       maxBytes = maxDocumentSyncBytes,
+      positionEncoding = positionEncoding,
     )
     if (plan is LspDocumentOpenPlan.Ready) {
       check(openedDocuments.add(uri)) { "Document is already open in this LSP session: $uri" }
