@@ -52,6 +52,41 @@ public object EventStreamFactory {
     )
   }
 
+  /**
+   * Creates an explicitly lossy, bounded work queue for sampling and telemetry.
+   *
+   * Every evicted or rejected element is counted and reported through [onDropped]. This is a
+   * competing-consumer queue, not a broadcast stream, and it must not carry terminal facts.
+   */
+  public fun <T> lossySampled(
+    capacity: Int,
+    overflow: OverflowPolicy,
+    onDropped: ((T) -> Unit)? = null,
+  ): LossySampledEventStream<T> = LossySampledEventStream(capacity, overflow, onDropped)
+
+  /** Creates a lossy sampling queue after validating the complete delivery request. */
+  public fun <T> lossySampled(
+    options: EventDeliveryOptions,
+    onDropped: ((T) -> Unit)? = null,
+  ): LossySampledEventStream<T> {
+    require(options.mode == DeliveryMode.WORK_QUEUE) {
+      "LossySampledEventStream requires WORK_QUEUE delivery mode"
+    }
+    require(options.reliability == ReliabilityLevel.EPHEMERAL) {
+      "LossySampledEventStream only supports EPHEMERAL reliability"
+    }
+    require(options.overflow == OverflowPolicy.DROP_OLDEST ||
+      options.overflow == OverflowPolicy.DROP_LATEST) {
+      "LossySampledEventStream requires DROP_OLDEST or DROP_LATEST"
+    }
+    require(options.backpressure != BackpressurePolicy.SUSPEND) {
+      "LossySampledEventStream does not suspend producers"
+    }
+    require(options.replay == 0) { "LossySampledEventStream does not support replay" }
+    require(options.bufferCapacity > 0) { "LossySampledEventStream requires positive capacity" }
+    return LossySampledEventStream(options.bufferCapacity, options.overflow, onDropped)
+  }
+
   /** Creates a conflated latest-value state stream. */
   public fun <T> state(initialValue: T): StateEventStream<T> = StateEventStream(initialValue)
 
