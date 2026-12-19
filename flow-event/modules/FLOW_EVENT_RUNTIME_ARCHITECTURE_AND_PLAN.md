@@ -133,3 +133,9 @@ Outstanding:
 - No durable delivery, persistence, cross-process recovery, or exactly-once guarantee is implemented.
 
 Source counts on this working branch after the R1 source extraction: 67 production Kotlin files and 8 test Kotlin files. Planned EXT files are intentionally not created without real call sites. These counts are a tree inventory, not a quality or test-pass claim.
+
+
+### R1 follow-up correction
+
+- `EventHubRegistry.find` now hides a non-OPEN Hub from lookup without removing it from the registry's ownership collection. This is deliberate: `EventHubRegistry.close` must still await the Hub's shared close completion and propagate an independently initiated Hub shutdown failure.
+- Automatic SubscriptionGroup eviction is still blocked on the Core completion-aware subscription contract being merged from PR #658. The Runtime branch is based on main and does not pretend the current main-branch `SubscriptionHandle` exposes a completion callback. After Core PR #658 is integrated, Runtime must register completion callbacks and add the 1,000-cycle zero-residual test.
