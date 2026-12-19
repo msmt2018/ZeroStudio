@@ -488,6 +488,8 @@ class DefaultEditorFacade(
     return try {
       snapshot.offsetAt(coordinate)
       true
+    } catch (cancellation: CancellationException) {
+      throw cancellation
     } catch (_: IllegalArgumentException) {
       false
     } catch (_: IllegalStateException) {
