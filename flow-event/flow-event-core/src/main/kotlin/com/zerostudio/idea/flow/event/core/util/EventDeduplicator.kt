@@ -4,6 +4,7 @@ import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventId
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flow
 import java.util.LinkedHashMap
 
