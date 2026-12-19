@@ -48,9 +48,9 @@ class StreamingDocumentLoader(
       val storage = builder.build()
       val pageSize = maxOf(plan.options.initialPageBytes, 4)
       val policy = LargeDocumentPolicy(
-        pageSizeBytes = pageSize,
+        pageSizeBytes = pageSize.toLong(),
         maxCachedPageBytes = maxOf(plan.options.maxCachedPageBytes, pageSize.toLong()),
-        maxReadWindowBytes = maxOf(pageSize, 1024 * 1024),
+        maxReadWindowBytes = maxOf(pageSize.toLong(), 1024L * 1024L),
       )
       val document = PieceTreeEditorDocument(
         id = DocumentId(UUID.randomUUID().toString()),
