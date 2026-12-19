@@ -17,7 +17,7 @@ class TextEncoderPipeline(private val outputBufferBytes: Int = 64 * 1024) {
     replaceUnmappable: Boolean = false,
   ): Session {
     BomCodec.write(output, bom)
-    return Session(output, charset, outputBufferBytes, replaceUnmappable)
+    return Session(output, charset, outputBufferBytes, replaceUnmappable, BomCodec.byteLength(bom).toLong())
   }
 
   class Session internal constructor(
@@ -25,13 +25,14 @@ class TextEncoderPipeline(private val outputBufferBytes: Int = 64 * 1024) {
     charset: Charset,
     outputBufferBytes: Int,
     replaceUnmappable: Boolean,
+    initialBomBytes: Long,
   ) {
     private val encoder = charset.newEncoder()
       .onMalformedInput(if (replaceUnmappable) CodingErrorAction.REPLACE else CodingErrorAction.REPORT)
       .onUnmappableCharacter(if (replaceUnmappable) CodingErrorAction.REPLACE else CodingErrorAction.REPORT)
     private val bytes = ByteBuffer.allocate(outputBufferBytes)
     private var finished = false
-    var bytesWritten: Long = BomCodec.byteLength(com.zerostudio.idea.editor.api.model.TextBom.NONE).toLong()
+    var bytesWritten: Long = initialBomBytes
       private set
 
     fun write(text: CharSequence) {
