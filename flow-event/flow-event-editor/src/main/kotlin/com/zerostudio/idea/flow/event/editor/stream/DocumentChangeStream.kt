@@ -9,7 +9,10 @@ import com.zerostudio.idea.flow.event.editor.journal.JournalAppendRejection
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -60,6 +63,8 @@ public class DocumentChangeStream(
 ) {
   private val publishMutex = Mutex()
   private val stateLock = Any()
+  // Lifecycle completion is independent of the bounded, lossy SharedFlow data buffer.
+  private val closedSignal = CompletableDeferred<Unit>()
   private val messages = MutableSharedFlow<DocumentStreamMessage>(
     replay = 0,
     extraBufferCapacity = config.bufferCapacity,
@@ -94,7 +99,13 @@ public class DocumentChangeStream(
   }
 
   public fun events(registration: DocumentConsumerRegistration): Flow<DocumentChange> =
-    messages.asSharedFlow()
+    merge(
+      messages.asSharedFlow(),
+      flow {
+        closedSignal.await()
+        emit(DocumentStreamMessage.Closed)
+      },
+    )
       .onSubscription { attach(registration) }
       .takeWhile { it !is DocumentStreamMessage.Closed }
       .transform { message ->
@@ -330,6 +341,7 @@ public class DocumentChangeStream(
       }
       refreshSubscriberCounts()
       mutableState.value = mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSED)
+      closedSignal.complete(Unit)
     }
     return drained || policy == DocumentStreamClosePolicy.IMMEDIATE
   }
