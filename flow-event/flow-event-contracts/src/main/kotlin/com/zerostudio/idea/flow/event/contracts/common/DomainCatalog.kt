@@ -131,9 +131,11 @@ public object DomainContractCatalog {
   public val all: List<DomainContractDescriptor<out Event>> =
     Collections.unmodifiableList(descriptors)
 
+  /** Returns the single registered policy descriptor for a business domain. */
   public fun forDomain(domain: BusinessEventDomain): DomainContractDescriptor<out Event> =
     checkNotNull(byDomain[domain]) { "No contract descriptor registered for $domain" }
 
+  /** Returns a descriptor by its exact stable Topic ID, or null when the ID is not registered. */
   public fun findByTopicId(topicId: String): DomainContractDescriptor<out Event>? =
     byTopicId[topicId]
 
