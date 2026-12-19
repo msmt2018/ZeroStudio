@@ -4,7 +4,7 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.flow.event.core.api.EventPublisher
 import com.zerostudio.idea.flow.event.core.api.EventSubscriber
 import com.zerostudio.idea.flow.event.core.api.EventTopic
-import com.zerostudio.idea.flow.event.core.api.subscribeIn
+import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
@@ -107,6 +107,8 @@ class EditorEventHub(
   private inner class TrackedSubscriptionHandle(
     private val delegate: SubscriptionHandle,
   ) : CompletionAwareSubscriptionHandle {
+    override fun start(): Boolean = delegate.start()
+
     override val isActive: Boolean
       get() = delegate.isActive
 
