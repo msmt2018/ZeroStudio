@@ -82,7 +82,7 @@ class FileDocumentProvider(override val id: String = "file") : DocumentProvider 
 
   private fun path(uri: java.net.URI): Path {
     require(uri.scheme.equals("file", true)) { "Not a file URI: $uri" }
-    return Path.of(uri).toAbsolutePath().normalize()
+    return java.nio.file.Paths.get(uri).toAbsolutePath().normalize()
   }
 
   private fun metadata(path: Path, source: DocumentSource): DocumentResourceMetadata {
