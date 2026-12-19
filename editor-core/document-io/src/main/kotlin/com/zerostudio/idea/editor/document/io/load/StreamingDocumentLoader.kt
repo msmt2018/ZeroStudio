@@ -3,6 +3,7 @@ package com.zerostudio.idea.editor.document.io.load
 import com.zerostudio.idea.editor.api.document.DocumentSaveHandler
 import com.zerostudio.idea.editor.api.encoding.InvalidByteSequencePolicy
 import com.zerostudio.idea.editor.api.encoding.UnmappableCharacterPolicy
+import com.zerostudio.idea.editor.api.document.LargeDocumentPolicy
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.document.io.api.DocumentIoStage
 import com.zerostudio.idea.editor.document.io.encoding.BomCodec
@@ -45,11 +46,18 @@ class StreamingDocumentLoader(
         eol.hasFinalNewline,
       )
       val storage = builder.build()
+      val pageSize = maxOf(plan.options.initialPageBytes, 4)
+      val policy = LargeDocumentPolicy(
+        pageSizeBytes = pageSize,
+        maxCachedPageBytes = maxOf(plan.options.maxCachedPageBytes, pageSize.toLong()),
+        maxReadWindowBytes = maxOf(pageSize, 1024 * 1024),
+      )
       val document = PieceTreeEditorDocument(
         id = DocumentId(UUID.randomUUID().toString()),
         storage = storage,
         metadata = loadedMetadata.toDocumentMetadata(plan.options.readOnly),
         saveHandler = saveHandlerFactory(loadedMetadata),
+        policy = policy,
       )
       metadataStore?.put(document.id, loadedMetadata)
       val bytes = Math.addExact(stats.bytesRead, BomCodec.byteLength(plan.bom).toLong())
