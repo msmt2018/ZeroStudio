@@ -6,12 +6,12 @@ import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.document.SaveResult
 import com.zerostudio.idea.editor.api.document.DocumentSource
+import com.zerostudio.idea.editor.api.encoding.TextEncodingRegistry
 import com.zerostudio.idea.editor.document.io.api.DocumentIoFailure
 import com.zerostudio.idea.editor.document.io.encoding.BomCodec
 import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
 import com.zerostudio.idea.editor.document.io.metadata.LineEndingKind
 import com.zerostudio.idea.editor.document.io.provider.DefaultDocumentProviderRouter
-import com.zerostudio.idea.editor.api.encoding.TextEncodingRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.nio.charset.Charset
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 class DocumentSaveCoordinator(
   private val router: DefaultDocumentProviderRouter,
@@ -27,7 +28,11 @@ class DocumentSaveCoordinator(
   private val saver: StreamingDocumentSaver = StreamingDocumentSaver(),
   private val conflictDetector: SaveConflictDetector = SaveConflictDetector(),
 ) {
-  private val locks = ConcurrentHashMap<String, Mutex>()
+  private class LockEntry {
+    val mutex = Mutex()
+    val users = AtomicInteger(0)
+  }
+  private val locks = ConcurrentHashMap<String, LockEntry>()
 
   fun saveHandler(initial: com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata): DocumentSaveHandler =
     DocumentSaveHandler { snapshot -> saveSnapshot(snapshot, initial) }
@@ -35,20 +40,17 @@ class DocumentSaveCoordinator(
   suspend fun save(
     document: EditorDocument,
     options: DocumentSaveOptions = DocumentSaveOptions(),
-  ): SaveResult {
-    val lock = locks.computeIfAbsent(document.id.value) { Mutex() }
-    return lock.withLock {
-      val initial = metadataStore.get(document.id)
-        ?: return@withLock SaveResult.Failed(IllegalStateException("Document I/O metadata is unavailable"))
-      val snapshot = document.snapshot()
-      try {
-        val source = DocumentSource(initial.resource.uri, initial.resource.displayName, initial.resource.mimeType)
-        val result = persist(snapshot, initial, source, options, checkSourceConflict = true)
-        if (result is SaveResult.Saved) document.history.markSaved(snapshot.version)
-        result
-      } finally {
-        snapshot.close()
-      }
+  ): SaveResult = withDocumentLock(document.id.value) {
+    val initial = metadataStore.get(document.id)
+      ?: return@withDocumentLock SaveResult.Failed(IllegalStateException("Document I/O metadata is unavailable"))
+    val snapshot = document.snapshot()
+    try {
+      val source = DocumentSource(initial.resource.uri, initial.resource.displayName, initial.resource.mimeType)
+      val result = persist(snapshot, initial, source, options, checkSourceConflict = true)
+      if (result is SaveResult.Saved) document.history.markSaved(snapshot.version)
+      result
+    } finally {
+      snapshot.close()
     }
   }
 
@@ -56,20 +58,17 @@ class DocumentSaveCoordinator(
     document: EditorDocument,
     destination: DocumentSource,
     options: DocumentSaveOptions = DocumentSaveOptions(),
-  ): SaveResult {
-    val lock = locks.computeIfAbsent(document.id.value) { Mutex() }
-    return lock.withLock {
-      val initial = metadataStore.get(document.id)
-        ?: return@withLock SaveResult.Failed(IllegalStateException("Document I/O metadata is unavailable"))
-      val snapshot = document.snapshot()
-      try {
-        val sameSource = destination.uri.normalize() == initial.resource.uri.normalize()
-        val saved = persist(snapshot, initial, destination, options, checkSourceConflict = sameSource)
-        if (saved is SaveResult.Saved) document.history.markSaved(snapshot.version)
-        saved
-      } finally {
-        snapshot.close()
-      }
+  ): SaveResult = withDocumentLock(document.id.value) {
+    val initial = metadataStore.get(document.id)
+      ?: return@withDocumentLock SaveResult.Failed(IllegalStateException("Document I/O metadata is unavailable"))
+    val snapshot = document.snapshot()
+    try {
+      val sameSource = destination.uri.normalize() == initial.resource.uri.normalize()
+      val saved = persist(snapshot, initial, destination, options, checkSourceConflict = sameSource)
+      if (saved is SaveResult.Saved) document.history.markSaved(snapshot.version)
+      saved
+    } finally {
+      snapshot.close()
     }
   }
 
@@ -77,11 +76,20 @@ class DocumentSaveCoordinator(
     snapshot: DocumentSnapshot,
     initial: com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata,
     options: DocumentSaveOptions = DocumentSaveOptions(),
-  ): SaveResult {
-    val lock = locks.computeIfAbsent(snapshot.documentId.value) { Mutex() }
-    return lock.withLock {
-      val source = DocumentSource(initial.resource.uri, initial.resource.displayName, initial.resource.mimeType)
-      persist(snapshot, metadataStore.get(snapshot.documentId) ?: initial, source, options, checkSourceConflict = true)
+  ): SaveResult = withDocumentLock(snapshot.documentId.value) {
+    val current = metadataStore.get(snapshot.documentId) ?: initial
+    val source = DocumentSource(current.resource.uri, current.resource.displayName, current.resource.mimeType)
+    persist(snapshot, current, source, options, checkSourceConflict = true)
+  }
+
+  private suspend fun <T> withDocumentLock(documentId: String, block: suspend () -> T): T {
+    val entry = locks.compute(documentId) { _, existing ->
+      (existing ?: LockEntry()).also { it.users.incrementAndGet() }
+    }!!
+    try {
+      return entry.mutex.withLock { block() }
+    } finally {
+      if (entry.users.decrementAndGet() == 0) locks.remove(documentId, entry)
     }
   }
 
@@ -108,7 +116,7 @@ class DocumentSaveCoordinator(
       }
       val targetBom = if (options.preserveOriginalBom) initial.encoding.sourceBom else initial.encoding.outputBom
       val expectedBom = BomCodec.defaultFor(baseCharset)
-      if (targetBom != TextBom.NONE && targetBom != expectedBom) {
+      if (targetBom != com.zerostudio.idea.editor.api.model.TextBom.NONE && targetBom != expectedBom) {
         throw DocumentIoFailure.CorruptData("BOM ${targetBom.name} does not match target charset ${baseCharset.name()}")
       }
       val outputBom = targetBom
@@ -135,5 +143,4 @@ class DocumentSaveCoordinator(
       return SaveResult.Failed(failure)
     }
   }
-
 }
