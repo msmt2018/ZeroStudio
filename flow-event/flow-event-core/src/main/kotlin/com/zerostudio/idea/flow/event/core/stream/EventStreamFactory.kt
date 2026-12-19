@@ -134,8 +134,11 @@ public object EventStreamFactory {
     require(options.mode == DeliveryMode.WORK_QUEUE) {
       "ChannelEventStream requires WORK_QUEUE delivery mode"
     }
-    require(options.reliability == ReliabilityLevel.EPHEMERAL) {
-      "ChannelEventStream only supports EPHEMERAL reliability"
+    require(
+      options.reliability == ReliabilityLevel.EPHEMERAL ||
+        options.reliability == ReliabilityLevel.ORDERED,
+    ) {
+      "ChannelEventStream supports EPHEMERAL or FIFO ORDERED reliability"
     }
     require(options.overflow == OverflowPolicy.SUSPEND) {
       "ChannelEventStream only supports SUSPEND overflow"
