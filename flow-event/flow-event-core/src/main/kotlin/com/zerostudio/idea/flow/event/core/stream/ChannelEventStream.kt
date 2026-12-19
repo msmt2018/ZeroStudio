@@ -20,12 +20,12 @@ import kotlinx.coroutines.CancellationException
  * failed [ChannelResult] when the queue is full or closed. Capacity zero is a rendezvous channel:
  * a send can proceed only when a receiver is ready.
  *
- * Closing rejects new send attempts. Send operations already suspended in the channel may be
- * admitted as part of the close transition; all admitted elements remain drainable before
- * [receiveAsFlow] completes. Cancelling instead discards buffered/admitted elements and cancels
- * suspended senders/receivers. The undelivered callback may observe elements in an order that is
- * not suitable as a processing-order guarantee. The owner is responsible for closing or cancelling
- * the queue.
+ * Closing rejects new sends and resumes suspended senders exceptionally. Elements whose send
+ * completed before close remain drainable before [receiveAsFlow] completes; elements from
+ * suspended sends that did not complete are reported through the undelivered callback. Cancelling
+ * instead discards buffered elements and cancels suspended senders/receivers. The undelivered
+ * callback may observe elements in an order that is not suitable as a processing-order guarantee.
+ * The owner is responsible for closing or cancelling the queue.
  */
 public class ChannelEventStream<T>(
   public val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
