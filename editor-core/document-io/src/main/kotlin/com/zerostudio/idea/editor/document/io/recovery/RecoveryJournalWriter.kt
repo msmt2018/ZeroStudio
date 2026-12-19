@@ -137,7 +137,7 @@ class RecoveryJournalWriter(
         queue.close(cancelled)
         throw cancelled
       } catch (failure: Throwable) {
-        onFailure(failure)
+        runCatching { onFailure(failure) }
         queue.close(failure)
       }
     }
