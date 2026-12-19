@@ -190,4 +190,35 @@ class EventStreamFactoryTest {
     assertEquals(64, EventStreamFactory.channel<Int>().bufferPolicy.capacity)
     assertEquals(0, EventStreamFactory.shared<Int>().subscriberCount)
   }
+  @Test
+  fun factoryCreatesExplicitlyLossyQueueOnlyForLossTolerantOptions() {
+    val dropped = mutableListOf<Int>()
+    val stream = EventStreamFactory.lossySampled<Int>(
+      EventDeliveryOptions(
+        mode = DeliveryMode.WORK_QUEUE,
+        reliability = ReliabilityLevel.EPHEMERAL,
+        overflow = OverflowPolicy.DROP_OLDEST,
+        backpressure = BackpressurePolicy.FAIL_FAST,
+        bufferCapacity = 2,
+      ),
+      onDropped = dropped::add,
+    )
+
+    assertEquals(2, stream.capacity)
+    assertEquals(OverflowPolicy.DROP_OLDEST, stream.overflow)
+    assertEquals(0L, stream.droppedCount)
+  }
+
+  @Test
+  fun channelFactoryAcceptsFifoOrderedReliability() {
+    val queue = EventStreamFactory.channel<Int>(
+      EventDeliveryOptions(
+        mode = DeliveryMode.WORK_QUEUE,
+        reliability = ReliabilityLevel.ORDERED,
+      ),
+    )
+
+    assertEquals(64, queue.bufferPolicy.capacity)
+  }
+
 }
