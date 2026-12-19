@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.contracts.ai
 
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.AgentId
 import com.zerostudio.idea.flow.event.contracts.common.MessageId
 import com.zerostudio.idea.flow.event.contracts.common.ConversationId
