@@ -17,6 +17,9 @@ public data class CoreEventBusSnapshot(
   public val backpressureTimeouts: Long = 0L,
   public val droppedEvents: Long = 0L,
 ) {
+  /** Explicit name for the in-flight publisher lease count. */
+  public val activeScopePublisherLeases: Long
+    get() = activePublishers
   init {
     require(activeUpstreamCollectors >= 0)
     require(activePartitions >= 0)
