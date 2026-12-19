@@ -30,6 +30,10 @@ class EncodingChangeCoordinator(
         EncodingChangeRejection.DOCUMENT_VERSION_CONFLICT, "Document is unavailable")
     val initial = metadataStore.get(documentId)
     val current = initial?.encoding ?: document.metadata.textEncoding
+    if (document.metadata.isReadOnly) {
+      return rejectedPreview(documentId, document.version, current, document.byteLength,
+        EncodingChangeRejection.DOCUMENT_READ_ONLY, "Document is read-only")
+    }
     val snapshot = document.snapshot()
     try {
       if (snapshot.version != request.expectedVersion) {
@@ -41,25 +45,28 @@ class EncodingChangeCoordinator(
           EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE,
           "Source re-decode requires a source-byte reload transaction")
       }
-      val target = registry.charset(request.targetEncoding)
+      val baseTarget = registry.charset(request.targetEncoding)
         ?: return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
           EncodingChangeRejection.TARGET_ENCODING_UNAVAILABLE, request.targetEncoding.canonicalName)
       val bom = when (request.bomPolicy) {
         EncodingBomPolicy.PRESERVE -> current.outputBom
-        EncodingBomPolicy.ADD -> BomCodec.defaultFor(target)
+        EncodingBomPolicy.ADD -> BomCodec.defaultFor(baseTarget)
         EncodingBomPolicy.REMOVE -> TextBom.NONE
-        EncodingBomPolicy.MATCH_TARGET -> BomCodec.defaultFor(target)
+        EncodingBomPolicy.MATCH_TARGET -> BomCodec.defaultFor(baseTarget)
       }
-      if (bom != TextBom.NONE && BomCodec.defaultFor(target) == TextBom.NONE) {
+      val expectedBom = BomCodec.defaultFor(baseTarget)
+      if (bom != TextBom.NONE && bom != expectedBom) {
         return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
-          EncodingChangeRejection.BOM_UNSUPPORTED, "Target charset has no supported BOM")
+          EncodingChangeRejection.BOM_UNSUPPORTED, "BOM does not match target charset")
       }
+      val target = BomCodec.effectiveCharset(baseTarget, bom)
       val sink = object : OutputStream() {
         override fun write(value: Int) = Unit
         override fun write(bytes: ByteArray, offset: Int, length: Int) = Unit
       }
       val session = encoder.session(sink, target, bom, request.unmappableCharacterPolicy == UnmappableCharacterPolicy.REPLACE)
       var offset = 0L
+      var unmappableCodePoints = 0L
       try {
         while (offset < snapshot.byteLength) {
           val chunk = snapshot.read(
@@ -70,6 +77,15 @@ class EncodingChangeCoordinator(
             readBufferBytes,
           )
           check(chunk.range.end.byteOffset > offset) { "Snapshot read made no forward progress" }
+          if (!baseTarget.newEncoder().canEncode(chunk.text)) {
+            var index = 0
+            while (index < chunk.text.length) {
+              val codePoint = Character.codePointAt(chunk.text, index)
+              val value = String(Character.toChars(codePoint))
+              if (!baseTarget.newEncoder().canEncode(value)) unmappableCodePoints++
+              index += Character.charCount(codePoint)
+            }
+          }
           session.write(chunk.text)
           offset = chunk.range.end.byteOffset
         }
@@ -81,6 +97,7 @@ class EncodingChangeCoordinator(
       val proposed = current.copy(outputEncoding = request.targetEncoding, outputBom = bom)
       val warnings = buildSet {
         if (registry.find(request.targetEncoding)?.isStateful == true) add(EncodingChangeWarning.OUTPUT_ENCODING_IS_STATEFUL)
+        if (unmappableCodePoints > 0L) add(EncodingChangeWarning.REPLACEMENT_CHARACTERS_REQUIRED)
       }
       return EncodingChangePreview(
         documentId = documentId,
@@ -89,9 +106,9 @@ class EncodingChangeCoordinator(
         proposedState = proposed,
         originalByteLength = snapshot.byteLength,
         estimatedOutputByteLength = session.bytesWritten,
-        unmappableCodePointCount = null,
+        unmappableCodePointCount = unmappableCodePoints,
         invalidByteSequenceCount = null,
-        preservesUnicodeText = true,
+        preservesUnicodeText = unmappableCodePoints == 0L,
         canApply = true,
         warnings = warnings,
       )
