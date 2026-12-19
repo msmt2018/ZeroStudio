@@ -32,8 +32,7 @@ public data class NavigationRequested(
   public val routeId: RouteId,
   public val windowId: WindowId,
   public val correlationId: CorrelationId? = null,
-) : InteractionEvent {
-}
+) : InteractionEvent
 
 /**
  * Reported transition labels in the IDE Interaction domain.
@@ -68,8 +67,7 @@ public data class DialogCompleted(
   public val dialogId: ResourceId,
   public val outcome: DialogOutcome,
   public val windowId: WindowId,
-) : InteractionEvent {
-}
+) : InteractionEvent
 
 /**
  * TabSelected is a Interaction-domain contract describing an authoritative cross-module fact.
@@ -81,8 +79,7 @@ public data class TabSelected(
   /** Stable identity of the selected tab, not its visible title.
    */
   public val tabId: ResourceId,
-) : InteractionEvent {
-}
+) : InteractionEvent
 
 /**
  * MenuActionTriggered is a Interaction-domain contract describing an authoritative cross-module fact.
@@ -97,8 +94,7 @@ public data class MenuActionTriggered(
    */
   public val actionId: String,
   public val windowId: WindowId,
-) : InteractionEvent {
-}
+) : InteractionEvent
 
 /**
  * SelectionState is an immutable latest-selection snapshot; it does not implement Event and is normally held by StateFlow.
