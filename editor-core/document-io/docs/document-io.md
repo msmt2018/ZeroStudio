@@ -198,3 +198,21 @@ No second document model, second undo/redo stack, full-file flattening API, sile
 | P6 | metrics, benchmark suite, device/provider hardening | exact-head build, unit/instrumented/device/performance evidence |
 
 Status vocabulary: SPEC, SOURCE, WIRED, BUILD, UNIT_TEST, INSTRUMENTED, DEVICE and PERF. A planned file is not complete merely because it appears in this design.
+
+## 12. Current branch implementation status
+
+The `design/document-io-complete-architecture` branch now contains production source for provider routing, filesystem and SAF adapters, streaming open/decode, encoding selection, BOM handling, packed EOL metadata, immutable-snapshot save, atomic filesystem output, external-change monitoring, reload orchestration, recovery journaling/checkpointing, and bounded metrics. A corresponding unit/instrumentation test source tree is present.
+
+This is a **source implementation pass**, not a verified release. No Gradle compile, unit-test, Android instrumentation or physical-device performance result is claimed.
+
+### Explicit integration boundaries
+
+- The host supplies the atomic Piece Tree replacement callback for reload because editor-api does not currently expose a public atomic storage-replacement operation.
+- Recovery full-replacement records are checkpoint-backed; replay delegates the actual Piece Tree restore to a host callback and validates the resulting DocumentVersion.
+- Output encoding preview/apply is implemented. Source re-decode is rejected until it can be performed as an atomic reload transaction.
+- Malformed input supports strict rejection or replacement. Opaque-byte preservation primitives exist but are not wired because editor-api has no opaque decode policy.
+- External SHA-256 fingerprinting exists as a cancellable utility; automatic fingerprint persistence/fallback is not wired into the monitor.
+- Generic SAF output cannot promise atomic replacement. Requests requiring it fail rather than silently downgrade.
+- I/O operation progress and dispatcher primitives exist, but progress/metrics are not yet injected into every coordinator.
+
+See [document-io-source-file-map.md](document-io-source-file-map.md) for exact source and test paths and the remaining gates.
