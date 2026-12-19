@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.contracts.plugin
 
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.CapabilityId
 import com.zerostudio.idea.flow.event.contracts.common.ExtensionId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
