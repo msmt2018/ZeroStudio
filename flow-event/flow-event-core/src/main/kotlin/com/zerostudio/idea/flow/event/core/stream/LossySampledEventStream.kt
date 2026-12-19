@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicLong
 public class LossySampledEventStream<T>(
   public val capacity: Int,
   public val overflow: OverflowPolicy,
-  private val onDropped: ((T) -> Unit)? = null,
+  private val onDropped: (T) -> Unit,
 ) {
   private val dropped = AtomicLong(0L)
   private val offerLock = Any()
@@ -76,7 +76,7 @@ public class LossySampledEventStream<T>(
   private fun recordDropped(element: T) {
     synchronized(offerLock) {
       dropped.updateAndGet { current -> if (current == Long.MAX_VALUE) current else current + 1L }
-      onDropped?.invoke(element)
+      onDropped(element)
     }
   }
 }
