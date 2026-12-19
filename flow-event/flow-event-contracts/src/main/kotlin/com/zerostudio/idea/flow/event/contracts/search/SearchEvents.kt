@@ -4,6 +4,8 @@ import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
+import com.zerostudio.idea.flow.event.contracts.common.OperationId
+import com.zerostudio.idea.flow.event.contracts.common.SymbolId
 import com.zerostudio.idea.flow.event.contracts.common.SearchId
 
 /**
@@ -96,10 +98,27 @@ public data class SymbolIndexChanged(
   public val indexId: ResourceId,
   /** Stable symbol identity; source text and symbol body are not embedded.
    */
-  public val symbolId: String,
+  public val symbolId: SymbolId,
   public val removed: Boolean,
 ) : SearchEvent {
   init {
-    requireStableId(symbolId, "symbolId")
+  }
+}
+
+/** Workspace scan lifecycle summary; scanned paths and file contents are not embedded. */
+public data class WorkspaceScanChanged(
+  public val workspaceId: com.zerostudio.idea.flow.event.contracts.common.WorkspaceId,
+  public val operationId: OperationId,
+  public val status: SearchStatus,
+  public val progress: ProgressSnapshot? = null,
+  public val failureCode: FailureCode? = null,
+) : SearchEvent {
+  init {
+    require(status == SearchStatus.PROGRESS == (progress != null)) {
+      "Progress data is required only for workspace scan progress"
+    }
+    require(status == SearchStatus.FAILED == (failureCode != null)) {
+      "A failure code is required only for failed workspace scans"
+    }
   }
 }
