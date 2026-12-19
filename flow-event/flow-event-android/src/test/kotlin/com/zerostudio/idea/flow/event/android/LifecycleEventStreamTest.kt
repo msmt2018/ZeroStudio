@@ -88,13 +88,15 @@ class LifecycleEventStreamTest {
     withTimeout(2_000L) { firstEventReceived.await() }
     repeat(256) { lifecycle.dispatch(Lifecycle.Event.ON_START) }
 
+    // Release the active callback before awaiting collection failure; the collector must
+    // return from its current handler to observe the channel's terminal overflow exception.
+    releaseCollector.complete(Unit)
     val failure = try {
       withTimeout(2_000L) { collector.await() }
       null
     } catch (cause: Throwable) {
       cause
     } finally {
-      releaseCollector.complete(Unit)
       collector.cancel()
     }
 
