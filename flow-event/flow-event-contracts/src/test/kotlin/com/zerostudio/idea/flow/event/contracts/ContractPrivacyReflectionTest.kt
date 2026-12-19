@@ -2,7 +2,6 @@ package com.zerostudio.idea.flow.event.contracts
 
 import com.zerostudio.idea.flow.event.contracts.common.DomainContractCatalog
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 import java.lang.reflect.Modifier
 
