@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.core.stream
 
 import com.zerostudio.idea.flow.event.core.delivery.StreamEmissionResult
 
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -80,5 +81,6 @@ public class SharedEventStream<T>(
   }
 
   /** Exposes the stream as a cold collection boundary without exposing its mutable producer. */
+  @OptIn(ExperimentalCoroutinesApi::class)
   public fun asFlow(): Flow<T> = flow.asFlow()
 }
