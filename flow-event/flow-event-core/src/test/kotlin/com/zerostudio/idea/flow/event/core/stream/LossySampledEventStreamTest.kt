@@ -39,6 +39,24 @@ class LossySampledEventStreamTest {
     assertEquals(10, stream.flow.first())
   }
 
+  @Test
+  fun cancellingTheQueueAccountsForEveryBufferedUndeliveredElement() {
+    val dropped = mutableListOf<Int>()
+    val stream = LossySampledEventStream(
+      capacity = 2,
+      overflow = OverflowPolicy.DROP_OLDEST,
+      onDropped = { dropped += it },
+    )
+
+    assertEquals(StreamEmissionResult.Accepted(0), stream.tryEmit(1))
+    assertEquals(StreamEmissionResult.Accepted(0), stream.tryEmit(2))
+    stream.cancel()
+
+    assertEquals(2L, stream.droppedCount)
+    assertEquals(setOf(1, 2), dropped.toSet())
+    assertEquals(StreamEmissionResult.Closed, stream.tryEmit(3))
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun unboundedOrZeroCapacityCannotBeConfigured() {
     LossySampledEventStream<Int>(0, OverflowPolicy.DROP_OLDEST, onDropped = {})
