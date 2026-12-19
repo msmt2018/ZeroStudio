@@ -61,7 +61,7 @@ public object EventStreamFactory {
   public fun <T> lossySampled(
     capacity: Int,
     overflow: OverflowPolicy,
-    onDropped: ((T) -> Unit)? = null,
+    onDropped: (T) -> Unit,
   ): LossySampledEventStream<T> = LossySampledEventStream(capacity, overflow, onDropped)
 
   /** Creates a lossy sampling queue after validating the complete delivery request. */
