@@ -31,6 +31,8 @@ class RecoveryIntegrityValidator {
       }
     } catch (stop: StopValidation) {
       Unit
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+      throw cancelled
     } catch (error: Throwable) {
       failure = error.message ?: error.javaClass.simpleName
     }
