@@ -1,7 +1,5 @@
 package com.zerostudio.idea.flow.event.contracts.project
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.BuildId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -9,21 +7,7 @@ import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
 import com.zerostudio.idea.flow.event.contracts.common.ProjectId
 import com.zerostudio.idea.flow.event.contracts.common.TaskId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.EventVersion
-
-/** Project, module, build and task facts; logs remain on dedicated bounded streams. */
-public sealed interface ProjectBuildEvent : Event
-
-/**
- * Stable typed topic definitions for the Project / Build contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object ProjectBuildTopics {
-  public val events: EventTopic<ProjectBuildEvent> =
-    EventTopic.of<ProjectBuildEvent>("zerostudio.project-build.events", schemaVersion = ContractSchemaVersions.PROJECT_BUILD)
-}
 
 /**
  * Reported transition labels in the Project / Build domain.
