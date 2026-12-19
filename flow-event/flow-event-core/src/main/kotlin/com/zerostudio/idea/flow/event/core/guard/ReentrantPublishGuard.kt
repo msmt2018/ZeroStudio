@@ -29,7 +29,7 @@ public class ReentrantPublishGuard(
     if (nextDepth > maximumDepth) {
       throw EventReentrantPublishException(maximumDepth)
     }
-    return withContext(Frame(key, nextDepth), block)
+    return withContext(Frame(key, nextDepth)) { block() }
   }
 
   private class Frame(
