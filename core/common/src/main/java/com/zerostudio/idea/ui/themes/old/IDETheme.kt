@@ -21,6 +21,8 @@ import androidx.annotation.StringRes
 import androidx.annotation.StyleRes
 import androidx.compose.material3.ColorScheme
 import com.zerostudio.idea.resources.R
+import com.zerostudio.idea.ui.themes.mTGlacialBlueDarkColorScheme
+import com.zerostudio.idea.ui.themes.mTGlacialBlueLightColorScheme
 
 /**
  * Themes in AndroidIDE.
