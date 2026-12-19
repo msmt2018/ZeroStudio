@@ -1393,3 +1393,6 @@ Open work: connect a user-facing Settings control to `setExportConsent`; measure
 新增/重整测试：EventTraceContextTest、EventPublisherCapabilitiesTest、ReentrantPublishGuardTest、LossySampledEventStreamTest、FlowStreamOperatorsTest、EventDeduplicatorTest、EventIdAndSequenceTest、EventMetadataAndOriginTest；并扩展 EventSubscription、EventStreamFactory、EventDispatchers、InMemoryEventBus diagnostics 测试。旧 EventIdentity.kt 与旧的 EventIdentityTest/EventMetadataTest 已删除并按新文件地图拆分。
 
 **状态：源码重构进行中；C1 exact-head test/check 尚未通过验收。** 预计当前 Core 生产源码 57 个 Kotlin 文件、测试源码 44 个 Kotlin 文件，需在最终 Git Tree 清点后锁定。后续必须继续逐文件审查剩余既有源码、同步完整地图、静态检查依赖/取消/GlobalScope 边界，并完成 exact-head CI、并发/租约/序列回收和 JMH 原始数据归档。未取得证据前不标记 Accepted。
+
+
+补充：`StreamEmissionResult.kt` 已移动至 `delivery/`；LossySampledEventStream 的 `onDropped` 回调现在为必填，并覆盖 overflow 与 cancel 的 undelivered accounting；SharedFlow/StateFlow 托管订阅新增 `onSubscriptionReady` 注册屏障；时间窗口 Flow 算子显式使用 rendezvous 输出缓冲。
