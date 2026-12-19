@@ -67,7 +67,7 @@ public object EventStreamFactory {
   /** Creates a lossy sampling queue after validating the complete delivery request. */
   public fun <T> lossySampled(
     options: EventDeliveryOptions,
-    onDropped: ((T) -> Unit)? = null,
+    onDropped: (T) -> Unit,
   ): LossySampledEventStream<T> {
     require(options.mode == DeliveryMode.WORK_QUEUE) {
       "LossySampledEventStream requires WORK_QUEUE delivery mode"
