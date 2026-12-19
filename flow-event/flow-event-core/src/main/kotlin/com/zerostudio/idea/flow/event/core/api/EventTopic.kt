@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.api
 
+import com.zerostudio.idea.flow.event.core.model.requireIdentifier
+
 /**
  * Stable, typed event identity.
  *
@@ -12,7 +14,7 @@ public class EventTopic<T : Event>(
   public val schemaVersion: Int = 1,
 ) {
   init {
-    require(id.isNotBlank()) { "Topic id must not be blank" }
+    requireIdentifier(id, "Topic id")
     require(schemaVersion > 0) { "schemaVersion must be positive" }
   }
 
