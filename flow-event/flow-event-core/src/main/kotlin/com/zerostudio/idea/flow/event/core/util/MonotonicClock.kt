@@ -31,9 +31,11 @@ public fun interface MonotonicClock {
 
   public companion object {
     /** Production clock backed by the JVM monotonic time source. */
+    @JvmField
     public val SYSTEM: MonotonicClock = MonotonicClock(System::nanoTime)
 
-    public const val MAX_SAFE_INTERVAL_NANOS: Long = Long.MAX_VALUE / 2L
+    @JvmField
+    public val MAX_SAFE_INTERVAL_NANOS: Long = Long.MAX_VALUE / 2L
     private const val NANOS_PER_MILLISECOND: Long = 1_000_000L
   }
 }
