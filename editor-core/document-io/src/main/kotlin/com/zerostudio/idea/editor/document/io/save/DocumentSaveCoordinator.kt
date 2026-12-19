@@ -84,13 +84,16 @@ class DocumentSaveCoordinator(
         }
       }
       val targetId = if (options.preserveOriginalEncoding) initial.encoding.sourceEncoding else initial.encoding.outputEncoding
-      val charset = encodings.charset(targetId) ?: runCatching { Charset.forName(targetId.canonicalName) }.getOrElse {
+      val baseCharset = encodings.charset(targetId) ?: runCatching { Charset.forName(targetId.canonicalName) }.getOrElse {
         throw DocumentIoFailure.CorruptData("Target charset is unavailable: ${targetId.canonicalName}", it)
       }
       val targetBom = if (options.preserveOriginalBom) initial.encoding.sourceBom else initial.encoding.outputBom
-      val outputBom = if (BomCodec.byteLength(targetBom) > 0 && !supportsBom(charset)) {
-        throw DocumentIoFailure.CorruptData("BOM is not supported by target charset ${charset.name()}")
-      } else targetBom
+      val expectedBom = BomCodec.defaultFor(baseCharset)
+      if (targetBom != TextBom.NONE && targetBom != expectedBom) {
+        throw DocumentIoFailure.CorruptData("BOM ${targetBom.name} does not match target charset ${baseCharset.name()}")
+      }
+      val outputBom = targetBom
+      val charset = BomCodec.effectiveCharset(baseCharset, outputBom)
       output = provider.openOutput(destination, options.atomicReplace)
       val dominant = initial.lineEndingMap.runs.maxByOrNull { it.lineCount }?.kind ?: LineEndingKind.LF
       val plan = DocumentSerializationPlan(
@@ -114,8 +117,4 @@ class DocumentSaveCoordinator(
     }
   }
 
-  private fun supportsBom(charset: Charset): Boolean =
-    charset.name().uppercase().startsWith("UTF-8") ||
-      charset.name().uppercase().startsWith("UTF-16") ||
-      charset.name().uppercase().startsWith("UTF-32")
 }
