@@ -17,6 +17,7 @@ import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.core.subscription.subscribeIn
 import com.zerostudio.idea.flow.event.runtime.hub.FlowEventHub
 import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
+import com.zerostudio.idea.flow.event.runtime.internal.mergeFailure
 import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventDeliveryOutcome
 import com.zerostudio.idea.flow.event.runtime.monitoring.RuntimeEventKind
 import com.zerostudio.idea.flow.event.runtime.operation.OperationHandle
@@ -401,12 +402,6 @@ public class EventDomain internal constructor(
     failure?.let { throw it }
   }
 
-  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
-    if (current == null) return next
-    if (current === next) return current
-    current.addSuppressed(next)
-    return current
-  }
 }
 
 
