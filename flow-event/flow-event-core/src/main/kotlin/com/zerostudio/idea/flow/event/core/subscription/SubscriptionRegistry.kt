@@ -163,6 +163,56 @@ public class SubscriptionRegistry<T : Any> {
   }
 
   /**
+   * Retains typed scope topology independently from an exact bucket's value registration.
+   *
+   * The legacy ScopeId-only API can share an exact bucket with typed scoped APIs without
+   * inventing a CUSTOM topology. A typed registration still establishes and reference-counts
+   * its real ancestry while that partition is alive.
+   */
+  internal fun registerTopology(
+    topicId: String,
+    scope: EventScope,
+  ): SubscriptionRegistration {
+    require(topicId.isNotBlank()) { "topicId must not be blank" }
+    val topology = scope.topologyEntries()
+    synchronized(writerLock) {
+      val topicTopology = mutableTopologies[topicId]
+      for (entry in topology) {
+        val existing = topicTopology?.get(entry.id)?.topology
+        require(existing == null || existing == entry) {
+          "Conflicting scope topology for topic '$topicId' and scope '${entry.id.value}': " +
+            "registered=$existing, requested=$entry"
+        }
+      }
+      val mutableTopicTopology = mutableTopologies.getOrPut(topicId) { HashMap() }
+      for (entry in topology) {
+        val existing = mutableTopicTopology[entry.id]
+        if (existing == null) {
+          mutableTopicTopology[entry.id] = MutableTopology(entry, referenceCount = 1)
+        } else {
+          existing.referenceCount++
+        }
+      }
+      publishSnapshot()
+    }
+    return SubscriptionRegistration { releaseTopology(topicId, topology) }
+  }
+
+  private fun releaseTopology(topicId: String, topology: List<ScopeTopologyEntry>) {
+    synchronized(writerLock) {
+      val topicTopology = mutableTopologies[topicId] ?: return@synchronized
+      for (entry in topology) {
+        val retained = topicTopology[entry.id] ?: continue
+        retained.referenceCount--
+        check(retained.referenceCount >= 0) { "Scope topology reference count underflow" }
+        if (retained.referenceCount == 0) topicTopology.remove(entry.id)
+      }
+      if (topicTopology.isEmpty()) mutableTopologies.remove(topicId)
+      publishSnapshot()
+    }
+  }
+
+  /**
    * Registers a group of subscriptions and publishes one routing snapshot for the whole group.
    *
    * All topic/scope topology constraints are validated before the registry is mutated. The
