@@ -14,26 +14,18 @@ import kotlinx.coroutines.ensureActive
 
 /**
  * Coordinates one host viewport request from immutable document snapshot to draw-frame
- * publication.
+ * publication. Layout, paint-style resolution and frame assembly remain separate collaborators.
  *
- * The coordinator owns neither the document nor its snapshot. The caller must keep [snapshot]
- * open until [render] returns. A newer request supersedes and cancels the previous request;
- * [detach] cancels pending work and resets publication ordering for a newly attached surface.
- *
- * Layout geometry is reused only when the invalidation planner proves that the edit is strictly
- * after the previous visible range (or the document version is unchanged), the requested range
- * is identical, and the caller confirms that layout constraints are unchanged. All other cases
- * are laid out again from the supplied snapshot.
- *
- * Frame generations are monotonic for this coordinator's lifetime. They are intentionally
- * independent of document versions because viewport/style changes can publish multiple frames
- * for one document version.
+ * The coordinator owns neither the document nor its snapshot. The caller keeps the snapshot lease
+ * open until [render] returns. A newer request supersedes and cancels the previous request.
+ * Layout reuse is permitted only when the invalidation planner proves the previous geometry is
+ * valid for the requested range and constraints.
  */
 class EditorViewportFrameCoordinator(
   private val layoutEngine: EditorLayoutEngine,
+  private val frameAssembler: EditorDrawFrameAssembler,
   private val onFrame: (EditorDrawFrame) -> Unit,
   private val invalidationPlanner: LayoutInvalidationPlanner = LayoutInvalidationPlanner(),
-  private val frameAssembler: EditorDrawFrameAssembler = EditorDrawFrameAssembler(),
   private val generationGate: EditorDrawFrameGenerationGate = EditorDrawFrameGenerationGate(),
 ) : AutoCloseable {
   private val lock = Any()
@@ -43,11 +35,10 @@ class EditorViewportFrameCoordinator(
   private var closed = false
 
   /**
-   * Computes and publishes the newest frame, or returns null when this request was superseded.
+   * Computes and publishes the newest frame, or returns null when superseded.
    *
-   * Cancellation is propagated unchanged. Layout, snapshot reads and frame assembly all execute
-   * outside the coordinator monitor. The short, non-blocking publication callback executes under
-   * the monitor so a concurrent request/detach cannot overtake the accepted frame.
+   * Layout and bounded snapshot reads run outside the monitor. The publication callback runs
+   * inside the short critical section so detach/new requests cannot overtake an accepted frame.
    */
   suspend fun render(request: EditorViewportFrameRequest): EditorDrawFrame? {
     val context = currentCoroutineContext()
@@ -124,17 +115,11 @@ class EditorViewportFrameCoordinator(
       val frame = frameAssembler.assemble(
         snapshot = snapshot,
         layout = layout,
-        style = request.frameStyle,
+        viewport = request.viewport,
         generation = nextFrameGeneration,
-        textPaintResolver = request.textPaintResolver,
-        gutterMarkersByLogicalLine = request.gutterMarkersByLogicalLine,
-        selectionBackgrounds = request.selectionBackgrounds,
+        selections = request.selections,
         carets = request.carets,
-        decorations = request.decorations,
-        whitespaceMarks = request.whitespaceMarks,
-        indentGuides = request.indentGuides,
-        errorStripe = request.errorStripe,
-        inlineWidgets = request.inlineWidgets,
+        decorationSnapshot = request.decorationSnapshot,
       )
 
       context.ensureActive()
@@ -156,7 +141,7 @@ class EditorViewportFrameCoordinator(
     }
   }
 
-  /** Cancels in-flight layout/assembly and clears the frame gate for a new surface attachment. */
+  /** Cancels in-flight work and resets publication ordering for a newly attached surface. */
   fun detach() {
     val previousJob = synchronized(lock) {
       if (closed) return
@@ -191,50 +176,32 @@ class EditorViewportFrameCoordinator(
 /**
  * Immutable inputs for one viewport-to-frame transaction.
  *
- * Collection inputs are defensively copied at construction so callers cannot mutate overlays
- * while layout or bounded snapshot reads are suspended.
+ * Mutable collections are defensively copied before any suspending layout or snapshot operation.
+ * Text styling is deliberately owned by [EditorDrawFrameAssembler], while viewport metrics are
+ * supplied as the assembler's real [EditorRenderViewport] contract.
  */
 class EditorViewportFrameRequest(
   val snapshot: DocumentSnapshot,
   val visibleRange: TextRange,
   val constraints: EditorLayoutConstraints,
-  val frameStyle: EditorDrawFrameStyle,
+  val viewport: EditorRenderViewport,
   val previousLayout: EditorLayoutSnapshot? = null,
   val previousConstraints: EditorLayoutConstraints? = null,
   changedRanges: List<TextRange> = emptyList(),
   val constraintsChanged: Boolean = false,
-  val textPaintResolver: EditorDrawTextPaintResolver =
-    EditorDrawTextPaintResolver { EditorDrawTextPaint() },
-  gutterMarkersByLogicalLine: Map<Long, List<EditorGutterMarker>> = emptyMap(),
-  selectionBackgrounds: List<EditorDrawRect> = emptyList(),
-  carets: List<EditorCaretGeometry> = emptyList(),
-  decorations: List<EditorDecorationGeometry> = emptyList(),
-  whitespaceMarks: List<EditorWhitespaceMark> = emptyList(),
-  indentGuides: List<EditorDrawRect> = emptyList(),
-  val errorStripe: EditorErrorStripeGeometry? = null,
-  inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
+  selections: List<EditorSelectionRequest> = emptyList(),
+  carets: List<EditorCaretRequest> = emptyList(),
+  val decorationSnapshot: DecorationStoreSnapshot? = null,
 ) {
   val changedRanges: List<TextRange> =
     Collections.unmodifiableList(ArrayList(changedRanges))
-  val gutterMarkersByLogicalLine: Map<Long, List<EditorGutterMarker>> =
-    Collections.unmodifiableMap(
-      gutterMarkersByLogicalLine.mapValues { (_, markers) ->
-        Collections.unmodifiableList(ArrayList(markers))
-      },
-    )
-  val selectionBackgrounds: List<EditorDrawRect> =
-    Collections.unmodifiableList(ArrayList(selectionBackgrounds))
-  val carets: List<EditorCaretGeometry> = Collections.unmodifiableList(ArrayList(carets))
-  val decorations: List<EditorDecorationGeometry> =
-    Collections.unmodifiableList(ArrayList(decorations))
-  val whitespaceMarks: List<EditorWhitespaceMark> =
-    Collections.unmodifiableList(ArrayList(whitespaceMarks))
-  val indentGuides: List<EditorDrawRect> =
-    Collections.unmodifiableList(ArrayList(indentGuides))
-  val inlineWidgets: List<EditorInlineWidgetGeometry> =
-    Collections.unmodifiableList(ArrayList(inlineWidgets))
+  val selections: List<EditorSelectionRequest> =
+    Collections.unmodifiableList(ArrayList(selections))
+  val carets: List<EditorCaretRequest> =
+    Collections.unmodifiableList(ArrayList(carets))
 
   init {
+    require(visibleRange.start.byteOffset >= 0L)
     require(visibleRange.end.byteOffset <= snapshot.byteLength) {
       "Requested viewport range exceeds the document snapshot"
     }
