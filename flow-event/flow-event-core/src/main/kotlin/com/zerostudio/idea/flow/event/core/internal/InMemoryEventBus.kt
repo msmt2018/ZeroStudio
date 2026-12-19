@@ -20,7 +20,6 @@ import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
-import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistration
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
 import com.zerostudio.idea.flow.event.core.util.EventValidation
@@ -146,7 +145,7 @@ public class InMemoryEventBus(
     var matchedPartitions = 0
     var acceptedSubscribers = 0
     var rejectedPartitions = 0
-    val publishToCandidate: suspend (TopicStream<T>) -> Unit = { candidate ->
+    val publishToCandidate: suspend (TopicStream<*>) -> Unit = { candidate ->
       if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
         @Suppress("UNCHECKED_CAST")
         val stream = candidate as TopicStream<T>
@@ -239,7 +238,7 @@ public class InMemoryEventBus(
     var rejectedPartitions = 0
     var firstRejection: RejectionReason? = null
 
-    val tryPublishToCandidate: (TopicStream<T>) -> Unit = { candidate ->
+    val tryPublishToCandidate: (TopicStream<*>) -> Unit = { candidate ->
       if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
         @Suppress("UNCHECKED_CAST")
         val stream = candidate as TopicStream<T>
