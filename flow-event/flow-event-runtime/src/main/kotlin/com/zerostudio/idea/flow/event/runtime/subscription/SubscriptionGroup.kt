@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.subscription
 
+import com.zerostudio.idea.flow.event.runtime.internal.mergeFailure
+
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -84,10 +86,4 @@ public class SubscriptionGroup {
     failure?.let { throw it }
   }
 
-  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
-    if (current == null) return next
-    if (current === next) return current
-    current.addSuppressed(next)
-    return current
-  }
 }
