@@ -1,6 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.project
 
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
+import com.zerostudio.idea.flow.event.contracts.common.requireBoundedLabel
 import com.zerostudio.idea.flow.event.contracts.common.BuildId
 import com.zerostudio.idea.flow.event.contracts.common.ModuleId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
@@ -131,7 +131,7 @@ public data class DependencyResolutionChanged(
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
   init {
-    requireStableId(coordinate, "coordinate")
+    requireBoundedLabel(coordinate, "coordinate", 256)
     require(status == DependencyStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed dependency resolution"
     }
