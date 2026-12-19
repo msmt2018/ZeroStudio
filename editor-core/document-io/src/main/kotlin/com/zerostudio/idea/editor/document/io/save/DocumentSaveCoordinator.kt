@@ -152,6 +152,9 @@ class DocumentSaveCoordinator(
     } catch (cancelled: CancellationException) {
       output?.let { runCatching { it.abort() } }
       throw cancelled
+    } catch (conflict: DocumentIoFailure.RevisionConflict) {
+      output?.let { runCatching { it.abort() } }
+      return SaveResult.Conflict(snapshot.version)
     } catch (failure: Exception) {
       output?.let { runCatching { it.abort() } }
       return SaveResult.Failed(failure)
