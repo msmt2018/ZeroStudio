@@ -12,6 +12,7 @@ import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.DisposableHandle
 import kotlinx.coroutines.flow.Flow
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -80,7 +81,11 @@ class EditorEventHub(
       options = options,
       onEvent = handler,
     )
-    TrackedSubscriptionHandle(delegate).also(subscriptions::add)
+    val tracked = TrackedSubscriptionHandle(delegate)
+    subscriptions.add(tracked)
+    // Register after insertion because completion may be reported synchronously.
+    tracked.invokeOnCompletion { removeSubscription(tracked) }
+    tracked
   }
 
   override fun eventsFor(documentId: DocumentId): Flow<EventEnvelope<EditorDomainEvent>> =
@@ -130,6 +135,9 @@ class EditorEventHub(
         removeSubscription(this)
       }
     }
+
+    override fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): DisposableHandle =
+      delegate.invokeOnCompletion(handler)
   }
 
   private fun removeSubscription(handle: TrackedSubscriptionHandle) {
