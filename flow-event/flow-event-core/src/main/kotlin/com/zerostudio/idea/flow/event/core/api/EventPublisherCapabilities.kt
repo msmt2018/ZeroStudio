@@ -43,7 +43,7 @@ public data class EventPublisherCapabilities(
         lossyOverflow = false,
         orderedPerPartition = false,
         durable = false,
-        maxBufferCapacity = 65_536,
+        maxBufferCapacity = Int.MAX_VALUE,
       )
 
     /** Capabilities of the serialized, partitioned InMemoryEventBus backend. */
@@ -53,7 +53,7 @@ public data class EventPublisherCapabilities(
         lossyOverflow = false,
         orderedPerPartition = true,
         durable = false,
-        maxBufferCapacity = 65_536,
+        maxBufferCapacity = Int.MAX_VALUE,
       )
   }
 }
