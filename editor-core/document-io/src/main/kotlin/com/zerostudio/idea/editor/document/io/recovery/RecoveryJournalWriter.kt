@@ -77,9 +77,14 @@ class RecoveryJournalWriter(
               }
             }
             is Command.Flush -> {
-              store.sync()
-              pending = 0
-              command.completion.complete(Unit)
+              try {
+                store.sync()
+                pending = 0
+                command.completion.complete(Unit)
+              } catch (failure: Throwable) {
+                command.completion.completeExceptionally(failure)
+                throw failure
+              }
             }
           }
           if (pending >= groupCommitSize) {
@@ -88,6 +93,9 @@ class RecoveryJournalWriter(
           }
         }
         if (pending > 0) store.sync()
+      } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        queue.close(cancelled)
+        throw cancelled
       } catch (failure: Throwable) {
         onFailure(failure)
         queue.close(failure)
