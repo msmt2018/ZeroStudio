@@ -161,3 +161,11 @@ The active implementation branch is `docs/flow-event-editor-mainline-audit`; the
 ## Flow Event Contracts documentation checkpoint — 2026-12-16 (PR #644)
 
 Contracts public data-class payload KDoc coverage now spans all 18 domain aggregates. This does not close Editor producer/consumer migration, Durable Journal storage/payload-retention backend, projection installers, Renderer/LSP/Search/Save adapters, or legacy EventBus call-site migration. Existing Editor E9 production-source closure and E10 test-source gate remain closed; no test-source planning/development is added.
+
+
+## 2026-12-20 exact-source lifecycle audit
+
+- **Batch publication:** the current `EditorEventAdapter` does not only flush from `finally`. `INTERACTIVE_SINGLE` has a one-transaction limit and flushes on each append; `BULK_BURST` uses a timed receive and flushes when the configured delay expires, in addition to count/byte/structural thresholds. The `finally` block is the bounded non-cancellable tail flush. No 64-item idle-buffer defect was reproduced in this source. Keep this distinction in future changes; do not add an unconditional per-event flush to bulk mode.
+- **Consumer completion:** `EditorStreamHandle` combines the event flow with `stream.state.takeWhile { lifecycle != CLOSED }`. `DocumentChangeStream.close` completes its close signal and sets lifecycle to `CLOSED`; both merged inputs therefore have a terminal path. `EditorDocumentConsumerSession.closeAndJoin` also joins the handle job before unregistering. The claimed StateFlow leak is not demonstrated by these current implementations. Add a regression test only if an actual non-terminating lifecycle sequence is reproduced.
+- **Inventory:** current branch source tree contains 30 production Kotlin files and 8 test Kotlin files under this module. Earlier three/one counts are historical and must not be used as current inventory.
+- **Verification:** this audit is source-level only. It does not replace exact-head Gradle compile or unit-test execution.
