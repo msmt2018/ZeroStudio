@@ -59,7 +59,7 @@ public class CoreEventBusDiagnosticsTest {
       EventDeliveryOptions(reliability = ReliabilityLevel.ORDERED),
     )
     try {
-      assertEquals(true, bus.capabilities.orderedPerPartition)
+      assertTrue(bus.capabilities.orderedPerPartition)
       assertFalse(bus.capabilities.durable)
       assertEquals(64, bus.capabilities.maxBufferCapacity)
     } finally {
