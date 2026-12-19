@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import com.zerostudio.idea.flow.event.core.delivery.StreamEmissionResult
+
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
