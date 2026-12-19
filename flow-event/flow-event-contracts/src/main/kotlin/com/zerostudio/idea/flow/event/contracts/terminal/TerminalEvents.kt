@@ -92,7 +92,6 @@ public data class CommandLifecycleChanged(
  */
 public enum class OutputChannel { STDOUT, STDERR }
 
-/** Points to a bounded output chunk owned by the terminal stream, not to the raw chunk itself. */
 /**
  * Announces availability of a bounded output resource owned by the terminal stream. The event
  * carries only a resource reference and chunk metadata; consumers retrieve bytes from the
