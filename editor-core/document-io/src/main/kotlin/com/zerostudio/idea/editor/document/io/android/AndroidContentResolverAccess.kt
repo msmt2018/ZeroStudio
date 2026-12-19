@@ -5,10 +5,8 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import com.zerostudio.idea.editor.document.io.api.DocumentResourceMetadata
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.URI
 
 class AndroidContentResolverAccess(private val resolver: ContentResolver) {
   data class QueryMetadata(
@@ -19,20 +17,35 @@ class AndroidContentResolverAccess(private val resolver: ContentResolver) {
   )
 
   fun query(uri: Uri): QueryMetadata {
-    val projection = arrayOf(
+    val documentProjection = arrayOf(
       OpenableColumns.DISPLAY_NAME,
       OpenableColumns.SIZE,
       DocumentsContract.Document.COLUMN_LAST_MODIFIED,
       DocumentsContract.Document.COLUMN_FLAGS,
     )
-    val cursor = runCatching { resolver.query(uri, projection, null, null, null) }.getOrNull()
-    return cursor.use { value ->
-      if (value == null || !value.moveToFirst()) return@use QueryMetadata(null, null, null, null)
-      QueryMetadata(
-        displayName = value.string(OpenableColumns.DISPLAY_NAME),
-        byteLength = value.long(OpenableColumns.SIZE),
-        modifiedAtMillis = value.long(DocumentsContract.Document.COLUMN_LAST_MODIFIED),
-        flags = value.long(DocumentsContract.Document.COLUMN_FLAGS),
+    val documentCursor = runCatching {
+      resolver.query(uri, documentProjection, null, null, null)
+    }.getOrNull()
+    if (documentCursor != null) return documentCursor.use { cursor ->
+      if (!cursor.moveToFirst()) QueryMetadata(null, null, null, null)
+      else QueryMetadata(
+        cursor.string(OpenableColumns.DISPLAY_NAME),
+        cursor.long(OpenableColumns.SIZE),
+        cursor.long(DocumentsContract.Document.COLUMN_LAST_MODIFIED),
+        cursor.long(DocumentsContract.Document.COLUMN_FLAGS),
+      )
+    }
+
+    val openableCursor = runCatching {
+      resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)
+    }.getOrNull()
+    return openableCursor.use { cursor ->
+      if (cursor == null || !cursor.moveToFirst()) QueryMetadata(null, null, null, null)
+      else QueryMetadata(
+        cursor.string(OpenableColumns.DISPLAY_NAME),
+        cursor.long(OpenableColumns.SIZE),
+        null,
+        null,
       )
     }
   }
