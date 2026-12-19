@@ -123,8 +123,8 @@ public class ConnectivityChanged(
     require(networkType == null || transports.size == 1) {
       "networkType may be populated only when exactly one transport is reported"
     }
-    require(hasNetwork || (!hasInternetCapability && !isValidated)) {
-      "A disconnected network cannot advertise internet capability or validation"
+    require(hasNetwork || (!hasInternetCapability && !isValidated && !isMetered && transports.isEmpty())) {
+      "A disconnected network cannot advertise capabilities, metering, or transports"
     }
     require(!isValidated || hasInternetCapability) {
       "A validated network must advertise internet capability"
