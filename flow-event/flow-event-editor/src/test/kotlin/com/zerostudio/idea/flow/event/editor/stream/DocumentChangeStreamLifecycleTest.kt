@@ -62,6 +62,24 @@ class DocumentChangeStreamLifecycleTest {
   }
 
   @Test
+  fun registryRejectsAStreamThatClosedBeforeRegistration() = runBlocking {
+    val stream = newStream()
+    assertTrue(stream.close(DocumentStreamClosePolicy.IMMEDIATE))
+
+    val registry = DocumentStreamRegistry()
+    var rejected = false
+    try {
+      registry.register(stream)
+    } catch (_: IllegalStateException) {
+      rejected = true
+    }
+
+    assertTrue(rejected)
+    assertEquals(0, registry.size())
+    assertEquals(null, registry.get(documentId))
+  }
+
+  @Test
   fun registryRemovesStreamAfterClose() = runBlocking {
     val stream = newStream()
     val registry = DocumentStreamRegistry()
