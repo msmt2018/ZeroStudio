@@ -15,14 +15,11 @@ class AndroidSafDocumentProvider(
 
   override fun supports(source: DocumentSource): Boolean = source.uri.scheme.equals("content", true)
 
-  override fun capabilities(source: DocumentSource): DocumentProviderCapabilities {
-    val uri = AndroidUriDocumentSourceMapper.toAndroidUri(source)
-    val flags = access.query(uri).flags
-    val writeFlag = DocumentsContract.Document.FLAG_SUPPORTS_WRITE.toLong()
-    val writable = flags != null && flags and writeFlag != 0L
-    return DocumentProviderCapabilities(
+  override fun capabilities(source: DocumentSource): DocumentProviderCapabilities =
+    DocumentProviderCapabilities(
       read = CapabilitySupport.SUPPORTED,
-      write = if (writable) CapabilitySupport.SUPPORTED else CapabilitySupport.UNSUPPORTED,
+      // SAF write support is provider/document-specific; metadata() resolves it off the caller thread.
+      write = CapabilitySupport.UNKNOWN,
       seek = CapabilitySupport.UNSUPPORTED,
       metadata = CapabilitySupport.SUPPORTED,
       atomicReplace = CapabilitySupport.UNSUPPORTED,
