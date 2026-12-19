@@ -80,7 +80,12 @@ public class SharedEventStream<T>(
     }
   }
 
-  /** Exposes the stream as a cold collection boundary without exposing its mutable producer. */
+  /**
+   * Exposes a plain Flow view that hides the SharedFlow runtime type.
+   *
+   * The underlying source remains hot and shared; this view only prevents consumers from depending
+   * on SharedFlow-specific APIs such as replayCache and subscriptionCount.
+   */
   @OptIn(ExperimentalCoroutinesApi::class)
   public fun asFlow(): Flow<T> = flow.asFlow()
 }
