@@ -45,7 +45,6 @@ class LspDocumentSyncCoordinator(
       languageId = languageId,
       snapshot = snapshot,
       maxBytes = maxDocumentSyncBytes,
-      positionEncoding = positionEncoding,
     )
     if (plan is LspDocumentOpenPlan.Ready) {
       check(openedDocuments.add(uri)) { "Document is already open in this LSP session: $uri" }
@@ -72,6 +71,7 @@ class LspDocumentSyncCoordinator(
       mode = syncSettings.mode,
       snapshotAfterEdit = snapshotAfterEdit,
       maxBytes = maxDocumentSyncBytes,
+      positionEncoding = positionEncoding,
     )
     if (plan is LspDocumentChangePlan.Ready) {
       server.textDocumentService.didChange(plan.params)
