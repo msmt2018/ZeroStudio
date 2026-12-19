@@ -300,41 +300,44 @@ public class DocumentChangeStream(
   }
 
   public suspend fun close(policy: DocumentStreamClosePolicy): Boolean {
-    val shouldClose =
-      withTimeoutOrNull(config.closeTimeoutMillis) {
-        publishMutex.withLock {
-          synchronized(stateLock) {
-            if (mutableState.value.lifecycle != DocumentStreamLifecycle.OPEN) {
-              false
-            } else {
-              mutableState.value =
-                mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSING)
-              // Reservations that never attached cannot consume a close marker. Retire them
-              // immediately so DRAIN does not wait for a collector that was never started.
-              activeConsumers.values.filterNot { it.isAttached }.forEach { registration ->
-                activeConsumers.remove(registration.subscriptionId, registration)
-                registration.markDetached()
-              }
-              refreshSubscriberCounts()
-              true
-            }
-          }
+    val ownsClose = synchronized(stateLock) {
+      if (mutableState.value.lifecycle != DocumentStreamLifecycle.OPEN) {
+        false
+      } else {
+        mutableState.value =
+          mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSING)
+        // Reservations that never attached cannot consume a close marker.
+        activeConsumers.values.filterNot { it.isAttached }.forEach { registration ->
+          activeConsumers.remove(registration.subscriptionId, registration)
+          registration.markDetached()
         }
-      } ?: return false
+        refreshSubscriberCounts()
+        true
+      }
+    }
 
-    if (!shouldClose) return closeResult.await()
+    if (!ownsClose) return closeResult.await()
 
-    // Once CLOSING is published, cancellation must not strand the stream in a non-terminal state.
+    // Lifecycle ownership is established before waiting for an in-flight publisher. IMMEDIATE
+    // closure signals collectors first, which releases a publisher suspended by SharedFlow
+    // backpressure instead of waiting behind that publisher's mutex.
     return withContext(NonCancellable) {
+      if (policy == DocumentStreamClosePolicy.IMMEDIATE) {
+        closedSignal.complete(Unit)
+        messages.tryEmit(DocumentStreamMessage.Closed)
+      }
+
       val closeEmitted =
-        when (policy) {
-          DocumentStreamClosePolicy.DRAIN ->
-            withTimeoutOrNull(config.closeTimeoutMillis) {
+        if (policy == DocumentStreamClosePolicy.DRAIN) {
+          withTimeoutOrNull(config.closeTimeoutMillis) {
+            publishMutex.withLock {
+              // The lock orders the terminal marker after any publish already in flight.
               messages.emit(DocumentStreamMessage.Closed)
-              true
-            } ?: false
-          DocumentStreamClosePolicy.IMMEDIATE ->
-            messages.tryEmit(DocumentStreamMessage.Closed)
+            }
+            true
+          } ?: false
+        } else {
+          true
         }
 
       val drained =
@@ -349,6 +352,9 @@ public class DocumentChangeStream(
           false
         }
 
+      // Even a timed-out drain must become terminal. The independent signal prevents collectors
+      // from being stranded when the bounded SharedFlow cannot accept its close marker.
+      closedSignal.complete(Unit)
       synchronized(stateLock) {
         activeConsumers.values.filterNot { it.isAttached }.forEach { registration ->
           activeConsumers.remove(registration.subscriptionId, registration)
@@ -356,9 +362,9 @@ public class DocumentChangeStream(
         }
         refreshSubscriberCounts()
         mutableState.value = mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSED)
-        closedSignal.complete(Unit)
       }
-      val result = drained || policy == DocumentStreamClosePolicy.IMMEDIATE
+
+      val result = policy == DocumentStreamClosePolicy.IMMEDIATE || (closeEmitted && drained)
       closeResult.complete(result)
       result
     }
