@@ -52,6 +52,16 @@ class DocumentChangeStreamLifecycleTest {
   }
 
   @Test
+  fun drainCloseRetiresReservationsThatNeverAttached() = runBlocking {
+    val stream = newStream()
+    register(stream, "consumer:reserved")
+
+    assertTrue(stream.close(DocumentStreamClosePolicy.DRAIN))
+    assertEquals(DocumentStreamLifecycle.CLOSED, stream.state.value.lifecycle)
+    assertEquals(0, stream.state.value.pendingSubscriberCount)
+  }
+
+  @Test
   fun registryRemovesStreamAfterClose() = runBlocking {
     val stream = newStream()
     val registry = DocumentStreamRegistry()
