@@ -28,17 +28,14 @@ class EncodingSelectionPolicy(private val registry: TextEncodingRegistry) {
         EncodingSelection(null, true, "bom-encoding-unavailable")
       }
     }
-    if (!allowHeuristicDetection) {
-      return projectDefault?.let { resolveHint(it, "project-default") }
-        ?: EncodingSelection(null, true, "automatic-detection-disabled")
+    if (allowHeuristicDetection) {
+      val recommended = report.recommended
+      if (recommended != null && registry.find(recommended) != null) {
+        return EncodingSelection(recommended, false, "detector-recommendation")
+      }
     }
     if (projectDefault != null) return resolveHint(projectDefault, "project-default")
-    val recommended = report.recommended
-    return if (recommended != null && registry.find(recommended) != null) {
-      EncodingSelection(recommended, false, "detector-recommendation")
-    } else {
-      EncodingSelection(null, true, "detection-is-ambiguous")
-    }
+    return EncodingSelection(null, true, if (allowHeuristicDetection) "detection-is-ambiguous" else "automatic-detection-disabled")
   }
 
   private fun resolveHint(id: TextEncodingId, reason: String): EncodingSelection =
