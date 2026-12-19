@@ -15,9 +15,6 @@ public data class EventPublisherCapabilities(
 ) {
   init {
     require(maxBufferCapacity >= 0) { "maxBufferCapacity must be non-negative" }
-    require(!durable) {
-      "The in-memory Core backend must never advertise durable delivery"
-    }
   }
 
   public fun requireSupports(
