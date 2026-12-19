@@ -81,10 +81,10 @@ class DocumentOpenCoordinator(
           throw cancelled
         } catch (failure: DocumentIoFailure) {
           DocumentOpenResult.Rejected(failure.message ?: "Document I/O rejected")
-        } catch (failure: Throwable) {
+        } catch (failure: Exception) {
           DocumentOpenResult.Failed(failure)
         } finally {
-          handle?.close()
+          runCatching { handle?.close() }
         }
       }
     } finally {
