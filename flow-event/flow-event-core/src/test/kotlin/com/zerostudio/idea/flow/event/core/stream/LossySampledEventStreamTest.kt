@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import com.zerostudio.idea.flow.event.core.delivery.StreamEmissionResult
+
 import com.zerostudio.idea.flow.event.core.delivery.OverflowPolicy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
