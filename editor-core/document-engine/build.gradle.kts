@@ -49,18 +49,15 @@ dependencies {
     implementation(libs.common.kotlin.coroutines.android)
 
     testImplementation(libs.tests.junit)
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5:2.4.21")
-    testRuntimeOnly(libs.tests.junit.platformLauncher)
-    testRuntimeOnly(libs.tests.junit.vintage)
+    testImplementation(libs.tests.kotlin.test.junit)
 
-    androidTestImplementation("org.jetbrains.kotlin:kotlin-test-junit:2.4.21")
+    androidTestImplementation(libs.tests.kotlin.test.junit)
     androidTestImplementation(libs.tests.androidx.junit)
     androidTestImplementation(libs.tests.androidx.test.rules)
     androidTestImplementation(libs.tests.androidx.test.runner)
 }
 
 tasks.withType<Test>().configureEach {
-    useJUnitPlatform()
     testLogging {
         events(TestLogEvent.PASSED, TestLogEvent.FAILED, TestLogEvent.STANDARD_OUT, TestLogEvent.STANDARD_ERROR, TestLogEvent.SKIPPED)
         exceptionFormat = TestExceptionFormat.FULL
