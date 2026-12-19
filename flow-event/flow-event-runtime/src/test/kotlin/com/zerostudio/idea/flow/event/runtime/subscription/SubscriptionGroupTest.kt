@@ -59,6 +59,29 @@ class SubscriptionGroupTest {
   }
 
   @Test
+  fun legacySubscriptionHandleImplementationsRemainSupported() = runBlocking {
+    val group = SubscriptionGroup()
+    val legacy = object : SubscriptionHandle {
+      var completed = false
+
+      override fun start(): Boolean = false
+      override val isActive: Boolean get() = !completed
+      override val isCompleted: Boolean get() = completed
+      override suspend fun join() = Unit
+      override suspend fun cancelAndJoin() { completed = true }
+      override fun close() { completed = true }
+    }
+
+    group.add(legacy)
+    assertEquals(1, group.size)
+
+    legacy.completed = true
+
+    assertEquals(0, group.size)
+    group.close()
+  }
+
+  @Test
   fun subscriptionAddedAfterCloseIsCancelledAndRejected() = runBlocking {
     val group = SubscriptionGroup()
     val job = SupervisorJob()
