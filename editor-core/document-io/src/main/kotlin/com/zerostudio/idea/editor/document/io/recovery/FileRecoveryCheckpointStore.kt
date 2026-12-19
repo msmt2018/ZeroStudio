@@ -81,19 +81,19 @@ class FileRecoveryCheckpointStore(
     withContext(Dispatchers.IO) { FileInputStream(checkpoint.contentPath) }
 
   override suspend fun verify(checkpoint: RecoveryCheckpoint): Boolean = withContext(Dispatchers.IO) {
-    val file = Path.of(checkpoint.contentPath)
+    val file = java.nio.file.Paths.get(checkpoint.contentPath)
     if (!Files.isRegularFile(file) || Files.size(file) != checkpoint.contentBytes) return@withContext false
     val (hash, bytes) = ChecksumEngine().sha256(Files.newInputStream(file))
     bytes == checkpoint.contentBytes && hash == checkpoint.sha256
   }
 
   override suspend fun delete(checkpoint: RecoveryCheckpoint) = withContext(Dispatchers.IO) {
-    Files.deleteIfExists(Path.of(checkpoint.contentPath))
-    Files.deleteIfExists(metadataPath(Path.of(checkpoint.contentPath)))
+    Files.deleteIfExists(java.nio.file.Paths.get(checkpoint.contentPath))
+    Files.deleteIfExists(metadataPath(java.nio.file.Paths.get(checkpoint.contentPath)))
   }
 
   override suspend fun readMetadata(contentPath: String): RecoveryCheckpoint? = withContext(Dispatchers.IO) {
-    val path = metadataPath(Path.of(contentPath))
+    val path = metadataPath(java.nio.file.Paths.get(contentPath))
     if (!Files.isRegularFile(path)) return@withContext null
     DataInputStream(Files.newInputStream(path)).use { input ->
       if (input.readInt() != META_MAGIC || input.readInt() != META_VERSION) return@withContext null
@@ -125,7 +125,7 @@ class FileRecoveryCheckpointStore(
   }
 
   private fun writeMetadata(checkpoint: RecoveryCheckpoint) {
-    val destination = metadataPath(Path.of(checkpoint.contentPath))
+    val destination = metadataPath(java.nio.file.Paths.get(checkpoint.contentPath))
     val temporary = destination.resolveSibling(destination.fileName.toString() + ".tmp")
     FileOutputStream(temporary.toFile()).use { file ->
       val output = DataOutputStream(file)
