@@ -90,6 +90,7 @@ class FileRecoveryCheckpointStore(
   override suspend fun delete(checkpoint: RecoveryCheckpoint) = withContext(Dispatchers.IO) {
     Files.deleteIfExists(java.nio.file.Paths.get(checkpoint.contentPath))
     Files.deleteIfExists(metadataPath(java.nio.file.Paths.get(checkpoint.contentPath)))
+    Unit
   }
 
   override suspend fun readMetadata(contentPath: String): RecoveryCheckpoint? = withContext(Dispatchers.IO) {
