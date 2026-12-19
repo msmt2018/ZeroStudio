@@ -31,6 +31,16 @@ public class EventTopic<T : Event>(
     "EventTopic(id=$id, eventClass=${eventClass.name}, schemaVersion=$schemaVersion)"
 
   public companion object {
+    /** Java-friendly factory that avoids value-class construction and reflection. */
+    @JvmStatic
+    @JvmOverloads
+    public fun <T : Event> of(
+      id: String,
+      eventClass: Class<T>,
+      schemaVersion: Int = 1,
+    ): EventTopic<T> = EventTopic(id, eventClass, schemaVersion)
+
+    /** Kotlin reified factory for strongly typed call sites. */
     public inline fun <reified T : Event> of(
       id: String,
       schemaVersion: Int = 1,
