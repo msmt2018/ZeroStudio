@@ -2,6 +2,7 @@ package com.zerostudio.idea.editor.document.io.encoding
 
 import com.zerostudio.idea.editor.api.encoding.InvalidByteSequencePolicy
 import com.zerostudio.idea.editor.api.encoding.UnmappableCharacterPolicy
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -15,7 +16,10 @@ import kotlin.coroutines.coroutineContext
 
 data class DecodeStatistics(val bytesRead: Long, val decodedCharacters: Long)
 
-class TextDecoderPipeline(private val chunkCharacters: Int = 64 * 1024) {
+class TextDecoderPipeline(
+  private val chunkCharacters: Int = 64 * 1024,
+  private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+) {
   init { require(chunkCharacters > 0) }
 
   suspend fun decode(
@@ -24,7 +28,7 @@ class TextDecoderPipeline(private val chunkCharacters: Int = 64 * 1024) {
     invalidPolicy: InvalidByteSequencePolicy,
     unmappablePolicy: UnmappableCharacterPolicy,
     onChunk: (String) -> Unit,
-  ): DecodeStatistics = withContext(Dispatchers.IO) {
+  ): DecodeStatistics = withContext(dispatcher) {
     val counter = AtomicLong()
     val counted = object : FilterInputStream(input) {
       override fun read(): Int = super.read().also { if (it >= 0) counter.incrementAndGet() }
