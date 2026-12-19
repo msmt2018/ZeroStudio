@@ -4,9 +4,12 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import com.zerostudio.idea.flow.event.android.callback.CallbackFlowOverflowException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -68,6 +71,36 @@ class LifecycleEventStreamTest {
     assertEquals(0, lifecycle.observerCount)
   }
 
+
+  @Test
+  fun bufferOverflowFailsInsteadOfCompletingNormally() = runBlocking {
+    val lifecycle = TestLifecycle()
+    val firstEventReceived = CompletableDeferred<Unit>()
+    val releaseCollector = CompletableDeferred<Unit>()
+    val collector = async(start = CoroutineStart.UNDISPATCHED) {
+      lifecycle.asEventFlow().collect {
+        firstEventReceived.complete(Unit)
+        releaseCollector.await()
+      }
+    }
+
+    lifecycle.dispatch(Lifecycle.Event.ON_CREATE)
+    withTimeout(2_000L) { firstEventReceived.await() }
+    repeat(256) { lifecycle.dispatch(Lifecycle.Event.ON_START) }
+
+    val failure = try {
+      withTimeout(2_000L) { collector.await() }
+      null
+    } catch (cause: Throwable) {
+      cause
+    } finally {
+      releaseCollector.complete(Unit)
+      collector.cancel()
+    }
+
+    assertTrue(failure is CallbackFlowOverflowException)
+    assertEquals(0, lifecycle.observerCount)
+  }
 
   @Test
   fun collectorCancellationRemovesItsObserver() = runBlocking {
