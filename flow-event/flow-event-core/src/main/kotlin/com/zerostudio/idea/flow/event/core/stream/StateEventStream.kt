@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -29,7 +30,7 @@ public class StateEventStream<T>(
   public val flow: StateFlow<T> = mutable.asStateFlow()
 
   /** Read-only collection boundary typed as Flow when consumers should not depend on StateFlow. */
-  public fun asFlow(): Flow<T> = flow
+  public fun asFlow(): Flow<T> = flow.asFlow()
 
   /** Compatibility alias for APIs that describe the exposed StateFlow as state. */
   public val state: StateFlow<T>
