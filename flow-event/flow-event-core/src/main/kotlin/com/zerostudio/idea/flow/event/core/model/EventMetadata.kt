@@ -24,31 +24,36 @@ public data class EventMetadata(
   public val origin: EventOrigin
     get() = EventOrigin(source)
 
-  /** Constructor for callers that already hold a typed origin identifier. */
-  public constructor(
-    eventId: EventId = EventId.random(),
-    correlationId: CorrelationId? = null,
-    causationId: CausationId? = null,
-    origin: EventOrigin,
-    scopeId: ScopeId,
-    occurredAt: Instant = Instant.now(),
-    sequence: EventSequence? = null,
-    schemaVersion: Int = 1,
-    eventVersion: EventVersion? = null,
-  ) : this(
-    eventId = eventId,
-    correlationId = correlationId,
-    causationId = causationId,
-    source = origin.value,
-    scopeId = scopeId,
-    occurredAt = occurredAt,
-    sequence = sequence,
-    schemaVersion = schemaVersion,
-    eventVersion = eventVersion,
-  )
 
   init {
     EventOrigin(source)
     require(schemaVersion > 0) { "schemaVersion must be positive" }
   }
+  public companion object {
+    /** Creates metadata from a validated typed origin without a JVM constructor signature clash. */
+    @JvmStatic
+    @JvmOverloads
+    public fun fromOrigin(
+      origin: EventOrigin,
+      scopeId: ScopeId,
+      eventId: EventId = EventId.random(),
+      correlationId: CorrelationId? = null,
+      causationId: CausationId? = null,
+      occurredAt: Instant = Instant.now(),
+      sequence: EventSequence? = null,
+      schemaVersion: Int = 1,
+      eventVersion: EventVersion? = null,
+    ): EventMetadata = EventMetadata(
+      eventId = eventId,
+      correlationId = correlationId,
+      causationId = causationId,
+      source = origin.value,
+      scopeId = scopeId,
+      occurredAt = occurredAt,
+      sequence = sequence,
+      schemaVersion = schemaVersion,
+      eventVersion = eventVersion,
+    )
+  }
+
 }
