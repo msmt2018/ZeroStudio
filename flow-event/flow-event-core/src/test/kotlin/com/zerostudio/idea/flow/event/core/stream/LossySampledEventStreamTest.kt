@@ -12,7 +12,7 @@ class LossySampledEventStreamTest {
   @Test
   fun dropOldestAccountsForTheEvictedElement() = runBlocking {
     val dropped = mutableListOf<Int>()
-    val stream = LossySampledEventStream(
+    val stream = LossySampledEventStream<Int>(
       capacity = 1,
       overflow = OverflowPolicy.DROP_OLDEST,
       onDropped = { dropped += it },
@@ -42,7 +42,7 @@ class LossySampledEventStreamTest {
   @Test
   fun cancellingTheQueueAccountsForEveryBufferedUndeliveredElement() {
     val dropped = mutableListOf<Int>()
-    val stream = LossySampledEventStream(
+    val stream = LossySampledEventStream<Int>(
       capacity = 2,
       overflow = OverflowPolicy.DROP_OLDEST,
       onDropped = { dropped += it },
