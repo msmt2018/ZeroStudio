@@ -27,6 +27,7 @@ dependencies {
   // an Activity, View hierarchy, or lifecycle integration.
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.compose.ui)
+  implementation(libs.androidx.compose.foundation)
 
   testImplementation(libs.tests.junit)
 
