@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.document.io.encoding
 
+import com.zerostudio.idea.editor.api.encoding.EncodingDetectionEvidence
 import com.zerostudio.idea.editor.api.encoding.EncodingDetectionReport
 import com.zerostudio.idea.editor.api.encoding.TextEncodingRegistry
 import com.zerostudio.idea.editor.api.encoding.TextEncodingResolution
@@ -17,15 +18,16 @@ class EncodingSelectionPolicy(private val registry: TextEncodingRegistry) {
     explicitHint: TextEncodingId? = null,
     projectDefault: TextEncodingId? = null,
   ): EncodingSelection {
-    val requested = explicitHint ?: projectDefault
-    if (requested != null) {
-      val found = registry.resolve(requested.canonicalName)
-      return when (found) {
-        is TextEncodingResolution.Found -> EncodingSelection(found.descriptor.id, false, "explicit")
-        is TextEncodingResolution.Ambiguous -> EncodingSelection(null, true, "ambiguous-explicit-hint")
-        is TextEncodingResolution.Unsupported -> EncodingSelection(null, true, "unsupported-explicit-hint")
+    if (explicitHint != null) return resolveHint(explicitHint, "explicit")
+    val bomCandidate = report.candidates.firstOrNull { EncodingDetectionEvidence.BOM in it.evidence }
+    if (bomCandidate != null) {
+      return if (bomCandidate.isSupported && registry.find(bomCandidate.encoding) != null) {
+        EncodingSelection(bomCandidate.encoding, false, "byte-order-mark")
+      } else {
+        EncodingSelection(null, true, "bom-encoding-unavailable")
       }
     }
+    if (projectDefault != null) return resolveHint(projectDefault, "project-default")
     val recommended = report.recommended
     return if (recommended != null && registry.find(recommended) != null) {
       EncodingSelection(recommended, false, "detector-recommendation")
@@ -33,4 +35,11 @@ class EncodingSelectionPolicy(private val registry: TextEncodingRegistry) {
       EncodingSelection(null, true, "detection-is-ambiguous")
     }
   }
+
+  private fun resolveHint(id: TextEncodingId, reason: String): EncodingSelection =
+    when (val result = registry.resolve(id.canonicalName)) {
+      is TextEncodingResolution.Found -> EncodingSelection(result.descriptor.id, false, reason)
+      is TextEncodingResolution.Ambiguous -> EncodingSelection(null, true, "ambiguous-$reason")
+      is TextEncodingResolution.Unsupported -> EncodingSelection(null, true, "unsupported-$reason")
+    }
 }
