@@ -17,6 +17,7 @@ class RecoveryCoordinator(
       ?: throw IllegalStateException("Document I/O metadata is unavailable for recovery")
     val sequence = AtomicLong(initialSequence(document.id.value).also { require(it >= 0L) })
     return document.addCommittedTransactionListener { transaction ->
+      val currentMetadata = metadataStore.get(document.id) ?: metadata
       val next = sequence.incrementAndGet()
       if (transaction.isFullReplacement) {
         val snapshot = runCatching { document.snapshot() }.getOrNull()
@@ -27,9 +28,9 @@ class RecoveryCoordinator(
         }
         val request = RecoveryCheckpointRequest(
           snapshot = snapshot,
-          metadata = metadata,
+          metadata = currentMetadata,
           sequence = next,
-          sourceUri = metadata.resource.uri.toString(),
+          sourceUri = currentMetadata.resource.uri.toString(),
           transactionId = transaction.transactionId,
           baseVersion = transaction.previousVersion,
           resultVersion = transaction.newVersion,
@@ -43,8 +44,8 @@ class RecoveryCoordinator(
       }
       val record = RecoveryRecord(
         documentId = transaction.documentId,
-        sourceUri = metadata.resource.uri.toString(),
-        sourceBaseRevision = metadata.resource.providerRevision,
+        sourceUri = currentMetadata.resource.uri.toString(),
+        sourceBaseRevision = currentMetadata.resource.providerRevision,
         sequence = next,
         transactionId = transaction.transactionId,
         baseVersion = transaction.previousVersion,
