@@ -481,7 +481,7 @@ The app exposes `ApplicationDiagnosticsController.setExportConsent` for a settin
 
 The dedicated architecture and acceptance plan is [FLOW_EVENT_RUNTIME_ARCHITECTURE_AND_PLAN.md](./FLOW_EVENT_RUNTIME_ARCHITECTURE_AND_PLAN.md).
 
-The working branch `feat/flow-event-runtime-r1-hardening` currently contains 67 production Kotlin files and 9 test Kotlin files. The production inventory now includes dedicated `internal/FailureAggregation.kt`, `scope/ScopeManagerState.kt`, and `request/RequestRegistryState.kt`; the lifecycle enums were extracted from their former container files. Shared failure aggregation is used by Hub, Registry, Domain, SubscriptionGroup, PendingRequestRegistry, ResourceLeaseRegistry, and ScopeLifecycleManager.
+The working branch `feat/flow-event-runtime-r1-hardening` currently contains 67 production Kotlin files and 8 test Kotlin files. The production inventory now includes dedicated `internal/FailureAggregation.kt`, `scope/ScopeManagerState.kt`, and `request/RequestRegistryState.kt`; the lifecycle enums were extracted from their former container files. Shared failure aggregation is used by Hub, Registry, Domain, SubscriptionGroup, PendingRequestRegistry, ResourceLeaseRegistry, and ScopeLifecycleManager.
 
 The branch also adds a disabled-observer fast path (no observation start timestamp or observation allocation when the Hub uses `RuntimeEventObserver.NONE`), evicts non-OPEN Hubs during `EventHubRegistry.find`, and bounds request timeout nanoseconds to `1..Long.MAX_VALUE/2` before deadline arithmetic.
 
