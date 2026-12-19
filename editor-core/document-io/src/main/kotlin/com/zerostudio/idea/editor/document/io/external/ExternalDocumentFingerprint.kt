@@ -34,6 +34,6 @@ object ExternalFingerprintCalculator {
           total = Math.addExact(total, count.toLong())
         }
       }
-      ExternalDocumentFingerprint("SHA-256", digest.digest().joinToString("") { "%02x".format(it) }, total)
+      ExternalDocumentFingerprint("SHA-256", digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) }, total)
     }
 }
