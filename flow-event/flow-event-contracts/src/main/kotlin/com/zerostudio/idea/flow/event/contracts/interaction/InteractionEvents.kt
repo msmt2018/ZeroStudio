@@ -92,7 +92,7 @@ public data class MenuActionTriggered(
   public val menuId: ResourceId,
   /** Stable action identifier emitted by the action owner; it is not a display label.
    */
-  public val actionId: String,
+  public val actionId: ActionId,
   public val windowId: WindowId,
 ) : InteractionEvent
 
