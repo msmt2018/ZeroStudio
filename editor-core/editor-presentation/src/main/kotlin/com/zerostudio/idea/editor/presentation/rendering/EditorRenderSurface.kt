@@ -1,14 +1,14 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.rememberTextMeasurer
 
 /**
- * Paints one immutable, already-prepared editor frame into the caller's Compose surface.
+ * Paints one immutable, already-prepared editor frame into a real Compose drawing node.
  *
  * This is the terminal paint boundary for [EditorRenderFramePipeline]: it performs no document
  * reads, layout, syntax analysis, event collection, coroutine work or frame scheduling. The host
@@ -31,7 +31,7 @@ fun EditorRenderSurface(
   textMeasurer: TextMeasurer = rememberTextMeasurer(),
   renderer: EditorSurfaceRenderer = remember(textMeasurer) { EditorSurfaceRenderer() },
 ) {
-  modifier.drawBehind {
+  Canvas(modifier = modifier) {
     val currentFrame = frame
     if (currentFrame != null) {
       with(renderer) {
