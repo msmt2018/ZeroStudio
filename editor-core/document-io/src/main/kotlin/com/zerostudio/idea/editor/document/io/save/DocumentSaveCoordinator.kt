@@ -32,7 +32,25 @@ class DocumentSaveCoordinator(
   fun saveHandler(initial: com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata): DocumentSaveHandler =
     DocumentSaveHandler { snapshot -> saveSnapshot(snapshot, initial) }
 
-  suspend fun save(document: EditorDocument): SaveResult = document.save()
+  suspend fun save(
+    document: EditorDocument,
+    options: DocumentSaveOptions = DocumentSaveOptions(),
+  ): SaveResult {
+    val lock = locks.computeIfAbsent(document.id.value) { Mutex() }
+    return lock.withLock {
+      val initial = metadataStore.get(document.id)
+        ?: return@withLock SaveResult.Failed(IllegalStateException("Document I/O metadata is unavailable"))
+      val snapshot = document.snapshot()
+      try {
+        val source = DocumentSource(initial.resource.uri, initial.resource.displayName, initial.resource.mimeType)
+        val result = persist(snapshot, initial, source, options, checkSourceConflict = true)
+        if (result is SaveResult.Saved) document.history.markSaved(snapshot.version)
+        result
+      } finally {
+        snapshot.close()
+      }
+    }
+  }
 
   suspend fun saveAs(
     document: EditorDocument,
