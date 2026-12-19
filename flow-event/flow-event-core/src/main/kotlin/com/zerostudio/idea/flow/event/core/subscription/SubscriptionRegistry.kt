@@ -246,7 +246,7 @@ public class SubscriptionRegistry<T : Any> {
   public fun registerAll(
     specifications: Collection<SubscriptionSpec<T>>,
   ): SubscriptionRegistrationGroup {
-    if (specifications.isEmpty()) return SubscriptionRegistrationGroup(0, null)
+    if (specifications.isEmpty()) return SubscriptionRegistrationGroup(0) {}
 
     val requested = ArrayList(specifications)
     val ids = synchronized(writerLock) {
