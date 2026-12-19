@@ -1,295 +1,256 @@
-# Document I/O — Complete Source File Map
+# Document I/O — Production and Test Source File Map
 
-> Target module: `:editor-core:document-io`
+> Module: `:editor-core:document-io`
 > Base package: `com.zerostudio.idea.editor.document.io`
-> Baseline: `main` as inspected on 2026-12-20.
-> Current production Kotlin/Java files: **0**. Current test Kotlin/Java files: **0**. The module is a scaffold; every implementation entry below is planned, not existing.
+> Implementation branch: `design/document-io-complete-architecture`
+> Main-branch baseline: scaffold only. This branch adds the source listed below.
+> Validation status: source and test files are present; Gradle compile, unit tests and device tests have not yet been verified.
 
 ## 1. Module contract
 
 **Owns:** provider access, stream handles, open/decode pipeline, encoding selection, BOM and line-ending fidelity, stream save/atomic commit, external change observation, reload orchestration, recovery journal/checkpoint/replay, and I/O metrics.
 
-**Consumes:** `:editor-core:editor-api` public document/lifecycle/encoding contracts and `:editor-core:document-engine` Piece Tree builder/document implementation.
+**Consumes:** `:editor-core:editor-api` lifecycle/encoding/document contracts and `:editor-core:document-engine` Piece Tree builder/document implementation.
 
-**Must not own:** Piece Tree internals, authoritative text, undo/redo, page cache/prefetch, cursor/selection, editor commands, layout/rendering, LSP, Compose, project tree, file picker UI.
+**Must not own:** Piece Tree internals, authoritative text, undo/redo, page cache/prefetch, cursor/selection, editor commands, layout/rendering, LSP, Compose, project tree, file-picker UI.
 
-**Dependency rule:** `document-io → editor-api + document-engine + coroutines`. No dependency on presentation/runtime/LSP/language modules. Android framework details remain in the `android` adapter package and do not leak into public core contracts.
+**Dependency rule:** `document-io → editor-api + document-engine + coroutines`. Android framework details remain behind the `android` adapter package.
 
-## 2. Existing module files
+Status labels:
+- `SOURCE`: production implementation file exists on this branch.
+- `TEST_SOURCE`: test source exists; this does not mean it has passed.
+- `HOST_INTEGRATION`: host callback or platform registration is required.
+- `NOT_WIRED`: primitive exists but is not connected to the full runtime path.
+- `BUILD_PENDING`: no successful Gradle compile/test evidence yet.
 
-| Path | State | Responsibility |
+## 2. Production source map
+
+### 2.1 Root lifecycle composition
+
+| File | Status | Responsibility |
 |---|---|---|
-| `README.md` | EXISTING | Module summary; must point to architecture and this map. |
-| `build.gradle.kts` | EXISTING | Android library; API dependency on editor-api, implementation dependency on document-engine, coroutines and JUnit. |
-| `src/main/AndroidManifest.xml` | EXISTING | Library manifest; keep minimal, add only permissions/components actually required by adapters. |
-| `docs/document-io.md` | EXISTING / SPEC | Complete architecture, scenarios, performance, lifecycle and phases. |
-| `docs/document-recovery.md` | EXISTING / SPEC | Recovery-specific requirements; must remain consistent with this map. |
-| `docs/document-io-source-file-map.md` | SPEC | This implementation map. |
+| `DocumentIoLifecycleController.kt` | SOURCE / HOST_INTEGRATION | Compose open, save, Save As, reload and external-change services behind the existing editor-api lifecycle contract. |
 
-## 3. Production source map
+### 2.2 api — provider and handle abstractions [P0]
 
-### 3.1 api — stable provider and handle abstractions [P0]
-
-Package: `api`
-
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `api/DocumentProvider.kt` | NEW | Provider identity, URI scheme/authority match, capabilities and open/read/write/stat operations. Must not expose Android Context. |
-| `api/DocumentProviderCapabilities.kt` | NEW | Read, write, seek, metadata, atomic replace, persistable permission, watch/change token and durability capabilities. Unknown is distinct from false. |
-| `api/DocumentInputHandle.kt` | NEW | Owns InputStream and immutable source metadata; single close owner; length and revision may be unknown. |
-| `api/DocumentOutputHandle.kt` | NEW | Owns temporary OutputStream and prepare/commit/abort state machine; idempotent terminal operations. |
-| `api/DocumentResourceMetadata.kt` | NEW | Canonical resource identity, display name, MIME, source byte length, modification time, provider revision and read-only status. |
-| `api/DocumentIoFailure.kt` | NEW | Typed provider and pipeline failures; preserve original cause and cancellation semantics. |
-| `api/DocumentIoOperation.kt` | NEW | Operation ID, stage, progress snapshot and cancellation-safe progress reporting. |
+| `api/DocumentProvider.kt` | SOURCE | Provider identity, source matching, capabilities, metadata, input and output operations. |
+| `api/DocumentProviderCapabilities.kt` | SOURCE | SUPPORTED/UNSUPPORTED/UNKNOWN capability states; atomic replace helper. |
+| `api/DocumentInputHandle.kt` | SOURCE | InputStream ownership, source metadata and idempotent close. |
+| `api/DocumentOutputHandle.kt` | SOURCE | NEW/WRITING/PREPARED/COMMITTED/ABORTED state machine, prepare/commit/abort and cleanup. |
+| `api/DocumentResourceMetadata.kt` | SOURCE | URI identity, display name, MIME, byte length, modified time, provider revision and read-only state. |
+| `api/DocumentIoFailure.kt` | SOURCE | Typed provider/pipeline failures and cause preservation. |
+| `api/DocumentIoOperation.kt` | SOURCE / NOT_WIRED | Operation ID, stage and progress model; not yet threaded through every coordinator. |
 
-No duplicate `DocumentSource`, `DocumentOpenOptions`, `DocumentSaveOptions`, `DocumentSnapshot`, `DocumentVersion`, or encoding DTOs; those already belong to editor-api.
+No duplicate `DocumentSource`, `DocumentOpenOptions`, `DocumentSaveOptions`, `DocumentSnapshot`, `DocumentVersion`, or encoding DTOs. They remain owned by editor-api.
 
-### 3.2 provider — resource routing and implementations [P0–P1]
+### 2.3 provider — resource routing and implementations [P0–P1]
 
-Package: `provider`
-
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `provider/StorageProviderRegistry.kt` | NEW | Immutable/controlled provider registration, deterministic scheme/authority routing, duplicate provider ID rejection. |
-| `provider/DefaultDocumentProviderRouter.kt` | NEW | Resolve a DocumentSource to exactly one provider; distinguish unsupported from ambiguous routing. |
-| `provider/FileDocumentProvider.kt` | NEW | Regular filesystem provider; metadata, streaming read/write, sibling temp file and atomic move where supported. |
-| `provider/InMemoryDocumentProvider.kt` | NEW | Deterministic test provider; configurable permissions, short reads, revisions, failure injection and atomicity. Production inclusion only if app memory documents require it. |
-| `provider/DocumentProviderRevision.kt` | NEW | Opaque provider revision token and comparison semantics; never conflate with DocumentVersion. |
-| `provider/DocumentProviderFactory.kt` | NEW | Compose default provider set from platform adapters and host extensions. |
+| `provider/StorageProviderRegistry.kt` | SOURCE | Controlled provider registration, duplicate ID rejection and deterministic provider list. |
+| `provider/DefaultDocumentProviderRouter.kt` | SOURCE | Resolve one provider; reject unsupported or ambiguous routing. |
+| `provider/FileDocumentProvider.kt` | SOURCE | Filesystem metadata, streaming input, sibling temp output and atomic move. |
+| `provider/DocumentProviderRevision.kt` | SOURCE / NOT_WIRED | Opaque revision value helper; current metadata contract still carries the token as String. |
+| `provider/DocumentProviderFactory.kt` | SOURCE | Compose default provider set and host extensions. |
+| `src/test/.../provider/InMemoryDocumentProvider.kt` | TEST_SOURCE | Deterministic in-memory provider with revision and atomic-output behavior; deliberately excluded from production sources. |
 
-### 3.3 android — Android storage adapters [P1]
+### 2.4 android — Android storage adapters [P1]
 
-Package: `android`
-
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `android/AndroidSafDocumentProvider.kt` | NEW | SAF provider using ContentResolver streams and DocumentFile only where needed; handles virtual/read-only documents and provider flags. |
-| `android/AndroidContentResolverAccess.kt` | NEW | Isolate ContentResolver query/open operations and cancellation/permission mapping. |
-| `android/AndroidUriDocumentSourceMapper.kt` | NEW | Convert Android Uri to stable editor-api DocumentSource without exposing Uri to core pipeline. |
-| `android/PersistableUriPermissionManager.kt` | NEW | Acquire/release persisted grants with explicit ownership and failure reporting. |
-| `android/AndroidDocumentObserver.kt` | NEW | Optional observer adapter for supported local/provider resources; events are hints and must be revalidated. |
+| `android/AndroidSafDocumentProvider.kt` | SOURCE | ContentResolver input/output and per-document read-only metadata; generic SAF atomic replace is explicitly unsupported. |
+| `android/AndroidContentResolverAccess.kt` | SOURCE | Isolate ContentResolver query/open operations and tolerate incomplete provider projections. |
+| `android/AndroidUriDocumentSourceMapper.kt` | SOURCE | Convert Android Uri to editor-api DocumentSource and back. |
+| `android/PersistableUriPermissionManager.kt` | SOURCE | Acquire/release persistable URI grants only when the persistable flag is present. |
+| `android/AndroidDocumentObserver.kt` | SOURCE | ContentObserver adapter; callbacks are hints and must be revalidated. |
 
-No Activity, Intent, file-picker UI or application-global Context singleton in the core API.
+No Activity, Intent, picker UI or application-global Context singleton in the core API.
 
-### 3.4 load — open orchestration and streaming ingestion [P1]
+### 2.5 load — open orchestration and streaming ingestion [P1]
 
-Package: `load`
-
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `load/DocumentOpenCoordinator.kt` | NEW | Implements editor-api DocumentLifecycleController open path; per-document operation serialization and ownership transfer. |
-| `load/StreamingDocumentLoader.kt` | NEW | Bounded InputStream read loop, cancellation, short/zero-read handling, backpressure and byte progress. |
-| `load/DocumentLoadPlan.kt` | NEW | Immutable resolved provider, charset, BOM, malformed policy and document construction options. |
-| `load/DocumentLoadResult.kt` | NEW | Internal typed result carrying document plus source metadata; no half-open document escapes. |
-| `load/PieceTreeDocumentBuilder.kt` | NEW | Adapter to document-engine builder; append bounded decoded chunks and produce one authoritative document. |
-| `load/DocumentInitialMetadata.kt` | NEW | Source charset/BOM/EOL/final-newline/revision metadata captured at open. |
-| `load/DocumentLoadProgress.kt` | NEW | Stage, bytes read/known total, decoded bytes and completion; unknown total remains unknown. |
+| `load/DocumentOpenCoordinator.kt` | SOURCE | Per-URI open serialization, provider selection, encoding selection and ownership transfer. |
+| `load/StreamingDocumentLoader.kt` | SOURCE | Bounded decoding into one Piece Tree owner; applies large-document page/cache policy and closes input ownership. |
+| `load/DocumentLoadPlan.kt` | SOURCE | Immutable source, handle, charset, BOM and open options. |
+| `load/DocumentLoadResult.kt` | SOURCE | Loaded document plus byte/character counts and source metadata. |
+| `load/PieceTreeDocumentBuilder.kt` | SOURCE | Adapter to document-engine incremental Piece Tree builder. |
+| `load/DocumentInitialMetadata.kt` | SOURCE | Source encoding/BOM/EOL/final-newline/revision and open-time EOL policy. |
+| `load/DocumentLoadProgress.kt` | SOURCE | Stage, bytes read/known total and decoded-character progress. |
 
-### 3.5 encoding — detection, codec pipeline and byte fidelity [P1–P2]
+The lifecycle interface is composed by `DocumentIoLifecycleController`; the open coordinator is intentionally not a second lifecycle controller.
 
-Package: `encoding`
+### 2.6 encoding — detection and codec pipeline [P1–P2]
 
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `encoding/EncodingProbe.kt` | NEW | Bounded sample acquisition and delegation to editor-api detection service; no whole-file scan. |
-| `encoding/EncodingSelectionPolicy.kt` | NEW | Resolve user hint, project preference and detector recommendation; ambiguous result requires confirmation. |
-| `encoding/TextDecoderPipeline.kt` | NEW | Incremental CharsetDecoder, bounded buffers, chunk carry, malformed/unmappable policy and cancellation. |
-| `encoding/TextEncoderPipeline.kt` | NEW | Incremental CharsetEncoder, bounded buffers, flush/stateful encoding and output byte count. |
-| `encoding/BomCodec.kt` | NEW | Recognize/write BOM byte sequences and validate target charset compatibility. |
-| `encoding/DecodeIssue.kt` | NEW | Source byte offset, length, malformed/unmappable category and chosen action; no raw content. |
-| `encoding/LosslessByteSpanStore.kt` | NEW | Preserve opaque invalid source byte spans where reversible mode is enabled; explicit bounded storage and retrieval. |
-| `encoding/EncodingChangeCoordinator.kt` | NEW | Implements DocumentEncodingController preview/apply using streaming codecs and version checks. |
+| `encoding/EncodingProbe.kt` | SOURCE | Bounded 1 MiB sample and pushback for the decoder. |
+| `encoding/EncodingSelectionPolicy.kt` | SOURCE | Explicit hint/BOM/detector recommendation/project-default precedence. |
+| `encoding/TextDecoderPipeline.kt` | SOURCE | Incremental CharsetDecoder with explicit reject/replace policies and dispatcher. |
+| `encoding/TextEncoderPipeline.kt` | SOURCE | Incremental CharsetEncoder, surrogate carry, stateful flush and BOM-inclusive byte count. |
+| `encoding/BomCodec.kt` | SOURCE | UTF BOM strip/write and generic UTF-16/32 endian normalization. |
+| `encoding/DecodeIssue.kt` | SOURCE / NOT_WIRED | Invalid-byte issue descriptor; decoder does not yet emit a complete issue stream. |
+| `encoding/LosslessByteSpanStore.kt` | SOURCE / NOT_WIRED | Explicitly bounded opaque-byte retention primitive; no OPAQUE decode policy exists in editor-api yet. |
+| `encoding/EncodingChangeCoordinator.kt` | SOURCE / HOST_INTEGRATION | Output-encoding preview/apply and replacement diagnostics; REDECODE_SOURCE currently returns SOURCE_BYTES_UNAVAILABLE pending reload transaction integration. |
 
-Do not create another Charset registry or detection DTO layer; editor-api already defines TextEncodingRegistry, TextEncodingDetectionService, detection candidates and DocumentEncodingController contracts.
+The module reuses editor-api `TextEncodingRegistry`, `TextEncodingDetectionService`, detection reports and `DocumentEncodingController`.
 
-### 3.6 metadata — newline and source fidelity [P2]
+### 2.7 metadata — newline and source fidelity [P2]
 
-Package: `metadata`
-
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `metadata/LineEndingKind.kt` | NEW | Internal LF/CRLF/CR value and serialization mapping. |
-| `metadata/LineEndingTracker.kt` | NEW | Incremental CR/LF detection across chunk seams; dominant and mixed counts. |
-| `metadata/LineEndingMap.kt` | NEW | Compact original per-line separator representation for exact mixed-EOL round trip; versioned and bounded. |
-| `metadata/FinalNewlineMetadata.kt` | NEW | Whether original text ended with a line terminator and output policy. |
-| `metadata/DocumentIoMetadataStore.kt` | NEW | Bind source charset, BOM, line endings, final newline, invalid byte spans and provider revision to DocumentId. |
-| `metadata/InsertedLineEndingPolicy.kt` | NEW | Select separator for new lines without rewriting existing separators. |
+| `metadata/LineEndingKind.kt` | SOURCE | LF/CRLF/CR values. |
+| `metadata/LineEndingTracker.kt` | SOURCE | Incremental CR/LF detection across chunk seams and distribution counts. |
+| `metadata/LineEndingMap.kt` | SOURCE | Two-bit packed per-terminator map; does not allocate one object per line. |
+| `metadata/FinalNewlineMetadata.kt` | SOURCE | Original final-newline state and output override. |
+| `metadata/DocumentIoMetadataStore.kt` | SOURCE | Bounded LRU metadata store keyed by DocumentId. |
+| `metadata/InsertedLineEndingPolicy.kt` | SOURCE / NOT_WIRED | Previous-line/dominant/configured inserted separator policy; editor edit integration remains host-side. |
 
-Avoid storing one heavyweight object per line. Use compact runs/bitsets or sparse blocks and measure memory on million-line fixtures.
+### 2.8 save — serialization and persistence [P3]
 
-### 3.7 save — serialization and atomic persistence [P3]
-
-Package: `save`
-
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `save/DocumentSaveCoordinator.kt` | NEW | Implements lifecycle save/saveAs; capture exact snapshot/version and coordinate destination transaction. |
-| `save/StreamingDocumentSaver.kt` | NEW | Bounded snapshot reads → encoder → output handle; never flatten full document. |
-| `save/DocumentSerializationPlan.kt` | NEW | Immutable output charset/BOM/EOL/final-newline/whitespace and invalid-byte policies. |
-| `save/DocumentOutputCommitter.kt` | NEW | Prepare, flush/sync, atomic commit/replace, abort and cleanup. |
-| `save/AtomicFileOutputHandle.kt` | NEW | File temp sibling implementation; same-filesystem atomic move where supported. |
-| `save/SaveVersionCheckpoint.kt` | NEW | Exact snapshot version/history identity captured for late-save dirty-state correctness. |
-| `save/SaveConflictDetector.kt` | NEW | Compare provider revision before commit and return conflict without overwriting. |
-| `save/SaveProgress.kt` | NEW | Snapshot bytes serialized, bytes written, stage and commit state. |
+| `save/DocumentSaveCoordinator.kt` | SOURCE | Per-document serialized save/Save As, exact snapshot version, conflict detection and optional recovery cleanup. |
+| `save/StreamingDocumentSaver.kt` | SOURCE | Bounded snapshot reads → EOL serialization → encoder → output handle. |
+| `save/DocumentSerializationPlan.kt` | SOURCE | Output charset/BOM/EOL/final-newline/whitespace policy. |
+| `save/DocumentOutputCommitter.kt` | SOURCE | Prepare/commit/abort orchestration. |
+| `save/AtomicFileOutputHandle.kt` | SOURCE | File provider atomic-output wrapper. |
+| `save/SaveVersionCheckpoint.kt` | SOURCE | Exact snapshot version and source metadata checkpoint. |
+| `save/SaveConflictDetector.kt` | SOURCE | Provider revision comparison with size/mtime fallback. |
+| `save/SaveProgress.kt` | SOURCE | Snapshot/output bytes and save stage. |
 
-Output transformations must not mutate in-memory text or advance document version.
+Output transforms do not mutate in-memory text. SAF output with `atomicReplace=true` fails explicitly.
 
-### 3.8 external — change observation and reload [P4]
+### 2.9 external — change observation and reload [P4]
 
-Package: `external`
-
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `external/ExternalDocumentChangeMonitor.kt` | NEW | Document-scoped observation using provider revision/mtime/size and optional fingerprint. |
-| `external/ExternalChangeDebouncer.kt` | NEW | Coalesce noisy observations and bound hashing work. |
-| `external/DocumentReloadCoordinator.kt` | NEW | Reload clean documents through a temporary load then atomic replacement. |
-| `external/DocumentReloadConflictResolver.kt` | NEW | Dirty document conflict choices; never silently discard local changes. |
-| `external/ExternalDocumentFingerprint.kt` | NEW | Bounded/incremental fingerprint with explicit algorithm and source revision binding. |
+| `external/ExternalDocumentChangeMonitor.kt` | SOURCE | Revalidate provider revision/size/mtime and emit external-change DTO. |
+| `external/ExternalChangeDebouncer.kt` | SOURCE | Quiet-period coalescing without dropping the final observation. |
+| `external/DocumentReloadCoordinator.kt` | SOURCE / HOST_INTEGRATION | Open temporary replacement and invoke host-provided atomic Piece Tree replacement callback. |
+| `external/DocumentReloadConflictResolver.kt` | SOURCE | Dirty/clean reload choices and validation. |
+| `external/ExternalDocumentFingerprint.kt` | SOURCE / NOT_WIRED | Cancellable SHA-256 fingerprint primitive; monitor currently uses provider metadata and does not automatically hash every source. |
 
-### 3.9 recovery — durable unsaved work [P5]
+### 2.10 recovery — durable unsaved work [P5]
 
-Package: `recovery`
-
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `recovery/RecoveryRecord.kt` | NEW | Versioned journal record: document/source identity, base/result revision, sequence, transaction origin and payload. |
-| `recovery/RecoveryJournalStore.kt` | NEW | Append/read/truncate/compact interface; single writer ordering and explicit durability contract. |
-| `recovery/FileRecoveryJournalStore.kt` | NEW | Segmented append-only file implementation with bounded buffers and group commit. |
-| `recovery/RecoveryJournalCodec.kt` | NEW | Stable binary framing, schema version, max record size and checksum. |
-| `recovery/RecoveryJournalWriter.kt` | NEW | Bounded queue, serialized append, flush tiers, backpressure and failure propagation. |
-| `recovery/RecoveryCheckpoint.kt` | NEW | Checkpoint metadata and exact document version/source base. |
-| `recovery/RecoveryCheckpointStore.kt` | NEW | Stream checkpoint to temp, verify, sync and atomic replace. |
-| `recovery/RecoveryCoordinator.kt` | NEW | Subscribe to committed transactions after commit; schedule journal/checkpoint and save cleanup. |
-| `recovery/RecoveryIntegrityValidator.kt` | NEW | Validate header, checksum, sequence, revision chain and truncated tail. |
-| `recovery/RecoveryReplayEngine.kt` | NEW | Deterministic expected-version transaction replay; stop at first invalid/unknown record. |
-| `recovery/RecoveryRetentionManager.kt` | NEW | Journal/checkpoint/session quotas and safe compaction. |
-| `recovery/RecoverySessionCatalog.kt` | NEW | Enumerate recoverable sessions with metadata and validation status. |
-| `recovery/RecoveryConflictResolver.kt` | NEW | Resolve source changed since recovery base; no blind stale replay. |
-| `recovery/RecoveryCleanupCoordinator.kt` | NEW | Remove journal only after exact saved version is durable. |
+| `recovery/RecoveryRecord.kt` | SOURCE | Document/source identity, sequence, version chain, origin, edits and checkpoint reference. |
+| `recovery/RecoveryJournalStore.kt` | SOURCE | Append/sync/last-record/iterate/truncate/delete contract. |
+| `recovery/FileRecoveryJournalStore.kt` | SOURCE | Single append-only journal file, framed records, sync, compaction and tail read. |
+| `recovery/RecoveryJournalCodec.kt` | SOURCE | Bounded binary framing, schema and CRC32. |
+| `recovery/RecoveryJournalWriter.kt` | SOURCE | Bounded ordered writer, group commit, checkpoint commands and version-checked cleanup. |
+| `recovery/RecoveryCheckpoint.kt` | SOURCE | Exact snapshot/source/encoding/newline checkpoint metadata. |
+| `recovery/RecoveryCheckpointStore.kt` | SOURCE | Checkpoint store contract. |
+| `recovery/FileRecoveryCheckpointStore.kt` | SOURCE | Stream checkpoint to file, checksum, metadata sidecar and atomic replacement. |
+| `recovery/RecoveryCoordinator.kt` | SOURCE | Subscribe to committed transactions; enqueue edit records or exact-version full-replacement checkpoint. |
+| `recovery/RecoveryIntegrityValidator.kt` | SOURCE | Validate checksum, sequence and version chain. |
+| `recovery/RecoveryReplayEngine.kt` | SOURCE / HOST_INTEGRATION | Replay edits; full-replacement checkpoint restoration is delegated to host callback. |
+| `recovery/RecoveryRetentionManager.kt` | SOURCE | Session/total/per-document retention selection and active/checkpoint protection. |
+| `recovery/RecoverySessionCatalog.kt` | SOURCE | File-backed session enumeration and integrity metadata. |
+| `recovery/RecoveryConflictResolver.kt` | SOURCE | Source-revision conflict policy choices. |
+| `recovery/RecoveryCleanupCoordinator.kt` | SOURCE | Queue-ordered cleanup only when journal tail equals durable saved version. |
 
-### 3.10 internal — shared bounded primitives [P0–P5]
+### 2.11 internal — shared bounded primitives [P0–P6]
 
-Package: `internal`
-
-| File | State | Responsibility / contract |
+| File | Status | Responsibility |
 |---|---|---|
-| `internal/IoBufferPool.kt` | NEW | Bounded reusable byte/char buffers; explicit lease and close. |
-| `internal/BoundedInputReader.kt` | NEW | Correct short/zero read handling, byte accounting and cancellation checkpoints. |
-| `internal/StreamCopyEngine.kt` | NEW | Backpressure-aware bounded copy; no hidden whole-stream buffering. |
-| `internal/ChecksumEngine.kt` | NEW | Incremental checksum for journal/checkpoint validation. |
-| `internal/IoDispatcher.kt` | NEW | Injected dispatcher policy; no hardcoded global dispatcher in tests. |
-| `internal/IoMetricsRecorder.kt` | NEW | Stage timing, byte counters, allocation/budget observations and redacted diagnostics. |
+| `internal/IoBufferPool.kt` | SOURCE | Bounded byte buffer leases; buffers are cleared before reuse. |
+| `internal/BoundedInputReader.kt` | SOURCE | Short/zero-read handling and cancellation checks. |
+| `internal/StreamCopyEngine.kt` | SOURCE | Bounded backpressure-aware stream copy. |
+| `internal/ChecksumEngine.kt` | SOURCE | SHA-256/CRC32 and incremental stream digest. |
+| `internal/IoDispatcher.kt` | SOURCE / NOT_WIRED | Dispatcher bundle for host/test injection; some components still accept their own dispatcher. |
+| `internal/IoMetricsRecorder.kt` | SOURCE | Bounded latency samples and p50/p95/p99 plus bytes/failure counters. |
 
-Internal helpers are not public editor-api.
+## 3. Test source map
 
-## 4. Test source map
+All tests below exist under `src/test` unless explicitly marked `src/androidTest`. Presence is not a passing test result.
 
-Test package mirrors production package. Test sources are required alongside each phase.
+### 3.1 Contract/provider tests
 
-### 4.1 Contract/provider tests [P0–P1]
+- `api/DocumentProviderContractTest.kt`
+- `api/DocumentInputHandleLifecycleTest.kt`
+- `api/DocumentOutputHandleStateTest.kt`
+- `provider/StorageProviderRegistryTest.kt`
+- `provider/FileDocumentProviderTest.kt`
+- `provider/InMemoryDocumentProviderTest.kt`
 
-- `api/DocumentProviderContractTest.kt`: capability semantics, identity, unsupported operations.
-- `api/DocumentInputHandleLifecycleTest.kt`: ownership, close idempotency, read-after-close.
-- `api/DocumentOutputHandleStateTest.kt`: NEW/WRITING/PREPARED/COMMITTED/ABORTED transitions.
-- `provider/StorageProviderRegistryTest.kt`: routing, duplicate IDs, unsupported/ambiguous schemes.
-- `provider/FileDocumentProviderTest.kt`: metadata, read/write, atomic move and failure.
-- `provider/InMemoryDocumentProviderTest.kt`: short reads, permission revocation, disk-full simulation, revision changes.
+### 3.2 Load/codec/metadata tests
 
-### 4.2 Load and codec tests [P1–P2]
+- `load/StreamingDocumentLoaderTest.kt`
+- `load/DocumentOpenCoordinatorTest.kt`
+- `load/PieceTreeDocumentBuilderTest.kt`
+- `encoding/EncodingProbeTest.kt`
+- `encoding/EncodingChangeCoordinatorTest.kt`
+- `encoding/TextDecoderPipelineTest.kt`
+- `encoding/TextEncoderPipelineTest.kt`
+- `encoding/BomCodecTest.kt`
+- `encoding/LosslessByteSpanStoreTest.kt`
+- `metadata/LineEndingTrackerTest.kt`
+- `metadata/LineEndingRoundTripTest.kt`
+- `metadata/FinalNewlineMetadataTest.kt`
+- `metadata/DocumentIoMetadataStoreTest.kt`
 
-- `load/StreamingDocumentLoaderTest.kt`: empty/large file, short/zero reads, cancellation, builder backpressure.
-- `load/DocumentOpenCoordinatorTest.kt`: open ownership, duplicate source, read-only, half-open cleanup.
-- `load/PieceTreeDocumentBuilderTest.kt`: chunk boundary and document snapshot consistency.
-- `encoding/EncodingProbeTest.kt`: BOM, ASCII ambiguity, strict UTF-8 and bounded sample.
-- `encoding/TextDecoderPipelineTest.kt`: multibyte split across chunks, stateful charset, malformed/unmappable policy.
-- `encoding/TextEncoderPipelineTest.kt`: encoder carry/flush, unmappable characters and byte counts.
-- `encoding/BomCodecTest.kt`: UTF BOM detection/write and unsupported target.
-- `encoding/LosslessByteSpanStoreTest.kt`: opaque byte preservation, budgets and retrieval.
-- `metadata/LineEndingTrackerTest.kt`: LF/CRLF/CR and CR-at-chunk-end.
-- `metadata/LineEndingRoundTripTest.kt`: mixed newline exact round trip.
-- `metadata/FinalNewlineMetadataTest.kt`: empty/no-final-newline/one/multiple trailing terminators.
+### 3.3 Save/external tests
 
-### 4.3 Save and external-change tests [P3–P4]
+- `save/StreamingDocumentSaverTest.kt`
+- `save/DocumentSaveCoordinatorTest.kt`
+- `save/AtomicFileOutputHandleTest.kt`
+- `save/AtomicSaveFailureTest.kt`
+- `save/SaveAsSourceIdentityTest.kt`
+- `save/SaveConflictDetectorTest.kt`
+- `external/ExternalDocumentChangeMonitorTest.kt`
+- `external/ExternalFingerprintTest.kt`
+- `external/DocumentReloadCoordinatorTest.kt`
+- `external/DocumentReloadConflictResolverTest.kt`
 
-- `save/StreamingDocumentSaverTest.kt`: bounded output and no flattening.
-- `save/DocumentSaveCoordinatorTest.kt`: exact snapshot version and late edits remain dirty.
-- `save/AtomicFileOutputHandleTest.kt`: prepare/commit/abort and temporary cleanup.
-- `save/AtomicSaveFailureTest.kt`: disk full, fsync failure, rename failure and cancellation.
-- `save/SaveAsSourceIdentityTest.kt`: identity changes only after commit.
-- `save/SaveConflictDetectorTest.kt`: external revision conflict and no overwrite.
-- `external/ExternalDocumentChangeMonitorTest.kt`: revision, debounce, unavailable metadata and close.
-- `external/DocumentReloadCoordinatorTest.kt`: clean reload atomicity and dirty conflict.
-- `external/DocumentReloadConflictResolverTest.kt`: keep local/reload/compare/merge policy outcomes.
+### 3.4 Recovery tests
 
-### 4.4 Recovery tests [P5]
+- `recovery/RecoveryJournalCodecTest.kt`
+- `recovery/RecoveryJournalWriterTest.kt`
+- `recovery/RecoveryReplayEngineTest.kt`
+- `recovery/RecoveryIntegrityValidatorTest.kt`
+- `recovery/RecoveryCheckpointStoreTest.kt`
+- `recovery/RecoveryCrashFaultInjectionTest.kt`
+- `recovery/RecoveryRetentionManagerTest.kt`
+- `recovery/RecoveryConflictResolverTest.kt`
+- `recovery/RecoveryLargeDocumentTest.kt`
 
-- `recovery/RecoveryJournalCodecTest.kt`: framing, schema, length bounds and checksum.
-- `recovery/RecoveryJournalWriterTest.kt`: ordering, queue bounds, group commit and failures.
-- `recovery/RecoveryReplayEngineTest.kt`: deterministic replay and expected-version mismatch.
-- `recovery/RecoveryIntegrityValidatorTest.kt`: corruption, missing sequence and truncated tail.
-- `recovery/RecoveryCheckpointStoreTest.kt`: atomic checkpoint and failed-write cleanup.
-- `recovery/RecoveryCrashFaultInjectionTest.kt`: crash at each append/checkpoint/commit boundary.
-- `recovery/RecoveryRetentionManagerTest.kt`: quotas, safe compaction and active session protection.
-- `recovery/RecoveryConflictResolverTest.kt`: source changed since base.
-- `recovery/RecoveryLargeDocumentTest.kt`: 100 MiB checkpoint/replay without full materialization.
+### 3.5 Cross-cutting acceptance and benchmarks
 
-### 4.5 Cross-cutting acceptance and benchmarks [P6]
+- `integration/DocumentIoRoundTripTest.kt`
+- `integration/DocumentIoLifecycleIntegrationTest.kt`
+- `integration/DocumentIoCancellationMatrixTest.kt`
+- `integration/DocumentIo100MiBTest.kt`
+- `integration/DocumentIoMillionLinesTest.kt`
+- `internal/IoMetricsRecorderTest.kt`
+- `benchmark/DocumentOpenBenchmark.kt`
+- `benchmark/DocumentSaveBenchmark.kt`
+- `benchmark/RecoveryBenchmark.kt`
+- `src/androidTest/.../android/DocumentIoSafDeviceTest.kt`
 
-- `integration/DocumentIoRoundTripTest.kt`: byte-for-byte round trips for supported lossless inputs.
-- `integration/DocumentIoLifecycleIntegrationTest.kt`: editor-api lifecycle + document-engine owner + provider integration.
-- `integration/DocumentIoCancellationMatrixTest.kt`: cancel every stage and assert all resources close.
-- `integration/DocumentIo100MiBTest.kt`: large-file load/save memory ceiling and correctness.
-- `integration/DocumentIoMillionLinesTest.kt`: multi-million-line and long-line cases.
-- `integration/DocumentIoSafDeviceTest.kt`: real SAF providers/API levels; instrumented tests only.
-- `benchmark/DocumentOpenBenchmark.kt`: provider/sample/decode/tree-build phase metrics.
-- `benchmark/DocumentSaveBenchmark.kt`: encode/write/commit phase metrics.
-- `benchmark/RecoveryBenchmark.kt`: append/checkpoint/replay latency and memory.
+## 4. Integration contracts and remaining gates
 
-Benchmarks must report environment and raw metrics; they do not become pass/fail thresholds until baselines are agreed.
+1. **Reload:** `DocumentReloadCoordinator` deliberately requires a host callback because editor-api exposes no public atomic Piece Tree replacement primitive. The host callback must replace the existing clean document atomically or reject without mutation.
+2. **Recovery full replacement:** the writer stores an exact-version checkpoint. Replay requires a host restore callback that restores the checkpoint and sets the exact recorded DocumentVersion.
+3. **Encoding:** output-encoding preview/apply is implemented. Source re-decode is not; the current controller rejects it until a reload transaction can replace the document atomically.
+4. **Invalid bytes:** strict reject and replacement decoding are implemented. `LosslessByteSpanStore` and `DecodeIssue` are primitives only; editor-api currently has no opaque-byte decode policy, so byte-exact malformed-input round trip is not claimed.
+5. **External fingerprint:** the incremental SHA-256 utility exists, but the monitor currently relies on provider revision/size/mtime; fingerprint persistence and automatic fallback remain integration work.
+6. **Inserted EOL policy:** the selector exists but editor edit-command insertion is owned by the host/editor runtime.
+7. **Android SAF:** generic ContentResolver writes are non-atomic. Atomic save requests are rejected; device tests still need to run against real document providers.
+8. **Validation:** run module compile, unit tests, Android instrumentation and 100 MiB acceptance on the exact PR head. No pass result is claimed here.
 
-## 5. Integration contracts with neighboring modules
+## 5. Completion gates
 
-| Module | Direction | Contract |
-|---|---|---|
-| `:editor-core:editor-api` | consumed by document-io | `DocumentLifecycleController`, `DocumentSource`, open/save options/results, `DocumentSnapshot`, `EditorDocument`, `DocumentSaveHandler`, encoding registry/detection/controller and large-document contracts. |
-| `:editor-core:document-engine` | consumed by document-io | Piece Tree builder/storage factory and `PieceTreeEditorDocument` owner. Document I/O never manipulates Piece Tree internals directly. |
-| `:editor-core:document-paging` | indirect | Document paging/window cache remains behind EditorDocument/LargeDocumentAccess. No duplicate page cache in document-io. |
-| `:editor-core:editor-runtime` / Flow Event | producer/consumer integration | Recovery observes committed transaction notifications after successful commit and outside storage lock. It does not observe speculative UI edits. |
-| host/project modules | caller | Supplies provider adapters, chooses UI policy, receives progress/errors/conflicts and owns opened document. |
+| Gate | Required evidence |
+|---|---|
+| SOURCE | All production and test files exist; source map matches tree. |
+| BUILD | `:editor-core:document-io:compileDebugKotlin` and test compilation pass on exact head. |
+| UNIT_TEST | Module unit tests pass, including recovery and large-document tests. |
+| INSTRUMENTED | Android SAF test passes on supported API levels/providers. |
+| DEVICE | Large-file open/save/recovery, cancellation, permissions and external-change tests pass on physical devices. |
+| PERF | p50/p95/p99, peak heap/RSS, allocation/GC and I/O metrics meet project baselines. |
 
-## 6. Critical invariants
-
-1. One external source open yields one logical document and one authoritative Piece Tree.
-2. All public text offsets are UTF-8 Long offsets; source-file byte offsets and editor text offsets are distinct domains.
-3. No unbounded full-file allocation on open, save, detection, recovery or external-change checks.
-4. Every decoder/encoder preserves state across chunks and is finalized exactly once.
-5. BOM, invalid bytes, mixed EOL and final newline are not silently discarded.
-6. Atomic save guarantee is either provided or explicitly rejected.
-7. Save marks only the exact serialized snapshot version.
-8. Dirty reload never overwrites local edits without explicit policy/confirmation.
-9. Recovery journal records only committed transactions, in version order.
-10. Unknown/corrupt journal data stops replay; it is never skipped.
-11. Cancellation closes all owned resources and propagates.
-12. No provider/stream/snapshot has ambiguous or duplicate close ownership.
-
-## 7. Delivery order and acceptance gates
-
-| Phase | Files to implement first | Required evidence |
-|---|---|---|
-| P0 contracts | api/*, provider registry/router, in-memory provider, handle tests | contract + ownership + cancellation tests |
-| P1 open | Android/file providers, load coordinator, loader, decoder, Piece Tree builder | charset fixtures, short-read tests, 100 MiB memory profile |
-| P2 fidelity | BOM, line ending tracker/map, final newline, lossless spans | exact byte round-trip matrix |
-| P3 save | encoder, saver, output handle/committer, save coordinator | failure injection, late-save version and atomicity tests |
-| P4 external | monitor, fingerprint, reload/conflict resolver | dirty/clean conflict tests, no-overwrite evidence |
-| P5 recovery | journal codec/store/writer, checkpoint, replay, integrity, retention | crash injection and deterministic replay |
-| P6 hardening | metrics, integration and benchmark suites | exact-head Gradle, instrumentation, device and performance reports |
-
-## 8. Gradle and package rules
-
-- Keep all dependencies in Version Catalog; do not hardcode Kotlin/coroutines/test versions.
-- Keep test-only provider and fault injection under `src/test`; do not ship them in production.
-- Android instrumentation and JVM tests must use their supported test engines without JUnit Vintage mixing.
-- Public contracts belong in editor-api. Do not create duplicate public API types in document-io.
-- Keep package names under `com.zerostudio.idea.editor.document.io`; avoid introducing another `editorcore` naming family.
-- New production files must be accompanied by focused tests in the same delivery slice.
-- Do not create empty placeholders to make the map appear complete.
+A file being present does not satisfy BUILD, UNIT_TEST, INSTRUMENTED, DEVICE or PERF.
