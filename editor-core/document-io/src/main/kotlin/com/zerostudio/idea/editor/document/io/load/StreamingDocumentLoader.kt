@@ -33,11 +33,20 @@ class StreamingDocumentLoader(
         charset = plan.charset,
         invalidPolicy = if (plan.strictDecoding) InvalidByteSequencePolicy.REJECT else InvalidByteSequencePolicy.REPLACE,
         unmappablePolicy = if (plan.strictDecoding) UnmappableCharacterPolicy.REJECT else UnmappableCharacterPolicy.REPLACE,
+        onProgress = { bytesRead, characters ->
+          onProgress?.invoke(
+            DocumentLoadProgress(
+              DocumentIoStage.DECODING,
+              bytesRead + BomCodec.byteLength(plan.bom),
+              plan.input.metadata.byteLength,
+              characters,
+            ),
+          )
+        },
       ) { chunk ->
         lineEndings.accept(chunk)
         builder.appendDecodedChunk(chunk)
         decodedCharacters = Math.addExact(decodedCharacters, chunk.length.toLong())
-        onProgress?.invoke(DocumentLoadProgress(DocumentIoStage.DECODING, 0L, plan.input.metadata.byteLength, decodedCharacters))
       }
       val eol = lineEndings.finish()
       val loadedMetadata = initialMetadata.withLineEndingStatistics(
