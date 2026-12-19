@@ -15,4 +15,5 @@ dependencies {
   implementation(libs.common.kotlin.coroutines.android)
 
   testImplementation(libs.tests.junit)
+  androidTestImplementation(libs.tests.androidx.junit)
 }
