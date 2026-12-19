@@ -43,8 +43,9 @@ class RecoveryJournalWriter(
     require(queueCapacity > 0 && groupCommitSize > 0)
     job = scope.launch {
       var pending = 0
-      var lastVersion = store.lastRecord()?.resultVersion
+      var lastVersion: DocumentVersion? = null
       try {
+        lastVersion = store.lastRecord()?.resultVersion
         for (command in queue) {
           when (command) {
             is Command.Append -> {
