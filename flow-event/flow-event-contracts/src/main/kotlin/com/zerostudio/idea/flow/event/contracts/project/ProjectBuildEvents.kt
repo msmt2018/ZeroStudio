@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.contracts.project
 
 import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.BuildId
+import com.zerostudio.idea.flow.event.contracts.common.ModuleId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
@@ -41,12 +42,11 @@ public data class ModuleChanged(
   public val projectId: ProjectId,
   /** Stable module identity within the owning project; not a display name.
    */
-  public val moduleId: String,
+  public val moduleId: ModuleId,
   public val transition: ModuleTransition,
   public val revision: EventVersion,
 ) : ProjectBuildEvent {
   init {
-    requireStableId(moduleId, "moduleId")
   }
 }
 
