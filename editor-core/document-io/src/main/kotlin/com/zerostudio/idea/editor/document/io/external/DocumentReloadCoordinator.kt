@@ -30,6 +30,7 @@ class DocumentReloadCoordinator(
           else replaceCleanDocument(document, opened.document)
         } finally {
           opened.document.close()
+          metadataStore.remove(opened.document.id)
         }
       }
       is DocumentOpenResult.Rejected -> DocumentReloadResult.Failed(IllegalStateException(opened.reason))
