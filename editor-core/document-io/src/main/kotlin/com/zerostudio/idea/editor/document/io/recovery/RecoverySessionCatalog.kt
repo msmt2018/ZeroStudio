@@ -39,9 +39,15 @@ class FileRecoverySessionCatalog(
         val integrity = validator.validate(store)
         var first: RecoveryRecord? = null
         var last: RecoveryRecord? = null
-        store.forEachRecord { record ->
-          if (first == null) first = record
-          last = record
+        try {
+          store.forEachRecord { record ->
+            if (first == null) first = record
+            last = record
+          }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+          throw cancelled
+        } catch (_: Throwable) {
+          // Keep the valid prefix visible; the integrity report carries the corruption reason.
         }
         val initial = first ?: continue
         val latest = last ?: initial
