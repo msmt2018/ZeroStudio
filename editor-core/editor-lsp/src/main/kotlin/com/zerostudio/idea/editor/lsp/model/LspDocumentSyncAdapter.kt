@@ -13,6 +13,7 @@ import org.eclipse.lsp4j.TextDocumentContentChangeEvent
 import org.eclipse.lsp4j.TextDocumentItem
 import org.eclipse.lsp4j.TextDocumentIdentifier
 import org.eclipse.lsp4j.VersionedTextDocumentIdentifier
+import org.eclipse.lsp4j.PositionEncodingKind
 
 enum class LspDocumentSyncMode { NONE, FULL, INCREMENTAL }
 
@@ -78,6 +79,7 @@ object LspDocumentSyncAdapter {
     mode: LspDocumentSyncMode,
     snapshotAfterEdit: DocumentSnapshot? = null,
     maxBytes: Long = 8L * 1024L * 1024L,
+    positionEncoding: String = PositionEncodingKind.UTF16,
   ): LspDocumentChangePlan {
     require(transaction.expectedVersion == snapshotBeforeEdit.version) {
       "Transaction version does not match the source snapshot"
@@ -94,7 +96,7 @@ object LspDocumentSyncAdapter {
         "Language server negotiated no text document synchronization",
       )
       LspDocumentSyncMode.INCREMENTAL -> {
-        val mapper = LspPositionMapper(snapshotBeforeEdit)
+        val mapper = LspPositionMapper(snapshotBeforeEdit, positionEncoding)
         transaction.edits
           // LSP applies contentChanges sequentially; descending ranges preserve pre-edit coordinates.
           .sortedByDescending { it.range.start.byteOffset }
