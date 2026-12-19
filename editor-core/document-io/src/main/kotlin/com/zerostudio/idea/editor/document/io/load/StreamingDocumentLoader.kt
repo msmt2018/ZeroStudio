@@ -1,8 +1,11 @@
 package com.zerostudio.idea.editor.document.io.load
 
 import com.zerostudio.idea.editor.api.document.DocumentSaveHandler
+import com.zerostudio.idea.editor.api.encoding.InvalidByteSequencePolicy
+import com.zerostudio.idea.editor.api.encoding.UnmappableCharacterPolicy
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.document.io.api.DocumentIoStage
+import com.zerostudio.idea.editor.document.io.encoding.BomCodec
 import com.zerostudio.idea.editor.document.io.encoding.TextDecoderPipeline
 import com.zerostudio.idea.editor.document.storage.PieceTreeEditorDocument
 import kotlinx.coroutines.CancellationException
@@ -18,34 +21,28 @@ class StreamingDocumentLoader(
     onProgress: ((DocumentLoadProgress) -> Unit)? = null,
   ): DocumentLoadResult {
     val builder = PieceTreeDocumentBuilder(plan.charset)
-    var bytesRead = 0L
     var decodedCharacters = 0L
     try {
       val stats = decoder.decode(
-        input = plan.input.stream,
+        input = BomCodec.strip(plan.inputStream, plan.bom),
         charset = plan.charset,
-        invalidPolicy = com.zerostudio.idea.editor.api.encoding.InvalidByteSequencePolicy.REJECT,
-        unmappablePolicy = com.zerostudio.idea.editor.api.encoding.UnmappableCharacterPolicy.REJECT,
+        invalidPolicy = if (plan.strictDecoding) InvalidByteSequencePolicy.REJECT else InvalidByteSequencePolicy.REPLACE,
+        unmappablePolicy = if (plan.strictDecoding) UnmappableCharacterPolicy.REJECT else UnmappableCharacterPolicy.REPLACE,
       ) { chunk ->
         builder.appendDecodedChunk(chunk)
-        decodedCharacters += chunk.length
-        onProgress?.invoke(
-          DocumentLoadProgress(DocumentIoStage.DECODING, bytesRead, plan.input.metadata.byteLength, decodedCharacters),
-        )
+        decodedCharacters = Math.addExact(decodedCharacters, chunk.length.toLong())
+        onProgress?.invoke(DocumentLoadProgress(DocumentIoStage.DECODING, 0L, plan.input.metadata.byteLength, decodedCharacters))
       }
-      bytesRead = stats.bytesRead
       val storage = builder.build()
-      val metadata = initialMetadata.toDocumentMetadata(plan.options.readOnly)
       val document = PieceTreeEditorDocument(
         id = DocumentId(UUID.randomUUID().toString()),
         storage = storage,
-        metadata = metadata,
+        metadata = initialMetadata.toDocumentMetadata(plan.options.readOnly),
         saveHandler = saveHandlerFactory(initialMetadata),
       )
-      onProgress?.invoke(
-        DocumentLoadProgress(DocumentIoStage.COMPLETED, bytesRead, plan.input.metadata.byteLength, decodedCharacters),
-      )
-      return DocumentLoadResult(document, initialMetadata, bytesRead, decodedCharacters)
+      val bytes = Math.addExact(stats.bytesRead, BomCodec.byteLength(plan.bom).toLong())
+      onProgress?.invoke(DocumentLoadProgress(DocumentIoStage.COMPLETED, bytes, plan.input.metadata.byteLength, decodedCharacters))
+      return DocumentLoadResult(document, initialMetadata, bytes, decodedCharacters)
     } catch (cancelled: CancellationException) {
       throw cancelled
     } finally {
