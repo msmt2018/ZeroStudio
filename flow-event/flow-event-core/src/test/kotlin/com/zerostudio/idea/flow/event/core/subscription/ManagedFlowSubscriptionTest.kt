@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onCompletion
@@ -55,6 +56,27 @@ class ManagedFlowSubscriptionTest {
     assertEquals(1, collectionCount.get())
     assertEquals(listOf(2, 3), received)
     assertTrue(handle.isCompleted)
+    owner.cancel()
+  }
+
+  @Test
+  fun sharedFlowReadinessBarrierRunsAfterCollectorRegistration() = runBlocking {
+    val scopeId = ScopeId("managed-flow:readiness")
+    val owner = CoroutineScope(SupervisorJob(coroutineContext[Job]) + Dispatchers.Default)
+    val source = MutableSharedFlow<EventEnvelope<Signal>>(extraBufferCapacity = 1)
+    val ready = CompletableDeferred<Unit>()
+    val received = CompletableDeferred<Int>()
+    val handle = source.asSharedFlow().subscribeIn(
+      ownerScope = owner,
+      options = SubscriptionOptions(),
+      onSubscriptionReady = { ready.complete(Unit) },
+    ) { received.complete(it.payload.value) }
+
+    withTimeout(2_000) { ready.await() }
+    source.emit(envelope(scopeId, 91))
+    assertEquals(91, withTimeout(2_000) { received.await() })
+
+    handle.cancelAndJoin()
     owner.cancel()
   }
 
