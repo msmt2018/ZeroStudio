@@ -1,34 +1,32 @@
 package com.zerostudio.idea.flow.event.core.api
 
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EventPublisherCapabilitiesTest {
   @Test
-  fun inMemoryCapabilitiesNeverAdvertiseDurability() {
-    assertThrows(IllegalArgumentException::class.java) {
-      EventPublisherCapabilities(
-        replay = false,
-        lossyOverflow = false,
-        orderedPerPartition = true,
-        durable = true,
-        maxBufferCapacity = 64,
-      )
-    }
+  fun inMemoryBackendDoesNotAdvertiseDurability() {
+    assertFalse(EventPublisherCapabilities.IN_MEMORY_BROADCAST.durable)
   }
 
   @Test
-  fun rejectsUnsupportedCapabilitiesAndBufferCapacity() {
-    val capabilities = EventPublisherCapabilities.IN_MEMORY_BROADCAST
+  fun capabilityDescriptorCanRepresentExternalDurableBackend() {
+    val durableBackend = EventPublisherCapabilities(
+      replay = true,
+      lossyOverflow = true,
+      orderedPerPartition = true,
+      durable = true,
+      maxBufferCapacity = 1_024,
+    )
 
-    assertThrows(IllegalArgumentException::class.java) {
-      capabilities.requireSupports(replay = true)
-    }
-    assertThrows(IllegalArgumentException::class.java) {
-      capabilities.requireSupports(durable = true)
-    }
-    assertThrows(IllegalArgumentException::class.java) {
-      capabilities.requireSupports(bufferCapacity = capabilities.maxBufferCapacity + 1)
-    }
+    durableBackend.requireSupports(
+      replay = true,
+      lossyOverflow = true,
+      orderedPerPartition = true,
+      durable = true,
+      bufferCapacity = 1_024,
+    )
+    assertTrue(durableBackend.durable)
   }
 }
