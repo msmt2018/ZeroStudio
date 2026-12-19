@@ -9,6 +9,7 @@ import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import com.zerostudio.idea.flow.event.core.subscription.CompletionAwareSubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import kotlinx.coroutines.CoroutineScope
@@ -105,7 +106,7 @@ class EditorEventHub(
 
   private inner class TrackedSubscriptionHandle(
     private val delegate: SubscriptionHandle,
-  ) : SubscriptionHandle {
+  ) : CompletionAwareSubscriptionHandle {
     override val isActive: Boolean
       get() = delegate.isActive
 
