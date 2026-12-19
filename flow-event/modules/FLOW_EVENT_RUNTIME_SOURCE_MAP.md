@@ -476,3 +476,15 @@ The Runtime source map records the Contracts compatibility boundary: all 18 doma
 Operational policy: consent defaults to false; no observer monitor is instantiated while disabled. Sampling defaults to 60 seconds with a hard minimum of 30 seconds, maximum 24 hours, one-interval initial delay, and 64 sampled scopes (hard maximum 256). Scope IDs are input-only to Core aggregation and are not included in exported snapshots. Retention is process-local only, at most 12 snapshots and one hour by default; no file, database, log or network persistence is implemented. Revocation is serialized against in-flight sink writes, then cancels/joins sampling and clears observer and sink memory.
 
 The app exposes `ApplicationDiagnosticsController.setExportConsent` for a settings owner, but no user-facing Settings UI currently calls it. This UI/consumer connection remains open. Sampling duration currently measures the Core projection portion, not exporter sink latency; a device-side callback-cost budget still requires evidence. Exact-head Gradle/API verification remains pending. No test source or test plan was added.
+
+## 6. Runtime R1 hardening reconciliation — 2026-12-19
+
+The dedicated architecture and acceptance plan is [FLOW_EVENT_RUNTIME_ARCHITECTURE_AND_PLAN.md](./FLOW_EVENT_RUNTIME_ARCHITECTURE_AND_PLAN.md).
+
+The working branch `feat/flow-event-runtime-r1-hardening` currently contains 67 production Kotlin files and 8 test Kotlin files. The production inventory now includes dedicated `internal/FailureAggregation.kt`, `scope/ScopeManagerState.kt`, and `request/RequestRegistryState.kt`; the lifecycle enums were extracted from their former container files. Shared failure aggregation is used by Hub, Registry, Domain, SubscriptionGroup, PendingRequestRegistry, ResourceLeaseRegistry, and ScopeLifecycleManager.
+
+The branch also adds a disabled-observer fast path (no observation start timestamp or observation allocation when the Hub uses `RuntimeEventObserver.NONE`), evicts non-OPEN Hubs during `EventHubRegistry.find`, and bounds request timeout nanoseconds to `1..Long.MAX_VALUE/2` before deadline arithmetic.
+
+**Known contract blocker:** current Contracts sources expose per-domain event topics and `ContractSchemaVersions`, but do not expose `DomainContractCatalog` or a domain descriptor with `allowedScopeTypes`. `DomainContractExtensions.kt` is therefore not present. Do not create a Runtime-local shadow catalog; add and review the Contracts-owned catalog first.
+
+The test tree currently contains 8 files, not the 14-file target. No missing tests are counted as accepted, and no exact-head Runtime `test/check` result is claimed by this source inventory. [EXT] files remain absent until real call sites are available.
