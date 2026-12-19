@@ -42,7 +42,8 @@ public class TransactionBatcher(
     if (
       pending.isNotEmpty() &&
       (!isContiguous(pending.last(), change) ||
-        pendingStructuralItems + changeStructuralItems > config.maxStructuralItems)
+        changeBytes > config.maxInlineBytes - pendingInlineBytes ||
+        changeStructuralItems > config.maxStructuralItems - pendingStructuralItems)
     ) {
       flush()?.let(emitted::add)
     }
