@@ -12,11 +12,14 @@ public data class TransactionBatcherConfig(
   init {
     require(maxTransactions in 1..EditorPayloadLimits.MAX_CHANGES_PER_BATCH)
     require(maxInlineBytes in 1L..EditorPayloadLimits.MAX_INLINE_BATCH_BYTES)
-    // One combined counter cannot independently enforce both descriptor ceilings.
-    require(maxStructuralItems in 1..minOf(
-      EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH,
-      EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH,
-    ))
+    // DocumentChangeBatch validates descriptor and changed-range ceilings independently.
+    // The batcher's combined budget may therefore span the sum of both hard limits.
+    require(
+      maxStructuralItems in 1..(
+        EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH +
+          EditorPayloadLimits.MAX_CHANGED_RANGES_PER_BATCH
+        ),
+    )
   }
 }
 
