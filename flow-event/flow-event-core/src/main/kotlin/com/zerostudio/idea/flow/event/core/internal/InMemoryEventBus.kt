@@ -99,7 +99,7 @@ public class InMemoryEventBus(
     publishInternal(
       topic,
       event,
-      EventScope(metadata.scopeId, EventScopeType.CUSTOM),
+      null,
       metadata,
       includeDescendants = false,
     ),
@@ -113,7 +113,7 @@ public class InMemoryEventBus(
     tryPublishInternal(
       topic,
       event,
-      EventScope(metadata.scopeId, EventScopeType.CUSTOM),
+      null,
       metadata,
       includeDescendants = false,
     ),
@@ -135,18 +135,18 @@ public class InMemoryEventBus(
   private suspend fun <T : Event> publishInternal(
     topic: EventTopic<T>,
     event: T,
-    eventScope: EventScope,
+    eventScope: EventScope?,
     metadata: EventMetadata,
     includeDescendants: Boolean,
   ): ScopedDeliveryResult {
-    validateEventScope(eventScope, metadata)
+    if (eventScope != null) validateEventScope(eventScope, metadata)
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
     EventValidation.validate(topic, event, metadata)
 
     var matchedPartitions = 0
     var acceptedSubscribers = 0
     var rejectedPartitions = 0
-    subscriptions.forEachMatchingSuspending(topic.id, eventScope) { candidate ->
+    val publishToCandidate: suspend (TopicStream<T>) -> Unit = { candidate ->
       if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
         @Suppress("UNCHECKED_CAST")
         val stream = candidate as TopicStream<T>
@@ -186,6 +186,11 @@ public class InMemoryEventBus(
         }
       }
     }
+    if (eventScope == null) {
+      subscriptions.forEachExactMatchingSuspending(topic.id, metadata.scopeId, publishToCandidate)
+    } else {
+      subscriptions.forEachMatchingSuspending(topic.id, eventScope, publishToCandidate)
+    }
 
     if (matchedPartitions == 0) {
       return if (isClosed()) ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
@@ -221,11 +226,11 @@ public class InMemoryEventBus(
   private fun <T : Event> tryPublishInternal(
     topic: EventTopic<T>,
     event: T,
-    eventScope: EventScope,
+    eventScope: EventScope?,
     metadata: EventMetadata,
     includeDescendants: Boolean,
   ): ScopedDeliveryResult {
-    validateEventScope(eventScope, metadata)
+    if (eventScope != null) validateEventScope(eventScope, metadata)
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
     EventValidation.validate(topic, event, metadata)
 
@@ -234,7 +239,7 @@ public class InMemoryEventBus(
     var rejectedPartitions = 0
     var firstRejection: RejectionReason? = null
 
-    subscriptions.forEachMatching(topic.id, eventScope) { candidate ->
+    val tryPublishToCandidate: (TopicStream<T>) -> Unit = { candidate ->
       if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
         @Suppress("UNCHECKED_CAST")
         val stream = candidate as TopicStream<T>
@@ -282,6 +287,11 @@ public class InMemoryEventBus(
         }
       }
     }
+    if (eventScope == null) {
+      subscriptions.forEachExactMatching(topic.id, metadata.scopeId, tryPublishToCandidate)
+    } else {
+      subscriptions.forEachMatching(topic.id, eventScope, tryPublishToCandidate)
+    }
 
     if (matchedPartitions == 0 || (acceptedSubscribers == 0 && rejectedPartitions == 0)) {
       return if (isClosed()) ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
@@ -301,15 +311,19 @@ public class InMemoryEventBus(
   override fun <T : Event> events(
     topic: EventTopic<T>,
     scopeId: ScopeId,
-  ): Flow<EventEnvelope<T>> = eventsScoped(
-    topic,
-    EventScope(scopeId, EventScopeType.CUSTOM),
-    EventScopeMatcher.Mode.EXACT,
-  )
+  ): Flow<EventEnvelope<T>> = eventsInternal(topic, scopeId, null, EventScopeMatcher.Mode.EXACT)
 
   override fun <T : Event> eventsScoped(
     topic: EventTopic<T>,
     subscriptionScope: EventScope,
+    mode: EventScopeMatcher.Mode,
+  ): Flow<EventEnvelope<T>> =
+    eventsInternal(topic, subscriptionScope.id, subscriptionScope, mode)
+
+  private fun <T : Event> eventsInternal(
+    topic: EventTopic<T>,
+    scopeId: ScopeId,
+    subscriptionScope: EventScope?,
     mode: EventScopeMatcher.Mode,
   ): Flow<EventEnvelope<T>> {
     // Preserve the eager API contract for subscriptions created after shutdown. A Flow obtained
@@ -319,13 +333,12 @@ public class InMemoryEventBus(
     }
 
     return channelFlow {
-      val key = TopicScopeKey(topic.id, subscriptionScope.id, mode)
+      val key = TopicScopeKey(topic.id, scopeId, mode)
       val activeStream = synchronized(lock) {
-        val acquired = acquireStream(topic, subscriptionScope, mode)
+        val acquired = acquireStream(topic, scopeId, subscriptionScope, mode)
         if (acquired != null) {
           activeUpstreamCollectors++
-          activeUpstreamByScope[subscriptionScope.id] =
-            (activeUpstreamByScope[subscriptionScope.id] ?: 0) + 1
+          activeUpstreamByScope[scopeId] = (activeUpstreamByScope[scopeId] ?: 0) + 1
         }
         acquired
       } ?: return@channelFlow
@@ -341,9 +354,7 @@ public class InMemoryEventBus(
         try {
           select<Unit> {
             eventJob.onJoin { }
-            activeStream.closedSignal.onAwait {
-              eventJob.cancel()
-            }
+            activeStream.closedSignal.onAwait { eventJob.cancel() }
           }
         } finally {
           eventJob.cancelAndJoin()
@@ -353,9 +364,9 @@ public class InMemoryEventBus(
         synchronized(lock) {
           activeUpstreamCollectors--
           check(activeUpstreamCollectors >= 0) { "Active upstream collector count underflow" }
-          val remaining = (activeUpstreamByScope[subscriptionScope.id] ?: 1) - 1
-          if (remaining == 0) activeUpstreamByScope.remove(subscriptionScope.id)
-          else activeUpstreamByScope[subscriptionScope.id] = remaining
+          val remaining = (activeUpstreamByScope[scopeId] ?: 1) - 1
+          if (remaining == 0) activeUpstreamByScope.remove(scopeId)
+          else activeUpstreamByScope[scopeId] = remaining
         }
       }
     }.buffer(Channel.RENDEZVOUS)
@@ -539,13 +550,14 @@ public class InMemoryEventBus(
 
   private fun <T : Event> acquireStream(
     topic: EventTopic<T>,
-    scope: EventScope,
+    scopeId: ScopeId,
+    scope: EventScope?,
     mode: EventScopeMatcher.Mode,
   ): TopicStream<T>? = synchronized(lock) {
     if (closed) return@synchronized null
     validateSchema(topic)
 
-    val key = TopicScopeKey(topic.id, scope.id, mode)
+    val key = TopicScopeKey(topic.id, scopeId, mode)
     val existing = streams[key]
     if (existing != null) {
       require(existing.eventClass == topic.eventClass && existing.schemaVersion == topic.schemaVersion) {
@@ -554,6 +566,11 @@ public class InMemoryEventBus(
       }
       @Suppress("UNCHECKED_CAST")
       val typed = existing as TopicStream<T>
+      if (scope != null && mode == EventScopeMatcher.Mode.EXACT &&
+        typed.topologyRegistration == null
+      ) {
+        typed.topologyRegistration = subscriptions.registerTopology(topic.id, scope)
+      }
       typed.activeCollectors++
       return@synchronized typed
     }
@@ -562,13 +579,20 @@ public class InMemoryEventBus(
       eventClass = topic.eventClass,
       schemaVersion = topic.schemaVersion,
       mode = mode,
-      scopeId = scope.id,
+      scopeId = scopeId,
       initialSequence = sequenceCounters[key] ?: 0L,
       policy = bufferPolicy,
     ).also {
       it.activeCollectors = 1
-      it.registration = subscriptions.register(topic.id, scope, mode, it)
-      incrementActivePartitionLocked(scope.id)
+      it.registration = if (mode == EventScopeMatcher.Mode.EXACT) {
+        subscriptions.registerExact(topic.id, scopeId, it)
+      } else {
+        subscriptions.register(topic.id, checkNotNull(scope), mode, it)
+      }
+      if (scope != null && mode == EventScopeMatcher.Mode.EXACT) {
+        it.topologyRegistration = subscriptions.registerTopology(topic.id, scope)
+      }
+      incrementActivePartitionLocked(scopeId)
       streams[key] = it
       topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
     }
@@ -612,6 +636,7 @@ public class InMemoryEventBus(
         streams.remove(key)
         decrementActivePartitionLocked(key.scopeId)
         stream.registration?.close()
+        stream.topologyRegistration?.close()
         val remainingPartitions = (topicPartitionCounts[key.topicId] ?: 1) - 1
         if (remainingPartitions == 0) {
           topicPartitionCounts.remove(key.topicId)
@@ -727,6 +752,7 @@ public class InMemoryEventBus(
     var activeEmission: Job? = null
     var activeCollectors: Int = 0
     var registration: SubscriptionRegistration? = null
+    var topologyRegistration: SubscriptionRegistration? = null
     private var nextSequence: Long = initialSequence
 
     fun nextSequence(): EventSequence {
