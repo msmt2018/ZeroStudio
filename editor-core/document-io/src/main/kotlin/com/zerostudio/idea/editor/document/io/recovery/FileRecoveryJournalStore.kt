@@ -15,6 +15,7 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.WRITE
 import java.nio.file.StandardOpenOption.APPEND
+import java.nio.file.StandardOpenOption.TRUNCATE_EXISTING
 import java.util.concurrent.atomic.AtomicBoolean
 
 class FileRecoveryJournalStore(
@@ -75,7 +76,7 @@ class FileRecoveryJournalStore(
       if (!Files.exists(path)) return@withContext
       val temporary = path.resolveSibling(path.fileName.toString() + ".compact.tmp")
       BufferedInputStream(Files.newInputStream(path)).use { input ->
-        BufferedOutputStream(Files.newOutputStream(temporary, CREATE, WRITE)).use { output ->
+        BufferedOutputStream(Files.newOutputStream(temporary, CREATE, WRITE, TRUNCATE_EXISTING)).use { output ->
           while (true) {
             val record = codec.readRecord(input) ?: break
             if (record.sequence <= sequence) output.write(codec.encode(record))
