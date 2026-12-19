@@ -46,8 +46,9 @@ class FoldingStateReconciler {
       }
       nextSnapshot.computedRange != null &&
         nextSnapshot.documentVersion == previousSnapshot.documentVersion -> {
+        val computedRange = requireNotNull(nextSnapshot.computedRange)
         val refreshedIds = previousSnapshot.regions.asSequence()
-          .filter { it.range.intersects(nextSnapshot.computedRange) }
+          .filter { it.range.intersects(computedRange) }
           .mapTo(HashSet(), FoldRegion::id)
         previousState.collapsedRegionIds.filterTo(retained) { id ->
           id !in refreshedIds || id in nextIds

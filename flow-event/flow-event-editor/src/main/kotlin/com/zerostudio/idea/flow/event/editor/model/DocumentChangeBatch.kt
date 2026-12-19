@@ -34,7 +34,9 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
     var inlineBytes = 0L
     var editDescriptorCount = 0
     var changedRangeCount = 0
-    val transactionIds = HashSet<com.zerostudio.idea.flow.event.editor.identity.TransactionId>()
+    val transactionIds = HashSet<com.zerostudio.idea.flow.event.editor.identity.TransactionId>(
+      this.changes.size,
+    )
 
     for ((index, change) in this.changes.withIndex()) {
       require(change.documentId == first.documentId) {
@@ -56,7 +58,7 @@ public class DocumentChangeBatch(changes: List<DocumentChange>) {
       expectedRevision = change.afterRevision
       editDescriptorCount = Math.addExact(editDescriptorCount, change.edits.size)
       changedRangeCount = Math.addExact(changedRangeCount, change.changedRangesAfterCommit.size)
-      inlineBytes = Math.addExact(inlineBytes, TransactionPayloadBudget.inlineBytes(change.edits))
+      inlineBytes += change.inlinePayloadBytes
     }
 
     require(editDescriptorCount <= EditorPayloadLimits.MAX_EDIT_DESCRIPTORS_PER_BATCH) {

@@ -63,6 +63,11 @@ object Settings {
             Preference.setString(key = "rootfs_execution_backend", value)
         }
 
+    /** True when the selected RootFS backend was already confirmed by onboarding/settings. */
+    var rootfs_backend_confirmed
+        get() = Preference.getBoolean(key = "rootfs_backend_confirmed", default = false)
+        set(value) = Preference.setBoolean(key = "rootfs_backend_confirmed", value)
+
     /** Ubuntu release used to select the versioned rootfs archive. */
     var linux_distribution_version
         get() = Preference.getString(key = "linux_distribution_version", default = "24.04")

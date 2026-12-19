@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import com.zerostudio.idea.flow.event.core.delivery.StreamEmissionResult
+
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -14,6 +16,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SharedEventStreamTest {
+  @Test
+  fun asFlowHidesTheSharedFlowRuntimeType() {
+    val stream = SharedEventStream<Int>()
+    val plainFlow = stream.asFlow()
+
+    assertTrue(plainFlow !is kotlinx.coroutines.flow.SharedFlow<*>)
+  }
+
+
   @Test
   fun broadcastsToEveryActiveCollector() = runBlocking {
     val stream = SharedEventStream<Int>()

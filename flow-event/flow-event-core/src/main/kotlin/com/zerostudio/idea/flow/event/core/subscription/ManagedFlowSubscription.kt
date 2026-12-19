@@ -8,8 +8,26 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+
+/**
+ * Collects a SharedFlow with a readiness callback that runs after the collector is registered.
+ *
+ * This overload is intended for hot SharedFlow/StateFlow sources where a producer must not emit
+ * until the subscription is actually attached. For arbitrary cold Flow sources, use the regular
+ * subscribeIn overload; collection start alone is not a general upstream-readiness guarantee.
+ */
+public fun <T : Event> SharedFlow<EventEnvelope<T>>.subscribeIn(
+  ownerScope: CoroutineScope,
+  options: SubscriptionOptions<T>,
+  onSubscriptionReady: suspend () -> Unit,
+  onEvent: suspend (EventEnvelope<T>) -> Unit,
+): SubscriptionHandle = onSubscription {
+  onSubscriptionReady()
+}.subscribeIn(ownerScope, options, onEvent)
 
 /**
  * Collects this cold event flow as one structured subscription owned by [ownerScope].

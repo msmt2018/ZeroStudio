@@ -23,8 +23,7 @@ public class InMemoryDiagnosticsEventSink(
   }
 
   /** Returns a defensive immutable view and prunes entries outside the configured age window. */
-  public fun snapshots(nowNanos: Long = System.nanoTime().coerceAtLeast(0L)): List<DiagnosticsEventSnapshot> {
-    require(nowNanos >= 0L) { "nowNanos must be non-negative" }
+  public fun snapshots(nowNanos: Long = System.nanoTime()): List<DiagnosticsEventSnapshot> {
     return synchronized(lock) {
       pruneLocked(nowNanos)
       immutableSnapshotList(entries.toList())
@@ -40,8 +39,10 @@ public class InMemoryDiagnosticsEventSink(
     get() = synchronized(lock) { entries.size }
 
   private fun pruneLocked(nowNanos: Long) {
-    val cutoff = (nowNanos - policy.maxAgeNanos).coerceAtLeast(0L)
-    while (entries.isNotEmpty() && entries.peekFirst().capturedAtNanos < cutoff) {
+    while (
+      entries.isNotEmpty() &&
+        nowNanos - entries.peekFirst().capturedAtNanos >= policy.maxAgeNanos
+    ) {
       entries.removeFirst()
     }
   }

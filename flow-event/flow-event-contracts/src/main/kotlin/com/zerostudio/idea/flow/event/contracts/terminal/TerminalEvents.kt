@@ -1,25 +1,10 @@
 package com.zerostudio.idea.flow.event.contracts.terminal
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
+import com.zerostudio.idea.flow.event.contracts.common.DeviceId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.SessionId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
-
-/** Terminal lifecycle facts and output references; raw command text and output are not payloads. */
-public sealed interface TerminalEvent : Event
-
-/**
- * Stable typed topic definitions for the Terminal / PTY contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object TerminalTopics {
-  public val events: EventTopic<TerminalEvent> =
-    EventTopic.of<TerminalEvent>("zerostudio.terminal.events", schemaVersion = ContractSchemaVersions.TERMINAL)
-}
 
 /**
  * Reported transition labels in the Terminal / PTY domain.
@@ -107,7 +92,6 @@ public data class CommandLifecycleChanged(
  */
 public enum class OutputChannel { STDOUT, STDERR }
 
-/** Points to a bounded output chunk owned by the terminal stream, not to the raw chunk itself. */
 /**
  * Announces availability of a bounded output resource owned by the terminal stream. The event
  * carries only a resource reference and chunk metadata; consumers retrieve bytes from the
@@ -188,7 +172,7 @@ public data class DeviceBridgeChanged(
   /** Identity of the terminal session that owns this event.
    */
   public val sessionId: SessionId,
-  public val deviceId: ResourceId,
+  public val deviceId: DeviceId,
   public val status: DeviceBridgeStatus,
   /** Identity of the submitted command operation, stable across its lifecycle events.
    */

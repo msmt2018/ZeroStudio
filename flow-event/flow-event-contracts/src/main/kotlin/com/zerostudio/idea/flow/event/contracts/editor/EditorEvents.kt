@@ -1,27 +1,12 @@
 package com.zerostudio.idea.flow.event.contracts.editor
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
 import com.zerostudio.idea.flow.event.contracts.common.DocumentId
 import com.zerostudio.idea.flow.event.contracts.common.EditorInstanceId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ProjectId
 import com.zerostudio.idea.flow.event.contracts.common.RequestId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.ContractRevision
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
-
-/** Coarse document facts; content deltas, Journal entries and revision gates belong to Editor. */
-public sealed interface EditorEvent : Event
-
-/**
- * Stable typed topic definitions for the Editor contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object EditorTopics {
-  public val events: EventTopic<EditorEvent> =
-    EventTopic.of<EditorEvent>("zerostudio.editor.events", schemaVersion = ContractSchemaVersions.EDITOR)
-}
 
 /**
  * Reported transition labels in the Editor domain.
@@ -104,9 +89,8 @@ public data class EditorInstanceLifecycleChanged(
   public val transition: EditorInstanceTransition,
 ) : EditorEvent
 
-/** Latest document state belongs in StateFlow; it is not a replayed fact event. */
 /**
- * Coarse editor lifecycle/state contract for DocumentState. The document or editor-instance owner
+ * DocumentState is an immutable latest document snapshot; it does not implement Event and is normally held by StateFlow. The document or editor-instance owner
  * publishes it after the corresponding authoritative transition; document deltas and content
  * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
  */
@@ -118,3 +102,24 @@ public data class DocumentState(
   public val dirty: Boolean,
   public val readOnly: Boolean,
 )
+
+/** Read-only policy transition for a document revision. */
+public data class DocumentReadOnlyChanged(
+  public val documentId: DocumentId,
+  public val revision: ContractRevision,
+  public val readOnly: Boolean,
+) : EditorEvent
+
+/** Language assignment transition; language implementation objects are not embedded. */
+public data class DocumentLanguageChanged(
+  public val documentId: DocumentId,
+  public val languageId: ResourceId,
+  public val configRevision: ContractRevision,
+) : EditorEvent
+
+/** Encoding metadata transition; file bytes and charset implementation objects are excluded. */
+public data class DocumentEncodingChanged(
+  public val documentId: DocumentId,
+  public val metadataRevision: ContractRevision,
+  public val encodingId: ResourceId,
+) : EditorEvent

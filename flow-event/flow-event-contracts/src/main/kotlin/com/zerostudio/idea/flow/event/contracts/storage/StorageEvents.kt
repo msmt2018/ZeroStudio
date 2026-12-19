@@ -1,26 +1,12 @@
 package com.zerostudio.idea.flow.event.contracts.storage
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
+import com.zerostudio.idea.flow.event.contracts.common.ByteQuantity
+import com.zerostudio.idea.flow.event.contracts.common.SnapshotId
 import com.zerostudio.idea.flow.event.contracts.common.ConflictId
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.EventVersion
-
-/** Storage facts report outcomes and references, never transaction contents or database handles. */
-public sealed interface StorageEvent : Event
-
-/**
- * Stable typed topic definitions for the Storage contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object StorageTopics {
-  public val events: EventTopic<StorageEvent> =
-    EventTopic.of<StorageEvent>("zerostudio.storage.events", schemaVersion = ContractSchemaVersions.STORAGE)
-}
 
 /**
  * Finite classification values used by domain event payloads in the Storage domain.
@@ -39,13 +25,11 @@ public data class StorageStateChanged(
   public val storageId: ResourceId,
   public val availability: StorageAvailability,
   /** Total storage capacity when the platform can report it. */
-  public val capacityBytes: Long? = null,
+  public val capacityBytes: ByteQuantity? = null,
   /** Used bytes from the same storage observation as [capacityBytes]. */
-  public val usedBytes: Long? = null,
+  public val usedBytes: ByteQuantity? = null,
 ) : StorageEvent {
   init {
-    require(capacityBytes == null || capacityBytes >= 0L) { "capacityBytes must be non-negative" }
-    require(usedBytes == null || usedBytes >= 0L) { "usedBytes must be non-negative" }
     require(capacityBytes == null || usedBytes == null || usedBytes <= capacityBytes) {
       "usedBytes cannot exceed capacityBytes"
     }
@@ -117,8 +101,33 @@ public data class CacheChanged(
 public data class SnapshotRestored(
   /** Identity of the materialized snapshot that was restored.
    */
-  public val snapshotId: ResourceId,
+  public val snapshotId: SnapshotId,
   /** Revision of the corresponding cache or storage state.
    */
   public val revision: EventVersion,
 ) : StorageEvent
+
+/** Lifecycle of a database-backed storage provider, without a database handle. */
+public enum class DatabaseTransition { OPENED, CLOSED, FAILED }
+
+/** Database provider lifecycle fact. */
+public data class DatabaseLifecycleChanged(
+  public val storageId: ResourceId,
+  public val transition: DatabaseTransition,
+  public val failureCode: FailureCode? = null,
+) : StorageEvent {
+  init {
+    require((transition == DatabaseTransition.FAILED) == (failureCode != null)) {
+      "A failure code is required only for failed database lifecycle transitions"
+    }
+  }
+}
+
+/** Storage quota boundary notification; both quantities use bytes. */
+public data class StorageQuotaExceeded(
+  public val storageId: ResourceId,
+  public val usedBytes: ByteQuantity,
+  public val limitBytes: ByteQuantity,
+) : StorageEvent {
+  init { require(usedBytes.bytes > limitBytes.bytes) { "usedBytes must exceed limitBytes" } }
+}

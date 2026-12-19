@@ -1,24 +1,8 @@
 package com.zerostudio.idea.flow.event.contracts.lifecycle
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.EventVersion
-
-/** Platform-neutral lifecycle facts; Android lifecycle objects are never retained in payloads. */
-public sealed interface LifecycleEvent : Event
-
-/**
- * Stable typed topic definitions for the Application / Lifecycle contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object LifecycleTopics {
-  public val events: EventTopic<LifecycleEvent> =
-    EventTopic.of<LifecycleEvent>("zerostudio.lifecycle.events", schemaVersion = ContractSchemaVersions.LIFECYCLE)
-}
 
 /**
  * Reported transition labels in the Application / Lifecycle domain.
@@ -127,3 +111,11 @@ public enum class AppMode { NORMAL, SAFE, DEVELOPER }
  * use its stable identifiers/revisions for coordination. application, resource, component, system-pressure and app-mode facts; platform lifecycle objects are not retained.
  */
 public data class AppModeChanged(public val mode: AppMode) : LifecycleEvent
+
+/** Process importance changed; values are platform-neutral bounded classifications. */
+public data class ProcessImportanceChanged(
+  public val importanceLevel: Int,
+  public val revision: EventVersion,
+) : LifecycleEvent {
+  init { require(importanceLevel >= 0) { "importanceLevel must be non-negative" } }
+}

@@ -19,7 +19,6 @@ public data class CoreQueueSnapshot(
   public val activePublishers: Long,
 ) {
   init {
-    require(sampledAtNanos >= 0L)
     require(sampledScopeCount >= 0)
     require(activeUpstreamCollectors >= 0)
     require(activePartitions >= 0)
@@ -55,7 +54,7 @@ public class CoreQueueObserverAdapter(
   public fun snapshot(): CoreQueueSnapshot {
     val core = bus.snapshot(scopes)
     return CoreQueueSnapshot(
-      sampledAtNanos = System.nanoTime().coerceAtLeast(0L),
+      sampledAtNanos = System.nanoTime(),
       sampledScopeCount = scopes.size,
       activeUpstreamCollectors = core.activeUpstreamCollectors,
       activePartitions = core.activePartitions,

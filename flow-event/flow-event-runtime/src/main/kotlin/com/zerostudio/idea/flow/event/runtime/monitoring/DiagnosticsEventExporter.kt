@@ -29,7 +29,7 @@ public class DiagnosticsEventExporter(
       metrics = source.metrics,
       latency = source.latency,
       droppedObservationCount = source.droppedObservationCount,
-      capturedAtNanos = System.nanoTime().coerceAtLeast(0L),
+      capturedAtNanos = System.nanoTime(),
       hubState = hub.state,
       domainCount = hub.domainCount,
       activeSubscriptionCount = hub.activeSubscriptionCount,

@@ -5,7 +5,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.ResolvedTextDirection
-import androidx.compose.ui.text.TextOverflow
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
@@ -371,7 +371,6 @@ class TextLayoutEngine(
       contentHeightPx = minOf(y, constraints.heightPx),
       hasMoreAbove = visibleRange.start.byteOffset > 0L,
       hasMoreBelow = hasMoreBelow,
-      documentId = snapshot.documentId,
     )
     layoutSnapshotCache.put(result, constraints)
     return result

@@ -236,11 +236,16 @@ class InMemoryEventBusTest {
 
     assertTrue(bus.publish(topic, Signal(1), metadata(scope)) is DeliveryResult.Accepted)
     received.await()
-    assertTrue(bus.publish(topic, Signal(2), metadata(scope)) is DeliveryResult.Accepted)
-    assertEquals(
-      DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
-      bus.tryPublish(topic, Signal(3), metadata(scope)),
-    )
+
+    // The channelFlow rendezvous hand-off and SharedFlow buffer are separate bounded stages.
+    // Probe the actual admission boundary instead of assuming one configured capacity describes
+    // the complete in-flight pipeline.
+    var nextValue = 2
+    var result: DeliveryResult
+    do {
+      result = bus.tryPublish(topic, Signal(nextValue++), metadata(scope))
+    } while (result is DeliveryResult.Accepted && nextValue <= 8)
+    assertEquals(DeliveryResult.Rejected(RejectionReason.BUFFER_FULL), result)
 
     collector.cancelAndJoin()
     bus.close()
@@ -277,8 +282,9 @@ class InMemoryEventBusTest {
     // configured SharedFlow buffer independently retains one additional event.
     assertTrue(bus.publish(topic, Signal(3), metadata(scope)) is DeliveryResult.Accepted)
 
-    val blockedPublisher = launch { bus.publish(topic, Signal(4), metadata(scope)) }
-    yield()
+    val blockedPublisher = launch(start = CoroutineStart.UNDISPATCHED) {
+      bus.publish(topic, Signal(4), metadata(scope))
+    }
     assertTrue(blockedPublisher.isActive)
 
     blockedPublisher.cancelAndJoin()

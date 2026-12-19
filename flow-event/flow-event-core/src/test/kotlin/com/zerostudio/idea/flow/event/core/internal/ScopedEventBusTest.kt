@@ -22,6 +22,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -32,6 +34,32 @@ import org.junit.Test
 
 class ScopedEventBusTest {
   private data class Signal(val value: Int) : Event
+
+  @Test
+  fun rejectsConflictingTypedTopologyWhenExactPartitionAlreadyExists() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("scoped.topology.existing-partition")
+    val firstRoot = scope("topology-root-a", EventScopeType.APPLICATION)
+    val secondRoot = scope("topology-root-b", EventScopeType.APPLICATION)
+    val registeredScope = scope("topology-shared-child", EventScopeType.PROJECT, firstRoot)
+    val conflictingScope = scope("topology-shared-child", EventScopeType.PROJECT, secondRoot)
+    val collector = launch {
+      bus.eventsScoped(topic, registeredScope, EventScopeMatcher.Mode.EXACT).collect { }
+    }
+    awaitSubscribers(bus, topic, registeredScope to EventScopeMatcher.Mode.EXACT)
+
+    try {
+      bus.eventsScoped(topic, conflictingScope, EventScopeMatcher.Mode.EXACT).collect { }
+      throw AssertionError("Expected conflicting scope ancestry to be rejected")
+    } catch (expected: IllegalArgumentException) {
+      assertTrue(expected.message.orEmpty().contains("Conflicting scope topology"))
+    }
+
+    assertEquals(1, bus.subscriberCount(topic, registeredScope, EventScopeMatcher.Mode.EXACT))
+    collector.cancelAndJoin()
+    awaitPartitions(bus, 0)
+    bus.close()
+  }
 
   @Test
   fun routesToAllMatchingAncestorsWithoutCrossingSiblingScopes() = runBlocking {
@@ -100,6 +128,47 @@ class ScopedEventBusTest {
     assertTrue(!parentEvent.isCompleted)
 
     parentEvent.cancelAndJoin()
+    awaitPartitions(bus, 0)
+    bus.close()
+  }
+
+  @Test
+  fun legacyAndTypedExactSubscriptionsShareOneScopeWithoutSyntheticTopologyConflicts() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("scoped.route.legacy-typed-interoperability")
+    val workspace = scope("shared-legacy-workspace", EventScopeType.WORKSPACE)
+    val typedScope = scope("shared-legacy-typed", EventScopeType.PROJECT, workspace)
+    val parentEvent = async {
+      bus.eventsScoped(topic, workspace, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
+    }
+    val legacyEvents = async {
+      bus.events(topic, typedScope.id).take(2).toList()
+    }
+    val typedEvents = async {
+      bus.eventsScoped(topic, typedScope, EventScopeMatcher.Mode.EXACT).take(2).toList()
+    }
+
+    awaitSubscribers(
+      bus,
+      topic,
+      typedScope to EventScopeMatcher.Mode.EXACT,
+    )
+    withTimeout(2_000L) {
+      while (bus.subscriberCount(topic, typedScope.id) < 2) yield()
+    }
+
+    assertEquals(
+      ScopedDeliveryResult.Accepted(3),
+      bus.publishScoped(topic, Signal(11), typedScope, metadata(typedScope.id)),
+    )
+    assertEquals(
+      com.zerostudio.idea.flow.event.core.delivery.DeliveryResult.Accepted(2),
+      bus.publish(topic, Signal(12), metadata(typedScope.id)),
+    )
+
+    assertEquals(listOf(11, 12), legacyEvents.await().map { it.payload.value })
+    assertEquals(listOf(11, 12), typedEvents.await().map { it.payload.value })
+    assertEquals(11, parentEvent.await().payload.value)
     awaitPartitions(bus, 0)
     bus.close()
   }

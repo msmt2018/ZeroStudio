@@ -83,6 +83,44 @@ class EventSubscriptionTest {
   }
 
   @Test
+  fun undispatchedSubscriptionRegistersBeforeSubscribeInReturns() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.undispatched")
+    val scopeId = ScopeId("project:undispatched")
+    val parent = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val handle = bus.subscribeIn(
+      topic = topic,
+      scopeId = scopeId,
+      ownerScope = parent,
+      options = SubscriptionOptions(start = CoroutineStart.UNDISPATCHED),
+    ) { }
+
+    assertEquals(1, bus.subscriberCount(topic, scopeId))
+    handle.cancelAndJoin()
+    parent.cancel()
+    bus.close()
+  }
+
+  @Test
+  fun completionCallbackRunsExactlyOnceForTerminalSubscription() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.completion-callback")
+    val scopeId = ScopeId("project:completion-callback")
+    val parent = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val callback = CompletableDeferred<Throwable?>()
+    val handle = bus.subscribeIn(topic, scopeId, parent) { }
+
+    handle.invokeOnCompletion { cause -> callback.complete(cause) }
+    handle.cancelAndJoin()
+
+    val cause = withTimeout(2_000L) { callback.await() }
+    assertTrue(cause is kotlinx.coroutines.CancellationException)
+    parent.cancel()
+    bus.close()
+  }
+
+  @Test
   fun continuePolicyReportsFailureAndProcessesFollowingEvents() = runBlocking {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<Signal>("subscription.failure")

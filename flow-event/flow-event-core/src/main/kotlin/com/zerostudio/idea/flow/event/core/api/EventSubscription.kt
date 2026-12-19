@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.core.api
 
+import kotlinx.coroutines.DisposableHandle
+
 /**
  * Owns one managed collection of an event flow.
  *
@@ -38,4 +40,12 @@ public interface EventSubscription : AutoCloseable {
 
   /** Idempotently requests cancellation of this subscription only. */
   override fun close()
+
+  /**
+   * Registers a callback invoked exactly once when the underlying subscription completes.
+   *
+   * If the subscription is already complete, the callback is invoked immediately. The returned
+   * handle can unregister the callback before completion.
+   */
+  public fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): DisposableHandle
 }

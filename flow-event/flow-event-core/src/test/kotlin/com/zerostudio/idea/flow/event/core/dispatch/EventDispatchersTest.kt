@@ -6,12 +6,15 @@ import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class EventDispatchersTest {
@@ -44,6 +47,25 @@ class EventDispatchersTest {
     assertSame(failure, result.cause)
     assertEquals(envelope.topicId, result.topicId)
     assertEquals(envelope.metadata.eventId, result.eventId)
+  }
+
+  @Test
+  fun dispatcherRunsHandlerInTheRequestedContext() = runBlocking {
+    var observedName: String? = null
+    val result = EventDispatchers.sequential(CoroutineName("flow-event-handler"))
+      .dispatch(envelope()) {
+        observedName = kotlin.coroutines.coroutineContext[CoroutineName]?.name
+      }
+
+    assertTrue(result is EventDispatchResult.Dispatched)
+    assertEquals("flow-event-handler", observedName)
+  }
+
+  @Test
+  fun dispatcherRejectsAContextThatWouldReplaceTheStructuredJob() {
+    assertThrows(IllegalArgumentException::class.java) {
+      EventDispatchers.sequential(Job())
+    }
   }
 
   @Test

@@ -4,8 +4,10 @@ import com.zerostudio.idea.flow.event.core.api.CoreEventBusDiagnostics
 import com.zerostudio.idea.flow.event.core.api.CoreEventBusSnapshot
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.api.EventPublisherCapabilities
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
+import com.zerostudio.idea.flow.event.core.guard.ReentrantPublishGuard
 import com.zerostudio.idea.flow.event.core.delivery.BackpressurePolicy
 import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryMode
@@ -20,7 +22,6 @@ import com.zerostudio.idea.flow.event.core.model.EventSequence
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
-import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistration
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionRegistry
 import com.zerostudio.idea.flow.event.core.util.EventValidation
@@ -44,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.selects.select
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * In-process typed broadcast bus with independently buffered hierarchical scope partitions.
@@ -51,19 +53,22 @@ import kotlinx.coroutines.selects.select
  * A partition is keyed by topic, subscription scope and matching mode. The read-optimized
  * [SubscriptionRegistry] routes each event only to matching partitions, nearest scope first.
  * Collectors in one partition share a bounded SharedFlow; unrelated scope partitions have
- * independent backpressure and lifecycle.
+ * independent backpressure and lifecycle. Publisher admission is serialized per partition, so
+ * sequence order follows the partition mutex acquisition order, not wall-clock call initiation.
  *
  * Publishing with no active matching collectors does not allocate or retain a stream. Closing
  * the bus ends active upstream collections without cancelling caller-owned collector jobs.
  */
 public class InMemoryEventBus(
   private val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
+  private val reentrantPublishGuard: ReentrantPublishGuard = ReentrantPublishGuard(),
 ) : ScopedEventBus, CoreEventBusDiagnostics, AutoCloseable {
   /**
    * Creates a bus using the supported subset of the shared-broadcast delivery contract.
    *
-   * This bus has no replay store and does not implement lossy overflow, ordered concurrent
-   * producers, durability, acknowledgements, or non-suspending producer flow control.
+   * This bus has no replay store and does not implement lossy overflow, durability,
+   * acknowledgements, or non-suspending producer flow control. Concurrent publishers are
+   * serialized per partition; ORDERED describes that admission order only.
    */
   public constructor(options: EventDeliveryOptions) : this(options.toInMemoryBufferPolicy())
 
@@ -90,20 +95,33 @@ public class InMemoryEventBus(
   private val activePartitionsByScope = HashMap<ScopeId, Int>()
   private var activeUpstreamCollectors: Int = 0
   private val subscriptions = SubscriptionRegistry<TopicStream<*>>()
+  private val backpressureRejections = AtomicLong(0L)
+
+  /** Backend capability declaration for the configured bounded in-memory partition buffer. */
+  public val capabilities: EventPublisherCapabilities
+    get() = EventPublisherCapabilities(
+      replay = false,
+      lossyOverflow = false,
+      orderedPerPartition = true,
+      durable = false,
+      maxBufferCapacity = bufferPolicy.capacity,
+    )
 
   override suspend fun <T : Event> publish(
     topic: EventTopic<T>,
     event: T,
     metadata: EventMetadata,
-  ): DeliveryResult = mapLegacyResult(
-    publishInternal(
-      topic,
-      event,
-      EventScope(metadata.scopeId, EventScopeType.CUSTOM),
-      metadata,
-      includeDescendants = false,
-    ),
-  )
+  ): DeliveryResult = reentrantPublishGuard.guarded {
+    mapLegacyResult(
+      publishInternal(
+        topic,
+        event,
+        null,
+        metadata,
+        includeDescendants = false,
+      ),
+    )
+  }
 
   override fun <T : Event> tryPublish(
     topic: EventTopic<T>,
@@ -113,7 +131,7 @@ public class InMemoryEventBus(
     tryPublishInternal(
       topic,
       event,
-      EventScope(metadata.scopeId, EventScopeType.CUSTOM),
+      null,
       metadata,
       includeDescendants = false,
     ),
@@ -124,29 +142,31 @@ public class InMemoryEventBus(
     event: T,
     eventScope: EventScope,
     metadata: EventMetadata,
-  ): ScopedDeliveryResult = publishInternal(
-    topic,
-    event,
-    eventScope,
-    metadata,
-    includeDescendants = true,
-  )
+  ): ScopedDeliveryResult = reentrantPublishGuard.guarded {
+    publishInternal(
+      topic,
+      event,
+      eventScope,
+      metadata,
+      includeDescendants = true,
+    )
+  }
 
   private suspend fun <T : Event> publishInternal(
     topic: EventTopic<T>,
     event: T,
-    eventScope: EventScope,
+    eventScope: EventScope?,
     metadata: EventMetadata,
     includeDescendants: Boolean,
   ): ScopedDeliveryResult {
-    validateEventScope(eventScope, metadata)
+    if (eventScope != null) validateEventScope(eventScope, metadata)
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
     EventValidation.validate(topic, event, metadata)
 
     var matchedPartitions = 0
     var acceptedSubscribers = 0
     var rejectedPartitions = 0
-    subscriptions.forEachMatchingSuspending(topic.id, eventScope) { candidate ->
+    val publishToCandidate: suspend (TopicStream<*>) -> Unit = { candidate ->
       if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
         @Suppress("UNCHECKED_CAST")
         val stream = candidate as TopicStream<T>
@@ -181,10 +201,15 @@ public class InMemoryEventBus(
             }
             if (!accepted && isClosed()) rejectedPartitions++
           } finally {
-            endPublish(stream)
+            endPublish(topic.id, stream)
           }
         }
       }
+    }
+    if (eventScope == null) {
+      subscriptions.forEachExactMatchingSuspending(topic.id, metadata.scopeId, publishToCandidate)
+    } else {
+      subscriptions.forEachMatchingSuspending(topic.id, eventScope, publishToCandidate)
     }
 
     if (matchedPartitions == 0) {
@@ -221,11 +246,11 @@ public class InMemoryEventBus(
   private fun <T : Event> tryPublishInternal(
     topic: EventTopic<T>,
     event: T,
-    eventScope: EventScope,
+    eventScope: EventScope?,
     metadata: EventMetadata,
     includeDescendants: Boolean,
   ): ScopedDeliveryResult {
-    validateEventScope(eventScope, metadata)
+    if (eventScope != null) validateEventScope(eventScope, metadata)
     if (isClosedForTopic(topic)) return ScopedDeliveryResult.Rejected(RejectionReason.CLOSED)
     EventValidation.validate(topic, event, metadata)
 
@@ -234,7 +259,7 @@ public class InMemoryEventBus(
     var rejectedPartitions = 0
     var firstRejection: RejectionReason? = null
 
-    subscriptions.forEachMatching(topic.id, eventScope) { candidate ->
+    val tryPublishToCandidate: (TopicStream<*>) -> Unit = { candidate ->
       if (includeDescendants || candidate.mode == EventScopeMatcher.Mode.EXACT) {
         @Suppress("UNCHECKED_CAST")
         val stream = candidate as TopicStream<T>
@@ -243,6 +268,7 @@ public class InMemoryEventBus(
             matchedPartitions++
             if (!stream.publishMutex.tryLock()) {
               rejectedPartitions++
+              incrementSaturated(backpressureRejections)
               if (firstRejection == null) firstRejection = RejectionReason.PUBLISH_IN_PROGRESS
             } else {
               try {
@@ -267,6 +293,7 @@ public class InMemoryEventBus(
                         acceptedSubscribers += count
                       } else {
                         rejectedPartitions++
+                        incrementSaturated(backpressureRejections)
                         if (firstRejection == null) firstRejection = RejectionReason.BUFFER_FULL
                       }
                     }
@@ -277,10 +304,15 @@ public class InMemoryEventBus(
               }
             }
           } finally {
-            endPublish(stream)
+            endPublish(topic.id, stream)
           }
         }
       }
+    }
+    if (eventScope == null) {
+      subscriptions.forEachExactMatching(topic.id, metadata.scopeId, tryPublishToCandidate)
+    } else {
+      subscriptions.forEachMatching(topic.id, eventScope, tryPublishToCandidate)
     }
 
     if (matchedPartitions == 0 || (acceptedSubscribers == 0 && rejectedPartitions == 0)) {
@@ -301,15 +333,19 @@ public class InMemoryEventBus(
   override fun <T : Event> events(
     topic: EventTopic<T>,
     scopeId: ScopeId,
-  ): Flow<EventEnvelope<T>> = eventsScoped(
-    topic,
-    EventScope(scopeId, EventScopeType.CUSTOM),
-    EventScopeMatcher.Mode.EXACT,
-  )
+  ): Flow<EventEnvelope<T>> = eventsInternal(topic, scopeId, null, EventScopeMatcher.Mode.EXACT)
 
   override fun <T : Event> eventsScoped(
     topic: EventTopic<T>,
     subscriptionScope: EventScope,
+    mode: EventScopeMatcher.Mode,
+  ): Flow<EventEnvelope<T>> =
+    eventsInternal(topic, subscriptionScope.id, subscriptionScope, mode)
+
+  private fun <T : Event> eventsInternal(
+    topic: EventTopic<T>,
+    scopeId: ScopeId,
+    subscriptionScope: EventScope?,
     mode: EventScopeMatcher.Mode,
   ): Flow<EventEnvelope<T>> {
     // Preserve the eager API contract for subscriptions created after shutdown. A Flow obtained
@@ -319,13 +355,12 @@ public class InMemoryEventBus(
     }
 
     return channelFlow {
-      val key = TopicScopeKey(topic.id, subscriptionScope.id, mode)
+      val key = TopicScopeKey(topic.id, scopeId, mode)
       val activeStream = synchronized(lock) {
-        val acquired = acquireStream(topic, subscriptionScope, mode)
+        val acquired = acquireStream(topic, scopeId, subscriptionScope, mode)
         if (acquired != null) {
           activeUpstreamCollectors++
-          activeUpstreamByScope[subscriptionScope.id] =
-            (activeUpstreamByScope[subscriptionScope.id] ?: 0) + 1
+          activeUpstreamByScope[scopeId] = (activeUpstreamByScope[scopeId] ?: 0) + 1
         }
         acquired
       } ?: return@channelFlow
@@ -341,9 +376,7 @@ public class InMemoryEventBus(
         try {
           select<Unit> {
             eventJob.onJoin { }
-            activeStream.closedSignal.onAwait {
-              eventJob.cancel()
-            }
+            activeStream.closedSignal.onAwait { eventJob.cancel() }
           }
         } finally {
           eventJob.cancelAndJoin()
@@ -353,9 +386,9 @@ public class InMemoryEventBus(
         synchronized(lock) {
           activeUpstreamCollectors--
           check(activeUpstreamCollectors >= 0) { "Active upstream collector count underflow" }
-          val remaining = (activeUpstreamByScope[subscriptionScope.id] ?: 1) - 1
-          if (remaining == 0) activeUpstreamByScope.remove(subscriptionScope.id)
-          else activeUpstreamByScope[subscriptionScope.id] = remaining
+          val remaining = (activeUpstreamByScope[scopeId] ?: 1) - 1
+          if (remaining == 0) activeUpstreamByScope.remove(scopeId)
+          else activeUpstreamByScope[scopeId] = remaining
         }
       }
     }.buffer(Channel.RENDEZVOUS)
@@ -371,12 +404,10 @@ public class InMemoryEventBus(
     require(scopeIds.size <= CoreEventBusDiagnostics.MAX_SCOPE_IDS) {
       "scope count exceeds the Core diagnostics bound"
     }
-    val boundedScopes = ArrayList(scopeIds)
-    require(boundedScopes.toSet().size == boundedScopes.size) {
-      "scope IDs must be unique"
-    }
+    val seenScopes = HashSet<ScopeId>(scopeIds.size)
     var publishers = 0L
-    for (scopeId in boundedScopes) {
+    for (scopeId in scopeIds) {
+      require(seenScopes.add(scopeId)) { "scope IDs must be unique" }
       val count = activePublisherCount(scopeId).toLong()
       publishers = if (Long.MAX_VALUE - publishers < count) Long.MAX_VALUE else publishers + count
     }
@@ -385,6 +416,9 @@ public class InMemoryEventBus(
       activePartitions = activePartitionCount,
       retainedSequenceCounters = retainedSequenceCount,
       activePublishers = publishers,
+      backpressureRejections = backpressureRejections.get(),
+      backpressureTimeouts = 0L,
+      droppedEvents = 0L,
     )
   }
 
@@ -499,8 +533,6 @@ public class InMemoryEventBus(
     if (acceptedImmediately) return true
     if (stream.closedSignal.isCompleted) return false
 
-    if (stream.closedSignal.isCompleted) return false
-
     // The emitter belongs to the bus lifetime, not the publisher Job. A child of a local
     // coroutineScope would make that scope wait for SharedFlow.emit to finish even after close
     // selected the shutdown signal. The bus-owned SupervisorJob lets close release publishers
@@ -541,13 +573,14 @@ public class InMemoryEventBus(
 
   private fun <T : Event> acquireStream(
     topic: EventTopic<T>,
-    scope: EventScope,
+    scopeId: ScopeId,
+    scope: EventScope?,
     mode: EventScopeMatcher.Mode,
   ): TopicStream<T>? = synchronized(lock) {
     if (closed) return@synchronized null
     validateSchema(topic)
 
-    val key = TopicScopeKey(topic.id, scope.id, mode)
+    val key = TopicScopeKey(topic.id, scopeId, mode)
     val existing = streams[key]
     if (existing != null) {
       require(existing.eventClass == topic.eventClass && existing.schemaVersion == topic.schemaVersion) {
@@ -556,6 +589,13 @@ public class InMemoryEventBus(
       }
       @Suppress("UNCHECKED_CAST")
       val typed = existing as TopicStream<T>
+      if (scope != null && mode == EventScopeMatcher.Mode.EXACT) {
+        if (typed.topologyRegistration == null) {
+          typed.topologyRegistration = subscriptions.registerTopology(topic.id, scope)
+        } else {
+          subscriptions.validateScopeTopology(topic.id, scope)
+        }
+      }
       typed.activeCollectors++
       return@synchronized typed
     }
@@ -564,15 +604,29 @@ public class InMemoryEventBus(
       eventClass = topic.eventClass,
       schemaVersion = topic.schemaVersion,
       mode = mode,
-      scopeId = scope.id,
+      scopeId = scopeId,
       initialSequence = sequenceCounters[key] ?: 0L,
       policy = bufferPolicy,
     ).also {
       it.activeCollectors = 1
-      it.registration = subscriptions.register(topic.id, scope, mode, it)
-      incrementActivePartitionLocked(scope.id)
-      streams[key] = it
-      topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
+      try {
+        if (scope != null && mode == EventScopeMatcher.Mode.EXACT) {
+          it.topologyRegistration = subscriptions.registerTopology(topic.id, scope)
+        }
+        it.registration = if (mode == EventScopeMatcher.Mode.EXACT) {
+          subscriptions.registerExact(topic.id, scopeId, it)
+        } else {
+          subscriptions.register(topic.id, checkNotNull(scope), mode, it)
+        }
+        incrementActivePartitionLocked(scopeId)
+        streams[key] = it
+        topicPartitionCounts[topic.id] = (topicPartitionCounts[topic.id] ?: 0) + 1
+      } catch (failure: Throwable) {
+        it.registration?.close()
+        it.topologyRegistration?.close()
+        if ((topicPartitionCounts[topic.id] ?: 0) == 0) schemas.remove(topic.id)
+        throw failure
+      }
     }
   }
 
@@ -609,19 +663,34 @@ public class InMemoryEventBus(
 
   private fun releaseStream(key: TopicScopeKey, stream: TopicStream<*>) {
     synchronized(lock) {
-      if (stream.activeCollectors > 0) stream.activeCollectors--
-      if (!closed && stream.activeCollectors == 0 && streams[key] === stream) {
-        streams.remove(key)
-        decrementActivePartitionLocked(key.scopeId)
-        stream.registration?.close()
-        val remainingPartitions = (topicPartitionCounts[key.topicId] ?: 1) - 1
-        if (remainingPartitions == 0) {
-          topicPartitionCounts.remove(key.topicId)
-          schemas.remove(key.topicId)
-        } else {
-          topicPartitionCounts[key.topicId] = remainingPartitions
-        }
+      check(stream.activeCollectors > 0) { "Active stream collector count underflow" }
+      stream.activeCollectors--
+      if (!closed && stream.activeCollectors == 0 && stream.activePublishers == 0) {
+        evictStreamLocked(key, stream)
       }
+    }
+  }
+
+  /**
+   * Releases a partition only after both its upstream collectors and publisher leases are gone.
+   *
+   * A publisher may hold an immutable routing snapshot after the final collector begins
+   * cancellation. Keeping the partition/schema registration until that publisher unwinds prevents
+   * a second schema from being admitted while the old partition is still executing.
+   * Must be called while [lock] is held.
+   */
+  private fun evictStreamLocked(key: TopicScopeKey, stream: TopicStream<*>) {
+    if (streams[key] !== stream) return
+    streams.remove(key)
+    decrementActivePartitionLocked(key.scopeId)
+    stream.registration?.close()
+    stream.topologyRegistration?.close()
+    val remainingPartitions = (topicPartitionCounts[key.topicId] ?: 1) - 1
+    if (remainingPartitions == 0) {
+      topicPartitionCounts.remove(key.topicId)
+      schemas.remove(key.topicId)
+    } else {
+      topicPartitionCounts[key.topicId] = remainingPartitions
     }
   }
 
@@ -662,25 +731,34 @@ public class InMemoryEventBus(
    */
   private fun beginPublish(topicId: String, stream: TopicStream<*>): Boolean =
     synchronized(lock) {
-      if (closed) return@synchronized false
+      if (closed || stream.activeCollectors == 0) return@synchronized false
       val key = TopicScopeKey(topicId, stream.scopeId, stream.mode)
       if (streams[key] !== stream) return@synchronized false
       val active = activePublishersByScope[stream.scopeId] ?: 0
-      check(active < Int.MAX_VALUE) {
+      check(active < Int.MAX_VALUE && stream.activePublishers < Int.MAX_VALUE) {
         "Active publisher count exhausted for scope " + stream.scopeId
       }
       activePublishersByScope[stream.scopeId] = active + 1
+      stream.activePublishers++
       true
     }
 
   /** Releases a publisher lease after admission, rejection or cancellation has fully unwound. */
-  private fun endPublish(stream: TopicStream<*>) {
+  private fun endPublish(topicId: String, stream: TopicStream<*>) {
     synchronized(lock) {
       val active = activePublishersByScope[stream.scopeId]
         ?: error("Missing publisher lease for scope " + stream.scopeId)
       check(active > 0) { "Active publisher count underflow for scope " + stream.scopeId }
+      check(stream.activePublishers > 0) { "Partition publisher lease count underflow" }
       if (active == 1) activePublishersByScope.remove(stream.scopeId)
       else activePublishersByScope[stream.scopeId] = active - 1
+      stream.activePublishers--
+      if (!closed && stream.activeCollectors == 0 && stream.activePublishers == 0) {
+        evictStreamLocked(
+          TopicScopeKey(topicId, stream.scopeId, stream.mode),
+          stream,
+        )
+      }
     }
   }
 
@@ -728,7 +806,9 @@ public class InMemoryEventBus(
     @Volatile
     var activeEmission: Job? = null
     var activeCollectors: Int = 0
+    var activePublishers: Int = 0
     var registration: SubscriptionRegistration? = null
+    var topologyRegistration: SubscriptionRegistration? = null
     private var nextSequence: Long = initialSequence
 
     fun nextSequence(): EventSequence {
@@ -755,8 +835,10 @@ private fun EventDeliveryOptions.toInMemoryBufferPolicy(): BufferPolicy {
   require(mode == DeliveryMode.BROADCAST) {
     "InMemoryEventBus requires BROADCAST delivery mode"
   }
-  require(reliability == ReliabilityLevel.EPHEMERAL) {
-    "InMemoryEventBus only supports EPHEMERAL reliability"
+  require(
+    reliability == ReliabilityLevel.EPHEMERAL || reliability == ReliabilityLevel.ORDERED,
+  ) {
+    "InMemoryEventBus supports EPHEMERAL or per-partition ORDERED reliability"
   }
   require(overflow == OverflowPolicy.SUSPEND) {
     "InMemoryEventBus only supports SUSPEND overflow"
@@ -768,4 +850,9 @@ private fun EventDeliveryOptions.toInMemoryBufferPolicy(): BufferPolicy {
     "InMemoryEventBus does not support replay"
   }
   return BufferPolicy(bufferCapacity)
+}
+
+
+private fun incrementSaturated(counter: AtomicLong) {
+  counter.updateAndGet { current -> if (current == Long.MAX_VALUE) current else current + 1L }
 }
