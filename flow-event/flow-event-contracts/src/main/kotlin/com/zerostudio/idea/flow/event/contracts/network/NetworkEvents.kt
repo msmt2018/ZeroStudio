@@ -31,14 +31,10 @@ public enum class NetworkTransportType {
 }
 
 /**
- * A default-network snapshot. CONNECTED means Android validated Internet access; UNAVAILABLE
- * means a network exists but it is not validated. [transports] is authoritative when multiple
- * transports apply; [networkType] is populated only for a single transport.
- */
-/**
- * Network-domain ConnectivityChanged metadata. The connectivity monitor, request executor, transfer owner,
- * or socket owner publishes the corresponding observed state/outcome; URLs, headers, credentials
- * and message bodies are not carried by this contract. Runtime adapters assign the routing scope.
+ * Immutable default-network snapshot published by the connectivity monitor. CONNECTED means
+ * validated Internet access; UNAVAILABLE means a network exists but is not validated. All
+ * applicable transports are captured; networkType is present only for a single transport.
+ * URLs, headers, credentials and message bodies are never carried by this contract.
  */
 public class ConnectivityChanged(
   public val connectivity: Connectivity,
