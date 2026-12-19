@@ -198,6 +198,25 @@ public class SubscriptionRegistry<T : Any> {
     return SubscriptionRegistration { releaseTopology(topicId, topology) }
   }
 
+  /**
+   * Validates an additional typed scope view against the topology lease already retained by a
+   * live partition, without acquiring another lease or publishing a new routing snapshot.
+   */
+  internal fun validateScopeTopology(topicId: String, scope: EventScope) {
+    require(topicId.isNotBlank()) { "topicId must not be blank" }
+    val topology = scope.topologyEntries()
+    synchronized(writerLock) {
+      val topicTopology = mutableTopologies[topicId]
+      for (entry in topology) {
+        val existing = topicTopology?.get(entry.id)?.topology
+        require(existing == null || existing == entry) {
+          "Conflicting scope topology for topic '$topicId' and scope '${entry.id.value}': " +
+            "registered=$existing, requested=$entry"
+        }
+      }
+    }
+  }
+
   private fun releaseTopology(topicId: String, topology: List<ScopeTopologyEntry>) {
     synchronized(writerLock) {
       val topicTopology = mutableTopologies[topicId] ?: return@synchronized
