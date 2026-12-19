@@ -351,3 +351,6 @@ internal/     InMemoryEventBus.kt
 - 已扩展 Dispatcher context、Subscription completion callback、Java-style EventTopic factory、diagnostics backpressure rejection 测试。
 - exact-head `:flow-event:flow-event-core:test :flow-event:flow-event-core:check` 尚未取得完整通过证据；当前分支 CI 正在/等待验证。没有将源码落盘状态标记为 Accepted。
 - 仍需完成剩余旧生产文件逐项审查与重构、所有测试文件地图同步、无 Java CancellationException / 无 GlobalScope 静态扫描、依赖图审查、exact-head CI、长时并发/回收验收和 JMH 原始 JSON/GC 归档。
+
+
+**补充重构（2026-12-19）**：`StreamEmissionResult.kt` 已归位到 `delivery/`，不再放在 `stream/`；`LossySampledEventStream` 强制要求 `onDropped` 回调，并在 overflow/cancel 的每个 undelivered element 上更新饱和计数；`ManagedFlowSubscription` 增加 SharedFlow/StateFlow 专用 `onSubscriptionReady` overload，回调在订阅真正注册后执行。`FlowStreamOperators` 的 channelFlow 输出显式使用 rendezvous buffer，避免隐藏的默认缓冲改变背压。
