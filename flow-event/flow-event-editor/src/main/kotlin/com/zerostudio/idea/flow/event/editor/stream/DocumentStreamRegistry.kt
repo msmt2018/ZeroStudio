@@ -36,7 +36,10 @@ public class DocumentStreamRegistry {
       "A replacement stream must use a strictly newer generation"
     }
     onRetiring(current)
-    if (!current.close(policy)) return false
+    current.close(policy)
+    // close() reports whether DRAIN completed gracefully, not whether the stream
+    // reached its terminal state. A timed-out drain is still a closed stream.
+    if (current.state.value.lifecycle != DocumentStreamLifecycle.CLOSED) return false
     if (streams.replace(documentId, current, replacement)) return true
     return streams.putIfAbsent(documentId, replacement) == null
   }
@@ -48,9 +51,11 @@ public class DocumentStreamRegistry {
     policy: DocumentStreamClosePolicy,
   ): Boolean {
     val stream = streams[documentId] ?: return true
-    val closed = stream.close(policy)
-    if (closed) streams.remove(documentId, stream)
-    return closed
+    val drained = stream.close(policy)
+    if (stream.state.value.lifecycle == DocumentStreamLifecycle.CLOSED) {
+      streams.remove(documentId, stream)
+    }
+    return drained
   }
 
   public fun size(): Int = streams.size
