@@ -47,7 +47,8 @@ class DocumentPageCache(
     while (!budget.admits(projectedResidentBytes, page.residentBytes)) {
       val candidate = evictionPolicy.selectCandidate(candidates)
         ?: return PageCacheAdmission.REJECTED_PINNED_BUDGET
-      val removed = entries.remove(candidate) ?: run {
+      val removed = entries.remove(candidate)
+      if (removed == null) {
         candidates.removeAll { it.pageIndex == candidate }
         continue
       }
