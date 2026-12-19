@@ -225,12 +225,12 @@ public fun <T> Flow<T>.debounceWithClock(
               if (result.isClosed) {
                 upstreamCompleted = true
               } else {
-              val value = result.getOrThrow()
-              generation++
-              val token = generation
-              pending = Pending(token, value)
-              timer?.cancel()
-              val deadline = clock.nowNanos() + timeoutNanos
+                val value = result.getOrThrow()
+                generation++
+                val token = generation
+                pending = Pending(token, value)
+                timer?.cancel()
+                val deadline = clock.nowNanos() + timeoutNanos
                 timer = launch {
                   clock.awaitUntil(deadline)
                   timerSignals.send(token)
