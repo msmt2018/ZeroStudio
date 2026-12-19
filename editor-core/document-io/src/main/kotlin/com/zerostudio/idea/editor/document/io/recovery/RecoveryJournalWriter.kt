@@ -44,16 +44,23 @@ class RecoveryJournalWriter(
     job = scope.launch {
       var pending = 0
       var lastVersion: DocumentVersion? = null
+      var lastSequence: Long? = null
       try {
-        lastVersion = store.lastRecord()?.resultVersion
+        val tail = store.lastRecord()
+        lastVersion = tail?.resultVersion
+        lastSequence = tail?.sequence
         for (command in queue) {
           when (command) {
             is Command.Append -> {
               if (lastVersion != null && command.record.baseVersion != lastVersion) {
                 throw IllegalStateException("Recovery journal version gap before sequence ${command.record.sequence}")
               }
+              if (lastSequence != null && command.record.sequence != lastSequence!! + 1L) {
+                throw IllegalStateException("Recovery journal sequence gap before sequence ${command.record.sequence}")
+              }
               store.append(command.record)
               lastVersion = command.record.resultVersion
+              lastSequence = command.record.sequence
               pending++
             }
             is Command.FullReplacement -> {
@@ -61,6 +68,9 @@ class RecoveryJournalWriter(
               try {
                 if (lastVersion != null && request.baseVersion != lastVersion) {
                   throw IllegalStateException("Recovery journal version gap before full-replacement checkpoint")
+                }
+                if (lastSequence != null && request.sequence != lastSequence!! + 1L) {
+                  throw IllegalStateException("Recovery journal sequence gap before full-replacement checkpoint")
                 }
                 val checkpoints = checkpointStore
                   ?: throw IllegalStateException("Recovery checkpoint store is not configured")
@@ -82,6 +92,7 @@ class RecoveryJournalWriter(
                     ),
                   )
                   lastVersion = request.resultVersion
+                  lastSequence = request.sequence
                   pending++
                 } catch (failure: Throwable) {
                   checkpoints.delete(checkpoint)
