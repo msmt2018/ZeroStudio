@@ -129,7 +129,8 @@ class DocumentSaveCoordinator(
       }
       val outputBom = targetBom
       val charset = BomCodec.effectiveCharset(baseCharset, outputBom)
-      output = provider.openOutput(destination, options.atomicReplace)
+      val outputHandle = provider.openOutput(destination, options.atomicReplace)
+      output = outputHandle
       val dominant = listOf(
         LineEndingKind.CRLF to (initial.lineEndingCounts["CRLF"] ?: 0L),
         LineEndingKind.LF to (initial.lineEndingCounts["LF"] ?: 0L),
@@ -143,7 +144,7 @@ class DocumentSaveCoordinator(
         insertFinalNewline = options.insertFinalNewline,
         trimTrailingWhitespace = options.trimTrailingWhitespace,
       )
-      val result = withContext(Dispatchers.IO) { saver.save(snapshot, output, plan) }
+      val result = withContext(Dispatchers.IO) { saver.save(snapshot, outputHandle, plan) }
       output = null
       metadataStore.update(snapshot.documentId) { it.copy(resource = result.outputMetadata) }
       return SaveResult.Saved(result.snapshotVersion)
