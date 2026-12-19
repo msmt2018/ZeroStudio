@@ -29,6 +29,26 @@ class CrossPageCarryStateTest {
     assertEquals(3, copy.parserContinuation.size)
   }
 
+  @Test fun byteArraysUseContentValueSemantics() {
+    val first = CrossPageCarryState(
+      pendingUtf8Bytes = byteArrayOf(0xE2.toByte(), 0x82.toByte()),
+      pendingCarriageReturn = true,
+      parserContinuation = byteArrayOf(1, 2, 3),
+      tokenContinuation = byteArrayOf(4, 5),
+    )
+    val equal = CrossPageCarryState(
+      pendingUtf8Bytes = byteArrayOf(0xE2.toByte(), 0x82.toByte()),
+      pendingCarriageReturn = true,
+      parserContinuation = byteArrayOf(1, 2, 3),
+      tokenContinuation = byteArrayOf(4, 5),
+    )
+    val different = equal.copy(tokenContinuation = byteArrayOf(4, 6))
+
+    assertEquals(first, equal)
+    assertEquals(first.hashCode(), equal.hashCode())
+    assertTrue(first != different)
+  }
+
   @Test(expected = IllegalArgumentException::class)
   fun rejectsContinuationExceedingBound() {
     CrossPageCarryState(parserContinuation = ByteArray(5), maximumParserContinuationBytes = 4)
