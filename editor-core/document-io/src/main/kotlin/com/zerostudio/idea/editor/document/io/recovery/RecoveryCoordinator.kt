@@ -19,9 +19,26 @@ class RecoveryCoordinator(
     return document.addCommittedTransactionListener { transaction ->
       val next = sequence.incrementAndGet()
       if (transaction.isFullReplacement) {
-        // The transaction API does not carry the replacement payload. Never append an unreplayable
-        // marker; report the durability gap so the host can schedule an exact-version checkpoint.
-        onDurabilityFailure(document.id.value, transaction)
+        val snapshot = runCatching { document.snapshot() }.getOrNull()
+        if (snapshot == null || snapshot.version != transaction.newVersion) {
+          snapshot?.close()
+          onDurabilityFailure(document.id.value, transaction)
+          return@addCommittedTransactionListener
+        }
+        val request = RecoveryCheckpointRequest(
+          snapshot = snapshot,
+          metadata = metadata,
+          sequence = next,
+          sourceUri = metadata.resource.uri.toString(),
+          transactionId = transaction.transactionId,
+          baseVersion = transaction.previousVersion,
+          resultVersion = transaction.newVersion,
+          origin = transaction.origin,
+        )
+        if (!writer.offerFullReplacement(request)) {
+          snapshot.close()
+          onDurabilityFailure(document.id.value, transaction)
+        }
         return@addCommittedTransactionListener
       }
       val record = RecoveryRecord(
