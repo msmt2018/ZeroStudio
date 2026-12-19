@@ -64,36 +64,41 @@ class EncodingChangeCoordinator(
         override fun write(value: Int) = Unit
         override fun write(bytes: ByteArray, offset: Int, length: Int) = Unit
       }
-      val session = encoder.session(sink, target, bom, request.unmappableCharacterPolicy == UnmappableCharacterPolicy.REPLACE)
-      var offset = 0L
-      var unmappableCodePoints = 0L
-      try {
-        while (offset < snapshot.byteLength) {
-          val chunk = snapshot.read(
-            com.zerostudio.idea.editor.api.model.TextRange(
-              com.zerostudio.idea.editor.api.model.TextOffset(offset),
-              com.zerostudio.idea.editor.api.model.TextOffset(snapshot.byteLength),
-            ),
-            readBufferBytes,
-          )
-          check(chunk.range.end.byteOffset > offset) { "Snapshot read made no forward progress" }
-          if (!baseTarget.newEncoder().canEncode(chunk.text)) {
-            var index = 0
-            while (index < chunk.text.length) {
-              val codePoint = Character.codePointAt(chunk.text, index)
-              val value = String(Character.toChars(codePoint))
-              if (!baseTarget.newEncoder().canEncode(value)) unmappableCodePoints++
-              index += Character.charCount(codePoint)
+      val encoded = try {
+        withContext(Dispatchers.Default) {
+          val session = encoder.session(sink, target, bom, request.unmappableCharacterPolicy == UnmappableCharacterPolicy.REPLACE)
+          var offset = 0L
+          var unmappableCodePoints = 0L
+          while (offset < snapshot.byteLength) {
+            val chunk = snapshot.read(
+              com.zerostudio.idea.editor.api.model.TextRange(
+                com.zerostudio.idea.editor.api.model.TextOffset(offset),
+                com.zerostudio.idea.editor.api.model.TextOffset(snapshot.byteLength),
+              ),
+              readBufferBytes,
+            )
+            check(chunk.range.end.byteOffset > offset) { "Snapshot read made no forward progress" }
+            if (!baseTarget.newEncoder().canEncode(chunk.text)) {
+              var index = 0
+              while (index < chunk.text.length) {
+                val codePoint = Character.codePointAt(chunk.text, index)
+                val value = String(Character.toChars(codePoint))
+                if (!baseTarget.newEncoder().canEncode(value)) unmappableCodePoints++
+                index += Character.charCount(codePoint)
+              }
             }
+            session.write(chunk.text)
+            offset = chunk.range.end.byteOffset
           }
-          session.write(chunk.text)
-          offset = chunk.range.end.byteOffset
+          session.finish()
+          session.bytesWritten to unmappableCodePoints
         }
-        session.finish()
       } catch (failure: CharacterCodingException) {
         return rejectedPreview(documentId, snapshot.version, current, snapshot.byteLength,
           EncodingChangeRejection.UNMAPPABLE_CHARACTERS, failure.message)
       }
+      val outputByteLength = encoded.first
+      val unmappableCodePoints = encoded.second
       val proposed = current.copy(outputEncoding = request.targetEncoding, outputBom = bom)
       val warnings = buildSet {
         if (registry.find(request.targetEncoding)?.isStateful == true) add(EncodingChangeWarning.OUTPUT_ENCODING_IS_STATEFUL)
@@ -105,7 +110,7 @@ class EncodingChangeCoordinator(
         currentState = current,
         proposedState = proposed,
         originalByteLength = snapshot.byteLength,
-        estimatedOutputByteLength = session.bytesWritten,
+        estimatedOutputByteLength = outputByteLength,
         unmappableCodePointCount = unmappableCodePoints,
         invalidByteSequenceCount = null,
         preservesUnicodeText = unmappableCodePoints == 0L,
