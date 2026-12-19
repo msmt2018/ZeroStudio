@@ -6,6 +6,7 @@ import com.zerostudio.idea.flow.event.contracts.ai.ConversationTransition
 import com.zerostudio.idea.flow.event.contracts.collaboration.CollaborationTopics
 import com.zerostudio.idea.flow.event.contracts.collaboration.Presence
 import com.zerostudio.idea.flow.event.contracts.collaboration.PresenceChanged
+import com.zerostudio.idea.flow.event.contracts.common.ActionId
 import com.zerostudio.idea.flow.event.contracts.common.ActorId
 import com.zerostudio.idea.flow.event.contracts.common.BreakpointId
 import com.zerostudio.idea.flow.event.contracts.common.ConversationId
@@ -120,7 +121,7 @@ class DomainTopicSubscriptionTest {
 
     val bus = InMemoryEventBus()
     try {
-      assertTopicDelivers(bus, InteractionTopics.events, ActionTriggered("open.command.palette"))
+      assertTopicDelivers(bus, InteractionTopics.events, ActionTriggered(ActionId("open.command.palette")))
       assertTopicDelivers(
         bus,
         EditorTopics.events,
