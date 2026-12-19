@@ -94,7 +94,11 @@ class LineEndingMap private constructor(
     private fun pack(runs: List<Run>): ByteArray {
       val builder = Builder()
       runs.forEach { run ->
-        repeat(Math.toIntExact(run.lineCount)) { builder.append(run.kind) }
+        var remaining = run.lineCount
+        while (remaining > 0L) {
+          builder.append(run.kind)
+          remaining--
+        }
       }
       return builder.build().packedBytes()
     }
