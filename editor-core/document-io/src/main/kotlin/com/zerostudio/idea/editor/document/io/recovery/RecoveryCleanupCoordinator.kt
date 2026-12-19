@@ -9,9 +9,11 @@ class RecoveryCleanupCoordinator(
 ) {
   suspend fun afterDurableSave(savedVersion: DocumentVersion, latestDocumentVersion: DocumentVersion) {
     require(savedVersion.value <= latestDocumentVersion.value)
-    if (savedVersion == latestDocumentVersion && writer.clearIfVersion(savedVersion)) {
+    if (savedVersion == latestDocumentVersion) {
       val checkpoints = checkpointsForDocument()
-      if (checkpointStore != null) checkpoints.forEach { checkpointStore.delete(it) }
+      if (writer.clearIfVersion(savedVersion) && checkpointStore != null) {
+        checkpoints.forEach { checkpointStore.delete(it) }
+      }
     }
   }
 }
