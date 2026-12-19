@@ -27,6 +27,7 @@ class ManagedDocumentOutputHandle(
 ) : DocumentOutputHandle {
   private val stateRef = AtomicReference(DocumentOutputState.NEW)
   private val operationMutex = Mutex()
+  @Volatile private var committedMetadata: DocumentResourceMetadata? = null
   override val state: DocumentOutputState get() = stateRef.get()
 
   @Synchronized
@@ -59,11 +60,12 @@ class ManagedDocumentOutputHandle(
 
   override suspend fun commit(): DocumentResourceMetadata = operationMutex.withLock {
     when (stateRef.get()) {
-      DocumentOutputState.COMMITTED -> return@withLock metadata
+      DocumentOutputState.COMMITTED -> return@withLock (committedMetadata ?: metadata)
       DocumentOutputState.PREPARED -> Unit
       else -> throw DocumentIoFailure.InvalidState("Cannot commit output in ${stateRef.get()}")
     }
     val result = commitAction()
+    committedMetadata = result
     stateRef.set(DocumentOutputState.COMMITTED)
     result
   }
@@ -77,10 +79,12 @@ class ManagedDocumentOutputHandle(
     try { output.close() } finally { abortAction() }
   }
 
+  @Synchronized
   override fun close() {
-    val previous = stateRef.getAndSet(DocumentOutputState.ABORTED)
+    val previous = stateRef.get()
     if (previous == DocumentOutputState.NEW || previous == DocumentOutputState.WRITING ||
       previous == DocumentOutputState.PREPARED) {
+      stateRef.set(DocumentOutputState.ABORTED)
       runCatching { output.close() }
       runCatching { closeAction() }
     }
