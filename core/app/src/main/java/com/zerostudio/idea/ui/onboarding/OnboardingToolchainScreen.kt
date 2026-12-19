@@ -1,218 +1,511 @@
+/*
+ * This file is part of ZeroStudio.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 package com.zerostudio.idea.ui.onboarding
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.InstallMobile
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.SettingsSuggest
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.state.ToggleableState
-import com.zerostudio.idea.repository.sdkmanager.models.InstallStatus
-import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
-import com.zerostudio.idea.ui.compose.adaptive.ZeroStudioCenteredContent
-import dev.chrisbanes.haze.HazeState
+import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
+import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
+import com.zerostudio.idea.common.compose.components.SquircleProgressButton
+import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
+import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OnboardingToolchainScreen(
+  setupViewModel: ToolchainInstallViewModel,
+  onPrevious: () -> Unit,
+  onFinish: () -> Unit,
+  completionError: String?,
+  isCompleting: Boolean,
+  onClearCompletionError: () -> Unit,
+  onTelemetry: (String) -> Unit
+) {
+  val haptic = LocalHapticFeedback.current
+  val nodes by setupViewModel.treeNodes.collectAsStateWithLifecycle()
+  val loading by setupViewModel.isLoading.collectAsStateWithLifecycle()
+  val sdkmanInstalled by setupViewModel.sdkmanInstalled.collectAsStateWithLifecycle()
+  val sdkmanSelectedJavaVersion by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
+  val installState by setupViewModel.installState.collectAsStateWithLifecycle()
+
+  var selectedSdk by rememberSaveable { mutableStateOf("35") }
+  var selectedBuildTools by rememberSaveable { mutableStateOf("35.0.0") }
+  var selectedNdk by rememberSaveable { mutableStateOf("27.2.12479018") }
+  var selectedCmake by rememberSaveable { mutableStateOf("3.30.5") }
+  var selectedJdk by rememberSaveable { mutableStateOf("17") }
+  var installGit by rememberSaveable { mutableStateOf(true) }
+  var installSsh by rememberSaveable { mutableStateOf(true) }
+  var applyNdkFix by rememberSaveable { mutableStateOf(true) }
+  var applyCmakePatch by rememberSaveable { mutableStateOf(true) }
+  var advancedOptionsExpanded by rememberSaveable { mutableStateOf(false) }
+  var expandedDropdown by rememberSaveable { mutableStateOf<String?>(null) }
+  val isInstalling = installState.isInstalling
+  val installComplete = installState.isComplete
+  val installError = installState.error
+  val installProgress = installState.progress
+  val logs = installState.logLines
+
+  val buildToolsGroup = nodes.firstOrNull { it.componentType == "build-tools" || it.name == "Build-Tools" }
+  val ndkGroup = nodes.firstOrNull { it.componentType == "ndk" || it.name.startsWith("NDK") }
+  val cmakeGroup = nodes.firstOrNull { it.componentType == "cmake" || it.name == "CMake" }
+  val buildToolsOptions = buildToolsGroup?.children?.map { it.revision }?.takeIf { it.isNotEmpty() }
+    ?: listOf("35.0.0", "34.0.0", "33.0.3")
+  val ndkOptions = ndkGroup?.children?.map { it.revision }?.takeIf { it.isNotEmpty() }
+    ?: listOf("27.2.12479018", "26.3.11579264", "25.2.9519653")
+  val cmakeOptions = cmakeGroup?.children?.map { it.revision }?.takeIf { it.isNotEmpty() }
+    ?: listOf("3.30.5", "3.22.1")
+
+  androidx.compose.runtime.LaunchedEffect(nodes) {
+    if (buildToolsGroup?.children?.none { it.revision == selectedBuildTools } == true) {
+      selectedBuildTools = buildToolsOptions.first()
+    }
+    if (ndkGroup?.children?.none { it.revision == selectedNdk } == true) {
+      selectedNdk = ndkOptions.first()
+    }
+    if (cmakeGroup?.children?.none { it.revision == selectedCmake } == true) {
+      selectedCmake = cmakeOptions.first()
+    }
+  }
+
+  Column(
+    modifier = Modifier
+      .fillMaxSize()
+      .verticalScroll(rememberScrollState())
+      .padding(top = 8.dp, bottom = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp)
+  ) {
+    LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = RoundedCornerShape(12.dp)) {
+            Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.padding(10.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
+          }
+          Column(modifier = Modifier.weight(1f)) {
+            Text("SDK 与工具链", style = MaterialTheme.typography.headlineMedium)
+            Text("为每个构建工具选择目标版本与附加环境。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+        }
+        Text(
+          "默认启用 NDK 与 CMake 兼容性补丁；可在高级安装选项中调整。",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+      }
+    }
+
+    LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text("SDK 与构建工具链", style = MaterialTheme.typography.titleMedium)
+          Text(
+            if (loading) "正在读取清单…" else "已选 4 项 · 当前构建配置",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary
+          )
+        }
+        ToolchainDropdownRow(
+          title = "Android SDK Platform",
+          subtitle = "必选核心组件",
+          currentValue = "API $selectedSdk",
+          expanded = expandedDropdown == "sdk",
+          options = listOf("35", "34", "33"),
+          onToggle = { expandedDropdown = if (expandedDropdown == "sdk") null else "sdk" },
+          onSelect = { selectedSdk = it; setupViewModel.resetInstallState(); expandedDropdown = null }
+        )
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        ToolchainDropdownRow(
+          title = "Build-Tools",
+          subtitle = "aapt2 / d8 / d8 desugaring",
+          currentValue = selectedBuildTools,
+          expanded = expandedDropdown == "build-tools",
+          options = buildToolsOptions,
+          onToggle = { expandedDropdown = if (expandedDropdown == "build-tools") null else "build-tools" },
+          onSelect = { selectedBuildTools = it; setupViewModel.resetInstallState(); expandedDropdown = null }
+        )
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        ToolchainDropdownRow(
+          title = "Android NDK",
+          subtitle = "Side-by-side 原生编译链",
+          currentValue = selectedNdk.let { if (it.startsWith("29.")) "r29" else if (it.startsWith("27.2")) "r27c" else it },
+          expanded = expandedDropdown == "ndk",
+          options = ndkOptions,
+          onToggle = { expandedDropdown = if (expandedDropdown == "ndk") null else "ndk" },
+          onSelect = { selectedNdk = it; setupViewModel.resetInstallState(); expandedDropdown = null }
+        )
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+        ToolchainDropdownRow(
+          title = "CMake",
+          subtitle = "原生 C/C++ 构建系统",
+          currentValue = selectedCmake,
+          expanded = expandedDropdown == "cmake",
+          options = cmakeOptions,
+          onToggle = { expandedDropdown = if (expandedDropdown == "cmake") null else "cmake" },
+          onSelect = { selectedCmake = it; setupViewModel.resetInstallState(); expandedDropdown = null }
+        )
+      }
+    }
+
+    LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Icon(Icons.Rounded.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+          Column(modifier = Modifier.weight(1f)) {
+            Text("OpenJDK · 构建运行时", style = MaterialTheme.typography.titleMedium)
+            Text("安装到 ZeroStudio 构建环境；Linux RootFS 的 Java 版本已在上一页通过 SDKMAN 安装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("RootFS JDK：${sdkmanSelectedJavaVersion ?: "未选择"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+          }
+          Text("JDK $selectedJdk LTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+          listOf("17", "21").forEach { version ->
+            ToolchainChoiceChip(
+              label = "JDK $version",
+              selected = selectedJdk == version,
+              onClick = {
+                selectedJdk = version
+                setupViewModel.resetInstallState()
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onTelemetry("SegmentTick")
+              }
+            )
+          }
+        }
+      }
+    }
+
+    ToolchainAdvancedOptions(
+      expanded = advancedOptionsExpanded,
+      onExpandedChange = { advancedOptionsExpanded = it },
+      installGit = installGit,
+      onInstallGitChange = { installGit = it; setupViewModel.resetInstallState() },
+      installSsh = installSsh,
+      onInstallSshChange = { installSsh = it; setupViewModel.resetInstallState() },
+      applyNdkFix = applyNdkFix,
+      onApplyNdkFixChange = { applyNdkFix = it; setupViewModel.resetInstallState() },
+      applyCmakePatch = applyCmakePatch,
+      onApplyCmakePatchChange = { applyCmakePatch = it; setupViewModel.resetInstallState() }
+    )
+
+
+
+    if (completionError != null) {
+      LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(16.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(12.dp),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            completionError,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+          )
+          TextButton(onClick = onClearCompletionError) { Text("知道了") }
+        }
+      }
+    }
+
+    if (isInstalling || logs.isNotEmpty()) {
+      LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(18.dp)) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(12.dp),
+          verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+          Row(horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(if (isInstalling) "正在安装工具链" else if (installComplete) "工具链安装完成" else "安装日志", style = MaterialTheme.typography.titleSmall)
+            Text("${(installProgress * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+          }
+          androidx.compose.material3.LinearProgressIndicator(progress = { installProgress }, modifier = Modifier.fillMaxWidth())
+          Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            logs.takeLast(8).forEach { line ->
+              Text(line, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          }
+        }
+      }
+    }
+
+    if (installError != null) {
+      Text(installError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+
+    LiquidGlassSurface(level = LiquidGlassLevel.CTA, shape = CircleShape) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(CircleShape)
+          .clickable(enabled = !isInstalling && !installComplete && !loading) {
+            setupViewModel.installToolchain(
+              ToolchainInstallOptions(
+                jdkVersion = selectedJdk,
+                sdkApi = selectedSdk,
+                buildTools = selectedBuildTools,
+                ndkRevision = selectedNdk,
+                cmakeRevision = selectedCmake,
+                installGit = installGit,
+                installSsh = installSsh,
+                applyNdkFix = applyNdkFix,
+                applyCmakePatch = applyCmakePatch
+              )
+            )
+          }
+          .padding(horizontal = 18.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          when {
+            isInstalling -> "正在安装…"
+            installComplete -> "工具链已安装"
+            else -> "开始安装工具链"
+          },
+          style = MaterialTheme.typography.titleMedium
+        )
+        if (isInstalling) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        else Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+      }
+    }
+
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      SquircleProgressButton(
+        currentStep = 3,
+        width = 56.dp,
+        icon = androidx.compose.material.icons.automirrored.rounded.ArrowBack,
+        contentDescriptionText = "上一页，当前第 4 页",
+        onClick = {
+          haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+          onTelemetry("SegmentTick")
+          onPrevious()
+        }
+      )
+      SquircleProgressButton(
+        currentStep = 3,
+        width = 176.dp,
+        text = if (isCompleting) "正在校验环境…" else "进入应用",
+        icon = Icons.Rounded.ChevronRight,
+        contentDescriptionText = "完成引导并进入应用",
+        enabled = installComplete && sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank() && !isCompleting,
+        onClick = {
+          if (installComplete && sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank()) {
+            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+            onTelemetry("ToggleOn")
+            onClearCompletionError()
+            onFinish()
+          }
+        }
+      )
+    }
+  }
+}
+
 
 @Composable
-internal fun OnboardingToolchainScreen(
-    hazeState: HazeState,
-    sdkmanInstalled: Boolean,
-    javaVersions: List<String>,
-    sdkmanInstalling: Boolean,
-    sdkmanError: String?,
-    nodes: List<SdkTreeNode>,
-    loading: Boolean,
-    installRunning: Boolean,
-    installProgress: Float,
-    installLog: String,
-    toolchainError: String?,
-    selectedJdk: String,
-    installGit: Boolean,
-    installSsh: Boolean,
-    onJdkChange: (String) -> Unit,
-    onGitChange: (Boolean) -> Unit,
-    onSshChange: (Boolean) -> Unit,
-    onToggleNode: (SdkTreeNode) -> Unit,
-    onExpandNode: (SdkTreeNode) -> Unit,
-    onInstallToolchain: () -> Unit,
-    onInstallSdkman: () -> Unit,
-    onInstallJava: (String) -> Unit,
+private fun ToolchainAdvancedOptions(
+  expanded: Boolean,
+  onExpandedChange: (Boolean) -> Unit,
+  installGit: Boolean,
+  onInstallGitChange: (Boolean) -> Unit,
+  installSsh: Boolean,
+  onInstallSshChange: (Boolean) -> Unit,
+  applyNdkFix: Boolean,
+  onApplyNdkFixChange: (Boolean) -> Unit,
+  applyCmakePatch: Boolean,
+  onApplyCmakePatchChange: (Boolean) -> Unit
 ) {
-    var versionsExpanded by remember { mutableStateOf(false) }
-    ZeroStudioCenteredContent(Modifier.fillMaxSize().padding(horizontal = 24.dp), maxWidth = 760.dp) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(top = 12.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("SDK 与工具链", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text(
-                        "选择 Android SDK、Build-Tools、NDK 与 CMake 版本。JDK 将在终端运行时就绪后安装，避免在未初始化的终端环境中执行安装。",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            item {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("JDK / OpenJDK", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Text("安装到 ZeroStudio 的 Termux 工具链目录，供 IDE 编译、Gradle Tooling API 与语言服务使用。SDKMAN 可额外管理 Linux RootFS 内的 Java 发行版。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            listOf("17", "21").forEach { version ->
-                                Row(Modifier.weight(1f).clickable { onJdkChange(version) }, verticalAlignment = Alignment.CenterVertically) {
-                                    RadioButton(selected = selectedJdk == version, onClick = { onJdkChange(version) })
-                                    Text("JDK $version")
-                                }
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(checked = installGit, onCheckedChange = onGitChange)
-                            Text("Git", Modifier.weight(1f))
-                            Checkbox(checked = installSsh, onCheckedChange = onSshChange)
-                            Text("OpenSSH")
-                        }
-                    }
-                }
-            }
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Android SDK 组件", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    if (loading) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator()
-                            Text("正在获取可用组件与版本清单…", Modifier.padding(start = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    } else if (nodes.isEmpty()) {
-                        Text("未能读取 SDK 组件清单。检查网络后可重试。", color = MaterialTheme.colorScheme.error)
-                    } else {
-                        nodes.forEach { node -> SdkNodeCard(node, onToggleNode, onExpandNode) }
-                    }
-                }
-            }
-            item {
-                Button(
-                    onClick = onInstallToolchain,
-                    enabled = !installRunning && !loading && nodes.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (installRunning) CircularProgressIndicator(strokeWidth = 2.dp)
-                    Text(if (installRunning) "正在安装工具链…" else "安装所选工具链", Modifier.padding(start = 8.dp))
-                }
-                if (toolchainError != null) Text(toolchainError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                if (installRunning) {
-                    LinearProgressIndicator(progress = { installProgress.coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
-                    if (installLog.isNotBlank()) Text(installLog, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            item {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Code, null, tint = MaterialTheme.colorScheme.primary)
-                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                                Text("SDKMAN! · Linux RootFS Java", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(if (sdkmanInstalled) "SDKMAN 已安装 · ${javaVersions.size} 个可用 Java 版本" else "安装到共享目录 /opt/zerostudio/sdkman", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            if (sdkmanInstalled) Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                        Button(onClick = onInstallSdkman, enabled = !sdkmanInstalling, modifier = Modifier.fillMaxWidth()) {
-                            if (sdkmanInstalling) CircularProgressIndicator(strokeWidth = 2.dp)
-                            Text(if (sdkmanInstalled) "重新获取 Java 版本" else "安装 SDKMAN", Modifier.padding(start = 8.dp))
-                        }
-                        if (sdkmanError != null) Text(sdkmanError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                        if (sdkmanInstalled) {
-                            Row(Modifier.fillMaxWidth().clickable { versionsExpanded = !versionsExpanded }, verticalAlignment = Alignment.CenterVertically) {
-                                Text("可用 Java 版本", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                                Text(javaVersions.size.toString(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Icon(if (versionsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
-                            }
-                            AnimatedVisibility(versionsExpanded) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    javaVersions.forEach { version ->
-                                        Row(Modifier.fillMaxWidth().clickable { onInstallJava(version) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(version, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                            Text("安装", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+  LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onExpandedChange(!expanded) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+      ) {
+        Column(modifier = Modifier.weight(1f)) {
+          Text("高级安装选项", style = MaterialTheme.typography.titleMedium)
+          Text("Git / SSH 与 NDK、CMake 兼容补丁", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null)
+      }
+      AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          ToolchainToggleRow("安装 Git", "为版本控制和源码获取准备 Git", installGit, onInstallGitChange)
+          ToolchainToggleRow("安装 OpenSSH", "为远程开发和 SSH 连接准备客户端", installSsh, onInstallSshChange)
+          ToolchainToggleRow("应用 NDK 兼容补丁", "修复 Android NDK 在当前运行环境中的兼容问题", applyNdkFix, onApplyNdkFixChange)
+          ToolchainToggleRow("应用 CMake 兼容补丁", "修复 CMake 工具链和路径兼容问题", applyCmakePatch, onApplyCmakePatchChange)
+        }
+      }
     }
+  }
 }
 
 @Composable
-private fun SdkNodeCard(
-    node: SdkTreeNode,
-    onToggleNode: (SdkTreeNode) -> Unit,
-    onExpandNode: (SdkTreeNode) -> Unit,
+private fun ToolchainToggleRow(
+  title: String,
+  summary: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit
 ) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(
-                    checked = node.checkedState == ToggleableState.On,
-                    onCheckedChange = { onToggleNode(node) },
-                )
-                Text(node.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                if (node.isGroup) {
-                    TextButton(onClick = { onExpandNode(node) }) {
-                        Icon(if (node.isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
-                    }
-                } else if (node.status == InstallStatus.INSTALLED) {
-                    Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
-                }
-            }
-            AnimatedVisibility(node.isGroup && node.isExpanded) {
-                Column(Modifier.padding(start = 12.dp)) {
-                    node.children.forEach { child ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                checked = child.checkedState == ToggleableState.On,
-                                onCheckedChange = { onToggleNode(child) },
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(child.name, style = MaterialTheme.typography.bodyMedium)
-                                if (child.status == InstallStatus.INSTALLED) Text("已安装", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Column(modifier = Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(title, style = MaterialTheme.typography.titleSmall)
+      Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    Switch(checked = checked, onCheckedChange = onCheckedChange)
+  }
+}
+
+@Composable
+private fun ToolchainDropdownRow(
+  title: String,
+  subtitle: String,
+  currentValue: String,
+  expanded: Boolean,
+  options: List<String>,
+  onToggle: () -> Unit,
+  onSelect: (String) -> Unit
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically
+    ) {
+      Column(modifier = Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Row(
+        modifier = Modifier
+          .clip(RoundedCornerShape(14.dp))
+          .clickable(onClick = onToggle)
+          .background(MaterialTheme.colorScheme.surfaceContainerLow)
+          .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+      ) {
+        Text(currentValue, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, contentDescription = null, modifier = Modifier.size(17.dp))
+      }
+    }
+    AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(14.dp))
+          .background(MaterialTheme.colorScheme.surfaceContainerLow)
+          .padding(5.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+      ) {
+        options.forEach { option ->
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(9.dp))
+              .clickable { onSelect(option) }
+              .background(if (option == currentValue || currentValue.endsWith(option)) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+              .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text(option, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+            if (option == currentValue || currentValue.endsWith(option)) {
+              Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun ToolchainChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
+  LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = CircleShape) {
+    Text(
+      label,
+      modifier = Modifier
+        .clip(CircleShape)
+        .clickable(onClick = onClick)
+        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+        .padding(horizontal = 12.dp, vertical = 8.dp),
+      style = MaterialTheme.typography.labelSmall,
+      color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    )
+  }
 }
