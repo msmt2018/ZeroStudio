@@ -13,13 +13,4 @@
         <item>*.txt</item>
         <item>*.properties</item>
     </string-array>
-
-    <!-- Breakpoint condition dialog - common log message templates -->
-    <string-array name="debugger_bcd_log_templates">
-        <item>name = ${name}</item>
-        <item>${name} = ${name}</item>
-        <item>thread=${Thread.currentThread().getName()}</item>
-        <item>elapsed=${System.nanoTime()}</item>
-        <item>toString=${obj}</item>
-    </string-array>
 </resources>
