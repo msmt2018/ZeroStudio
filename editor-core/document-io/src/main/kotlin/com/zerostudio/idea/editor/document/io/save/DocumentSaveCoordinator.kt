@@ -112,7 +112,7 @@ class DocumentSaveCoordinator(
     try {
       val provider = router.resolve(destination)
       if (checkSourceConflict) {
-        val checkpoint = SaveVersionCheckpoint(snapshot.version, initial.resource.providerRevision, initial.resource.uri.toString())
+        val checkpoint = SaveVersionCheckpoint(snapshot.version, initial.resource.providerRevision, initial.resource.uri.toString(), initial.resource.byteLength, initial.resource.modifiedAtMillis)
         val observed = runCatching { provider.metadata(destination) }.getOrNull()
         if (observed != null && conflictDetector.hasConflict(checkpoint, observed)) {
           return SaveResult.Conflict(snapshot.version)
