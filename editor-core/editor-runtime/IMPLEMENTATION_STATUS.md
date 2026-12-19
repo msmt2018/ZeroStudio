@@ -8,7 +8,7 @@
 
 ## Mainline location
 
-The editor-event capability is a logical component inside the consolidated `:editor-core:editor-runtime` project. It is **not** a standalone `:editor-core:editor-event` Gradle module. The source tree contains three production Kotlin files and one test Kotlin file.
+The editor-event capability is a logical component inside the consolidated `:editor-core:editor-runtime` project. It is **not** a standalone `:editor-core:editor-event` Gradle module. The exact branch source inventory contains 30 production Kotlin files and 8 test Kotlin files under `src/main` and `src/test`; this count is a physical file inventory, not a claim that every integration path is complete.
 
 ## Production implementation
 
