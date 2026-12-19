@@ -47,6 +47,10 @@ class RecoveryReplayEngine(
           stopped = "Host rejected full-replacement checkpoint restoration"
           return@forEachRecord
         }
+        if (document.version != record.resultVersion) {
+          stopped = "Host restored checkpoint at an unexpected document version"
+          return@forEachRecord
+        }
         applied++
         return@forEachRecord
       }
