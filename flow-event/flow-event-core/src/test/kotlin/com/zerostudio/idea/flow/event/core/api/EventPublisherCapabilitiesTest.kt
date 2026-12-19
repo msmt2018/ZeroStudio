@@ -11,6 +11,18 @@ class EventPublisherCapabilitiesTest {
   }
 
   @Test
+  fun inMemoryDescriptorsAcceptTheFullConfiguredIntegerCapacityRange() {
+    EventPublisherCapabilities.IN_MEMORY_BROADCAST.requireSupports(
+      replay = true,
+      bufferCapacity = Int.MAX_VALUE,
+    )
+    EventPublisherCapabilities.IN_MEMORY_SCOPED_BUS.requireSupports(
+      orderedPerPartition = true,
+      bufferCapacity = Int.MAX_VALUE,
+    )
+  }
+
+  @Test
   fun capabilityDescriptorCanRepresentExternalDurableBackend() {
     val durableBackend = EventPublisherCapabilities(
       replay = true,
