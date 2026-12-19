@@ -1,5 +1,6 @@
 package com.zerostudio.idea.flow.event.core.subscription
 
+import com.zerostudio.idea.flow.event.core.model.requireIdentifier
 import com.zerostudio.idea.flow.event.core.scope.EventScope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 
@@ -16,6 +17,6 @@ public data class SubscriptionSpec<T : Any>(
   public val value: T,
 ) {
   init {
-    require(topicId.isNotBlank()) { "topicId must not be blank" }
+    requireIdentifier(topicId, "topicId")
   }
 }
