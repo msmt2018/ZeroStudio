@@ -59,8 +59,15 @@ class NetworkConnectivityInvariantTest {
     assertRejected {
       ConnectivityChanged(
         connectivity = Connectivity.CONNECTED,
-        networkType = "wifi",
+        networkType = NetworkTransportType.WIFI,
         transports = setOf(NetworkTransportType.WIFI, NetworkTransportType.VPN),
+      )
+    }
+    assertRejected {
+      ConnectivityChanged(
+        connectivity = Connectivity.CONNECTED,
+        networkType = NetworkTransportType.WIFI,
+        transports = setOf(NetworkTransportType.CELLULAR),
       )
     }
   }
