@@ -98,6 +98,7 @@ public fun <T> Flow<T>.chunkedBySizeOrTime(
     }
   }
 }.buffer(Channel.RENDEZVOUS)
+}
 
 /** Emits at most the first upstream value in each [windowNanos] interval. */
 public fun <T> Flow<T>.throttleFirst(
@@ -183,6 +184,7 @@ public fun <T> Flow<T>.sampleWithClock(
     }
   }
 }.buffer(Channel.RENDEZVOUS)
+}
 
 /** Alias emphasizing that each sampling tick emits only the latest observed value. */
 public fun <T> Flow<T>.sampleLatest(
@@ -261,5 +263,6 @@ public fun <T> Flow<T>.debounceWithClock(
     }
   }
 }.buffer(Channel.RENDEZVOUS)
+}
 
 private const val MAX_BATCH_SIZE: Int = 65_536
