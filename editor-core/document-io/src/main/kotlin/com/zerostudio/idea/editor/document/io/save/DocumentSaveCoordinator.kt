@@ -122,7 +122,11 @@ class DocumentSaveCoordinator(
       val outputBom = targetBom
       val charset = BomCodec.effectiveCharset(baseCharset, outputBom)
       output = provider.openOutput(destination, options.atomicReplace)
-      val dominant = initial.lineEndingMap.runs.maxByOrNull { it.lineCount }?.kind ?: LineEndingKind.LF
+      val dominant = listOf(
+        LineEndingKind.CRLF to (initial.lineEndingCounts["CRLF"] ?: 0L),
+        LineEndingKind.LF to (initial.lineEndingCounts["LF"] ?: 0L),
+        LineEndingKind.CR to (initial.lineEndingCounts["CR"] ?: 0L),
+      ).maxByOrNull { it.second }?.takeIf { it.second > 0L }?.first ?: LineEndingKind.LF
       val plan = DocumentSerializationPlan(
         charset = charset,
         bom = outputBom,
