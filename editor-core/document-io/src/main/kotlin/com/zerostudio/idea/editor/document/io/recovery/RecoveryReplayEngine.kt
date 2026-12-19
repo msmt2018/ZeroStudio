@@ -10,7 +10,10 @@ data class RecoveryReplayResult(
   val stoppedReason: String?,
 )
 
-class RecoveryReplayEngine {
+class RecoveryReplayEngine(
+  private val checkpointStore: RecoveryCheckpointStore? = null,
+  private val restoreCheckpoint: suspend (EditorDocument, RecoveryCheckpoint) -> Boolean = { _, _ -> false },
+) {
   suspend fun replay(store: RecoveryJournalStore, document: EditorDocument): RecoveryReplayResult {
     var applied = 0L
     var stopped: String? = null
@@ -20,12 +23,31 @@ class RecoveryReplayEngine {
         stopped = "Journal document identity mismatch"
         return@forEachRecord
       }
-      if (record.isFullReplacement) {
-        stopped = "Full-replacement record requires checkpoint restoration: ${record.fullReplacementCheckpoint}"
-        return@forEachRecord
-      }
       if (document.version.value != record.baseVersion.value) {
         stopped = "Expected document version ${record.baseVersion.value}, found ${document.version.value}"
+        return@forEachRecord
+      }
+      if (record.isFullReplacement) {
+        val checkpoints = checkpointStore
+        val path = record.fullReplacementCheckpoint
+        if (checkpoints == null || path == null) {
+          stopped = "Full-replacement checkpoint store is unavailable"
+          return@forEachRecord
+        }
+        val checkpoint = checkpoints.readMetadata(path)
+        if (checkpoint == null || checkpoint.documentId != document.id || checkpoint.documentVersion != record.resultVersion) {
+          stopped = "Full-replacement checkpoint metadata is invalid"
+          return@forEachRecord
+        }
+        if (!checkpoints.verify(checkpoint)) {
+          stopped = "Full-replacement checkpoint checksum failed"
+          return@forEachRecord
+        }
+        if (!restoreCheckpoint(document, checkpoint)) {
+          stopped = "Host rejected full-replacement checkpoint restoration"
+          return@forEachRecord
+        }
+        applied++
         return@forEachRecord
       }
       when (val result = document.apply(
@@ -36,7 +58,13 @@ class RecoveryReplayEngine {
           transactionId = record.transactionId,
         ),
       )) {
-        is EditApplyResult.Applied -> applied++
+        is EditApplyResult.Applied -> {
+          if (result.change.newVersion != record.resultVersion) {
+            stopped = "Replay produced an unexpected document version"
+          } else {
+            applied++
+          }
+        }
         is EditApplyResult.VersionConflict -> stopped = "Version conflict during recovery replay"
         is EditApplyResult.Rejected -> stopped = "Recovery edit rejected: ${result.reason}"
         is EditApplyResult.Failed -> stopped = "Recovery edit failed: ${result.cause.message}"
