@@ -89,9 +89,8 @@ public data class EditorInstanceLifecycleChanged(
   public val transition: EditorInstanceTransition,
 ) : EditorEvent
 
-/** Latest document state belongs in StateFlow; it is not a replayed fact event. */
 /**
- * Coarse editor lifecycle/state contract for DocumentState. The document or editor-instance owner
+ * DocumentState is an immutable latest document snapshot; it does not implement Event and is normally held by StateFlow. The document or editor-instance owner
  * publishes it after the corresponding authoritative transition; document deltas and content
  * remain in the Editor document/stream APIs. Runtime adapters assign the routing scope.
  */
