@@ -53,7 +53,8 @@ import java.util.concurrent.atomic.AtomicLong
  * A partition is keyed by topic, subscription scope and matching mode. The read-optimized
  * [SubscriptionRegistry] routes each event only to matching partitions, nearest scope first.
  * Collectors in one partition share a bounded SharedFlow; unrelated scope partitions have
- * independent backpressure and lifecycle.
+ * independent backpressure and lifecycle. Publisher admission is serialized per partition, so
+ * sequence order follows the partition mutex acquisition order, not wall-clock call initiation.
  *
  * Publishing with no active matching collectors does not allocate or retain a stream. Closing
  * the bus ends active upstream collections without cancelling caller-owned collector jobs.
@@ -65,8 +66,9 @@ public class InMemoryEventBus(
   /**
    * Creates a bus using the supported subset of the shared-broadcast delivery contract.
    *
-   * This bus has no replay store and does not implement lossy overflow, ordered concurrent
-   * producers, durability, acknowledgements, or non-suspending producer flow control.
+   * This bus has no replay store and does not implement lossy overflow, durability,
+   * acknowledgements, or non-suspending producer flow control. Concurrent publishers are
+   * serialized per partition; ORDERED describes that admission order only.
    */
   public constructor(options: EventDeliveryOptions) : this(options.toInMemoryBufferPolicy())
 
