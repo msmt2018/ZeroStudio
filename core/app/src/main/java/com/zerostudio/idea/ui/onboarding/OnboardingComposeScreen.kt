@@ -5,6 +5,18 @@
  */
 package com.zerostudio.idea.ui.onboarding
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.zerostudio.idea.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -161,7 +173,7 @@ fun OnboardingComposeScreen(
             Spacer(Modifier.height(12.dp))
             OnboardingFooter(
                 page = page,
-                canContinue = page != 3 || grantedCount == permissions.size,
+                canContinue = true,
                 onBack = { page = (page - 1).coerceAtLeast(0) },
                 onNext = {
                     if (page < 3) {
@@ -227,59 +239,61 @@ private fun OnboardingHeader(page: Int, darkTheme: Boolean, onToggleTheme: () ->
 
 @Composable
 private fun WelcomePage(selectedCapability: Int, onCapabilitySelected: (Int) -> Unit) {
-    Spacer(Modifier.height(30.dp))
-    Box(
-        modifier = Modifier.size(188.dp)
-            .background(
-                androidx.compose.ui.graphics.Brush.radialGradient(
-                    listOf(Color(0x667C4DFF), Color(0x227C4DFF), Color.Transparent)
-                ),
-                CircleShape
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            Icons.Outlined.Code,
-            contentDescription = "Android development",
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(104.dp)
+    val transition = rememberInfiniteTransition(label = "welcome_hero")
+    val floatY by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = -9f,
+        animationSpec = infiniteRepeatable(tween(2800), RepeatMode.Reverse),
+        label = "welcome_hero_float"
+    )
+    val capabilities = listOf(
+        "Kotlin & Gradle" to "使用 Kotlin 与 Gradle 构建 Android 项目。",
+        "NDK & CMake" to "通过 NDK 与 CMake 编译原生代码。",
+        "Zsh 终端" to "在集成终端中运行命令与开发工具。"
+    )
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(
+            painter = painterResource(R.drawable.onboarding_welcome_hero),
+            contentDescription = "ZeroStudio 3D 火箭与 Android 开发工作台插画",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(260.dp).graphicsLayer { translationY = floatY }
         )
-    }
-    Spacer(Modifier.height(18.dp))
-    Text("欢迎", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
-    Text(
-        "学习、构建、启动，一切尽在您的 Android 设备上。",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(top = 8.dp, bottom = 24.dp)
-    )
-    val capabilities = listOf("Kotlin & Gradle", "NDK & CMake", "Zsh 终端")
-    val captions = listOf(
-        "使用 Kotlin 与 Gradle 构建 Android 项目。",
-        "通过 NDK 与 CMake 编译原生代码。",
-        "在集成终端中运行命令与开发工具。"
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        capabilities.forEachIndexed { index, label ->
-            FilterChip(
-                selected = selectedCapability == index,
-                onClick = { onCapabilitySelected(index) },
-                label = { Text(label, fontSize = 11.sp) }
+        Spacer(Modifier.height(8.dp))
+        Text("欢迎", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            "学习、构建、启动，一切尽在您的 Android 设备上。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            capabilities.forEachIndexed { index, item ->
+                FilterChip(
+                    selected = selectedCapability == index,
+                    onClick = { onCapabilitySelected(index) },
+                    label = { Text(item.first, fontSize = 12.sp) },
+                    modifier = Modifier.padding(end = 6.dp)
+                )
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.58f),
+            tonalElevation = 1.dp
+        ) {
+            Text(
+                capabilities[selectedCapability].second,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
             )
         }
-    }
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f)),
-        shape = RoundedCornerShape(20.dp)
-    ) {
-        Text(
-            captions[selectedCapability],
-            modifier = Modifier.padding(18.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center
-        )
     }
 }
 
@@ -349,102 +363,234 @@ private fun PermissionsPage(
 
 @Composable
 private fun ToolchainPage(expandedTool: String, onExpand: (String) -> Unit) {
-    PageHeading("SDK 与工具链", "选择用于项目构建与终端开发的基础环境。", Icons.Outlined.Code)
-    Text(
-        "SDK 与构建工具链",
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp),
-        style = MaterialTheme.typography.titleMedium
-    )
+    var fixNativeToolchain by remember { mutableStateOf(false) }
+    val selectedVersions = remember {
+        androidx.compose.runtime.mutableStateMapOf(
+            "Android SDK Platform" to "API 35",
+            "Build-Tools" to "35.0.0",
+            "Android NDK" to "r27c",
+            "CMake" to "3.30.5"
+        )
+    }
+    val extras = remember { mutableStateListOf<String>() }
     val tools = listOf(
-        "Android SDK Platform" to listOf("API 35", "API 34", "API 33"),
-        "Build-Tools" to listOf("35.0.0", "34.0.0", "33.0.3"),
-        "Android NDK" to listOf("r27c (27.2.12479018 · LTS)", "r26d", "r25c"),
-        "JDK & CMake" to listOf("JDK 17 + CMake 3.30.5", "JDK 21 + CMake 3.30.5")
+        Triple("Android SDK Platform", "必选核心组件", listOf("API 35", "API 34", "API 33")),
+        Triple("Build-Tools", "aapt2 / d8 / apksigner", listOf("35.0.0", "34.0.0", "33.0.3")),
+        Triple("Android NDK", "Side-by-side 原生编译链", listOf("r27c", "r26d", "r25c")),
+        Triple("CMake", "原生 C/C++ 构建系统", listOf("3.30.5", "3.22.1"))
     )
-    tools.forEach { (name, versions) ->
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Card(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f))
         ) {
-            Column(Modifier.fillMaxWidth().clickable { onExpand(name) }.padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(name, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                    Text(if (expandedTool == name) "收起" else "选择")
+            Row(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.onboarding_toolchain_hero),
+                    contentDescription = "SDK 工具链 3D 积木与机械组件插画",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(84.dp)
+                )
+                Column(Modifier.weight(1f)) {
+                    Text("SDK 与工具链", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "为项目构建选择 SDK、原生编译工具与附加环境。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                if (expandedTool == name) {
-                    versions.forEachIndexed { index, version ->
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.64f))
+        ) {
+            Row(
+                Modifier.fillMaxWidth().clickable { fixNativeToolchain = !fixNativeToolchain }.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("修复 NDK / CMake", style = MaterialTheme.typography.titleSmall)
+                    Text("安装前校验并修复原生编译链", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = fixNativeToolchain, onCheckedChange = { fixNativeToolchain = it })
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("SDK 与构建工具链", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.weight(1f))
+            Text("版本选择", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+                tools.forEachIndexed { index, tool ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable { onExpand("") }.padding(vertical = 9.dp),
+                            Modifier.fillMaxWidth().clickable { onExpand(if (expandedTool == tool.first) "" else tool.first) }.padding(vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(version, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            if (index == 0) Icon(Icons.Outlined.Terminal, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(Modifier.weight(1f)) {
+                                Text(tool.first, style = MaterialTheme.typography.titleSmall)
+                                Text(tool.second, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.76f)) {
+                                Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(selectedVersions[tool.first].orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(
+                                        if (expandedTool == tool.first) Icons.Outlined.ChevronLeft else Icons.Outlined.ArrowForward,
+                                        contentDescription = if (expandedTool == tool.first) "收起版本列表" else "展开版本列表",
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                }
+                            }
                         }
+                        androidx.compose.animation.AnimatedVisibility(visible = expandedTool == tool.first) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(top = 4.dp)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(14.dp))
+                                    .padding(5.dp)
+                            ) {
+                                tool.third.forEach { version ->
+                                    Row(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                            .background(if (selectedVersions[tool.first] == version) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                                            .clickable { selectedVersions[tool.first] = version; onExpand("") }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(version, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                        if (selectedVersions[tool.first] == version) {
+                                            Icon(Icons.Outlined.CheckCircle, contentDescription = "已选择", modifier = Modifier.size(17.dp), tint = MaterialTheme.colorScheme.primary)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (index != tools.lastIndex) {
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     }
                 }
             }
         }
-    }
-    Text("附加配置", modifier = Modifier.fillMaxWidth().padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("安装 Git", "安装 SSH", "GitHub 镜像").forEach { AssistChip(onClick = {}, label = { Text(it) }) }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("附加配置", style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Git", "SSH", "GitHub 镜像").forEach { option ->
+                    FilterChip(
+                        selected = option in extras,
+                        onClick = { if (option in extras) extras.remove(option) else extras.add(option) },
+                        label = { Text(option) }
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun TerminalPage(progress: Int, replaying: Boolean, onReplay: () -> Unit) {
-    PageHeading("终端初始化", "等待启动真实环境初始化任务；此页面不会伪造安装进度或成功状态。", Icons.Outlined.Terminal)
-    Card(
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.76f))
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("等待初始化服务", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                Text("—", fontFamily = FontFamily.Monospace)
-            }
-            androidx.compose.material3.LinearProgressIndicator(
-                progress = { 0f },
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-            )
-        }
-    }
-    listOf(
-        "JDK" to "等待环境检测",
-        "Android SDK / Build-Tools" to "等待环境检测",
-        "Android NDK / CMake" to "等待环境检测",
-        "Zsh PTY / Git" to "等待环境检测"
-    ).forEach { (name, state) ->
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+    val safeProgress = progress.coerceIn(0, 100)
+    val stages = listOf(
+        "JDK 17 运行环境" to "等待初始化事件",
+        "Android SDK / Build-Tools" to "等待初始化事件",
+        "Android NDK / CMake" to "等待初始化事件",
+        "Zsh PTY / Git" to "等待初始化事件"
+    )
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.68f))
         ) {
-            Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
-            Text(name, modifier = Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.bodyMedium)
-            Text(state, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-        }
-    }
-    Surface(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF0F0D13)
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("zerostudio@android:~$ init-env", color = Color(0xFFE6E0E9),
-                    fontFamily = FontFamily.Monospace, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                Text("日志由运行时提供", color = Color(0xFFCFBCFF), modifier = Modifier.padding(6.dp), fontSize = 12.sp)
+            Row(
+                Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.onboarding_terminal_hero),
+                    contentDescription = "ZeroStudio Android 终端初始化 3D 插画",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(88.dp)
+                )
+                Column(Modifier.weight(1f)) {
+                    Text("终端初始化", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text("部署 Zsh PTY、JDK 与 Android SDK 工具链。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                 "等待 Onboarding runtime 提供真实 PTY 输出与安装状态…",
-                color = Color(0xFFB8E6C1),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 12.sp
-            )
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (safeProgress == 0) "环境配置等待启动" else "正在初始化环境", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    Text("${safeProgress}%", style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.primary)
+                }
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { safeProgress / 100f },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
+                )
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.66f))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                stages.forEachIndexed { index, stage ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("${index + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Text(stage.first, Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.bodyMedium)
+                        Text(stage.second, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (index != stages.lastIndex) {
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                    }
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = Color(0xFF0F0D13),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x33494451))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("zerostudio@android:~$ init-env", Modifier.weight(1f), color = Color(0xFFE6E0E9), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                    Text(if (replaying) "重放中…" else "PTY 实时日志", color = Color(0xFFCFBCFF), fontSize = 11.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("等待终端运行时连接并提供真实 PTY 输出…", color = Color(0xFFB8E6C1), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.material3.TextButton(onClick = onReplay, enabled = false, modifier = Modifier.align(Alignment.End)) {
+                    Icon(Icons.Outlined.Terminal, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("重放日志")
+                }
+            }
+        }
     }
 }
 
@@ -485,7 +631,7 @@ private fun OnboardingFooter(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = if (page == 0) Arrangement.Center else Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (page > 0) {
@@ -497,7 +643,6 @@ private fun OnboardingFooter(
                 contentDescriptionText = "上一页，第 ${page + 1} 页",
                 onClick = onBack
             )
-            Spacer(Modifier.width(12.dp))
         }
         SquircleProgressButton(
             currentStep = page,
