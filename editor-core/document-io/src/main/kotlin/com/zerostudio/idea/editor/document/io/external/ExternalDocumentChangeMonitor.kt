@@ -22,8 +22,8 @@ class ExternalDocumentChangeMonitor(
     val provider = router.resolve(source)
     val observed = provider.metadata(source)
     val oldRevision = initial.resource.providerRevision
-    val changed = oldRevision != null && observed.providerRevision != null &&
-      oldRevision != observed.providerRevision
+    val changed = oldRevision != observed.providerRevision &&
+      (oldRevision != null || observed.providerRevision != null)
     val changedBySize = initial.resource.byteLength != null && observed.byteLength != null &&
       initial.resource.byteLength != observed.byteLength
     val changedByTime = initial.resource.modifiedAtMillis != null && observed.modifiedAtMillis != null &&
