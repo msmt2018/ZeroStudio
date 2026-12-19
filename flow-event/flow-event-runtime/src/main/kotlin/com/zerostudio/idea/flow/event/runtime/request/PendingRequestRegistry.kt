@@ -54,12 +54,14 @@ public class PendingRequestRegistry internal constructor(
     require(timeout.isFinite() && timeout.isPositive()) {
       "Request timeout must be a positive finite duration"
     }
-    require(timeout.inWholeNanoseconds > 0L) {
-      "Request timeout must be at least one nanosecond"
+    val timeoutNanos = timeout.inWholeNanoseconds
+    require(timeoutNanos in 1L..(Long.MAX_VALUE / 2L)) {
+      "Request timeout must be between one nanosecond and Long.MAX_VALUE / 2 nanoseconds"
     }
     check(!requests.containsKey(id)) { "Request '${id.value}' is already pending" }
 
-    val deadlineNanos = clock.nowNanos() + timeout.inWholeNanoseconds
+    // A bounded positive delta keeps signed subtraction valid across nanoTime wraparound.
+    val deadlineNanos = clock.nowNanos() + timeoutNanos
     val request = PendingRequest<T>(
       id = id,
       deadlineNanos = deadlineNanos,
