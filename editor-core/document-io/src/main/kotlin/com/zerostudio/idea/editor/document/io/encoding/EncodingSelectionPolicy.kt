@@ -17,6 +17,7 @@ class EncodingSelectionPolicy(private val registry: TextEncodingRegistry) {
     report: EncodingDetectionReport,
     explicitHint: TextEncodingId? = null,
     projectDefault: TextEncodingId? = null,
+    allowHeuristicDetection: Boolean = true,
   ): EncodingSelection {
     if (explicitHint != null) return resolveHint(explicitHint, "explicit")
     val bomCandidate = report.candidates.firstOrNull { EncodingDetectionEvidence.BOM in it.evidence }
@@ -26,6 +27,10 @@ class EncodingSelectionPolicy(private val registry: TextEncodingRegistry) {
       } else {
         EncodingSelection(null, true, "bom-encoding-unavailable")
       }
+    }
+    if (!allowHeuristicDetection) {
+      return projectDefault?.let { resolveHint(it, "project-default") }
+        ?: EncodingSelection(null, true, "automatic-detection-disabled")
     }
     if (projectDefault != null) return resolveHint(projectDefault, "project-default")
     val recommended = report.recommended
