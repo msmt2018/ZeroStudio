@@ -1,0 +1,84 @@
+package com.zerostudio.idea.editor.document.io.api
+
+import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicReference
+
+enum class DocumentOutputState { NEW, WRITING, PREPARED, COMMITTED, ABORTED }
+
+interface DocumentOutputHandle : AutoCloseable {
+  val metadata: DocumentResourceMetadata
+  val state: DocumentOutputState
+  fun outputStream(): OutputStream
+  suspend fun prepare()
+  suspend fun commit(): DocumentResourceMetadata
+  suspend fun abort()
+  override fun close()
+}
+
+class ManagedDocumentOutputHandle(
+  override val metadata: DocumentResourceMetadata,
+  private val output: OutputStream,
+  private val prepareAction: suspend () -> Unit,
+  private val commitAction: suspend () -> DocumentResourceMetadata,
+  private val abortAction: suspend () -> Unit,
+) : DocumentOutputHandle {
+  private val stateRef = AtomicReference(DocumentOutputState.NEW)
+  override val state: DocumentOutputState get() = stateRef.get()
+
+  @Synchronized
+  override fun outputStream(): OutputStream {
+    check(stateRef.compareAndSet(DocumentOutputState.NEW, DocumentOutputState.WRITING) ||
+      stateRef.get() == DocumentOutputState.WRITING) { "Output handle is not writable: ${stateRef.get()}" }
+    return output
+  }
+
+  override suspend fun prepare() {
+    synchronized(this) {
+      when (stateRef.get()) {
+        DocumentOutputState.PREPARED -> return
+        DocumentOutputState.WRITING -> stateRef.set(DocumentOutputState.PREPARED)
+        else -> throw DocumentIoFailure.InvalidState("Cannot prepare output in ${stateRef.get()}")
+      }
+    }
+    try {
+      output.flush()
+      output.close()
+      prepareAction()
+    } catch (failure: Throwable) {
+      stateRef.set(DocumentOutputState.ABORTED)
+      runCatching { abortAction() }
+      throw failure
+    }
+  }
+
+  override suspend fun commit(): DocumentResourceMetadata {
+    synchronized(this) {
+      when (stateRef.get()) {
+        DocumentOutputState.COMMITTED -> return metadata
+        DocumentOutputState.PREPARED -> Unit
+        else -> throw DocumentIoFailure.InvalidState("Cannot commit output in ${stateRef.get()}")
+      }
+    }
+    val result = commitAction()
+    stateRef.set(DocumentOutputState.COMMITTED)
+    return result
+  }
+
+  override suspend fun abort() {
+    val previous = stateRef.getAndSet(DocumentOutputState.ABORTED)
+    if (previous == DocumentOutputState.ABORTED || previous == DocumentOutputState.COMMITTED) return
+    try {
+      output.close()
+    } finally {
+      abortAction()
+    }
+  }
+
+  override fun close() {
+    val current = stateRef.get()
+    if (current != DocumentOutputState.COMMITTED && current != DocumentOutputState.ABORTED) {
+      runCatching { output.close() }
+      stateRef.set(DocumentOutputState.ABORTED)
+    }
+  }
+}
