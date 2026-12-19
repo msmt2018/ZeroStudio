@@ -796,28 +796,16 @@ flowchart TB
 
 不能仅凭“Tooling API 是 Java library”就认定其全部依赖可以直接运行在 Android ART。Gradle 官方文档描述的是 Tooling API Client 运行于 JVM，并允许 Client JVM 与 Daemon JVM 不同；它没有据此承诺 Android ART 是受支持的 Tooling API Client 运行环境。必须对当前仓库所用 Gradle Tooling API 版本、依赖树、文件系统、进程启动、类加载、网络和 JVM API 逐项做设备端验证。
 
-### 13.4 序列化、Protobuf 与直接对象引用的取舍
+### 13.4 运行时边界与对象访问原则
 
-不能把“File 路径需要转换”作为保留独立 JVM + JSON-RPC 的理由。
+Gradle 集成不应额外设计一套用于复制 Gradle/AGP 对象图的应用层通信协议。架构优先级如下：
 
-| 场景 | 推荐机制 | 是否需要序列化 |
-|---|---|---|
-| 同一进程内 Service → BuildServiceCore | Kotlin/Java 接口、对象引用 | 否 |
-| 同一进程内模型构建器 → Workspace 映射 | 直接传递对象/内部模型 | 否 |
-| 同一进程内事件通知 | Flow、Channel、回调或共享状态 | 否 |
-| 必须跨进程传输结构化 DTO | Protobuf 可作为候选 | 是，仍需编码/解码 |
-| 持久化缓存/磁盘快照 | 明确版本化的持久化格式 | 是 |
-| Gradle Client ↔ Gradle Daemon | Gradle 自身通信机制 | 由 Gradle 管理 |
-
-Protobuf 相比 JSON 通常具有更紧凑的二进制表示、明确 schema 和较低的解析开销；但它仍然是序列化协议。它不能传递另一个进程中的 Java/Kotlin 对象实例，也不能消除 IPC、缓冲区复制和编解码成本。
-
-因此优先级应为：
-
-1. 能在同一进程内直接调用的地方，不使用 JSON、Protobuf 或其他序列化协议。
-2. 只有确实保留跨进程边界时，才比较 Protobuf、紧凑二进制 DTO 或其他协议。
-3. 不为单个 `File` 字段引入完整对象图序列化。跨进程时传规范化路径字符串或 URI 即可；接收端按明确的路径基准解析。
-4. 不将 `java.io.File` 当作文件内容传输。File 只是本地路径句柄对象；路径字符串往返创建 File 不会读取文件内容。
-5. 不允许相对路径在不同工作目录下产生歧义。跨进程路径必须约定为绝对路径，或同时携带明确的 base directory。
+1. Tooling API Client 能在 Android ART 中运行时，直接在 APK 进程内调用官方 Tooling API。
+2. Gradle Daemon 继续由 Gradle 自身管理，保留其必要的独立构建 JVM 和进程边界。
+3. 若 ART 可行性验证失败，才评估职责严格受限的 JVM Client Backend；该后端只负责运行官方 Tooling API Client，不恢复原有远程模型代理、业务 DTO 复制或大型 RPC 服务架构。
+4. 是否需要以及如何处理 ART 与 JVM Client Backend 之间的最小运行时边界，必须由 PoC 的真实约束决定；在验证前不预设替代协议、序列化格式或第二套传输栈。
+5. 同一进程内的 Service、Build Core、模型适配器和 Workspace 之间使用普通 Kotlin/Java API、对象引用及本地事件机制，不做不必要的编码和解码。
+6. 跨边界所需的文件位置应按明确的路径基准表达；路径标识与文件内容是两种不同的数据，不得把路径对象误当作文件内容传输。
 
 ### 13.5 File 与 AGP 模型边界
 
