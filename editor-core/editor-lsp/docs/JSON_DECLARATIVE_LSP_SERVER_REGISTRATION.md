@@ -22,7 +22,7 @@
 - 复用当前 LSP4J Launcher、TransportFactory、SessionFactory、SessionManager 和 SessionRegistry。
 - 将项目工作区路径转换为服务器真正可访问的 file URI。
 - 管理服务器启动、初始化超时、停止、崩溃、重启和状态事件。
-- LSP 服务器统一通过 ZeroStudio Terminal 的 Linux RootFS 后端执行（PRoot / proroot；具备真实 root 与隔离挂载能力后才可启用 chroot），不依赖 Termux。
+- LSP 服务器统一通过 ZeroStudio Terminal 的 Linux RootFS 后端执行（PRoot / proroot；具备真实 root 与隔离挂载能力后才可启用 chroot）。
 - 对命令执行、配置导入、环境变量、工作目录和网络监听进行安全控制。
 
 非目标：
@@ -495,7 +495,7 @@ Storage 访问分为两层，不能混为一谈：Android Host 的权限决定�
 - LSP WorkspaceEdit 回写前必须校验 URI 所属 workspace、路径范围和当前文档版本。
 - 对不支持文件创建/删除/重命名的 SAF provider，必须显式拒绝对应 WorkspaceEdit 操作并向服务器返回失败，不得静默成功。
 
-### 7.5 Workspace root 发现
+### 7.6 Workspace root 发现
 
 优先顺序：
 
