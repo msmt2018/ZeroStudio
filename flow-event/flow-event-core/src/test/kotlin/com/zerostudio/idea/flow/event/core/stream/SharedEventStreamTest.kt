@@ -17,6 +17,15 @@ import org.junit.Test
 
 class SharedEventStreamTest {
   @Test
+  fun asFlowHidesTheSharedFlowRuntimeType() {
+    val stream = SharedEventStream<Int>()
+    val plainFlow = stream.asFlow()
+
+    assertTrue(plainFlow !is kotlinx.coroutines.flow.SharedFlow<*>)
+  }
+
+
+  @Test
   fun broadcastsToEveryActiveCollector() = runBlocking {
     val stream = SharedEventStream<Int>()
     val first = async { stream.flow.first() }
