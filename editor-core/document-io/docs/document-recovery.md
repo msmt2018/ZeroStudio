@@ -107,4 +107,4 @@ The implementation branch contains:
 - edit replay plus a host-supplied checkpoint restore boundary;
 - retention selection and a file-backed session catalog.
 
-**Not yet verified:** Gradle compilation, unit tests, crash/device tests, and measured durability latency. The journal is currently a single append-only file, not a segmented journal. The host must supply the checkpoint restore callback and checkpoint/session catalog wiring. Recovery cleanup is safe only when wired to the same `RecoveryJournalWriter`, which serializes cleanup with later append commands.
+**Not yet verified:** Gradle compilation, unit tests, crash/device tests, and measured durability latency. The journal is currently a single append-only file, not a segmented journal. The host must supply the checkpoint restore callback and checkpoint/session catalog wiring. When attaching `RecoveryCoordinator` to an existing journal, seed `initialSequence` from that journal's tail sequence; the default zero seed is only suitable for a new/cleared journal. Recovery cleanup is safe only when wired to the same `RecoveryJournalWriter`, which serializes cleanup with later append commands.
