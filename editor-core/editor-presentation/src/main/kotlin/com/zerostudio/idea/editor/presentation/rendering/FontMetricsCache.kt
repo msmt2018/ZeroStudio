@@ -25,7 +25,7 @@ import kotlin.math.max
 class FontMetricsCache(
   private val maxEntries: Int = DEFAULT_MAX_ENTRIES,
 ) {
-  private val entries = LinkedHashMap<MetricsKey, FontMetrics>(16, 0.75f, true)
+  private val entries = LinkedHashMap<MetricsKey, EditorFontMetrics>(16, 0.75f, true)
   private var hits = 0L
   private var misses = 0L
   private var evictions = 0L
