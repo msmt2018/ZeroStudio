@@ -40,5 +40,10 @@ class LosslessByteSpanStore(private val maximumRetainedBytes: Long) {
   }
 
   fun retainedBytes(): Long = lock.read { retained }
-  fun clear() = lock.write { spans.clear(); retained = 0L }
+
+  fun clear() = lock.write {
+    spans.forEach { it.bytes.fill(0) }
+    spans.clear()
+    retained = 0L
+  }
 }
