@@ -28,6 +28,7 @@ class RecoveryJournalWriterTest {
     val records = mutableListOf<RecoveryRecord>()
     override suspend fun append(record: RecoveryRecord) { records += record }
     override suspend fun sync() = Unit
+    override suspend fun lastRecord() = records.lastOrNull()
     override suspend fun forEachRecord(consumer: suspend (RecoveryRecord) -> Unit) { records.forEach { consumer(it) } }
     override suspend fun truncateAfter(sequence: Long) = Unit
     override suspend fun delete() = Unit
