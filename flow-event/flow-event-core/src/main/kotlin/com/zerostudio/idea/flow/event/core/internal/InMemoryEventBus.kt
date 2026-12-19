@@ -4,6 +4,7 @@ import com.zerostudio.idea.flow.event.core.api.CoreEventBusDiagnostics
 import com.zerostudio.idea.flow.event.core.api.CoreEventBusSnapshot
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.api.EventPublisherCapabilities
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
 import com.zerostudio.idea.flow.event.core.guard.ReentrantPublishGuard
@@ -44,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.selects.select
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * In-process typed broadcast bus with independently buffered hierarchical scope partitions.
@@ -91,6 +93,17 @@ public class InMemoryEventBus(
   private val activePartitionsByScope = HashMap<ScopeId, Int>()
   private var activeUpstreamCollectors: Int = 0
   private val subscriptions = SubscriptionRegistry<TopicStream<*>>()
+  private val backpressureRejections = AtomicLong(0L)
+
+  /** Backend capability declaration for the configured bounded in-memory partition buffer. */
+  public val capabilities: EventPublisherCapabilities
+    get() = EventPublisherCapabilities(
+      replay = false,
+      lossyOverflow = false,
+      orderedPerPartition = true,
+      durable = false,
+      maxBufferCapacity = bufferPolicy.capacity,
+    )
 
   override suspend fun <T : Event> publish(
     topic: EventTopic<T>,
@@ -253,6 +266,7 @@ public class InMemoryEventBus(
             matchedPartitions++
             if (!stream.publishMutex.tryLock()) {
               rejectedPartitions++
+              incrementSaturated(backpressureRejections)
               if (firstRejection == null) firstRejection = RejectionReason.PUBLISH_IN_PROGRESS
             } else {
               try {
@@ -277,6 +291,7 @@ public class InMemoryEventBus(
                         acceptedSubscribers += count
                       } else {
                         rejectedPartitions++
+                        incrementSaturated(backpressureRejections)
                         if (firstRejection == null) firstRejection = RejectionReason.BUFFER_FULL
                       }
                     }
@@ -399,6 +414,9 @@ public class InMemoryEventBus(
       activePartitions = activePartitionCount,
       retainedSequenceCounters = retainedSequenceCount,
       activePublishers = publishers,
+      backpressureRejections = backpressureRejections.get(),
+      backpressureTimeouts = 0L,
+      droppedEvents = 0L,
     )
   }
 
@@ -789,8 +807,10 @@ private fun EventDeliveryOptions.toInMemoryBufferPolicy(): BufferPolicy {
   require(mode == DeliveryMode.BROADCAST) {
     "InMemoryEventBus requires BROADCAST delivery mode"
   }
-  require(reliability == ReliabilityLevel.EPHEMERAL) {
-    "InMemoryEventBus only supports EPHEMERAL reliability"
+  require(
+    reliability == ReliabilityLevel.EPHEMERAL || reliability == ReliabilityLevel.ORDERED,
+  ) {
+    "InMemoryEventBus supports EPHEMERAL or per-partition ORDERED reliability"
   }
   require(overflow == OverflowPolicy.SUSPEND) {
     "InMemoryEventBus only supports SUSPEND overflow"
@@ -802,4 +822,9 @@ private fun EventDeliveryOptions.toInMemoryBufferPolicy(): BufferPolicy {
     "InMemoryEventBus does not support replay"
   }
   return BufferPolicy(bufferCapacity)
+}
+
+
+private fun incrementSaturated(counter: AtomicLong) {
+  counter.updateAndGet { current -> if (current == Long.MAX_VALUE) current else current + 1L }
 }
