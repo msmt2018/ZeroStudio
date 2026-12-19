@@ -239,11 +239,6 @@
 -keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
 -keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
 
-## Themes
--keep enum com.zerostudio.idea.ui.themes.IDETheme {
-  *;
-}
-
 ## Contributor models - deserialized with GSON
 -keep class * implements com.zerostudio.idea.contributors.Contributor {
   *;

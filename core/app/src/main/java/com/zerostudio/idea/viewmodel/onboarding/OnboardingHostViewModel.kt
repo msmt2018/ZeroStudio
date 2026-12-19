@@ -1,0 +1,216 @@
+/*
+ * This file is part of ZeroStudio.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package com.zerostudio.idea.viewmodel.onboarding
+
+import android.Manifest
+import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.zerostudio.idea.R
+import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
+import com.zerostudio.idea.preferences.internal.prefManager
+import com.zerostudio.idea.repository.sdkmanager.SdkChecker
+import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
+import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
+import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
+import com.zerostudio.idea.terminal.shared.android.PackageUtils
+import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
+import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
+import com.zerostudio.idea.utils.Environment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class OnboardingBlockingError(
+  val title: String,
+  val message: String
+)
+
+data class OnboardingHostUiState(
+  val blockingError: OnboardingBlockingError? = null,
+  val completionError: String? = null,
+  val warningMessage: String? = null,
+  val isCompleting: Boolean = false,
+  val navigateToMain: Boolean = false
+)
+
+/**
+ * Owns onboarding validation and completion. The Activity only attaches the
+ * Terminal runtime, hosts Compose, forwards lifecycle events and navigates.
+ */
+class OnboardingHostViewModel(application: Application) : AndroidViewModel(application) {
+
+  private val appContext = application.applicationContext
+  private val _uiState = MutableStateFlow(OnboardingHostUiState())
+  private var validationJob: Job? = null
+  val uiState: StateFlow<OnboardingHostUiState> = _uiState.asStateFlow()
+
+  init {
+    validateDeviceAndInstallLocation()
+  }
+
+  fun validateDeviceAndInstallLocation() {
+    viewModelScope.launch(Dispatchers.IO) {
+      val error = resolveBlockingError()
+      val warning = resolveArchitectureWarning()
+      _uiState.update { it.copy(blockingError = error, warningMessage = warning) }
+    }
+  }
+
+  fun validateAndNavigateIfReady() {
+    if (
+      _uiState.value.navigateToMain ||
+      _uiState.value.isCompleting ||
+      _uiState.value.blockingError != null ||
+      validationJob?.isActive == true
+    ) return
+
+    validationJob = viewModelScope.launch {
+      if (!checkAllPermissionsGranted() || !verifySetupReady()) return@launch
+      val persisted = withContext(Dispatchers.IO) {
+        StartupStateStore.markSetupComplete(appContext)
+      }
+      if (persisted) _uiState.update { it.copy(navigateToMain = true) }
+    }
+  }
+
+  fun completeSetup() {
+    if (_uiState.value.isCompleting || _uiState.value.navigateToMain) return
+    _uiState.update { it.copy(isCompleting = true, completionError = null) }
+    viewModelScope.launch {
+      val error = when {
+        !checkAllPermissionsGranted() -> "请完成全部系统权限授权。"
+        !verifySetupReady() -> "RootFS、SDKMAN JDK 或 Android SDK 工具链尚未通过完整校验。"
+        else -> null
+      }
+
+      if (error != null) {
+        _uiState.update { it.copy(isCompleting = false, completionError = error) }
+        return@launch
+      }
+
+      val persisted = withContext(Dispatchers.IO) {
+        StartupStateStore.markSetupComplete(appContext)
+      }
+      if (!persisted) {
+        _uiState.update {
+          it.copy(isCompleting = false, completionError = "无法保存环境完成状态，请检查 JDK 与 Android SDK。")
+        }
+        return@launch
+      }
+      _uiState.update { it.copy(isCompleting = false, completionError = null, navigateToMain = true) }
+    }
+  }
+
+  fun clearCompletionError() {
+    _uiState.update { it.copy(completionError = null) }
+  }
+
+  private suspend fun verifySetupReady(): Boolean = withContext(Dispatchers.IO) {
+    Environment.init(appContext)
+    val workingMode = TerminalSettings.working_Mode
+    workingMode != WorkingMode.ANDROID &&
+      Rootfs.isFilesDownloaded(workingMode) &&
+      SdkChecker.verifyRequired() &&
+      Environment.SDKMAN_INIT_SCRIPT.isFile &&
+      Environment.SDKMAN_JAVA_VERSIONS_FILE.isFile &&
+      Environment.SDKMAN_JAVA_VERSIONS_FILE.length() > 0L &&
+      java.io.File(Environment.SDKMAN_DIR, "java-selected.txt").let {
+        it.isFile && it.readText().isNotBlank()
+      }
+  }
+
+  private fun checkAllPermissionsGranted(): Boolean {
+    if (Build.VERSION.SDK_INT >= 33 &&
+      ContextCompat.checkSelfPermission(appContext, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) return false
+    if (!NotificationManagerCompat.from(appContext).areNotificationsEnabled()) return false
+    if (Build.VERSION.SDK_INT >= 26 && !appContext.packageManager.canRequestPackageInstalls()) return false
+
+    if (Build.VERSION.SDK_INT >= 30) {
+      if (!android.os.Environment.isExternalStorageManager()) return false
+    } else if (Build.VERSION.SDK_INT >= 23) {
+      val legacyPermissions = listOf(
+        Manifest.permission.READ_EXTERNAL_STORAGE,
+        Manifest.permission.WRITE_EXTERNAL_STORAGE
+      )
+      if (legacyPermissions.any {
+        ContextCompat.checkSelfPermission(appContext, it) != PackageManager.PERMISSION_GRANTED
+      }) return false
+    }
+    return true
+  }
+
+  private fun resolveBlockingError(): OnboardingBlockingError? {
+    if (!PackageUtils.isCurrentUserThePrimaryUser(appContext)) {
+      return OnboardingBlockingError(
+        title = appContext.getString(R.string.title_unsupported_user),
+        message = appContext.getString(
+          com.zerostudio.idea.resources.R.string.bootstrap_error_not_primary_user_message,
+          MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false)
+        )
+      )
+    }
+
+    val expectedFilesDir = TermuxConstants.TERMUX_FILES_DIR_PATH
+    val actualFilesDir = appContext.filesDir.absolutePath.replace(
+      "^/data/user/0/".toRegex(),
+      "/data/data/"
+    )
+    if (PackageUtils.isAppInstalledOnExternalStorage(appContext) && expectedFilesDir != actualFilesDir) {
+      return OnboardingBlockingError(
+        title = appContext.getString(com.zerostudio.idea.resources.R.string.title_install_location_error),
+        message = appContext.getString(
+          com.zerostudio.idea.resources.R.string.bootstrap_error_installed_on_portable_sd,
+          MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false)
+        )
+      )
+    }
+
+    val configProvider = IDEBuildConfigProvider.getInstance()
+    if (!configProvider.supportsCpuAbi()) {
+      return OnboardingBlockingError(
+        title = appContext.getString(com.zerostudio.idea.resources.R.string.title_unsupported_device),
+        message = appContext.getString(
+          com.zerostudio.idea.resources.R.string.msg_unsupported_device,
+          configProvider.cpuArch.abi,
+          configProvider.deviceArch.abi
+        )
+      )
+    }
+
+    return null
+  }
+
+  private fun resolveArchitectureWarning(): String? {
+    val configProvider = IDEBuildConfigProvider.getInstance()
+    if (
+      configProvider.cpuArch == configProvider.deviceArch ||
+      prefManager.getBoolean(KEY_ARCHCONFIG_WARNING_IS_SHOWN, false)
+    ) return null
+
+    prefManager.putBoolean(KEY_ARCHCONFIG_WARNING_IS_SHOWN, true)
+    return appContext.getString(
+      com.zerostudio.idea.resources.R.string.msg_experimental_flavor,
+      configProvider.cpuArch.abi,
+      configProvider.deviceArch.abi
+    )
+  }
+
+  private companion object {
+    const val KEY_ARCHCONFIG_WARNING_IS_SHOWN = "ide.archConfig.experimentalWarning.isShown"
+  }
+}

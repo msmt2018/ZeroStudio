@@ -23,21 +23,15 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import com.google.android.material.R.attr
-import com.zerostudio.idea.eventbus.events.preferences.PreferenceChangeEvent
 import com.zerostudio.idea.tasks.cancelIfActive
-import com.zerostudio.idea.ui.themes.IThemeManager
 import com.zerostudio.idea.utils.resolveAttr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.greenrobot.eventbus.EventBus
-import org.greenrobot.eventbus.Subscribe
-import org.greenrobot.eventbus.ThreadMode
 
 abstract class BaseIDEActivity : AppCompatActivity() {
 
   companion object {
-    private const val KEY_UI_MODE = "idepref_general_uiMode"
-    private const val KEY_SELECTED_THEME = "idpref_general_theme"
   }
 
   // Default to true to ensure we catch theme events.
@@ -56,9 +50,6 @@ abstract class BaseIDEActivity : AppCompatActivity() {
   val activityScope = CoroutineScope(Dispatchers.Default)
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Apply Theme BEFORE super.onCreate to ensure layout inflation uses correct styles
-    IThemeManager.getInstance().applyTheme(this)
-
     // System Bar Theming (for non-EdgeToEdge activities)
     if (enableSystemBarTheming) {
       window?.apply {
@@ -67,7 +58,6 @@ abstract class BaseIDEActivity : AppCompatActivity() {
       }
       applySystemBarIconAppearance()
     }
-    IThemeManager.getInstance().applyTheme(this)
     super.onCreate(savedInstanceState)
     preSetContentLayout()
     setContentView(bindLayout())
@@ -96,21 +86,6 @@ abstract class BaseIDEActivity : AppCompatActivity() {
     super.onStop()
     if (EventBus.getDefault().isRegistered(this)) {
       EventBus.getDefault().unregister(this)
-    }
-  }
-
-  /** Global Preference Listener for ALL Activities. */
-  @Subscribe(threadMode = ThreadMode.MAIN)
-  open fun onBasePreferenceChanged(event: PreferenceChangeEvent) {
-    when (event.key) {
-      KEY_UI_MODE -> {
-        // UI mode changes are handled centrally in IDEApplication via AppCompatDelegate.
-        // Avoid triggering a second recreation here because it can race with popup attach/update
-        // and cause "PopupDecorView not attached to window manager" on some devices.
-      }
-      KEY_SELECTED_THEME -> {
-        recreateActivitySafe()
-      }
     }
   }
 

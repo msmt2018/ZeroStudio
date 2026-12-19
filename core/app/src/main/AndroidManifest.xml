@@ -82,8 +82,7 @@
 
           <activity
                android:exported="false"
-               android:screenOrientation="portrait"
-               android:configChanges="orientation|screenSize|screenLayout"
+               android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density"
                android:name=".activities.OnboardingActivity"/>
           
 
@@ -94,8 +93,6 @@
                android:name=".activities.editor.EditorActivityKt" />
 
           <activity android:name=".activities.PreferencesActivity" />
-          <activity android:name=".activities.AboutActivity" />
-          <activity android:name=".activities.ContributorsActivity" />
 
           <provider
                android:authorities="${applicationId}.documents"

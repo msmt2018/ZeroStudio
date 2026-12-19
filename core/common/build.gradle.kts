@@ -20,9 +20,13 @@ import com.zerostudio.idea.build.config.BuildConfig
 plugins {
   id("com.android.library")
   id("kotlin-android")
+  id("org.jetbrains.kotlin.plugin.compose")
 }
 
-android { namespace = "${BuildConfig.packageName}.common" }
+android {
+  namespace = "${BuildConfig.packageName}.common"
+  buildFeatures { compose = true }
+}
 
 dependencies {
   api(projects.editorCore.soraEditor)
@@ -53,16 +57,15 @@ dependencies {
   api(projects.utilities.flashbar)
   api(projects.utilities.shared)
 
-  val composeBom = platform("androidx.compose:compose-bom:2025.11.00")
-
-  implementation("androidx.core:core-ktx:1.16.0")
-  implementation("androidx.activity:activity-compose:1.10.1")
-  implementation(composeBom)
-  implementation("androidx.compose.ui:ui")
-  implementation("androidx.compose.ui:ui-graphics")
-  implementation("androidx.compose.ui:ui-tooling-preview")
-  implementation("androidx.compose.material3:material3")
-  implementation("androidx.compose.material:material-icons-extended")
+  api(platform(libs.androidx.compose.bom))
+  api("androidx.compose.ui:ui")
+  api("androidx.compose.ui:ui-graphics")
+  api("androidx.compose.foundation:foundation")
+  api("androidx.compose.material3:material3")
+  api("androidx.compose.material:material-icons-extended")
+  api("androidx.compose.material3.adaptive:adaptive:1.3.0")
+  api(libs.androidx.window.v1alpha9)
+  api(libs.haze)
 
   testImplementation(libs.tests.junit)
   testImplementation(libs.tests.google.truth)
