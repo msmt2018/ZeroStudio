@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.contracts.git
 
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.BranchId
 import com.zerostudio.idea.flow.event.contracts.common.StashId
 import com.zerostudio.idea.flow.event.contracts.common.DiffResourceId
