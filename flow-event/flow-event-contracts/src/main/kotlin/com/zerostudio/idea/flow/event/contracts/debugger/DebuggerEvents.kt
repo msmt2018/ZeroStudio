@@ -1,6 +1,5 @@
 package com.zerostudio.idea.flow.event.contracts.debugger
 
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.BreakpointId
 import com.zerostudio.idea.flow.event.contracts.common.ByteQuantity
 import com.zerostudio.idea.flow.event.contracts.common.MetricId
