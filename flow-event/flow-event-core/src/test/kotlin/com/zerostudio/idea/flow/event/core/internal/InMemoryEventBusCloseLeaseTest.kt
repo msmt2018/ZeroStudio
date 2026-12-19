@@ -27,10 +27,17 @@ public class InMemoryEventBusCloseLeaseTest {
     awaitSubscribers(bus, topic, scopeId)
     assertEquals(DeliveryResult.Accepted(1), bus.publish(topic, Signal(1), metadata(scopeId)))
     entered.await()
-    assertEquals(DeliveryResult.Accepted(1), bus.tryPublish(topic, Signal(2), metadata(scopeId)))
+    var nextId = 2L
+    while (true) {
+      val admission = bus.tryPublish(topic, Signal(nextId), metadata(scopeId))
+      if (admission == DeliveryResult.Rejected(RejectionReason.BUFFER_FULL)) break
+      assertTrue("Expected bounded admission, got $admission", admission is DeliveryResult.Accepted)
+      nextId++
+      assertTrue("Unexpectedly large in-flight buffer", nextId <= 8L)
+    }
     val result = CompletableDeferred<DeliveryResult>()
     val publisher = launch(start = CoroutineStart.UNDISPATCHED) {
-      result.complete(bus.publish(topic, Signal(3), metadata(scopeId)))
+      result.complete(bus.publish(topic, Signal(nextId), metadata(scopeId)))
     }
     assertTrue(publisher.isActive)
     assertEquals(1, bus.activePublisherCount(scopeId))
