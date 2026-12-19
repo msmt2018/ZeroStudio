@@ -39,8 +39,9 @@ class DocumentOpenCoordinator(
         var handle: com.zerostudio.idea.editor.document.io.api.DocumentInputHandle? = null
         try {
           val provider = router.resolve(source)
-          handle = provider.openInput(source)
-          val probed = probe.probe(handle)
+          val inputHandle = provider.openInput(source)
+          handle = inputHandle
+          val probed = probe.probe(inputHandle)
           val selected = selectionPolicy.select(
             probed.report,
             projectDefault = defaultEncoding,
@@ -52,7 +53,7 @@ class DocumentOpenCoordinator(
           val charset = java.nio.charset.Charset.forName(encodingId.canonicalName)
           val bom = probed.report.detectedBom
           val metadata = DocumentInitialMetadata(
-            resource = handle.metadata,
+            resource = inputHandle.metadata,
             encoding = DocumentEncodingState(
               sourceEncoding = encodingId,
               outputEncoding = encodingId,
@@ -71,7 +72,7 @@ class DocumentOpenCoordinator(
             preserveMixedLineEndings = options.preserveMixedLineEndings,
           )
           val loaded = loader.load(
-            DocumentLoadPlan(source, handle, encodingId, charset, bom, options, inputStream = probed.input),
+            DocumentLoadPlan(source, inputHandle, encodingId, charset, bom, options, inputStream = probed.input),
             metadata,
           )
           handle = null
