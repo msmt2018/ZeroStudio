@@ -61,17 +61,22 @@ class StreamingDocumentLoader(
         maxCachedPageBytes = maxOf(plan.options.maxCachedPageBytes, pageSize.toLong()),
         maxReadWindowBytes = maxOf(pageSize.toLong(), 1024L * 1024L),
       )
-      val document = PieceTreeEditorDocument(
-        id = DocumentId(UUID.randomUUID().toString()),
-        storage = storage,
-        metadata = loadedMetadata.toDocumentMetadata(plan.options.readOnly),
-        saveHandler = saveHandlerFactory(loadedMetadata),
-        policy = policy,
-      )
-      metadataStore?.put(document.id, loadedMetadata)
-      val bytes = Math.addExact(stats.bytesRead, BomCodec.byteLength(plan.bom).toLong())
-      onProgress?.invoke(DocumentLoadProgress(DocumentIoStage.COMPLETED, bytes, plan.input.metadata.byteLength, decodedCharacters))
-      return DocumentLoadResult(document, loadedMetadata, bytes, decodedCharacters)
+      try {
+        val document = PieceTreeEditorDocument(
+          id = DocumentId(UUID.randomUUID().toString()),
+          storage = storage,
+          metadata = loadedMetadata.toDocumentMetadata(plan.options.readOnly),
+          saveHandler = saveHandlerFactory(loadedMetadata),
+          policy = policy,
+        )
+        metadataStore?.put(document.id, loadedMetadata)
+        val bytes = Math.addExact(stats.bytesRead, BomCodec.byteLength(plan.bom).toLong())
+        onProgress?.invoke(DocumentLoadProgress(DocumentIoStage.COMPLETED, bytes, plan.input.metadata.byteLength, decodedCharacters))
+        return DocumentLoadResult(document, loadedMetadata, bytes, decodedCharacters)
+      } catch (failure: Throwable) {
+        storage.close()
+        throw failure
+      }
     } catch (cancelled: CancellationException) {
       throw cancelled
     } finally {
