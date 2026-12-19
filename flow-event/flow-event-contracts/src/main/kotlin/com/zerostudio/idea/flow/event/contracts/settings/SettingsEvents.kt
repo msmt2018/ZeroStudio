@@ -1,6 +1,6 @@
 package com.zerostudio.idea.flow.event.contracts.settings
 
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.ContractRevision
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.SettingKey
@@ -42,11 +42,10 @@ public data class SettingsSnapshotChanged(
 public data class ThemeChanged(
   /** Stable theme identifier, not a serialized theme definition or display label.
    */
-  public val themeId: String,
+  public val themeId: ResourceId,
   public val revision: ContractRevision,
 ) : SettingsEvent {
   init {
-    requireStableId(themeId, "themeId")
   }
 }
 
@@ -58,12 +57,11 @@ public data class ThemeChanged(
 public data class ConfigurationRejected(
   /** Stable identity of the configuration being loaded or rejected.
    */
-  public val configurationId: String,
+  public val configurationId: ResourceId,
   public val failureCode: FailureCode,
   public val revision: ContractRevision?,
 ) : SettingsEvent {
   init {
-    requireStableId(configurationId, "configurationId")
   }
 }
 
@@ -75,12 +73,11 @@ public data class ConfigurationRejected(
 public data class FeatureFlagChanged(
   /** Stable feature-flag identifier; the event carries its enabled state, not flag policy.
    */
-  public val flagId: String,
+  public val flagId: ResourceId,
   public val enabled: Boolean,
   public val revision: ContractRevision,
 ) : SettingsEvent {
   init {
-    requireStableId(flagId, "flagId")
   }
 }
 
@@ -99,3 +96,16 @@ public data class ConfigurationLoaded(
     requireStableId(configurationId, "configurationId")
   }
 }
+
+/** A configuration was reset to its repository-owned default state. */
+public data class ConfigurationReset(
+  public val configurationId: ResourceId,
+  public val revision: ContractRevision,
+) : SettingsEvent
+
+/** Editor appearance metadata changed; actual theme/font values remain in Settings storage. */
+public data class EditorAppearanceChanged(
+  public val themeId: ResourceId,
+  public val fontRevision: ContractRevision,
+  public val revision: ContractRevision,
+) : SettingsEvent
