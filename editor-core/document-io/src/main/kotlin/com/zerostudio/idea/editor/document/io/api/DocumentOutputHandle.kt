@@ -1,5 +1,7 @@
 package com.zerostudio.idea.editor.document.io.api
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.OutputStream
 import java.util.concurrent.atomic.AtomicReference
 
@@ -21,24 +23,26 @@ class ManagedDocumentOutputHandle(
   private val prepareAction: suspend () -> Unit,
   private val commitAction: suspend () -> DocumentResourceMetadata,
   private val abortAction: suspend () -> Unit,
+  private val closeAction: () -> Unit = {},
 ) : DocumentOutputHandle {
   private val stateRef = AtomicReference(DocumentOutputState.NEW)
+  private val operationMutex = Mutex()
   override val state: DocumentOutputState get() = stateRef.get()
 
   @Synchronized
   override fun outputStream(): OutputStream {
     check(stateRef.compareAndSet(DocumentOutputState.NEW, DocumentOutputState.WRITING) ||
-      stateRef.get() == DocumentOutputState.WRITING) { "Output handle is not writable: ${stateRef.get()}" }
+      stateRef.get() == DocumentOutputState.WRITING) {
+      "Output handle is not writable: ${stateRef.get()}"
+    }
     return output
   }
 
-  override suspend fun prepare() {
-    synchronized(this) {
-      when (stateRef.get()) {
-        DocumentOutputState.PREPARED -> return
-        DocumentOutputState.WRITING -> Unit
-        else -> throw DocumentIoFailure.InvalidState("Cannot prepare output in ${stateRef.get()}")
-      }
+  override suspend fun prepare() = operationMutex.withLock {
+    when (stateRef.get()) {
+      DocumentOutputState.PREPARED -> return@withLock
+      DocumentOutputState.WRITING -> Unit
+      else -> throw DocumentIoFailure.InvalidState("Cannot prepare output in ${stateRef.get()}")
     }
     try {
       output.flush()
@@ -53,28 +57,32 @@ class ManagedDocumentOutputHandle(
     }
   }
 
-  override suspend fun commit(): DocumentResourceMetadata {
-    synchronized(this) {
-      when (stateRef.get()) {
-        DocumentOutputState.COMMITTED -> return metadata
-        DocumentOutputState.PREPARED -> Unit
-        else -> throw DocumentIoFailure.InvalidState("Cannot commit output in ${stateRef.get()}")
-      }
+  override suspend fun commit(): DocumentResourceMetadata = operationMutex.withLock {
+    when (stateRef.get()) {
+      DocumentOutputState.COMMITTED -> return@withLock metadata
+      DocumentOutputState.PREPARED -> Unit
+      else -> throw DocumentIoFailure.InvalidState("Cannot commit output in ${stateRef.get()}")
     }
     val result = commitAction()
     stateRef.set(DocumentOutputState.COMMITTED)
-    return result
+    result
   }
 
-  override suspend fun abort() {
-    val previous = stateRef.getAndSet(DocumentOutputState.ABORTED)
-    if (previous == DocumentOutputState.ABORTED || previous == DocumentOutputState.COMMITTED) return
+  override suspend fun abort() = operationMutex.withLock {
+    val previous = stateRef.get()
+    if (previous == DocumentOutputState.ABORTED || previous == DocumentOutputState.COMMITTED) {
+      return@withLock
+    }
+    stateRef.set(DocumentOutputState.ABORTED)
     try { output.close() } finally { abortAction() }
   }
 
   override fun close() {
     val previous = stateRef.getAndSet(DocumentOutputState.ABORTED)
     if (previous == DocumentOutputState.NEW || previous == DocumentOutputState.WRITING ||
-      previous == DocumentOutputState.PREPARED) runCatching { output.close() }
+      previous == DocumentOutputState.PREPARED) {
+      runCatching { output.close() }
+      runCatching { closeAction() }
+    }
   }
 }
