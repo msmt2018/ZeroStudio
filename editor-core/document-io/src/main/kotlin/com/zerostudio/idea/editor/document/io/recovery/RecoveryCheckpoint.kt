@@ -2,7 +2,6 @@ package com.zerostudio.idea.editor.document.io.recovery
 
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
-import com.zerostudio.idea.editor.document.io.metadata.LineEndingMap
 
 data class RecoveryCheckpoint(
   val documentId: DocumentId,
@@ -16,11 +15,13 @@ data class RecoveryCheckpoint(
   val charsetName: String,
   val bomName: String,
   val hasFinalNewline: Boolean?,
-  val lineEndingRuns: List<LineEndingMap.Run>,
+  val lineTerminatorCount: Long,
+  val lineEndingPackedBytes: ByteArray,
 ) {
   init {
     require(sourceUri.isNotBlank())
-    require(journalSequence >= 0L && contentBytes >= 0L)
+    require(journalSequence >= 0L && contentBytes >= 0L && lineTerminatorCount >= 0L)
     require(contentPath.isNotBlank() && sha256.isNotBlank() && charsetName.isNotBlank())
+    require(lineEndingPackedBytes.size.toLong() == (lineTerminatorCount + 3L) / 4L)
   }
 }
