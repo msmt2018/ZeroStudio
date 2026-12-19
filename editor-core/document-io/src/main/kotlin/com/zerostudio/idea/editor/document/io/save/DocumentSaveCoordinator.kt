@@ -152,9 +152,12 @@ class DocumentSaveCoordinator(
     } catch (cancelled: CancellationException) {
       output?.let { runCatching { it.abort() } }
       throw cancelled
-    } catch (failure: Throwable) {
+    } catch (failure: Exception) {
       output?.let { runCatching { it.abort() } }
       return SaveResult.Failed(failure)
+    } catch (fatal: Throwable) {
+      output?.let { runCatching { it.abort() } }
+      throw fatal
     }
   }
 }
