@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.scope
 
+import com.zerostudio.idea.flow.event.runtime.internal.mergeFailure
+
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.runtime.domain.DomainState
 import com.zerostudio.idea.flow.event.runtime.domain.EventDomain
@@ -11,13 +13,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicReference
-
-/** Lifecycle of a manager and the child scopes it owns. */
-public enum class ScopeManagerState {
-  OPEN,
-  CLOSING,
-  CLOSED,
-}
 
 /**
  * Creates and owns direct child domains of one parent domain.
@@ -130,10 +125,4 @@ public abstract class ScopeLifecycleManager protected constructor(
     failure?.let { throw it }
   }
 
-  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
-    if (current == null) return next
-    if (current === next) return current
-    current.addSuppressed(next)
-    return current
-  }
 }

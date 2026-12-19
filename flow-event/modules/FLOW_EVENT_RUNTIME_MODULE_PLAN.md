@@ -638,3 +638,6 @@ The Runtime adapter must depend on CoreEventBusDiagnostics in the Core public AP
 - `samplingDurationNanos` measures Core scope projection work only; it does not include exporter/sink latency. Callback-cost profiling and device evidence remain open.
 
 R9 is not Accepted until the Settings consent control is connected, exact-head Gradle compile/API verification passes, sampling and sink cost are measured on target devices, and lifecycle/revocation behavior is reviewed. No test source or test plan was added.
+
+> **Runtime R1 architecture reconciliation (2026-12-19)**: The consolidated current contract and acceptance gates are in [FLOW_EVENT_RUNTIME_ARCHITECTURE_AND_PLAN.md](./FLOW_EVENT_RUNTIME_ARCHITECTURE_AND_PLAN.md). Branch `feat/flow-event-runtime-r1-hardening` adds shared teardown failure aggregation, dedicated scope/request registry state files, disabled-observer timing/allocation short-circuit, inactive Hub lookup eviction, and a bounded request timeout deadline. Current tree inventory is 67 production Kotlin files and 8 test Kotlin files. Contracts currently lacks the specified `DomainContractCatalog`/allowed-scope descriptor API, so Runtime DomainContractExtensions remains blocked rather than implemented against invented types. Full lifecycle race coverage and exact-head Gradle verification remain pending; no build/test pass is claimed.
+

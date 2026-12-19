@@ -130,6 +130,22 @@ class PendingRequestRegistryTest {
   }
 
   @Test
+  fun rejectsTimeoutAboveHalfLongNanosecondRange() = runBlocking {
+    val ownerJob = SupervisorJob()
+    val owner = CoroutineScope(ownerJob + Dispatchers.Default)
+    val registry = PendingRequestRegistry(owner)
+    val overLimit = ((Long.MAX_VALUE / 2L) / 1_000_000L + 1L).milliseconds
+
+    assertRejected {
+      registry.open<String>(RequestId("request-timeout-overflow"), overLimit) {}
+    }
+
+    assertEquals(0, registry.size)
+    registry.close()
+    ownerJob.cancel()
+  }
+
+  @Test
   fun duplicateIdsAreRejectedAndExplicitCancellationIsIdempotent() = runBlocking {
     val ownerJob = SupervisorJob()
     val owner = CoroutineScope(ownerJob + Dispatchers.Default)
