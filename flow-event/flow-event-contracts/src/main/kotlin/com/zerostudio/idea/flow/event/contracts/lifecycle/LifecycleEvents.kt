@@ -111,3 +111,11 @@ public enum class AppMode { NORMAL, SAFE, DEVELOPER }
  * use its stable identifiers/revisions for coordination. application, resource, component, system-pressure and app-mode facts; platform lifecycle objects are not retained.
  */
 public data class AppModeChanged(public val mode: AppMode) : LifecycleEvent
+
+/** Process importance changed; values are platform-neutral bounded classifications. */
+public data class ProcessImportanceChanged(
+  public val importanceLevel: Int,
+  public val revision: EventVersion,
+) : LifecycleEvent {
+  init { require(importanceLevel >= 0) { "importanceLevel must be non-negative" } }
+}
