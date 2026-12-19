@@ -95,3 +95,16 @@ See [document-io-source-file-map.md](document-io-source-file-map.md), section 4.
 ## 10. Implementation status
 
 Current main has no production Kotlin/Java source or test source in `:editor-core:document-io`. This document is a specification only; no recovery guarantee is currently provided by this module.
+
+## Implementation status on the document-io branch
+
+The implementation branch contains:
+- framed CRC32 recovery records and an append-only file journal;
+- a bounded ordered writer with group commit and a queue-ordered exact-version cleanup command;
+- streaming UTF-8 checkpoints with SHA-256 and a sidecar carrying source revision, charset/BOM, final-newline and packed line-ending metadata;
+- integrity validation for sequence/version chains;
+- checkpoint-backed full-replacement records;
+- edit replay plus a host-supplied checkpoint restore boundary;
+- retention selection and a file-backed session catalog.
+
+**Not yet verified:** Gradle compilation, unit tests, crash/device tests, and measured durability latency. The journal is currently a single append-only file, not a segmented journal. The host must supply the checkpoint restore callback and checkpoint/session catalog wiring. Recovery cleanup is safe only when wired to the same `RecoveryJournalWriter`, which serializes cleanup with later append commands.
