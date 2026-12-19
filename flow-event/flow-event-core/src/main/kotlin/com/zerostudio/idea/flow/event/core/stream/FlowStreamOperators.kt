@@ -5,6 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -96,7 +97,7 @@ public fun <T> Flow<T>.chunkedBySizeOrTime(
       timerSignals.cancel()
     }
   }
-}
+}.buffer(Channel.RENDEZVOUS)
 
 /** Emits at most the first upstream value in each [windowNanos] interval. */
 public fun <T> Flow<T>.throttleFirst(
@@ -182,7 +183,7 @@ public fun <T> Flow<T>.sampleWithClock(
       ticks.cancel()
     }
   }
-}
+}.buffer(Channel.RENDEZVOUS)
 
 /** Alias emphasizing that each sampling tick emits only the latest observed value. */
 public fun <T> Flow<T>.sampleLatest(
@@ -260,6 +261,6 @@ public fun <T> Flow<T>.debounceWithClock(
       timerSignals.cancel()
     }
   }
-}
+}.buffer(Channel.RENDEZVOUS)
 
 private const val MAX_BATCH_SIZE: Int = 65_536
