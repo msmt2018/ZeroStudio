@@ -5,6 +5,7 @@ import com.zerostudio.idea.flow.event.contracts.common.EditorInstanceId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ProjectId
 import com.zerostudio.idea.flow.event.contracts.common.RequestId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.ContractRevision
 
 /**
@@ -102,3 +103,24 @@ public data class DocumentState(
   public val dirty: Boolean,
   public val readOnly: Boolean,
 )
+
+/** Read-only policy transition for a document revision. */
+public data class DocumentReadOnlyChanged(
+  public val documentId: DocumentId,
+  public val revision: ContractRevision,
+  public val readOnly: Boolean,
+) : EditorEvent
+
+/** Language assignment transition; language implementation objects are not embedded. */
+public data class DocumentLanguageChanged(
+  public val documentId: DocumentId,
+  public val languageId: ResourceId,
+  public val configRevision: ContractRevision,
+) : EditorEvent
+
+/** Encoding metadata transition; file bytes and charset implementation objects are excluded. */
+public data class DocumentEncodingChanged(
+  public val documentId: DocumentId,
+  public val metadataRevision: ContractRevision,
+  public val encodingId: ResourceId,
+) : EditorEvent
