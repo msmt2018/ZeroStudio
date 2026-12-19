@@ -36,17 +36,19 @@ class ManagedDocumentOutputHandle(
     synchronized(this) {
       when (stateRef.get()) {
         DocumentOutputState.PREPARED -> return
-        DocumentOutputState.WRITING -> stateRef.set(DocumentOutputState.PREPARED)
+        DocumentOutputState.WRITING -> Unit
         else -> throw DocumentIoFailure.InvalidState("Cannot prepare output in ${stateRef.get()}")
       }
     }
     try {
       output.flush()
-      output.close()
       prepareAction()
+      output.close()
+      stateRef.set(DocumentOutputState.PREPARED)
     } catch (failure: Throwable) {
       stateRef.set(DocumentOutputState.ABORTED)
-      runCatching { abortAction() }
+      runCatching { output.close() }
+      try { abortAction() } catch (abortFailure: Throwable) { failure.addSuppressed(abortFailure) }
       throw failure
     }
   }
@@ -67,18 +69,12 @@ class ManagedDocumentOutputHandle(
   override suspend fun abort() {
     val previous = stateRef.getAndSet(DocumentOutputState.ABORTED)
     if (previous == DocumentOutputState.ABORTED || previous == DocumentOutputState.COMMITTED) return
-    try {
-      output.close()
-    } finally {
-      abortAction()
-    }
+    try { output.close() } finally { abortAction() }
   }
 
   override fun close() {
-    val current = stateRef.get()
-    if (current != DocumentOutputState.COMMITTED && current != DocumentOutputState.ABORTED) {
-      runCatching { output.close() }
-      stateRef.set(DocumentOutputState.ABORTED)
-    }
+    val previous = stateRef.getAndSet(DocumentOutputState.ABORTED)
+    if (previous == DocumentOutputState.NEW || previous == DocumentOutputState.WRITING ||
+      previous == DocumentOutputState.PREPARED) runCatching { output.close() }
   }
 }
