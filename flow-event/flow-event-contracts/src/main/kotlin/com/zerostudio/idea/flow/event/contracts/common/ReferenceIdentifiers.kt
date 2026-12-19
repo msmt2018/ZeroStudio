@@ -17,3 +17,9 @@ public value class MetricId(public val value: String) {
 public value class DiffResourceId(public val value: String) {
   init { requireStableId(value, "DiffResourceId") }
 }
+
+/** Stable key for a preview component property; the property's value is never embedded. */
+@JvmInline
+public value class PropertyKey(public val value: String) {
+  init { requireStableId(value, "PropertyKey") }
+}
