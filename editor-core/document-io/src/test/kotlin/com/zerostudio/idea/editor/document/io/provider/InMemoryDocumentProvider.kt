@@ -89,7 +89,7 @@ class InMemoryDocumentProvider(
     mimeType = mime,
     byteLength = bytes.size.toLong(),
     modifiedAtMillis = modifiedAt,
-    providerRevision = DocumentProviderRevision(revision.toString()),
+    providerRevision = DocumentProviderRevision(revision.toString()).value,
     isReadOnly = readOnly,
   )
 }
