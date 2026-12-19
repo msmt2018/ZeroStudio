@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editorcore.event
 
 import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionHandle
@@ -125,7 +126,7 @@ fun EditorEventHub.hostLifecycleEventsFor(
  */
 fun EditorEventHub.subscribeTextEvents(
   documentId: DocumentId,
-  options: SubscriptionOptions,
+  options: SubscriptionOptions<EditorDomainEvent>,
   handler: suspend (EditorTextEvent.TransactionCommitted, EventMetadata) -> Unit,
 ): SubscriptionHandle = subscribe(EditorEventScopes.document(documentId), options) { envelope ->
   val event = envelope.payload
