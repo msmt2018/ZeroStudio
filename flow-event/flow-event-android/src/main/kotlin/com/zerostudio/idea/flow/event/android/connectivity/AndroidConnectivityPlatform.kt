@@ -86,7 +86,7 @@ public class AndroidConnectivityPlatform(
       override fun onUnavailable() = onChanged()
     }
     connectivityManager.registerDefaultNetworkCallback(callback)
-    return ListenerRegistration {
+    return ListenerRegistration.once {
       connectivityManager.unregisterNetworkCallback(callback)
     }
   }
