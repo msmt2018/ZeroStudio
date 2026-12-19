@@ -13,7 +13,7 @@ class LossySampledEventStreamTest {
     val stream = LossySampledEventStream(
       capacity = 1,
       overflow = OverflowPolicy.DROP_OLDEST,
-      onDropped = dropped::add,
+      onDropped = { dropped += it },
     )
 
     assertEquals(StreamEmissionResult.Accepted(0), stream.tryEmit(1))
