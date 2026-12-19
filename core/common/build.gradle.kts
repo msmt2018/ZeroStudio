@@ -66,6 +66,8 @@ dependencies {
   api("androidx.compose.material3.adaptive:adaptive:1.3.0")
   api(libs.androidx.window.v1alpha9)
   api(libs.haze)
+  api("dev.chrisbanes.haze:haze-blur:2.1.0")
+  api(libs.androidx.datastore.preferences)
 
   testImplementation(libs.tests.junit)
   testImplementation(libs.tests.google.truth)
