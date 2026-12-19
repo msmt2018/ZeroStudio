@@ -5,7 +5,6 @@ import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.document.io.api.DocumentOutputHandle
 import com.zerostudio.idea.editor.document.io.encoding.TextEncoderPipeline
-import com.zerostudio.idea.editor.document.io.metadata.LineEndingKind
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 
@@ -32,9 +31,8 @@ class StreamingDocumentSaver(
     val session = encoder.session(stream, plan.charset, plan.bom, plan.replaceUnmappable)
     var offset = 0L
     var lineIndex = 0L
-    var outputCharacters = 0L
+    var lastChunkEndedWithNewline = false
     val pendingWhitespace = StringBuilder()
-    var currentLineHasContent = false
     try {
       onProgress?.invoke(SaveProgress(SaveStage.SNAPSHOT, 0L, 0L, snapshot.byteLength))
       while (offset < snapshot.byteLength) {
@@ -44,18 +42,15 @@ class StreamingDocumentSaver(
           readBufferBytes,
         )
         check(chunk.range.end.byteOffset > offset) { "Snapshot reader made no forward progress" }
-        val transformed = transformChunk(
-          chunk.text, plan, lineIndex, pendingWhitespace,
-          currentLineHasContent,
-        )
+        val transformed = transformChunk(chunk.text, plan, lineIndex, pendingWhitespace)
         lineIndex = transformed.nextLineIndex
-        currentLineHasContent = transformed.currentLineHasContent
+        lastChunkEndedWithNewline = chunk.text.endsWith("\n")
         session.write(transformed.text)
-        outputCharacters = Math.addExact(outputCharacters, transformed.text.length.toLong())
         offset = chunk.range.end.byteOffset
         onProgress?.invoke(SaveProgress(SaveStage.SERIALIZING, offset, session.bytesWritten, snapshot.byteLength))
       }
-      if (plan.insertFinalNewline == true && !snapshotEndsWithNewline(snapshot, readBufferBytes)) {
+      val hasFinalNewline = snapshot.byteLength > 0L && lastChunkEndedWithNewline
+      if (plan.insertFinalNewline == true && !hasFinalNewline) {
         pendingWhitespace.clear()
         session.write(plan.defaultLineEnding.sequence)
       }
@@ -70,52 +65,40 @@ class StreamingDocumentSaver(
     }
   }
 
-  private data class TransformResult(
-    val text: String,
-    val nextLineIndex: Long,
-    val currentLineHasContent: Boolean,
-  )
+  private data class TransformResult(val text: String, val nextLineIndex: Long)
 
   private fun transformChunk(
     source: String,
     plan: DocumentSerializationPlan,
     startingLine: Long,
     pendingWhitespace: StringBuilder,
-    initialLineHasContent: Boolean,
   ): TransformResult {
     val out = StringBuilder(source.length + 32)
     var lineIndex = startingLine
-    var lineHasContent = initialLineHasContent
     for (character in source) {
-      if (character == '\n') {
-        if (!plan.trimTrailingWhitespace && pendingWhitespace.isNotEmpty()) out.append(pendingWhitespace)
-        pendingWhitespace.clear()
-        val kind = plan.lineEndingMap?.takeIf { lineIndex < it.lineTerminatorCount }?.kindAt(lineIndex)
-          ?: plan.defaultLineEnding
-        out.append(kind.sequence)
-        lineIndex++
-        lineHasContent = false
-      } else if (plan.trimTrailingWhitespace && character.isWhitespace()) {
-        pendingWhitespace.append(character)
-        check(pendingWhitespace.length <= plan.maximumPendingWhitespaceChars) {
-          "Trailing whitespace run exceeds configured bounded serialization buffer"
+      when {
+        character == '\n' -> {
+          if (!plan.trimTrailingWhitespace && pendingWhitespace.isNotEmpty()) out.append(pendingWhitespace)
+          pendingWhitespace.clear()
+          val kind = plan.lineEndingMap?.takeIf { lineIndex < it.lineTerminatorCount }?.kindAt(lineIndex)
+            ?: plan.defaultLineEnding
+          out.append(kind.sequence)
+          lineIndex++
         }
-      } else {
-        if (pendingWhitespace.isNotEmpty()) out.append(pendingWhitespace)
-        pendingWhitespace.clear()
-        out.append(character)
-        lineHasContent = true
+        plan.trimTrailingWhitespace && character.isWhitespace() -> {
+          pendingWhitespace.append(character)
+          check(pendingWhitespace.length <= plan.maximumPendingWhitespaceChars) {
+            "Trailing whitespace run exceeds configured bounded serialization buffer"
+          }
+        }
+        else -> {
+          if (pendingWhitespace.isNotEmpty()) out.append(pendingWhitespace)
+          pendingWhitespace.clear()
+          out.append(character)
+        }
       }
     }
     if (!plan.trimTrailingWhitespace && pendingWhitespace.isNotEmpty()) out.append(pendingWhitespace)
-    if (source.endsWith('\n')) pendingWhitespace.clear()
-    return TransformResult(out.toString(), lineIndex, lineHasContent)
-  }
-
-  private suspend fun snapshotEndsWithNewline(snapshot: DocumentSnapshot, maxBytes: Int): Boolean {
-    if (snapshot.byteLength == 0L) return false
-    val start = maxOf(0L, snapshot.byteLength - maxBytes.toLong())
-    val chunk = snapshot.read(TextRange(TextOffset(start), TextOffset(snapshot.byteLength)), maxBytes)
-    return chunk.text.endsWith("\n")
+    return TransformResult(out.toString(), lineIndex)
   }
 }
