@@ -63,7 +63,7 @@ flow-event/flow-event-contracts/
 | IdentifierValidation.kt | `requireStableId`、`MAX_STABLE_ID_LENGTH`、`requireBoundedLabel` |
 | WorkspaceIdentifiers.kt | Workspace/Project/Module/Document/EditorInstance/File/Repository/Window/Preview/Plugin/Extension/Server/Account/Actor/Device IDs |
 | ExecutionIdentifiers.kt | Task/Build/Operation/Request/Session/Transfer/Search/Conversation/Agent/ToolCall IDs |
-| ReferenceIdentifiers.kt | Resource/Capability/Permission/Breakpoint/Conflict/Notification/Diagnostic/Message/Component/SettingKey/Action/Route/Snapshot/Branch/Stash/Symbol/WarningCode/Metric/DiffResource IDs |
+| ReferenceIdentifiers.kt | Resource/Capability/Permission/Breakpoint/Conflict/Notification/Diagnostic/Message/Component/SettingKey/PropertyKey/Action/Route/Snapshot/Branch/Stash/Symbol/WarningCode/Metric/DiffResource IDs |
 | WorkspacePath.kt | 词法 workspace-relative path + Java 静态 `of` 工厂 |
 | FailureCode.kt | 稳定、无异常正文的错误分类 |
 | Severity.kt | INFO/WARNING/ERROR/CRITICAL |
@@ -72,7 +72,7 @@ flow-event/flow-event-contracts/
 | ByteQuantity.kt | 非负字节数量 |
 | CollectionSnapshots.kt | list/set/EnumSet 防御性不可变快照 |
 | ContractRevision.kt | Core EventVersion 的业务 revision alias |
-| ContractSchemaVersions.kt | 18 个 Topic 的结构版本；v2：INTERACTION/WORKSPACE/PROJECT_BUILD/TERMINAL/DEBUGGER/NETWORK/STORAGE/SETTINGS/PLUGIN/GIT/SEARCH/ASSISTANT/SECURITY；v1：EDITOR/LANGUAGE_SERVER/PREVIEW/LIFECYCLE/COLLABORATION |
+| ContractSchemaVersions.kt | 18 个 Topic 的结构版本；v2：INTERACTION/WORKSPACE/PROJECT_BUILD/TERMINAL/DEBUGGER/NETWORK/STORAGE/SETTINGS/PLUGIN/GIT/SEARCH/ASSISTANT/SECURITY/PREVIEW；v1：EDITOR/LANGUAGE_SERVER/LIFECYCLE/COLLABORATION |
 | PayloadPolicy.kt | ContractKind、PrivacyTier、DomainPayloadBudget |
 | DomainCatalog.kt | 18 域唯一治理目录及 O(1) domain/topic 索引 |
 
