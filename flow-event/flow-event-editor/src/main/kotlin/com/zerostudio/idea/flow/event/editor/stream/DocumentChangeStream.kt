@@ -309,6 +309,13 @@ public class DocumentChangeStream(
             } else {
               mutableState.value =
                 mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSING)
+              // Reservations that never attached cannot consume a close marker. Retire them
+              // immediately so DRAIN does not wait for a collector that was never started.
+              activeConsumers.values.filterNot { it.isAttached }.forEach { registration ->
+                activeConsumers.remove(registration.subscriptionId, registration)
+                registration.markDetached()
+              }
+              refreshSubscriberCounts()
               true
             }
           }
