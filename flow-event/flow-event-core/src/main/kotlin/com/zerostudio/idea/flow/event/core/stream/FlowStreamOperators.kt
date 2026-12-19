@@ -4,14 +4,13 @@ import com.zerostudio.idea.flow.event.core.util.MonotonicClock
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.trySendBlocking
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.selects.onAwait
+import kotlinx.coroutines.channels.onReceiveCatching
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -137,7 +136,6 @@ public fun <T> Flow<T>.sampleWithClock(
   return channelFlow {
     val unset = Any()
     val latest = AtomicReference<Any?>(unset)
-    val hasValue = AtomicBoolean(false)
     val completed = CompletableDeferred<Unit>()
     val ticks = Channel<Unit>(Channel.CONFLATED)
 
@@ -145,7 +143,6 @@ public fun <T> Flow<T>.sampleWithClock(
       try {
         this@sampleWithClock.collect { value ->
           latest.set(value)
-          hasValue.set(true)
         }
       } finally {
         completed.complete(Unit)
@@ -167,16 +164,17 @@ public fun <T> Flow<T>.sampleWithClock(
           completed.onAwait { false }
         }
         if (!tick) break
-        if (hasValue.getAndSet(false)) {
+        val value = latest.getAndSet(unset)
+        if (value !== unset) {
           @Suppress("UNCHECKED_CAST")
-          val value = latest.getAndSet(unset) as T
-          send(value)
+          send(value as T)
         }
       }
       producer.join()
-      if (hasValue.getAndSet(false)) {
+      val finalValue = latest.getAndSet(unset)
+      if (finalValue !== unset) {
         @Suppress("UNCHECKED_CAST")
-        send(latest.getAndSet(unset) as T)
+        send(finalValue as T)
       }
     } finally {
       ticker.cancel()
@@ -222,19 +220,21 @@ public fun <T> Flow<T>.debounceWithClock(
     try {
       while (!upstreamCompleted || pending != null) {
         select<Unit> {
-          input.onReceiveCatching { result ->
-            if (result.isClosed) {
-              upstreamCompleted = true
-            } else {
+          if (!upstreamCompleted) {
+            input.onReceiveCatching { result ->
+              if (result.isClosed) {
+                upstreamCompleted = true
+              } else {
               val value = result.getOrThrow()
               generation++
               val token = generation
               pending = Pending(token, value)
               timer?.cancel()
               val deadline = clock.nowNanos() + timeoutNanos
-              timer = launch {
-                clock.awaitUntil(deadline)
-                timerSignals.send(token)
+                timer = launch {
+                  clock.awaitUntil(deadline)
+                  timerSignals.send(token)
+                }
               }
             }
           }
