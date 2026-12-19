@@ -3,6 +3,7 @@ package com.zerostudio.idea.editor.lsp
 import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.document.EditTransaction
 import com.zerostudio.idea.editor.api.lsp.LspDocumentUriMapper
+import com.zerostudio.idea.editor.api.lsp.LspSession
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.lsp.model.LspDocumentChangePlan
 import com.zerostudio.idea.editor.lsp.model.LspDocumentOpenPlan
@@ -16,13 +17,18 @@ import java.util.concurrent.ConcurrentHashMap
  * The editor document remains authoritative; this class only mirrors bounded snapshots/changes.
  */
 class LspDocumentSyncCoordinator(
-  private val server: LanguageServer,
+  private val session: LspSession,
   private val uriMapper: LspDocumentUriMapper,
   private val maxDocumentSyncBytes: Long,
   private val syncSettings: LspDocumentSyncSettings,
-  /** Must be copied from the initialized LSP session's negotiated positionEncoding. */
-  private val positionEncoding: String,
 ) {
+  private val server: LanguageServer
+    get() = session.connection.server
+
+  /** Read directly from the initialized session; no independent encoding default is possible. */
+  private val positionEncoding: String
+    get() = session.positionEncoding
+
   private val openedDocuments = ConcurrentHashMap.newKeySet<String>()
 
   init {
