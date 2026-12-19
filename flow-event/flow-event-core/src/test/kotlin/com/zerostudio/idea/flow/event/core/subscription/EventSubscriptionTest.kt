@@ -83,6 +83,26 @@ class EventSubscriptionTest {
   }
 
   @Test
+  fun undispatchedSubscriptionRegistersBeforeSubscribeInReturns() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.undispatched")
+    val scopeId = ScopeId("project:undispatched")
+    val parent = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val handle = bus.subscribeIn(
+      topic = topic,
+      scopeId = scopeId,
+      ownerScope = parent,
+      options = SubscriptionOptions(start = CoroutineStart.UNDISPATCHED),
+    ) { }
+
+    assertEquals(1, bus.subscriberCount(topic, scopeId))
+    handle.cancelAndJoin()
+    parent.cancel()
+    bus.close()
+  }
+
+  @Test
   fun completionCallbackRunsExactlyOnceForTerminalSubscription() = runBlocking {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<Signal>("subscription.completion-callback")
