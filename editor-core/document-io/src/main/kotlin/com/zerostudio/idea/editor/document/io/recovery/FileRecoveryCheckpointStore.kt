@@ -72,6 +72,9 @@ class FileRecoveryCheckpointStore(
       hasFinalNewline = metadata.hasFinalNewline,
       lineTerminatorCount = metadata.lineEndingMap.lineTerminatorCount,
       lineEndingPackedBytes = metadata.lineEndingMap.packedBytes(),
+      outputCharsetName = metadata.encoding.outputEncoding.canonicalName,
+      outputBomName = metadata.encoding.outputBom.name,
+      preserveMixedLineEndings = metadata.preserveMixedLineEndings,
     )
     writeMetadata(checkpoint)
     checkpoint
@@ -118,9 +121,13 @@ class FileRecoveryCheckpointStore(
       require(lineCount >= 0L && packedLength >= 0 && packedLength.toLong() == (lineCount + 3L) / 4L)
       val packed = ByteArray(packedLength)
       input.readFully(packed)
+      val outputCharset = input.readUTF()
+      val outputBom = input.readUTF()
+      val preserveMixedLineEndings = input.readBoolean()
       RecoveryCheckpoint(
         documentId, version, sourceUri, revision, sequence, contentPath, bytes,
         hash, charset, bom, finalNewline, lineCount, packed,
+        outputCharset, outputBom, preserveMixedLineEndings,
       )
     }
   }
@@ -146,6 +153,9 @@ class FileRecoveryCheckpointStore(
         output.writeLong(checkpoint.lineTerminatorCount)
         output.writeInt(checkpoint.lineEndingPackedBytes.size)
         output.write(checkpoint.lineEndingPackedBytes)
+        output.writeUTF(checkpoint.outputCharsetName)
+        output.writeUTF(checkpoint.outputBomName)
+        output.writeBoolean(checkpoint.preserveMixedLineEndings)
       output.flush()
       file.fd.sync()
     }
@@ -161,6 +171,6 @@ class FileRecoveryCheckpointStore(
 
   companion object {
     private const val META_MAGIC = 0x5A524350
-    private const val META_VERSION = 1
+    private const val META_VERSION = 2
   }
 }
