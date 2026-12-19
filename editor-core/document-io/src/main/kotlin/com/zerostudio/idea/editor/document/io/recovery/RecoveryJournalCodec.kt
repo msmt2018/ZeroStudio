@@ -21,6 +21,7 @@ class RecoveryJournalCodec(
   init { require(maximumRecordBytes >= 1024) }
 
   fun encode(record: RecoveryRecord): ByteArray {
+    require(record.edits.size <= MAX_EDITS) { "Recovery edit count exceeds limit" }
     val payloadBytes = ByteArrayOutputStream()
     DataOutputStream(payloadBytes).use { out ->
       out.writeString(record.documentId.value)
