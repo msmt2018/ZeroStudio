@@ -6,6 +6,7 @@ import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.api.ScopedDeliveryResult
 import com.zerostudio.idea.flow.event.core.api.ScopedEventBus
+import com.zerostudio.idea.flow.event.core.guard.ReentrantPublishGuard
 import com.zerostudio.idea.flow.event.core.delivery.BackpressurePolicy
 import com.zerostudio.idea.flow.event.core.delivery.BufferPolicy
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryMode
@@ -57,6 +58,7 @@ import kotlinx.coroutines.selects.select
  */
 public class InMemoryEventBus(
   private val bufferPolicy: BufferPolicy = BufferPolicy.Bounded,
+  private val reentrantPublishGuard: ReentrantPublishGuard = ReentrantPublishGuard(),
 ) : ScopedEventBus, CoreEventBusDiagnostics, AutoCloseable {
   /**
    * Creates a bus using the supported subset of the shared-broadcast delivery contract.
@@ -94,15 +96,17 @@ public class InMemoryEventBus(
     topic: EventTopic<T>,
     event: T,
     metadata: EventMetadata,
-  ): DeliveryResult = mapLegacyResult(
-    publishInternal(
-      topic,
-      event,
-      null,
-      metadata,
-      includeDescendants = false,
-    ),
-  )
+  ): DeliveryResult = reentrantPublishGuard.guarded {
+    mapLegacyResult(
+      publishInternal(
+        topic,
+        event,
+        null,
+        metadata,
+        includeDescendants = false,
+      ),
+    )
+  }
 
   override fun <T : Event> tryPublish(
     topic: EventTopic<T>,
@@ -123,13 +127,15 @@ public class InMemoryEventBus(
     event: T,
     eventScope: EventScope,
     metadata: EventMetadata,
-  ): ScopedDeliveryResult = publishInternal(
-    topic,
-    event,
-    eventScope,
-    metadata,
-    includeDescendants = true,
-  )
+  ): ScopedDeliveryResult = reentrantPublishGuard.guarded {
+    publishInternal(
+      topic,
+      event,
+      eventScope,
+      metadata,
+      includeDescendants = true,
+    )
+  }
 
   private suspend fun <T : Event> publishInternal(
     topic: EventTopic<T>,
