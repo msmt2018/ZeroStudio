@@ -1,6 +1,5 @@
 package com.zerostudio.idea.editorcore.actions
 
-import android.content.Context
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.feature.editor.EditorHistoryActionProvider
 import com.zerostudio.idea.actions.core.feature.editor.EditorSelectionActionProvider
@@ -27,7 +26,6 @@ import kotlinx.coroutines.cancel
  * and then closes ActionRuntime.
  */
 class EditorActionRuntime(
-  context: Context,
   dispatchers: ActionExecutionDispatchers,
   clipboard: EditorClipboardPort,
   private val taskDispatcher: CoroutineDispatcher = dispatchers.main,
@@ -35,7 +33,6 @@ class EditorActionRuntime(
   private val closed = AtomicBoolean(false)
   private val lifecycleLock = Any()
   private val runtimeJob = SupervisorJob()
-  private val applicationContext = context.applicationContext ?: context
   private val sessions = ConcurrentHashMap<String, EditorActionSessionHandle>()
 
   val actions: ActionRuntime = ActionRuntime(dispatchers)
@@ -137,12 +134,6 @@ class EditorActionRuntime(
     closeResource(clipboardProviderRegistration)
     try {
       historyProviderRegistration.close()
-    } catch (closeFailure: Throwable) {
-      if (failure == null) failure = closeFailure
-      else failure?.addSuppressed(closeFailure)
-    }
-    try {
-      clipboardProviderRegistration.close()
     } catch (closeFailure: Throwable) {
       if (failure == null) failure = closeFailure
       else failure?.addSuppressed(closeFailure)
