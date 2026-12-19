@@ -14,7 +14,9 @@ public data class DiagnosticsRetentionPolicy(
     require(maxSnapshots in 1..MAX_SNAPSHOTS) {
       "maxSnapshots must be between 1 and $MAX_SNAPSHOTS"
     }
-    require(maxAgeNanos > 0L) { "maxAgeNanos must be positive" }
+    require(maxAgeNanos in 1L..(Long.MAX_VALUE / 2L)) {
+      "maxAgeNanos must be positive and less than half the monotonic counter range"
+    }
   }
 
   public companion object {
