@@ -6,6 +6,7 @@ import android.net.Uri
 
 class PersistableUriPermissionManager(private val resolver: ContentResolver) {
   fun take(uri: Uri, resultFlags: Int): Boolean {
+    if (resultFlags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION == 0) return false
     val modes = resultFlags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
     if (modes == 0) return false
     return try {
