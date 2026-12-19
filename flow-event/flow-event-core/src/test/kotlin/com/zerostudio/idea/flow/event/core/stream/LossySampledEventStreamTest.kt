@@ -28,6 +28,7 @@ class LossySampledEventStreamTest {
     val stream = LossySampledEventStream<Int>(
       capacity = 1,
       overflow = OverflowPolicy.DROP_LATEST,
+      onDropped = {},
     )
 
     stream.tryEmit(10)
@@ -38,6 +39,6 @@ class LossySampledEventStreamTest {
 
   @Test(expected = IllegalArgumentException::class)
   fun unboundedOrZeroCapacityCannotBeConfigured() {
-    LossySampledEventStream<Int>(0, OverflowPolicy.DROP_OLDEST)
+    LossySampledEventStream<Int>(0, OverflowPolicy.DROP_OLDEST, onDropped = {})
   }
 }
