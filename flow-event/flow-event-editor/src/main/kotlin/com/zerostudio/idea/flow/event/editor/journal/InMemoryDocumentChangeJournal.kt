@@ -29,6 +29,7 @@ public class InMemoryDocumentChangeJournal(
   override val durability: JournalDurability = JournalDurability.VOLATILE
   private val mutex = Mutex()
   private val entries = ArrayDeque<JournalEntry>()
+  private val cursorByPosition = HashMap<Pair<DocumentRevision, DocumentSequence>, JournalCursor>()
   private val payloadLeaseLock = Any()
   private val payloadLeasesByCursor = HashMap<JournalCursor, List<ChangePayloadRetentionLease>>()
   private val initialRevision: DocumentRevision = initialRevision
@@ -145,6 +146,7 @@ public class InMemoryDocumentChangeJournal(
         }
         pending.forEach { entry ->
           entries.addLast(entry)
+          cursorByPosition[entry.change.afterRevision to entry.change.sequence] = entry.cursor
           retainedBytes = Math.addExact(retainedBytes, entry.estimatedByteSize)
         }
         latestRevision = revision
@@ -206,10 +208,7 @@ public class InMemoryDocumentChangeJournal(
       revision == removedThroughRevision && sequence == removedThroughSequence -> removedThrough
       removedThrough == JournalCursor.Initial &&
         revision == initialRevision && sequence == initialSequence -> JournalCursor.Initial
-      else ->
-        entries.firstOrNull {
-          it.change.afterRevision == revision && it.change.sequence == sequence
-        }?.cursor
+      else -> cursorByPosition[revision to sequence]
     }
   }
 
@@ -255,6 +254,7 @@ public class InMemoryDocumentChangeJournal(
     while (entries.size > retentionPolicy.maxEntries || retainedBytes > retentionPolicy.maxBytes) {
       val removed = entries.removeFirst()
       retainedBytes -= removed.estimatedByteSize
+      cursorByPosition.remove(removed.change.afterRevision to removed.change.sequence)
       releasePayloadLeases(removed.cursor)
       removedThrough = removed.cursor
       removedThroughRevision = removed.change.afterRevision
@@ -273,11 +273,38 @@ public class InMemoryDocumentChangeJournal(
   }
 
   private fun closeLeases(leases: Iterable<ChangePayloadRetentionLease>) {
-    leases.forEach { lease -> runCatching { lease.close() } }
+    var cancellation: CancellationException? = null
+    var fatalError: Error? = null
+    var failure: Exception? = null
+
+    // Attempt every release even if an earlier lease throws. Cancellation and JVM Errors are
+    // retained and rethrown after cleanup rather than swallowed or allowed to skip later leases.
+    for (lease in leases) {
+      try {
+        lease.close()
+      } catch (cancelled: CancellationException) {
+        if (cancellation == null) cancellation = cancelled else cancellation.addSuppressed(cancelled)
+      } catch (error: Error) {
+        if (fatalError == null) fatalError = error else fatalError.addSuppressed(error)
+      } catch (cause: Exception) {
+        if (failure == null) failure = cause else failure.addSuppressed(cause)
+      }
+    }
+
+    cancellation?.let { cancelled ->
+      fatalError?.let(cancelled::addSuppressed)
+      failure?.let(cancelled::addSuppressed)
+      throw cancelled
+    }
+    fatalError?.let { error ->
+      failure?.let(error::addSuppressed)
+      throw error
+    }
+    failure?.let { throw it }
   }
 
   private fun closeLeases(lease: ChangePayloadRetentionLease) {
-    runCatching { lease.close() }
+    closeLeases(listOf(lease))
   }
 
   private fun estimateBytes(change: DocumentChange): Long {

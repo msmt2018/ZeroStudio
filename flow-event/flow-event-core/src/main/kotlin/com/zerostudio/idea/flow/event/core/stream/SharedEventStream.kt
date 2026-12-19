@@ -1,10 +1,14 @@
 package com.zerostudio.idea.flow.event.core.stream
 
+import com.zerostudio.idea.flow.event.core.delivery.StreamEmissionResult
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asFlow
 
 /**
  * Multi-subscriber broadcast stream backed by one thread-safe SharedFlow.
@@ -76,6 +80,12 @@ public class SharedEventStream<T>(
     }
   }
 
-  /** Exposes the stream as a cold collection boundary without exposing its mutable producer. */
-  public fun asFlow(): Flow<T> = flow
+  /**
+   * Exposes a plain Flow view that hides the SharedFlow runtime type.
+   *
+   * The underlying source remains hot and shared; this view only prevents consumers from depending
+   * on SharedFlow-specific APIs such as replayCache and subscriptionCount.
+   */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  public fun asFlow(): Flow<T> = flow.asFlow()
 }

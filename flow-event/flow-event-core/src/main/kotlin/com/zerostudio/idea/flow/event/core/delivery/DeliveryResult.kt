@@ -17,4 +17,6 @@ public enum class RejectionReason {
   CLOSED,
   BUFFER_FULL,
   PUBLISH_IN_PROGRESS,
+  REENTRANCY_LIMIT,
+  TIMEOUT,
 }

@@ -2,6 +2,7 @@ package com.zerostudio.idea.flow.event.core.error
 
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventId
+import com.zerostudio.idea.flow.event.core.model.EventOrigin
 import com.zerostudio.idea.flow.event.core.model.ScopeId
 import java.time.Instant
 
@@ -26,7 +27,7 @@ public data class SubscriberFailure(
 ) {
   init {
     require(topicId.isNotBlank()) { "topicId must not be blank" }
-    require(eventSource.isNotBlank()) { "eventSource must not be blank" }
+    EventOrigin(eventSource)
   }
 
   public companion object {

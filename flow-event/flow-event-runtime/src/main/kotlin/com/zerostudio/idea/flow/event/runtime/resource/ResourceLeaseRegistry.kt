@@ -1,6 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.resource
 
 import com.zerostudio.idea.flow.event.runtime.internal.requireRuntimeIdentifier
+import com.zerostudio.idea.flow.event.runtime.internal.mergeFailure
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -105,10 +106,4 @@ public class ResourceLeaseRegistry {
     }
   }
 
-  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
-    if (current == null) return next
-    if (current === next) return current
-    current.addSuppressed(next)
-    return current
-  }
 }

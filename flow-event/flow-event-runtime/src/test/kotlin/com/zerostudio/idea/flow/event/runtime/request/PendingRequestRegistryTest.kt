@@ -21,6 +21,7 @@ import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 
 class PendingRequestRegistryTest {
   @Test
@@ -41,6 +42,24 @@ class PendingRequestRegistryTest {
     val reused = registry.open<String>(id, 1.hours) {}
     assertTrue(reused.cancel())
     assertEquals(RequestResult.Cancelled, reused.await())
+
+    registry.close()
+    ownerJob.cancel()
+  }
+
+  @Test
+  fun rejectsTimeoutsThatExceedTheSafeMonotonicComparisonRange() = runBlocking {
+    val ownerJob = SupervisorJob()
+    val owner = CoroutineScope(ownerJob + Dispatchers.Default)
+    val registry = PendingRequestRegistry(owner)
+
+    assertRejected {
+      registry.open<String>(
+        RequestId("request-oversized-timeout"),
+        (Long.MAX_VALUE / 2L + 1L).nanoseconds,
+      ) {}
+    }
+    assertEquals(0, registry.size)
 
     registry.close()
     ownerJob.cancel()
@@ -105,6 +124,22 @@ class PendingRequestRegistryTest {
 
     assertEquals(RequestState.CANCELLED, request.snapshot.value.state)
     assertEquals(1, cancelled.get())
+    assertEquals(0, registry.size)
+    registry.close()
+    ownerJob.cancel()
+  }
+
+  @Test
+  fun rejectsTimeoutAboveHalfLongNanosecondRange() = runBlocking {
+    val ownerJob = SupervisorJob()
+    val owner = CoroutineScope(ownerJob + Dispatchers.Default)
+    val registry = PendingRequestRegistry(owner)
+    val overLimit = ((Long.MAX_VALUE / 2L) / 1_000_000L + 1L).milliseconds
+
+    assertRejected {
+      registry.open<String>(RequestId("request-timeout-overflow"), overLimit) {}
+    }
+
     assertEquals(0, registry.size)
     registry.close()
     ownerJob.cancel()

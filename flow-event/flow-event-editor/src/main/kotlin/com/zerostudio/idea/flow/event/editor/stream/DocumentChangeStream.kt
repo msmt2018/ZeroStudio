@@ -9,7 +9,12 @@ import com.zerostudio.idea.flow.event.editor.journal.JournalAppendRejection
 import com.zerostudio.idea.flow.event.editor.model.DocumentChange
 import com.zerostudio.idea.flow.event.editor.model.DocumentChangeBatch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 
@@ -60,6 +66,9 @@ public class DocumentChangeStream(
 ) {
   private val publishMutex = Mutex()
   private val stateLock = Any()
+  // Lifecycle completion is independent of the bounded, lossy SharedFlow data buffer.
+  private val closedSignal = CompletableDeferred<Unit>()
+  private val closeResult = CompletableDeferred<Boolean>()
   private val messages = MutableSharedFlow<DocumentStreamMessage>(
     replay = 0,
     extraBufferCapacity = config.bufferCapacity,
@@ -94,8 +103,15 @@ public class DocumentChangeStream(
   }
 
   public fun events(registration: DocumentConsumerRegistration): Flow<DocumentChange> =
-    messages.asSharedFlow()
-      .onSubscription { attach(registration) }
+    merge(
+      messages.asSharedFlow().onSubscription { attach(registration) },
+      flow {
+        closedSignal.await()
+        emit(DocumentStreamMessage.Closed)
+      },
+    )
+      // Do not create an extra per-collector batch backlog outside the configured SharedFlow budget.
+      .buffer(0)
       .takeWhile { it !is DocumentStreamMessage.Closed }
       .transform { message ->
         if (message is DocumentStreamMessage.Batch) {
@@ -284,54 +300,74 @@ public class DocumentChangeStream(
   }
 
   public suspend fun close(policy: DocumentStreamClosePolicy): Boolean {
-    val markedClosing =
-      withTimeoutOrNull(config.closeTimeoutMillis) {
-        publishMutex.withLock {
-          synchronized(stateLock) {
-            if (mutableState.value.lifecycle != DocumentStreamLifecycle.OPEN) {
-              false
-            } else {
-              mutableState.value =
-                mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSING)
-              true
-            }
-          }
+    val ownsClose = synchronized(stateLock) {
+      if (mutableState.value.lifecycle != DocumentStreamLifecycle.OPEN) {
+        false
+      } else {
+        mutableState.value =
+          mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSING)
+        // Reservations that never attached cannot consume a close marker.
+        activeConsumers.values.filterNot { it.isAttached }.forEach { registration ->
+          activeConsumers.remove(registration.subscriptionId, registration)
+          registration.markDetached()
         }
-      } ?: return false
-    if (!markedClosing) return true
+        refreshSubscriberCounts()
+        true
+      }
+    }
 
-    val closeEmitted =
-      when (policy) {
-        DocumentStreamClosePolicy.DRAIN ->
+    if (!ownsClose) return closeResult.await()
+
+    // Lifecycle ownership is established before waiting for an in-flight publisher. IMMEDIATE
+    // closure signals collectors first, which releases a publisher suspended by SharedFlow
+    // backpressure instead of waiting behind that publisher's mutex.
+    return withContext(NonCancellable) {
+      if (policy == DocumentStreamClosePolicy.IMMEDIATE) {
+        closedSignal.complete(Unit)
+        messages.tryEmit(DocumentStreamMessage.Closed)
+      }
+
+      val closeEmitted =
+        if (policy == DocumentStreamClosePolicy.DRAIN) {
           withTimeoutOrNull(config.closeTimeoutMillis) {
-            messages.emit(DocumentStreamMessage.Closed)
+            publishMutex.withLock {
+              // The lock orders the terminal marker after any publish already in flight.
+              messages.emit(DocumentStreamMessage.Closed)
+            }
             true
           } ?: false
-        DocumentStreamClosePolicy.IMMEDIATE ->
-          messages.tryEmit(DocumentStreamMessage.Closed)
-      }
-
-    val drained =
-      if (policy == DocumentStreamClosePolicy.DRAIN && closeEmitted) {
-        withTimeoutOrNull(config.closeTimeoutMillis) {
-          mutableState.first {
-            it.activeSubscriberCount == 0 && it.pendingSubscriberCount == 0
-          }
+        } else {
           true
-        } ?: false
-      } else {
-        false
+        }
+
+      val drained =
+        if (policy == DocumentStreamClosePolicy.DRAIN && closeEmitted) {
+          withTimeoutOrNull(config.closeTimeoutMillis) {
+            mutableState.first {
+              it.activeSubscriberCount == 0 && it.pendingSubscriberCount == 0
+            }
+            true
+          } ?: false
+        } else {
+          false
+        }
+
+      // Even a timed-out drain must become terminal. The independent signal prevents collectors
+      // from being stranded when the bounded SharedFlow cannot accept its close marker.
+      closedSignal.complete(Unit)
+      synchronized(stateLock) {
+        activeConsumers.values.filterNot { it.isAttached }.forEach { registration ->
+          activeConsumers.remove(registration.subscriptionId, registration)
+          registration.markDetached()
+        }
+        refreshSubscriberCounts()
+        mutableState.value = mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSED)
       }
 
-    synchronized(stateLock) {
-      activeConsumers.values.filterNot { it.isAttached }.forEach { registration ->
-        activeConsumers.remove(registration.subscriptionId, registration)
-        registration.markDetached()
-      }
-      refreshSubscriberCounts()
-      mutableState.value = mutableState.value.copy(lifecycle = DocumentStreamLifecycle.CLOSED)
+      val result = policy == DocumentStreamClosePolicy.IMMEDIATE || (closeEmitted && drained)
+      closeResult.complete(result)
+      result
     }
-    return drained || policy == DocumentStreamClosePolicy.IMMEDIATE
   }
 
   private fun attach(registration: DocumentConsumerRegistration) {

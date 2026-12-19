@@ -9,6 +9,15 @@ import org.junit.Test
 
 class StateEventStreamTest {
   @Test
+  fun asFlowHidesTheStateFlowRuntimeType() {
+    val stream = StateEventStream(1)
+    val plainFlow = stream.asFlow()
+
+    assertTrue(plainFlow !is kotlinx.coroutines.flow.StateFlow<*>)
+  }
+
+
+  @Test
   fun exposesCurrentValueAndAtomicUpdates() = runBlocking {
     val stream = StateEventStream(1)
     stream.update { it + 1 }

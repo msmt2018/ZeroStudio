@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
@@ -32,6 +33,7 @@ public class EditorStreamHandle(
     merge(
       stream.events(registration).map(EditorStreamSignal::Change),
       stream.state
+        .takeWhile { it.lifecycle != DocumentStreamLifecycle.CLOSED }
         .mapNotNull { state ->
           if (state.requiresSnapshotForAllConsumers && state.laggingSubscriberCount > 0) {
             EditorStreamSignal.Gap(state.lastCommittedSequence.value)

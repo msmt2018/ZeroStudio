@@ -1,28 +1,12 @@
 package com.zerostudio.idea.flow.event.contracts.ai
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
 import com.zerostudio.idea.flow.event.contracts.common.AgentId
+import com.zerostudio.idea.flow.event.contracts.common.MessageId
 import com.zerostudio.idea.flow.event.contracts.common.ConversationId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.RequestId
 import com.zerostudio.idea.flow.event.contracts.common.ToolCallId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.CorrelationId
-
-/** AI lifecycle metadata only; prompts, completions, tokens and private context are excluded. */
-public sealed interface AssistantEvent : Event
-
-/**
- * Stable typed topic definitions for the AI Assistant contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object AssistantTopics {
-  public val events: EventTopic<AssistantEvent> =
-    EventTopic.of<AssistantEvent>("zerostudio.assistant.events", schemaVersion = ContractSchemaVersions.ASSISTANT)
-}
 
 /**
  * Reported transition labels in the AI Assistant domain.
@@ -55,12 +39,11 @@ public data class MessageLifecycleChanged(
   public val conversationId: ConversationId,
   /** Stable message identity within the conversation; message content is not embedded.
    */
-  public val messageId: String,
+  public val messageId: MessageId,
   public val transition: MessageTransition,
   public val failureCode: FailureCode? = null,
 ) : AssistantEvent {
   init {
-    requireStableId(messageId, "messageId")
     require(transition == MessageTransition.FAILED == (failureCode != null)) {
       "A failure code is required only for failed messages"
     }
@@ -183,4 +166,13 @@ public data class ModelStreamFinished(
       "A failure code is required only for failed model streams"
     }
   }
+}
+
+/** Model context size estimate changed; prompt and context contents remain private. */
+public data class ModelContextChanged(
+  public val conversationId: ConversationId,
+  public val revision: com.zerostudio.idea.flow.event.core.model.EventVersion,
+  public val estimatedTokenCount: Long,
+) : AssistantEvent {
+  init { require(estimatedTokenCount >= 0L) { "estimatedTokenCount must be non-negative" } }
 }

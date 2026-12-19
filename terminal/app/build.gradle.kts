@@ -62,8 +62,6 @@ val downloadProRootBinaries by tasks.registering {
     }
 }
 
-
-
 extensions.configure<LibraryExtension> {
     // AGP 9's Android SourceSet API rejects Provider<Directory>.
     // Resolve the stable generated path here; preBuild below owns the task dependency.
@@ -80,7 +78,8 @@ extensions.configure<LibraryExtension> {
         viewBinding = true
         compose = true
     }
-packaging {
+
+    packaging {
         jniLibs {
             useLegacyPackaging = true
         }
@@ -116,8 +115,6 @@ dependencies {
     api(libs.androidx.palette.ktx)
     api(libs.com.google.accompanist.systemuicontroller)
 
-    // Project modules
-    implementation(projects.core.common)
     api(project(":terminal:view"))
     api(project(":terminal:emulator"))
     api(libs.common.utilcode)
@@ -129,4 +126,5 @@ dependencies {
     androidTestImplementation(libs.tests.androidx.junit)
     androidTestImplementation(libs.tests.androidx.test.runner)
 }
+
 tasks.named("preBuild").configure { dependsOn(downloadProRootBinaries) }

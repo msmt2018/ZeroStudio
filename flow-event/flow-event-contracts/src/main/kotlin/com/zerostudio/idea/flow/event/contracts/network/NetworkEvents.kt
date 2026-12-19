@@ -1,28 +1,12 @@
 package com.zerostudio.idea.flow.event.contracts.network
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
 import com.zerostudio.idea.flow.event.contracts.common.RequestId
 import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.TransferId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
 import java.util.Collections
 import java.util.EnumSet
-
-/** Network facts use opaque service IDs; URLs, headers and credentials are excluded. */
-public sealed interface NetworkEvent : Event
-
-/**
- * Stable typed topic definitions for the Network contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object NetworkTopics {
-  public val events: EventTopic<NetworkEvent> =
-    EventTopic.of<NetworkEvent>("zerostudio.network.events", schemaVersion = ContractSchemaVersions.NETWORK)
-}
 
 /**
  * Finite classification values used by domain event payloads in the Network domain.
@@ -47,20 +31,15 @@ public enum class NetworkTransportType {
 }
 
 /**
- * A default-network snapshot. CONNECTED means Android validated Internet access; UNAVAILABLE
- * means a network exists but it is not validated. [transports] is authoritative when multiple
- * transports apply; [networkType] is populated only for a single transport.
- */
-/**
- * Network-domain ConnectivityChanged metadata. The connectivity monitor, request executor, transfer owner,
- * or socket owner publishes the corresponding observed state/outcome; URLs, headers, credentials
- * and message bodies are not carried by this contract. Runtime adapters assign the routing scope.
+ * Immutable default-network snapshot published by the connectivity monitor. CONNECTED means
+ * validated Internet access; UNAVAILABLE means a network exists but is not validated. All
+ * applicable transports are captured; networkType is present only for a single transport.
+ * URLs, headers, credentials and message bodies are never carried by this contract.
  */
 public class ConnectivityChanged(
   public val connectivity: Connectivity,
-  /** Bounded platform network classification label; no URL or request payload is included.
-   */
-  public val networkType: String? = null,
+  /** Finite transport classification; null when no single transport can be named. */
+  public val networkType: NetworkTransportType? = null,
   public val hasNetwork: Boolean = connectivity != Connectivity.DISCONNECTED,
   public val hasInternetCapability: Boolean = connectivity == Connectivity.CONNECTED,
   public val isValidated: Boolean = connectivity == Connectivity.CONNECTED,
@@ -80,7 +59,7 @@ public class ConnectivityChanged(
     )
 
   public operator fun component1(): Connectivity = connectivity
-  public operator fun component2(): String? = networkType
+  public operator fun component2(): NetworkTransportType? = networkType
   public operator fun component3(): Boolean = hasNetwork
   public operator fun component4(): Boolean = hasInternetCapability
   public operator fun component5(): Boolean = isValidated
@@ -89,7 +68,7 @@ public class ConnectivityChanged(
 
   public fun copy(
     connectivity: Connectivity = this.connectivity,
-    networkType: String? = this.networkType,
+    networkType: NetworkTransportType? = this.networkType,
     hasNetwork: Boolean = this.hasNetwork,
     hasInternetCapability: Boolean = this.hasInternetCapability,
     isValidated: Boolean = this.isValidated,
@@ -132,15 +111,11 @@ public class ConnectivityChanged(
       "isValidated=$isValidated, isMetered=$isMetered, transports=$transports)"
 
   init {
-    require(networkType == null || (networkType.isNotBlank() && networkType.length <= 256 &&
-      networkType.none(Character::isISOControl))) {
-      "networkType must be non-blank and at most 256 characters when provided"
+    require(networkType == null || transports.singleOrNull() == networkType) {
+      "networkType must match the only reported transport"
     }
-    require(networkType == null || transports.size == 1) {
-      "networkType may be populated only when exactly one transport is reported"
-    }
-    require(hasNetwork || (!hasInternetCapability && !isValidated)) {
-      "A disconnected network cannot advertise internet capability or validation"
+    require(hasNetwork || (!hasInternetCapability && !isValidated && !isMetered && transports.isEmpty())) {
+      "A disconnected network cannot advertise capabilities, metering, or transports"
     }
     require(!isValidated || hasInternetCapability) {
       "A validated network must advertise internet capability"
@@ -261,6 +236,38 @@ public data class WebSocketChanged(
     }
     require(status == WebSocketStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed WebSocket connections"
+    }
+  }
+}
+
+/** Retry scheduling state; it does not carry request URLs or retry payloads. */
+public data class RetryLifecycleChanged(
+  public val requestId: RequestId,
+  public val attempt: Int,
+  public val maxAttempts: Int,
+  public val scheduled: Boolean,
+) : NetworkEvent {
+  init {
+    require(attempt > 0) { "attempt must be positive" }
+    require(maxAttempts > 0 && attempt <= maxAttempts) {
+      "attempt must be within the configured retry limit"
+    }
+  }
+}
+
+/** Authentication state for an opaque service identity. */
+public enum class NetworkAuthOutcome { AUTHENTICATED, UNAUTHENTICATED, TOKEN_EXPIRED }
+
+/** Authentication outcome only; credentials and tokens are never represented. */
+public data class NetworkAuthStateChanged(
+  public val serviceId: ResourceId,
+  public val outcome: NetworkAuthOutcome,
+  public val failureCode: FailureCode? = null,
+) : NetworkEvent {
+  init {
+    require((outcome == NetworkAuthOutcome.UNAUTHENTICATED ||
+      outcome == NetworkAuthOutcome.TOKEN_EXPIRED) == (failureCode != null)) {
+      "A failure code is required for unauthenticated or expired authentication state"
     }
   }
 }

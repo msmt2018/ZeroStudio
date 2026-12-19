@@ -6,8 +6,9 @@ import com.zerostudio.idea.flow.event.core.model.EventEnvelope
  * Executes a handler for a single event envelope.
  *
  * Implementations must be safe for concurrent calls and must preserve coroutine cancellation.
- * Handler execution remains in the caller's coroutine context; this interface controls admission
- * concurrency, not thread affinity or dispatcher selection.
+ * The default dispatcher executes in the caller's context; a configured dispatcher may add a
+ * non-Job CoroutineContext for handler execution without replacing the caller's structured Job.
+ * This interface does not create a background scope or detach handler work.
  */
 public interface EventDispatcher {
   /**

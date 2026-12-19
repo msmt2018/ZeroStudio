@@ -1,29 +1,15 @@
 package com.zerostudio.idea.flow.event.contracts.project
 
-import com.zerostudio.idea.flow.event.contracts.common.ContractSchemaVersions
-
-import com.zerostudio.idea.flow.event.contracts.common.requireStableId
+import com.zerostudio.idea.flow.event.contracts.common.requireBoundedLabel
 import com.zerostudio.idea.flow.event.contracts.common.BuildId
+import com.zerostudio.idea.flow.event.contracts.common.ModuleId
 import com.zerostudio.idea.flow.event.contracts.common.FailureCode
 import com.zerostudio.idea.flow.event.contracts.common.OperationId
 import com.zerostudio.idea.flow.event.contracts.common.ProgressSnapshot
 import com.zerostudio.idea.flow.event.contracts.common.ProjectId
+import com.zerostudio.idea.flow.event.contracts.common.ResourceId
 import com.zerostudio.idea.flow.event.contracts.common.TaskId
-import com.zerostudio.idea.flow.event.core.api.Event
-import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.EventVersion
-
-/** Project, module, build and task facts; logs remain on dedicated bounded streams. */
-public sealed interface ProjectBuildEvent : Event
-
-/**
- * Stable typed topic definitions for the Project / Build contract family.
- * Runtime adapters assign routing scope and event metadata; declaration does not imply integration.
- */
-public object ProjectBuildTopics {
-  public val events: EventTopic<ProjectBuildEvent> =
-    EventTopic.of<ProjectBuildEvent>("zerostudio.project-build.events", schemaVersion = ContractSchemaVersions.PROJECT_BUILD)
-}
 
 /**
  * Reported transition labels in the Project / Build domain.
@@ -57,12 +43,11 @@ public data class ModuleChanged(
   public val projectId: ProjectId,
   /** Stable module identity within the owning project; not a display name.
    */
-  public val moduleId: String,
+  public val moduleId: ModuleId,
   public val transition: ModuleTransition,
   public val revision: EventVersion,
 ) : ProjectBuildEvent {
   init {
-    requireStableId(moduleId, "moduleId")
   }
 }
 
@@ -146,7 +131,7 @@ public data class DependencyResolutionChanged(
   public val failureCode: FailureCode? = null,
 ) : ProjectBuildEvent {
   init {
-    requireStableId(coordinate, "coordinate")
+    requireBoundedLabel(coordinate, "coordinate", 256)
     require(status == DependencyStatus.FAILED == (failureCode != null)) {
       "A failure code is required only for failed dependency resolution"
     }
@@ -198,11 +183,10 @@ public data class ArtifactChanged(
   public val projectId: ProjectId,
   /** Stable artifact identity; artifact contents remain outside the event payload.
    */
-  public val artifactId: String,
+  public val artifactId: ResourceId,
   public val transition: ArtifactTransition,
 ) : ProjectBuildEvent {
   init {
-    requireStableId(artifactId, "artifactId")
   }
 }
 

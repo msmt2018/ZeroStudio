@@ -9,6 +9,6 @@ public data class EventEnvelope<out T : Event>(
   val payload: T,
 ) {
   init {
-    require(topicId.isNotBlank()) { "topicId must not be blank" }
+    requireIdentifier(topicId, "topicId")
   }
 }

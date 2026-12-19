@@ -84,7 +84,7 @@ fun Downloader(
     var selectedBackend by remember {
         mutableStateOf(RootfsRuntimeBackend.resolve(Settings.rootfs_execution_backend).id)
     }
-    var backendConfirmed by remember { mutableStateOf(!needsRootfsBackend) }
+    var backendConfirmed by remember { mutableStateOf(!needsRootfsBackend || Settings.rootfs_backend_confirmed) }
 
     fun appendInstallerLog(line: String) {
         installerLogs += line
@@ -308,6 +308,7 @@ fun Downloader(
             confirmButton = {
                 TextButton(onClick = {
                     Settings.rootfs_execution_backend = selectedBackend
+                    Settings.rootfs_backend_confirmed = true
                     backendConfirmed = true
                 }) { Text("确认并继续") }
             },

@@ -33,4 +33,5 @@ public enum class SnapshotRequiredReason {
   JOURNAL_CLOSED,
   JOURNAL_CONTINUITY_LOST,
   CONSUMER_CONTINUITY_LOST,
+  FULL_REPLACEMENT,
 }

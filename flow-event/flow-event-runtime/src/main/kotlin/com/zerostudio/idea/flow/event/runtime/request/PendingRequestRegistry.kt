@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.request
 
+import com.zerostudio.idea.flow.event.runtime.internal.mergeFailure
+
 import com.zerostudio.idea.flow.event.contracts.common.RequestId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -13,13 +15,6 @@ import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
-
-/** Lifecycle of a domain-owned pending request registry. */
-public enum class RequestRegistryState {
-  OPEN,
-  CLOSING,
-  CLOSED,
-}
 
 /**
  * Correlates pending requests by stable ID and owns their deadline jobs.
@@ -59,12 +54,14 @@ public class PendingRequestRegistry internal constructor(
     require(timeout.isFinite() && timeout.isPositive()) {
       "Request timeout must be a positive finite duration"
     }
-    require(timeout.inWholeNanoseconds > 0L) {
-      "Request timeout must be at least one nanosecond"
+    val timeoutNanos = timeout.inWholeNanoseconds
+    require(timeoutNanos in 1L..(Long.MAX_VALUE / 2L)) {
+      "Request timeout must be between one nanosecond and Long.MAX_VALUE / 2 nanoseconds"
     }
     check(!requests.containsKey(id)) { "Request '${id.value}' is already pending" }
 
-    val deadlineNanos = clock.nowNanos() + timeout.inWholeNanoseconds
+    // A bounded positive delta keeps signed subtraction valid across nanoTime wraparound.
+    val deadlineNanos = clock.nowNanos() + timeoutNanos
     val request = PendingRequest<T>(
       id = id,
       deadlineNanos = deadlineNanos,
@@ -139,10 +136,4 @@ public class PendingRequestRegistry internal constructor(
     failure?.let { throw it }
   }
 
-  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
-    if (current == null) return next
-    if (current === next) return current
-    current.addSuppressed(next)
-    return current
-  }
 }

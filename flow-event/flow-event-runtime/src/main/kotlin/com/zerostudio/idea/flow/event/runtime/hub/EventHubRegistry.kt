@@ -1,5 +1,7 @@
 package com.zerostudio.idea.flow.event.runtime.hub
 
+import com.zerostudio.idea.flow.event.runtime.internal.mergeFailure
+
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -55,7 +57,11 @@ public class EventHubRegistry {
   }
 
   public suspend fun find(id: EventHubId): FlowEventHub? = mutex.withLock {
-    if (stateRef.get() == EventHubRegistryState.OPEN) hubs[id] else null
+    if (stateRef.get() != EventHubRegistryState.OPEN) return@withLock null
+    val hub = hubs[id] ?: return@withLock null
+    // Lookup visibility is separate from shutdown ownership. Keep the Hub registered so close()
+    // still awaits its shared completion and propagates any failure from independent shutdown.
+    hub.takeIf { it.state == HubState.OPEN }
   }
 
   public suspend fun close() {
@@ -101,10 +107,4 @@ public class EventHubRegistry {
     failure?.let { throw it }
   }
 
-  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
-    if (current == null) return next
-    if (current === next) return current
-    current.addSuppressed(next)
-    return current
-  }
 }

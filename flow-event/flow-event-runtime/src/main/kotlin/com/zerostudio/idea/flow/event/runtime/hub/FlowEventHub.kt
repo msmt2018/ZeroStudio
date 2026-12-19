@@ -7,6 +7,7 @@ import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.runtime.domain.DomainState
 import com.zerostudio.idea.flow.event.runtime.domain.EventDomain
 import com.zerostudio.idea.flow.event.runtime.internal.isOwnedBy
+import com.zerostudio.idea.flow.event.runtime.internal.mergeFailure
 import com.zerostudio.idea.flow.event.runtime.monitoring.EventDropCounter
 import com.zerostudio.idea.flow.event.runtime.monitoring.EventMonitor
 import com.zerostudio.idea.flow.event.runtime.monitoring.PeriodicEventSampler
@@ -67,6 +68,13 @@ public class FlowEventHub(
   public val state: HubState
     get() = stateRef.get()
 
+  /** Whether this Hub has an active observer; callers use this to bypass timing and allocation. */
+  internal val isObserving: Boolean
+    get() = observer !== RuntimeEventObserver.NONE
+
+  internal fun observationStartNanos(): Long? =
+    if (isObserving) System.nanoTime() else null
+
   /**
    * Starts one Hub-owned periodic health sampler.
    *
@@ -114,14 +122,16 @@ public class FlowEventHub(
 
   internal fun observe(
     kind: RuntimeEventKind,
-    startedAtNanos: Long,
+    startedAtNanos: Long?,
     topicId: String? = null,
     scopeType: EventScopeType? = null,
     deliveryOutcome: RuntimeEventDeliveryOutcome? = null,
     failure: Throwable? = null,
   ) {
-    val duration = (System.nanoTime() - startedAtNanos).coerceAtLeast(0L)
+    if (startedAtNanos == null || !isObserving) return
     try {
+      val duration = System.nanoTime() - startedAtNanos
+      check(duration >= 0L) { "Monotonic observation duration exceeded the supported interval" }
       val observation = RuntimeEventObservation(
         kind = kind,
         durationNanos = duration,
@@ -187,7 +197,7 @@ public class FlowEventHub(
       return
     }
 
-    val closeStartedAt = System.nanoTime()
+    val closeStartedAt = observationStartNanos()
     var failure: Throwable? = null
     withContext(NonCancellable) {
       try {
@@ -300,7 +310,7 @@ public class FlowEventHub(
       depth = depth,
     ).also { domain ->
       domains[scope.id.value] = domain
-      observe(RuntimeEventKind.DOMAIN_CREATED, System.nanoTime(), scopeType = scope.type)
+      observe(RuntimeEventKind.DOMAIN_CREATED, observationStartNanos(), scopeType = scope.type)
     }
   }
 
@@ -313,10 +323,4 @@ public class FlowEventHub(
     return false
   }
 
-  private fun mergeFailure(current: Throwable?, next: Throwable): Throwable {
-    if (current == null) return next
-    if (current === next) return current
-    current.addSuppressed(next)
-    return current
-  }
 }

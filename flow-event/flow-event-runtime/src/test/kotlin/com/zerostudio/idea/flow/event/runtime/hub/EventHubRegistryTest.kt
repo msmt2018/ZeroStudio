@@ -20,6 +20,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -72,6 +73,22 @@ class EventHubRegistryTest {
     } finally {
       parentJob.cancel()
     }
+  }
+
+  @Test
+  fun findEvictsHubClosedByItsParentJob() = runBlocking {
+    val registry = EventHubRegistry()
+    val parentJob = SupervisorJob()
+    val id = EventHubId("parent-cancelled")
+    val hub = registry.create(id, config(parentJob) { it.close() })
+
+    parentJob.cancel()
+    withTimeout(2_000L) {
+      while (hub.state != HubState.CLOSED) yield()
+    }
+
+    assertNull(registry.find(id))
+    registry.close()
   }
 
   @Test

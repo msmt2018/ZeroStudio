@@ -44,6 +44,14 @@ object GeneralPreferences {
 
   const val NO_OPENED_PROJECT = "<NO_OPENED_PROJECT>"
   const val DYNAMIC_COLOR_ENABLED = "idepref_general_dynamic_color"
+  const val PREDICTIVE_BACK_ENABLED = "idepref_general_predictive_back"
+
+  /** Enables ZeroStudio-owned progress-driven back transitions. System back remains available when false. */
+  var predictiveBackEnabled: Boolean
+    get() = prefManager.getBoolean(PREDICTIVE_BACK_ENABLED, true)
+    set(value) {
+      prefManager.putBoolean(PREDICTIVE_BACK_ENABLED, value)
+    }
 
   var uiMode: Int
     get() = prefManager.getInt(UI_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)

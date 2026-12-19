@@ -57,6 +57,15 @@ class EventStreamTest {
   }
 
   @Test
+  fun topicFactoryAcceptsAJavaStyleClassToken() {
+    val topic = EventTopic.of("test.java-topic-factory", Signal::class.java, 4)
+
+    assertEquals("test.java-topic-factory", topic.id)
+    assertEquals(Signal::class.java, topic.eventClass)
+    assertEquals(4, topic.schemaVersion)
+  }
+
+  @Test
   fun boundStreamPinsTopicAndScopeForAllOperations() = runBlocking {
     val endpoint = RecordingEndpoint()
     val topic = EventTopic.of<Signal>("test.bound-stream")

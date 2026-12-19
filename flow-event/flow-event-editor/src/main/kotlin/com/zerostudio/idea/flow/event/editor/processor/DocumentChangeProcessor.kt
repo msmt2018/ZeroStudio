@@ -45,8 +45,6 @@ public class DocumentChangeProcessor(
     ) {
       ChangeContinuity.Contiguous -> {
         if (change.isFullReplacement) {
-          // A full-replacement marker carries no implicit document contents. Never advance a
-          // consumer cursor by treating it as an ordinary empty edit; require a versioned snapshot.
           requireRecoveryAtLeast(change)
           val paused = current.copy(syncState = ConsumerSyncState.GAP_DETECTED)
           mutableState.value = paused
@@ -152,6 +150,20 @@ public class DocumentChangeProcessor(
     }
   }
 
+  /** Validates a candidate snapshot without mutating the consumer cursor. */
+  public suspend fun validateSnapshot(snapshotState: ConsumerRevisionState) {
+    mutex.withLock {
+      validateSnapshotState(mutableState.value, snapshotState)
+    }
+  }
+
+  /** Marks the projection OUT_OF_SYNC after a partially completed recovery handoff. */
+  public suspend fun markOutOfSync() {
+    mutex.withLock {
+      mutableState.value = mutableState.value.copy(syncState = ConsumerSyncState.OUT_OF_SYNC)
+    }
+  }
+
   /** Completes a journal replay only when the consumer exactly reaches the stream head. */
   public suspend fun completeReplay(
     expectedRevision: DocumentRevision,
@@ -176,37 +188,43 @@ public class DocumentChangeProcessor(
    */
   public suspend fun installValidatedSnapshot(snapshotState: ConsumerRevisionState) {
     mutex.withLock {
-      require(snapshotState.documentId == mutableState.value.documentId) {
-        "Cannot install a snapshot for a different document"
-      }
-      require(snapshotState.syncState == ConsumerSyncState.SYNCHRONIZED) {
-        "Installed snapshot state must be synchronized"
-      }
-      val current = mutableState.value
-      require(snapshotState.streamGeneration >= current.streamGeneration) {
-        "Cannot install a snapshot from an older stream generation"
-      }
-      if (snapshotState.streamGeneration == current.streamGeneration) {
-        require(snapshotState.revision >= current.revision) {
-          "Cannot install a snapshot with an older document revision"
-        }
-        require(snapshotState.sequence >= current.sequence) {
-          "Cannot install a snapshot with an older document sequence"
-        }
-        minimumRecoveryRevision?.let { minimum ->
-          require(snapshotState.revision >= minimum) {
-            "Snapshot revision does not cover the detected gap"
-          }
-        }
-        minimumRecoverySequence?.let { minimum ->
-          require(snapshotState.sequence >= minimum) {
-            "Snapshot sequence does not cover the detected gap"
-          }
-        }
-      }
+      validateSnapshotState(mutableState.value, snapshotState)
       mutableState.value = snapshotState
       minimumRecoveryRevision = null
       minimumRecoverySequence = null
+    }
+  }
+
+  private fun validateSnapshotState(
+    current: ConsumerRevisionState,
+    snapshotState: ConsumerRevisionState,
+  ) {
+    require(snapshotState.documentId == current.documentId) {
+      "Cannot install a snapshot for a different document"
+    }
+    require(snapshotState.syncState == ConsumerSyncState.SYNCHRONIZED) {
+      "Installed snapshot state must be synchronized"
+    }
+    require(snapshotState.streamGeneration >= current.streamGeneration) {
+      "Cannot install a snapshot from an older stream generation"
+    }
+    if (snapshotState.streamGeneration == current.streamGeneration) {
+      require(snapshotState.revision >= current.revision) {
+        "Cannot install a snapshot with an older document revision"
+      }
+      require(snapshotState.sequence >= current.sequence) {
+        "Cannot install a snapshot with an older document sequence"
+      }
+      minimumRecoveryRevision?.let { minimum ->
+        require(snapshotState.revision >= minimum) {
+          "Snapshot revision does not cover the detected gap"
+        }
+      }
+      minimumRecoverySequence?.let { minimum ->
+        require(snapshotState.sequence >= minimum) {
+          "Snapshot sequence does not cover the detected gap"
+        }
+      }
     }
   }
 
