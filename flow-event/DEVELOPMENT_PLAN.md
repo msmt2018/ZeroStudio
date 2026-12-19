@@ -1396,3 +1396,16 @@ Open work: connect a user-facing Settings control to `setExportConsent`; measure
 
 
 补充：`StreamEmissionResult.kt` 已移动至 `delivery/`；LossySampledEventStream 的 `onDropped` 回调现在为必填，并覆盖 overflow 与 cancel 的 undelivered accounting；SharedFlow/StateFlow 托管订阅新增 `onSubscriptionReady` 注册屏障；时间窗口 Flow 算子显式使用 rendezvous 输出缓冲。
+
+## Core v2 audit follow-up — 2026-12-19
+
+本轮基于新版 57 生产文件 / 44 测试文件地图继续做了实现审查与修正：
+
+- `SharedEventStream.asFlow()` / `StateEventStream.asFlow()` 改用 kotlinx.coroutines 1.11.0 的 `SharedFlow.asFlow()` 适配器，并通过测试确认返回的 Flow 不能再强转回 SharedFlow/StateFlow。KDoc 明确：隐藏热流运行时类型不改变底层 hot/shared 语义，不将其误称为 cold flow。
+- `EventStreamFactory.lossySampled(options, onDropped)` 将丢弃回调改为必填，避免调用方漏接 LossAccounting；`DROP_OLDEST` / `DROP_LATEST` 的丢弃必须通过 `droppedCount` 与回调观察。
+- `EventPublisherCapabilities` 的内存后端容量声明与实际接受的非负 Int buffer 范围对齐，并增加边界测试。
+- `SubscriptionRegistry.validateScopeTopology()` 增加对已存在 exact 分区的后续 typed scope 视图的拓扑校验；避免同一 topic/scopeId 的第二个 typed collector 使用不同 parent 链时绕过校验。
+- `InMemoryEventBus` 为每个 TopicStream 增加分区级 publisher lease 计数；最后一个 collector 退出时，如仍有 publisher 在途，则延迟回收分区注册和 topic schema。最后一个 publisher lease 释放后再统一 eviction，避免旧路由快照仍在执行时提前释放 schema 绑定。
+- 新增回归测试：现存 exact 分区的冲突 ancestry 拒绝；Flow 视图隐藏 SharedFlow / StateFlow 运行时类型；能力描述符最大容量边界。
+
+**当前验收状态：** 最新代码已推送至 PR #658；exact-head Flow Event Modules Verification 正在执行。JMH 仅在 workflow_dispatch 运行，本轮尚未采集 1/4/8 线程原始数据。CI 完成前不标记 C1 Accepted。
