@@ -16,13 +16,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
 
-/** Lifecycle of a domain-owned pending request registry. */
-public enum class RequestRegistryState {
-  OPEN,
-  CLOSING,
-  CLOSED,
-}
-
 /**
  * Correlates pending requests by stable ID and owns their deadline jobs.
  *
