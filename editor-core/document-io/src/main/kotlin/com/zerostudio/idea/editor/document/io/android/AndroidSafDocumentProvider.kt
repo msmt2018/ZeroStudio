@@ -46,7 +46,8 @@ class AndroidSafDocumentProvider(
 
   override suspend fun openInput(source: DocumentSource): DocumentInputHandle = withContext(Dispatchers.IO) {
     val uri = AndroidUriDocumentSourceMapper.toAndroidUri(source)
-    DocumentInputHandle(access.openInput(uri), metadata(source))
+    val resource = metadata(source)
+    DocumentInputHandle(access.openInput(uri), resource)
   }
 
   override suspend fun openOutput(source: DocumentSource, requireAtomicReplace: Boolean): DocumentOutputHandle =
