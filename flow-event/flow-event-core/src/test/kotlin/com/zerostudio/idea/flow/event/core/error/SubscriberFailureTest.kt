@@ -5,6 +5,7 @@ import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.model.EventId
 import com.zerostudio.idea.flow.event.core.model.EventMetadata
 import com.zerostudio.idea.flow.event.core.model.ScopeId
+import java.lang.reflect.Modifier
 import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import org.junit.Assert.assertEquals
@@ -40,7 +41,10 @@ public class SubscriberFailureTest {
     assertSame(cause, failure.cause)
     assertEquals(
       setOf("topicId", "eventId", "scopeId", "eventSource", "occurredAt", "failedAt", "cause"),
-      SubscriberFailure::class.java.declaredFields.filterNot { it.isSynthetic }.map { it.name }.toSet(),
+      SubscriberFailure::class.java.declaredFields
+        .filterNot { it.isSynthetic || Modifier.isStatic(it.modifiers) }
+        .map { it.name }
+        .toSet(),
     )
   }
 
