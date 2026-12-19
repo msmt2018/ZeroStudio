@@ -102,8 +102,6 @@ fun OnboardingComposeScreen(
     var useDarkTheme by remember { mutableStateOf(darkTheme) }
     var selectedCapability by remember { mutableIntStateOf(0) }
     var expandedTool by remember { mutableStateOf("Android NDK") }
-    var replaying by remember { mutableStateOf(false) }
-    var terminalProgress by remember { mutableIntStateOf(0) }
     val permissions = remember {
         mutableStateListOf(
             PermissionEntry("通知权限", "显示 Gradle 构建与终端后台任务进度。", Icons.Outlined.Notifications),
@@ -153,9 +151,9 @@ fun OnboardingComposeScreen(
                             onExpand = { expandedTool = if (expandedTool == it) "" else it }
                         )
                         else -> TerminalPage(
-                            progress = terminalProgress,
-                            replaying = replaying,
-                            onReplay = { /* Runtime-backed PTY replay is not wired yet. */ }
+                            progress = 0,
+                            replaying = false,
+                            onReplay = {}
                         )
                     }
                 }
@@ -405,10 +403,10 @@ private fun TerminalPage(progress: Int, replaying: Boolean, onReplay: () -> Unit
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("等待初始化服务", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                Text("$progress%", fontFamily = FontFamily.Monospace)
+                Text("—", fontFamily = FontFamily.Monospace)
             }
             androidx.compose.material3.LinearProgressIndicator(
-                progress = { progress / 100f },
+                progress = { 0f },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
             )
         }
