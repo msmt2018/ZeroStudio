@@ -2,6 +2,8 @@ package com.zerostudio.idea.flow.event.core.stream
 
 import com.zerostudio.idea.flow.event.core.util.MonotonicClock
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
@@ -48,7 +50,7 @@ class FlowStreamOperatorsTest {
   @Test
   fun debounceEmitsLatestValueAfterTheVirtualDeadline() = runBlocking {
     val clock = ManualClock()
-    val result = kotlinx.coroutines.async {
+    val result = async {
       flowOf("old", "latest").debounceWithClock(10, clock).toList()
     }
     withTimeout(2_000) {
@@ -60,7 +62,7 @@ class FlowStreamOperatorsTest {
 
   private object ImmediateClock : MonotonicClock {
     override fun nowNanos(): Long = 0L
-    override suspend fun awaitUntil(deadlineNanos: Long) = Unit
+    override suspend fun awaitUntil(deadlineNanos: Long): Unit = awaitCancellation()
   }
 
   private class ManualClock : MonotonicClock {
