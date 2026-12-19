@@ -51,7 +51,7 @@ class DocumentSaveCoordinator(
       val result = persist(snapshot, initial, source, options, checkSourceConflict = true)
       if (result is SaveResult.Saved) {
         document.history.markSaved(snapshot.version)
-        recoveryCleanup?.afterDurableSave(snapshot.version, document.version)
+        runCatching { recoveryCleanup?.afterDurableSave(snapshot.version, document.version) }
       }
       result
     } finally {
