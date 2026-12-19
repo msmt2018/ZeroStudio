@@ -36,6 +36,7 @@ class LineEndingTracker {
           continue
         }
         append(LineEndingKind.CR)
+        lastWasTerminator = true
       }
       when (character) {
         '\r' -> { pendingCr = true; lastWasTerminator = false }
@@ -47,7 +48,10 @@ class LineEndingTracker {
 
   fun finish(): LineEndingStatistics {
     if (!finished) {
-      if (pendingCr) append(LineEndingKind.CR)
+      if (pendingCr) {
+        append(LineEndingKind.CR)
+        lastWasTerminator = true
+      }
       pendingCr = false
       finished = true
     }
