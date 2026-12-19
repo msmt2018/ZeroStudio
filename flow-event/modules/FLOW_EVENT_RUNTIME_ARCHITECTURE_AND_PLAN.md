@@ -128,11 +128,11 @@ Implemented in this branch:
 
 Outstanding:
 - Contracts-owned `DomainContractCatalog` and descriptor types are absent; DomainContractExtensions is blocked on that prerequisite.
-- Runtime test tree currently has 8 test files versus the 14-file target map. File count alone is not acceptance; missing coverage must be implemented.
+- Runtime test tree currently has 9 test files versus the 14-file target map. File count alone is not acceptance; missing coverage must be implemented.
 - The full R1–R4 matrix, exact-head Gradle verification, host composition-root verification, and device-side overhead measurements remain unaccepted.
 - No durable delivery, persistence, cross-process recovery, or exactly-once guarantee is implemented.
 
-Source counts on this working branch after the R1 source extraction: 67 production Kotlin files and 8 test Kotlin files. Planned EXT files are intentionally not created without real call sites. These counts are a tree inventory, not a quality or test-pass claim.
+Source counts on this working branch after the R1 source extraction: 67 production Kotlin files and 9 test Kotlin files. Planned EXT files are intentionally not created without real call sites. These counts are a tree inventory, not a quality or test-pass claim.
 
 
 ### R1 follow-up correction
