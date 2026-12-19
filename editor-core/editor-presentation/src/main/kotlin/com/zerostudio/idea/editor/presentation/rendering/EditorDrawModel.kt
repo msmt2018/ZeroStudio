@@ -33,9 +33,8 @@ class EditorDrawFrame(
   decorations: List<EditorDecorationGeometry> = emptyList(),
   whitespaceMarks: List<EditorWhitespaceMark> = emptyList(),
   indentGuides: List<EditorDrawRect> = emptyList(),
-  errorStripe: EditorErrorStripeGeometry? = null,
+  val errorStripe: EditorErrorStripeGeometry? = null,
   inlineWidgets: List<EditorInlineWidgetGeometry> = emptyList(),
-  val documentId: DocumentId? = null,
 ) {
   val lines: List<EditorDrawLine> = immutableCopy(lines)
   val selectionBackgrounds: List<EditorDrawRect> = immutableCopy(selectionBackgrounds)
