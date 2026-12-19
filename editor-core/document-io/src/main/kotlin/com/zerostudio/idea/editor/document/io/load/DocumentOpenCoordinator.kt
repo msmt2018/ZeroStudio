@@ -5,12 +5,14 @@ import com.zerostudio.idea.editor.api.document.DocumentOpenResult
 import com.zerostudio.idea.editor.api.document.DocumentSource
 import com.zerostudio.idea.editor.api.model.DocumentEncodingState
 import com.zerostudio.idea.editor.api.model.EncodingSelectionOrigin
+import com.zerostudio.idea.editor.api.model.LargeDocumentPolicy
 import com.zerostudio.idea.editor.api.model.TextBom
 import com.zerostudio.idea.editor.api.model.TextEncodingId
 import com.zerostudio.idea.editor.document.io.api.DocumentIoFailure
 import com.zerostudio.idea.editor.document.io.encoding.EncodingProbe
 import com.zerostudio.idea.editor.document.io.encoding.EncodingSelectionPolicy
 import com.zerostudio.idea.editor.document.io.provider.DefaultDocumentProviderRouter
+import com.zerostudio.idea.editor.document.storage.PieceTreeEditorDocument
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -41,7 +43,11 @@ class DocumentOpenCoordinator(
           val provider = router.resolve(source)
           handle = provider.openInput(source)
           val probed = probe.probe(handle)
-          val selected = selectionPolicy.select(probed.report, projectDefault = defaultEncoding)
+          val selected = selectionPolicy.select(
+            probed.report,
+            projectDefault = defaultEncoding,
+            allowHeuristicDetection = options.detectEncoding,
+          )
           val encodingId = selected.encoding ?: return@withLock DocumentOpenResult.Rejected(
             "Encoding requires user confirmation: ${selected.reason}",
           )
@@ -58,13 +64,20 @@ class DocumentOpenCoordinator(
               detectionConfidence = probed.report.candidates.firstOrNull { it.encoding == encodingId }?.confidence,
             ),
             detectedBom = bom,
+            preserveMixedLineEndings = options.preserveMixedLineEndings,
           )
           val loaded = loader.load(
             DocumentLoadPlan(source, handle, encodingId, charset, bom, options, inputStream = probed.input),
             metadata,
           )
-          handle = null
-          DocumentOpenResult.Opened(loaded.document)
+          val pageSize = maxOf(options.initialPageBytes, 4)
+          val policy = LargeDocumentPolicy(
+            pageSizeBytes = pageSize,
+            maxCachedPageBytes = maxOf(options.maxCachedPageBytes, pageSize.toLong()),
+            maxReadWindowBytes = maxOf(pageSize, 1024 * 1024),
+          )
+          val storage = (loaded.document as PieceTreeEditorDocument)
+          DocumentOpenResult.Opened(storage)
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
           throw cancelled
         } catch (failure: DocumentIoFailure) {
