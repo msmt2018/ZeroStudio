@@ -1,5 +1,8 @@
 package com.zerostudio.idea.editor.document.io.load
 
+import com.zerostudio.idea.editor.api.model.DocumentId
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -9,11 +12,14 @@ class PieceTreeDocumentBuilderTest {
     builder.appendDecodedChunk("alpha")
     builder.appendDecodedChunk("\nbeta")
     val storage = builder.build()
+    val snapshot = storage.createEditorSnapshot(DocumentId("builder-test"))
     try {
-      assertEquals("alpha\nbeta", storage.snapshot().let { snapshot ->
-        try { snapshot.getNearestChunk(0, 100) } finally { snapshot.close() }
-      })
+      assertEquals(
+        "alpha\nbeta",
+        snapshot.read(TextRange(TextOffset(0), TextOffset(snapshot.byteLength))).text,
+      )
     } finally {
+      snapshot.close()
       storage.close()
     }
   }
