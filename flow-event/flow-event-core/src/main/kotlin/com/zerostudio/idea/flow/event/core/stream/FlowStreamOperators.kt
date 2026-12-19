@@ -184,6 +184,12 @@ public fun <T> Flow<T>.sampleWithClock(
   }
 }
 
+/** Alias emphasizing that each sampling tick emits only the latest observed value. */
+public fun <T> Flow<T>.sampleLatest(
+  periodNanos: Long,
+  clock: MonotonicClock = MonotonicClock.SYSTEM,
+): Flow<T> = sampleWithClock(periodNanos, clock)
+
 /** Emits the most recent value at a fixed cadence; equivalent to [sampleWithClock]. */
 public fun <T> Flow<T>.throttleLatest(
   periodNanos: Long,
