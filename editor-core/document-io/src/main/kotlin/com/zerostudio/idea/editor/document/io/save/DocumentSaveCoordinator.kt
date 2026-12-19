@@ -63,7 +63,8 @@ class DocumentSaveCoordinator(
         ?: return@withLock SaveResult.Failed(IllegalStateException("Document I/O metadata is unavailable"))
       val snapshot = document.snapshot()
       try {
-        val saved = persist(snapshot, initial, destination, options, checkSourceConflict = false)
+        val sameSource = destination.uri.normalize() == initial.resource.uri.normalize()
+        val saved = persist(snapshot, initial, destination, options, checkSourceConflict = sameSource)
         if (saved is SaveResult.Saved) document.history.markSaved(snapshot.version)
         saved
       } finally {
