@@ -32,7 +32,7 @@ class StreamingDocumentLoaderTest {
           DocumentLoadPlan(
             source = DocumentSource(uri),
             input = handle,
-            encoding = TextEncodingId("UTF-8"),
+            charsetId = TextEncodingId("UTF-8"),
             charset = Charsets.UTF_8,
             bom = TextBom.NONE,
             options = DocumentOpenOptions(),
