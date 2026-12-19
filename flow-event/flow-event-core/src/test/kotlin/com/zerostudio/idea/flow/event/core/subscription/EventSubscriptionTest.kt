@@ -83,6 +83,24 @@ class EventSubscriptionTest {
   }
 
   @Test
+  fun completionCallbackRunsExactlyOnceForTerminalSubscription() = runBlocking {
+    val bus = InMemoryEventBus()
+    val topic = EventTopic.of<Signal>("subscription.completion-callback")
+    val scopeId = ScopeId("project:completion-callback")
+    val parent = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val callback = CompletableDeferred<Throwable?>()
+    val handle = bus.subscribeIn(topic, scopeId, parent) { }
+
+    handle.invokeOnCompletion { cause -> callback.complete(cause) }
+    handle.cancelAndJoin()
+
+    val cause = withTimeout(2_000L) { callback.await() }
+    assertTrue(cause is kotlinx.coroutines.CancellationException)
+    parent.cancel()
+    bus.close()
+  }
+
+  @Test
   fun continuePolicyReportsFailureAndProcessesFollowingEvents() = runBlocking {
     val bus = InMemoryEventBus()
     val topic = EventTopic.of<Signal>("subscription.failure")
