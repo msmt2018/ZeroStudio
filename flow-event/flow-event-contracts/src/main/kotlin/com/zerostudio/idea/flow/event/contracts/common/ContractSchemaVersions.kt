@@ -24,7 +24,7 @@ public object ContractSchemaVersions {
   public const val SEARCH: Int = 2
   public const val ASSISTANT: Int = 2
   public const val SECURITY: Int = 2
-  public const val PREVIEW: Int = 1
+  public const val PREVIEW: Int = 2
   public const val LIFECYCLE: Int = 1
   public const val COLLABORATION: Int = 1
 }
