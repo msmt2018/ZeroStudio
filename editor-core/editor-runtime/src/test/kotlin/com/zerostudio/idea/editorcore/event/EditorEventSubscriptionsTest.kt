@@ -112,7 +112,7 @@ class EditorEventSubscriptionsTest {
     val received = CompletableDeferred<Pair<EditorTextEvent.TransactionCommitted, EventMetadata>>()
     val handle = hub.subscribeTextEvents(
       documentId = documentId,
-      options = SubscriptionOptions("managed-text-subscription"),
+      options = SubscriptionOptions<EditorDomainEvent>(),
     ) { payload, eventMetadata ->
       received.complete(payload to eventMetadata)
     }
@@ -149,13 +149,13 @@ class EditorEventSubscriptionsTest {
     val sessionReceived = CompletableDeferred<Pair<EditorDomainEvent.SessionLifecycle, EventMetadata>>()
     val documentHandle = hub.subscribeDocumentChanges(
       documentId,
-      SubscriptionOptions("document-change-subscription"),
+      SubscriptionOptions<EditorDomainEvent>(),
     ) { event, eventMetadata ->
       documentReceived.complete(event to eventMetadata)
     }
     val sessionHandle = hub.subscribeSessionLifecycleEvents(
       documentId,
-      SubscriptionOptions("session-lifecycle-subscription"),
+      SubscriptionOptions<EditorDomainEvent>(),
     ) { event, eventMetadata ->
       sessionReceived.complete(event to eventMetadata)
     }
