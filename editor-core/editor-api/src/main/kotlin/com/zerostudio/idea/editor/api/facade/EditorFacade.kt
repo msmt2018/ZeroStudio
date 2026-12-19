@@ -617,10 +617,7 @@ class DefaultEditorFacade(
   ): Long {
     var candidate = requested
     repeat(4) {
-      if (runCatching {
-          snapshot.coordinateAt(TextOffset(candidate), TextCoordinateEncoding.UTF8)
-        }.isSuccess
-      ) return candidate
+      if (isValidUtf8Boundary(snapshot, TextOffset(candidate))) return candidate
       if (candidate >= snapshot.byteLength) return snapshot.byteLength
       candidate++
     }
