@@ -134,7 +134,7 @@
 | 91 | `reference/core-api/src/com/intellij/psi/ResolveState.java` | 根目录 PSI API | `psi/api/PsiResolution.kt`（PsiResolveState；仅概念映射） | ✗ 未完成 |
 | 92 | `reference/core-api/src/com/intellij/psi/ResolvingHint.java` | 根目录 PSI API | `psi/api/PsiReference.kt`（PsiReference；缺少目标类型提示契约） | ✗ 未完成 |
 | 93 | `reference/core-api/src/com/intellij/psi/SmartPointerManager.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（anchor/pointer 抽象；缺少 manager 工厂与生命周期） | ✗ 未完成 |
-| 94 | `reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 94 | `reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（anchor/rebind 基础；缺少文件/项目/VFS/range 访问器及同步解引用契约） | ✗ 未完成 |
 | 95 | `reference/core-api/src/com/intellij/psi/SmartPsiFileRange.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 96 | `reference/core-api/src/com/intellij/psi/StringEscapesTokenTypes.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 97 | `reference/core-api/src/com/intellij/psi/StubBasedPsiElement.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -1853,3 +1853,84 @@ ZeroStudio 已有：
 - [ ] 只有 manager factory、调用链、生命周期测试与版本一致性证据齐备后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 已有基于稳定 anchor 的元素 pointer 和 file-range anchor，但没有 manager 服务、工厂/比较/释放 API，也没有 SmartPsiFileRange 的双 range 语义；现有实现属于有价值的底层映射，不是完整替代。
+
+
+## 3.21 SmartPsiElementPointer.java 逐 API 审计（第二十一个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java`
+
+### 参考源码公开契约
+
+该接口继承 `com.intellij.model.Pointer<E>`，其中 `E extends PsiElement`，并公开以下成员：
+
+1. `getElement()`：返回创建 pointer 时对应的当前 PSI 树元素；如果重解析已使目标完全失效（例如目标被删除），返回 null。
+2. `dereference()`：覆盖父接口默认方法，直接委托 `getElement()`。
+3. `getContainingFile()`：返回当前 pointer 对应元素的 PSI 文件；允许 null。
+4. `getProject()`：返回非 null Project。
+5. `getVirtualFile()`：返回关联 VirtualFile；源码没有标注 NotNull，因此必须允许平台实现返回 null。
+6. `getRange()`：返回当前 document 中的 range。文档已提交时通常与 getPsiRange 相同；未提交时可能随 document 编辑移动或失效。pointer 无效时返回 null。调用要求 read lock 或 versioned PSI environment。
+7. `getPsiRange()`：返回 committed PSI file 中的 range；当 document 自上次 commit 后发生修改时，可以与 getRange 不同；pointer 无效时返回 null。
+
+父接口 Pointer 的解引用契约还明确要求：在 read lock 和 background thread 下调用，不得在 write lock 下调用；返回值只保证在当前 read action 中有效。跨 read action 使用时应重新 dereference。父接口文档同时说明 pointer 本身不定义通用 equality，通常应在合适的 read action 中解引用后比较值。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiSmartPointers.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElement.kt`
+
+ZeroStudio 当前 pointer contract：
+
+- `PsiSmartElementPointer<E>` 公开 `anchor`、suspend `element()`、suspend `resolution()`。
+- `DefaultPsiSmartElementPointer` 通过 `PsiElementAnchorResolver.resolve(anchor)` 在最新 committed snapshot 中重新绑定。
+- anchor 保存 file identity、element ID、预期 byte range、kind 和 name，不保存原始 PSI 对象。
+- `PsiPointerResolutionStatus` 能表达 RESOLVED、FILE_UNAVAILABLE、ELEMENT_DELETED、AMBIGUOUS、VERSION_UNAVAILABLE、CLOSED。
+- `PsiFileRangeAnchor` 保存 documentId、documentVersion 和 start/end byte offset。
+
+这提供了跨 snapshot 重绑定的底层能力，但没有同步 `getElement()/dereference()` 入口，也没有 containing file、Project、VirtualFile 访问器；更没有当前 document range 与 committed PSI range 两套可变化范围的模型。ZeroStudio 使用 UTF-8 byte offset 与显式 DocumentVersion，不能把 IntelliJ 的 Segment/TextRange 字符偏移直接照搬。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | 泛型 SmartPsiElementPointer<E : PsiElement> | PsiSmartElementPointer<E : PsiElement> | ✓ API 对应 | 泛型目标类型边界一致；但接口整体仍有多项缺失。 |
+| 2 | getElement() 同步返回当前元素或 null | suspend element(): E? | PARTIAL | 结果语义接近，但调用模型是 suspend，调用方必须进入协程；不可直接作为同步 pointer adapter。 |
+| 3 | dereference() 委托 getElement() | 未定义 | ✗ | 没有父 Pointer<T> 通用接口或 dereference 方法。 |
+| 4 | 目标删除/重解析失效时返回 null | resolution status + nullable element | PARTIAL | 能表达失效原因，比单 null 更丰富；但调用 element() 会丢失状态原因。 |
+| 5 | getContainingFile() | anchor.fileIdentity | PARTIAL | 只有文件身份，不返回当前 PsiFile facade，也未定义文件无法取得时的同步/异步语义。 |
+| 6 | getProject() 非 null | 未发现 | ✗ | 当前中立 PSI API 刻意不依赖 IntelliJ Project；需要 workspace/service scope 替代，不应引入 Project。 |
+| 7 | getVirtualFile() | 未发现 | ✗ | 没有 VFS 句柄；需评估以中立 FileHandle/DocumentId 提供资源定位，而非照搬 VirtualFile。 |
+| 8 | getRange() 当前 document range | PsiElementAnchor.expectedRangeStart/End | PARTIAL | anchor 只有创建时的预期 byte range；没有跟随未提交编辑移动/失效的 range marker。 |
+| 9 | getPsiRange() committed PSI range | anchor expected range + resolver committed snapshot | PARTIAL | resolver 能返回 committed PSI 元素，但接口没有单独 range accessor，也未证明与当前 document range 可区分。 |
+| 10 | pointer 无效时两个 range accessor 返回 null | resolution status | PARTIAL | resolution 可说明失效，但没有 nullable range API 与失效一致性保证。 |
+| 11 | getRange 在未提交编辑时可变化或失效 | 未发现 | ✗ | 没有 document edit tracking/range marker 语义。 |
+| 12 | read lock/versioned PSI environment 访问约束 | suspend resolver | PARTIAL | suspend 不是线程/快照一致性保证；未声明调用线程、事务版本、并发编辑和返回对象有效期。 |
+| 13 | dereference 要求 background + read lock，禁止 write lock | 未发现 | ✗ | 没有对应执行上下文契约；ZeroStudio 应定义 snapshot lease/read transaction 等价机制。 |
+| 14 | pointer 不定义通用 equality | data class anchor 具有结构相等 | PARTIAL | pointer 类本身未声明 equality，但 anchor 是 data class；必须区分 anchor value equality 与 pointer/target identity。 |
+| 15 | 跨 read action 重新解引用 | 每次 suspend element() 都调用 resolver | PARTIAL | 每次调用会重新 resolve，但没有 read action 生命周期概念及同一调用内有效期约束。 |
+
+### 关键语义边界
+
+1. **解引用的有效期**：参考 Pointer 返回的 PSI 元素只保证在当前 read action 中有效。ZeroStudio 的元素由不可变 snapshot 支撑，可能天然拥有更长的结构数据有效期，但是否允许跨协程/跨版本保留必须由 snapshot 生命周期契约决定，不能仅凭 immutable facade 推断。
+2. **同步与异步 API 不应混淆**：参考 `getElement()` 是同步方法，但有 read lock/background thread 限制；ZeroStudio 的 suspend API 可以等待解析/快照重建，语义不等价。若需要兼容层，应提供清晰的异步中立接口和可选同步 snapshot-bound accessor，而不是在 UI 主线程阻塞等待。
+3. **Project 与 VirtualFile 的平台边界**：当前 ZeroStudio PSI 声明不依赖 IntelliJ Project/VFS/AST。应使用 workspace identity、document/file handle 和 URI/资源访问抽象表达必要信息，不应为 API 名称相似引入 IntelliJ 平台依赖。
+4. **两个 range 的时间域不同**：document range 表示编辑缓冲区当前坐标，committed PSI range 表示最近一次提交解析快照坐标。编辑未提交时两者可不同；UTF-8 byte offset 下还必须确保 range marker 在插入/删除多字节字符时按字节边界正确移动。
+5. **范围失效与元素失效不是一回事**：元素可能仍可重绑定，但其 document range marker 已失效；也可能 document range 可定位而 committed PSI 尚未更新。API 需要分别表达，不能用一个 element nullable 结果代替所有 range 状态。
+6. **文件范围/文件归属要可重绑定**：anchor 目前保存 LanguageFileIdentity，但没有从 identity 获取当前 PsiFile 的公开能力；文件关闭、移动、重命名、资源 URI 变化等情况需要明确策略。
+7. **pointer equality 与目标相等性分离**：参考 Pointer 不提供 equals。ZeroStudio 应避免让 data class anchor equality 被误解为 pointer equality；same-target 应有显式方法，并定义跨 revision 的 element ID 稳定性。
+
+### 本文件完成条件
+
+- [ ] 明确 pointer 解引用 API：异步 resolver 入口、snapshot-bound 同步访问入口，以及返回 PSI facade 的有效期。
+- [ ] 增加通用 `PsiPointer<T>`/dereference 语义（若业务确实需要），并定义无效目标返回 null 与详细 resolution status 的关系。
+- [ ] 增加从 LanguageFileIdentity 获取当前 PsiFile/文件句柄的 workspace-scoped resolver contract。
+- [ ] 定义中立 file handle/resource URI 替代 VirtualFile，并说明本地、虚拟、远程或未挂载文件的可用性。
+- [ ] 实现当前 document range marker 与 committed PSI range 两套 byte-range 查询；明确未提交编辑、删除、跨版本移动和无效情况。
+- [ ] 定义 byte range marker 对 UTF-8 多字节字符插入/删除的边界策略，禁止产生非法 UTF-8 边界。
+- [ ] 明确 resolver 的并发/取消/快照一致性契约，确保不会在主线程同步阻塞，也不会返回无版本约束的陈旧元素。
+- [ ] 明确 anchor equality、pointer equality 和 same-target comparison 三者的区别。
+- [ ] 增加跨 reparse、跨 document edit、未提交/已提交范围差异、文件关闭/不可用、目标删除、类型变化及取消传播测试。
+- [ ] 只有文件归属/范围语义、真实 document tracking 接线与测试通过后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 已有基于稳定 anchor 的异步重绑定能力，但不具备参考接口的 dereference、文件/项目资源访问、当前 document range 和 committed PSI range 双时间域语义；不能将现有接口视为完整替代。
