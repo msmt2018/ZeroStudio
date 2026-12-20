@@ -63,6 +63,9 @@ class IndexedSyntaxTree(
     }
     val root = index[rootId] ?: throw IllegalArgumentException("Syntax tree root is missing")
     require(root.parentId == null)
+    require(index.values.count { it.parentId == null } == 1) {
+      "A syntax tree must contain exactly one root node"
+    }
     index.values.forEach { parent ->
       parent.childIds.forEach { childId ->
         val child = index[childId] ?: throw IllegalArgumentException("Missing child node: " + childId.value)
@@ -123,7 +126,8 @@ class IndexedSyntaxTree(
     var current = require(rootId)
     while (true) {
       val child = current.childIds.asSequence().map(nodes::getValue)
-        .firstOrNull { it.range.contains(range) } ?: return current
+        .filter { it.range.contains(range) }
+        .minByOrNull { it.range.length } ?: return current
       current = child
     }
   }
