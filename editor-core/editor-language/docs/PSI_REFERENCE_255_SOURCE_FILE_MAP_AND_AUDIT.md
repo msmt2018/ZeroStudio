@@ -136,7 +136,7 @@
 | 93 | `reference/core-api/src/com/intellij/psi/SmartPointerManager.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（anchor/pointer 抽象；缺少 manager 工厂与生命周期） | ✗ 未完成 |
 | 94 | `reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（anchor/rebind 基础；缺少文件/项目/VFS/range 访问器及同步解引用契约） | ✗ 未完成 |
 | 95 | `reference/core-api/src/com/intellij/psi/SmartPsiFileRange.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（仅有版本绑定的 `PsiFileRangeAnchor`；缺少可重绑定范围 pointer、动态 range 与失效语义） | ✗ 未完成 |
-| 96 | `reference/core-api/src/com/intellij/psi/StringEscapesTokenTypes.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 96 | `reference/core-api/src/com/intellij/psi/StringEscapesTokenTypes.java` | 根目录 PSI API | `lexing/IncrementalLexing.kt`（通用词法 token）；`tree/LanguageElementTypes.kt`（语言元素类型与 TokenSet） | ✗ 未完成 |
 | 97 | `reference/core-api/src/com/intellij/psi/StubBasedPsiElement.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 98 | `reference/core-api/src/com/intellij/psi/StubBuilder.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 99 | `reference/core-api/src/com/intellij/psi/SyntaxTraverser.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -2010,3 +2010,72 @@ data class PsiFileRangeAnchor(
 - [ ] 只有工厂、真实 document tracking 接线、双范围语义及测试证据齐备后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 目前只有版本绑定的 `PsiFileRangeAnchor`，没有跨版本重绑定、动态 range marker、双坐标查询或失效管理；不能视为 `SmartPsiFileRange` 的完整替代。
+
+
+## 3.23 StringEscapesTokenTypes.java 逐 API 审计（第二十三个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/StringEscapesTokenTypes.java`
+
+### 参考源码公开契约
+
+该文件定义一个面向字符串字面量词法分析的公共 token 分类接口，包含三个 `IElementType` 常量和一个 `TokenSet`：
+
+1. `VALID_STRING_ESCAPE_TOKEN`：合法字符串转义 token。
+2. `INVALID_CHARACTER_ESCAPE_TOKEN`：非法字符转义 token；参考注释示例为 `\\x`。
+3. `INVALID_UNICODE_ESCAPE_TOKEN`：非法 Unicode 转义 token；参考注释示例为 `\\u123z`。
+4. `STRING_LITERAL_ESCAPES`：由以上三个 token 类型组成的集合，供调用方统一识别字符串字面量中的转义 token。
+
+三个 token 类型均以 `Language.ANY` 创建，表示这些基础分类不绑定某一种具体语言。接口本身只定义 token identity 与分组，不负责扫描、转义解码、错误恢复或诊断文本生成。不同语言的 lexer 仍负责按自身字符串语法判定转义是否合法，并将结果映射到适当 token 类型。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/lexing/IncrementalLexing.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/tree/LanguageElementTypes.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElementKinds.kt`
+
+ZeroStudio 当前相关基础设施：
+
+- `LexicalTokenKind`：以非空字符串标识 lexer token kind。
+- `LexicalToken`：携带 kind、UTF-8 byte range、channel、lexer state 前后值及 modifiers。
+- `IncrementalLexerProvider`：由语言前端实现具体词法扫描，并返回带文档版本和 provider revision 的有界 token batch。
+- `LanguageElementType` / `LeafElementType`：表达语言结构元素类型；leaf 可标记 whitespace、comment、error。
+- `LanguageTokenSet`：对 `LanguageElementTypeId` 提供集合运算及成员判断。
+- `PsiComment` / `PsiWhiteSpace` / `PsiErrorElement`：表达 PSI 结构层面的注释、空白和错误节点。
+
+这些类型提供通用词法 token、结构元素类型与集合基础，但当前没有标准化的字符串转义 token identity，也没有与参考接口等价的字符串转义 token 集合。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | 合法转义 token 类型 | `LexicalTokenKind` 可表达任意 token kind | PARTIAL | 没有跨语言稳定的 `VALID_STRING_ESCAPE_TOKEN` 标准 identity。 |
+| 2 | 非法字符转义 token 类型 | `LexicalToken.channel = ERROR`、`LanguageElementType.isError` | PARTIAL | ERROR channel/element flag 是宽泛错误分类，不能区分非法字符转义。 |
+| 3 | 非法 Unicode 转义 token 类型 | 通用 token kind 可由 frontend 自定义 | PARTIAL | 没有独立标准 identity，无法由通用调用方可靠区分 Unicode 转义错误。 |
+| 4 | 三种 token 由通用接口提供 | 无标准常量 | ✗ | 语言前端可以自行命名 token，但名称和语义没有公共契约。 |
+| 5 | `STRING_LITERAL_ESCAPES` 集合 | `LanguageTokenSet` | PARTIAL | 现有集合接收 `LanguageElementTypeId`，并非三种标准转义 token 的预定义集合；也未证明 lexical kind 与 element type identity 一一对应。 |
+| 6 | 基础 token 分类不绑定单一语言 | `LexicalTokenKind` 是字符串 identity；provider 按语言注册 | PARTIAL | 可以实现语言无关命名，但没有公共 token registry/标准常量约束各语言一致映射。 |
+| 7 | 词法识别由语言 lexer 执行 | `IncrementalLexerProvider.lex()` | ✓ 能力边界对应 | lexer provider 可按语言语法扫描；但缺少标准转义分类输出契约。 |
+| 8 | 错误 token 与合法 token 均保留 source range | `LexicalToken.range: TextRange` | ✓ 坐标能力对应 | 使用 UTF-8 byte range，与 IntelliJ token 的坐标单位不同；这属于 ZeroStudio 坐标契约，不应直接复制字符偏移。 |
+
+### 关键语义边界
+
+1. **token kind 与 token channel 不等价**：`LexicalChannel.ERROR` 只能表达错误通道，不能代替 `INVALID_CHARACTER_ESCAPE_TOKEN` 与 `INVALID_UNICODE_ESCAPE_TOKEN` 的细分 identity。调用方需要知道错误属于哪种转义类别时，必须读取明确 token kind，而不是仅检查 channel。
+2. **结构 element type 与 lexical token kind 不应混为一体**：`LanguageTokenSet` 当前基于 `LanguageElementTypeId`，而 `LexicalToken` 使用 `LexicalTokenKind`。除非增加明确且可验证的映射契约，否则不能将前者直接认定为参考 `TokenSet<IElementType>` 的等价实现。
+3. **合法性由语言语法决定**：不同语言的字符串转义规则并不相同。公共 API 应统一分类结果，不应在核心模块内硬编码一套适用于所有语言的 escape parser。
+4. **非法 token 仍应覆盖原始源码范围**：非法转义应保留准确 byte range，使诊断、选择、修复与语法树错误节点可以定位原始字符；不能在词法阶段静默丢弃或提前解码成无法反向定位的文本。
+5. **不要把解码值放入 token identity**：合法/非法分类是词法 token kind；转义后的语义值属于字符串 literal 的解码/语义层。二者应通过明确接口关联，不应将 token kind 与 decoded value 混合。
+6. **保持 UTF-8 byte coordinate**：ZeroStudio lexer 使用 UTF-8 byte range。转义 token 的范围必须覆盖原始编码字节并遵守 byte boundary；不得直接复用 Java/Kotlin UTF-16 String index。
+
+### 本文件完成条件
+
+- [ ] 定义语言无关的标准转义 token identity，至少覆盖合法转义、非法字符转义和非法 Unicode 转义。
+- [ ] 定义标准字符串转义 token set，并明确它与 `LexicalTokenKind`、`LanguageElementTypeId` 的映射关系；避免未经验证地混用词法 token 与 PSI element type。
+- [ ] 定义语言前端如何将具体语言的 escape grammar 分类到标准 token；允许语言扩展额外的错误类别而不破坏基础三类。
+- [ ] 明确合法/非法 token 的 byte range、channel、错误诊断关联及增量重扫行为。
+- [ ] 明确 token kind 的稳定 identity、注册冲突和跨 provider revision 兼容策略。
+- [ ] 增加合法普通转义、非法字符转义、非法 Unicode 转义、多字节字符、字符串边界、增量编辑和不同语言前端映射测试。
+- [ ] 只有标准 token identity、集合、真实 lexer 输出接线及测试证据齐备后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 已有可扩展的 lexer token kind、error channel、语言 element type 与 token set 基础，但没有参考接口规定的三种标准字符串转义 token identity 和预定义集合；现有通用类型不能视为完整替代。
