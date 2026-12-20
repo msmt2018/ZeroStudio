@@ -165,8 +165,7 @@ class FileRecoveryCheckpointStore(
   private fun metadataPath(content: Path): Path = content.resolveSibling(content.fileName.toString() + ".meta")
 
   private fun moveCommitted(source: Path, destination: Path) {
-    try { Files.move(source, destination, ATOMIC_MOVE, REPLACE_EXISTING) }
-    catch (_: java.nio.file.AtomicMoveNotSupportedException) { Files.move(source, destination, REPLACE_EXISTING) }
+    Files.move(source, destination, ATOMIC_MOVE, REPLACE_EXISTING)
   }
 
   companion object {
