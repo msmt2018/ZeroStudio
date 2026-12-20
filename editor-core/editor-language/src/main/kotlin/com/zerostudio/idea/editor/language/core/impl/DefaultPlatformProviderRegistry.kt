@@ -97,6 +97,7 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
 
   private val lock = ReentrantLock()
   private val providers = LinkedHashMap<ProviderId, Entry>()
+  private val retiredProviders = Collections.newSetFromMap(IdentityHashMap<RegisteredPlatformProvider, Boolean>())
   private var currentGeneration = 0L
   private var disposed = false
 
@@ -108,7 +109,9 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
     val registration = lock.withLock {
       check(!disposed) { "Platform provider registry is disposed" }
       val existing = providers[id]
-      if (existing != null) {
+      if (retiredProviders.contains(provider)) {
+        false to true
+      } else if (existing != null) {
         false to (existing.provider === provider)
       } else {
         providers[id] = Entry(provider)
@@ -125,6 +128,7 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
       check(!disposed) { "Platform provider registry is disposed" }
       val entry = providers.remove(id) ?: return false
       entry.retired = true
+      retiredProviders.add(entry.provider)
       currentGeneration++
       claimDisposalIfUnused(entry)
     }
@@ -167,7 +171,10 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
       .filter { it.provider.descriptor.id !in request.excludedProviderIds }
       .filter { it.provider.descriptor.availability == ProviderAvailability.ENABLED }
       .filter { it.provider.descriptor.supportsLanguage(request.languageId) }
-      .filter { it.provider.descriptor.supports(request.capability.id) }
+      .filter { entry ->
+        entry.provider.descriptor.supports(request.capability.id) &&
+          entry.provider.descriptor.capabilities.containsAll(request.capability.requiredCapabilities)
+      }
       // A longer-lived provider may serve a narrower request; the reverse is unsafe.
       .filter { it.provider.descriptor.scope.ordinal >= request.scope.ordinal }
       .filter { request.availableContextKeys.containsAll(it.provider.descriptor.requiredContextKeys) }
@@ -211,7 +218,10 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
       currentGeneration++
       val entries = providers.values.toList()
       providers.clear()
-      entries.forEach { it.retired = true }
+      entries.forEach {
+        it.retired = true
+        retiredProviders.add(it.provider)
+      }
       entries.mapNotNull(::claimDisposalIfUnused)
     }
     disposeAll(toDispose, "Failed to dispose platform providers")
@@ -224,7 +234,7 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
         resource.dispose()
       } catch (error: Throwable) {
         val previous = failure
-        if (previous == null) failure = error else previous.addSuppressed(error)
+        if (previous == null) failure = error else if (previous !== error) previous.addSuppressed(error)
       }
     }
     failure?.let { throw IllegalStateException(message, it) }
