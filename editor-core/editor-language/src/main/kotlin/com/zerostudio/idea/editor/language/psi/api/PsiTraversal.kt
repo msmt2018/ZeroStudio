@@ -56,11 +56,7 @@ fun PsiElement.walk(
         return PsiTraversalResult(visited, stoppedByVisitor = true, limitReached = false)
       }
       val rootChildren = children().iterator()
-      if (rootChildren.hasNext() && options.maxDepth == 0) {
-        limitReached = true
-      } else {
-        stack.addLast(Frame(this, 0, rootChildren))
-      }
+      stack.addLast(Frame(this, 0, rootChildren))
 
       while (stack.isNotEmpty()) {
         val frame = stack.peekLast()
