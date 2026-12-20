@@ -1,6 +1,8 @@
 package com.zerostudio.idea.editor.document.io.recovery
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -23,9 +25,12 @@ class RecoveryStartupScanner(
   suspend fun scan(): List<RecoveryStartupEntry> {
     val descriptors = catalog.listSessions()
     val byName = descriptors.associateBy { it.sessionId }
-    val journals = if (!Files.isDirectory(directory)) emptyList() else Files.list(directory).use { stream ->
-      stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".journal") }
-        .collect(java.util.stream.Collectors.toList())
+    val journals = withContext(Dispatchers.IO) {
+      if (!Files.isDirectory(directory)) emptyList()
+      else Files.list(directory).use { stream ->
+        stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".journal") }
+          .collect(java.util.stream.Collectors.toList())
+      }
     }
     val result = ArrayList<RecoveryStartupEntry>(journals.size)
     for (path in journals) {
