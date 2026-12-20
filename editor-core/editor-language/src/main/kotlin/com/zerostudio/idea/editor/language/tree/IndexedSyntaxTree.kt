@@ -240,6 +240,31 @@ class IndexedSyntaxTree(
     return IndexedSyntaxTree(languageId, revision, rootId, updated, typeRegistry)
   }
 
+  /** Rebuilds this immutable tree under a new revision and a validated injective ID mapping. */
+  fun remapNodeIds(
+    mapping: Map<SyntaxNodeId, SyntaxNodeId>,
+    newRevision: String = revision,
+  ): IndexedSyntaxTree {
+    ensureOpen()
+    require(newRevision.isNotBlank())
+    require(mapping.values.distinct().size == mapping.size) { "Node ID mapping must be injective" }
+    require(mapping.keys.all { it in nodes }) { "Node ID mapping contains an unknown source ID" }
+    val records = nodes.values.map { node ->
+      SyntaxNodeRecord(
+        id = mapping[node.id] ?: node.id,
+        typeId = node.typeId,
+        range = node.range,
+        parentId = node.parentId?.let { mapping[it] ?: it },
+        childIds = node.childIds.map { mapping[it] ?: it },
+        textHash = node.textHash,
+      )
+    }
+    require(records.map { it.id }.distinct().size == records.size) {
+      "Node ID mapping collides with an unmapped node ID"
+    }
+    return IndexedSyntaxTree(languageId, newRevision, mapping[rootId] ?: rootId, records, typeRegistry)
+  }
+
   fun close() { closed.set(true) }
 
   private fun ensureOpen() {
