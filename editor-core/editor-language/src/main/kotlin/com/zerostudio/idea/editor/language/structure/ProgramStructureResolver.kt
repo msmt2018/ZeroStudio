@@ -53,6 +53,7 @@ class ProgramStructureResolverImpl(
     val provider = acquireProvider(request.language)
     var snapshot: ProgramStructureSnapshot? = null
     var leaseTransferred = false
+    var primaryFailure: Throwable? = null
     try {
       currentCoroutineContext().ensureActive()
       snapshot = provider.open(request)
@@ -63,12 +64,34 @@ class ProgramStructureResolverImpl(
       }
       leaseTransferred = true
       return leased
+    } catch (error: Throwable) {
+      primaryFailure = error
+      throw error
     } finally {
       if (!leaseTransferred) {
+        var cleanupFailure: Throwable? = null
+        fun recordCleanupFailure(error: Throwable) {
+          val primary = primaryFailure
+          if (primary != null) {
+            if (primary !== error) primary.addSuppressed(error)
+          } else {
+            val previous = cleanupFailure
+            if (previous == null) cleanupFailure = error
+            else if (previous !== error) previous.addSuppressed(error)
+          }
+        }
         try {
           snapshot?.close()
-        } finally {
+        } catch (error: Throwable) {
+          recordCleanupFailure(error)
+        }
+        try {
           releaseLease()
+        } catch (error: Throwable) {
+          recordCleanupFailure(error)
+        }
+        if (primaryFailure == null) {
+          cleanupFailure?.let { throw it }
         }
       }
     }
