@@ -204,6 +204,8 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 - external/DocumentReloadCoordinatorTest.kt
 - external/ExternalDocumentChangeMonitorTest.kt
 - external/ExternalFingerprintTest.kt
+- recovery/RecoveryDurabilityStateTest.kt
+- recovery/RecoveryQuarantineStoreTest.kt
 - recovery/RecoveryCheckpointStoreTest.kt
 - recovery/RecoveryConflictResolverTest.kt
 - recovery/RecoveryCrashFaultInjectionTest.kt
