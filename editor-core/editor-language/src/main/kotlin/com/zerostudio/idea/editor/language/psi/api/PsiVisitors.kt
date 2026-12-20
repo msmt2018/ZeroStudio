@@ -5,8 +5,8 @@ import com.zerostudio.idea.editor.language.api.TraversalOrder
 /**
  * Recursive-visitor equivalent implemented iteratively to avoid JVM stack growth.
  *
- * The root is dispatched through the normal visitor entry point. Descendants are dispatched
- * directly to the typed visitor callbacks, avoiding recursive calls to accept().
+ * The root and descendants use the normal visitElement entry point. An active-walk guard routes
+ * descendant dispatch to visitGenericElement without recursively starting another traversal.
  */
 open class PsiRecursiveElementVisitor : PsiElementVisitor() {
   private var active = false
@@ -39,14 +39,6 @@ open class PsiRecursiveElementVisitor : PsiElementVisitor() {
 
   protected open fun visitGenericElement(element: PsiElement) = Unit
 
-  protected open fun dispatchDescendant(element: PsiElement) {
-    when (element) {
-      is PsiFile -> visitFile(element)
-      is PsiNamedElement -> visitNamedElement(element)
-      is PsiReferenceElement -> visitReferenceElement(element)
-      else -> visitGenericElement(element)
-    }
-  }
 }
 
 /** Stateful bounded walker with explicit continuation and visitor-stop semantics. */
