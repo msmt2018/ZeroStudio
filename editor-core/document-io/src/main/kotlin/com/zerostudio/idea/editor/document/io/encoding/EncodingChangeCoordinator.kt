@@ -1,7 +1,7 @@
 package com.zerostudio.idea.editor.document.io.encoding
 
-import com.zerostudio.idea.editor.api.document.DocumentEncodingController
 import com.zerostudio.idea.editor.api.document.EditorDocument
+import com.zerostudio.idea.editor.api.encoding.DocumentEncodingController
 import com.zerostudio.idea.editor.api.encoding.*
 import com.zerostudio.idea.editor.api.model.DocumentEncodingState
 import com.zerostudio.idea.editor.api.model.DocumentId
@@ -11,7 +11,6 @@ import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.OutputStream
-import java.nio.charset.Charset
 import java.nio.charset.CharacterCodingException
 
 class EncodingChangeCoordinator(
@@ -68,7 +67,12 @@ class EncodingChangeCoordinator(
       }
       val encoded = try {
         withContext(Dispatchers.Default) {
-          val session = encoder.session(sink, target, bom, request.unmappableCharacterPolicy == UnmappableCharacterPolicy.REPLACE)
+          val session = encoder.session(
+            sink,
+            target,
+            bom,
+            request.unmappableCharacterPolicy == UnmappableCharacterPolicy.REPLACE,
+          )
           var offset = 0L
           var unmappableCodePoints = 0L
           while (offset < snapshot.byteLength) {
@@ -164,12 +168,9 @@ class EncodingChangeCoordinator(
     estimatedOutputByteLength = null,
     unmappableCodePointCount = null,
     invalidByteSequenceCount = null,
-    preservesUnicodeText = requestModePreservesText(reason),
+    preservesUnicodeText = reason != EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE,
     canApply = false,
     warnings = emptySet(),
     rejectionReason = reason,
   )
-
-  private fun requestModePreservesText(reason: EncodingChangeRejection): Boolean =
-    reason != EncodingChangeRejection.SOURCE_BYTES_UNAVAILABLE
 }
