@@ -39,6 +39,7 @@ data class CompositeElementType(
   override val debugName: String,
   val supportsLazyParsing: Boolean = false,
   val supportsIncrementalReparse: Boolean = false,
+  override val isError: Boolean = false,
 ) : LanguageElementType {
   override val shape: LanguageElementShape
     get() = when {
