@@ -783,3 +783,85 @@ ZeroStudio 当前候选：
 
 **当前状态：✗ 未完成。** 当前只有通用元素有效性、缓存失效异常和 Workspace disposed 状态等局部基础设施，没有该参考类的专用实现、附件模型、追踪 API 或测试。
 
+## 3.8 PsiManager.java 逐 API 审计（第八个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiManager.java`
+
+该类是 Project 级 PSI 服务入口，继承 `UserDataHolderBase`。除文件/目录查找外，还统一负责 ViewProvider 查找、PSI 等价判断、磁盘重载、树变更监听、修改计数器、批处理缓存策略、生命周期、缓存清理和项目源码归属判断。
+
+ZeroStudio 当前候选：
+
+- `psi/api/PsiManager.kt`：Workspace-scoped manager、服务集合、路径/DocumentId 查找、树变更订阅、close/disposed。
+- `psi/api/PsiFileViewProvider.kt`：单语言/多语言 provider。
+- `psi/api/PsiFileSystem.kt`：Workspace 文件系统和目录。
+- `psi/api/PsiElement.kt`：版本化 PSI facade、identity。
+- `psi/api/PsiDocument.kt`：文档与 PSI 同步管理（需核对修改计数与 reload 能力）。
+- `psi/api/PsiTreeChange*.kt`：树变更事件/订阅候选（需要逐项核对参考 listener 的 before/after 事件面）。
+
+### 公开 API 逐项对照
+
+| # | IntelliJ 参考 API / 行为 | ZeroStudio 当前对应 | 状态 | 缺口/审计说明 |
+|---:|---|---|:---:|---|
+| 1 | 继承 `UserDataHolderBase` | 无通用 manager user-data | ✗ | 缺少 manager 作用域的类型安全 UserData 存取、并发可见性和 close 后访问策略。 |
+| 2 | `getInstance(Project)` | Workspace 注入 `PsiManager` | ✗ | 没有 Project 服务定位入口；Workspace 构造器注入是合理边界，但需定义唯一实例、服务注册和获取契约。 |
+| 3 | `getProject()` | `workspaceId` | ✗ | workspaceId 不是 Project/Workspace 对象；缺少可访问的 Workspace owner 与 disposed 生命周期绑定。 |
+| 4 | `findFile(VirtualFile)` | `findPsiFile(path)` | ✗ | 当前按路径查找并打开 LanguageFile；没有虚拟文件对象身份、无效文件诊断、目录/默认 Workspace/null 结果规则。 |
+| 5 | `findFile(VirtualFile, CodeInsightContext)` | 无 | ✗ | 缺少 context 隔离；同一文件在不同 insight context 下可能需要不同 PSI/provider/cache。 |
+| 6 | `findViewProvider(VirtualFile)` | 无 | ✗ | provider 目前由调用方创建/持有，Manager 没有按物理文件查找与缓存 provider 的统一入口。 |
+| 7 | `findViewProvider(VirtualFile, CodeInsightContext)` | 无 | ✗ | 缺少按 context 查找 provider 和 context-aware cache key。 |
+| 8 | `findDirectory(VirtualFile)` | `fileSystem.findByPath` / `findFile(path)` | ✗ | 现有 API 没有专用目录查找入口，且缺少 VirtualFile 归属校验和 nullable 规则。 |
+| 9 | `areElementsEquivalent(element1, element2)` | `PsiElement.isValid` / identity | ✗ | 缺少跨 reparse、source/compiled、库源码/二进制等 resolve 等价判断；对象相同或 ElementId 相同不能覆盖语义等价。 |
+| 10 | `reloadFromDisk(PsiFile)` | 无 | ✗ | 缺少从物理源重载内容并协调 Document、LanguageFile、snapshot、provider 和 PSI change event 的事务。 |
+| 11 | `addPsiTreeChangeListener(listener)`（deprecated） | `subscribeTreeChanges` | ✗ | 当前返回 subscription，但未证明完整 before/after 事件集、默认 EDT 调度和无 owner 自动清理语义。 |
+| 12 | `addPsiTreeChangeListener(listener, parentDisposable)` | `subscribeTreeChanges` | ✗ | 缺少 parent lifecycle/disposable 绑定及 owner dispose 后可靠移除监听器。 |
+| 13 | `addPsiTreeChangeListenerBackgroundable(listener, parentDisposable)` | `subscribeTreeChanges` | ✗ | 未表达可任意线程回调的独立契约、线程安全事件快照和 listener 并发取消语义。 |
+| 14 | `removePsiTreeChangeListener(listener)`（deprecated） | `PsiTreeChangeSubscription.close` 候选 | ✗ | subscription close 不等价按 listener 实例移除；需定义重复注册、同 listener 多订阅和移除全部/单个的规则。 |
+| 15 | `getModificationTracker()` | 无 | ✗ | 缺少项目级修改计数器、语言级 tracker、谓词语言 tracker 和 listener 通知。 |
+| 16 | `startBatchFilesProcessingMode()` / `finishBatchFilesProcessingMode()`（deprecated） | 无 | ✗ | 缺少兼容的嵌套/配对语义；参考 API 已弃用，优先实现 runInBatchFilesMode 并明确不提供旧入口的决策。 |
+| 17 | `runInBatchFilesMode(Computable<T>)` | 无 | ✗ | 缺少批处理作用域、异常安全退出、嵌套调用计数，以及更积极释放 PSI/resolve 缓存的策略。 |
+| 18 | `isDisposed()` | `AtomicBoolean disposed` | ✓/需验证 | 有原子关闭状态；仍需验证并发 close、onDispose 抛异常、关闭后所有服务入口一致拒绝，以及 close 后订阅释放。 |
+| 19 | `dropResolveCaches()` | 无 | ✗ | 缺少仅清理 resolve 缓存的管理入口及线程安全/跨线程调用保证。 |
+| 20 | `dropPsiCaches()` | 无 | ✗ | 缺少 PSI modification-dependent cached values 与 resolve cache 的联合失效入口；不能等同于清空某个 provider。 |
+| 21 | `isInProject(PsiElement)` | 无 | ✗ | 缺少物理/非物理文件、库/源码根、Workspace 文件归属与 context 的项目源码判定。 |
+| 22 | `findCachedViewProvider(VirtualFile)`（internal） | 无 | ✗ | 缺少不触发创建/解析的只读缓存查询入口，以及与普通 findViewProvider 的缓存命中语义区分。 |
+
+### 关键行为与边界
+
+1. **Project/Workspace 作用域**：参考 manager 是 Project service；ZeroStudio 以 Workspace 为隔离边界更适合中立架构，但必须保证所有文件、provider、tracker、listener 和 cache 都属于同一 Workspace，跨 Workspace 元素不能误判为等价。
+2. **Read/background 约束**：参考 findFile/findViewProvider/findDirectory 要求读锁和后台线程（context overload 对 read lock 有显式要求）。ZeroStudio 当前 suspend API 没有明确 read snapshot / background dispatcher 契约；不能将 suspend 本身视为线程约束。
+3. **Context**：context-aware overload 是独立实验性 API。Context 必须参与 provider/cache identity，不能只作为忽略参数的兼容壳。
+4. **等价判断**：参考允许比较 invalid elements，并返回 false 表示不同或无法确定。应区分 object identity、snapshot identity、source identity 和 resolve equivalence；不得调用已失效元素上不安全的 getter。
+5. **磁盘重载**：必须协调磁盘版本、Document、语言解析、ViewProvider 与 PSI 事件；在解析失败或并发编辑时定义原子提交/回滚，避免 PSI 与 Document 处于不同 revision。
+6. **监听器**：参考树监听覆盖 child add/remove/replace/move、children batch change、property change 的 before/after 事件。普通 EDT listener 与 backgroundable listener 的线程契约不同；parent Disposable 负责避免泄漏。
+7. **修改计数器**：全局计数应只在定义范围内的 physical PSI 修改时递增；语言 tracker 只对匹配语言的物理文件修改递增；predicate tracker 需要稳定的语言匹配语义。Dumb mode 等额外失效因素需在中立平台明确是否支持。
+8. **批处理**：批处理期间应更积极释放缓存，且必须在 runnable 正常返回或抛异常时退出批处理状态；嵌套调用不能提前关闭外层批处理。
+9. **缓存清理**：resolve cache 与 PSI modification-dependent cache 是不同范围；两个 drop API 不得简单合并为一次全量 close。
+10. **生命周期**：manager close 后，文件查找、provider、订阅、tracker 和缓存 API 的行为必须一致且可测试。现有 `AbstractPsiManager.close()` 在 `onDispose()` 抛异常时仍保留 disposed=true，这一点可避免重复释放，但必须确保所有子服务都已尝试关闭并聚合异常。
+
+### 当前实现的已知限制
+
+- `AbstractPsiManager` 目前只提供路径/DocumentId 查找、树事件订阅和 AtomicBoolean 生命周期；没有 VirtualFile/CodeInsightContext 等价模型。
+- `findPsiFile(path)` 通过 `PsiSourceFile.openLanguageFile()` 后调用 `documentManager.getFile(snapshot, languageFile)`，没有 provider 缓存查找、物理文件验证、context 分离或明确的后台读约束。
+- `findPsiFile(documentId)` 仅调用 `documentManager.cachedFile(documentId)`，是缓存查找，不等价参考 `findFile(VirtualFile)` 的按文件构建/获取语义。
+- `subscribeTreeChanges` 暴露可选 documentId filter，但当前 Manager 接口没有 listener thread mode、Disposable owner 或 listener instance remove API。
+- `PsiFileViewProvider` 有单语言/多语言 provider 实现，但没有由 Manager 管理的 provider registry/cache；也没有 internal cached-only 查询。
+- `PsiManagerCacheKey` 仅由 workspaceId 与 LanguageFileIdentity 构成，尚未包含 CodeInsightContext 或 provider identity。
+- 当前没有 modification tracker、batch processing、resolve cache drop、PSI cache drop、reload-from-disk 和 isInProject 的生产契约。
+
+### 本文件完成条件
+
+- [ ] 定义 Workspace owner/service lookup 和 manager user-data 的生命周期。
+- [ ] 定义中立 VirtualFile/FileHandle、CodeInsightContext 与 provider cache key；补齐按文件/context 查找 PSI 和 ViewProvider、目录查找及 cached-only 查询。
+- [ ] 定义跨 snapshot、跨 source/compiled 和 invalid element 的 PSI equivalence。
+- [ ] 实现 reload-from-source 的一致性事务，覆盖 Document/PSI/provider revision 和失败回滚。
+- [ ] 将树变更 listener 的完整 before/after 事件集、线程模式、Disposable owner、重复注册/移除规则纳入契约。
+- [ ] 增加全局/按语言/按 predicate 的 modification tracker 及 listener 通知。
+- [ ] 实现 runInBatchFilesMode，覆盖嵌套、异常退出和缓存释放；明确是否不实现两个 deprecated 配对 API。
+- [ ] 实现独立的 dropResolveCaches 与 dropPsiCaches。
+- [ ] 定义并测试 isInProject 的物理文件、库/源码根、Workspace 和失效元素规则。
+- [ ] 验证 manager 并发关闭、子服务关闭失败聚合、关闭后访问和订阅释放。
+- [ ] 为 context 隔离、provider cache、read/background 调度、reload race、listener 线程、tracker 计数和 batch nesting 建立测试。
+- [ ] 所有 API/行为通过逐项一致性审计并通过最新 HEAD CI 后，才可标记 ✓ 已完成开发。
+
+**当前状态：✗ 未完成。** 现有 Workspace manager 只覆盖部分查找、订阅与关闭能力，不能视为 IntelliJ PsiManager 的 API/行为平替。
+
