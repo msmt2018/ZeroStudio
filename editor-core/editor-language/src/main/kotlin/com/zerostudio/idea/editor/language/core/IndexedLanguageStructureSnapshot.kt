@@ -28,7 +28,6 @@ class IndexedLanguageStructureSnapshot(
 ) : LanguageStructureSnapshot {
   private val closed = AtomicBoolean(false)
   private val byId: Map<ElementId, LanguageElement>
-  private val childOffsets: Map<ElementId, Map<ElementId, Long>>
 
   init {
     val index = LinkedHashMap<ElementId, LanguageElement>(elements.size)
@@ -41,10 +40,8 @@ class IndexedLanguageStructureSnapshot(
     val root = index.getValue(rootId)
     require(root.parentId == null) { "Root element must not have a parent" }
 
-    val offsets = LinkedHashMap<ElementId, Map<ElementId, Long>>(index.size)
     index.values.forEach { parent ->
-      val childIndex = LinkedHashMap<ElementId, Long>(parent.childIds.size)
-      parent.childIds.forEachIndexed { position, childId ->
+      parent.childIds.forEach { childId ->
         val child = index[childId]
           ?: throw IllegalArgumentException(
             "Element '${parent.id.value}' references missing child '${childId.value}'",
@@ -54,9 +51,7 @@ class IndexedLanguageStructureSnapshot(
         }
         require(child.range.start.byteOffset >= parent.range.start.byteOffset)
         require(child.range.end.byteOffset <= parent.range.end.byteOffset)
-        childIndex[childId] = position.toLong()
       }
-      offsets[parent.id] = Collections.unmodifiableMap(childIndex)
     }
 
     index.values.forEach { element ->
@@ -73,7 +68,6 @@ class IndexedLanguageStructureSnapshot(
 
     validateAcyclic(index)
     byId = Collections.unmodifiableMap(index)
-    childOffsets = Collections.unmodifiableMap(offsets)
   }
 
   override fun find(id: ElementId): LanguageElement? {
@@ -88,7 +82,7 @@ class IndexedLanguageStructureSnapshot(
     val parent = byId[parentId]
       ?: throw NoSuchElementException("Unknown parent element '${parentId.value}'")
     val start = offset.coerceAtMost(parent.childIds.size.toLong()).toInt()
-    val end = minOf(parent.childIds.size, start + limit)
+    val end = minOf(parent.childIds.size.toLong(), start.toLong() + limit.toLong()).toInt()
     val page = ArrayList<LanguageElement>(end - start)
     for (index in start until end) {
       val childId = parent.childIds[index]
