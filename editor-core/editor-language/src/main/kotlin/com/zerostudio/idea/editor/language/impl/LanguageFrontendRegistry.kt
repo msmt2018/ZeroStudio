@@ -6,7 +6,10 @@ import com.zerostudio.idea.editor.language.api.LanguageFrontend
 import com.zerostudio.idea.editor.language.api.LanguageFrontendCapabilities
 import com.zerostudio.idea.editor.language.api.LanguageStructureSnapshot
 import com.zerostudio.idea.editor.language.api.ParserRequest
+import java.lang.ref.ReferenceQueue
+import java.lang.ref.WeakReference
 import java.util.Collections
+import java.util.HashSet
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -86,6 +89,48 @@ interface LanguageFrontendRegistry : AutoCloseable {
 }
 
 /**
+ * Weak identity set for retired frontend instances. It prevents resurrection without keeping
+ * closed frontend object graphs alive for the lifetime of a workspace registry.
+ */
+private class WeakFrontendIdentitySet {
+  private class IdentityReference(
+    value: LanguageFrontend,
+    queue: ReferenceQueue<LanguageFrontend>? = null,
+  ) : WeakReference<LanguageFrontend>(value, queue) {
+    private val identityHash = System.identityHashCode(value)
+
+    override fun hashCode(): Int = identityHash
+
+    override fun equals(other: Any?): Boolean {
+      if (this === other) return true
+      if (other !is IdentityReference) return false
+      val value = get() ?: return false
+      return value === other.get()
+    }
+  }
+
+  private val queue = ReferenceQueue<LanguageFrontend>()
+  private val entries = HashSet<IdentityReference>()
+
+  fun add(frontend: LanguageFrontend) {
+    expungeCollected()
+    entries.add(IdentityReference(frontend, queue))
+  }
+
+  fun contains(frontend: LanguageFrontend): Boolean {
+    expungeCollected()
+    return entries.contains(IdentityReference(frontend))
+  }
+
+  private fun expungeCollected() {
+    while (true) {
+      val reference = queue.poll() as IdentityReference? ?: return
+      entries.remove(reference)
+    }
+  }
+}
+
+/**
  * Thread-safe frontend registry with deterministic selection and deferred disposal.
  * Unregistering prevents new sessions immediately; active leases retain the frontend.
  */
@@ -101,9 +146,7 @@ class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
 
   private val lock = ReentrantLock()
   private val entries = LinkedHashMap<FrontendId, Entry>()
-  private val retiredFrontends = java.util.Collections.newSetFromMap(
-    java.util.IdentityHashMap<LanguageFrontend, Boolean>(),
-  )
+  private val retiredFrontends = WeakFrontendIdentitySet()
   private var currentGeneration = 0L
   private var closed = false
 
