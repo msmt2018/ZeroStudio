@@ -64,7 +64,7 @@ class DefaultPsiReferenceService(
           output += reference
         }
       }
-    } catch (error: Throwable) {
+    } catch (error: Exception) {
       onFailure(registration.id, error)
     }
   }
