@@ -940,3 +940,130 @@ ZeroStudio 当前候选：
 
 **当前状态：✗ 未完成。** 本轮未发现 ZeroStudio 生产代码中可证明等价的修改计数器、语言过滤 tracker、缓存依赖 Key 或修改计数 Listener。现有树变更订阅与快照 identity 不能替代这些契约。
 
+
+
+## 3.10 PsiTreeChangeEvent.java 逐 API 审计（第十个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiTreeChangeEvent.java`
+
+配套监听器参考：`reference/core-api/src/com/intellij/psi/PsiTreeChangeListener.java`
+
+`PsiTreeChangeEvent` 是抽象的 `EventObject`，构造器接收 `PsiManager` 并将其作为事件 source。它本身不定义事件类型枚举；具体事件类型由 `PsiTreeChangeListener` 的回调方法表达。事件对象携带树结构变更、属性变更、文件引用及内部偏移/长度字段。参考类文档特别警告：PSI 事件序列不是稳定的逐节点编辑日志，before/after 回调不保证一一配对，外部文件变化或未加载 PSI 区域也可能没有细粒度事件。
+
+### 参考源码公开契约与数据字段
+
+| # | 参考 API / 字段 / 行为 | 参考源码明确语义 |
+|---:|---|---|
+| 1 | `PsiTreeChangeEvent extends EventObject` | 事件对象以 `PsiManager` 为 source；基类为 Java `EventObject`。 |
+| 2 | protected constructor `PsiTreeChangeEvent(PsiManager)` | 由具体事件实现/子类构造；不是公开任意创建入口。 |
+| 3 | `getParent()` | 返回变更涉及的父元素。 |
+| 4 | `getOldParent()` / `getNewParent()` | 用于移动事件，分别表示移动前和移动后的父元素。 |
+| 5 | `getChild()` | 返回添加、删除或移动操作涉及的 child。 |
+| 6 | `getOldChild()` / `getNewChild()` | 替换事件中分别表示被替换元素和新元素。 |
+| 7 | `getElement()` | 属性变更所涉及的元素。 |
+| 8 | `getPropertyName()` | 属性变更名称。 |
+| 9 | `getOldValue()` / `getNewValue()` | 属性变更前后的值，类型为 `Object`。 |
+| 10 | `getFile()` | 返回关联 `PsiFile`，允许为 null。 |
+| 11 | protected `myOffset` / `myOldLength` | 参考基类保存偏移与旧长度字段；基类没有对应 public getter，不能误记为公开 offset API。 |
+| 12 | protected `myPsiFile` | 内部文件字段；`getFile()` 是对外访问入口。 |
+| 13 | `PROP_FILE_NAME` | 文件名变化属性常量，值为 `fileName`。 |
+| 14 | `PROP_DIRECTORY_NAME` | 目录名变化属性常量，值为 `directoryName`。 |
+| 15 | `PROP_WRITABLE` | 文件写权限变化属性常量，值为 `writable`；对应 VFS writable property。 |
+| 16 | `PROP_ROOTS` | Project roots 变化属性常量，值为 `roots`；建议清理 PSI caches。 |
+| 17 | `PROP_FILE_TYPES` | 文件类型变化属性常量，值为 `propFileTypes`；文件 PSI 可能失效。 |
+| 18 | `PROP_UNLOADED_PSI` | 未加载 PSI 区域发生变化时的属性常量，值为 `propUnloadedPsi`；监听方通常应清理整体缓存。 |
+| 19 | 事件序列非确定性 | 一个字符修改可能表现为大范围 replace，甚至只收到 unloaded-PSI property change；不能假设最小节点粒度。 |
+| 20 | before/after 非配对 | 可能出现多个 `beforeChildDeletion`，之后只出现 `childrenChanged`；不能要求每个 before 都有对应 after。 |
+| 21 | listener 访问约束 | 回调中必须谨慎访问失效 PSI 或触发 lazy-parseable element 展开；删除/替换后的旧元素仅允许安全调用有限方法。 |
+| 22 | 文件外部修改边界 | 文件被外部添加/移除或在未使用 PSI 的情况下修改时，可能不触发 PSI events。 |
+| 23 | 事件生命周期/稳定性 | 文档明确指出事件没有稳定、完整的逐操作规格；事件细节会随基础设施算法、文件大小和 GC 状态变化。消费者不得把事件对象当作持久化变更日志。 |
+
+### 配套 PsiTreeChangeListener 回调面
+
+参考 `PsiTreeChangeListener.java` 声明 12 个回调。事件类别由回调区分，而不是由 `PsiTreeChangeEvent` 自带 enum：
+
+| # | 回调 | 阶段 | 主要字段语义 |
+|---:|---|---|---|
+| 1 | `beforeChildAddition(event)` | before | `parent` + `child` |
+| 2 | `beforeChildRemoval(event)` | before | `parent` + `child` |
+| 3 | `beforeChildReplacement(event)` | before | `parent` + `oldChild` |
+| 4 | `beforeChildMovement(event)` | before | `child` + `oldParent` + `newParent` |
+| 5 | `beforeChildrenChange(event)` | before | 批量变化的 `parent` |
+| 6 | `beforePropertyChange(event)` | before | `element` + `propertyName` + `oldValue` |
+| 7 | `childAdded(event)` | after | `parent` + `child` |
+| 8 | `childRemoved(event)` | after | `parent` + `child`；旧 child 已失效，不应遍历其 PSI 内容 |
+| 9 | `childReplaced(event)` | after | `parent` + `oldChild` + `newChild`；旧 child 已失效 |
+| 10 | `childrenChanged(event)` | after | 批量变化的 `parent` |
+| 11 | `childMoved(event)` | after | `child` + `oldParent` + `newParent` |
+| 12 | `propertyChanged(event)` | after | `element` + `propertyName` + `oldValue` + `newValue` |
+
+监听器接口还声明项目扩展点 `EP`（`com.intellij.psi.treeChangeListener`）。这是 IntelliJ 平台扩展机制，不应在 ZeroStudio 中假定已有等价注册机制；若不实现扩展点，应明确记录为平台集成差异。
+
+### ZeroStudio 生产实现对照
+
+本轮直接检查的生产文件：
+
+- `psi/api/PsiTreeEvents.kt`
+- `psi/api/PsiManager.kt`
+- `psi/api/PsiElement.kt`
+
+现有 `PsiTreeChangeEvent` 是不可变 Kotlin data class，包含 `kind`、`fileIdentity`、`previousVersion`、`currentVersion`、`parentId`、`elementId`、`oldParentId`、`newParentId`、`propertyName`、字符串类型的 `oldValue/newValue`，并从 fileIdentity 派生 documentId。Publisher 只提供 documentId 过滤的订阅、发布；listener 只有单个 `onTreeChanged(event)` 回调。Manager 暴露 `subscribeTreeChanges`，未暴露 before/after 分离的监听面。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | EventObject / PsiManager source | data class 无 source | ✗ | 没有事件来源 manager/Workspace 对象；file identity 不能替代事件 source。 |
+| 2 | abstract event + protected constructor | public data class constructor | ✗ | 创建权限与扩展方式不同；需明确 ZeroStudio 是有意采用公开不可变记录，而非声称 API 兼容。 |
+| 3 | parent | parentId | ✗ | 仅保存 ElementId，不提供事件时可安全访问的父元素快照或稳定元素引用。 |
+| 4 | oldParent / newParent | oldParentId / newParentId | ✗ | 字段概念相近，但没有验证父节点身份在跨 revision/跨文件时的解析和失效规则。 |
+| 5 | child | elementId | ✗ | elementId 语义没有区分 child、element；add/remove/move 的字段约束未完整表达。 |
+| 6 | oldChild / newChild | 无独立字段 | ✗ | replace 事件不能独立携带旧、新 child identity；单一 elementId 无法表达替换两端。 |
+| 7 | element | elementId | ✗ | 没有独立 element 字段/身份语义，当前 ID 复用可能造成属性事件与结构事件含义混淆。 |
+| 8 | propertyName | propertyName | ✗ | 有字段和非空校验，但没有参考常量集合及 property namespace/类型约束。 |
+| 9 | oldValue / newValue Object | String? | ✗ | 将任意属性值收窄为 String，丢失 Boolean、File、对象等非字符串值语义。 |
+| 10 | nullable PsiFile | fileIdentity | ✗ | 当前要求 fileIdentity 非空；不能表达无关联文件事件，也不提供 PsiFile/文件快照。 |
+| 11 | offset / oldLength | 无 | ✗ | 没有事件位置与旧长度字段；参考字段为 protected，不属于公开 getter，但内部事件实现可使用。 |
+| 12 | PROP_FILE_NAME | 无 | ✗ | 未定义标准 property token。 |
+| 13 | PROP_DIRECTORY_NAME | 无 | ✗ | 未定义标准 property token。 |
+| 14 | PROP_WRITABLE | 无 | ✗ | 未定义写权限变更 token。 |
+| 15 | PROP_ROOTS | 无 | ✗ | 未定义 roots 变更与全局 PSI cache invalidation 语义。 |
+| 16 | PROP_FILE_TYPES | 无 | ✗ | 未定义 file type 变化及文件 PSI 失效语义。 |
+| 17 | PROP_UNLOADED_PSI | 无 | ✗ | 未定义未加载 PSI 区域变化的全局失效事件。 |
+| 18 | 12 个 before/after 回调 | 单个 onTreeChanged | ✗ | 没有回调阶段/具体事件方法，无法表达 before 回调以及批量 children/property 事件独立阶段。 |
+| 19 | before/after 可不配对 | 只发布 committed events | ✗ | 当前设计仅提交后发布，缺少 before 通知；不能表达参考事件序列中不配对的情况。 |
+| 20 | 旧 child 失效访问限制 | immutable ID event | ✗ | ID 记录避免暴露可变节点，但没有声明旧 ID 的解析/有效性限制，也没有等价安全访问契约。 |
+| 21 | unloaded PSI / external file changes | 无专门事件语义 | ✗ | 没有表达无法生成细粒度 PSI 事件时的保守 cache invalidation 事件，也未定义 VFS 外部修改边界。 |
+| 22 | event instability / non-log semantics | committed event doc comment | ✗ | 现有注释只说明 committed structure changes；没有明确事件可能粗粒度、不可配对、依赖解析/GC 状态且不能作为持久化日志。 |
+| 23 | listener extension point | 无 | ✗ | 没有动态扩展注册入口；可作为 IntelliJ 专属差异排除，但需在扩展架构中另行定义。 |
+| 24 | subscription lifecycle | AutoCloseable token | PARTIAL | 有可关闭订阅；尚未证明 manager close 时自动释放、并发 publish/close、重复订阅和异常隔离规则。 |
+
+### 关键语义边界
+
+1. **事件不是编辑操作日志**：参考文档明确反对依赖精确节点事件。ZeroStudio 需要把 revision/结构快照作为正确性依据；事件仅用于提示消费者失效或刷新，消费者必须能在收到粗粒度事件时退回整文件/整缓存失效。
+2. **before 与 after 的事务含义**：若 ZeroStudio 选择只发 committed after events，应将其定义为有意偏离 IntelliJ listener API 的安全设计；不能把单个 after event 冒充 12 回调的等价实现。若要支持 before，必须定义事件期间 PSI 可见 revision、失败/取消回滚时是否发取消/补偿事件，以及监听器异常是否影响提交。
+3. **元素引用策略**：ZeroStudio 当前采用 ElementId + immutable snapshot，避免 listener 长期持有 parser-native PSI。需要明确事件关联的 old/new element ID 如何绑定到 previous/current revision；过期 revision 不得被当前 snapshot 错误解析。
+4. **属性值模型**：参考值为 Object。ZeroStudio 不应无边界传输任意对象；建议设计受限的不可变 typed property value（例如 String/Boolean/number/URI/file identity/null），并明确无法安全序列化的值如何降级为 invalidation marker。
+5. **文件与位置**：参考 file 可为空；offset/oldLength 为 protected 内部字段，未提供 public getter。ZeroStudio 可提供 byte offset/old byte length 作为自有扩展，但必须注明 UTF-8 byte coordinate 与 revision 归属，不能称为参考公开 API。
+6. **property tokens**：六个参考常量应可被消费者稳定识别。尤其 `PROP_UNLOADED_PSI`、`PROP_ROOTS` 和 `PROP_FILE_TYPES` 代表可能影响广泛缓存的变化，不能只发单文件 element event。
+7. **回调安全性**：删除/替换后的旧元素已失效；事件消费者不得遍历旧子树或触发 lazy parse。ZeroStudio 的 immutable IDs 可以降低风险，但必须通过 previous snapshot access 或明确失效结果来提供诊断。
+8. **生命周期和线程**：参考事件文档本身不保证统一线程模型；线程/EDT 策略来自 Manager listener 注册 API。ZeroStudio 需要将 publisher 调度、订阅取消与 Workspace close 统一定义，并隔离 listener 异常。
+9. **外部变更**：只依赖 PSI publisher 会漏掉绕过 PSI 的外部文件变更；必须由 Document/VFS/Workspace 文件系统层负责 revision invalidation，并在无法产生细粒度结构事件时发布粗粒度失效通知。
+10. **生命周期警告**：事件对象不应被消费者长期持有为历史日志。需要定义事件只在回调期间有效，或让事件本身完全不可变且只携带可持久化的稳定标识；如果采用后者，也必须明确 revision 保留策略。
+
+### 本文件完成条件
+
+- [ ] 定义 ZeroStudio 事件与 Workspace/Manager source 的归属；明确公开不可变记录与 IntelliJ protected-constructor 设计的差异。
+- [ ] 为 add/remove/replace/move/children batch/property change 建立明确的字段约束；replace 必须区分 old/new child。
+- [ ] 定义 parent/child/element ID 与 previous/current revision 的绑定规则，保证旧节点不能被新 snapshot 误解析。
+- [ ] 增加受限 typed property value，并定义 null、未知对象和无法序列化值的降级规则。
+- [ ] 增加六个标准 property token：fileName、directoryName、writable、roots、propFileTypes、propUnloadedPsi。
+- [ ] 定义 file nullable 语义；定义自有 byte offset/old byte length 扩展及坐标版本规则，不能误称参考公开 getter。
+- [ ] 明确采用 after-only committed events 还是完整 before/after listener；若 after-only，记录为有意兼容差异。
+- [ ] 若实现 before/after，覆盖批量 children 回调、事件不配对、取消/回滚和 listener 异常边界。
+- [ ] 定义 unloaded PSI、roots、file types 和外部文件变更的粗粒度 cache invalidation 路径。
+- [ ] 定义 listener 线程/dispatcher、并发 publish/close、Workspace dispose、重复订阅和异常隔离规则。
+- [ ] 增加测试覆盖 add/remove/replace/move、property change、old child invalidity、before/after sequencing、external invalidation、revision mapping 和 listener lifecycle。
+- [ ] 只有逐项行为与所选兼容策略均有生产实现及测试证据，并通过最新 HEAD CI 后，才可标记 ✓ 已完成开发。
+
+**当前状态：✗ 未完成。** ZeroStudio 目前只有单一提交后树事件模型，尚不具备参考事件字段面、12 个 before/after 回调、标准 property tokens、文件 nullable/偏移语义和事件生命周期/失效保证。
