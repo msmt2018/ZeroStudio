@@ -175,17 +175,13 @@ class IndexedLanguageStructureSnapshot(
             }
             stack.addLast(TraversalFrame(frame.id, frame.depth, true))
             val available = (request.maxElements - count - stack.size).coerceAtLeast(0)
-            var added = 0
-            for (index in element.childIds.indices) {
-              val childId = element.childIds[index]
-              if (childId !in visited) {
-                if (added >= available) {
-                  truncated = true
-                  break
-                }
-                stack.addLast(TraversalFrame(childId, frame.depth + 1, false))
-                added++
-              }
+            val candidates = element.childIds.asSequence()
+              .filterNot { it in visited }
+              .take(available + 1)
+              .toList()
+            if (candidates.size > available) truncated = true
+            candidates.take(available).asReversed().forEach { childId ->
+              stack.addLast(TraversalFrame(childId, frame.depth + 1, false))
             }
           }
         }
