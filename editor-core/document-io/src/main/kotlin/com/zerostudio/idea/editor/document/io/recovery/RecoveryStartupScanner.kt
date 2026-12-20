@@ -44,7 +44,7 @@ class RecoveryStartupScanner(
           store.forEachRecord { record ->
             if (record.isFullReplacement) {
               fullReplacementSeen = true
-              checkpoint = record.fullReplacementCheckpoint?.let(checkpointStore::readMetadata)
+              checkpoint = record.fullReplacementCheckpoint?.let { checkpointStore.readMetadata(it) }
             }
           }
         } catch (cancelled: CancellationException) {
@@ -56,12 +56,7 @@ class RecoveryStartupScanner(
         val recoverable = descriptor.integrity.validRecordCount > 0L &&
           (!fullReplacementSeen || (checkpoint != null && valid))
         val quarantined = if (!descriptor.integrity.isValid && quarantineStore != null) {
-          val prefixBytes = store.validPrefixBytes()
-          if (prefixBytes != null) {
-            val preserved = quarantineStore.preserveTail(path, prefixBytes)
-            store.truncateAfter(descriptor.integrity.lastValidSequence)
-            preserved
-          } else null
+          preserveCorruptTail(path, store, descriptor.integrity.lastValidSequence)
         } else null
         result += RecoveryStartupEntry(
           session = descriptor,
@@ -87,5 +82,29 @@ class RecoveryStartupScanner(
       }
     }
     return result
+  }
+
+  private suspend fun preserveCorruptTail(
+    path: Path,
+    store: RecoveryJournalStore,
+    lastValidSequence: Long,
+  ): QuarantinedRecoveryTail? {
+    val quarantine = quarantineStore ?: return null
+    return try {
+      val prefixBytes = store.validPrefixBytes() ?: return null
+      val preserved = quarantine.preserveTail(path, prefixBytes)
+      try {
+        store.truncateAfter(lastValidSequence)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        // The preserved evidence remains available; the valid prefix is still replayable.
+      }
+      preserved
+    } catch (cancelled: CancellationException) {
+      throw cancelled
+    } catch (_: Exception) {
+      null
+    }
   }
 }
