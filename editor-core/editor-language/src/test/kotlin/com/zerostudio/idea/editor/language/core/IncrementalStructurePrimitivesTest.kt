@@ -63,7 +63,7 @@ class IncrementalStructurePrimitivesTest {
     val index = ElementRangeIndex(listOf(outer, middle, inner, unrelated))
 
     assertEquals(
-      listOf("outer", "middle", "inner",
+      listOf("outer", "middle", "inner"),
       index.intersecting(range(4, 10)).map { it.id.value },
     )
     assertSame(inner, index.smallestContaining(range(6, 8)))
