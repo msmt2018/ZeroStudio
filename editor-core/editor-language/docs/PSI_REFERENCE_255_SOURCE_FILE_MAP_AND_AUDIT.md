@@ -5,7 +5,7 @@
 - Reference root: `editor-core/editor-language/reference/core-api/src/com/intellij/psi/`
 - Replacement root: `editor-core/editor-language/src/main/kotlin/com/zerostudio/idea/editor/language/`
 - Reference tree SHA: `a15020731033665cb44ad1f0b8f2ad574784a4a1`
-- 参考目录文件总数：**255**
+- 参考目录文件总数：**255**（其中 Java/Kotlin 源码 **252**，非源码元数据/文档文件 **3**）
 - ZeroStudio 当前 Kotlin 生产源码文件数：**42**（包含 language/analysis 同级文件；仅作存在性统计）
 
 ## 1. 严格完成判定
@@ -37,7 +37,7 @@
 | tree | tree/LanguageElementTypes.kt / tree/IndexedSyntaxTree.kt / tree/LanguageFrontendTreeSnapshot.kt / tree/LexicalTreeIntegration.kt / tree/LazySyntaxSubtree.kt / tree/ParserErrorRecovery.kt / tree/StructureDeltaReparsePlanner.kt | SOURCE_PARTIAL | Tree runtime 已有第一批能力，但仍缺真实 Parser 接线、完整恢复集成、多语言边界、Hash 自动接线和 CI 验证。 |
 | util | PsiCache.kt / PsiTreeUtil.kt / PsiSmartPointers.kt | PARTIAL_OR_CONTRACT | 仅部分缓存、树工具和指针能力；其余 API 与版本/缓存语义未逐项实现。 |
 
-## 3. 255 个参考文件逐项地图
+## 3. 255 个参考文件逐项地图（252 个代码源文件 + 3 个非代码文件）
 
 | # | 参考源码相对路径 | 所属域 | ZeroStudio 候选替代文件/模块 | 当前状态 |
 |---:|---|---|---|---|
@@ -363,8 +363,8 @@
 
 ## 7. 当前总体结论
 
-- 参考文件总数：255。
-- 当前 ZeroStudio Kotlin 生产源码文件：42。
+- 参考文件总数：255（Java/Kotlin 源码 252，非代码文件 3）。
+- 当前 ZeroStudio Kotlin 生产源码文件：42（其中 language 目录下 41 个，另有 analysis/symbol 1 个）。
 - COMPLETE：0（尚未进行完 255 项方法级等价证明）。
 - PARTIAL：Tree、根 PSI、Search、Scope、Reference、Injection、Template、Util 等已有候选源码的能力域。
 - NOT_STARTED：Stub、CodeStyle、Filters、Meta、Targets 等独立能力域。
@@ -379,6 +379,8 @@ project_progress:
   branch: "feature/psi-like-language-platform-core"
   reference_root: "editor-core/editor-language/reference/core-api/src/com/intellij/psi/"
   reference_files_total: 255
+  reference_code_files: 252
+  reference_non_code_files: 3
   production_kotlin_files: 42
   strict_completion_rule: "参考源码的 API/行为/边界与 ZeroStudio 不一致即未完成"
   complete_count: 0
