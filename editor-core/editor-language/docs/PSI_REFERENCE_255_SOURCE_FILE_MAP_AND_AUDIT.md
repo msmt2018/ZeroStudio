@@ -82,7 +82,7 @@
 | 39 | `reference/core-api/src/com/intellij/psi/PsiDocumentListener.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 40 | `reference/core-api/src/com/intellij/psi/PsiDocumentManager.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 41 | `reference/core-api/src/com/intellij/psi/PsiElement.java` | 根目录 PSI API | `psi/api/PsiElement.kt`（主映射）；`PsiAdvancedElements.kt`、`PsiReference.kt`、`PsiScopeProcessing.kt`（相关扩展） | ✗ 未完成 |
-| 42 | `reference/core-api/src/com/intellij/psi/PsiElementResolveResult.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 42 | `reference/core-api/src/com/intellij/psi/PsiElementResolveResult.java` | 根目录 PSI API | `psi/api/PsiReference.kt`（SnapshotPsiResolveResult）；`psi/api/PsiResolution.kt`（PsiResolveOutcome） | ✗ 未完成 |
 | 43 | `reference/core-api/src/com/intellij/psi/PsiElementVisitor.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | ✗ 未完成 |
 | 44 | `reference/core-api/src/com/intellij/psi/PsiErrorElement.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 45 | `reference/core-api/src/com/intellij/psi/PsiFile.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | ✗ 未完成 |
@@ -1473,3 +1473,105 @@ interface PsiResolveResult {
 - [ ] 只有生产 API、调用链与测试均通过后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 已有 nullable element 与 validity 两个核心字段，但缺少空结果常量/对象、批量包装工厂及显式兼容映射；并且快照有效性与参考接口的时间语义尚未完成定义。
+
+
+## 3.16 PsiElementResolveResult.java 逐 API 审计（第十六个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiElementResolveResult.java`
+
+### 参考源码公开契约
+
+该类是 `ResolveResult` 的普通单目标实现，公开行为如下：
+
+1. **构造器**：
+   - `PsiElementResolveResult(@NotNull PsiElement element)`：目标元素非空，默认 `validResult=true`。
+   - `PsiElementResolveResult(@NotNull PsiElement element, boolean validResult)`：目标元素非空，有效性由调用方指定。
+2. **访问器**：
+   - `getElement()` 返回构造时保存的非空元素。
+   - `isValidResult()` 返回构造时保存的布尔值；即使元素非空，也允许显式标记为 false。
+3. **相等性**：
+   - 仅同一运行时类的对象参与结构比较。
+   - 两个结果只比较 `myElement.equals(...)`，不比较 `myValidResult`。
+   - `hashCode()` 只使用元素 hashCode，必须与上述相等性保持一致。
+4. **字符串表示**：
+   - 输出结果实现类名提示、元素运行时类；若目标实现 `PsiNamedElement`，追加 name，否则追加 element text。
+   - 该方法会调用元素的 name/text 访问器；参考源码没有在此处捕获元素访问异常。
+5. **Collection 工厂**：
+   - `createResults(Collection<? extends PsiElement>)` 对 null 或空集合返回继承自 `ResolveResult.EMPTY_ARRAY` 的共享空数组。
+   - 非空集合按迭代顺序逐个包装为默认有效的 `PsiElementResolveResult`。
+   - 数组长度预先取 `elements.size()`，并按迭代结果依次写入；源码没有额外处理遍历期间集合大小变化或迭代异常。
+6. **varargs 工厂**：
+   - null 或空 varargs 数组返回共享空数组。
+   - 非空数组按索引顺序逐项包装为默认有效结果。
+   - 源码没有显式过滤 null 元素；构造器参数声明为 `@NotNull`，因此调用方必须提供非 null 元素。若绕过注解传入 null，后续行为不属于受支持契约。
+7. **可变性**：
+   - 每次非空工厂调用创建新的结果数组和每个元素对应的结果对象；空结果使用共享 `EMPTY_ARRAY`。
+   - 类没有声明数组防御性包装；调用方可以修改返回数组槽位，但不会改变已创建结果对象内部的 final 字段。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiReference.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiResolution.kt`
+
+当前实现：
+
+- `SnapshotPsiResolveResult(element: PsiElement?, isValid: Boolean = element?.isValid == true)` 是 data class。
+- init 只约束 `isValid == true` 时 `element != null`；允许 `element != null && isValid == false`，但也允许 `element == null && isValid == false`。
+- `immutableResolveResults(values)` 复制已有 `PsiResolveResult` 集合并包装为不可修改 List；不会将 `PsiElement` 集合映射成结果对象。
+- `PsiPolyVariantReference.multiResolve()` 返回 `List<PsiResolveResult>`，其默认 `resolve()` 选择第一个 valid 结果的 element。
+- `PsiResolveOutcome` 在 `PsiResolution.kt` 中承载结果列表和 `isComplete`，但没有提供 element 集合工厂。
+
+逐项差异：
+
+1. **目标非空契约不同**：参考实现始终要求 element 非空；ZeroStudio 的通用 `PsiResolveResult` 允许 null，代表更宽的状态域。若保留该设计，应增加专门的 non-null 单目标结果类型，而不是将 SnapshotPsiResolveResult 直接宣称为完全等价。
+2. **默认有效性不同**：参考单参数构造器恒定 valid=true；ZeroStudio 默认从 `element.isValid` 读取一次。无效元素会自动产生 invalid result，且有效性不会因后续快照变化而自动重算。
+3. **显式无效结果**：参考双参数构造器允许非空 element + false；ZeroStudio 同样允许此组合。
+4. **equals/hashCode 不同**：参考只按 element 比较且限定相同运行时类；Kotlin data class 同时按 element 和 isValid 比较，并自动生成对应 hashCode。
+5. **toString 不同**：参考优先使用 PsiNamedElement.name，否则使用 element.text；ZeroStudio data class 默认字符串会打印字段结构，不提供相同的命名元素展示策略。
+6. **批量工厂缺失**：没有从 Collection/PsiElement varargs 生成结果对象的工厂；`immutableResolveResults` 不是等价实现。
+7. **返回容器不同**：参考返回可变数组，ZeroStudio 解析链返回 List；不可变 List 是更严格的容器策略，但不是 API 形态等价。
+8. **空数组共享语义缺失**：未发现与 `ResolveResult.EMPTY_ARRAY` 对应的共享空数组；如决定继续采用 List，应明确共享空列表/无分配策略和 Java 边界 adapter。
+9. **null 输入边界**：参考工厂允许 null 的 collection/varargs 容器本身，但不支持 null 元素。Kotlin 工厂若实现，必须区分“容器参数可空”和“容器内元素非空”，不能把 null 元素静默转成 null target result。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | 非空目标构造器 | `SnapshotPsiResolveResult.element?` | PARTIAL | 通用结果允许 null；缺少专门 non-null 单目标结果。 |
+| 2 | 单参数默认 valid=true | 默认值为 `element?.isValid == true` | ✗ | 默认规则不同且是构造时取值。 |
+| 3 | 双参数显式有效性 | `isValid` 参数 | PARTIAL | 非空元素+false 可表达；但同时允许 null+false。 |
+| 4 | 非空 element getter | nullable element | ✗ | 类型契约不同。 |
+| 5 | isValidResult getter | `isValid` 属性 | PARTIAL | 概念对应，方法名/Java 兼容入口不同。 |
+| 6 | element-only equals | data class equals | ✗ | data class 将 isValid 纳入比较。 |
+| 7 | element-only hashCode | data class hashCode | ✗ | 与参考哈希语义不同。 |
+| 8 | named element-aware toString | data class toString | ✗ | 没有参考展示规则。 |
+| 9 | nullable Collection 工厂 | 未发现 | ✗ | 缺少 null/empty 返回空结果及逐项包装。 |
+| 10 | nullable varargs 工厂 | 未发现 | ✗ | 缺少数组输入工厂及顺序保持语义。 |
+| 11 | 空数组共享 | 未发现 | ✗ | 没有共享 EMPTY_ARRAY 等价物。 |
+| 12 | 非空工厂返回独立可变数组 | 使用 List | ✗ | 容器 API 与可变性不同；是否需要兼容 adapter 尚未决定。 |
+| 13 | 工厂元素顺序 | immutable copy 保持已有结果顺序 | PARTIAL | 已有结果复制顺序稳定，但没有 PsiElement 到 result 的工厂。 |
+
+### 关键语义边界
+
+1. **ResolveResult 与 PsiElementResolveResult 分工**：前者允许 nullable element；后者是非空单目标实现。ZeroStudio 可保留通用 nullable 接口，同时新增 non-null implementation，以免把“无目标结果”和“目标元素结果”混为一类。
+2. **validity 不应被误当作元素存在性**：参考实现明确允许非空 element + invalid；invalid 表示解析过程/结果存在问题，不等于没有候选元素。
+3. **相等性不代表有效性相等**：参考类中同一 element 的 valid/invalid 两个结果相等。该设计可能影响集合去重与缓存 key；若 ZeroStudio 有意采用 data class 的全字段相等，必须记录为有意差异，并确保缓存不会误用。
+4. **工厂输入的 null 语义**：null collection/varargs 表示空结果；集合内部 null element 不在受支持契约内。不能把两种 null 语义混用。
+5. **容器差异是 API 边界差异**：List 可以更适合 Kotlin 内部 API，但若要提供 Java/插件兼容层，需明确数组复制、共享空数组和可变性规则。
+6. **toString 是诊断 API 的可观察行为**：若 ZeroStudio 不承诺相同文本格式，可标记为有意差异；但日志应避免读取失效 PSI 导致诊断路径二次失败。
+
+### 本文件完成条件
+
+- [ ] 决定是否新增非空目标结果类型，保留 nullable `PsiResolveResult` 作为更宽的解析状态接口。
+- [ ] 明确默认 validity 是固定值、构造时快照值还是动态检查；禁止把构造时求值描述成动态有效性。
+- [ ] 决定是否兼容参考 element-only equals/hashCode；若不兼容，记录为明确架构差异并测试缓存/去重调用方。
+- [ ] 实现或正式排除 named-element-aware toString 兼容行为，确保失效 PSI 诊断安全。
+- [ ] 提供从 nullable Collection 与 nullable varargs 容器创建结果的工厂；拒绝/约束集合内 null 元素并保持输入顺序。
+- [ ] 明确 List 与数组的边界；如需 Java 兼容，提供共享空数组和非空数组创建 adapter。
+- [ ] 测试同 element 不同 validity 的 equals/hashCode、null/empty 集合、null varargs、重复元素、顺序、无效 PSI 与不可变性。
+- [ ] 将工厂与真实 resolver/multiResolve 生产调用链接通，并验证候选结果的 validity 消费策略。
+- [ ] 只有生产实现、测试与真实调用链证据齐备后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 目前只有 nullable data-class 结果对象及已有结果列表的 defensive copy；没有参考类的非空单目标实现、相等性/诊断语义或 element 集合批量工厂。
