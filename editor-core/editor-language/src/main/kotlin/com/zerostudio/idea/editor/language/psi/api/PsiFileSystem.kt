@@ -80,14 +80,19 @@ fun interface PsiFileScope {
 suspend fun PsiDirectory.listFiles(
   scope: PsiFileScope? = null,
   pageSize: Int = PsiDirectory.DEFAULT_PAGE_SIZE,
+  maxFiles: Int = 10_000,
 ): List<PsiSourceFile> {
   require(pageSize > 0)
+  require(maxFiles > 0)
   val result = ArrayList<PsiSourceFile>()
   var continuation: String? = null
   do {
     val page = listChildren(continuation, pageSize)
     page.items.forEach { item ->
-      if (item is PsiSourceFile && (scope == null || scope.contains(item))) result += item
+      if (item is PsiSourceFile && (scope == null || scope.contains(item))) {
+        check(result.size < maxFiles) { "Directory file listing exceeded maxFiles=$maxFiles" }
+        result += item
+      }
     }
     continuation = page.nextOffset
   } while (continuation != null)
