@@ -2,7 +2,7 @@ package com.zerostudio.idea.editor.document.io.provider
 
 import com.zerostudio.idea.editor.api.document.DocumentSource
 import com.zerostudio.idea.editor.document.io.api.*
-import kotlinx.coroutines.Dispatchers
+import com.zerostudio.idea.editor.document.io.internal.DocumentIoRuntime
 import kotlinx.coroutines.withContext
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -12,7 +12,10 @@ import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.util.UUID
 
-class FileDocumentProvider(override val id: String = "file") : DocumentProvider {
+class FileDocumentProvider(
+  override val id: String = "file",
+  private val runtime: DocumentIoRuntime = DocumentIoRuntime(),
+) : DocumentProvider {
   override fun supports(source: DocumentSource): Boolean = source.uri.scheme.equals("file", true)
 
   override fun capabilities(source: DocumentSource) = DocumentProviderCapabilities(
@@ -22,7 +25,7 @@ class FileDocumentProvider(override val id: String = "file") : DocumentProvider 
     observeChanges = CapabilitySupport.UNKNOWN, durableSync = CapabilitySupport.SUPPORTED,
   )
 
-  override suspend fun metadata(source: DocumentSource): DocumentResourceMetadata = withContext(Dispatchers.IO) {
+  override suspend fun metadata(source: DocumentSource): DocumentResourceMetadata = withContext(runtime.dispatchers.read) {
     val target = path(source.uri)
     if (!Files.exists(target)) throw java.io.FileNotFoundException(target.toString())
     metadata(target, source)
