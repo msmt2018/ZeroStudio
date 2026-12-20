@@ -103,6 +103,89 @@ class DefaultPlatformProviderRegistryTest {
   }
 
   @Test
+  fun activeLeaseDefersDisposalAfterUnregister() {
+    val registry = DefaultPlatformProviderRegistry()
+    val provider = TestProvider("provider.leased")
+    assertTrue(registry.register(provider))
+    val lease = registry.acquire(
+      ProviderSelectionRequest("kotlin", capability, ProviderScope.DOCUMENT),
+    ).single()
+
+    assertTrue(registry.unregister(provider.descriptor.id))
+    assertEquals(0, provider.disposeCount)
+    assertTrue(registry.find(provider.descriptor.id) == null)
+
+    lease.close()
+    lease.close()
+
+    assertEquals(1, provider.disposeCount)
+    assertTrue(lease.isClosed)
+    registry.dispose()
+  }
+
+  @Test
+  fun registryDisposalDefersLeasedProvidersUntilLeaseRelease() {
+    val registry = DefaultPlatformProviderRegistry()
+    val provider = TestProvider("provider.registry-dispose")
+    registry.register(provider)
+    val lease = registry.acquire(
+      ProviderSelectionRequest("kotlin", capability, ProviderScope.DOCUMENT),
+    ).single()
+
+    registry.dispose()
+
+    assertEquals(0, provider.disposeCount)
+    lease.close()
+    assertEquals(1, provider.disposeCount)
+  }
+
+  @Test
+  fun duplicateRegistrationOfSameInstanceDoesNotDisposeRegisteredProvider() {
+    val registry = DefaultPlatformProviderRegistry()
+    val provider = TestProvider("provider.duplicate")
+    assertTrue(registry.register(provider))
+
+    assertFalse(registry.register(provider))
+
+    assertEquals(0, provider.disposeCount)
+    registry.dispose()
+    assertEquals(1, provider.disposeCount)
+  }
+
+  @Test
+  fun globalProviderCanServeDocumentButDocumentProviderCannotServeProject() {
+    val registry = DefaultPlatformProviderRegistry()
+    val global = TestProvider("provider.global", scope = ProviderScope.GLOBAL)
+    val document = TestProvider("provider.document", scope = ProviderScope.DOCUMENT)
+    registry.register(global)
+    registry.register(document)
+
+    val documentSelection = registry.select(
+      ProviderSelectionRequest("kotlin", capability, ProviderScope.DOCUMENT),
+    )
+    val projectSelection = registry.select(
+      ProviderSelectionRequest("kotlin", capability, ProviderScope.PROJECT),
+    )
+
+    assertEquals(2, documentSelection.size)
+    assertEquals(listOf("provider.global"), projectSelection.map { it.provider.descriptor.id.value })
+    registry.dispose()
+  }
+
+  @Test
+  fun resourceScopeDoesNotDisposeSameIdentityTwiceWhenRegisteredTwice() {
+    val scope = DefaultPlatformResourceScope()
+    var disposeCount = 0
+    val resource = PlatformDisposable { disposeCount++ }
+
+    assertTrue(scope.register(resource))
+    assertFalse(scope.register(resource))
+    scope.dispose()
+
+    assertEquals(1, disposeCount)
+  }
+
+  @Test
   fun resourceScopeDisposesInReverseOrderExactlyOnce() {
     val scope = DefaultPlatformResourceScope()
     val disposed = mutableListOf<Int>()
@@ -125,6 +208,7 @@ class DefaultPlatformProviderRegistryTest {
     languages: Set<String> = setOf("kotlin"),
     enabled: Boolean = true,
     requiredContext: Set<String> = emptySet(),
+    scope: ProviderScope = ProviderScope.DOCUMENT,
   ) : RegisteredPlatformProvider {
     var disposeCount: Int = 0
       private set
@@ -133,6 +217,7 @@ class DefaultPlatformProviderRegistryTest {
       id = ProviderId(id),
       revision = PlatformRevision("1"),
       priority = priority,
+      scope = scope,
       availability = if (enabled) {
         com.zerostudio.idea.editor.language.core.api.ProviderAvailability.ENABLED
       } else {
