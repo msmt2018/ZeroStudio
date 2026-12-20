@@ -29,7 +29,7 @@ jobs:
     env:
       ZEROSTUDIO_SKIP_NYX: "true"
       ZEROSTUDIO_SKIP_MAVEN_SIGNING: "true"
-      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g\\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
