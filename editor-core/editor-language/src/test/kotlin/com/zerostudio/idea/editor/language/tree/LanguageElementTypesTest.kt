@@ -16,6 +16,9 @@ class LanguageElementTypesTest {
   private val block = CompositeElementType(
     LanguageElementTypeId("test.block"), "test", "BLOCK", supportsLazyParsing = true,
   )
+  private val errorBlock = CompositeElementType(
+    LanguageElementTypeId("test.error.block"), "test", "ERROR_BLOCK", isError = true,
+  )
 
   @Test fun registryRequiresExactlyOneFileRootAndRejectsDuplicateIds() {
     assertThrows(IllegalArgumentException::class.java) {
@@ -64,6 +67,11 @@ class LanguageElementTypesTest {
     val request = ReparseRequest(identifier.id, identifier.id, 4, 8, 5, 9, 1, 2)
     assertFalse(request.rangeLengthChanged)
     assertTrue(request.copy(newRangeEnd = 10).rangeLengthChanged)
+  }
+
+  @Test fun compositeElementTypeCanRepresentParserErrorNodes() {
+    assertTrue(errorBlock.isError)
+    assertEquals(LanguageElementShape.COMPOSITE, errorBlock.shape)
   }
 
   @Test fun typeMetadataExposesLazyAndReparseShapes() {
