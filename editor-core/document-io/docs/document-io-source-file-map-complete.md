@@ -22,6 +22,8 @@ Main remains a scaffold baseline. This map describes the implementation branch a
 | File | Status | Responsibility |
 |---|---|---|
 | DocumentIoLifecycleController.kt | PRESENT / HOST_WIRE | Compose open, save, Save As, reload and external-change services behind editor-api lifecycle contract. Host supplies atomic reload and recovery wiring. |
+| integration/DocumentIoHostBinding.kt | PRESENT / HOST_WIRE | Owns per-document recovery subscriptions and external observer registrations. |
+| integration/DocumentIoRuntimeHealth.kt | PRESENT / HOST_WIRE | Host-visible provider/open/save/observer/recovery health snapshot contract. |
 
 ### 2.2 api — provider and stream contracts [P0]
 
@@ -42,6 +44,8 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 | File | Status | Responsibility |
 |---|---|---|
 | provider/StorageProviderRegistry.kt | PRESENT | Controlled registration, duplicate ID rejection and deterministic enumeration. |
+| provider/ProviderIdentityNormalizer.kt | PRESENT | Stable resource lock key; preserves provider-sensitive path/query identity. |
+| provider/ProviderCapabilityResolver.kt | PRESENT | Conservative tri-state capability decisions; UNKNOWN is not assumed supported. |
 | provider/DefaultDocumentProviderRouter.kt | PRESENT | Resolve one provider; reject unsupported/ambiguous routing. |
 | provider/FileDocumentProvider.kt | PRESENT | Filesystem metadata, streaming input, sibling temp output and atomic move. |
 | provider/DocumentProviderRevision.kt | PRESENT / GAP | Opaque revision helper; metadata still carries token as String. |
@@ -61,7 +65,8 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 
 | File | Status | Responsibility |
 |---|---|---|
-| load/DocumentOpenCoordinator.kt | PRESENT | Provider resolution, load plan, lifecycle and cancellation. |
+| load/DocumentOpenCoordinator.kt | PRESENT | Provider resolution, canonical identity lock, consistency validation and cancellation. |
+| load/DocumentOpenConsistencyGuard.kt | PRESENT | Rejects torn reads when provider revision/available metadata changes during open. |
 | load/StreamingDocumentLoader.kt | PRESENT | Bounded read, decode, EOL tracking and builder feed. |
 | load/DocumentLoadPlan.kt | PRESENT | Resolved input/provider/encoding/options. |
 | load/DocumentLoadResult.kt | PRESENT | Document, metadata and byte/character statistics. |
@@ -74,6 +79,8 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 | File | Status | Responsibility |
 |---|---|---|
 | encoding/EncodingProbe.kt | PRESENT | Bounded sample/BOM/candidate charset probe. |
+| encoding/EncodingRoundTripValidator.kt | PRESENT | Bounded sample strict decode/encode byte-exact evidence. |
+| encoding/SourceReDecodePlan.kt | PRESENT / HOST_WIRE | Immutable destructive re-decode request; atomic host reload remains required. |
 | encoding/EncodingSelectionPolicy.kt | PRESENT | Select, request confirmation or reject based on evidence. |
 | encoding/BomCodec.kt | PRESENT | BOM recognition and output bytes. |
 | encoding/TextDecoderPipeline.kt | PRESENT | Stateful incremental decoder and malformed/unmappable policy. |
@@ -97,7 +104,9 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 
 | File | Status | Responsibility |
 |---|---|---|
-| save/DocumentSaveCoordinator.kt | PRESENT | Per-document save/Save As, snapshot version and conflict coordination. |
+| save/DocumentSaveCoordinator.kt | PRESENT | Per-document save/Save As, snapshot version, target serialization and capability preflight. |
+| save/OutputCommitCapabilityPolicy.kt | PRESENT | Strict atomic guarantee negotiation; explicit non-atomic opt-in only. |
+| save/SaveOperationRegistry.kt | PRESENT | Serializes concurrent writes targeting the same normalized resource. |
 | save/StreamingDocumentSaver.kt | PRESENT | Bounded snapshot reads, EOL serialization, encoding and output. |
 | save/DocumentSerializationPlan.kt | PRESENT | Charset/BOM/EOL/final-newline/whitespace policy. |
 | save/DocumentOutputCommitter.kt | PRESENT | Prepare/commit/abort orchestration. |
@@ -111,6 +120,9 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 | File | Status | Responsibility |
 |---|---|---|
 | external/ExternalDocumentChangeMonitor.kt | PRESENT | Revalidate provider revision/size/mtime and emit change DTO. |
+| external/ExternalObservationPolicy.kt | PRESENT | Resolves observer/poll/fingerprint cadence from tri-state provider capability. |
+| external/ExternalChangeSourceRegistry.kt | PRESENT / HOST_WIRE | Owns document-scoped provider watcher registrations and cleanup. |
+| external/DocumentReloadTransaction.kt | PRESENT / HOST_WIRE | Explicit host contract for atomic Piece Tree replacement. |
 | external/ExternalChangeDebouncer.kt | PRESENT | Coalesce bursts while retaining final observation. |
 | external/DocumentReloadCoordinator.kt | PRESENT / HOST_WIRE | Prepare replacement and call host atomic Piece Tree replacement. |
 | external/DocumentReloadConflictResolver.kt | PRESENT | Clean/dirty reload choices. |
@@ -133,6 +145,9 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 | recovery/RecoveryReplayEngine.kt | PRESENT / HOST_WIRE | Replay edits; checkpoint restore requires host callback. |
 | recovery/RecoveryRetentionManager.kt | PRESENT | Session/total/per-document retention selection. |
 | recovery/RecoverySessionCatalog.kt | PRESENT | File-backed session enumeration and integrity metadata. |
+| recovery/RecoveryStartupScanner.kt | PRESENT | Startup inventory of journal valid-prefix and referenced checkpoint integrity. |
+| recovery/RecoveryQuarantineStore.kt | PRESENT | Bounded preservation of corrupt journal tail without mutating source journal. |
+| recovery/RecoveryDurabilityState.kt | PRESENT | Accepted/durable sequence, queue depth and degraded-state contract. |
 | recovery/RecoveryConflictResolver.kt | PRESENT | Source-revision conflict choices. |
 | recovery/RecoveryCleanupCoordinator.kt | PRESENT | Queue-ordered cleanup after exact durable save. |
 
@@ -146,6 +161,9 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 | internal/ChecksumEngine.kt | PRESENT | SHA-256/CRC32 and incremental digest. |
 | internal/IoDispatcher.kt | PRESENT / GAP | Dispatcher bundle; some components still inject dispatchers independently. |
 | internal/IoMetricsRecorder.kt | PRESENT | Bounded latency samples, p50/p95/p99 and counters. |
+| internal/IoOperationScope.kt | PRESENT | Structured cancellation boundary for one I/O operation. |
+| internal/IoTraceSink.kt | PRESENT | Redacted structured trace events without URI/content/credential fields. |
+| internal/IoBenchmarkFixtures.kt | PRESENT | Synthetic large stream fixtures without checked-in large binaries. |
 
 ## 3. Existing test source map
 
@@ -201,6 +219,13 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 - integration/DocumentIoLifecycleIntegrationTest.kt
 - integration/DocumentIoMillionLinesTest.kt
 - integration/DocumentIoRoundTripTest.kt
+- provider/ProviderIdentityNormalizerTest.kt
+- provider/ProviderCapabilityResolverTest.kt
+- encoding/EncodingRoundTripValidatorTest.kt
+- save/OutputCommitCapabilityPolicyTest.kt
+- save/SaveOperationRegistryTest.kt
+- external/ExternalObservationPolicyTest.kt
+- internal/IoBenchmarkFixturesTest.kt
 - internal/IoMetricsRecorderTest.kt
 - benchmark/DocumentOpenBenchmark.kt
 - benchmark/DocumentSaveBenchmark.kt
@@ -213,28 +238,28 @@ Do not add these blindly. Verify that no current class already owns the responsi
 
 | Proposed file | Phase | Requirement |
 |---|---|---|
-| provider/ProviderIdentityNormalizer.kt | P0 | Provider-owned URI normalization without identity collisions. |
-| provider/ProviderCapabilityResolver.kt | P0 | Conservative handling of UNKNOWN capabilities. |
-| load/DocumentOpenConsistencyGuard.kt | P1 | Detect source revision changes during open; reject/retry torn reads. |
-| internal/IoOperationScope.kt | P0 | Shared structured cancellation/cleanup if current operation DTO is insufficient. |
-| encoding/EncodingRoundTripValidator.kt | P2 | Validate representability and byte-exact round-trip claims. |
-| encoding/SourceReDecodePlan.kt | P2 | Immutable re-decode plan routed through atomic reload. |
-| metadata/LineEndingEditReconciler.kt | P2 | Only if host cannot own EOL metadata reconciliation for committed edits. |
-| encoding/OpaqueByteSpanCodec.kt | FUTURE | Only after editor-api/document-engine define opaque span semantics. |
-| save/OutputCommitCapabilityPolicy.kt | P3 | Explicit atomic/non-atomic guarantee negotiation. |
-| save/SaveOperationRegistry.kt | P3 | Same-target serialization if current coordinator scope is insufficient. |
-| external/ExternalObservationPolicy.kt | P4 | Watch/poll/fingerprint fallback and battery-aware cadence. |
-| external/ExternalChangeSourceRegistry.kt | P4 | Register/unregister provider watchers with document lifecycle. |
-| external/DocumentReloadTransaction.kt | P4 | Host adapter contract for atomic replacement and rollback. |
-| recovery/RecoveryJournalHeader.kt | P5 | Explicit file header/schema/session identity if codec lacks it. |
-| recovery/RecoveryJournalRotationManager.kt | FUTURE | Segmented journal only after crash-safe manifest design. |
-| recovery/RecoveryQuarantineStore.kt | P5 | Bounded preservation of corrupt tail and explicit cleanup. |
-| recovery/RecoveryStartupScanner.kt | P5 | Enumerate sessions, validate checkpoint/journal and expose valid prefix. |
-| recovery/RecoveryDurabilityState.kt | P5 | Accepted vs durable sequence and degraded durability status. |
-| internal/IoTraceSink.kt | P6 | Structured trace events with URI/content redaction. |
-| internal/IoBenchmarkFixtures.kt | P6 | Synthetic large fixtures without checked-in huge binaries. |
-| integration/DocumentIoHostBinding.kt | P7 | Bind reload swap, recovery restore/catalog and transaction listeners. |
-| integration/DocumentIoRuntimeHealth.kt | P7 | Host-visible provider/recovery/monitor health. |
+| provider/ProviderIdentityNormalizer.kt | P0 | IMPLEMENTED. Provider-owned URI normalization without identity collisions. |
+| provider/ProviderCapabilityResolver.kt | P0 | IMPLEMENTED. Conservative handling of UNKNOWN capabilities. |
+| load/DocumentOpenConsistencyGuard.kt | P1 | IMPLEMENTED. Detect source revision changes during open; reject torn reads. |
+| internal/IoOperationScope.kt | P0 | IMPLEMENTED. Shared structured cancellation/cleanup boundary. |
+| encoding/EncodingRoundTripValidator.kt | P2 | IMPLEMENTED for bounded samples; not a whole-file proof. |
+| encoding/SourceReDecodePlan.kt | P2 | IMPLEMENTED as plan; host atomic reload routing remains HOST_WIRE. |
+| metadata/LineEndingEditReconciler.kt | P2 | HOST-OWNED GAP. Do not add until editor transaction owner confirms document-io must own edit/EOL reconciliation. |
+| encoding/OpaqueByteSpanCodec.kt | FUTURE | Intentionally not implemented until editor-api/document-engine define opaque span semantics. |
+| save/OutputCommitCapabilityPolicy.kt | P3 | IMPLEMENTED and used by save coordinator. |
+| save/SaveOperationRegistry.kt | P3 | IMPLEMENTED and used by save coordinator. |
+| external/ExternalObservationPolicy.kt | P4 | IMPLEMENTED as policy; periodic scheduler/fingerprint integration remains HOST_WIRE. |
+| external/ExternalChangeSourceRegistry.kt | P4 | IMPLEMENTED registry; host must register provider observers. |
+| external/DocumentReloadTransaction.kt | P4 | IMPLEMENTED host adapter contract; host implementation remains required. |
+| recovery/RecoveryJournalHeader.kt | P5 | NOT REQUIRED as a separate file: RecoveryJournalCodec already frames every record with magic, schema version, bounded payload length and CRC32. Session identity remains record-level. |
+| recovery/RecoveryJournalRotationManager.kt | FUTURE | Intentionally deferred until crash-safe segmented manifest design exists. |
+| recovery/RecoveryQuarantineStore.kt | P5 | IMPLEMENTED bounded tail preservation; scanner still needs byte-offset integration to automate it. |
+| recovery/RecoveryStartupScanner.kt | P5 | IMPLEMENTED session/checkpoint scan; automatic quarantine offset integration remains. |
+| recovery/RecoveryDurabilityState.kt | P5 | IMPLEMENTED state contract; writer metrics wiring remains. |
+| internal/IoTraceSink.kt | P6 | IMPLEMENTED redacted trace contract; injection remains. |
+| internal/IoBenchmarkFixtures.kt | P6 | IMPLEMENTED synthetic stream fixture factory. |
+| integration/DocumentIoHostBinding.kt | P7 | IMPLEMENTED partial binding for transaction listeners and observer registrations; reload/recovery catalog restore still host-owned. |
+| integration/DocumentIoRuntimeHealth.kt | P7 | IMPLEMENTED health DTO; runtime aggregation remains host-owned. |
 
 ## 5. Scenario-to-source ownership
 
