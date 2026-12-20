@@ -13,6 +13,9 @@ class DefaultPsiReferenceRegistrar : PsiReferenceRegistrar {
     }
   }
 
+  fun unregister(registration: PsiReferenceProviderRegistration<out PsiElement>): Boolean =
+    entries.remove(registration.id, registration)
+
   override fun unregister(id: String): Boolean {
     require(id.isNotBlank())
     return entries.remove(id) != null
@@ -65,7 +68,11 @@ class DefaultPsiReferenceService(
         }
       }
     } catch (error: Exception) {
-      onFailure(registration.id, error)
+      try {
+        onFailure(registration.id, error)
+      } catch (_: Exception) {
+        // A diagnostic reporter must not break provider failure isolation.
+      }
     }
   }
 }
@@ -76,7 +83,7 @@ class PsiReferenceContributorRegistration(
   private val contributorId: String,
   contributor: PsiReferenceContributor,
 ) : AutoCloseable {
-  private val registeredIds = ArrayList<String>()
+  private val registeredIds = ArrayList<PsiReferenceProviderRegistration<out PsiElement>>()
   private var closed = false
 
   init {
@@ -85,7 +92,7 @@ class PsiReferenceContributorRegistration(
       override fun <T : PsiElement> register(registration: PsiReferenceProviderRegistration<T>) {
         check(!closed)
         registrar.register(registration)
-        registeredIds += registration.id
+        registeredIds += registration
       }
 
       override fun unregister(id: String): Boolean = registrar.unregister(id)
@@ -97,7 +104,7 @@ class PsiReferenceContributorRegistration(
     try {
       contributor.registerReferenceProviders(trackingRegistrar)
     } catch (error: Throwable) {
-      registeredIds.asReversed().forEach(registrar::unregister)
+      registeredIds.asReversed().forEach(::unregisterOwned)
       registeredIds.clear()
       throw error
     }
@@ -106,7 +113,15 @@ class PsiReferenceContributorRegistration(
   override fun close() {
     if (closed) return
     closed = true
-    registeredIds.asReversed().forEach(registrar::unregister)
+    registeredIds.asReversed().forEach(::unregisterOwned)
     registeredIds.clear()
+  }
+
+  private fun unregisterOwned(registration: PsiReferenceProviderRegistration<out PsiElement>) {
+    if (registrar is DefaultPsiReferenceRegistrar) {
+      registrar.unregister(registration)
+    } else if (registrar.registrations().any { it === registration }) {
+      registrar.unregister(registration.id)
+    }
   }
 }
