@@ -274,6 +274,32 @@ class DefaultPlatformProviderRegistryTest {
   }
 
   @Test
+  fun resourceScopeDoesNotDisposePreviouslyOwnedResourceAgainAfterScopeDisposal() {
+    val scope = DefaultPlatformResourceScope()
+    var disposeCount = 0
+    val resource = PlatformDisposable { disposeCount++ }
+
+    assertTrue(scope.register(resource))
+    scope.dispose()
+    assertEquals(1, disposeCount)
+
+    assertFalse(scope.register(resource))
+    assertEquals(1, disposeCount)
+  }
+
+  @Test
+  fun resourceScopeDisposesNewResourcesRegisteredAfterDisposalExactlyOnce() {
+    val scope = DefaultPlatformResourceScope()
+    scope.dispose()
+    var disposeCount = 0
+    val resource = PlatformDisposable { disposeCount++ }
+
+    assertFalse(scope.register(resource))
+    assertFalse(scope.register(resource))
+    assertEquals(1, disposeCount)
+  }
+
+  @Test
   fun resourceScopeDisposesInReverseOrderExactlyOnce() {
     val scope = DefaultPlatformResourceScope()
     val disposed = mutableListOf<Int>()
