@@ -130,10 +130,13 @@ class DefaultPsiImplementationAdapterRegistry : PsiImplementationAdapterRegistry
     require(adapter.id.isNotBlank())
     require(adapter.languageIds.isNotEmpty())
     require(adapter.languageIds.none { it.isBlank() })
-    check(entries.putIfAbsent(adapter.id, Entry(adapter, priority)) == null) {
+    val entry = Entry(adapter, priority)
+    check(entries.putIfAbsent(adapter.id, entry) == null) {
       "PSI adapter already registered: ${adapter.id}"
     }
-    return PsiAdapterRegistration { unregister(adapter.id) }
+    return PsiAdapterRegistration {
+      if (entries.remove(adapter.id, entry)) adapter.close()
+    }
   }
 
   override fun find(languageId: String): PsiImplementationAdapter? {
