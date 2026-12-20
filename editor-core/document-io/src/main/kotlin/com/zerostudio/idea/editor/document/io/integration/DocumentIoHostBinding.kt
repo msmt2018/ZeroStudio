@@ -5,13 +5,22 @@ import com.zerostudio.idea.editor.api.document.DocumentLifecycleController
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.document.io.external.ExternalChangeSource
 import com.zerostudio.idea.editor.document.io.external.ExternalChangeSourceRegistry
+import com.zerostudio.idea.editor.document.io.recovery.RecoveryCheckpoint
+import com.zerostudio.idea.editor.document.io.recovery.RecoveryCheckpointStore
 import com.zerostudio.idea.editor.document.io.recovery.RecoveryCoordinator
+import com.zerostudio.idea.editor.document.io.recovery.RecoveryJournalStore
+import com.zerostudio.idea.editor.document.io.recovery.RecoveryReplayEngine
+import com.zerostudio.idea.editor.document.io.recovery.RecoveryStartupEntry
+import com.zerostudio.idea.editor.document.io.recovery.RecoveryStartupScanner
 
-/** Host-owned registrations; UI decisions and atomic reload implementation remain host concerns. */
+/** Host-owned registrations; atomic storage replacement and UI decisions remain host concerns. */
 class DocumentIoHostBinding(
   val lifecycle: DocumentLifecycleController,
   private val recoveryCoordinator: RecoveryCoordinator?,
   private val externalSources: ExternalChangeSourceRegistry,
+  private val startupScanner: RecoveryStartupScanner? = null,
+  private val onStartupRecovery: suspend (List<RecoveryStartupEntry>) -> Unit = {},
+  private val restoreCheckpoint: suspend (EditorDocument, RecoveryCheckpoint) -> Boolean = { _, _ -> false },
 ) : AutoCloseable {
   private val subscriptions = LinkedHashMap<String, CommittedDocumentTransactionSubscription>()
   private val attachedDocuments = LinkedHashSet<String>()
@@ -27,6 +36,19 @@ class DocumentIoHostBinding(
       throw failure
     }
   }
+
+  suspend fun scanStartupRecovery(): List<RecoveryStartupEntry> {
+    val entries = startupScanner?.scan().orEmpty()
+    onStartupRecovery(entries)
+    return entries
+  }
+
+  fun createRecoveryReplayEngine(
+    checkpointStore: RecoveryCheckpointStore?,
+  ): RecoveryReplayEngine = RecoveryReplayEngine(
+    checkpointStore = checkpointStore,
+    restoreCheckpoint = restoreCheckpoint,
+  )
 
   fun registerExternalSource(
     document: EditorDocument,
