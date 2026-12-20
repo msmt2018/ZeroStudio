@@ -31,7 +31,11 @@ object LexicalTreeIntegration {
     }
     val parent = tree.require(parentId)
     val parentType = typeRegistry.require(parent.typeId)
-    require(parentType.shape != LanguageElementShape.FILE || parent.range.length >= 0L)
+    require(parentType.shape == LanguageElementShape.FILE ||
+      parentType.shape == LanguageElementShape.COMPOSITE ||
+      parentType.shape == LanguageElementShape.LAZY_COMPOSITE ||
+      parentType.shape == LanguageElementShape.REPARSEABLE_COMPOSITE
+    ) { "Lexical leaves require a file or composite parent" }
     require(parent.childIds.isEmpty()) {
       "Lexical leaves can only be appended to an empty composite node"
     }
