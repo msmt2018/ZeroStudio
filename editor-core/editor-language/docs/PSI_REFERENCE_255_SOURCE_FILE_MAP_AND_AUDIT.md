@@ -137,7 +137,7 @@
 | 94 | `reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（anchor/rebind 基础；缺少文件/项目/VFS/range 访问器及同步解引用契约） | ✗ 未完成 |
 | 95 | `reference/core-api/src/com/intellij/psi/SmartPsiFileRange.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（仅有版本绑定的 `PsiFileRangeAnchor`；缺少可重绑定范围 pointer、动态 range 与失效语义） | ✗ 未完成 |
 | 96 | `reference/core-api/src/com/intellij/psi/StringEscapesTokenTypes.java` | 根目录 PSI API | `lexing/IncrementalLexing.kt`（通用词法 token）；`tree/LanguageElementTypes.kt`（语言元素类型与 TokenSet） | ✗ 未完成 |
-| 97 | `reference/core-api/src/com/intellij/psi/StubBasedPsiElement.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 97 | `reference/core-api/src/com/intellij/psi/StubBasedPsiElement.java` | 根目录 PSI API | `psi/api/PsiCompatibilityAdapters.kt`（PsiStubId / PsiStubRecord / PsiStubIndex / PsiStubBuilder / PsiStubResolver）；`psi/api/PsiElement.kt`（PsiElement / PsiFile facade）；`tree/LanguageElementTypes.kt`（语言元素类型基础） | ✗ 未完成 |
 | 98 | `reference/core-api/src/com/intellij/psi/StubBuilder.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 99 | `reference/core-api/src/com/intellij/psi/SyntaxTraverser.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 100 | `reference/core-api/src/com/intellij/psi/SyntheticElement.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -2079,3 +2079,92 @@ ZeroStudio 当前相关基础设施：
 - [ ] 只有标准 token identity、集合、真实 lexer 输出接线及测试证据齐备后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 已有可扩展的 lexer token kind、error channel、语言 element type 与 token set 基础，但没有参考接口规定的三种标准字符串转义 token identity 和预定义集合；现有通用类型不能视为完整替代。
+
+
+## 3.24 StubBasedPsiElement.java 逐 API 审计（第二十四个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/StubBasedPsiElement.java`
+
+### 参考源码公开契约
+
+参考接口源码非常精简：
+
+```java
+public interface StubBasedPsiElement<Stub extends StubElement> extends PsiElement {
+  @Deprecated
+  IStubElementType getElementType();
+
+  default IElementType getIElementType() {
+    return getElementType();
+  }
+
+  Stub getStub();
+}
+```
+
+1. **PsiElement 继承关系**：Stub-backed PSI 元素仍然是普通 `PsiElement`，必须同时满足 PSI 元素的身份、结构访问及生命周期契约。
+2. **泛型 Stub 约束**：类型参数 `Stub` 必须继承 `StubElement`。调用方可在编译期获得具体 Stub 子类型，而不是只拿到无类型的 map 或任意对象。
+3. **getStub()**：返回该 PSI 元素关联的 Stub 对象。该方法表达 PSI 元素与 Stub 节点之间的直接关联；接口本身没有规定 Stub 的序列化格式、持久化位置或索引策略。
+4. **getElementType()**：返回 `IStubElementType`，并已 deprecated。
+5. **getIElementType()**：默认方法返回 `getElementType()`，为调用方提供通用 `IElementType` 视图。兼容实现必须保留二者之间的委托关系，不能让两个入口返回互相矛盾的类型。
+6. **AST 加载边界**：本文件没有声明 AST 获取方法、AST 加载触发条件、Stub/AST 切换或懒加载保证。不能把这些额外语义归因于 `StubBasedPsiElement`；AST 遍历剪枝属于后续 `StubBuilder.java` 等契约的审计范围。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiCompatibilityAdapters.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElement.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiAdvancedElements.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/tree/LanguageFrontendTreeSnapshot.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/tree/LanguageElementTypes.kt`
+
+ZeroStudio 已有以下 Stub 相关中立模型：
+
+- `PsiStubId`：以 `LanguageFileIdentity`、`ElementId` 和正数 `stubVersion` 组成稳定 Stub 标识。
+- `PsiStubRecord`：保存 Stub ID、父 Stub ID、kind、name、qualifiedName 与字符串属性。
+- `PsiStubIndex`：提供按名称/限定名查询、子节点查询、按文件替换及移除能力。
+- `PsiStubBuilder`：从 `PsiFile` 异步构建有上限的 `List<PsiStubRecord>`。
+- `PsiStubResolver`：将 Stub record 异步解析为当前 `PsiElement?`。
+- `PsiImplementationCapabilities.stubs`：声明适配器是否支持 Stub 能力。
+- `PsiElement` / `SnapshotPsiElement`：提供基于 `LanguageStructureSnapshot` 的中立 PSI facade；`LanguageFrontendTreeSnapshot` 则将 frontend snapshot 转换为有节点预算的索引语法树视图。
+
+这些能力证明项目已经存在 Stub 元数据、索引、构建与回查的初步抽象，但它们是独立 record/index/resolver 工作流，不是挂载在 PSI 元素上的类型化 Stub 对象。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | StubBasedPsiElement 继承 PsiElement | `PsiElement` 是独立中立 facade；Stub record 与其分离 | PARTIAL | 当前没有 Stub-backed PsiElement 子接口/实现将 Stub 能力附着到元素上。 |
+| 2 | 泛型参数 `Stub extends StubElement` | `PsiStubRecord` 为固定 data class | ✗ | 没有 StubElement 基础契约及泛型 Stub 类型约束；record 不能提供编译期具体 Stub 子类型。 |
+| 3 | `getStub()` 返回当前元素关联 Stub | `PsiStubResolver.resolve(record)` | PARTIAL | resolver 是从 record 反查 PsiElement 的异步入口，不是从 PsiElement 取得其关联 Stub；没有元素级 Stub accessor。 |
+| 4 | `getElementType()` 返回 `IStubElementType` | `LanguageElementType` / `LanguageElementTypeId` | PARTIAL | 有通用语言元素类型注册基础，但没有 Stub element type 与 Stub 类型参数、Stub 构建/反序列化行为之间的关联。 |
+| 5 | `getElementType()` 的 deprecated 兼容入口 | 无 | ✗ | 未定义旧类型入口与新通用类型入口的兼容策略。 |
+| 6 | `getIElementType()` 默认委托 `getElementType()` | 无 | ✗ | 没有双入口 API，也没有可验证的委托/一致性保证。 |
+| 7 | Stub-backed 元素仍遵守 PsiElement 行为 | `SnapshotPsiElement` | PARTIAL | PSI facade 存在，但未提供 Stub-backed 子类型；Stub 可用性与元素有效性/快照版本没有绑定契约。 |
+| 8 | Stub 与元素身份关联 | `PsiStubId(fileIdentity, elementId, stubVersion)` | PARTIAL | record 可携带 element ID，但没有保证从元素访问到唯一当前 Stub，也没有版本不匹配/过期 Stub 的元素侧语义。 |
+| 9 | Stub/AST 加载边界 | `PsiStubBuilder.build(file, maxRecords)`；frontend snapshot 分页 | PARTIAL | 构建接口限制记录数量，但没有声明是否触发 AST 物化、如何避免 lazy subtree 加载，或何时允许从 Stub 切换到完整结构树。该边界不由本参考接口本身规定。 |
+| 10 | Stub 类型与元素类型一致性 | 无直接关联 | ✗ | 缺少 type descriptor 对 Stub 子类型、PsiElement kind、构建器和 resolver 的统一校验。 |
+
+### 关键语义边界
+
+1. **Stub record 不等于 StubElement**：`PsiStubRecord` 是可序列化风格的轻量元数据记录，适合索引与跨边界传输；参考泛型参数则要求具体 Stub 对象实现 StubElement 关系。二者可以作为不同层次并存，但不能宣称 record 已经满足泛型接口。
+2. **元素到 Stub 与 Stub 到元素是两个方向**：当前 `PsiStubResolver` 解决 record 到 PSI 元素的回查；参考 `getStub()` 是从 PSI 元素取得其关联 Stub。仅实现反向解析并不能覆盖元素侧访问。
+3. **类型 descriptor 必须有统一来源**：`getElementType()` 返回 `IStubElementType`，不是任意语言 token 或普通 element kind。ZeroStudio 若实现等价能力，应由中立 StubElementType descriptor 统一描述元素 kind、Stub 类型、构建策略和恢复策略，并保证类型查询入口一致。
+4. **不要为了兼容名称引入 IntelliJ AST 依赖**：当前 PSI facade 基于不可变、版本化的 `LanguageStructureSnapshot`，并使用 UTF-8 byte range。可设计中立 Stub/structure provider 与可选 lazy materialization 协议；不应把 `ASTNode` 或 IntelliJ `IElementType` 直接引入 production 核心。
+5. **AST 物化语义需要在 StubBuilder 项目单独审计**：本接口只暴露 Stub 与元素类型，不定义 Stub 构建过程。对“构建 Stub 是否会触发完整 AST 加载”“如何剪枝遍历”的判断必须依据 `StubBuilder.java`、具体 builder 和 frontend/lazy tree 实现，不应在本节扩大参考契约。
+6. **版本与失效需要明确**：`PsiStubId` 包含 stubVersion，但当前 `PsiStubRecord` 与 `PsiElement` facade 之间没有可验证的同版本约束。旧版本 record 被索引命中时，必须明确拒绝、重建或按稳定 element identity 重绑定，不能返回未验证的陈旧元素。
+
+### 本文件完成条件
+
+- [ ] 定义中立 `PsiStubElement` / `PsiStubElementType` 契约，使 Stub-backed 元素仍完整继承 `PsiElement` 能力。
+- [ ] 定义有类型约束的 Stub 基础接口及泛型关联，避免将 `PsiStubRecord` 直接冒充 StubElement。
+- [ ] 为 Stub-backed PSI 元素提供元素侧 Stub accessor，并定义 Stub 不可用、已失效、版本不匹配和按需加载时的结果语义。
+- [ ] 定义 Stub element type descriptor，并统一元素类型查询入口；如保留 deprecated 兼容入口，必须保证其委托到同一类型来源。
+- [ ] 定义 Stub、PsiElement kind、builder、serializer/deserializer 与 resolver 之间的类型一致性校验。
+- [ ] 明确 Stub 构建是否允许触发完整 AST/tree 物化；与 lazy subtree、分页 snapshot、节点预算及取消机制建立可测试的边界契约。
+- [ ] 定义 Stub version、file identity、element identity 与 frontend/document revision 的兼容和失效策略。
+- [ ] 增加泛型类型约束、Stub accessor、类型入口一致性、过期 Stub、索引回查、lazy subtree 不意外物化、取消与资源释放测试。
+- [ ] 只有元素侧 Stub 访问、类型关联、版本语义、构建/加载边界与测试证据齐备后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 已有 Stub record、索引、构建器和 resolver 契约，但没有 StubElement 泛型模型、元素侧 Stub accessor 或 Stub element type descriptor；也没有足够证据证明其 AST/lazy tree 加载边界等价，不能视为 `StubBasedPsiElement` 的完整替代。
