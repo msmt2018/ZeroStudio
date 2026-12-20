@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.nio.ByteBuffer
@@ -43,9 +45,12 @@ class FileRecoveryJournalStore(
       var validBytes = 0L
       CountingInputStream(BufferedInputStream(Files.newInputStream(path))).use { input ->
         while (true) {
+          currentCoroutineContext().ensureActive()
           try {
-            val record = codec.readRecord(input) ?: break
+            codec.readRecord(input) ?: break
             validBytes = input.count
+          } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
           } catch (_: Exception) {
             break
           }
@@ -103,10 +108,7 @@ class FileRecoveryJournalStore(
         }
       }
       FileChannel.open(temporary, WRITE).use { it.force(true) }
-      try { Files.move(temporary, path, ATOMIC_MOVE, REPLACE_EXISTING) }
-      catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-        Files.move(temporary, path, REPLACE_EXISTING)
-      }
+      Files.move(temporary, path, ATOMIC_MOVE, REPLACE_EXISTING)
       Unit
     }
   }
