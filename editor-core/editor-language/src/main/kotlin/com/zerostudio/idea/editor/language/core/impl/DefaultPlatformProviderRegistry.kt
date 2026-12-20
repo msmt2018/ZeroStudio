@@ -234,7 +234,7 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
         resource.dispose()
       } catch (error: Throwable) {
         val previous = failure
-        if (previous == null) failure = error else if (previous !== error) previous.addSuppressed(error)
+        if (previous == null) failure = error else if (previous !== error) if (previous !== error) previous.addSuppressed(error)
       }
     }
     failure?.let { throw IllegalStateException(message, it) }
@@ -293,7 +293,7 @@ class DefaultPlatformResourceScope : PlatformResourceScope {
         resource.dispose()
       } catch (error: Throwable) {
         val previous = failure
-        if (previous == null) failure = error else previous.addSuppressed(error)
+        if (previous == null) failure = error else if (previous !== error) previous.addSuppressed(error)
       }
     }
     failure?.let { throw IllegalStateException("Failed to dispose platform resources", it) }
