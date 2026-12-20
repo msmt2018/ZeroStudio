@@ -82,7 +82,9 @@ class FileRecoveryCheckpointStore(
     } catch (failure: Throwable) {
       Files.deleteIfExists(temporary)
       Files.deleteIfExists(destination)
-      Files.deleteIfExists(metadataPath(destination))
+      val sidecar = metadataPath(destination)
+      Files.deleteIfExists(sidecar)
+      Files.deleteIfExists(sidecar.resolveSibling(sidecar.fileName.toString() + ".tmp"))
       throw failure
     }
   }
