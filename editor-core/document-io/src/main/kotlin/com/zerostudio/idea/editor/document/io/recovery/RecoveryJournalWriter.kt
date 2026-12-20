@@ -161,8 +161,10 @@ class RecoveryJournalWriter(
   fun offer(record: RecoveryRecord): Boolean {
     val sent = queue.trySend(Command.Append(record)).isSuccess
     if (sent) {
-      acceptedSequence.accumulateAndGet(record.sequence, ::maxOf)
+      acceptedSequence.accumulateAndGet(record.sequence) { current, update -> maxOf(current, update) }
       queuedCommands.incrementAndGet()
+    } else {
+      failureCategory = "QueueSaturated"
     }
     return sent
   }
@@ -170,8 +172,10 @@ class RecoveryJournalWriter(
   fun offerFullReplacement(request: RecoveryCheckpointRequest): Boolean {
     val sent = queue.trySend(Command.FullReplacement(request)).isSuccess
     if (sent) {
-      acceptedSequence.accumulateAndGet(request.sequence, ::maxOf)
+      acceptedSequence.accumulateAndGet(request.sequence) { current, update -> maxOf(current, update) }
       queuedCommands.incrementAndGet()
+    } else {
+      failureCategory = "QueueSaturated"
     }
     return sent
   }
@@ -187,14 +191,24 @@ class RecoveryJournalWriter(
   suspend fun clearIfVersion(version: DocumentVersion): Boolean {
     val completion = CompletableDeferred<Boolean>()
     queuedCommands.incrementAndGet()
-    queue.send(Command.ClearIfVersion(version, completion))
+    try {
+      queue.send(Command.ClearIfVersion(version, completion))
+    } catch (failure: Throwable) {
+      queuedCommands.decrementAndGet()
+      throw failure
+    }
     return completion.await()
   }
 
   suspend fun flush() {
     val completion = CompletableDeferred<Unit>()
     queuedCommands.incrementAndGet()
-    queue.send(Command.Flush(completion))
+    try {
+      queue.send(Command.Flush(completion))
+    } catch (failure: Throwable) {
+      queuedCommands.decrementAndGet()
+      throw failure
+    }
     completion.await()
   }
 
