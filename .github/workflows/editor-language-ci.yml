@@ -57,16 +57,46 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Compile production and unit test sources
+        shell: bash
         run: |
-          ./gradlew \
-            :editor-core:editor-language:compileDebugKotlin \
-            :editor-core:editor-language:compileDebugUnitTestKotlin \
-            --stacktrace --console=plain --no-daemon --max-workers=2
+          set -uo pipefail
+          for attempt in 1 2 3 4; do
+            echo "::group::Compile attempt ${attempt}/4"
+            if ./gradlew \
+              :editor-core:editor-language:compileDebugKotlin \
+              :editor-core:editor-language:compileDebugUnitTestKotlin \
+              --stacktrace --console=plain --no-daemon --max-workers=2; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            result=$?
+            echo "::endgroup::"
+            if [ "$attempt" -eq 4 ]; then
+              exit "$result"
+            fi
+            echo "Gradle compile attempt failed (exit $result); retrying after Maven repository backoff."
+            sleep $((attempt * 20))
+          done
 
       - name: Run editor-language unit tests
+        shell: bash
         run: |
-          ./gradlew :editor-core:editor-language:testDebugUnitTest \
-            --stacktrace --console=plain --no-daemon --max-workers=2
+          set -uo pipefail
+          for attempt in 1 2 3 4; do
+            echo "::group::Unit test attempt ${attempt}/4"
+            if ./gradlew :editor-core:editor-language:testDebugUnitTest \
+              --stacktrace --console=plain --no-daemon --max-workers=2; then
+              echo "::endgroup::"
+              exit 0
+            fi
+            result=$?
+            echo "::endgroup::"
+            if [ "$attempt" -eq 4 ]; then
+              exit "$result"
+            fi
+            echo "Gradle test attempt failed (exit $result); retrying after dependency repository backoff."
+            sleep $((attempt * 20))
+          done
 
       - name: Upload test reports
         if: always()
