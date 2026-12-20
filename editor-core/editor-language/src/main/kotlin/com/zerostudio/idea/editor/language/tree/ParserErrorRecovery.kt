@@ -139,11 +139,10 @@ data class SyntaxTreeReuseResult(
   val reusedNodeIds: Map<SyntaxNodeId, SyntaxNodeId>,
 )
 
-/** Reuses IDs only when parent context and non-zero content hashes match exactly. */
+/** Reuses IDs across tree snapshots only when parent context and non-zero content hashes match. */
 object SyntaxTreeRevisionReuser {
   fun reuse(previous: IndexedSyntaxTree, candidate: IndexedSyntaxTree): SyntaxTreeReuseResult {
     require(previous.languageId == candidate.languageId)
-    require(previous.revision != candidate.revision) { "Node ID reuse requires a new tree revision" }
     val mapping = LinkedHashMap<SyntaxNodeId, SyntaxNodeId>()
     val previousRoot = previous.require(previous.rootId)
     val candidateRoot = candidate.require(candidate.rootId)
