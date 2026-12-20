@@ -154,6 +154,55 @@ class IndexedSyntaxTreeTest {
     assertEquals(listOf(name), tree.require(root).childIds)
   }
 
+  @Test fun subtreeReplacementAutomaticallyExpandsAncestorRanges() {
+    val original = tree()
+    val replacementRoot = SyntaxNodeId("replacement-expanded")
+    val replacementLeaf = SyntaxNodeId("replacement-expanded-leaf")
+    val updated = original.replaceSubtree(
+      oldSubtreeRoot = block,
+      replacementRootId = replacementRoot,
+      replacementRecords = listOf(
+        SyntaxNodeRecord(replacementRoot, blockType, SyntaxByteRange(2, 24), root,
+          listOf(replacementLeaf), 30),
+        SyntaxNodeRecord(replacementLeaf, tokenType, SyntaxByteRange(20, 23),
+          replacementRoot, emptyList(), 31),
+      ),
+    )
+    assertEquals(SyntaxByteRange(2, 24), updated.require(replacementRoot).range)
+    assertEquals(SyntaxByteRange(0, 24), updated.require(root).range)
+    assertEquals(SyntaxByteRange(0, 20), original.require(root).range)
+  }
+
+  @Test fun contentHashUsesExactUtf8ByteSliceAndIsStable() {
+    val source = "prefix-中文-suffix".toByteArray(Charsets.UTF_8)
+    val start = "prefix-".toByteArray(Charsets.UTF_8).size
+    val end = source.size - "-suffix".toByteArray(Charsets.UTF_8).size
+    val first = SyntaxContentHash.hash(source, start, end)
+    assertNotEquals(0L, first)
+    assertEquals(first, SyntaxContentHash.hash(source, start, end))
+    assertNotEquals(first, SyntaxContentHash.hash(source))
+  }
+
+  @Test fun revisionReuseRequiresMatchingNonZeroHashAndParentContext() {
+    val oldRoot = SyntaxNodeId("old-root")
+    val oldChild = SyntaxNodeId("old-child")
+    val previous = IndexedSyntaxTree("lang", "r1", oldRoot, listOf(
+      SyntaxNodeRecord(oldRoot, fileType, SyntaxByteRange(0, 20), null, listOf(oldChild), 1),
+      SyntaxNodeRecord(oldChild, tokenType, SyntaxByteRange(2, 5), oldRoot, emptyList(), 77),
+    ))
+    val newRoot = SyntaxNodeId("new-root")
+    val newChild = SyntaxNodeId("new-child")
+    val candidate = IndexedSyntaxTree("lang", "r2", newRoot, listOf(
+      SyntaxNodeRecord(newRoot, fileType, SyntaxByteRange(0, 20), null, listOf(newChild), 2),
+      SyntaxNodeRecord(newChild, tokenType, SyntaxByteRange(2, 5), newRoot, emptyList(), 77),
+    ))
+    val result = SyntaxTreeRevisionReuser.reuse(previous, candidate)
+    assertEquals(oldRoot, result.tree.rootId)
+    assertEquals(oldChild, result.tree.require(oldRoot).childIds.single())
+    assertEquals(oldChild, result.reusedNodeIds[newChild])
+    assertEquals("r2", result.tree.revision)
+  }
+
   @Test fun subtreeReplacementProducesNewTreeAndPreservesOriginal() {
     val original = tree()
     val replacementRoot = SyntaxNodeId("replacement")
