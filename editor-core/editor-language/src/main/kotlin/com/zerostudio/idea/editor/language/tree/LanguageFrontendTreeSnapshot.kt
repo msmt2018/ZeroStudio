@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.language.tree
 
+import com.zerostudio.idea.editor.language.api.ElementCategory
 import com.zerostudio.idea.editor.language.api.ElementId
 import com.zerostudio.idea.editor.language.api.LanguageFile
 import com.zerostudio.idea.editor.language.api.LanguageStructureSnapshot
@@ -94,6 +95,10 @@ class LanguageFrontendTreeSnapshot private constructor(
             "Frontend snapshot exceeds the Tree integration node budget of $maxNodes"
           }
           val typeId = typeIdFor(element)
+          val elementType = typeRegistry.require(typeId)
+          require((element.category == ElementCategory.ERROR) == elementType.isError) {
+            "Parser error element '${element.id.value}' must map to an error element type, and non-error elements must not map to one"
+          }
           builder.addNode(
             id = SyntaxNodeId(element.id.value),
             typeId = typeId,
