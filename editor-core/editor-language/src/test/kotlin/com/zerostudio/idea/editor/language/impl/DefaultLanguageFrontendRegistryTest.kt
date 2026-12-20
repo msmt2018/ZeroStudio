@@ -103,6 +103,22 @@ class DefaultLanguageFrontendRegistryTest {
     assertEquals(1, frontend.closeCount)
   }
 
+  @Test
+  fun retiredFrontendInstanceCannotBeRegisteredAgain() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val frontend = TestFrontend("frontend.retired")
+    assertTrue(registry.register(LanguageFrontendRegistration(frontend.frontend)))
+    val lease = registry.acquire(LanguageFrontendSelectionRequest("kotlin")).single()
+
+    assertTrue(registry.unregister(frontend.frontend.id))
+    assertFalse(registry.register(LanguageFrontendRegistration(frontend.frontend)))
+    assertEquals(0, frontend.closeCount)
+
+    lease.close()
+    assertEquals(1, frontend.closeCount)
+    registry.close()
+  }
+
   private class TestFrontend(
     frontendId: String,
     val priority: Int = 0,
@@ -124,7 +140,7 @@ class DefaultLanguageFrontendRegistryTest {
       override val id = FrontendId(frontendId)
       override val revision = "1"
       override val supportedLanguages = supportedLanguageIds.toSet()
-      override val frontendCapabilities = frontendCapabilities
+      override val capabilities = frontendCapabilities
 
       override suspend fun open(
         file: LanguageFile,
