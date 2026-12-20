@@ -19,6 +19,10 @@ class StreamingDocumentLoader(
   private val saveHandlerFactory: (DocumentInitialMetadata) -> DocumentSaveHandler,
   private val metadataStore: DocumentIoMetadataStore? = null,
 ) {
+  fun removeMetadata(documentId: DocumentId) {
+    metadataStore?.remove(documentId)
+  }
+
   suspend fun load(
     plan: DocumentLoadPlan,
     initialMetadata: DocumentInitialMetadata,
