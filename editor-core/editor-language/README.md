@@ -1,40 +1,54 @@
 # editor-language
 
-`:editor-core:editor-language` 是 ZeroStudio 的**编程语言能力平台**：负责语言身份识别、Language Profile、能力描述、Provider 注册/路由、语言功能契约和结果校验。它为代码编辑器与 IDE 工程能力提供统一的语言扩展入口。
+`:editor-core:editor-language` 是 ZeroStudio 的 **Language Intelligence Platform（语言智能平台）**。参考 IntelliJ IDEA / IntelliJ Platform、Visual Studio Code 和 Android Studio 的公开能力体系，面向代码编辑器、IDE、DSL、脚本、配置文件和工程语言场景提供长期语言基础设施。
 
-本模块不等同于语法高亮引擎，也不依赖 ATS 作为唯一技术路线。ATS 可作为一种结构查询 Provider，为代码折叠、Outline、结构导航、Text Object、内联候选和规则分析提供语法事实；编译器、Regex/Text、项目索引、元数据和自定义 Parser 也可以独立或组合提供语言能力。LSP 协议、客户端、服务器和对应 Provider/Adapter 源码全部归 `:editor-core:editor-lsp`，不得进入本模块。
-
-**明确排除：TSH 引擎源码、TSH/ATS 高亮执行链、Highlight Capture、语法颜色/主题映射、LSP 协议/客户端/服务器/适配源码和最终绘制。** 这些实现不得迁入本模块。Tree-sitter/TSH Native 生命周期由独立引擎/适配边界管理；全部 LSP 相关源码统一归 `:editor-core:editor-lsp`；文档和 Piece Tree 归 document-engine；最终呈现归 editor-presentation。
+它不是轻量 LanguageId/Profile 注册表，也不是单一 ATS 包装层。目标覆盖语言身份与配置、语法/结构模型、符号/作用域/引用/类型事实、Capability Catalog、Provider 平台、代码智能、检查与快速修复、重构分析、格式化、索引契约、嵌入语言、模板和扩展生态。
 
 ## 设计文档
 
-- [editor-language 完整架构、功能场景与开发计划](docs/editor-language-comprehensive-design.md)
-- [editor-language 模块边界摘要](docs/editor-language.md)
-- [ATS/TSH 适配边界说明](docs/editor-language-ats.md)
+- [完整语言智能平台架构、功能目录、应用场景与开发计划](docs/editor-language-comprehensive-design.md)
+- [模块边界摘要](docs/editor-language.md)
+- [ATS 结构能力适配边界](docs/editor-language-ats.md)
+
+## 参考产品能力
+
+- **IntelliJ IDEA**：PSI/AST 思想、Resolve、Reference、Stub Index、Code Insight、Inspection、Intention、Quick Fix、Refactoring、Structure View、Language Injection、Live Templates。
+- **VS Code**：Declarative/Programmatic Language Features、Completion、Hover、Signature Help、Navigation、Code Actions、CodeLens、Inlay Hints、Folding、Formatting、Snippets、Workspace Symbols 和扩展贡献模型。
+- **Android Studio**：Android Project Model、Gradle、Manifest、资源、布局、Compose、Lint 和构建上下文；Android 专用实现由对应 Android/Project 模块提供。
 
 ## 核心能力域
 
-- Language Identity：LanguageId、扩展名/MIME/shebang 识别、别名和混合语言识别。
-- Language Profile：语言版本、Grammar/工具链配置、项目覆盖和 Profile revision。
-- Capability Model：Folding、Symbols、Navigation、Completion、Hover、Diagnostics、Formatting、Refactoring 等能力声明。
-- Provider Platform：ATS、Tree-sitter、Compiler、Regex/Text、Index、Rule、Custom Provider 的注册、路由、组合和生命周期；LSP Provider 的实现不属于本模块。
-- Structural Features：Outline、Folding、Delimiter、Text Object、结构导航、嵌入语言边界。
-- Semantic Features：通过本模块允许的通用语义 Provider 契约接入补全、定义/引用、诊断、类型和重构候选；LSP 实现由 editor-lsp 独立提供并由宿主组合。
-- Result Integrity：文档版本、语言配置版本、Provider provenance、范围、完整性、置信度、预算和取消状态。
+- Language Foundation：Identity、Descriptor、Dialect、Profile、Language Configuration。
+- Syntax & Structure：中立结构模型、Grammar 元数据、增量解析契约、Folding、Outline、Text Object。
+- Semantic Model：Symbol、Scope、Reference、Resolve、Type Facts、Import/Module。
+- Code Intelligence：Completion、Hover、Signature、Navigation、Inspection、Quick Fix、Refactoring、Formatting。
+- IDE Features：CodeLens/Inlay 数据、Documentation、Templates、Code Generation、Structural Search。
+- Workspace Intelligence：符号/引用/依赖索引契约、项目上下文和增量失效。
+- Polyglot：Embedded/Injected Languages、Template、Schema、DSL。
+- Extension Platform：Language Pack、Rule Pack、Provider Manifest、兼容性和安全卸载。
+- Runtime Quality：版本一致性、缓存、取消、预算、可观测性和大文档性能。
+
+## 严格模块边界
+
+**不包含 TSH/Tree-sitter 高亮执行引擎、Highlight Capture、高亮缓存、语法颜色映射和绘制实现。** ATS 仅作为可选结构事实来源，通过独立适配边界提供结构能力。
+
+**不包含任何 LSP 源码。** LSP 协议、LSP4J、JSON-RPC、Client、Server、Transport、会话、进程管理、LSP Provider/Adapter 全部唯一归属 `:editor-core:editor-lsp`。editor-language 不依赖 editor-lsp、不定义 LSP 专用 SPI；由上层宿主组合两个模块。
+
+文档、Piece Tree、分页、文件读写、事务、UI 绘制、Android 工程模型和构建执行均由对应模块负责。
 
 ## 当前实现状态
 
-当前已有符号 Provider 路由实现 `DocumentSymbolResolverImpl`；它不代表完整语言平台已实现。Language Registry、Profile、Capability Router、通用 Provider SPI、ATS 结构 Provider、非 ATS Provider、嵌入语言路由和端到端宿主接线仍需按设计文档分阶段建设。
+当前已有符号 Provider 路由实现 `DocumentSymbolResolverImpl`；它不代表完整语言平台已实现。Language Foundation、Capability Platform、Syntax/Semantic Model、各类真实 Provider、索引、重构、嵌入语言和宿主接线均需按完整设计分阶段开发。
 
-Grammar-Kit convention plugin 已配置，不等于已有 Grammar 输入或生成的语言语法。任何能力均需分别记录 SPEC、CONTRACT、SOURCE、WIRED、BUILD、UNIT_TEST、INSTRUMENTED、DEVICE、PERF 状态。
+Grammar-Kit convention plugin 已配置，不等于 Grammar 输入或生成语法已经存在。功能状态必须分别记录 SPEC、CONTRACT、SOURCE、WIRED、BUILD、UNIT_TEST、INTEGRATION_TEST、DEVICE、PERF。
 
-## 约束
+## 开发约束
 
-- 复用 editor-api 的文档身份、版本、范围和快照契约；不重复定义文档真相。
+- 复用 editor-api 的文档身份、版本、范围和快照契约。
 - 不把 ATS 结构事实当作类型系统或跨文件语义结论。
-- 不允许 TSH 高亮源码进入本模块。
-- 不在 Provider 中直接修改文档或执行 UI 操作。
-- 不在主线程执行解析、编译器或大型索引任务；LSP 任务及其调度由 editor-lsp 管理。
+- Provider 不直接修改文档或执行 UI 操作；修改通过 Edit Plan 交给 runtime/document transaction。
+- 不在主线程执行解析、编译器或大型索引任务。
 - 大文档使用版本稳定的有界快照/窗口，禁止默认整文件展开。
-- 所有异步结果必须携带版本并拒绝过期结果。
+- 异步结果必须携带版本并拒绝过期结果。
+- 不允许 editor-language 依赖 editor-lsp、editor-presentation、Android App 或具体 TSH Native 实现。
 - 保留迁移源码的许可证与来源声明。
