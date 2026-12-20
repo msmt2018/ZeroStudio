@@ -297,6 +297,88 @@
 | 254 | `reference/core-api/src/com/intellij/psi/util/UnsupportedNodeElementTypeException.java` | util | PsiCache.kt / PsiTreeUtil.kt / PsiSmartPointers.kt | PARTIAL |
 | 255 | `reference/core-api/src/com/intellij/psi/util/psiTreeUtil.kt` | util | PsiCache.kt / PsiTreeUtil.kt / PsiSmartPointers.kt | PARTIAL |
 
+## 3.1 根级 PsiElement.java 逐 API 审计（当前处理项）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiElement.java`
+
+ZeroStudio 主候选：`src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElement.kt`
+
+参考文件定义 51 个抽象/显式方法签名、1 个默认方法和 2 个默认集合方法（textMatches 有两个重载），以及 EMPTY_ARRAY、ARRAY_FACTORY 两个静态常量。✓ 仅表示当前语义已有可确认对应；✗ 表示缺失、仅部分相似或行为未证明。本文件整体状态仍为 ✗ 未完成。
+
+| # | IntelliJ 参考 API | ZeroStudio 当前对应 | 状态 | 缺口/审计说明 |
+|---:|---|---|:---:|---|
+| 1 | EMPTY_ARRAY | 无 | ✗ | 缺少可复用空元素数组常量；Kotlin List/Sequence 不能视为数组工厂等价物。 |
+| 2 | ARRAY_FACTORY | 无 | ✗ | 缺少按数量创建 PsiElement 数组的工厂契约。 |
+| 3 | getProject() | 无 | ✗ | 无 Project 中立上下文接口与元素归属校验。 |
+| 4 | getLanguage() | SnapshotPsiFile.identity.languageId（仅文件可取） | ✗ | 元素本身无 LanguageDescriptor；无统一语言访问契约。 |
+| 5 | getManager() | 无 | ✗ | 缺少 PsiManager 中立运行时服务及元素等价/生命周期入口。 |
+| 6 | getChildren() | PsiElement.children(pageSize) | ✗ | 已有分页 Sequence，但不是完整数组 API；复合节点/叶节点暴露策略未定义。 |
+| 7 | getParent() | PsiElement.parent | ✓ | 有父节点访问；仍需补测失效父节点、根节点与快照关闭行为。 |
+| 8 | getFirstChild() | firstChild() | ✓ | 有首子节点查询；需验证分页后端边界和空子节点行为。 |
+| 9 | getLastChild() | lastChild(pageSize) | ✗ | 通过遍历 Sequence 取末项，不具备有界/高效尾页定位语义。 |
+| 10 | getNextSibling() | 无 | ✗ | 缺少稳定兄弟定位；需考虑分页和快照一致性。 |
+| 11 | getPrevSibling() | 无 | ✗ | 缺少稳定兄弟定位。 |
+| 12 | getContainingFile() | 无 | ✗ | 只有根节点包装；没有通用祖先文件定位和非文件节点语义。 |
+| 13 | getTextRange() | range | ✗ | 有范围字段，但参考是文档文本坐标；当前范围为 UTF-8 byte 坐标，必须明确并提供无损转换契约。 |
+| 14 | getTextRangeInParent() | 无 | ✗ | 缺少父相对范围及父子坐标一致性验证。 |
+| 15 | getStartOffsetInParent() | 无 | ✗ | 缺少父相对起始偏移计算。 |
+| 16 | getTextLength() | range.length 可间接计算 | ✗ | 当前是 UTF-8 字节长度，不是参考文本字符长度。 |
+| 17 | findElementAt(offset) | findElementAt(byteOffset) | ✗ | 有按字节偏移查找；参考参数为文本偏移，边界/叶节点语义与复杂度需统一。 |
+| 18 | findReferenceAt(offset) | 无 | ✗ | 缺少引用偏移查询和多引用重叠优先级策略。 |
+| 19 | getTextOffset() | 无 | ✗ | 缺少导航文本偏移/name identifier 偏移契约。 |
+| 20 | getText() | text(textProvider) | ✗ | 当前要求外部提供文本读取器；缺少绑定文档版本的无参文本读取。 |
+| 21 | textToCharArray() | 无 | ✗ | 缺少字符数组快照语义和大文件内存预算策略。 |
+| 22 | getNavigationElement() | PsiTarget / PsiNavigatable（独立扩展） | ✗ | 缺少主契约默认 self-target 和替代目标关系。 |
+| 23 | getOriginalElement() | 无 | ✗ | 缺少原始元素/派生元素映射。 |
+| 24 | textMatches(CharSequence) | 无 | ✗ | 缺少无整段复制的范围比较。 |
+| 25 | textMatches(PsiElement) | 无 | ✗ | 缺少跨快照版本校验后的元素文本比较。 |
+| 26 | textContains(char) | 无 | ✗ | 缺少字符扫描/编码语义。 |
+| 27 | accept(visitor) | accept(visitor) | ✓ | 有基础单节点分派；需要扩展 visitor 类型分派和节点类别覆盖。 |
+| 28 | acceptChildren(visitor) | 无 | ✗ | 缺少仅访问直接子节点的 visitor 入口及停止/取消语义。 |
+| 29 | copy() | 无 | ✗ | 缺少文件副本/元素映射、独立 Resolve 上下文和快照所有权语义。 |
+| 30 | add(element) | 无 | ✗ | 缺少 PSI 修改事务及新插入元素映射。 |
+| 31 | addBefore(element, anchor) | 无 | ✗ | 缺少锚点校验、事务和修改结果映射。 |
+| 32 | addAfter(element, anchor) | 无 | ✗ | 缺少锚点校验、事务和修改结果映射。 |
+| 33 | checkAdd(element) | 无 | ✗ | 缺少只校验不修改的结构规则接口。 |
+| 34 | addRange(first, last) | 无 | ✗ | 缺少同父节点连续区间复制/插入语义。 |
+| 35 | addRangeBefore(first, last, anchor) | 无 | ✗ | 缺少区间与锚点校验及原子插入。 |
+| 36 | addRangeAfter(first, last, anchor) | 无 | ✗ | 缺少区间与锚点校验及原子插入。 |
+| 37 | delete() | 无 | ✗ | 缺少写事务、只读文件约束和失效状态传播。 |
+| 38 | checkDelete() | 无 | ✗ | 缺少只校验不修改的删除规则接口。 |
+| 39 | deleteChildRange(first, last) | 无 | ✗ | 缺少连续子区间删除与原子性。 |
+| 40 | replace(newElement) | Tree replaceSubtree（底层能力） | ✗ | 底层树替换不是 PSI 元素级 replace；缺少节点身份映射、文本提交、事务与事件语义。 |
+| 41 | isValid() | isValid | ✗ | 有快照可查性检查，但未覆盖永久失效、删除、重解析、关闭快照及文档提交状态的完整规则。 |
+| 42 | isWritable() | 无 | ✗ | 缺少文件/元素只读策略。 |
+| 43 | getOwnDeclarations() | 无 | ✗ | 缺少元素自有声明集合入口；不能以 Scope Processor 代替。 |
+| 44 | getOwnReferences() | PsiReferenceElement.references()（不等价） | ✗ | 缺少独立 own-reference 集合及外部贡献引用区分。 |
+| 45 | getReference() | PsiReferenceElement.references() | ✗ | 仅有列表接口；缺少首个关联引用的明确方法。 |
+| 46 | getReferences() | PsiReferenceElement.references() | ✗ | 列表与数组容器不同；还需确认 reference service/contributor 汇总语义。 |
+| 47 | getCopyableUserData(key) | 无 | ✗ | 缺少类型安全 Key 与复制时数据传播策略。 |
+| 48 | putCopyableUserData(key, value) | 无 | ✗ | 缺少线程安全写入、删除空值和 copy 生命周期语义。 |
+| 49 | processDeclarations(processor, state, lastParent, place) | PsiScopeProcessing.process(chain, processor, initialState) | ✗ | 当前缺少 lastParent、place、ResolveState 逐级传递及元素自有声明调用链。 |
+| 50 | getContext() | parent（不等价） | ✗ | 缺少可覆盖的 Resolve 上下文关系。 |
+| 51 | isPhysical() | 无 | ✗ | 缺少物理文件/合成文件/注入片段来源标记及事件语义。 |
+| 52 | getResolveScope() | 无 | ✗ | 缺少元素级 Resolve Scope。 |
+| 53 | getUseScope() | 无 | ✗ | 缺少元素级 Use Scope。 |
+| 54 | getNode() | LanguageElement / Tree records（不等价） | ✗ | 缺少稳定 PSI 节点视图；禁止泄漏 parser-native AST，但需提供中立 Node facade。 |
+| 55 | getOwnDeclarations() default | 无 | ✗ | 缺少默认空不可变集合行为及 OverrideOnly 扩展点替代。 |
+| 56 | getOwnReferences() default | 无 | ✗ | 缺少默认空不可变集合行为及 OverrideOnly 扩展点替代。 |
+| 57 | getTextRangeInParent() default | 无 | ✗ | 缺少按父相对起点与文本长度生成范围的默认实现。 |
+| 58 | isEquivalentTo(another) | isSamePsiElement(other)（内部函数） | ✗ | 当前按 ID/range/snapshot identity 比较；没有可由 PsiManager 统一定义的语言语义等价规则。 |
+| 59 | toString() | Kotlin 默认实现 | ✗ | 未定义稳定、非用户展示的诊断格式；也未约束不得触发昂贵文本读取。 |
+
+**计数说明：** 参考 Java 文件中方法入口为 54 个（包含两个默认集合方法和一个默认范围方法；textMatches 两个重载计为两个），另有两个常量。上表把默认方法拆开列出，并将 toString 与等价方法独立审计，故审计行数为 59；行数不是方法总数。
+
+### 本文件完成条件
+
+- [ ] 建立 ZeroStudio 自有 Project/Language/Manager/Scope/Node/UserData/Modification/Navigation 中立契约，不引入 com.intellij.*。
+- [ ] 补齐元素树访问、父相对范围、文本访问、兄弟定位、引用查询和 Visitor 子树访问。
+- [ ] 补齐 copyable user data、own declarations/references、context、resolve/use scope、physical/original/navigation target。
+- [ ] 实现 PSI 修改事务：add/addBefore/addAfter/range operations/delete/deleteChildRange/replace，以及 checkAdd/checkDelete。
+- [ ] 定义 UTF-8 byte offset 与语言文本 offset 的双向映射；不能把字节长度直接冒充字符长度。
+- [ ] 定义快照关闭、删除、增量重解析、文档提交前后元素永久失效语义。
+- [ ] 对所有方法入口和常量建立测试；通过最新 HEAD CI 后才可将此文件标记 ✓ 已完成开发。
+
 ## 4. 当前 ZeroStudio 生产源码清单（候选，不代表逐项等价）
 
 | # | ZeroStudio 生产源码相对路径 |
