@@ -209,11 +209,11 @@ This is a **source implementation pass**, not a verified release. No Gradle comp
 
 - The host supplies the atomic Piece Tree replacement callback for reload because editor-api does not currently expose a public atomic storage-replacement operation.
 - Recovery full-replacement records are checkpoint-backed; replay delegates the actual Piece Tree restore to a host callback and validates the resulting DocumentVersion.
-- Output encoding preview/apply is implemented. Source re-decode is rejected until it can be performed as an atomic reload transaction.
+- Source re-decode now reopens original provider bytes, strictly decodes using the requested charset/BOM, and delegates replacement to the host atomic reload transaction.
 - Malformed input supports strict rejection or replacement. Opaque-byte preservation primitives exist but are not wired because editor-api has no opaque decode policy.
-- External SHA-256 fingerprinting exists as a cancellable utility; automatic fingerprint persistence/fallback is not wired into the monitor.
+- Successful streaming open stores an exact source SHA-256 fingerprint; the external monitor uses it as a fallback when provider revision/size/mtime cannot detect changes.
 - Generic SAF output cannot promise atomic replacement. Requests requiring it fail rather than silently downgrade.
-- I/O operation progress and dispatcher primitives exist, but progress/metrics are not yet injected into every coordinator.
+- DocumentIoRuntime centralizes read/write/codec dispatchers, bounded metrics and redacted traces. Loader, file provider, recovery stores and fingerprinting accept the shared runtime; host must inject one shared instance for cross-component aggregation.
 
 See [document-io-complete-design.md](document-io-complete-design.md) and [document-io-source-file-map-complete.md](document-io-source-file-map-complete.md) for normative architecture, exact source/test paths and remaining gates.
 
