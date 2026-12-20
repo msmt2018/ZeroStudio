@@ -52,12 +52,6 @@ interface PsiReferenceElement : PsiElement {
   fun references(): List<PsiReference>
 }
 
-interface PsiReference {
-  val range: TextRange
-  val canonicalText: String
-  fun resolve(): PsiElement?
-}
-
 interface PsiFile : PsiElement {
   val identity: LanguageFileIdentity
   val isComplete: Boolean
@@ -80,7 +74,10 @@ open class SnapshotPsiElement internal constructor(
   final override val range: TextRange get() = element().range
   final override val name: String? get() = element().name
   final override val parent: PsiElement?
-    get() = parentId?.let { SnapshotPsiElement(it, structure, null) }
+    get() = parentId?.let { parent ->
+      val parentRecord = structure.find(parent) ?: return@let null
+      SnapshotPsiElement(parent, structure, parentRecord.parentId)
+    }
   final override val isValid: Boolean
     get() = runCatching { structure.find(id) != null }.getOrDefault(false)
 
@@ -103,9 +100,10 @@ open class SnapshotPsiElement internal constructor(
     if (byteOffset < ownRange.start.byteOffset || byteOffset >= ownRange.end.byteOffset) return null
     var current: PsiElement = this
     while (true) {
-      val child = current.children().firstOrNull {
-        byteOffset >= it.range.start.byteOffset && byteOffset < it.range.end.byteOffset
-      } ?: return current
+      val child = current.children()
+        .filter { byteOffset >= it.range.start.byteOffset && byteOffset < it.range.end.byteOffset }
+        .minByOrNull { it.range.end.byteOffset - it.range.start.byteOffset }
+        ?: return current
       current = child
     }
   }
