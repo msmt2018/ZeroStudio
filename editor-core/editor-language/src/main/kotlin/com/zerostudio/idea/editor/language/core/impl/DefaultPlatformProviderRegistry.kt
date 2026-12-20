@@ -1,13 +1,16 @@
 package com.zerostudio.idea.editor.language.core.impl
 
 import com.zerostudio.idea.editor.language.core.api.CapabilityDescriptor
-import com.zerostudio.idea.editor.language.core.api.CapabilityId
 import com.zerostudio.idea.editor.language.core.api.PlatformDisposable
 import com.zerostudio.idea.editor.language.core.api.PlatformResourceScope
 import com.zerostudio.idea.editor.language.core.api.ProviderAvailability
+import com.zerostudio.idea.editor.language.core.api.ProviderCompositionPolicy
 import com.zerostudio.idea.editor.language.core.api.ProviderDescriptor
 import com.zerostudio.idea.editor.language.core.api.ProviderId
 import com.zerostudio.idea.editor.language.core.api.ProviderScope
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
@@ -17,15 +20,17 @@ interface RegisteredPlatformProvider : PlatformDisposable {
 }
 
 /** Immutable request dimensions used by the provider selector. */
-data class ProviderSelectionRequest(
+class ProviderSelectionRequest(
   val languageId: String,
   val capability: CapabilityDescriptor,
   val scope: ProviderScope,
   availableContextKeys: Set<String> = emptySet(),
   excludedProviderIds: Set<ProviderId> = emptySet(),
 ) {
-  val availableContextKeys: Set<String> = availableContextKeys.toSet()
-  val excludedProviderIds: Set<ProviderId> = excludedProviderIds.toSet()
+  val availableContextKeys: Set<String> =
+    Collections.unmodifiableSet(LinkedHashSet(availableContextKeys))
+  val excludedProviderIds: Set<ProviderId> =
+    Collections.unmodifiableSet(LinkedHashSet(excludedProviderIds))
 
   init {
     require(languageId.isNotBlank())
@@ -38,6 +43,25 @@ data class SelectedPlatformProvider(
   val registryGeneration: Long,
 )
 
+/**
+ * A reference-counted provider handle. The provider remains alive until this lease is closed,
+ * even if it is concurrently unregistered or the registry is disposed.
+ */
+class PlatformProviderLease internal constructor(
+  val provider: RegisteredPlatformProvider,
+  val registryGeneration: Long,
+  private val releaseAction: () -> Unit,
+) : AutoCloseable {
+  private val closed = AtomicBoolean(false)
+
+  val isClosed: Boolean
+    get() = closed.get()
+
+  override fun close() {
+    if (closed.compareAndSet(false, true)) releaseAction()
+  }
+}
+
 /** Read-only view of the provider registry. */
 interface PlatformProviderRegistry : PlatformDisposable {
   val generation: Long
@@ -46,23 +70,33 @@ interface PlatformProviderRegistry : PlatformDisposable {
 
   fun unregister(id: ProviderId): Boolean
 
+  /** Point-in-time lookup. Use [acquire] when the provider will be invoked. */
   fun find(id: ProviderId): RegisteredPlatformProvider?
 
   fun snapshot(): List<ProviderDescriptor>
 
+  /** Point-in-time selection. Use [acquire] for lifetime-safe invocation. */
   fun select(request: ProviderSelectionRequest): List<SelectedPlatformProvider>
+
+  /** Acquires lifetime-safe handles for all providers matching the request. */
+  fun acquire(request: ProviderSelectionRequest): List<PlatformProviderLease>
 }
 
 /**
- * Thread-safe registry with deterministic selection and close-safe provider ownership.
+ * Thread-safe registry with deterministic selection and deferred disposal.
  *
- * Registry mutations affect subsequent selections only. A selection is a point-in-time snapshot;
- * providers must still make their own request/session lifetime safe. Registry disposal closes all
- * currently registered providers exactly once.
+ * Removing a provider prevents new acquisitions immediately. Existing leases remain valid and
+ * the provider is disposed exactly once after the final lease is released.
  */
 class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
+  private class Entry(val provider: RegisteredPlatformProvider) {
+    var leases: Int = 0
+    var retired: Boolean = false
+    var disposalClaimed: Boolean = false
+  }
+
   private val lock = ReentrantLock()
-  private val providers = LinkedHashMap<ProviderId, RegisteredPlatformProvider>()
+  private val providers = LinkedHashMap<ProviderId, Entry>()
   private var currentGeneration = 0L
   private var disposed = false
 
@@ -70,106 +104,139 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
     get() = lock.withLock { currentGeneration }
 
   override fun register(provider: RegisteredPlatformProvider): Boolean {
-    val descriptor = provider.descriptor
+    val id = provider.descriptor.id
     val accepted = lock.withLock {
       check(!disposed) { "Platform provider registry is disposed" }
-      if (providers.containsKey(descriptor.id)) {
-        false
-      } else {
-        providers[descriptor.id] = provider
+      if (providers.containsKey(id)) false
+      else {
+        providers[id] = Entry(provider)
         currentGeneration++
         true
       }
     }
     if (!accepted) {
-      provider.dispose()
+      val alreadyRegisteredInstance = lock.withLock { providers[id]?.provider === provider }
+      if (!alreadyRegisteredInstance) provider.dispose()
     }
     return accepted
   }
 
   override fun unregister(id: ProviderId): Boolean {
-    val removed = lock.withLock {
+    val retiredEntry = lock.withLock {
       check(!disposed) { "Platform provider registry is disposed" }
-      providers.remove(id)?.also { currentGeneration++ }
-    } ?: return false
-    removed.dispose()
+      val entry = providers.remove(id) ?: return false
+      entry.retired = true
+      currentGeneration++
+      claimDisposalIfUnused(entry)
+    }
+    retiredEntry?.dispose()
     return true
   }
 
   override fun find(id: ProviderId): RegisteredPlatformProvider? =
     lock.withLock {
       check(!disposed) { "Platform provider registry is disposed" }
-      providers[id]
+      providers[id]?.provider
     }
 
   override fun snapshot(): List<ProviderDescriptor> =
     lock.withLock {
       check(!disposed) { "Platform provider registry is disposed" }
-      providers.values.map { it.descriptor }
+      providers.values.map { it.provider.descriptor }
         .sortedWith(compareByDescending<ProviderDescriptor> { it.priority }.thenBy { it.id.value })
     }
 
   override fun select(request: ProviderSelectionRequest): List<SelectedPlatformProvider> =
     lock.withLock {
       check(!disposed) { "Platform provider registry is disposed" }
-      val selected = providers.values
-        .asSequence()
-        .filter { it.descriptor.id !in request.excludedProviderIds }
-        .filter { it.descriptor.availability == ProviderAvailability.ENABLED }
-        .filter { it.descriptor.supportsLanguage(request.languageId) }
-        .filter { it.descriptor.supports(request.capability.id) }
-        .filter { it.descriptor.scope.ordinal <= request.scope.ordinal }
-        .filter { request.availableContextKeys.containsAll(it.descriptor.requiredContextKeys) }
-        .sortedWith(
-          compareByDescending<RegisteredPlatformProvider> { it.descriptor.priority }
-            .thenBy { it.descriptor.id.value },
-        )
-        .toList()
-
-      val policySelected = when (request.capability.compositionPolicy) {
-        com.zerostudio.idea.editor.language.core.api.ProviderCompositionPolicy.AUTHORITATIVE_SINGLE ->
-          selected.take(1)
-        com.zerostudio.idea.editor.language.core.api.ProviderCompositionPolicy.FALLBACK_CHAIN,
-        com.zerostudio.idea.editor.language.core.api.ProviderCompositionPolicy.MERGE,
-        com.zerostudio.idea.editor.language.core.api.ProviderCompositionPolicy.AGGREGATE,
-        com.zerostudio.idea.editor.language.core.api.ProviderCompositionPolicy.STREAMING_AGGREGATE,
-        com.zerostudio.idea.editor.language.core.api.ProviderCompositionPolicy.PARTITIONED_PARALLEL,
-        com.zerostudio.idea.editor.language.core.api.ProviderCompositionPolicy.NESTED_ROUTING -> selected
-      }
-
-      policySelected.map { SelectedPlatformProvider(it, currentGeneration) }
+      selectEntries(request).map { SelectedPlatformProvider(it.provider, currentGeneration) }
     }
+
+  override fun acquire(request: ProviderSelectionRequest): List<PlatformProviderLease> =
+    lock.withLock {
+      check(!disposed) { "Platform provider registry is disposed" }
+      val selectedGeneration = currentGeneration
+      selectEntries(request).map { entry ->
+        entry.leases++
+        PlatformProviderLease(entry.provider, selectedGeneration) { release(entry) }
+      }
+    }
+
+  private fun selectEntries(request: ProviderSelectionRequest): List<Entry> {
+    val selected = providers.values
+      .asSequence()
+      .filter { it.provider.descriptor.id !in request.excludedProviderIds }
+      .filter { it.provider.descriptor.availability == ProviderAvailability.ENABLED }
+      .filter { it.provider.descriptor.supportsLanguage(request.languageId) }
+      .filter { it.provider.descriptor.supports(request.capability.id) }
+      // A longer-lived provider may serve a narrower request; the reverse is unsafe.
+      .filter { it.provider.descriptor.scope.ordinal >= request.scope.ordinal }
+      .filter { request.availableContextKeys.containsAll(it.provider.descriptor.requiredContextKeys) }
+      .sortedWith(
+        compareByDescending<Entry> { it.provider.descriptor.priority }
+          .thenBy { it.provider.descriptor.id.value },
+      )
+      .toList()
+
+    return when (request.capability.compositionPolicy) {
+      ProviderCompositionPolicy.AUTHORITATIVE_SINGLE -> selected.take(1)
+      ProviderCompositionPolicy.FALLBACK_CHAIN,
+      ProviderCompositionPolicy.MERGE,
+      ProviderCompositionPolicy.AGGREGATE,
+      ProviderCompositionPolicy.STREAMING_AGGREGATE,
+      ProviderCompositionPolicy.PARTITIONED_PARALLEL,
+      ProviderCompositionPolicy.NESTED_ROUTING -> selected
+    }
+  }
+
+  private fun release(entry: Entry) {
+    val toDispose = lock.withLock {
+      check(entry.leases > 0) { "Provider lease count underflow" }
+      entry.leases--
+      claimDisposalIfUnused(entry)
+    }
+    toDispose?.dispose()
+  }
+
+  /** Must be called while holding [lock]. */
+  private fun claimDisposalIfUnused(entry: Entry): RegisteredPlatformProvider? {
+    if (!entry.retired || entry.leases != 0 || entry.disposalClaimed) return null
+    entry.disposalClaimed = true
+    return entry.provider
+  }
 
   override fun dispose() {
     val toDispose = lock.withLock {
       if (disposed) return
       disposed = true
       currentGeneration++
-      val values = providers.values.toList()
+      val entries = providers.values.toList()
       providers.clear()
-      values
+      entries.forEach { it.retired = true }
+      entries.mapNotNull(::claimDisposalIfUnused)
     }
+    disposeAll(toDispose, "Failed to dispose platform providers")
+  }
 
+  private fun disposeAll(resources: List<PlatformDisposable>, message: String) {
     var failure: Throwable? = null
-    toDispose.forEach { provider ->
+    resources.forEach { resource ->
       try {
-        provider.dispose()
+        resource.dispose()
       } catch (error: Throwable) {
-        if (failure == null) {
-          failure = error
-        } else {
-          failure!!.addSuppressed(error)
-        }
+        val previous = failure
+        if (previous == null) failure = error else previous.addSuppressed(error)
       }
     }
-    failure?.let { throw IllegalStateException("Failed to dispose platform providers", it) }
+    failure?.let { throw IllegalStateException(message, it) }
   }
 }
 
-/** Reverse-order, idempotent resource owner. */
+/** Reverse-order resource owner with identity-based, exactly-once registration. */
 class DefaultPlatformResourceScope : PlatformResourceScope {
   private val lock = ReentrantLock()
   private val resources = ArrayList<PlatformDisposable>()
+  private val identities = IdentityHashMap<PlatformDisposable, Boolean>()
   private var disposed = false
 
   override val isDisposed: Boolean
@@ -177,37 +244,47 @@ class DefaultPlatformResourceScope : PlatformResourceScope {
 
   override fun register(resource: PlatformDisposable): Boolean {
     val accepted = lock.withLock {
-      if (disposed) false else {
+      if (disposed || identities.containsKey(resource)) false
+      else {
         resources += resource
+        identities[resource] = true
         true
       }
     }
-    if (!accepted) resource.dispose()
+    if (!accepted) {
+      val alreadyOwned = lock.withLock { identities.containsKey(resource) }
+      if (!alreadyOwned) resource.dispose()
+    }
     return accepted
   }
 
   override fun detach(resource: PlatformDisposable): Boolean =
     lock.withLock {
-      if (disposed) false else resources.remove(resource)
+      if (disposed || !identities.containsKey(resource)) false
+      else {
+        identities.remove(resource)
+        val index = resources.indexOfFirst { it === resource }
+        if (index >= 0) resources.removeAt(index)
+        true
+      }
     }
 
   override fun dispose() {
     val toDispose = lock.withLock {
       if (disposed) return
       disposed = true
-      resources.asReversed().toList().also { resources.clear() }
+      resources.asReversed().toList().also {
+        resources.clear()
+        identities.clear()
+      }
     }
-
     var failure: Throwable? = null
     toDispose.forEach { resource ->
       try {
         resource.dispose()
       } catch (error: Throwable) {
-        if (failure == null) {
-          failure = error
-        } else {
-          failure.addSuppressed(error)
-        }
+        val previous = failure
+        if (previous == null) failure = error else previous.addSuppressed(error)
       }
     }
     failure?.let { throw IllegalStateException("Failed to dispose platform resources", it) }
