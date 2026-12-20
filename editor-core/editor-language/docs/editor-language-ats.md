@@ -1,6 +1,6 @@
 # ATS 结构能力适配边界（不包含 TSH 高亮实现）
 
-本文说明 ATS/Tree-sitter 作为语言结构 Provider 时，与 `:editor-core:editor-language` 的协作边界。它不是 TSH 引擎源码迁移计划，也不授权把 TSH 高亮实现放入 editor-language。
+本文说明 ATS/Tree-sitter 作为语言结构 Provider 时，与 `:editor-core:editor-language` 的协作边界。它不是 TSH 引擎源码迁移计划，也不授权把 TSH 高亮实现放入 editor-language。本文不定义 LSP 协议或 LSP Provider；全部 LSP 相关源码统一归 `:editor-core:editor-lsp`。
 
 ## 1. 定位
 
@@ -68,9 +68,9 @@ TSH/Tree-sitter 引擎继续由 Android-Windbell-TreeSitter 项目及其独立�
 | 独立 ATS Adapter | 将引擎结构事实映射到 editor-language 的 Folding/Symbol/TextObject 等 Provider 契约 |
 | `:editor-core:editor-presentation` | 折叠区域呈现、Decoration、Inline UI 和绘制 |
 | `:editor-core:editor-runtime` | 用户动作、编辑命令和文档事务协调 |
-| `:editor-core:editor-lsp` | LSP 语义 Provider 的协议/传输/会话实现 |
+| `:editor-core:editor-lsp` | 独立实现全部 LSP 协议、客户端、Provider/Adapter、传输和服务器生命周期；与 ATS 结构适配无源码耦合 |
 
-ATS Adapter 可以复用外部 TSH 的语法树与查询能力，但不能把 TSH 高亮管线作为 editor-language 的依赖前提。若未来决定保留独立 Gradle Adapter 模块，应以实际依赖和维护成本为依据，不为历史名称创建空模块。
+ATS Adapter 可以复用外部 TSH 的语法树与查询能力，但不能把 TSH 高亮管线作为 editor-language 的依赖前提；ATS Adapter 不承担 LSP 协议或服务器适配职责。若未来决定保留独立 Gradle Adapter 模块，应以实际依赖和维护成本为依据，不为历史名称创建空模块。
 
 ## 6. 依赖与版本
 
