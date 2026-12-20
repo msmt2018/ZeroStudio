@@ -8,9 +8,9 @@ import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.document.io.api.DocumentIoStage
 import com.zerostudio.idea.editor.document.io.encoding.BomCodec
 import com.zerostudio.idea.editor.document.io.encoding.TextDecoderPipeline
+import com.zerostudio.idea.editor.document.io.internal.DocumentIoRuntime
 import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
 import com.zerostudio.idea.editor.document.io.metadata.LineEndingTracker
-import com.zerostudio.idea.editor.document.io.internal.DocumentIoRuntime
 import com.zerostudio.idea.editor.document.storage.PieceTreeEditorDocument
 import kotlinx.coroutines.CancellationException
 import java.io.FilterInputStream
@@ -25,6 +25,7 @@ class StreamingDocumentLoader(
   private val runtime: DocumentIoRuntime = DocumentIoRuntime(),
 ) {
   private val decoderPipeline = decoder ?: TextDecoderPipeline(dispatcher = runtime.dispatchers.codec)
+
   fun removeMetadata(documentId: DocumentId) {
     metadataStore?.remove(documentId)
   }
@@ -46,25 +47,25 @@ class StreamingDocumentLoader(
         bytes = { it.bytesRead },
       ) {
         decoderPipeline.decode(
-        input = BomCodec.strip(fingerprintInput, plan.bom),
-        charset = plan.charset,
-        invalidPolicy = if (plan.strictDecoding) InvalidByteSequencePolicy.REJECT else InvalidByteSequencePolicy.REPLACE,
-        unmappablePolicy = if (plan.strictDecoding) UnmappableCharacterPolicy.REJECT else UnmappableCharacterPolicy.REPLACE,
-        onProgress = { bytesRead, characters ->
-          onProgress?.invoke(
-            DocumentLoadProgress(
-              DocumentIoStage.DECODING,
-              bytesRead + BomCodec.byteLength(plan.bom),
-              plan.input.metadata.byteLength,
-              characters,
-            ),
-          )
-        },
-      }
- { chunk ->
-        lineEndings.accept(chunk)
-        builder.appendDecodedChunk(chunk)
-        decodedCharacters = Math.addExact(decodedCharacters, chunk.length.toLong())
+          input = BomCodec.strip(fingerprintInput, plan.bom),
+          charset = plan.charset,
+          invalidPolicy = if (plan.strictDecoding) InvalidByteSequencePolicy.REJECT else InvalidByteSequencePolicy.REPLACE,
+          unmappablePolicy = if (plan.strictDecoding) UnmappableCharacterPolicy.REJECT else UnmappableCharacterPolicy.REPLACE,
+          onProgress = { bytesRead, characters ->
+            onProgress?.invoke(
+              DocumentLoadProgress(
+                DocumentIoStage.DECODING,
+                bytesRead + BomCodec.byteLength(plan.bom),
+                plan.input.metadata.byteLength,
+                characters,
+              ),
+            )
+          },
+        ) { chunk ->
+          lineEndings.accept(chunk)
+          builder.appendDecodedChunk(chunk)
+          decodedCharacters = Math.addExact(decodedCharacters, chunk.length.toLong())
+        }
       }
       val eol = lineEndings.finish()
       val loadedMetadata = initialMetadata.withLineEndingStatistics(
@@ -97,7 +98,9 @@ class StreamingDocumentLoader(
       try {
         metadataStore?.put(document.id, loadedMetadata)
         val bytes = Math.addExact(stats.bytesRead, BomCodec.byteLength(plan.bom).toLong())
-        onProgress?.invoke(DocumentLoadProgress(DocumentIoStage.COMPLETED, bytes, plan.input.metadata.byteLength, decodedCharacters))
+        onProgress?.invoke(
+          DocumentLoadProgress(DocumentIoStage.COMPLETED, bytes, plan.input.metadata.byteLength, decodedCharacters),
+        )
         return DocumentLoadResult(document, loadedMetadata, bytes, decodedCharacters)
       } catch (failure: Throwable) {
         metadataStore?.remove(document.id)
