@@ -6,8 +6,7 @@ import com.intellij.openapi.options.UiDslUnnamedConfigurable
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.Internal
-class InlineDocAdditionalHandlerEP : ConfigurableEP<InlineDocsAdditionalConfigurable>() {
-}
+class InlineDocAdditionalHandlerEP : ConfigurableEP<InlineDocsAdditionalConfigurable>()
 
 @ApiStatus.Internal
 abstract class InlineDocsAdditionalConfigurable : UiDslUnnamedConfigurable.Simple() {

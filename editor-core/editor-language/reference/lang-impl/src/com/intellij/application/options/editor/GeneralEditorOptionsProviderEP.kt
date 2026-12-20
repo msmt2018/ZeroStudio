@@ -8,5 +8,4 @@ import com.intellij.openapi.options.UnnamedConfigurable
 /**
  * Allow to provide additional 'Editor | General' options
  */
-internal class GeneralEditorOptionsProviderEP : ConfigurableEP<UnnamedConfigurable>(ApplicationManager.getApplication()) {
-}
+internal class GeneralEditorOptionsProviderEP : ConfigurableEP<UnnamedConfigurable>(ApplicationManager.getApplication())
