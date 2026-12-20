@@ -3,6 +3,7 @@ package com.zerostudio.idea.editor.language.psi.api
 import com.zerostudio.idea.editor.api.language.LanguageDescriptor
 import java.util.Collections
 import java.util.LinkedHashMap
+import kotlinx.coroutines.CancellationException
 
 /**
  * Context resolved for one source file before language substitution.
@@ -160,6 +161,8 @@ class DefaultPsiLanguageSubstitutionService : PsiLanguageSubstitutionService {
     for (registration in ordered) {
       val language = try {
         registration.substitutor.substitute(context, baseLanguage)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
       } catch (_: Exception) {
         null
       } ?: continue
