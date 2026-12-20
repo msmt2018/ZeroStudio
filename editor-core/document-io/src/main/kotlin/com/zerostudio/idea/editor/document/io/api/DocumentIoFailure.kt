@@ -12,6 +12,7 @@ sealed class DocumentIoFailure(
   class ReadOnlyResource(message: String) : DocumentIoFailure(message)
   class AtomicReplaceUnavailable(message: String) : DocumentIoFailure(message)
   class RevisionConflict(message: String) : DocumentIoFailure(message)
+  class SourceChangedDuringOpen(message: String) : DocumentIoFailure(message)
   class InvalidState(message: String) : DocumentIoFailure(message)
   class CorruptData(message: String, cause: Throwable? = null) : DocumentIoFailure(message, cause)
 }
