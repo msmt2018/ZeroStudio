@@ -4,7 +4,7 @@
 
 `:editor-core:editor-language` 是面向编程语言的能力定义、扩展和路由平台。它连接语言身份/配置与各类语言 Provider，为编辑器和 IDE 其他模块提供统一的 Folding、Outline、Navigation、Symbols、Completion、Diagnostics、Formatting、Refactoring 等能力契约。
 
-本模块的核心不在于“实现一种高亮方式”，而在于让同一语言可以组合 ATS、Tree-sitter、LSP、Compiler、Regex/Text、项目索引、Schema、规则引擎和自定义 Parser 等不同技术实现。
+本模块的核心不在于“实现一种高亮方式”，而在于让同一语言可以组合 ATS、Tree-sitter、Compiler、Regex/Text、项目索引、Schema、规则引擎和自定义 Parser 等不同技术实现。LSP 协议及其 Provider/Adapter 源码统一归 `editor-lsp`，不属于 editor-language 的 Provider 实现范围。
 
 ## 责任范围
 
@@ -14,7 +14,7 @@
 - Provider 注册、发现、能力路由、优先级、组合、取消和生命周期；
 - 语言功能的输入输出契约、范围/版本校验、来源和置信度；
 - 本地结构能力：Outline、Folding、括号匹配、Text Object、结构导航；
-- 语义能力的 Provider 接入契约：Completion、Hover、Definition、References、Diagnostics、Formatting、Refactoring；
+- 与语义能力有关的通用功能模型（Completion、Hover、Definition、References、Diagnostics、Formatting、Refactoring）；不定义 LSP 协议模型、LSP Provider/Adapter 或服务器交互契约；
 - 混合/嵌入语言的父子语言范围和 Provider 路由；
 - 语言 Profile、规则包和 Provider 扩展机制。
 
@@ -32,7 +32,7 @@ ATS 结构匹配不能单独证明类型、重载、符号绑定、跨文件引�
 - TSH 高亮缓存、颜色/主题映射；
 - 高亮结果到 TextStyle/Decoration 的呈现实现。
 
-外部 TSH/Tree-sitter 引擎通过独立适配边界提供结构事实。最终绘制归 editor-presentation；LSP 协议/传输/Server 生命周期归 editor-lsp。
+外部 TSH/Tree-sitter 引擎通过独立适配边界提供结构事实。最终绘制归 editor-presentation；所有 LSP 协议、传输、客户端、Provider/Adapter、Server 生命周期和服务器进程源码统一归 editor-lsp。
 
 ## Provider 技术路线
 
@@ -41,7 +41,7 @@ ATS 结构匹配不能单独证明类型、重载、符号绑定、跨文件引�
 | ATS/Tree-sitter Structural | Folding、Outline、结构导航、Text Object、语法规则事实 |
 | Regex/Text | 简单 DSL、标记、轻量结构和文本规则 |
 | Compiler | 类型、编译诊断、精确符号、格式化和重构分析 |
-| LSP | Completion、Hover、Definition、References、Diagnostics、Code Actions 等 |
+| editor-lsp 外部能力（由宿主组合） | Completion、Hover、Definition、References、Diagnostics、Code Actions 等；实现源码不在本模块 |
 | Project Index | 跨文件符号、引用、调用/继承关系和工程上下文 |
 | Schema/Metadata | JSON/YAML/XML/SQL/API Schema 的验证、导航和补全 |
 | Custom/AI Provider | DSL 或扩展功能；AI 结果需标记建议性和置信度 |
@@ -52,8 +52,12 @@ ATS 结构匹配不能单独证明类型、重载、符号绑定、跨文件引�
 - document-engine/document-paging：文档存储和有界文本窗口。
 - editor-runtime：命令、输入和用户动作执行。
 - editor-presentation：折叠显示、Decoration、Inline UI 和绘制。
-- editor-lsp：LSP4J、传输、客户端与服务器生命周期。
+- editor-lsp：独占全部 LSP 协议模型、JSON-RPC、传输、客户端、Provider/Adapter、服务器进程及会话生命周期；editor-language 不依赖 editor-lsp。
 - editor-core：宿主装配语言注册表、Profile 和 Provider。
+
+## 依赖边界
+
+`editor-language` 不依赖 `editor-lsp`，不定义 LSP 协议或专用 Provider SPI，也不包含 LSP Client、Server、Transport、JSON-RPC、LSP4J、进程管理和适配实现。需要将 LSP 能力用于编辑器时，由上层宿主（如 editor-core/App）同时装配 editor-language 与 editor-lsp，并在宿主集成边界完成能力映射；不得反向把 LSP 实现放回 editor-language。
 
 ## 当前状态
 
