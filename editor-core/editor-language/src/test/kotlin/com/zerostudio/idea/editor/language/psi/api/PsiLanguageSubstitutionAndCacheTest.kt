@@ -4,6 +4,8 @@ import com.zerostudio.idea.editor.api.language.LanguageDescriptor
 import com.zerostudio.idea.editor.api.language.LanguageId
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
+import com.zerostudio.idea.editor.api.model.TextOffset
+import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.language.api.FrontendId
 import com.zerostudio.idea.editor.language.api.LanguageFileIdentity
 import kotlinx.coroutines.runBlocking
@@ -58,6 +60,22 @@ class PsiLanguageSubstitutionAndCacheTest {
       "fallback",
       service.substitute(context(), language("plain"))?.language?.id?.value,
     )
+  }
+
+  @Test
+  fun qualifiedNameSegmentsPreserveCustomSeparatorAndEnvelope() {
+    val segments = PsiQualifiedNameSegments(
+      segments = listOf(
+        PsiQualifiedNameSegment("com", TextRange(TextOffset(0), TextOffset(3))),
+        PsiQualifiedNameSegment("sample", TextRange(TextOffset(5), TextOffset(11))),
+        PsiQualifiedNameSegment("Thing", TextRange(TextOffset(13), TextOffset(18))),
+      ),
+      separator = "::",
+    )
+
+    assertEquals("com::sample::Thing", segments.qualifiedName)
+    assertEquals(0L, segments.rangeInElement.start.byteOffset)
+    assertEquals(18L, segments.rangeInElement.end.byteOffset)
   }
 
   @Test
