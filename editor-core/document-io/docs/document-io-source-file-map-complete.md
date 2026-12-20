@@ -178,6 +178,7 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 - provider/StorageProviderRegistryTest.kt
 
 ### Load/encoding/metadata
+- load/DocumentOpenConsistencyGuardTest.kt
 - load/DocumentOpenCoordinatorTest.kt
 - load/PieceTreeDocumentBuilderTest.kt
 - load/StreamingDocumentLoaderTest.kt
@@ -225,6 +226,8 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 - save/OutputCommitCapabilityPolicyTest.kt
 - save/SaveOperationRegistryTest.kt
 - external/ExternalObservationPolicyTest.kt
+- internal/IoBenchmarkFixturesTest.kt
+- internal/IoOperationScopeTest.kt
 - internal/IoBenchmarkFixturesTest.kt
 - internal/IoMetricsRecorderTest.kt
 - benchmark/DocumentOpenBenchmark.kt
@@ -291,3 +294,11 @@ Do not add these blindly. Verify that no current class already owns the responsi
 | HOST_WIRE | Host supplies reload swap, recovery restore/catalog and transaction-listener wiring. |
 
 No gate can be inferred from stale commits, source presence or test source presence.
+
+## 7. Implementation pass status (2026-12-20)
+
+The implementation branch currently contains 91 production Kotlin source files, 60 JVM test source files and one Android instrumentation test source file. The source tree includes the added provider identity/capability boundaries, open consistency guard, structured operation scope, encoding sample round-trip validator, save target registry and atomicity policy, external observation/source registries, host reload transaction contract, recovery startup scanner/quarantine/durability DTO, redacted trace sink, benchmark fixtures and host binding/health DTOs.
+
+The following are intentionally not separate source files: `RecoveryJournalHeader.kt` because `RecoveryJournalCodec` already writes a magic/schema/length/checksum frame for each record; `RecoveryJournalRotationManager.kt` because segmented rotation requires a crash-safe manifest design; `OpaqueByteSpanCodec.kt` because opaque byte spans need editor-api/document-engine semantics; and `LineEndingEditReconciler.kt` because edit-to-EOL reconciliation remains owned by the host transaction boundary unless that ownership is explicitly moved.
+
+Implemented source presence is not proof of complete wiring. In particular, source re-decode, periodic observation scheduling, provider watcher attachment, trace/metrics injection, recovery durability state aggregation, startup quarantine automation and atomic host replacement remain host integration gates.
