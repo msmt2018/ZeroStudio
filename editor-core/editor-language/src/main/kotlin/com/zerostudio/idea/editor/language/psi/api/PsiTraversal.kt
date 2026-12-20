@@ -20,7 +20,7 @@ data class PsiTraversalResult(
   val limitReached: Boolean,
 )
 
-/** Iterative bounded traversal; deeply nested syntax does not consume the JVM call stack. */
+/** Iterative bounded traversal with explicit pre-order, post-order and breadth-first semantics. */
 fun PsiElement.walk(
   options: PsiTraversalOptions = PsiTraversalOptions(),
   visitor: (element: PsiElement, depth: Int) -> Boolean,
@@ -30,46 +30,53 @@ fun PsiElement.walk(
   pending.addLast(Entry(this, 0))
   var visited = 0
 
+  fun visit(entry: Entry): Boolean {
+    if (visited >= options.maxElements) return false
+    visited++
+    return visitor(entry.element, entry.depth)
+  }
+
   while (pending.isNotEmpty()) {
-    val current = pending.removeLast()
+    val current = if (options.order == TraversalOrder.BREADTH_FIRST) {
+      pending.removeFirst()
+    } else {
+      pending.removeLast()
+    }
     if (current.depth > options.maxDepth) {
       return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
     }
 
-    if (current.expanded) {
-      if (visited >= options.maxElements) {
+    if (options.order == TraversalOrder.POST_ORDER && !current.expanded) {
+      pending.addLast(current.copy(expanded = true))
+      val children = current.element.children().toList()
+      if (children.isNotEmpty() && current.depth >= options.maxDepth) {
         return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
       }
-      visited++
-      if (!visitor(current.element, current.depth)) {
-        return PsiTraversalResult(visited, stoppedByVisitor = true, limitReached = false)
+      for (index in children.indices.reversed()) {
+        pending.addLast(Entry(children[index], current.depth + 1))
       }
       continue
     }
 
-    if (options.order == TraversalOrder.PRE_ORDER) {
-      if (visited >= options.maxElements) {
+    if (options.order != TraversalOrder.POST_ORDER) {
+      if (!visit(current)) {
+        return PsiTraversalResult(visited, stoppedByVisitor = visited <= options.maxElements && visited > 0, limitReached = visited >= options.maxElements)
+      }
+      val children = current.element.children().toList()
+      if (children.isNotEmpty() && current.depth >= options.maxDepth) {
         return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
       }
-      visited++
-      if (!visitor(current.element, current.depth)) {
-        return PsiTraversalResult(visited, stoppedByVisitor = true, limitReached = false)
+      for (index in children.indices.reversed()) {
+        pending.addLast(Entry(children[index], current.depth + 1))
       }
     } else {
-      pending.addLast(current.copy(expanded = true))
-    }
-
-    val children = current.element.children().toList()
-    if (children.isNotEmpty() && current.depth >= options.maxDepth) {
-      return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
-    }
-    for (index in children.indices.reversed()) {
-      pending.addLast(Entry(children[index], current.depth + 1))
+      if (!visit(current)) {
+        return PsiTraversalResult(visited, stoppedByVisitor = true, limitReached = false)
+      }
     }
   }
 
   return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = false)
 }
 
-/** Returns the deepest element whose half-open byte range contains the offset. */
 fun PsiElement.findDeepestElementAt(byteOffset: Long): PsiElement? = findElementAt(byteOffset)
