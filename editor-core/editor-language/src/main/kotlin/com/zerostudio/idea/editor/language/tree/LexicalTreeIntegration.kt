@@ -1,23 +1,28 @@
 package com.zerostudio.idea.editor.language.tree
 
-import com.zerostudio.idea.editor.api.model.TextRange
+import com.zerostudio.idea.editor.language.api.LanguageFileIdentity
 import com.zerostudio.idea.editor.language.lexing.LexicalToken
+import com.zerostudio.idea.editor.language.lexing.LexingCompleteness
+import com.zerostudio.idea.editor.language.lexing.LexingRequest
 import com.zerostudio.idea.editor.language.lexing.LexingResult
+import com.zerostudio.idea.editor.language.lexing.validateAgainst
 import java.util.ArrayDeque
 import java.util.Collections
 
 /**
- * Converts one validated lexical result into immutable leaf records below an existing composite.
- *
- * The adapter intentionally requires an empty target parent. This prevents duplicate lexical
- * leaves when a caller accidentally applies the same batch twice. Replacing an existing lexical
- * region must be done as an explicit subtree replacement with parser-owned range boundaries.
+ * Converts one complete, revision-validated lexical result into immutable leaf records below an
+ * existing file/composite node. Partial lexical pages are rejected because publishing them as a
+ * complete child list would make the tree snapshot lie about completeness.
  */
 object LexicalTreeIntegration {
   fun appendLeafBatch(
     tree: IndexedSyntaxTree,
     parentId: SyntaxNodeId,
+    request: LexingRequest,
     result: LexingResult,
+    expectedIdentity: LanguageFileIdentity,
+    expectedProviderId: String,
+    expectedProviderRevision: String,
     typeRegistry: LanguageElementTypeRegistry,
     typeIdFor: (LexicalToken) -> LanguageElementTypeId,
     nodeIdFor: (LexicalToken, Int) -> SyntaxNodeId,
@@ -26,9 +31,18 @@ object LexicalTreeIntegration {
   ): IndexedSyntaxTree {
     require(maxTokens > 0)
     require(typeRegistry.languageId == tree.languageId)
+    require(tree.languageId == expectedIdentity.languageId)
+    require(tree.revision == expectedIdentity.frontendRevision)
+    require(request.snapshot.documentId == expectedIdentity.documentId)
+    require(request.snapshot.version == expectedIdentity.documentVersion)
+    result.validateAgainst(request, expectedProviderId, expectedProviderRevision)
+    require(result.completeness == LexingCompleteness.COMPLETE && result.nextOffset == null) {
+      "A partial or truncated lexical result cannot be published as a complete Tree child list"
+    }
     require(result.tokens.size <= maxTokens) {
       "Lexical batch exceeds the Tree leaf-node budget"
     }
+
     val parent = tree.require(parentId)
     val parentType = typeRegistry.require(parent.typeId)
     require(parentType.shape == LanguageElementShape.FILE ||
