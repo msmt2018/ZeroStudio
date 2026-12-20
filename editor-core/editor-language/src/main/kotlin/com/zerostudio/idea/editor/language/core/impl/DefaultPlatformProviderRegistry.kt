@@ -9,6 +9,9 @@ import com.zerostudio.idea.editor.language.core.api.ProviderDescriptor
 import com.zerostudio.idea.editor.language.core.api.ProviderId
 import com.zerostudio.idea.editor.language.core.api.ProviderScope
 import java.util.Collections
+import java.lang.ref.ReferenceQueue
+import java.lang.ref.WeakReference
+import java.util.HashSet
 import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
@@ -83,6 +86,52 @@ interface PlatformProviderRegistry : PlatformDisposable {
 }
 
 /**
+ * Weak identity set used to remember retired provider instances without retaining their object
+ * graphs for the lifetime of a long-running workspace registry.
+ *
+ * Equality is referential rather than provider-defined equality: two provider instances with
+ * equal descriptors or custom equals implementations still have independent lifecycles.
+ */
+private class WeakIdentitySet<T : Any> {
+  private class IdentityReference<T : Any>(
+    value: T,
+    queue: ReferenceQueue<T>? = null,
+  ) : WeakReference<T>(value, queue) {
+    private val identityHash = System.identityHashCode(value)
+
+    override fun hashCode(): Int = identityHash
+
+    override fun equals(other: Any?): Boolean {
+      if (this === other) return true
+      if (other !is IdentityReference<*>) return false
+      val value = get() ?: return false
+      return value === other.get()
+    }
+  }
+
+  private val queue = ReferenceQueue<T>()
+  private val entries = HashSet<IdentityReference<T>>()
+
+  fun add(value: T) {
+    expungeCollected()
+    entries.add(IdentityReference(value, queue))
+  }
+
+  fun contains(value: T): Boolean {
+    expungeCollected()
+    return entries.contains(IdentityReference(value))
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun expungeCollected() {
+    while (true) {
+      val reference = queue.poll() as IdentityReference<T>? ?: return
+      entries.remove(reference)
+    }
+  }
+}
+
+/**
  * Thread-safe registry with deterministic selection and deferred disposal.
  *
  * Removing a provider prevents new acquisitions immediately. Existing leases remain valid and
@@ -97,7 +146,7 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
 
   private val lock = ReentrantLock()
   private val providers = LinkedHashMap<ProviderId, Entry>()
-  private val retiredProviders = Collections.newSetFromMap(IdentityHashMap<RegisteredPlatformProvider, Boolean>())
+  private val retiredProviders = WeakIdentitySet<RegisteredPlatformProvider>()
   private var currentGeneration = 0L
   private var disposed = false
 
