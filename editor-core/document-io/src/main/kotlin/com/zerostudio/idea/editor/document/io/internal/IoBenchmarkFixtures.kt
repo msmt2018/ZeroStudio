@@ -1,7 +1,6 @@
 package com.zerostudio.idea.editor.document.io.internal
 
 import java.io.InputStream
-import java.io.ByteArrayInputStream
 import java.nio.charset.Charset
 
 /** Synthetic bounded fixture factories; no large binary fixture is checked into source control. */
@@ -15,7 +14,7 @@ object IoBenchmarkFixtures {
     require(lineCount >= 0)
     require(lineEnding.isNotEmpty())
     val encodedLine = (line + lineEnding).toByteArray(charset)
-    return RepeatedByteArrayInputStream(encodedLine, lineCount)
+    return RepeatedByteArrayInputStream(encodedLine, lineCount.toLong())
   }
 
   fun repeatedBytes(block: ByteArray, repetitions: Long): InputStream {
@@ -29,6 +28,7 @@ object IoBenchmarkFixtures {
   ) : InputStream() {
     private var remainingBlocks = repetitions
     private var offset = 0
+
     override fun read(): Int {
       while (offset >= block.size) {
         if (remainingBlocks <= 0L || block.isEmpty()) return -1
@@ -37,6 +37,7 @@ object IoBenchmarkFixtures {
       }
       return block[offset++].toInt() and 0xFF
     }
+
     override fun read(buffer: ByteArray, off: Int, len: Int): Int {
       require(off >= 0 && len >= 0 && off + len <= buffer.size)
       if (len == 0) return 0
