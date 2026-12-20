@@ -184,7 +184,7 @@ fun LexingResult.validateAgainst(
   }
   nextOffset?.let { offset ->
     require(offset in request.startOffset..request.endOffset)
-    require(offset > request.startOffset || request.startOffset == request.endOffset) {
+    require(offset > request.startOffset) {
       "Lexical continuation must advance beyond the requested start"
     }
   }
