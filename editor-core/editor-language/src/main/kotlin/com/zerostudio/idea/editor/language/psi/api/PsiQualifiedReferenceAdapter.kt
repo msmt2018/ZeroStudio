@@ -59,12 +59,16 @@ data class PsiQualifiedNameSegment(
 }
 
 /** Validated decomposition of a qualified reference into source-ordered segments. */
-class PsiQualifiedNameSegments(segments: Collection<PsiQualifiedNameSegment>) {
+class PsiQualifiedNameSegments(
+  segments: Collection<PsiQualifiedNameSegment>,
+  val separator: String = ".",
+) {
   val segments: List<PsiQualifiedNameSegment> =
     Collections.unmodifiableList(segments.toList())
 
   init {
     require(this.segments.isNotEmpty())
+    require(separator.isNotEmpty())
     var previousEnd = -1L
     this.segments.forEach { segment ->
       require(segment.rangeInElement.start.byteOffset >= previousEnd) {
@@ -75,7 +79,7 @@ class PsiQualifiedNameSegments(segments: Collection<PsiQualifiedNameSegment>) {
   }
 
   val qualifiedName: String
-    get() = segments.joinToString(".") { it.text }
+    get() = segments.joinToString(separator) { it.text }
 
   val rangeInElement: TextRange
     get() = TextRange(
