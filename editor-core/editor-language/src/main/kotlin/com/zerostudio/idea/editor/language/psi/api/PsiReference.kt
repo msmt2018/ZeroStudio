@@ -20,8 +20,7 @@ interface PsiReference {
 
   fun isReferenceTo(target: PsiElement): Boolean {
     val resolved = resolve() ?: return false
-    return resolved.id == target.id &&
-      resolved.range.start.byteOffset == target.range.start.byteOffset
+    return resolved.isSamePsiElement(target)
   }
 
   fun variants(): List<PsiCompletionVariant> = emptyList()
@@ -44,6 +43,12 @@ interface PsiPolyVariantReference : PsiReference {
 
   override fun resolve(): PsiElement? =
     multiResolve().firstOrNull { it.isValid }?.element
+
+  override fun isReferenceTo(target: PsiElement): Boolean =
+    multiResolve().asSequence()
+      .filter { it.isValid }
+      .mapNotNull { it.element }
+      .any { it.isSamePsiElement(target) }
 }
 
 /** Immutable resolve result. */
@@ -59,3 +64,17 @@ data class SnapshotPsiResolveResult(
 /** Creates a stable defensive copy of resolution candidates. */
 fun immutableResolveResults(values: Collection<PsiResolveResult>): List<PsiResolveResult> =
   Collections.unmodifiableList(values.toList())
+
+
+internal fun PsiElement.isSamePsiElement(other: PsiElement): Boolean {
+  if (id != other.id || range != other.range) return false
+  val thisIdentity = (this as? SnapshotPsiElement)?.snapshotIdentity
+    ?: (this as? PsiFile)?.identity
+  val otherIdentity = (other as? SnapshotPsiElement)?.snapshotIdentity
+    ?: (other as? PsiFile)?.identity
+  return if (thisIdentity != null || otherIdentity != null) {
+    thisIdentity != null && thisIdentity == otherIdentity
+  } else {
+    this === other
+  }
+}
