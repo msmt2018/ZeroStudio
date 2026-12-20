@@ -43,7 +43,7 @@ class DefaultLanguageFrontendRegistryTest {
     val java = TestFrontend("frontend.java", supportedLanguageIds = setOf("java"))
     val limited = TestFrontend(
       "frontend.limited",
-      capabilities = LanguageFrontendCapabilities(syntaxStructure = false),
+      frontendCapabilities = LanguageFrontendCapabilities(syntaxStructure = false),
     )
     val valid = TestFrontend("frontend.valid")
     listOf(java, limited, valid).forEach {
@@ -124,7 +124,7 @@ class DefaultLanguageFrontendRegistryTest {
       override val id = FrontendId(frontendId)
       override val revision = "1"
       override val supportedLanguages = supportedLanguageIds.toSet()
-      override val capabilities = frontendCapabilities
+      override val frontendCapabilities = frontendCapabilities
 
       override suspend fun open(
         file: LanguageFile,
