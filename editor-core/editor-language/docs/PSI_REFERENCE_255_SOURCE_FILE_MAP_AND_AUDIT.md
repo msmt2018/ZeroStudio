@@ -1381,3 +1381,95 @@ public interface PsiWhiteSpace extends PsiElement {
 - [ ] 只有 API、真实调用链和测试均具备证据后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 目前只具备单范围 `PsiReference.rangeInElement`；没有多范围引用与对应范围运算工具。并且坐标单位与 IntelliJ 参考 API 不同，不能将单范围字段直接视为完整兼容。
+
+
+## 3.15 ResolveResult.java 逐 API 审计（第十五个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/ResolveResult.java`
+
+### 参考源码公开契约
+
+`ResolveResult` 是表示 `PsiPolyVariantReference` 解析结果的接口。源码直接声明：
+
+1. `ResolveResult[] EMPTY_ARRAY`：可复用的空结果数组，用于避免重复分配。
+2. `@Nullable PsiElement getElement()`：返回解析目标；允许无目标。
+3. `boolean isValidResult()`：表示本次解析是否遇到问题、结果是否有效。
+
+该接口本身没有声明构造器、默认实现、集合语义、缓存/生命周期或线程安全保证。其 Javadoc 将 `PsiElementResolveResult` 列为关联实现。注意：`getElement() == null` 与 `isValidResult() == false` 是接口允许表达的组合；接口没有声明两者必须互相蕴含。
+
+### 关联参考实现边界
+
+本次为理解接口的实际使用语义，同时读取了 `PsiElementResolveResult.java` 与 `EmptyResolveResult.java`，但它们仍是独立参考文件，不计入本节的逐文件完成数量。
+
+- `PsiElementResolveResult` 保存非空 `PsiElement` 和 `validResult`；单参数构造器默认 valid=true，双参数构造器允许显式 false。
+- 该实现的 `equals/hashCode` 只基于 element，不将 validResult 纳入相等性。
+- `createResults(Collection)` 和 varargs 工厂对 null/empty 输入返回 `ResolveResult.EMPTY_ARRAY`；非空输入逐项包装为 `PsiElementResolveResult`。
+- `EmptyResolveResult` 是 final singleton，`INSTANCE` 的 element 为 null、valid 为 false。
+- 上述行为属于关联实现的源码事实，不能反向扩大为 `ResolveResult` 接口本身的强制契约。尤其 varargs 工厂的参数注解与内部包装行为应在独立审计 `PsiElementResolveResult.java` 时继续逐项核对。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiReference.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiResolution.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiReferenceProviders.kt`
+
+当前 `PsiReference.kt` 声明：
+
+```kotlin
+interface PsiResolveResult {
+  val element: PsiElement?
+  val isValid: Boolean
+}
+```
+
+以及 `SnapshotPsiResolveResult(element, isValid)` 数据类。它与参考接口有两个直接对应属性：nullable element 与有效性标志；并且通过 init 约束 `isValid == true` 时 element 必须非 null。该约束比参考接口声明更严格，属于 ZeroStudio 自身约束，不能描述为参考接口要求。
+
+现有差异/未证实项：
+
+1. 名称和访问方式不同：`PsiResolveResult.element/isValid` 对应参考 `ResolveResult.getElement()/isValidResult()`，但没有 Java 风格兼容方法或显式适配层。
+2. 没有发现可复用的空结果数组/空结果常量。
+3. 没有发现等价的空结果 singleton（null element + invalid）。
+4. 没有发现统一的 collection/varargs 批量包装工厂。
+5. `immutableResolveResults` 仅将已有结果集合复制并包装为只读 List；它不是 `createResults`，不会把 `PsiElement` 集合逐项转换成结果对象。
+6. `PsiPolyVariantReference.multiResolve()` 返回 `List<PsiResolveResult>`，而不是参考接口所处 Java API 的结果数组。集合形态本身可以是 ZeroStudio 的有意设计，但需要明确兼容适配边界。
+7. `SnapshotPsiResolveResult` 默认有效性由 `element?.isValid == true` 推导；参考接口没有规定默认值。其 data class 相等性包含 element 和 isValid 两字段，不能等同于关联参考实现 `PsiElementResolveResult` 的 element-only equality。
+
+`PsiResolution.kt` 中的 `PsiResolveOutcome` 和 `PsiResolveHelper` 是 resolver/outcome 层，不会自动补齐 ResolveResult 的空值对象、工厂、数组常量或相等性语义。`PsiReferenceProviders.kt` 负责 reference provider 注册，也不是 resolve-result 实现。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | ResolveResult 结果接口 | `PsiResolveResult` | PARTIAL | 语义接近，但名称/访问器不同且没有显式兼容适配。 |
+| 2 | nullable resolve element | `element: PsiElement?` | ✓ API 对应 | 允许无目标，与参考 nullable 契约一致。 |
+| 3 | validity flag | `isValid: Boolean` | PARTIAL | 对应概念存在；valid=true 时强制 element 非空，是 ZeroStudio 额外约束。 |
+| 4 | 可复用 EMPTY_ARRAY | 未发现 | ✗ | 没有空数组常量；当前多解析 API 使用 List。 |
+| 5 | empty invalid singleton | 未发现 | ✗ | 没有 `EmptyResolveResult.INSTANCE` 等价对象。 |
+| 6 | 结果对象的构造/默认语义 | `SnapshotPsiResolveResult` | PARTIAL | 默认值由 element validity 推导；参考接口自身没有规定默认构造语义。 |
+| 7 | 结果集合批量创建 | `immutableResolveResults` | ✗ | 只复制已有结果，不提供 PsiElement 集合/varargs 到结果对象的包装工厂。 |
+| 8 | 多解析结果承载 | `multiResolve(): List<PsiResolveResult>` | PARTIAL | 支持多结果列表，但没有参考 Java 数组形态或适配层。 |
+| 9 | 相等性语义 | data class 默认相等性 | ✗ | 包含 validity；参考 `PsiElementResolveResult` 关联实现只按 element 比较。该项是关联实现差异，不是 ResolveResult 接口本身要求。 |
+
+### 关键语义边界
+
+1. **接口契约与实现契约分开计数**：`ResolveResult` 只声明空数组常量、nullable element getter 和 validity getter。element-only equality、工厂和 singleton 来自关联实现类，不能误记成接口强制要求。
+2. **空目标与无效结果不是同一概念**：接口允许 nullable element；ZeroStudio 当前又限制 valid=true 必须有 element。应明确 unresolved、invalidated、ambiguous/no-target 等状态是否需要不同表示，不能让 null 单独承载所有失败原因。
+3. **有效性与快照一致性**：ZeroStudio 结果绑定 snapshot PSI element 的有效性。后续实现需要定义结果产生后 snapshot 失效时，`isValid` 是创建时快照值还是动态检查；当前 data class 默认值在构造时求值，显式传入的值也不会自动刷新。
+4. **空结果复用与集合 API**：参考提供 EMPTY_ARRAY 是分配优化。ZeroStudio 使用 List 是可接受的架构差异候选，但应明确空列表是否共享、是否不可变，以及 Java/插件边界是否需要数组适配。
+5. **批量工厂的输入约束**：参考 `PsiElementResolveResult.createResults` 对 null/empty collection 返回 EMPTY_ARRAY；该工厂属于另一个参考文件，后续审计时应独立验证其 nullability、元素有效性和异常行为。
+
+### 本文件完成条件
+
+- [ ] 明确 `PsiResolveResult` 与参考 `ResolveResult` 的映射策略：保留 Kotlin idiomatic API，或增加明确的兼容 adapter。
+- [ ] 定义无目标、无效、失效快照及 unresolved 结果的状态模型，说明 valid 与 element nullable 的约束。
+- [ ] 定义 resolve result 的时间语义：validity 是创建时状态还是基于 snapshot/document revision 动态验证。
+- [ ] 决定是否提供共享空结果常量/empty singleton；若使用 List 替代数组，记录其分配与不可变性契约。
+- [ ] 为 PSI element 集合提供受校验的批量结果包装 API（若需要兼容参考工厂），并保持输入顺序。
+- [ ] 明确 data class equality/hashCode 是否有意包含 validity；若需要参考实现兼容，增加专用结果类并测试 element-only equality。
+- [ ] 增加 null element、invalid element、valid-with-null、empty list、重复目标、快照失效和集合不可变性测试。
+- [ ] 将结果有效性与实际 resolver/multiResolve 消费链连接，验证调用方不会把 invalid/null result 当成成功目标。
+- [ ] 只有生产 API、调用链与测试均通过后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 已有 nullable element 与 validity 两个核心字段，但缺少空结果常量/对象、批量包装工厂及显式兼容映射；并且快照有效性与参考接口的时间语义尚未完成定义。
