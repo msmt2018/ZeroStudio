@@ -673,3 +673,40 @@ ZeroStudio 候选映射：
 
 **当前状态：✗ 未完成。** 本节只完成参考契约与现有候选实现差异审计。
 
+## 3.6 PsiFileWithOneLanguage.java 逐 API 审计（第六个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiFileWithOneLanguage.java`
+
+该参考类型是一个无新增方法的标记接口，继承 `PsiFile`。其语义不是“文件当前只有一个解析器”，而是文件 PSI 树中元素属于单一主语言，编辑器根据光标位置进行语言识别时不必为惰性元素重新解析。参考注释明确区分 HTML 这类同一 PSI 树混合多语言节点的文件，与 C/C++ 这类主 PSI 树为单语言的文件；注入语言不必然破坏该标记语义。
+
+ZeroStudio 候选映射：
+
+- `psi/api/PsiElement.kt`：`PsiFile`。
+- `psi/api/PsiFileViewProvider.kt`：`SingleLanguagePsiFileViewProvider`、`MultiLanguagePsiFileViewProvider`。
+- `psi/api/PsiLanguageInjection.kt`：注入语言边界（需核对实际类型与行为）。
+
+| # | IntelliJ 参考 API / 契约 | ZeroStudio 当前对应 | 状态 | 缺口/审计说明 |
+|---:|---|---|:---:|---|
+| 1 | `PsiFileWithOneLanguage extends PsiFile` | `PsiFile` + `SingleLanguagePsiFileViewProvider` | ✗ | 当前没有对应的文件标记接口；单语言 ViewProvider 是 provider 层描述，不能替代文件对象可查询的类型契约。 |
+| 2 | 主 PSI 树单一语言语义 | `baseLanguageId` / `languages` | ✗ | Provider 的 languages 集合描述已注册视图数量，不足以证明单棵 PSI 树内所有节点语言归属；多视图与单树混合语言必须区分。 |
+| 3 | 光标语言识别不需因惰性节点重新解析 | 无 | ✗ | 缺少可由编辑器消费的稳定单语言保证及惰性节点语言判定契约。 |
+| 4 | 注入语言不必然使主 PSI 树成为多语言树 | `PsiLanguageInjection` 候选 | ✗ | 尚无测试证明注入片段与宿主主 PSI 树语言标记的关系；不能简单以存在 injection 就否定或确认该标记。 |
+
+### 文件级语义边界
+
+- 这是标记接口，没有独立方法、字段或常量；API parity 的关键在继承关系和标记可见性，而不是增加无意义方法。
+- `SingleLanguagePsiFileViewProvider` 只证明 provider 以一个语言视图初始化，不证明 PSI 树节点不会嵌入其他语言节点。
+- `MultiLanguagePsiFileViewProvider` 的多语言视图可能对应同一物理文件的不同 PSI 根；参考注释讨论的是单棵 PSI 树内元素的语言属性，两种情况不能混为一谈。
+- 单语言标记必须在文件创建、增量重解析、惰性节点展开、语言注入和 ViewProvider 更新后保持正确；错误标记会导致编辑器跳过必要语言解析。
+
+### 本文件完成条件
+
+- [ ] 增加继承 `PsiFile` 的中立单语言文件标记接口。
+- [ ] 定义主 PSI 树单语言与同一文件多 PSI roots 的区别。
+- [ ] 定义注入语言是否影响宿主单语言标记的规则。
+- [ ] 定义惰性节点展开和增量重解析后的标记稳定性。
+- [ ] 增加混合语言 HTML、单语言源文件、多 PSI roots、注入语言和惰性节点测试。
+- [ ] 通过最新 HEAD CI 后才可将本文件标记 ✓ 已完成开发。
+
+**当前状态：✗ 未完成。** 当前没有 ZeroStudio 对应标记接口，且没有足够测试证明其语义。
+
