@@ -4,7 +4,7 @@
 >
 > 目标模块：`:editor-core:editor-language`
 >
-> 本文特别约束：**editor-language 不承载 TSH 引擎及其语法高亮实现源码**。它建设的是面向编程语言的通用能力平台。ATS 可以作为一种结构事实提取技术，为折叠、内联、符号、代码分析等功能提供输入，但 ATS/TSH 不是整个模块的唯一技术路线。
+> 本文特别约束：**editor-language 不承载 TSH 引擎及其语法高亮实现源码，也不承载任何 LSP 协议、客户端、服务器、传输或适配实现源码**。它建设的是面向编程语言的通用能力平台。ATS 可以作为一种结构事实提取技术，为折叠、内联、符号、代码分析等功能提供输入，但 ATS/TSH 不是整个模块的唯一技术路线。所有 LSP 相关源码统一归 `:editor-core:editor-lsp`。
 
 ## 1. 模块定位
 
@@ -13,15 +13,15 @@
 它不等同于：
 - 语法高亮引擎；
 - Tree-sitter 或 TSH/ATS 引擎；
-- LSP 客户端或语言服务器进程管理器；
+- LSP 协议/客户端/Provider/Adapter 或语言服务器进程管理器；
 - 编译器、完整类型系统或项目索引数据库；
 - 编辑器渲染器、文档存储或命令执行器。
 
-它解决的核心问题是：**对于同一个语言或语言家族，如何组合本地语法分析、ATS 结构查询、编译器分析、LSP 服务、规则引擎和用户扩展，为编辑器及其他模块提供一致、可替换、可组合的语言功能。**
+它解决的核心问题是：**对于同一个语言或语言家族，如何统一描述和路由本地语法分析、ATS 结构查询、编译器分析、规则引擎和用户扩展提供的语言能力。LSP 服务由 editor-lsp 实现，并由上层宿主与本模块能力组合，不进入本模块源码或依赖图。**
 
 语言功能既可以依赖 ATS，也可以完全不使用 ATS。例如：
 - ATS/语法树 Provider 提取代码块边界，供 Folding 使用；
-- LSP Provider 返回跨文件定义、引用、类型信息；
+- editor-lsp 可在宿主层提供跨文件定义、引用、类型信息；editor-language 不实现或适配 LSP；
 - 编译器 Provider 提供精确诊断、类型推断或格式化；
 - Regex/词法扫描 Provider 提取简单结构或标记；
 - 自定义规则 Provider 处理 DSL、配置语言、模板语言；
@@ -51,7 +51,7 @@
 - 语言 Provider 的注册、发现、优先级、能力路由、组合策略和生命周期契约。
 - 统一的语言功能输入/输出模型、范围模型、诊断来源、置信度和结果完整性。
 - 本地语言功能的编排契约：符号/Outline、Folding、Bracket/Delimiter、Text Object、语法结构导航、注入语言映射等。
-- 语言级规则、配置、功能开关、Provider 选择策略及扩展点。
+- 语言级规则、配置、功能开关、Provider 选择策略及扩展点；Provider SPI 不包含任何 LSP 专用协议或适配类型。
 - ATS/Tree-sitter/Regex/Compiler/LSP 等实现与编辑器功能之间的中立适配契约。
 - 语言能力的测试夹具、兼容性检查、能力矩阵和可观测性规范。
 
@@ -63,7 +63,7 @@
 | TSH/ATS 高亮规则执行、Highlight Capture、语法颜色映射、主题色解析、语法高亮缓存 | 独立语法高亮适配/呈现模块；不得迁入本模块 |
 | 最终像素绘制、TextStyle、Decoration 绘制、Viewport 绘制 | `:editor-core:editor-presentation` |
 | Piece Tree、文档事务、快照存储、分页与缓存 | `:editor-core:document-engine`、`:editor-core:document-paging` |
-| LSP4J 协议模型、JSON-RPC、传输、Server 进程启动/重启和会话管理 | `:editor-core:editor-lsp` |
+| LSP4J 协议模型、JSON-RPC、传输、客户端、Provider/Adapter、Server 进程启动/重启和会话管理 | `:editor-core:editor-lsp`（全部 LSP 源码唯一归属） |
 | 诊断列表 UI、Problems 面板、Decoration 显示 | analysis/presentation/宿主 UI |
 | 跨文件符号持久化索引、依赖图数据库和 Workspace 文件监视 | 项目分析/索引服务；本模块只定义语言侧输入输出与 Provider 契约 |
 | 执行编辑命令、应用 WorkspaceEdit、保存文件和多文件事务 | editor-runtime、document-engine、document-io、editor-lsp 宿主集成 |
@@ -171,7 +171,7 @@ Profile 表达某个语言在当前工作区/文件中的实际配置：
 - Diagnostics；
 - Inlay Hints。
 
-这些能力可以来自 LSP、编译器、本地索引或自定义 Provider。editor-language 负责统一能力发现和路由契约；LSP 通信及服务器生命周期仍由 editor-lsp 负责。
+这些能力可以由编译器、本地索引或自定义 Provider 提供。LSP 实现可由 editor-lsp 独立提供，但 editor-language 不定义 LSP 协议模型、LSP Provider/Adapter 或专用路由契约；需要组合时由 editor-core/App 等上层宿主完成映射与调度。
 
 ### 5.5 工程级语言分析
 
@@ -195,7 +195,7 @@ Profile 表达某个语言在当前工作区/文件中的实际配置：
 | ATS Structural Provider | 语法事实、ATS 规则集 | 匹配节点、结构事实、范围 | 是 |
 | Regex/Text Provider | 有界文本窗口、规则 | 文本匹配、标记、简单结构 | 否 |
 | Compiler Provider | 工程模型、源码、工具链 | 类型、诊断、符号和格式化 | 否 |
-| LSP Provider | LSP 会话/文档版本 | Completion、Hover、Definition 等 | 否 |
+| 外部语义能力（由宿主提供） | 宿主映射后的能力请求/结果 | Completion、Hover、Definition 等 | 否；LSP 实现位于 editor-lsp |
 | Index Provider | Workspace/文件版本 | 跨文件符号、引用和关系 | 否 |
 | Rule Provider | 语言 Profile、源码事实 | 规则诊断、修复建议 | 否 |
 | User Extension Provider | 受限输入和授权能力 | 自定义语言功能 | 否 |
@@ -300,7 +300,7 @@ HTML + JavaScript + CSS、Markdown + fenced code、Kotlin string template、XML 
 | `:editor-core:editor-runtime` | 提供能力结果，运行时将用户动作转为命令；不在 Provider 内直接修改编辑器状态 |
 | `:editor-core:editor-presentation` | 输出结构范围/语义事实；由呈现层转换为折叠、Decoration、Inline UI |
 | `:editor-core:editor-tools` | Search/Diff 可消费语言识别、结构范围和符号 Provider |
-| `:editor-core:editor-lsp` | 通过 LSP adapter/provider 协作；协议、传输、会话生命周期由 editor-lsp 所有 |
+| `:editor-core:editor-lsp` | 与 editor-language 无直接依赖；LSP 协议、客户端、Provider/Adapter、传输和服务器生命周期全部由 editor-lsp 独立实现，上层宿主负责跨模块组合 |
 | `:editor-core:editor-core` | 宿主装配 LanguageRegistry、Profile、Provider 和用户配置，不直接实现语言解析 |
 | Windbell TSH / Tree-sitter | 通过外部引擎和独立适配边界提供结构事实；TSH 高亮实现不进入本模块 |
 
@@ -308,7 +308,7 @@ HTML + JavaScript + CSS、Markdown + fenced code、Kotlin string template、XML 
 - editor-language 可依赖 editor-api 的稳定契约。
 - 避免依赖 editor-core UI/Compose。
 - 避免依赖 editor-presentation 的具体绘制实现。
-- 不得形成 editor-language ↔ editor-lsp 循环依赖；用 SPI/adapter 或由宿主组合。
+- `editor-language` 不得依赖 `editor-lsp`，也不得定义面向 LSP 的 SPI/Adapter；上层宿主可同时依赖两者并负责能力映射，禁止循环依赖。
 - Native 引擎依赖应通过独立实现适配，不把 JNI 绑定变成所有语言 Provider 的基础依赖。
 
 ## 11. 建议的包结构与文件地图
@@ -473,13 +473,13 @@ Android 设备上验证生命周期切换、后台/前台、低内存、进程�
 | P4 — Local Structural Features | 接入符号、Folding、Delimiter、Text Object、结构导航 Provider | 不依赖 LSP 的本地代码结构能力 |
 | P5 — ATS Structural Adapter | 审计 TSH/ATS API，仅接入结构事实提取；不迁移高亮实现 | ATS 驱动的折叠/符号/结构 Provider |
 | P6 — Non-ATS Providers | 增加 Regex/Text、Compiler、Metadata、Custom DSL Provider | 多技术路线能力组合 |
-| P7 — Semantic/LSP Bridge | 与 editor-lsp 通过 adapter/SPI 连接 | Completion/Hover/Definition/References/Diagnostics 等能力路由 |
+| P7 — Host Semantic Integration | 在 editor-core/App 宿主层组合 editor-language 通用能力模型与 editor-lsp 的独立实现 | Completion/Hover/Definition/References/Diagnostics 等跨模块功能接线；不向 editor-language 添加 LSP 代码 |
 | P8 — Embedded Language | 父子语言 Profile、范围映射和嵌套 Provider 路由 | HTML/JS/CSS/Markdown 等混合语言 |
 | P9 — Project Language Intelligence | 对接 Workspace、构建模型、符号索引和依赖关系 | 跨文件/跨模块语言能力 |
 | P10 — Extension Ecosystem | Profile 包、规则包、Provider 安全和调试诊断 | 可维护的语言扩展生态 |
 | P11 — Quality Gate | 设备、稳定性、大文档和性能验收 | 可发布的语言能力平台 |
 
-阶段依赖必须遵循：稳定文档契约 → 语言身份/Profile → Provider SPI → 本地结构能力 → ATS/非 ATS 实现 → LSP/编译器语义 → 工程级分析。可以并行审计，但不应在基础契约未稳定时批量创建无实现的接口文件。
+阶段依赖必须遵循：稳定文档契约 → 语言身份/Profile → 通用 Provider SPI → 本地结构能力 → ATS/非 ATS 实现 → 编译器/索引语义 → 工程级分析。LSP 实现由 editor-lsp 独立开发；跨模块接线属于 editor-core/App 宿主工作，不作为 editor-language 内部阶段。可以并行审计，但不应在基础契约未稳定时批量创建无实现的接口文件。
 
 ## 16. 当前基线与缺口
 
@@ -497,7 +497,7 @@ Android 设备上验证生命周期切换、后台/前台、低内存、进程�
 - Grammar-Kit 插件已配置不代表 Grammar 输入文件或语言 Grammar 已存在。
 - 模块目录/包名存在不代表功能已接线。
 - ATS/TSH 外部项目存在不代表 ZeroStudio 已集成。
-- editor-lsp 已有基础代码不代表全部 Language Feature 已经通过统一能力路由。
+- editor-lsp 已有基础代码不代表 editor-language 内部存在 LSP Provider；LSP 能力与通用语言能力的组合必须在 editor-core/App 宿主层完成。
 - 当前文档只定义目标架构和验收，不将 SOURCE、WIRED、BUILD、UNIT_TEST、INSTRUMENTED、DEVICE、PERF 状态混为一谈。
 
 ## 17. 完成定义
@@ -524,5 +524,5 @@ Android 设备上验证生命周期切换、后台/前台、低内存、进程�
 - 它能按语言、Profile、版本和能力选择/组合 Provider；
 - 它统一校验结果并把结构/语义事实交给编辑器和其他模块；
 - 它允许 ATS，也允许不使用 ATS 的实现；
-- 它不实现 TSH 高亮引擎，不绘制文本，不管理文档存储，不替代 LSP transport；
+- 它不实现 TSH 高亮引擎，不绘制文本，不管理文档存储，也不包含或依赖任何 LSP 协议/客户端/服务器/Provider/Adapter 源码；LSP 相关实现全部归 editor-lsp；
 - 它为代码编辑器、IDE 工程分析、DSL、脚本、配置语言和未来扩展应用提供语言能力基础。
