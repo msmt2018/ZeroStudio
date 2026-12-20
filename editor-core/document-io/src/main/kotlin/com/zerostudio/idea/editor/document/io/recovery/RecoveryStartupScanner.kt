@@ -50,7 +50,11 @@ class RecoveryStartupScanner(
           (checkpoint == null || valid)
         val quarantined = if (!descriptor.integrity.isValid && quarantineStore != null) {
           val prefixBytes = store.validPrefixBytes()
-          if (prefixBytes != null) quarantineStore.preserveTail(path, prefixBytes) else null
+          if (prefixBytes != null) {
+            val preserved = quarantineStore.preserveTail(path, prefixBytes)
+            store.truncateAfter(descriptor.integrity.lastValidSequence)
+            preserved
+          } else null
         } else null
         result += RecoveryStartupEntry(
           session = descriptor,
