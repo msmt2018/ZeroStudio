@@ -55,7 +55,7 @@ class RecoveryJournalWriter(
         val tail = store.lastRecord()
         lastVersion = tail?.resultVersion
         lastSequence = tail?.sequence
-        acceptedSequence.set(lastSequence ?: 0L)
+        acceptedSequence.accumulateAndGet(lastSequence ?: 0L) { current, update -> maxOf(current, update) }
         durableSequence.set(lastSequence ?: 0L)
         for (command in queue) {
           queuedCommands.decrementAndGet()
@@ -159,22 +159,24 @@ class RecoveryJournalWriter(
   }
 
   fun offer(record: RecoveryRecord): Boolean {
+    queuedCommands.incrementAndGet()
     val sent = queue.trySend(Command.Append(record)).isSuccess
     if (sent) {
       acceptedSequence.accumulateAndGet(record.sequence) { current, update -> maxOf(current, update) }
-      queuedCommands.incrementAndGet()
     } else {
+      queuedCommands.decrementAndGet()
       failureCategory = "QueueSaturated"
     }
     return sent
   }
 
   fun offerFullReplacement(request: RecoveryCheckpointRequest): Boolean {
+    queuedCommands.incrementAndGet()
     val sent = queue.trySend(Command.FullReplacement(request)).isSuccess
     if (sent) {
       acceptedSequence.accumulateAndGet(request.sequence) { current, update -> maxOf(current, update) }
-      queuedCommands.incrementAndGet()
     } else {
+      queuedCommands.decrementAndGet()
       failureCategory = "QueueSaturated"
     }
     return sent
