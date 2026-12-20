@@ -153,7 +153,7 @@ class ProgramStructureResolverImpl(
         if (failure == null) {
           failure = error
         } else {
-          failure.addSuppressed(error)
+          if (failure !== error) failure.addSuppressed(error)
         }
       }
     }
@@ -220,7 +220,7 @@ private class ProviderLeasedProgramStructureSnapshot(
         if (failure == null) {
           failure = releaseError
         } else {
-          failure.addSuppressed(releaseError)
+          if (failure !== releaseError) failure.addSuppressed(releaseError)
         }
       }
     }
