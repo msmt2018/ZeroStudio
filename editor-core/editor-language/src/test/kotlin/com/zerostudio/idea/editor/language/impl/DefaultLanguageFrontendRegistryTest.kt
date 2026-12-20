@@ -21,7 +21,7 @@ class DefaultLanguageFrontendRegistryTest {
     val highA = TestFrontend("frontend.high.a", priority = 10)
     val lexicalOnly = TestFrontend(
       "frontend.lexical",
-      capabilities = LanguageFrontendCapabilities(lexicalTokens = true),
+      frontendCapabilities = LanguageFrontendCapabilities(lexicalTokens = true),
     )
     registry.register(LanguageFrontendRegistration(low.frontend, low.priority))
     registry.register(LanguageFrontendRegistration(highB.frontend, highB.priority))
@@ -40,7 +40,7 @@ class DefaultLanguageFrontendRegistryTest {
   @Test
   fun filtersUnsupportedLanguageAndCapabilities() {
     val registry = DefaultLanguageFrontendRegistry()
-    val java = TestFrontend("frontend.java", languages = setOf("java"))
+    val java = TestFrontend("frontend.java", supportedLanguageIds = setOf("java"))
     val limited = TestFrontend(
       "frontend.limited",
       capabilities = LanguageFrontendCapabilities(syntaxStructure = false),
