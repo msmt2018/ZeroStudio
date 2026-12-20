@@ -36,6 +36,9 @@ class MultiLanguagePsiFileViewProvider(
   init {
     require(baseLanguageId.isNotBlank())
     require(languageFiles.isNotEmpty())
+    require(basePsi.identity.languageId == baseLanguageId) {
+      "Base PSI language does not match baseLanguageId"
+    }
     val copy = LinkedHashMap<String, PsiFile>(languageFiles.size + 1)
     languageFiles.forEach { (languageId, file) ->
       require(languageId.isNotBlank())
@@ -45,7 +48,7 @@ class MultiLanguagePsiFileViewProvider(
       copy[languageId] = file
     }
     val existingBase = copy[baseLanguageId]
-    require(existingBase == null || existingBase.identity == basePsi.identity) {
+    require(existingBase == null || existingBase === basePsi) {
       "Base language view conflicts with basePsi identity"
     }
     copy[baseLanguageId] = basePsi
@@ -90,7 +93,7 @@ class MultiLanguagePsiFileViewProvider(
       try {
         snapshot.close()
       } catch (error: Throwable) {
-        if (failure == null) failure = error else failure?.addSuppressed(error)
+        if (failure == null) failure = error else if (failure !== error) failure?.addSuppressed(error)
       }
     }
     failure?.let { throw it }
