@@ -10,6 +10,7 @@ import com.zerostudio.idea.editor.document.io.encoding.BomCodec
 import com.zerostudio.idea.editor.document.io.encoding.TextDecoderPipeline
 import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
 import com.zerostudio.idea.editor.document.io.metadata.LineEndingTracker
+import com.zerostudio.idea.editor.document.io.internal.DocumentIoRuntime
 import com.zerostudio.idea.editor.document.storage.PieceTreeEditorDocument
 import kotlinx.coroutines.CancellationException
 import java.io.FilterInputStream
@@ -18,10 +19,12 @@ import java.security.MessageDigest
 import java.util.UUID
 
 class StreamingDocumentLoader(
-  private val decoder: TextDecoderPipeline = TextDecoderPipeline(),
+  private val decoder: TextDecoderPipeline? = null,
   private val saveHandlerFactory: (DocumentInitialMetadata) -> DocumentSaveHandler,
   private val metadataStore: DocumentIoMetadataStore? = null,
+  private val runtime: DocumentIoRuntime = DocumentIoRuntime(),
 ) {
+  private val decoderPipeline = decoder ?: TextDecoderPipeline(dispatcher = runtime.dispatchers.codec)
   fun removeMetadata(documentId: DocumentId) {
     metadataStore?.remove(documentId)
   }
@@ -37,7 +40,12 @@ class StreamingDocumentLoader(
     val fingerprintInput = DigestCountingInputStream(plan.inputStream, digest)
     var decodedCharacters = 0L
     try {
-      val stats = decoder.decode(
+      val stats = runtime.execute(
+        stage = DocumentIoStage.DECODING,
+        dispatcher = runtime.dispatchers.codec,
+        bytes = { it.bytesRead },
+      ) {
+        decoderPipeline.decode(
         input = BomCodec.strip(fingerprintInput, plan.bom),
         charset = plan.charset,
         invalidPolicy = if (plan.strictDecoding) InvalidByteSequencePolicy.REJECT else InvalidByteSequencePolicy.REPLACE,
@@ -52,7 +60,8 @@ class StreamingDocumentLoader(
             ),
           )
         },
-      ) { chunk ->
+      }
+ { chunk ->
         lineEndings.accept(chunk)
         builder.appendDecodedChunk(chunk)
         decodedCharacters = Math.addExact(decodedCharacters, chunk.length.toLong())
