@@ -15,7 +15,7 @@ object OutputCommitCapabilityPolicy {
         throw DocumentIoFailure.AtomicReplaceUnavailable("Provider does not support atomic replacement")
       }
       CapabilitySupport.UNKNOWN -> if (mode == Mode.STRICT_ATOMIC) {
-        throw DocumentIoFailure.AtomicReplaceUnsupported("Provider atomic replacement capability is unknown")
+        throw DocumentIoFailure.AtomicReplaceUnavailable("Provider atomic replacement capability is unknown")
       }
     }
     if (capabilities.write == CapabilitySupport.UNSUPPORTED ||
