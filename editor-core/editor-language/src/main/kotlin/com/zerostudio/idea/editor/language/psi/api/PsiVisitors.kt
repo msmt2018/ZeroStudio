@@ -26,7 +26,7 @@ open class PsiRecursiveElementVisitor : PsiElementVisitor() {
           maxDepth = maxDepth,
         ),
       ) { current, depth ->
-        if (depth > 0) dispatchDescendant(current)
+        if (depth > 0) visitElement(current)
         true
       }
     } finally {
