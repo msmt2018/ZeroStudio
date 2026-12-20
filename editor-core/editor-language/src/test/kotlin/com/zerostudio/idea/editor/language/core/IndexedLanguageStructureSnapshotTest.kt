@@ -109,7 +109,7 @@ class IndexedLanguageStructureSnapshotTest {
   fun rejectsUseAfterClose() {
     val snapshot = snapshot()
     snapshot.close()
-    assertFalse(snapshot.isComplete.not())
+    assertTrue(snapshot.isComplete)
     org.junit.Assert.assertThrows(IllegalStateException::class.java) {
       snapshot.find(ElementId("root"))
     }
