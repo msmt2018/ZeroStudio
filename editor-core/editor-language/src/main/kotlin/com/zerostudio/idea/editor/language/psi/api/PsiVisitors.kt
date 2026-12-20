@@ -44,7 +44,7 @@ open class PsiRecursiveElementVisitor : PsiElementVisitor() {
       is PsiFile -> visitFile(element)
       is PsiNamedElement -> visitNamedElement(element)
       is PsiReferenceElement -> visitReferenceElement(element)
-      else -> visitGenericElement(element)
+      else -> visitElement(element)
     }
   }
 }
