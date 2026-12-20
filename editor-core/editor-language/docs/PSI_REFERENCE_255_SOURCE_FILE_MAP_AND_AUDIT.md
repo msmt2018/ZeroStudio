@@ -1170,3 +1170,89 @@ ZeroStudio 当前候选：
 - [ ] 所有纳入兼容范围的行为具备生产实现与测试证据，并通过最新 HEAD CI 后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 当前只有通用提交后事件 listener 与可关闭订阅句柄；缺少 12 个独立 before/after 回调、线程模式、owner 自动注销保证及项目扩展点契约。
+
+
+## 3.12 PsiWalkingState.java 逐 API 审计（第十二个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiWalkingState.java`
+
+### 参考源码公开/受保护契约
+
+`PsiWalkingState` 是抽象类，继承 `WalkingState<PsiElement>`，将通用树遍历状态机绑定到 PSI 元素。该类通过 `PsiTreeGuide` 提供 PSI 的父子/兄弟导航，并在遍历期间委托给 `PsiElementVisitor`。
+
+| # | API / 行为 | 参考源码明确契约 |
+|---:|---|---|
+| 1 | `abstract class PsiWalkingState extends WalkingState<PsiElement>` | PSI 专用 walking-state 基类；遍历状态机本身继承自通用 `WalkingState`。 |
+| 2 | `processAll(PsiElement root, Processor<? super PsiElement> processor)` | 静态入口；创建默认 `PsiTreeGuide` 并委托另一个 overload。 |
+| 3 | `PsiTreeGuide` | 私有 TreeGuide 实现；在构造时获取应用级 `PsiVersioningService`（若服务存在），并固定读取一次当前 version。 |
+| 4 | `getNextSibling(element)` | 无版本服务时调用 element.getNextSibling；有服务时按构造时固定的 version 调用 service.getNextSibling。 |
+| 5 | `getPrevSibling(element)` | 无版本服务时调用 element.getPrevSibling；有服务时按固定 version 调用 service.getPrevSibling。 |
+| 6 | `getFirstChild(element)` | 无版本服务时调用 element.getFirstChild；有服务时按固定 version 调用 service.getFirstChild。 |
+| 7 | `getParent(element)` | 无版本服务时调用 element.getParent；有服务时按固定 version 调用 service.getParent。 |
+| 8 | sibling sanity check | next/previous sibling 若返回 `PsiUtilCore.NULL_PSI_ELEMENT`，立即抛出 `PsiInvalidElementAccessException`，避免把 sentinel 当真实节点继续遍历。 |
+| 9 | `protected PsiWalkingState(PsiElementVisitor delegate)` | 使用默认 PSI TreeGuide。 |
+| 10 | `protected PsiWalkingState(PsiElementVisitor delegate, TreeGuide<PsiElement> guide)` | 允许子类注入自定义 TreeGuide；委托 visitor 被保存为遍历回调目标。 |
+| 11 | `visit(element)` | 覆写 WalkingState.visit，将访问委托到 `element.accept(myVisitor)`，遵守 PSI 元素自己的 visitor dispatch。 |
+| 12 | `elementStarted(element)` | 对编译 PSI 的首次遍历发出性能错误日志：walking visitor 在 compiled PSI 内使用可能因 getNextSibling 太慢；随后仍调用 super.elementStarted。 |
+| 13 | version consistency | 默认 guide 在创建时捕获一个版本号，后续 parent/child/sibling 查询都使用该版本，避免单次遍历过程中混用不同 PSI 版本。 |
+| 14 | service fallback | 应用没有 `PsiVersioningService` 时以 PSI element 自身导航方法回退；当前版本记为 -1 仅用于内部状态，不代表公开版本保证。 |
+
+注意：本文件没有重新定义父类 `WalkingState` 的遍历顺序、循环检测、取消、处理器停止条件或异常传播。上述行为属于外部父类契约；本次仅记录 PsiWalkingState 源码直接声明及覆盖的部分，不将未读取的父类实现推断为本类保证。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `psi/api/PsiElement.kt`
+- `psi/api/PsiAdvancedElements.kt`
+- `psi/api/PsiScopeProcessing.kt`
+
+当前 `PsiElement` 提供 `children(pageSize)`、`firstChild()`、`lastChild()`、`parent` 与 `accept(visitor)`；`SnapshotPsiElement` 基于固定 `LanguageStructureSnapshot` 构造不可变 facade，children 通过分页 sequence 读取。Visitor 目前只有 `visitElement`、`visitFile`、`visitNamedElement`、`visitReferenceElement`。没有发现 PsiWalkingState、TreeGuide 或与该类一一对应的生产实现文件。
+
+`PsiScopeProcessing` 是声明作用域链处理器，不是 PSI 树 walking state：它只遍历预先提供的 scope levels/declarations，不执行通用 PSI parent/child/sibling DFS，也不实现 PsiElementVisitor dispatch。不能将其作为 PsiWalkingState 的替代证据。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | PSI 专用 WalkingState 基类 | 未发现 | ✗ | 没有通用可继承的 PSI walking-state 状态机。 |
+| 2 | processAll(root, processor) | 未发现 | ✗ | 没有对整棵 PSI 子树执行 Processor 的静态/实例入口。 |
+| 3 | TreeGuide 可替换导航策略 | 无 | ✗ | 没有统一导航策略接口；不能注入版本化或自定义父子兄弟关系。 |
+| 4 | nextSibling | 无 | ✗ | PsiElement 没有 nextSibling API；需要定义分页结构下的稳定兄弟定位。 |
+| 5 | prevSibling | 无 | ✗ | PsiElement 没有 prevSibling API；反向遍历不能依赖 Sequence 重扫而假定具备一致成本。 |
+| 6 | firstChild 导航 | firstChild() | PARTIAL | 有首子节点便利方法，但 TreeGuide/版本服务导航路径不存在。 |
+| 7 | parent 导航 | parent 属性 | PARTIAL | 有父节点 facade；未提供版本化 guide，也未证明遍历期间父子关系快照一致。 |
+| 8 | NULL_PSI_ELEMENT 防御 | nullable navigation | PARTIAL | Kotlin nullable 设计避免部分 sentinel 风险，但没有对应 sentinel 检测及非法导航结果异常契约。 |
+| 9 | visitor 构造器 | 无 walking state 构造器 | ✗ | 没有接收 visitor 的状态机基类。 |
+| 10 | 自定义 TreeGuide 构造器 | 无 | ✗ | 无自定义导航策略扩展点。 |
+| 11 | visit -> element.accept(visitor) | accept(visitor) | PARTIAL | 单节点 visitor dispatch 存在；没有 walking state 将其与遍历状态机连接。 |
+| 12 | compiled PSI 慢 sibling 诊断 | 无 compiled PSI 分类/诊断 | ✗ | 没有 compiled PSI 遍历性能警告或等价诊断。 |
+| 13 | 遍历固定版本 | immutable snapshot facade | PARTIAL | snapshot facade 本身绑定结构快照，但未提供遍历状态机/版本 token 约束，且 visitor 可跨多个外部 facade 混用。 |
+| 14 | version service fallback | 无 | ✗ | 没有 PSI versioning service、版本捕获和导航回退策略。 |
+| 15 | Processor 停止与遍历状态 | PsiScopeProcessing 有停止结果 | ✗ | scope processor 的停止语义只作用于声明列表，不是树遍历 Processor；不能判为等价。 |
+
+### 关键语义边界
+
+1. **树遍历与作用域遍历不同**：`PsiScopeProcessing` 只处理预先构建的 scope chain；PsiWalkingState 面向完整 PSI 树并由 TreeGuide 控制 parent/child/sibling 导航。两者的输入模型、访问顺序和停止语义不同。
+2. **版本固定是遍历正确性要求**：参考默认 TreeGuide 在创建时读取一次 PsiVersioningService version，整个 walk 使用同一 version。ZeroStudio 的 snapshot facade 已有快照绑定基础，但应由 traversal session 持有单一 snapshot/revision，不能让 visitor 回调期间切换到最新 document snapshot。
+3. **分页树的兄弟导航成本**：ZeroStudio children 是分页 Sequence。直接通过 parent.children() 查找下一个/上一个兄弟可能触发重复分页或 O(n) 重扫；大文件场景应由 snapshot 提供基于 child index/cursor 的稳定邻接查询，或在遍历器内部维护分页游标。
+4. **迭代式遍历与深度安全**：参考实现委托通用 WalkingState；ZeroStudio 设计应避免递归 DFS 导致深树 StackOverflow，并明确遍历栈内存、取消检查、节点访问上限与异常传播。
+5. **Visitor dispatch**：遍历器应调用 element.accept(visitor)，不能绕开 accept 直接对所有节点调用 visitElement，否则语言专用 PSI 子类无法实现专门分派。
+6. **compiled PSI 诊断**：参考只对 compiled PSI 的 walking visitor 性能风险记录错误日志；ZeroStudio 若没有 compiled PSI 形态，不应伪造该告警，但应在兼容排除项中说明。
+7. **NULL sentinel 防御**：Kotlin nullable API 可表达“无兄弟”，但若底层 adapter 引入 sentinel 或错误导航值，必须在边界层拒绝，不能让 sentinel 混入可遍历节点。
+8. **父类继承语义边界**：循环检测、遍历顺序、取消及 Processor 返回 false 后的状态回收必须从实际 WalkingState 父类版本另行核对；不能只根据 PsiWalkingState 片段作结论。
+
+### 本文件完成条件
+
+- [ ] 定义 PSI tree traversal session，确保一次遍历固定一个结构 snapshot/revision。
+- [ ] 提供可替换 TreeGuide/导航策略，定义 parent、firstChild、nextSibling、prevSibling 的边界行为。
+- [ ] 实现迭代式、深度安全的遍历状态机，并定义前序/后序或其他遍历顺序。
+- [ ] 提供 processAll(root, processor) 等 processor 入口，明确 false 停止语义、取消与异常传播。
+- [ ] 遍历节点必须调用 `PsiElement.accept(visitor)`，保留语言专用 dispatch。
+- [ ] 针对分页 children 设计高效兄弟导航，避免每个节点重复扫描整个父节点 children。
+- [ ] 增加循环/重复节点防护、节点访问上限、取消检查和深树压力测试。
+- [ ] 若支持 compiled/decompiled PSI，定义对应性能诊断；若不支持，记录有意排除。
+- [ ] 核对实际引用的通用 WalkingState 父类版本并补齐继承行为审计。
+- [ ] 只有生产遍历器、测试和调用链集成均通过，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 有快照绑定的元素 facade 和单节点 visitor dispatch，但没有 PSI 专用 WalkingState、TreeGuide、整树 Processor 遍历或版本固定的 traversal session。
