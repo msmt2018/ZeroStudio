@@ -11,6 +11,7 @@ import com.zerostudio.idea.editor.document.io.api.DocumentIoFailure
 import com.zerostudio.idea.editor.document.io.encoding.EncodingProbe
 import com.zerostudio.idea.editor.document.io.encoding.EncodingSelectionPolicy
 import com.zerostudio.idea.editor.document.io.provider.DefaultDocumentProviderRouter
+import com.zerostudio.idea.editor.document.io.provider.ProviderIdentityNormalizer
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -22,6 +23,7 @@ class DocumentOpenCoordinator(
   private val selectionPolicy: EncodingSelectionPolicy,
   private val loader: StreamingDocumentLoader,
   private val defaultEncoding: TextEncodingId = TextEncodingId("UTF-8"),
+  private val consistencyGuard: DocumentOpenConsistencyGuard = DocumentOpenConsistencyGuard(),
 ) {
   private class LockEntry {
     val mutex = Mutex()
@@ -30,7 +32,7 @@ class DocumentOpenCoordinator(
   private val locks = ConcurrentHashMap<String, LockEntry>()
 
   suspend fun open(source: DocumentSource, options: DocumentOpenOptions = DocumentOpenOptions()): DocumentOpenResult {
-    val key = source.uri.normalize().toString()
+    val key = ProviderIdentityNormalizer.normalize(source)
     val entry = locks.compute(key) { _, existing ->
       (existing ?: LockEntry()).also { it.users.incrementAndGet() }
     }!!
@@ -76,7 +78,14 @@ class DocumentOpenCoordinator(
             metadata,
           )
           handle = null
-          DocumentOpenResult.Opened(loaded.document)
+          try {
+            consistencyGuard.verify(provider, source, inputHandle.metadata)
+            DocumentOpenResult.Opened(loaded.document)
+          } catch (failure: Throwable) {
+            loaded.document.close()
+            loader.removeMetadata(loaded.document.id)
+            throw failure
+          }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
           throw cancelled
         } catch (failure: DocumentIoFailure) {
