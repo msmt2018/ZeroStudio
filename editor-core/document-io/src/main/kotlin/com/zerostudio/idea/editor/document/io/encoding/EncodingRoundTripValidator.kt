@@ -31,7 +31,8 @@ class EncodingRoundTripValidator(private val maximumSampleBytes: Int = 1024 * 10
         .onMalformedInput(CodingErrorAction.REPORT)
         .onUnmappableCharacter(CodingErrorAction.REPORT)
       val encoded = encoder.encode(text)
-      val result = ByteArray(encoded.remaining()).also(encoded::get)
+      val result = ByteArray(encoded.remaining())
+      encoded.get(result)
       val exact = Arrays.equals(bytes, result)
       EncodingRoundTripReport(true, exact, bytes.size, result.size,
         if (exact) null else "Decoded text re-encoded to different bytes")
