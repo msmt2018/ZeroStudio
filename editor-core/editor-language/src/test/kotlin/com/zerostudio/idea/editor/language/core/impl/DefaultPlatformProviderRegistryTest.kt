@@ -14,6 +14,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class DefaultPlatformProviderRegistryTest {
   private val capability = CapabilityDescriptor(
@@ -314,6 +317,94 @@ class DefaultPlatformProviderRegistryTest {
     assertEquals(listOf(2, 1), disposed)
     assertTrue(scope.isDisposed)
     assertFalse(scope.detach(first))
+  }
+
+  @Test
+  fun unregisterRacingWithLeaseCloseDisposesProviderExactlyOnce() {
+    val registry = DefaultPlatformProviderRegistry()
+    val provider = TestProvider("provider.unregister-race")
+    assertTrue(registry.register(provider))
+    val lease = registry.acquire(
+      ProviderSelectionRequest("kotlin", capability, ProviderScope.DOCUMENT),
+    ).single()
+    val start = CountDownLatch(1)
+    val executor = Executors.newFixedThreadPool(2)
+
+    try {
+      val unregister = executor.submit<Boolean> {
+        start.await()
+        registry.unregister(provider.descriptor.id)
+      }
+      val release = executor.submit<Unit> {
+        start.await()
+        lease.close()
+      }
+      start.countDown()
+
+      assertTrue(unregister.get(5, TimeUnit.SECONDS))
+      release.get(5, TimeUnit.SECONDS)
+      assertEquals(1, provider.disposeCount)
+      assertTrue(lease.isClosed)
+    } finally {
+      executor.shutdownNow()
+    }
+  }
+
+  @Test
+  fun registryDisposeRacingWithLeaseCloseDisposesProviderExactlyOnce() {
+    val registry = DefaultPlatformProviderRegistry()
+    val provider = TestProvider("provider.dispose-race")
+    assertTrue(registry.register(provider))
+    val lease = registry.acquire(
+      ProviderSelectionRequest("kotlin", capability, ProviderScope.DOCUMENT),
+    ).single()
+    val start = CountDownLatch(1)
+    val executor = Executors.newFixedThreadPool(2)
+
+    try {
+      val dispose = executor.submit<Unit> {
+        start.await()
+        registry.dispose()
+      }
+      val release = executor.submit<Unit> {
+        start.await()
+        lease.close()
+      }
+      start.countDown()
+
+      dispose.get(5, TimeUnit.SECONDS)
+      release.get(5, TimeUnit.SECONDS)
+      assertEquals(1, provider.disposeCount)
+      assertTrue(lease.isClosed)
+    } finally {
+      executor.shutdownNow()
+    }
+  }
+
+  @Test
+  fun concurrentResourceScopeDisposeRunsEachDisposerExactlyOnce() {
+    val scope = DefaultPlatformResourceScope()
+    val disposeCount = java.util.concurrent.atomic.AtomicInteger()
+    repeat(32) {
+      assertTrue(scope.register(PlatformDisposable { disposeCount.incrementAndGet() }))
+    }
+    val start = CountDownLatch(1)
+    val executor = Executors.newFixedThreadPool(8)
+
+    try {
+      val disposals = List(8) {
+        executor.submit<Unit> {
+          start.await()
+          scope.dispose()
+        }
+      }
+      start.countDown()
+      disposals.forEach { it.get(5, TimeUnit.SECONDS) }
+      assertEquals(32, disposeCount.get())
+      assertTrue(scope.isDisposed)
+    } finally {
+      executor.shutdownNow()
+    }
   }
 
   private class TestProvider(
