@@ -133,7 +133,7 @@
 | 90 | `reference/core-api/src/com/intellij/psi/ResolveResult.java` | 根目录 PSI API | `psi/api/PsiReference.kt`（PsiResolveResult / SnapshotPsiResolveResult）；`psi/api/PsiResolution.kt`（resolver/outcome 消费侧） | ✗ 未完成 |
 | 91 | `reference/core-api/src/com/intellij/psi/ResolveState.java` | 根目录 PSI API | `psi/api/PsiResolution.kt`（PsiResolveState；仅概念映射） | ✗ 未完成 |
 | 92 | `reference/core-api/src/com/intellij/psi/ResolvingHint.java` | 根目录 PSI API | `psi/api/PsiReference.kt`（PsiReference；缺少目标类型提示契约） | ✗ 未完成 |
-| 93 | `reference/core-api/src/com/intellij/psi/SmartPointerManager.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 93 | `reference/core-api/src/com/intellij/psi/SmartPointerManager.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（anchor/pointer 抽象；缺少 manager 工厂与生命周期） | ✗ 未完成 |
 | 94 | `reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 95 | `reference/core-api/src/com/intellij/psi/SmartPsiFileRange.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 96 | `reference/core-api/src/com/intellij/psi/StringEscapesTokenTypes.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -1779,3 +1779,77 @@ public interface ResolvingHint {
 - [ ] 只有接口、搜索器消费、正确性测试和性能证据齐备后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 已有 reference resolve/isReferenceTo 能力，但没有目标类型提示接口或搜索器消费证据；现阶段不能将其视为 ResolvingHint 的替代实现。
+
+
+## 3.20 SmartPointerManager.java 逐 API 审计（第二十个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/SmartPointerManager.java`
+
+### 参考源码公开契约
+
+该类是 project-scoped 抽象服务（`@ApiStatus.NonExtendable`），主要公开入口：
+
+1. `getInstance(Project)`：从 Project service 获取 manager。
+2. `createSmartPsiFileRangePointer(PsiFile, TextRange)`：创建 PSI 文件范围 smart pointer，返回 `SmartPsiFileRange`。
+3. `createPointer(element)`：静态便捷工厂，按 element 所属 Project 查找 manager 并创建元素 pointer；要求 read lock。
+4. `createSmartPsiElementPointer(element)`：创建元素 smart pointer；要求 read lock。
+5. `createSmartPsiElementPointer(element, containingFile)`：显式传入 containing file 的重载，containingFile 可为 null；要求 read lock。
+6. `createLazyPointer(element)`：deprecated 且 scheduled for removal，默认委托到普通元素 pointer 创建。
+7. `pointToTheSameElement(pointer1, pointer2)`：比较两个 pointer 是否指向同一 PSI 元素；文档说明该操作比解引用双方再比较更便宜，且可自行获取 read lock。
+8. `removePointer(pointer)`：显式释放 pointer 相关资源；不调用也可由不再使用时的自动回收机制释放，显式移除可能改善性能。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiSmartPointers.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElement.kt`
+
+ZeroStudio 已有：
+
+- `PsiElementAnchor`：只保存 file identity、element id、预期 byte range、kind 和 name，不持有旧 PSI/解析器节点。
+- `PsiElementAnchorResolver`：通过 suspend resolve(anchor) 在最新 committed snapshot 上重新绑定。
+- `PsiSmartElementPointer<E>`：暴露 anchor、element() 和 resolution()。
+- `DefaultPsiSmartElementPointer`：委托 resolver，并通过 typeCheck 约束目标类型。
+- `PsiFileRangeAnchor`：保存 document id/version 与 byte range。
+
+该设计有明确优势：pointer 不保留旧 PSI snapshot 强引用，并且用 document revision/稳定 ID 处理重解析后的重绑定。但它目前是独立 pointer contract，不是 SmartPointerManager 服务；未发现 manager 工厂、跨 pointer 比较、显式移除/资源生命周期、Project service 或 PSI file range pointer 对象。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | Project-scoped SmartPointerManager 服务 | 未发现 | ✗ | 没有 manager/service 生命周期及 getInstance(Project) 映射。 |
+| 2 | createSmartPsiFileRangePointer | PsiFileRangeAnchor | PARTIAL | 只有不可变范围锚点，没有可解析的 SmartPsiFileRange pointer 实例/工厂。 |
+| 3 | 静态 createPointer(element) | DefaultPsiSmartElementPointer 构造器 | PARTIAL | 可以构造 pointer，但没有按 element 所属 workspace/project 选择 manager 的便捷入口。 |
+| 4 | createSmartPsiElementPointer(element) | DefaultPsiSmartElementPointer | PARTIAL | 核心 anchor rebinding 能力存在；缺少 manager 工厂、读锁/快照一致性契约。 |
+| 5 | createSmartPsiElementPointer(element, containingFile) | PsiElementAnchor.from(element, file) | PARTIAL | 可显式提供 file 生成 anchor，但没有 null containingFile 推导和公开 factory overload。 |
+| 6 | createLazyPointer deprecated alias | 未发现 | ✗ | 没有兼容入口；该 API 已 deprecated，可作为正式排除候选。 |
+| 7 | pointToTheSameElement(pointer1, pointer2) | 未发现 | ✗ | 没有 pointer identity comparison API；调用方只能自行解引用/比较 anchor。 |
+| 8 | removePointer(pointer) | 未发现 | ✗ | 没有显式 pointer removal/close 生命周期。 |
+| 9 | 自动回收未使用 pointer | pointer 只持有 anchor/resolver/typeCheck | PARTIAL | anchor 不保留 PSI 强引用，但 resolver/closure 生命周期和资源回收语义未定义。 |
+| 10 | range pointer 资源释放/版本行为 | PsiFileRangeAnchor | PARTIAL | 仅有 revision-bound range data；没有 rebind、invalidated、close 行为。 |
+| 11 | 目标类型安全 | 泛型 pointer + typeCheck | ✓ API 对应 | 重绑定后执行类型检查；类型不匹配映射为 ELEMENT_DELETED，语义命名可能需要进一步区分 TYPE_MISMATCH。 |
+
+### 关键语义边界
+
+1. **Manager 服务与 pointer 数据模型是不同层次**：已有 anchor/pointer 类型不等于 manager。manager 负责工厂、作用域、跨 pointer 操作和资源生命周期。
+2. **ZeroStudio 不应照搬 Project/ReadAction**：当前 PSI API 明确排除 IntelliJ Project/VFS/AST 服务，并采用 snapshot/document revision。若引入 manager，应以 workspace/language platform scope 和 snapshot lease 取代 Project service/read lock，而不是增加 IntelliJ 依赖。
+3. **pointer 语义需要区分删除与类型不匹配**：当前 typeCheck 失败被转换为 ELEMENT_DELETED；目标仍可能存在但不再符合原泛型类型。应考虑增加 TYPE_MISMATCH 或明确该状态是有意折叠。
+4. **相同目标比较可直接使用 anchor**：若 anchor identity 语义足够稳定，可提供无解引用的比较；但需说明 elementId 是否跨 snapshot 稳定，以及 range/name 是否只用于校验而非身份。
+5. **文件范围 pointer 不等同于范围锚点**：参考 pointer 能返回当前文档 range 与 committed PSI range，并可在未提交文档中变化/失效。当前 PsiFileRangeAnchor 只记录创建时的 documentVersion 与 byte range，缺少两个 range 视图及重绑定结果。
+6. **显式移除需防止误关闭共享 resolver**：如果 pointer 持有共享 resolver，removePointer/close 只能释放 pointer 自身注册资源，不能关闭 workspace 级共享服务。
+
+### 本文件完成条件
+
+- [ ] 决定是否增加 workspace-scoped `PsiSmartPointerManager`，定义其创建/查找/释放边界。
+- [ ] 提供元素 pointer 工厂，明确 file identity 推导、显式 file 输入、snapshot consistency 与线程/协程调用要求。
+- [ ] 提供 pointer-to-pointer same-target 比较，定义跨 revision 稳定身份与冲突处理。
+- [ ] 为 file range pointer 实现创建、重绑定、当前 document range、committed PSI range 和 invalidation 状态。
+- [ ] 明确 pointer 生命周期：是否 AutoCloseable、是否需要 remove、是否有 registry/缓存，以及关闭是否只释放 pointer 自身资源。
+- [ ] 区分元素删除、文件不可用、版本不可用、类型不匹配、歧义与 manager/pointer closed。
+- [ ] 决定 deprecated lazy pointer 是否正式排除；不得为复刻已计划移除的 API 引入不必要维护负担。
+- [ ] 增加跨 reparse、element deletion、same-target compare、range shift、uncommitted/committed range、close/remove 和类型变化测试。
+- [ ] 只有 manager factory、调用链、生命周期测试与版本一致性证据齐备后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 已有基于稳定 anchor 的元素 pointer 和 file-range anchor，但没有 manager 服务、工厂/比较/释放 API，也没有 SmartPsiFileRange 的双 range 语义；现有实现属于有价值的底层映射，不是完整替代。
