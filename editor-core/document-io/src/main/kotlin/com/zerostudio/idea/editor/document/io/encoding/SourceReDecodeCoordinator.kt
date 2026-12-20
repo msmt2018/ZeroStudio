@@ -34,6 +34,9 @@ class SourceReDecodeCoordinator(
     }
     val currentMetadata = metadataStore.get(document.id)
       ?: return DocumentReloadResult.Failed(IllegalStateException("Document source metadata is unavailable"))
+    if (plan.source.uri != currentMetadata.resource.uri) {
+      return DocumentReloadResult.Failed(IllegalArgumentException("Source re-decode cannot change document resource identity"))
+    }
     val charset = registry.charset(plan.targetEncoding)
       ?: return DocumentReloadResult.Failed(IllegalArgumentException(
         "Target source encoding is unavailable: ${plan.targetEncoding.canonicalName}",
