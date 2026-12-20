@@ -129,7 +129,7 @@
 | 86 | `reference/core-api/src/com/intellij/psi/PsiTreeChangeListener.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 87 | `reference/core-api/src/com/intellij/psi/PsiWalkingState.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 88 | `reference/core-api/src/com/intellij/psi/PsiWhiteSpace.java` | 根目录 PSI API | `psi/api/PsiElement.kt`、`tree/LanguageElementTypes.kt`、`api/LanguagePlatformApi.kt`、`tree/LexicalTreeIntegration.kt` | ✗ 未完成 |
-| 89 | `reference/core-api/src/com/intellij/psi/ReferenceRange.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 89 | `reference/core-api/src/com/intellij/psi/ReferenceRange.java` | 根目录 PSI API | `psi/api/PsiReference.kt`、`psi/api/PsiElement.kt`、`api/LanguagePlatformApi.kt` | ✗ 未完成 |
 | 90 | `reference/core-api/src/com/intellij/psi/ResolveResult.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 91 | `reference/core-api/src/com/intellij/psi/ResolveState.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 92 | `reference/core-api/src/com/intellij/psi/ResolvingHint.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -1318,3 +1318,66 @@ public interface PsiWhiteSpace extends PsiElement {
 - [ ] 只有生产映射、公开 API、实际 parser/lexer 接线及测试均具备证据后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 的 element type registry 已能标记 whitespace，但尚无从词法/语法类型到 PSI whitespace 专门类型或等价稳定查询 API 的完整生产接线；`TRIVIA` 分类不能替代 whitespace 身份。
+
+
+## 3.14 ReferenceRange.java 逐 API 审计（第十四个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/ReferenceRange.java`
+
+### 参考源码公开契约
+
+`ReferenceRange` 是 final utility class，构造器 private，公开 5 个静态方法：
+
+1. `getRanges(PsiReference)`：普通引用返回单元素列表 `[ref.getRangeInElement()]`；若实现 `MultiRangeReference`，直接返回其 `getRanges()`。
+2. `getAbsoluteRanges(PsiReference)`：将每个相对引用范围按引用元素的 `getTextRange().getStartOffset()` 向右平移，得到文件坐标范围；保持原列表顺序。
+3. `getRange(PsiReference)`：普通引用返回 `getRangeInElement()`；多范围引用返回首个范围起点到最后一个范围终点的包络范围，并非多个范围的精确并集。
+4. `containsOffsetInElement(PsiReference, int)`：普通引用检查单范围；多范围引用逐个检查，任意一个范围包含 offset 即 true。
+5. `containsRangeInElement(PsiReference, TextRange)`：普通引用检查单范围包含关系；多范围引用要求传入范围完整落在某一个成员范围内，不会把跨多个成员范围的范围视为包含。
+
+配套 `MultiRangeReference` 仅扩展 `PsiReference` 并提供 `List<TextRange> getRanges()`。本参考实现的 `getRange` 对多范围列表直接访问首尾元素，因此调用方必须保证列表非空；参考源码没有在工具类内校验排序、重叠、范围边界或列表不可变性。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiReference.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElement.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/api/LanguagePlatformApi.kt`
+
+当前实现有单范围引用契约：`PsiReference.rangeInElement: TextRange`，范围相对引用元素；`PsiReference.element` 提供宿主元素，`PsiElement.range` 提供元素范围。未发现 `MultiRangeReference`、范围集合 API 或 `ReferenceRange` 等价工具类。
+
+`PsiReference.kt` 还提供 resolve、canonicalText、isSoft、variants、poly-variant resolve 等能力，但这些不构成多范围范围运算。现有 `TextRange` 使用 UTF-8 byteOffset 坐标（项目文档/模型约定），与参考 IntelliJ `TextRange` 的整数文本偏移不能直接按数值互换；若实现兼容工具，必须明确坐标单位并通过元素范围起点平移，不能混用 UTF-16 字符偏移和 UTF-8 字节偏移。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | 普通引用 ranges 返回单元素列表 | `PsiReference.rangeInElement` | PARTIAL | 数据字段存在，但没有统一 `getRanges` 工具返回不可变单元素列表。 |
+| 2 | MultiRangeReference 支持多个离散范围 | 未发现多范围引用接口 | ✗ | 只能表达一个连续范围，无法精确表示跳过分隔符的多个引用片段。 |
+| 3 | absolute ranges 将相对范围平移到文件坐标 | 有元素 `range` 与相对引用范围 | PARTIAL | 无工具函数；需验证相对范围和元素范围的坐标单位/边界。 |
+| 4 | getRange 返回首尾范围的包络范围 | 无多范围包络运算 | ✗ | 单范围属性不能表达多范围包络语义。 |
+| 5 | offset 命中任意成员范围 | 无成员范围集合查询 | ✗ | 缺少多范围包含 offset 的工具方法。 |
+| 6 | 输入范围须完整包含于某一个成员范围 | 无成员范围集合包含查询 | ✗ | 不可错误实现为多个范围的整体包络包含判断。 |
+| 7 | 空多范围列表行为 | 参考 `getRange` 会访问首尾元素 | N/A | 参考工具不提供空列表容错；ZeroStudio 若新增 API 应显式拒绝空集合或定义安全行为，避免隐式崩溃。 |
+| 8 | ranges 顺序及绝对平移保持一致 | 未发现 ranges 集合 | ✗ | 新实现应保留稳定顺序，不应擅自排序改变 frontend 语义。 |
+| 9 | offset/range 坐标单位 | ZeroStudio `TextRange` 采用 UTF-8 byteOffset | ✗ | IntelliJ 参考签名为 int 文本偏移；需提供清晰的字节坐标版本或显式转换层，不能静默等同。 |
+
+### 关键语义边界
+
+1. **包络范围不是精确引用范围集合**：对 `[1, 3), [5, 8)`，`getRange` 返回 `[1, 8)`，其中间隔 `[3, 5)` 并不因此成为引用内容。诊断/高亮等精确用途应使用 `getRanges`。
+2. **containsRange 是单成员包含**：输入范围跨越两个离散范围，即使落在包络范围内，也必须返回 false。
+3. **绝对范围偏移基于宿主元素起点**：偏移来源是引用元素的 text range 起点，而不是父节点起点、文件版本偏移或引用文本自身长度。
+4. **坐标模型不可混用**：ZeroStudio 的 UTF-8 byteOffset 与 IntelliJ 的 TextRange 字符偏移语义不同。兼容层应保留单位类型或执行受校验转换；不能把 Long byte offset 直接 cast 为 Int。
+5. **输入验证需有意设计**：参考工具没有验证多范围非空、顺序、重叠及是否位于宿主元素内。ZeroStudio 新 API 可以加强验证，但必须将其记录为 ZeroStudio 额外约束，不应误称参考契约原有要求。
+
+### 本文件完成条件
+
+- [ ] 决定是否提供 `MultiRangeReference`；若提供，定义非空/空集合规则、稳定顺序、重叠范围及不可变性要求。
+- [ ] 提供与坐标模型匹配的 ranges 工具：普通引用单范围包装、多范围读取、绝对范围平移、包络范围、offset 命中和单成员范围包含判断。
+- [ ] 明确 `TextRange` 的 UTF-8 byteOffset 语义，禁止与 IntelliJ UTF-16/字符偏移静默混用；必要时提供显式 mapper。
+- [ ] 对绝对范围计算执行溢出、负值、宿主元素边界和 snapshot identity 校验。
+- [ ] 测试普通引用、多离散范围、分隔符间隙、首尾包络、offset 边界、跨成员 containsRange、空列表和乱序/重叠输入。
+- [ ] 将工具 API 接入真实 reference provider/consumer 调用链，不能只增加未使用的数据接口。
+- [ ] 只有 API、真实调用链和测试均具备证据后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 目前只具备单范围 `PsiReference.rangeInElement`；没有多范围引用与对应范围运算工具。并且坐标单位与 IntelliJ 参考 API 不同，不能将单范围字段直接视为完整兼容。
