@@ -7,7 +7,7 @@ import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata
 import com.zerostudio.idea.editor.document.io.internal.ChecksumEngine
-import kotlinx.coroutines.Dispatchers
+import com.zerostudio.idea.editor.document.io.internal.DocumentIoRuntime
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.DataInputStream
@@ -24,6 +24,7 @@ import kotlin.coroutines.coroutineContext
 class FileRecoveryCheckpointStore(
   private val directory: Path,
   private val readBufferBytes: Int = 256 * 1024,
+  private val runtime: DocumentIoRuntime = DocumentIoRuntime(),
 ) : RecoveryCheckpointStore {
   init { require(readBufferBytes > 0) }
 
@@ -31,7 +32,7 @@ class FileRecoveryCheckpointStore(
     snapshot: DocumentSnapshot,
     metadata: DocumentInitialMetadata,
     journalSequence: Long,
-  ): RecoveryCheckpoint = withContext(Dispatchers.IO) {
+  ): RecoveryCheckpoint = withContext(runtime.dispatchers.write) {
     require(journalSequence >= 0L)
     Files.createDirectories(directory)
     val base = "${snapshot.documentId.value}-${snapshot.version.value}-${journalSequence}-${System.nanoTime()}"
