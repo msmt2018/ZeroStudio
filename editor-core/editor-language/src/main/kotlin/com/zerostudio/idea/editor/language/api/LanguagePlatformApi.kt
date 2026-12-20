@@ -107,19 +107,21 @@ class LanguageElement(
 }
 
 /** Bounded page of direct child elements. */
-data class ElementPage(
+class ElementPage(
   val parentId: ElementId,
   val offset: Long,
-  val elements: List<LanguageElement>,
+  elements: List<LanguageElement>,
   val nextOffset: Long?,
   val isComplete: Boolean,
 ) {
+  val elements: List<LanguageElement> = Collections.unmodifiableList(elements.toList())
+
   init {
     require(offset >= 0L)
-    require(elements.isNotEmpty() || nextOffset == null)
+    require(this.elements.isNotEmpty() || nextOffset == null)
     require(nextOffset == null || nextOffset > offset)
-    require(elements.all { it.parentId == parentId })
-    require(elements.map { it.id }.distinct().size == elements.size)
+    require(this.elements.all { it.parentId == parentId })
+    require(this.elements.map { it.id }.distinct().size == this.elements.size)
   }
 }
 
