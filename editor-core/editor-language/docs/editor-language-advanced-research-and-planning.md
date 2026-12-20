@@ -1,3 +1,5 @@
+> **战略更新（2026-12-20）**：本文中的 Provider/Parser/ATS 中心化阶段顺序已由 [PSI 级语言平台长期战略与重写路线](editor-language-comprehensive-design.md) 修订。后者是当前权威目标文档。ATS 仅是可选 Frontend；Kotlin 优先评估官方 Kt PSI + K2 Analysis API；平台建设重点转为 PSI-like Program Structure、Semantic、Index、Code Insight 与 Safe Refactoring。本文的仓库审计事实、模块边界问题和增量/索引研究仍然有效，但旧阶段路线不得覆盖新战略。
+
 # editor-language：进阶研究、架构深化与实施规划
 
 > 文档状态：RESEARCH / DESIGN / PLAN；不是实现完成声明。
