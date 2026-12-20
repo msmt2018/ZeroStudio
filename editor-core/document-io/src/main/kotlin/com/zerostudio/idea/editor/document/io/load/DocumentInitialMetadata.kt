@@ -15,7 +15,16 @@ data class DocumentInitialMetadata(
   val lineEndingCounts: Map<String, Long> = emptyMap(),
   val hasFinalNewline: Boolean? = null,
   val preserveMixedLineEndings: Boolean = true,
+  /** SHA-256 of the exact source bytes consumed by the successful open operation. */
+  val sourceFingerprintSha256: String? = null,
+  val sourceFingerprintBytes: Long? = null,
 ) {
+  init {
+    require(sourceFingerprintSha256 == null || sourceFingerprintSha256.matches(Regex("[0-9a-f]{64}")))
+    require(sourceFingerprintBytes == null || sourceFingerprintBytes >= 0L)
+    require((sourceFingerprintSha256 == null) == (sourceFingerprintBytes == null))
+  }
+
   fun toDocumentMetadata(readOnly: Boolean): DocumentMetadata {
     val lineEnding = when {
       listOf("LF", "CRLF", "CR").count { (lineEndingCounts[it] ?: 0L) > 0L } > 1 -> LineEnding.MIXED
