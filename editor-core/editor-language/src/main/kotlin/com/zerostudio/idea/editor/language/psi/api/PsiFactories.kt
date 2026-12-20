@@ -72,7 +72,7 @@ class DefaultPsiFileFactory(
   override suspend fun createFile(request: PsiCreateFileRequest): PsiFile {
     val snapshot = structureFactory.parse(request.file)
     try {
-      require(snapshot.identity.documentId == request.file.snapshot.id) {
+      require(snapshot.identity.documentId == request.file.snapshot.documentId) {
         "Parsed snapshot document identity does not match input"
       }
       require(snapshot.identity.documentVersion == request.file.snapshot.version) {
@@ -131,7 +131,7 @@ class DefaultPsiParserFacade(
     }
     val snapshot = fragmentFactory.parse(file, requestedRange)
     try {
-      require(snapshot.identity.documentId == file.snapshot.id) {
+      require(snapshot.identity.documentId == file.snapshot.documentId) {
         "Fragment snapshot document identity does not match input"
       }
       require(snapshot.identity.documentVersion == file.snapshot.version) {
