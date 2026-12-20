@@ -5,7 +5,11 @@ import com.zerostudio.idea.editor.language.api.LanguageFileIdentity
 /** Container for one or more source directories that contribute to a logical package. */
 interface PsiDirectoryContainer {
   val directories: List<PsiDirectory>
-  suspend fun files(scope: PsiFileScope? = null, pageSize: Int = PsiDirectory.DEFAULT_PAGE_SIZE): List<PsiSourceFile>
+  suspend fun files(
+    scope: PsiFileScope? = null,
+    pageSize: Int = PsiDirectory.DEFAULT_PAGE_SIZE,
+    maxFiles: Int = 10_000,
+  ): List<PsiSourceFile>
 }
 
 data class PsiPackageId(
