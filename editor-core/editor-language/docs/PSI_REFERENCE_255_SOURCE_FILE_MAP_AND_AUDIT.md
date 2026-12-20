@@ -425,6 +425,56 @@ ZeroStudio 候选：
 
 **当前状态：✗ 未完成。** 本节为 API 审计，不代表生产实现或测试已经补齐。
 
+## 3.3 PsiFile.java 逐 API 审计（第三个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiFile.java`
+
+ZeroStudio 候选映射：
+- `psi/api/PsiElement.kt`：`PsiFile`、`SnapshotPsiFile`
+- `psi/api/PsiAdvancedElements.kt`：`PsiBinaryFile`、`PsiPlainTextFile`、`PsiLargeFile`
+- `psi/api/PsiFileSystem.kt`：文件系统项、目录及来源文件抽象
+- `psi/api/PsiFileViewProvider.kt`：文件视图提供者边界
+- `psi/api/PsiDocument.kt`：文档快照与 PSI 同步状态
+- `psi/api/PsiFactories.kt`：文件构造与解析入口
+
+| # | IntelliJ 参考 API | ZeroStudio 当前对应 | 状态 | 缺口/审计说明 |
+|---:|---|---|:---:|---|
+| 1 | EMPTY_ARRAY | 无 | ✗ | 缺少可复用空 PsiFile 数组常量；需确认 Kotlin/JVM 对外互操作形式。 |
+| 2 | getVirtualFile() | PsiFileSystemItem 候选 | ✗ | 需核对虚拟文件标识、内存文件 null 语义及文件系统生命周期，路径字符串不能直接视为 VirtualFile 等价物。 |
+| 3 | getContainingDirectory() | PsiFileSystemItem / PsiDirectory 候选 | ✗ | 未证明文件 PSI 与目录 PSI 的稳定父子关联及内存文件 null 行为。 |
+| 4 | getParent() | PsiElement.parent | ✗ | 根文件快照 facade 的 parent 固定为 null；需要核对文件系统父目录语义与 PSI 树 parent 的区别。 |
+| 5 | getModificationStamp() | LanguageFileIdentity / DocumentVersion 候选 | ✗ | 文档版本不必然等于单调修改戳；需明确外部文件变更和内容修改的统一语义。 |
+| 6 | getOriginalFile() | 无 | ✗ | 缺少非物理副本到原始文件的关系及副本生命周期契约。 |
+| 7 | getFileType() | LanguageDescriptor 候选 | ✗ | 语言描述符不是文件类型；缺少文件类型、二进制类型与扩展名/内容判定契约。 |
+| 8 | getPsiRoots() | PsiFileViewProvider 候选 | ✗ | 多语言交错文件的多个 PSI 根未实现；单语言 snapshot 不能证明多根语义。 |
+| 9 | getViewProvider() | PsiFileViewProvider 候选 | ✗ | 需验证同一底层文件多语言视图、document、虚拟文件及 PSI 根的一致身份。 |
+| 10 | getFileDocument() | PsiDocumentManager / LanguageFile 候选 | ✗ | 当前接口返回/管理快照，但未提供等价的同步文档获取、无文档异常和二进制文件行为。 |
+| 11 | getNode() | LanguageStructureSnapshot 候选 | ✗ | snapshot 不是 FileASTNode；缺少文件根节点 facade、节点类型及 AST 生命周期边界。 |
+| 12 | subtreeChanged() | PsiTreeChangePublisher 候选 | ✗ | 事件发布不等价框架回调；缺少文件级缓存失效顺序和基类调用约束。 |
+| 13 | clearCaches() | 无 | ✗ | 缺少文件级缓存清理入口及内容完全重载时的调用保证。 |
+| 14 | getFileElementType() | LanguageElementTypeId / registry 候选 | ✗ | 中立 element kind 不等价 IFileElementType；缺少可空文件根类型与惰性节点类型读取契约。 |
+
+### 文件级语义边界
+
+- `PsiFile` 同时是 PSI 树根与文件系统项；ZeroStudio 当前 `PsiFile` 主要表达带版本的语言结构快照，不能据此推定文件系统能力已经实现。
+- IntelliJ `getParent()` 在文件接口中收窄为 `PsiDirectory`；普通 PSI 树的 parent 与文件系统目录 parent 必须区分。
+- `getPsiRoots()` / `getViewProvider()` 支持一个物理文件承载多个交错语言视图。ZeroStudio 当前一个 `LanguageStructureSnapshot` 对应一个根，不能标记多语言根能力完成。
+- `getFileDocument()` 的默认实现会在没有 document 时抛出 `UnsupportedOperationException`；文件快照与文档版本同步状态必须作为独立契约审计。
+- `subtreeChanged()` 与 `clearCaches()` 是框架生命周期回调，不应简单映射为普通事件发布。必须定义触发时机、缓存可见性和并发行为。
+- `getFileElementType()` 允许返回 null，且可通过高效节点避免实例化完整节点；当前 element kind 注册表不能自动满足该语义。
+
+### 本文件完成条件
+
+- [ ] 明确区分 PSI 树根、文件系统项、目录父级和内存文件。
+- [ ] 建立文件类型、修改戳、原始副本及虚拟文件身份的中立契约。
+- [ ] 实现多语言文件视图提供者及多个 PSI 根，或明确将其列为有意不兼容并保持 ✗。
+- [ ] 定义 document 获取与未关联文档/二进制文件的失败语义。
+- [ ] 定义文件根节点 facade、文件元素类型和缓存生命周期回调。
+- [ ] 为每个实现项补充测试，覆盖多语言、内存文件、文件复制、外部重载、文档未同步及缓存清理。
+- [ ] 只有 API、行为、边界均逐项一致且最新 HEAD CI 通过后，才可将本文件标记 ✓ 已完成开发。
+
+**当前状态：✗ 未完成。** 本节只完成参考 API 审计，不代表生产实现或测试已补齐。
+
 ## 4. 当前 ZeroStudio 生产源码清单（候选，不代表逐项等价）
 
 | # | ZeroStudio 生产源码相对路径 |
