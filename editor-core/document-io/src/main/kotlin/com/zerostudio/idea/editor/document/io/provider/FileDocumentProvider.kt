@@ -31,7 +31,7 @@ class FileDocumentProvider(
     metadata(target, source)
   }
 
-  override suspend fun openInput(source: DocumentSource): DocumentInputHandle = withContext(Dispatchers.IO) {
+  override suspend fun openInput(source: DocumentSource): DocumentInputHandle = withContext(runtime.dispatchers.read) {
     val target = path(source.uri)
     if (!Files.isRegularFile(target) || !Files.isReadable(target)) {
       throw DocumentIoFailure.PermissionDenied("Resource is not a readable regular file: $target")
@@ -41,7 +41,7 @@ class FileDocumentProvider(
   }
 
   override suspend fun openOutput(source: DocumentSource, requireAtomicReplace: Boolean): DocumentOutputHandle =
-    withContext(Dispatchers.IO) {
+    withContext(runtime.dispatchers.write) {
       val destination = path(source.uri)
       val parent = destination.parent ?: throw IllegalArgumentException("Destination has no parent: $destination")
       Files.createDirectories(parent)
@@ -57,7 +57,7 @@ class FileDocumentProvider(
         output = stream,
         prepareAction = { stream.fd.sync() },
         commitAction = {
-          withContext(Dispatchers.IO) {
+          withContext(runtime.dispatchers.write) {
             val latest = if (Files.exists(destination)) metadata(destination, source).providerRevision else null
             if (latest != expectedRevision) {
               Files.deleteIfExists(temporary)
@@ -79,7 +79,7 @@ class FileDocumentProvider(
             metadata(destination, source)
           }
         },
-        abortAction = { withContext(Dispatchers.IO) { Files.deleteIfExists(temporary) } },
+        abortAction = { withContext(runtime.dispatchers.write) { Files.deleteIfExists(temporary) } },
         closeAction = { runCatching { Files.deleteIfExists(temporary) } },
       )
     }
