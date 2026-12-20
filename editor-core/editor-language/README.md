@@ -9,6 +9,7 @@
 - [完整语言智能平台架构、功能目录、应用场景与开发计划](docs/editor-language-comprehensive-design.md)
 - [模块边界摘要](docs/editor-language.md)
 - [ATS 结构能力适配边界](docs/editor-language-ats.md)
+- [进阶研究、架构深化与实施规划](docs/editor-language-advanced-research-and-planning.md)
 
 ## 参考产品能力
 
