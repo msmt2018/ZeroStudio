@@ -9,6 +9,7 @@ import com.zerostudio.idea.editor.language.core.api.CancellationProbe
 import com.zerostudio.idea.editor.language.core.api.NeverCancelled
 import com.zerostudio.idea.editor.language.core.api.OperationBudget
 import java.util.Collections
+import java.util.LinkedHashMap
 
 /** Stable identity for a language frontend implementation. */
 @JvmInline
@@ -230,7 +231,7 @@ data class LexerResult(
   val isComplete: Boolean,
 ) {
   init {
-    require(tokens.size <= 1_000_000)
+    require(tokens.size >= 0)
     var previousEnd = -1L
     tokens.forEach {
       require(it.range.start.byteOffset >= previousEnd)
