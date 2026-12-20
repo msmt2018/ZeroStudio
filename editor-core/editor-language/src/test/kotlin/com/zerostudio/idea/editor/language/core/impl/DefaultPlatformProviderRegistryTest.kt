@@ -11,6 +11,7 @@ import com.zerostudio.idea.editor.language.core.api.ProviderDescriptor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -229,6 +230,29 @@ class DefaultPlatformProviderRegistryTest {
     scope.dispose()
 
     assertEquals(1, disposeCount)
+  }
+
+  @Test
+  fun resourceScopeContinuesAfterSelfSuppressionCandidate() {
+    val scope = DefaultPlatformResourceScope()
+    val sharedFailure = IllegalStateException("shared")
+    var attempts = 0
+    scope.register(PlatformDisposable {
+      attempts++
+      throw sharedFailure
+    })
+    scope.register(PlatformDisposable {
+      attempts++
+      throw sharedFailure
+    })
+
+    val failure = org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+      scope.dispose()
+    }
+
+    assertEquals(2, attempts)
+    assertSame(sharedFailure, failure.cause)
+    assertEquals(0, sharedFailure.suppressed.size)
   }
 
   @Test
