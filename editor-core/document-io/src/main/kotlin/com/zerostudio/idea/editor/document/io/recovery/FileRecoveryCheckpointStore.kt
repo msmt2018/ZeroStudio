@@ -91,22 +91,22 @@ class FileRecoveryCheckpointStore(
   }
 
   override suspend fun openContent(checkpoint: RecoveryCheckpoint): java.io.InputStream =
-    withContext(Dispatchers.IO) { FileInputStream(checkpoint.contentPath) }
+    withContext(runtime.dispatchers.read) { FileInputStream(checkpoint.contentPath) }
 
-  override suspend fun verify(checkpoint: RecoveryCheckpoint): Boolean = withContext(Dispatchers.IO) {
+  override suspend fun verify(checkpoint: RecoveryCheckpoint): Boolean = withContext(runtime.dispatchers.read) {
     val file = java.nio.file.Paths.get(checkpoint.contentPath)
     if (!Files.isRegularFile(file) || Files.size(file) != checkpoint.contentBytes) return@withContext false
     val (hash, bytes) = ChecksumEngine().sha256(Files.newInputStream(file))
     bytes == checkpoint.contentBytes && hash == checkpoint.sha256
   }
 
-  override suspend fun delete(checkpoint: RecoveryCheckpoint) = withContext(Dispatchers.IO) {
+  override suspend fun delete(checkpoint: RecoveryCheckpoint) = withContext(runtime.dispatchers.write) {
     Files.deleteIfExists(java.nio.file.Paths.get(checkpoint.contentPath))
     Files.deleteIfExists(metadataPath(java.nio.file.Paths.get(checkpoint.contentPath)))
     Unit
   }
 
-  override suspend fun readMetadata(contentPath: String): RecoveryCheckpoint? = withContext(Dispatchers.IO) {
+  override suspend fun readMetadata(contentPath: String): RecoveryCheckpoint? = withContext(runtime.dispatchers.read) {
     val path = metadataPath(java.nio.file.Paths.get(contentPath))
     if (!Files.isRegularFile(path)) return@withContext null
     DataInputStream(Files.newInputStream(path)).use { input ->
