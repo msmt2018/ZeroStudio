@@ -48,7 +48,7 @@ class MultiLanguagePsiFileViewProvider(
       copy[languageId] = file
     }
     val existingBase = copy[baseLanguageId]
-    require(existingBase == null || existingBase === basePsi) {
+    require(existingBase == null || existingBase.snapshot === basePsi.snapshot) {
       "Base language view conflicts with basePsi identity"
     }
     copy[baseLanguageId] = basePsi
