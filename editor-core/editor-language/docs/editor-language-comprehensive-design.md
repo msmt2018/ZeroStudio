@@ -33,7 +33,7 @@
 2. **Provider 可替换**：同一能力允许多个 Provider；按兼容性、优先级、来源可信度和运行状态确定执行策略。
 3. **语法事实与语义结论分层**：语法树/ATS 匹配是结构证据，不自动等于类型、符号身份或跨文件语义结论。
 4. **ATS 是可选技术**：ATS 可支撑结构查询和语言特征提取，但不应成为所有语言能力的强制依赖。
-5. **LSP 是可选增强**：本地编辑、基础语言识别和可用的本地功能不能依赖 LSP 服务在线。
+5. **外部语义服务是可选增强**：本地编辑、基础语言识别和可用的本地功能不能依赖独立语义服务在线；LSP 服务及其实现完全由 editor-lsp 管理。
 6. **版本化结果**：所有异步结果携带文档版本、语言配置版本、Provider 版本及适用范围；过期结果不得直接应用。
 7. **大文档有界处理**：使用稳定快照、范围读取和增量结果；禁止默认把整份文档展平为 String/ByteArray。
 8. **平台边界清晰**：核心契约尽量平台无关；Android Uri、Context、进程启动和文件访问由宿主/平台适配层负责。
@@ -52,7 +52,7 @@
 - 统一的语言功能输入/输出模型、范围模型、诊断来源、置信度和结果完整性。
 - 本地语言功能的编排契约：符号/Outline、Folding、Bracket/Delimiter、Text Object、语法结构导航、注入语言映射等。
 - 语言级规则、配置、功能开关、Provider 选择策略及扩展点；Provider SPI 不包含任何 LSP 专用协议或适配类型。
-- ATS/Tree-sitter/Regex/Compiler/LSP 等实现与编辑器功能之间的中立适配契约。
+- ATS/Tree-sitter/Regex/Compiler 等实现与编辑器功能之间的中立适配契约；不定义 LSP 协议、LSP Provider 或 LSP Adapter 契约。
 - 语言能力的测试夹具、兼容性检查、能力矩阵和可观测性规范。
 
 ### 3.2 明确不负责
@@ -96,7 +96,7 @@ LanguageId 不应直接使用显示名称、扩展名或 Grammar 文件名作为
 - 文件扩展名、复合扩展名、文件名模式、MIME、shebang；
 - 是否大小写敏感、注释语法、字符串/标识符基础元数据；
 - 支持的语言能力声明；
-- 关联 Grammar/编译器/LSP 生态标识；
+- 关联 Grammar/编译器生态标识；不保存或解析 LSP 协议配置。
 - 默认 Profile 和兼容版本范围；
 - 来源、许可证、维护者和版本信息。
 
@@ -107,7 +107,7 @@ Descriptor 只描述能力和元数据，不应直接持有 Parser、Activity、
 Profile 表达某个语言在当前工作区/文件中的实际配置：
 - LanguageId 与 Profile ID；
 - Grammar/Parser Provider 选择；
-- ATS、Regex、Compiler、LSP 等 Provider 组合；
+- ATS、Regex、Compiler 等本模块 Provider 组合；LSP 服务配置与生命周期由 editor-lsp 管理。
 - 功能启用/禁用及覆盖规则；
 - 语言版本、工具链版本、目标平台和构建配置；
 - 格式化、缩进、注释、括号和命名约定；
@@ -154,7 +154,7 @@ Profile 表达某个语言在当前工作区/文件中的实际配置：
 - 文件内符号作用域和局部绑定；
 - 符号身份、来源范围、容器、可见性、置信度和解析状态。
 
-文件内语法提取可由 ATS/Tree-sitter 等提供；跨文件引用和类型级结果通常需要项目索引、编译器或 LSP，必须标注结果来源与精度。
+文件内语法提取可由 ATS/Tree-sitter 等提供；跨文件引用和类型级结果通常需要项目索引、编译器或 editor-lsp 提供的外部语义服务，必须由宿主标注结果来源与精度。
 
 ### 5.4 代码智能
 
@@ -227,9 +227,9 @@ Provider 不得私自保留无限期文档快照或 Native 对象。对文档快
 6. 按稳定规则合并结果并保留 provenance。
 
 示例：
-- Folding：ATS Provider 与 LSP Provider 可按配置选择单一来源或合并，需按范围去重。
+- Folding：本模块内的 ATS/其他结构 Provider 可按配置选择单一来源或合并；若宿主另行接入 editor-lsp 的外部结果，合并逻辑必须留在宿主层，不得实现 LSP Provider。
 - Completion：优先语义 Provider，超时/不可用时回退到本地词汇 Provider；结果需区分来源。
-- Diagnostics：编译器、LSP 和本地规则可以聚合，但必须保留 source、severity、code 和版本。
+- Diagnostics：编译器和本地规则 Provider 可在本模块能力模型内描述；editor-lsp 的诊断结果由宿主跨模块聚合，并保留 source、severity、code 和版本。
 - Outline：本地结构 Provider 可快速给出初始结果，语义 Provider 后续补充；不能让过期的慢结果覆盖新版本。
 
 ## 7. ATS 可复用的语言功能场景
@@ -258,14 +258,14 @@ ATS 不应被限定为高亮。其合理用途是“基于语法树的结构匹�
 ## 8. 不使用 ATS 的语言扩展场景
 
 必须从架构上支持不使用 ATS 的 Provider：
-- LSP-only 语言：语言服务器直接提供符号、诊断、补全和重构。
+- 仅依赖外部语义服务的语言：由 editor-lsp 提供服务，宿主负责将结果呈现给编辑器；editor-language 不承载该服务的 Provider 实现。
 - Compiler-backed 语言：使用 Kotlin/Java/C/C++/Rust 编译器或分析 API。
 - Regex/Text DSL：轻量配置语言、日志格式、脚本片段和简单模板。
 - Handwritten parser：特定 DSL 使用自定义 Parser，不需要 Tree-sitter。
 - Generated metadata：协议文件、数据库 Schema、API 描述文件通过生成器元数据提供符号和导航。
 - External index：由项目索引或构建系统返回跨文件关系。
 - AI-assisted provider：可提供解释、建议或候选，但输出必须标记为非权威/建议性，不能覆盖确定性编译器或语言服务结果。
-- Hybrid provider：同一语言组合本地结构、编译器、LSP、索引和规则引擎。
+- 混合能力组合：宿主可组合 editor-language 的本地结构/编译器/索引/规则能力与 editor-lsp 的外部语义服务。
 
 ## 9. 主要应用场景
 
@@ -276,7 +276,7 @@ ATS 不应被限定为高亮。其合理用途是“基于语法树的结构匹�
 根据 Gradle/Android 项目模型识别 Kotlin、Java、XML、Manifest、Gradle Kotlin DSL、资源 XML、JSON、ProGuard/R8 规则等语言。将语言能力与 source set、classpath、SDK、依赖和生成源码信息关联，提供更准确的符号、导航和重构。
 
 ### 9.3 Native/C/C++ 工程
-按 C/C++ 方言、编译参数、include path、宏定义和目标 ABI 选择 Provider。ATS 可提取声明和结构，Clang/LSP 提供类型与跨文件语义。不能只按扩展名推断编译环境。
+按 C/C++ 方言、编译参数、include path、宏定义和目标 ABI 选择 Provider。ATS 可提取声明和结构，Clang 或 editor-lsp 提供的外部语义服务可提供类型与跨文件语义；这些服务不由 editor-language 实现。不能只按扩展名推断编译环境。
 
 ### 9.4 脚本与终端工具
 Shell、Python、Lua、JavaScript 等脚本支持结构折叠、命令/函数 Outline、语法诊断、参数提示和脚本导航。Shell 运行环境与编辑器语言分析分离。
@@ -403,7 +403,7 @@ editor-core/editor-language/
 - 文档编辑后优先使受影响范围失效；无法可靠增量时退化为受控重建。
 - 对超长行、深层嵌套、恶意规则和复杂 Regex 设置时间、节点、结果数及内存预算。
 - 后台任务支持取消、去重、优先级和过期结果丢弃。
-- UI 主线程不得执行 Parser、Compiler、LSP 或大型索引查询。
+- UI 主线程不得执行 Parser、Compiler 或大型索引查询；LSP 请求调度由 editor-lsp 管理。
 
 ### 12.3 安全与稳定性
 
@@ -421,7 +421,7 @@ editor-core/editor-language/
 随应用提供常见语言的 Descriptor、默认 Profile、能力声明和经过验证的 Provider 配置。
 
 ### 项目语言配置
-允许项目声明语言版本、格式化规则、编译参数、LSP 配置、Schema、忽略路径和嵌入语言规则。项目配置不得静默覆盖用户安全策略。
+允许项目声明语言版本、格式化规则、编译参数、Schema、忽略路径和嵌入语言规则。LSP 配置由 editor-lsp 管理；项目配置不得静默覆盖用户安全策略。
 
 ### 用户扩展
 允许用户安装/启用语言 Profile、规则包、Provider 插件。扩展包需要 manifest、版本范围、依赖、权限声明、校验和、冲突处理、禁用/回滚策略。
@@ -444,8 +444,8 @@ editor-core/editor-language/
 
 ### 功能集成测试
 - ATS 结构 Provider 提供 Folding/Outline/Text Object，不调用高亮管线；
-- LSP-only 语言无 ATS 时仍提供语义功能；
-- Compiler Provider 与 LSP Provider 结果组合及冲突处理；
+- 无 ATS 的语言仍可由编译器、索引或 editor-lsp 外部语义服务提供语义功能，宿主负责跨模块接线；
+- 编译器 Provider 与 editor-lsp 外部语义结果由宿主组合时的冲突处理；
 - Regex/Text Provider 在大文档窗口下受预算约束；
 - 文档编辑期间旧结果不得覆盖新版本；
 - Grammar/Profile 更新后缓存正确失效；
