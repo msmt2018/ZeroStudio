@@ -50,6 +50,7 @@ class IndexedSyntaxTree(
   val revision: String,
   val rootId: SyntaxNodeId,
   records: Collection<SyntaxNodeRecord>,
+  private val typeRegistry: LanguageElementTypeRegistry? = null,
 ) {
   private val nodes: Map<SyntaxNodeId, SyntaxNodeRecord>
   private val closed = AtomicReference(false)
@@ -60,6 +61,10 @@ class IndexedSyntaxTree(
     val index = LinkedHashMap<SyntaxNodeId, SyntaxNodeRecord>(records.size)
     records.forEach { record ->
       require(index.put(record.id, record) == null) { "Duplicate syntax node ID: " + record.id.value }
+    }
+    typeRegistry?.let { registry ->
+      require(registry.languageId == languageId) { "Syntax tree language does not match element type registry" }
+      index.values.forEach { node -> registry.require(node.typeId) }
     }
     val root = index[rootId] ?: throw IllegalArgumentException("Syntax tree root is missing")
     require(root.parentId == null)
@@ -130,6 +135,49 @@ class IndexedSyntaxTree(
         .minByOrNull { it.range.length } ?: return current
       current = child
     }
+  }
+
+
+
+  /** Creates a new tree with one subtree replaced; the current tree remains immutable. */
+  fun replaceSubtree(
+    oldSubtreeRoot: SyntaxNodeId,
+    replacementRecords: Collection<SyntaxNodeRecord>,
+    replacementRootId: SyntaxNodeId,
+  ): IndexedSyntaxTree {
+    ensureOpen()
+    val oldRoot = require(oldSubtreeRoot)
+    require(oldSubtreeRoot != rootId) { "Replacing the file root requires a full tree rebuild" }
+    val replacementIndex = LinkedHashMap<SyntaxNodeId, SyntaxNodeRecord>()
+    replacementRecords.forEach { record ->
+      require(replacementIndex.put(record.id, record) == null) { "Duplicate replacement node ID" }
+    }
+    val replacementRoot = replacementIndex[replacementRootId]
+      ?: throw IllegalArgumentException("Replacement root is missing")
+    require(replacementRoot.parentId == oldRoot.parentId) {
+      "Replacement root must preserve the replaced subtree parent"
+    }
+    val removed = HashSet<SyntaxNodeId>()
+    val stack = java.util.ArrayDeque<SyntaxNodeId>()
+    stack.addLast(oldSubtreeRoot)
+    while (stack.isNotEmpty()) {
+      val id = stack.removeLast()
+      if (removed.add(id)) nodes.getValue(id).childIds.forEach(stack::addLast)
+    }
+    require(replacementIndex.keys.none { it in nodes.keys && it !in removed }) {
+      "Replacement node ID collides with a node outside the replaced subtree"
+    }
+    val result = LinkedHashMap<SyntaxNodeId, SyntaxNodeRecord>()
+    nodes.values.filterNot { it.id in removed }.forEach { result[it.id] = it }
+    replacementIndex.values.forEach { result[it.id] = it }
+    val parentId = oldRoot.parentId!!
+    val parent = result.getValue(parentId)
+    result[parentId] = SyntaxNodeRecord(
+      parent.id, parent.typeId, parent.range, parent.parentId,
+      parent.childIds.map { if (it == oldSubtreeRoot) replacementRootId else it },
+      parent.textHash,
+    )
+    return IndexedSyntaxTree(languageId, revision, rootId, result.values, typeRegistry)
   }
 
   fun close() { closed.set(true) }
@@ -234,5 +282,64 @@ class ConservativeIncrementalReparsePolicy : IncrementalReparsePolicy {
       return ReparseDecision.ReuseUnchanged
     }
     return ReparseDecision.ReparseInPlace
+  }
+}
+
+
+/** Validating parser-output builder; parent nodes must be registered before their children. */
+class SyntaxTreeBuilder(
+  private val languageId: String,
+  private val revision: String,
+  private val registry: LanguageElementTypeRegistry,
+  private val rootId: SyntaxNodeId,
+) {
+  private data class MutableNode(
+    val id: SyntaxNodeId,
+    val typeId: LanguageElementTypeId,
+    val range: SyntaxByteRange,
+    val parentId: SyntaxNodeId?,
+    val textHash: Long,
+    val children: MutableList<SyntaxNodeId> = ArrayList(),
+  )
+
+  private val nodes = LinkedHashMap<SyntaxNodeId, MutableNode>()
+  private var built = false
+
+  init {
+    require(languageId == registry.languageId)
+    require(revision.isNotBlank())
+  }
+
+  fun addNode(
+    id: SyntaxNodeId,
+    typeId: LanguageElementTypeId,
+    range: SyntaxByteRange,
+    parentId: SyntaxNodeId?,
+    textHash: Long,
+  ): SyntaxTreeBuilder {
+    check(!built) { "Syntax tree builder has already been consumed" }
+    val type = registry.require(typeId)
+    require(type.languageId == languageId)
+    require((type.shape == LanguageElementShape.FILE) == (id == rootId)) {
+      "Only the designated root may use the file element type"
+    }
+    require(nodes.putIfAbsent(id, MutableNode(id, typeId, range, parentId, textHash)) == null) {
+      "Duplicate syntax node ID: " + id.value
+    }
+    if (parentId != null) {
+      val parent = nodes[parentId]
+        ?: throw IllegalArgumentException("Parent must be added before child: " + parentId.value)
+      parent.children += id
+    }
+    return this
+  }
+
+  fun build(): IndexedSyntaxTree {
+    check(!built) { "Syntax tree builder has already been consumed" }
+    built = true
+    val records = nodes.values.map { node ->
+      SyntaxNodeRecord(node.id, node.typeId, node.range, node.parentId, node.children, node.textHash)
+    }
+    return IndexedSyntaxTree(languageId, revision, rootId, records, registry)
   }
 }
