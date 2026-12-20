@@ -10,6 +10,7 @@ data class RecoveryStartupEntry(
   val checkpointValid: Boolean,
   val recoverable: Boolean,
   val reason: String?,
+  val quarantinedTail: QuarantinedRecoveryTail? = null,
 )
 
 class RecoveryStartupScanner(
@@ -17,6 +18,7 @@ class RecoveryStartupScanner(
   private val storeFactory: (Path) -> RecoveryJournalStore,
   private val catalog: RecoverySessionCatalog,
   private val checkpointStore: RecoveryCheckpointStore,
+  private val quarantineStore: RecoveryQuarantineStore? = null,
 ) {
   suspend fun scan(): List<RecoveryStartupEntry> {
     val descriptors = catalog.listSessions()
@@ -32,25 +34,36 @@ class RecoveryStartupScanner(
       val store = storeFactory(path)
       try {
         var checkpoint: RecoveryCheckpoint? = null
-        store.forEachRecord { record ->
-          if (record.isFullReplacement && record.fullReplacementCheckpoint != null) {
-            checkpoint = checkpointStore.readMetadata(record.fullReplacementCheckpoint)
+        try {
+          store.forEachRecord { record ->
+            if (record.isFullReplacement && record.fullReplacementCheckpoint != null) {
+              checkpoint = checkpointStore.readMetadata(record.fullReplacementCheckpoint)
+            }
           }
+        } catch (cancelled: CancellationException) {
+          throw cancelled
+        } catch (_: Throwable) {
+          // The catalog already reports the valid prefix and first corruption reason.
         }
         val valid = checkpoint?.let { checkpointStore.verify(it) } ?: false
         val recoverable = descriptor.integrity.validRecordCount > 0L &&
           (checkpoint == null || valid)
+        val quarantined = if (!descriptor.integrity.isValid && quarantineStore != null) {
+          val prefixBytes = store.validPrefixBytes()
+          if (prefixBytes != null) quarantineStore.preserveTail(path, prefixBytes) else null
+        } else null
         result += RecoveryStartupEntry(
           session = descriptor,
           checkpoint = checkpoint,
           checkpointValid = valid,
           recoverable = recoverable,
           reason = when {
-            !descriptor.integrity.isValid -> descriptor.integrity.failure
             checkpoint != null && !valid -> "Recovery checkpoint checksum failed"
+            !descriptor.integrity.isValid -> descriptor.integrity.failure
             !recoverable -> "No valid recovery records"
             else -> null
           },
+          quarantinedTail = quarantined,
         )
       } catch (cancelled: CancellationException) {
         throw cancelled
