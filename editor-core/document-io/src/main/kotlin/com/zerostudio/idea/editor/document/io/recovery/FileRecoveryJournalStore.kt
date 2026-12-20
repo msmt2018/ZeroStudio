@@ -102,8 +102,16 @@ class FileRecoveryJournalStore(
       BufferedInputStream(Files.newInputStream(path)).use { input ->
         BufferedOutputStream(Files.newOutputStream(temporary, CREATE, WRITE, TRUNCATE_EXISTING)).use { output ->
           while (true) {
-            val record = codec.readRecord(input) ?: break
-            if (record.sequence <= sequence) output.write(codec.encode(record))
+            currentCoroutineContext().ensureActive()
+            val record = try {
+              codec.readRecord(input)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+              throw cancelled
+            } catch (_: Exception) {
+              break
+            } ?: break
+            if (record.sequence > sequence) break
+            output.write(codec.encode(record))
           }
         }
       }
