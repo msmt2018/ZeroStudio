@@ -12,6 +12,7 @@ import com.zerostudio.idea.editor.document.io.encoding.BomCodec
 import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
 import com.zerostudio.idea.editor.document.io.metadata.LineEndingKind
 import com.zerostudio.idea.editor.document.io.provider.DefaultDocumentProviderRouter
+import com.zerostudio.idea.editor.document.io.provider.ProviderIdentityNormalizer
 import com.zerostudio.idea.editor.document.io.recovery.RecoveryCleanupCoordinator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ class DocumentSaveCoordinator(
   private val saver: StreamingDocumentSaver = StreamingDocumentSaver(),
   private val conflictDetector: SaveConflictDetector = SaveConflictDetector(),
   private val recoveryCleanup: RecoveryCleanupCoordinator? = null,
+  private val operationRegistry: SaveOperationRegistry = SaveOperationRegistry(),
 ) {
   private class LockEntry {
     val mutex = Mutex()
@@ -68,11 +70,11 @@ class DocumentSaveCoordinator(
       ?: return@withDocumentLock SaveResult.Failed(IllegalStateException("Document I/O metadata is unavailable"))
     val snapshot = document.snapshot()
     try {
-      val sameSource = destination.uri.normalize() == initial.resource.uri.normalize()
+      val sameSource = ProviderIdentityNormalizer.normalize(destination.uri) == ProviderIdentityNormalizer.normalize(initial.resource.uri)
       val saved = persist(snapshot, initial, destination, options, checkSourceConflict = sameSource)
       if (saved is SaveResult.Saved) {
         document.history.markSaved(snapshot.version)
-        recoveryCleanup?.afterDurableSave(snapshot.version, document.version)
+        runCatching { recoveryCleanup?.afterDurableSave(snapshot.version, document.version) }
       }
       saved
     } finally {
@@ -107,10 +109,25 @@ class DocumentSaveCoordinator(
     destination: DocumentSource,
     options: DocumentSaveOptions,
     checkSourceConflict: Boolean,
+  ): SaveResult = operationRegistry.withTarget(ProviderIdentityNormalizer.normalize(destination)) {
+    persistUnlocked(snapshot, initial, destination, options, checkSourceConflict)
+  }
+
+  private suspend fun persistUnlocked(
+    snapshot: DocumentSnapshot,
+    initial: com.zerostudio.idea.editor.document.io.load.DocumentInitialMetadata,
+    destination: DocumentSource,
+    options: DocumentSaveOptions,
+    checkSourceConflict: Boolean,
   ): SaveResult {
     var output: com.zerostudio.idea.editor.document.io.api.DocumentOutputHandle? = null
     try {
       val provider = router.resolve(destination)
+      OutputCommitCapabilityPolicy.validate(
+        provider.capabilities(destination),
+        if (options.atomicReplace) OutputCommitCapabilityPolicy.Mode.STRICT_ATOMIC
+        else OutputCommitCapabilityPolicy.Mode.EXPLICIT_NON_ATOMIC,
+      )
       if (checkSourceConflict) {
         val checkpoint = SaveVersionCheckpoint(snapshot.version, initial.resource.providerRevision, initial.resource.uri.toString(), initial.resource.byteLength, initial.resource.modifiedAtMillis)
         val observed = runCatching { provider.metadata(destination) }.getOrNull()
