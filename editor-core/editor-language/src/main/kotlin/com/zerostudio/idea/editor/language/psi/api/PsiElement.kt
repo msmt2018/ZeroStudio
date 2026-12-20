@@ -70,13 +70,16 @@ open class SnapshotPsiElement internal constructor(
   private fun element(): LanguageElement =
     requireNotNull(structure.find(id)) { "PSI element $id is unavailable in this snapshot" }
 
+  internal val snapshotIdentity: LanguageFileIdentity get() = structure.identity
+
   final override val kind: String get() = element().kind.value
   final override val range: TextRange get() = element().range
   final override val name: String? get() = element().name
   final override val parent: PsiElement?
     get() = parentId?.let { parent ->
       val parentRecord = structure.find(parent) ?: return@let null
-      SnapshotPsiElement(parent, structure, parentRecord.parentId)
+      if (parent == structure.rootId) SnapshotPsiFile(structure)
+      else SnapshotPsiElement(parent, structure, parentRecord.parentId)
     }
   final override val isValid: Boolean
     get() = runCatching { structure.find(id) != null }.getOrDefault(false)
@@ -98,14 +101,27 @@ open class SnapshotPsiElement internal constructor(
   override fun findElementAt(byteOffset: Long): PsiElement? {
     val ownRange = range
     if (byteOffset < ownRange.start.byteOffset || byteOffset >= ownRange.end.byteOffset) return null
-    var current: PsiElement = this
-    while (true) {
-      val child = current.children()
-        .filter { byteOffset >= it.range.start.byteOffset && byteOffset < it.range.end.byteOffset }
-        .minByOrNull { it.range.end.byteOffset - it.range.start.byteOffset }
-        ?: return current
-      current = child
+    val pending = java.util.ArrayDeque<Pair<PsiElement, Int>>()
+    pending.addLast(this to 0)
+    var deepest: PsiElement = this
+    var deepestDepth = 0
+    while (pending.isNotEmpty()) {
+      val (current, depth) = pending.removeLast()
+      if (depth > deepestDepth) {
+        deepest = current
+        deepestDepth = depth
+      } else if (depth == deepestDepth && current.range.length < deepest.range.length) {
+        deepest = current
+      }
+      current.children().forEach { child ->
+        if (byteOffset >= child.range.start.byteOffset &&
+          byteOffset < child.range.end.byteOffset
+        ) {
+          pending.addLast(child to depth + 1)
+        }
+      }
     }
+    return deepest
   }
 
   override fun accept(visitor: PsiElementVisitor) {
