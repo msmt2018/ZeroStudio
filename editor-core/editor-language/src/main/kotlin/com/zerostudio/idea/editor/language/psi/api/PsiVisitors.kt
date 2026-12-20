@@ -12,7 +12,10 @@ open class PsiRecursiveElementVisitor : PsiElementVisitor() {
   private var active = false
 
   override fun visitElement(element: PsiElement) {
-    check(!active) { "Recursive visitor cannot be re-entered" }
+    if (active) {
+      visitGenericElement(element)
+      return
+    }
     active = true
     try {
       visitGenericElement(element)
