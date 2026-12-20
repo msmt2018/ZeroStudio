@@ -7,7 +7,7 @@ import java.util.Collections
  * Reference whose source spelling is represented by multiple disjoint ranges.
  *
  * [rangeInElement] remains the compatibility envelope required by [PsiReference]; consumers
- * that support segmented references should use [rangesInElement] to preserve gaps and mapping.
+ * supporting segmented references should use [rangesInElement] to preserve gaps.
  */
 interface PsiMultiRangeReference : PsiReference {
   val rangesInElement: List<TextRange>
@@ -39,18 +39,17 @@ class PsiReferenceRangeSet(ranges: Collection<TextRange>) {
     get() = ranges.sumOf { it.length }
 }
 
-/** Maps offsets within a segmented reference without treating gaps as source text. */
+/** Maps concatenated reference offsets to source UTF-8 byte offsets without mapping gaps. */
 class PsiReferenceOffsetMap(
   private val rangeSet: PsiReferenceRangeSet,
 ) {
-  fun sourceRangeAt(relativeByteOffset: Long): TextRange? {
-    require(relativeByteOffset >= 0L)
+  fun sourceOffsetAt(concatenatedByteOffset: Long): Long? {
+    require(concatenatedByteOffset >= 0L)
     var consumed = 0L
     for (range in rangeSet.ranges) {
       val next = consumed + range.length
-      if (relativeByteOffset < next) {
-        val start = range.start.byteOffset + (relativeByteOffset - consumed)
-        return range.subRange(start, range.end.byteOffset)
+      if (concatenatedByteOffset < next) {
+        return range.start.byteOffset + concatenatedByteOffset - consumed
       }
       consumed = next
     }
@@ -61,7 +60,9 @@ class PsiReferenceOffsetMap(
     require(sourceByteOffset >= 0L)
     var consumed = 0L
     for (range in rangeSet.ranges) {
-      if (sourceByteOffset in range.start.byteOffset until range.end.byteOffset) {
+      if (sourceByteOffset >= range.start.byteOffset &&
+        sourceByteOffset < range.end.byteOffset
+      ) {
         return consumed + sourceByteOffset - range.start.byteOffset
       }
       consumed += range.length
