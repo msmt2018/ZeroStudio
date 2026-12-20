@@ -2,7 +2,12 @@ package com.zerostudio.idea.editor.language.psi.api
 
 import com.zerostudio.idea.editor.language.api.TraversalOrder
 
-/** Recursive-visitor equivalent implemented iteratively to avoid JVM stack growth. */
+/**
+ * Recursive-visitor equivalent implemented iteratively to avoid JVM stack growth.
+ *
+ * The root is dispatched through the normal visitor entry point. Descendants are dispatched
+ * directly to the typed visitor callbacks, avoiding recursive calls to accept().
+ */
 open class PsiRecursiveElementVisitor : PsiElementVisitor() {
   private var active = false
 
@@ -10,14 +15,15 @@ open class PsiRecursiveElementVisitor : PsiElementVisitor() {
     check(!active) { "Recursive visitor cannot be re-entered" }
     active = true
     try {
+      visitGenericElement(element)
       element.walk(
         PsiTraversalOptions(
           order = TraversalOrder.PRE_ORDER,
           maxElements = maxElements,
           maxDepth = maxDepth,
         ),
-      ) { current, _ ->
-        if (current !== element) visitChild(current)
+      ) { current, depth ->
+        if (depth > 0) dispatchDescendant(current)
         true
       }
     } finally {
@@ -28,24 +34,16 @@ open class PsiRecursiveElementVisitor : PsiElementVisitor() {
   protected open val maxElements: Int = 100_000
   protected open val maxDepth: Int = 512
 
-  protected open fun visitChild(element: PsiElement) {
-    element.accept(object : PsiElementVisitor() {
-      override fun visitElement(element: PsiElement) {
-        dispatchElement(element)
-      }
-      override fun visitFile(file: PsiFile) {
-        dispatchElement(file)
-      }
-      override fun visitNamedElement(element: PsiNamedElement) {
-        dispatchElement(element)
-      }
-      override fun visitReferenceElement(element: PsiReferenceElement) {
-        dispatchElement(element)
-      }
-    })
-  }
+  protected open fun visitGenericElement(element: PsiElement) = Unit
 
-  protected open fun dispatchElement(element: PsiElement) = Unit
+  protected open fun dispatchDescendant(element: PsiElement) {
+    when (element) {
+      is PsiFile -> visitFile(element)
+      is PsiNamedElement -> visitNamedElement(element)
+      is PsiReferenceElement -> visitReferenceElement(element)
+      else -> visitGenericElement(element)
+    }
+  }
 }
 
 /** Stateful bounded walker with explicit continuation and visitor-stop semantics. */
