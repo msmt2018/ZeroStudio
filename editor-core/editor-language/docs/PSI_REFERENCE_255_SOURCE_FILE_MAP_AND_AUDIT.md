@@ -629,3 +629,47 @@ ZeroStudio 候选映射：
 
 **当前状态：✗ 未完成。** 本节为参考 API 与现有候选实现的逐项差异审计；没有新增生产实现或测试，不代表该文件已达到 API parity。
 
+## 3.5 PsiFileSystemItem.java 逐 API 审计（第五个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiFileSystemItem.java`
+
+参考接口继承 `PsiCheckedRenameElement` 与 `NavigatablePsiElement`，自身声明目录判断、父项、VirtualFile、名称和可中止的子项处理。因此审计范围不能只看文件系统元数据接口，还必须把继承来的命名检查、导航能力纳入契约。
+
+ZeroStudio 候选映射：
+
+- `psi/api/PsiFileSystem.kt`：`PsiFileSystemItem`、`PsiSourceFile`、`PsiDirectory`、`PsiFileMetadata`。
+- `psi/api/PsiAdvancedElements.kt`：`PsiTarget`、`PsiNavigatable`、`PsiBinaryFile`。
+- `psi/api/PsiManager.kt`：Workspace 级文件系统与 PSI 服务入口。
+- `psi/api/PsiElement.kt`：`PsiNamedElement` 候选（继承契约需核对）。
+
+| # | IntelliJ 参考 API | ZeroStudio 当前对应 | 状态 | 缺口/审计说明 |
+|---:|---|---|:---:|---|
+| 1 | 继承 `PsiCheckedRenameElement` | `PsiFileSystemItem` 无重命名接口 | ✗ | 缺少 `checkSetName(name)` 的无副作用预检，以及不支持/非法名称时的明确失败契约。 |
+| 2 | 继承 `NavigatablePsiElement` | `PsiNavigatable` / `PsiTarget` | ✗ | 当前导航只暴露目标元素、目标范围和可导航标志；缺少参考 NavigationItem 的完整导航入口、默认行为及空数组常量。 |
+| 3 | `isDirectory()` | `isDirectory` 默认读取 metadata | ✗ | 属性映射存在，但未证明文件系统对象类型、metadata 一致性及目录/文件互斥边界与方法契约一致。 |
+| 4 | `getParent()` | `parent: PsiDirectory?` | ✗ | 类型形态接近；仍需验证根目录 null、父对象身份稳定性、跨 Workspace 拒绝和失效生命周期。 |
+| 5 | `getVirtualFile()` | `metadata.id/path` | ✗ | 路径和自有 ID 不是 VirtualFile 等价物；缺少可空虚拟文件绑定、物理/内存文件区分和文件系统对象失效语义。 |
+| 6 | `getName()` | `name` 默认读取 metadata.name | ✗ | 需要验证名称安全文本、重命名后实时值、非法/空名称约束与引用更新语义。 |
+| 7 | `processChildren(processor)` | `PsiDirectory.listChildren()` 分页 | ✗ | 当前返回分页列表，不是逐项 processor 回调；缺少 processor 返回 false 时立即停止、异常传播、遍历顺序及并发目录变更语义。 |
+| 8 | `EMPTY_NAVIGATABLE_ELEMENT_ARRAY`（继承接口常量） | 无 | ✗ | 缺少 JVM 互操作稳定空数组常量；Kotlin emptyList 不能替代数组 ABI。 |
+
+### 现有实现边界
+
+- `PsiFileSystemItem` 当前由 metadata、parent 和派生属性组成，尚无 rename/checkRename 或完整导航操作。
+- `PsiDirectory.listChildren` 采用 continuation 分页；扩展函数 `listFiles` 逐页聚合并设置 maxFiles 上限。这种有界分页策略是 ZeroStudio 的额外能力，但不等价于参考的 processor 驱动短路遍历。
+- `PsiNavigatable` 只提供 `canNavigate` 与 `navigationLocation()`，没有完整的 `navigate(requestFocus)` / `canNavigateToSource()` 一类导航项契约。不能把目标范围映射直接判定为导航等价。
+- 参考的 `getVirtualFile()` 允许 nullable 返回；ZeroStudio metadata 当前要求稳定 ID、name 和 path，未表达没有底层虚拟文件的目录/内存文件情况。
+- `PsiCheckedRenameElement.checkSetName` 是纯检查操作，不得提前修改文件名、路径、索引或事件状态。实际 rename 与检查必须分离。
+
+### 本文件完成条件
+
+- [ ] 定义文件系统项的重命名检查和实际重命名事务，检查阶段不得产生副作用。
+- [ ] 补齐导航目标、导航执行、是否可导航到源及稳定空数组 ABI。
+- [ ] 明确虚拟文件 nullable 绑定、物理/内存文件和 Workspace 生命周期。
+- [ ] 验证目录判断、parent/name 与底层 metadata 在重命名、移动、删除和刷新后的同步。
+- [ ] 增加 processor 形式的子项遍历，定义 false 短路、顺序、异常和并发修改语义；分页 API 可作为额外接口保留。
+- [ ] 补齐跨 Workspace、根目录、已删除项和失效项测试。
+- [ ] 只有继承接口与本接口的所有方法/常量均完成语义测试，且最新 HEAD CI 通过后，才可标记 ✓ 已完成开发。
+
+**当前状态：✗ 未完成。** 本节只完成参考契约与现有候选实现差异审计。
+
