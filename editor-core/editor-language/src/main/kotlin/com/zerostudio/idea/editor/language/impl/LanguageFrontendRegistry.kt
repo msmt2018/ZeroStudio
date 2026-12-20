@@ -209,7 +209,7 @@ class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
         frontend.close()
       } catch (error: Throwable) {
         val previous = failure
-        if (previous == null) failure = error else if (previous !== error) previous.addSuppressed(error)
+        if (previous == null) failure = error else if (previous !== error) if (previous !== error) previous.addSuppressed(error)
       }
     }
     failure?.let { throw IllegalStateException("Failed to close language frontends", it) }
@@ -246,7 +246,7 @@ class LanguageFrontendSession internal constructor(
       lease.close()
     } catch (error: Throwable) {
       val previous = failure
-      if (previous == null) failure = error else if (previous !== error) previous.addSuppressed(error)
+      if (previous == null) failure = error else if (previous !== error) if (previous !== error) previous.addSuppressed(error)
     }
     failure?.let { throw IllegalStateException("Failed to close language frontend session", it) }
   }
@@ -281,7 +281,7 @@ class LanguageFrontendSessionFactory(
       } catch (error: Throwable) {
         val previous = unusedLeaseFailure
         if (previous == null) unusedLeaseFailure = error
-        else if (previous !== error) previous.addSuppressed(error)
+        else if (previous !== error) if (previous !== error) previous.addSuppressed(error)
       }
     }
     unusedLeaseFailure?.let { error ->
