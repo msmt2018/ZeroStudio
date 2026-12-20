@@ -43,6 +43,13 @@ data class PsiReferenceProviderRegistration<T : PsiElement>(
 interface PsiReferenceRegistrar {
   fun <T : PsiElement> register(registration: PsiReferenceProviderRegistration<T>)
   fun unregister(id: String): Boolean
+
+  /** Removes only the exact registration instance supplied by its owner. */
+  fun unregister(registration: PsiReferenceProviderRegistration<out PsiElement>): Boolean {
+    val current = registrations().firstOrNull { it.id == registration.id } ?: return false
+    return current === registration && unregister(registration.id)
+  }
+
   fun registrations(): List<PsiReferenceProviderRegistration<out PsiElement>>
 }
 
