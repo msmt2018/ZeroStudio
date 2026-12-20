@@ -1,6 +1,6 @@
 package com.zerostudio.idea.editor.document.io.recovery
 
-import kotlinx.coroutines.Dispatchers
+import com.zerostudio.idea.editor.document.io.internal.DocumentIoRuntime
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -23,13 +23,14 @@ import java.util.concurrent.atomic.AtomicBoolean
 class FileRecoveryJournalStore(
   private val path: Path,
   private val codec: RecoveryJournalCodec = RecoveryJournalCodec(),
+  private val runtime: DocumentIoRuntime = DocumentIoRuntime(),
 ) : RecoveryJournalStore {
   private val mutex = Mutex()
   private val closed = AtomicBoolean(false)
 
   override suspend fun append(record: RecoveryRecord) = mutex.withLock {
     ensureOpen()
-    withContext(Dispatchers.IO) {
+    withContext(runtime.dispatchers.write) {
       Files.createDirectories(path.toAbsolutePath().parent)
       FileChannel.open(path, CREATE, WRITE, APPEND).use { channel ->
         val bytes = ByteBuffer.wrap(codec.encode(record))
