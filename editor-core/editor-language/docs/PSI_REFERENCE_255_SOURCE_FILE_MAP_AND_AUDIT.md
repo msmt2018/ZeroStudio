@@ -131,7 +131,7 @@
 | 88 | `reference/core-api/src/com/intellij/psi/PsiWhiteSpace.java` | 根目录 PSI API | `psi/api/PsiElement.kt`、`tree/LanguageElementTypes.kt`、`api/LanguagePlatformApi.kt`、`tree/LexicalTreeIntegration.kt` | ✗ 未完成 |
 | 89 | `reference/core-api/src/com/intellij/psi/ReferenceRange.java` | 根目录 PSI API | `psi/api/PsiReference.kt`、`psi/api/PsiElement.kt`、`api/LanguagePlatformApi.kt` | ✗ 未完成 |
 | 90 | `reference/core-api/src/com/intellij/psi/ResolveResult.java` | 根目录 PSI API | `psi/api/PsiReference.kt`（PsiResolveResult / SnapshotPsiResolveResult）；`psi/api/PsiResolution.kt`（resolver/outcome 消费侧） | ✗ 未完成 |
-| 91 | `reference/core-api/src/com/intellij/psi/ResolveState.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 91 | `reference/core-api/src/com/intellij/psi/ResolveState.java` | 根目录 PSI API | `psi/api/PsiResolution.kt`（PsiResolveState；仅概念映射） | ✗ 未完成 |
 | 92 | `reference/core-api/src/com/intellij/psi/ResolvingHint.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 93 | `reference/core-api/src/com/intellij/psi/SmartPointerManager.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 94 | `reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -1632,3 +1632,87 @@ interface PsiResolveResult {
 - [ ] 只有公开 API、resolver 接线和测试齐备后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 的 nullable data class 可以表示 null/false，但没有不可构造的专用 singleton，也没有 resolver 统一复用该状态的证据。
+
+
+## 3.18 ResolveState.java 逐 API 审计（第十八个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/ResolveState.java`
+
+### 参考源码公开契约
+
+参考类提供四个核心入口：
+
+1. `ResolveState.initial()`：返回静态共享的初始状态对象。初始状态没有存储条目。
+2. `put(Key<T> key, T value)`：返回一个包含/覆盖指定键值的新状态。调用不会原地修改接收者；key 必须非 null，value 可以为 null。
+3. `putAll(ResolveState state)`：返回合并后的状态。参考实现按右侧状态优先的方式合并非 null 值；对缺失键保留左侧状态。具体实现针对初始、单键、双键和多键状态分别优化。
+4. `get(Key<T> key)`：按 Key 相等性查找值。未找到或查到的值为 null 时，如果 key 是 `KeyWithDefaultValue`，返回其默认值；否则返回 null。
+
+### 内部状态与边界语义
+
+- 初始状态是单例；第一次 put 创建单键状态。
+- 单键状态保存一个 Key/value 字段；put 相同 Key 返回新的单键状态，put 不同 Key 转为双键状态。
+- 双键状态以两个字段保存值；put 已有 Key 会替换对应值，put 新 Key 转为多键状态。
+- 多键状态使用 `HashMap<Key<?>, Object>` 保存条目；put 和 putAll 创建新的多键状态并复制已有内容。
+- 对外 API 没有暴露可变 Map；调用方通过 put/putAll 获取新状态。
+- Key 使用其 equals/hashCode 语义进行匹配，不是 String 名称匹配。
+- null 值与缺失值在 get 结果上不可区分；KeyWithDefaultValue 的默认值也会在显式存储 null 时生效。
+- putAll 的合并分支存在对 null 值的特殊处理：它不能被简单概括为无条件覆盖所有键。审计与后续兼容实现应通过差异测试固定其行为，尤其覆盖显式 null 和默认值 Key。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiResolution.kt`
+
+当前实现为：
+
+```kotlin
+class PsiResolveState(values: Map<String, Any?> = emptyMap()) {
+  private val data = Collections.unmodifiableMap(LinkedHashMap(values))
+  operator fun get(key: String): Any? = data[key]
+  fun with(key: String, value: Any?): PsiResolveState =
+    PsiResolveState(LinkedHashMap(data).apply { put(key, value) })
+  fun asMap(): Map<String, Any?> = data
+}
+```
+
+它具备不可变映射快照、String key 查询、with 更新和只读 Map 暴露；但当前没有 Key 类型系统、KeyWithDefaultValue、initial 单例、putAll 合并 API，也没有参考实现的专用状态存储路径。该类目前是 ZeroStudio 自有 resolver processor state，不能直接宣称为 ResolveState 的完整替代。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | initial() 共享初始状态 | 默认构造使用 emptyMap | PARTIAL | 内容可为空，但没有明确共享初始状态入口/身份契约。 |
+| 2 | Key<T> 类型化键 | String key | ✗ | 缺少类型安全 Key 抽象及 Key equality 语义。 |
+| 3 | put(Key<T>, T) 返回新状态 | with(String, Any?) | PARTIAL | 有不可变更新概念，但签名、键类型及 API 名称不同。 |
+| 4 | put 覆盖已有 Key | LinkedHashMap.put | PARTIAL | String key 下可覆盖；没有 Key<T> 类型约束及参考内部状态语义。 |
+| 5 | putAll(ResolveState) | 未发现 | ✗ | 没有状态合并入口和冲突优先级契约。 |
+| 6 | get(Key<T>) 泛型读取 | operator get(String) | ✗ | 返回 Any?，调用方需要自行转换。 |
+| 7 | KeyWithDefaultValue 默认值 | 未发现 | ✗ | 缺少类型化默认值 Key 和 null/缺失回退规则。 |
+| 8 | null value 读取语义 | Map<String, Any?> | PARTIAL | Map 可存 null，但未实现参考的默认值回退语义。 |
+| 9 | 状态更新不修改原状态 | with 创建新对象 | ✓ API 对应 | 已有不可变更新行为；仍需测试深层值对象不被复制的浅不可变边界。 |
+| 10 | 初始/单键/双键/多键状态优化 | 单一 LinkedHashMap | ✗ | 没有参考实现的分层存储策略；是否需要复刻需基准测试决定。 |
+| 11 | 以 Key equals/hashCode 匹配 | String Map key | PARTIAL | String 自身有值相等语义，但缺少可自定义 Key 对象。 |
+| 12 | 只读状态数据暴露 | asMap() 返回 unmodifiableMap | ✓ API 对应 | 外层 Map 不可修改；其中 Any? 值对象不保证深不可变。 |
+
+### 关键语义边界
+
+1. **解析状态不是通用字符串字典**：Key<T> 将键身份与值类型关联，降低不同解析阶段共享状态时的类型误用。若 ZeroStudio 保留 String key，必须将其记录为有意的简化设计，并提供 typed adapter 或明确限制。
+2. **putAll 冲突语义必须精确**：不能直接使用普通 Map.putAll 就宣称等价。应覆盖左/右均有值、右侧缺失、右侧显式 null、KeyWithDefaultValue 以及重复 Key 等场景。
+3. **null 与缺失值的区分**：参考 get 对两者都可能回退默认值；若业务需要区分显式 null 与未设置，应增加独立 contains/entry 状态，而不能假设参考 API 已提供这种区分。
+4. **持久化结构与 API 语义分开**：参考用 1/2/Many 状态减少小规模解析状态的 Map 分配，但 ZeroStudio 不应仅为源码形状复刻而引入复杂度。应以实际 resolver 热路径基准和分配分析决定内部实现。
+5. **浅不可变性**：参考状态对象不暴露可变容器，但 value 本身不保证不可变；ZeroStudio 的 unmodifiableMap 也只保证外层映射不可变。
+
+### 本文件完成条件
+
+- [ ] 决定保留 String-key processor state，还是引入通用 `PsiResolveKey<T>` 类型化 Key。
+- [ ] 若引入 typed Key，定义 Key equality/hashCode、默认值 Key 和 Java/Kotlin 互操作方式。
+- [ ] 定义 initial 状态共享策略以及 put/putAll 是否始终返回新状态。
+- [ ] 逐项定义 putAll 的冲突优先级，尤其覆盖 null 值与默认值 Key；不得用未经验证的 Map.putAll 替代。
+- [ ] 明确 get 对缺失、显式 null 和默认值的处理规则。
+- [ ] 为初始、单键、双键、多键、覆盖、合并、默认值、null 值和不同 Key 类型添加单元测试。
+- [ ] 在 resolver processor 执行链中接入并验证状态传递，不只停留在独立数据结构。
+- [ ] 对小规模和多键状态执行分配/吞吐基准，再决定是否采用专用 1/2/Many 存储。
+- [ ] 只有 API、语义测试、真实调用链和性能证据齐备后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 已有不可变 String-key processor state，但没有 ResolveState 的 typed Key、默认值 Key 或 putAll 合并语义；当前只能认定为概念层部分映射。
