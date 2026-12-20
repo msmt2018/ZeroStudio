@@ -307,3 +307,42 @@ CI run `50614429116` 在当时仍处于运行中，且该 run 的 SHA 为修复�
 - 前一轮 run `50614899699` 已取消，未进入源码编译步骤。
 - 新提交触发的 Editor Language Platform CI run `50615026812` 仍在运行；Document I/O run `50615026818` 仍在运行；Android APK run `50615026841` 处于 pending。
 - 本文档记录时，最新提交尚无通过 CI 的证据。
+
+
+## 15. Tree Runtime 第五批：Lexer Leaf、TokenSet 查询与 Lazy Subtree
+
+新增：
+
+- `tree/LexicalTreeIntegration.kt`
+  - 将现有 `IncrementalLexerProvider` 的 `LexingResult` 转换为 Tree Leaf 节点。
+  - 要求提供精确的 `LexingRequest`、`LanguageFileIdentity`、Provider ID 和 revision，并调用现有 `validateAgainst` 校验文档版本、Provider 版本、范围和 token 预算。
+  - 只接受 COMPLETE 且无 continuation 的词法结果，拒绝把局部 token 页伪装成完整子树。
+  - 校验叶节点类型、父节点范围、token 顺序、节点 ID 冲突和目标父节点为空。
+  - 提供 `findByTokenSet`，支持类型集合、Parent-aware 类型过滤、范围限制和结果上限。
+
+- `tree/LazySyntaxSubtree.kt`
+  - 新增基于真实 `SyntaxNodeRecord` 的 Single-flight Lazy Subtree。
+  - 并发请求共享一次解析；递归解析被拒绝；失败状态稳定，不自动重试。
+  - 解析结果以不可变列表发布。
+  - `materializeInto` 通过现有 `replaceSubtree` 创建新 Tree，并由 Tree 构造过程验证完整父子关系、范围和节点 ID。
+  - 原始 Tree 保持不可变。
+
+新增测试：
+
+- `tree/LexicalTreeIntegrationTest.kt`：TokenSet、Parent-aware TokenSet、范围过滤和结果数量上限。
+- `tree/LazySyntaxSubtreeTest.kt`：Lazy Subtree 单次执行、替换结果、原树保留和失败不重试。
+
+### 本批限制
+
+- Lexer Leaf 适配要求目标父节点当前没有子节点；现阶段不自动替换已存在的词法区间。
+- Lexer token 的 ElementType 和 SyntaxNodeId 由语言适配层提供，平台不推断语言语法类型。
+- 内容哈希回调默认返回 0；调用方未提供真实哈希时，不允许据此声称节点内容相同。
+- Lazy Subtree 是同步解析回调；异步 Parser 仍需由上层调度后传入完整解析结果。
+- TokenSet 查询当前通过有界树遍历完成，尚未建立独立类型倒排索引。
+- Parser 错误恢复、多语言边界、跨版本节点复用和自动父范围更新仍待完成。
+
+## 16. 最新 CI 状态
+
+- 当前源码提交序列包含 Lexer Leaf/TokenSet、Lazy Subtree 及其测试。
+- 之前 run `50615241213` 的 Checkout 已被后续提交取消，未执行编译步骤。
+- 需要以包含本节源码的最新 HEAD 所触发的 Editor Language Platform CI 为准；在编译和单元测试实际通过前，不得标记 BUILD_VERIFIED。
