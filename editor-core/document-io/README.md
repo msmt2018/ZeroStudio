@@ -11,7 +11,7 @@ Document resource access, streaming open/decode, encoding and line-ending fideli
 
 ## Implementation status
 
-The `design/document-io-complete-architecture` branch now contains the expanded source pass: 91 production Kotlin files, 60 JVM test files and one Android instrumentation test file. Added source includes provider identity/capability resolution, open consistency validation, structured operation scope, encoding sample round-trip validation, same-target save serialization, explicit atomicity negotiation, external observation/source registries, host reload transaction contract, recovery startup scanning/quarantine/durability state, redacted trace contract, benchmark fixtures and host binding/runtime-health DTOs.
+The `design/document-io-complete-architecture` branch now contains the expanded source pass: 94 production Kotlin files, 62 JVM test files and one Android instrumentation test file. Added source includes provider identity/capability resolution, open consistency validation, structured operation scope, encoding sample round-trip validation, same-target save serialization, explicit atomicity negotiation, external observation/source registries, host reload transaction contract, recovery startup scanning/quarantine/durability state, redacted trace contract, benchmark fixtures and host binding/runtime-health DTOs.
 
 **Validation is not yet complete.** No Gradle compile/test or Android device instrumentation result has been recorded for this branch. Do not treat the presence of source or tests as a successful build.
 
