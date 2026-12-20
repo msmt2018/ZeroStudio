@@ -45,6 +45,13 @@ jobs:
         with:
           gradle-version: "9.6.0"
 
+      - name: Install Android SDK platform
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
+          test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
+
       - name: Grant wrapper permission
         run: chmod +x ./gradlew
 
