@@ -56,6 +56,67 @@ class IndexedLanguageStructureSnapshotTest {
   }
 
   @Test
+  fun traversesPostOrderChildrenBeforeTheirParent() {
+    val snapshot = nestedSnapshot()
+    val visited = mutableListOf<Pair<String, Int>>()
+
+    val summary = snapshot.traverse(
+      ElementTraversalRequest(
+        startId = ElementId("root"),
+        order = TraversalOrder.POST_ORDER,
+      ),
+    ) { element, depth ->
+      visited += element.id.value to depth
+      true
+    }
+
+    assertEquals(
+      listOf("a1" to 2, "a2" to 2, "a" to 1, "b" to 1, "root" to 0),
+      visited,
+    )
+    assertEquals(5, summary.visitedElements)
+    assertFalse(summary.isTruncated)
+    snapshot.close()
+  }
+
+  @Test
+  fun postOrderTraversalHonorsDepthAndElementBudgets() {
+    val snapshot = nestedSnapshot()
+    val depthVisited = mutableListOf<String>()
+    val depthSummary = snapshot.traverse(
+      ElementTraversalRequest(
+        startId = ElementId("root"),
+        order = TraversalOrder.POST_ORDER,
+        maxDepth = 1,
+      ),
+    ) { element, _ ->
+      depthVisited += element.id.value
+      true
+    }
+
+    assertEquals(listOf("a", "b", "root"), depthVisited)
+    assertEquals(3, depthSummary.visitedElements)
+    assertTrue(depthSummary.isTruncated)
+
+    val budgetVisited = mutableListOf<String>()
+    val budgetSummary = snapshot.traverse(
+      ElementTraversalRequest(
+        startId = ElementId("root"),
+        order = TraversalOrder.POST_ORDER,
+        maxElements = 3,
+      ),
+    ) { element, _ ->
+      budgetVisited += element.id.value
+      true
+    }
+
+    assertEquals(3, budgetSummary.visitedElements)
+    assertTrue(budgetSummary.isTruncated)
+    assertEquals(3, budgetVisited.size)
+    snapshot.close()
+  }
+
+  @Test
   fun traversalHonorsElementBudgetAndCancellation() {
     val snapshot = snapshot()
     val summary = snapshot.traverse(
@@ -114,6 +175,19 @@ class IndexedLanguageStructureSnapshotTest {
       snapshot.find(ElementId("root"))
     }
   }
+
+  private fun nestedSnapshot() = IndexedLanguageStructureSnapshot(
+    identity(),
+    ElementId("root"),
+    listOf(
+      element("root", children = listOf("a", "b"), end = 10),
+      element("a", parent = "root", children = listOf("a1", "a2"), start = 1, end = 6),
+      element("a1", parent = "a", start = 2, end = 3),
+      element("a2", parent = "a", start = 4, end = 5),
+      element("b", parent = "root", start = 7, end = 8),
+    ),
+    true,
+  )
 
   private fun snapshot() = IndexedLanguageStructureSnapshot(
     identity(),
