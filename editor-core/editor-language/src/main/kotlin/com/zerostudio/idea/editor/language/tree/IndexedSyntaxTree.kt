@@ -95,6 +95,11 @@ class IndexedSyntaxTree(
     return nodes[id]
   }
 
+  fun allNodes(): List<SyntaxNodeRecord> {
+    ensureOpen()
+    return Collections.unmodifiableList(nodes.values.toList())
+  }
+
   fun require(id: SyntaxNodeId): SyntaxNodeRecord =
     find(id) ?: throw NoSuchElementException("Unknown syntax node: " + id.value)
 
