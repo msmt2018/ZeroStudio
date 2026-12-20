@@ -135,7 +135,7 @@
 | 92 | `reference/core-api/src/com/intellij/psi/ResolvingHint.java` | 根目录 PSI API | `psi/api/PsiReference.kt`（PsiReference；缺少目标类型提示契约） | ✗ 未完成 |
 | 93 | `reference/core-api/src/com/intellij/psi/SmartPointerManager.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（anchor/pointer 抽象；缺少 manager 工厂与生命周期） | ✗ 未完成 |
 | 94 | `reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（anchor/rebind 基础；缺少文件/项目/VFS/range 访问器及同步解引用契约） | ✗ 未完成 |
-| 95 | `reference/core-api/src/com/intellij/psi/SmartPsiFileRange.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 95 | `reference/core-api/src/com/intellij/psi/SmartPsiFileRange.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（仅有版本绑定的 `PsiFileRangeAnchor`；缺少可重绑定范围 pointer、动态 range 与失效语义） | ✗ 未完成 |
 | 96 | `reference/core-api/src/com/intellij/psi/StringEscapesTokenTypes.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 97 | `reference/core-api/src/com/intellij/psi/StubBasedPsiElement.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 98 | `reference/core-api/src/com/intellij/psi/StubBuilder.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -1934,3 +1934,79 @@ ZeroStudio 当前 pointer contract：
 - [ ] 只有文件归属/范围语义、真实 document tracking 接线与测试通过后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 已有基于稳定 anchor 的异步重绑定能力，但不具备参考接口的 dereference、文件/项目资源访问、当前 document range 和 committed PSI range 双时间域语义；不能将现有接口视为完整替代。
+
+
+## 3.22 SmartPsiFileRange.java 逐 API 审计（第二十二个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/SmartPsiFileRange.java`
+
+### 参考源码公开契约
+
+`SmartPsiFileRange` 是 `SmartPsiElementPointer<PsiFile>` 的专用子接口，表示“一个 PSI 文件 + 文件内部的一个范围”，不是普通元素 pointer 的别名。
+
+1. **继承文件 pointer 契约**：目标类型固定为 `PsiFile`，因此同时继承 `getElement()/dereference()`、`getContainingFile()`、`getProject()`、`getVirtualFile()`、`getRange()` 与 `getPsiRange()` 等父接口能力。
+2. **覆盖 getRange()**：返回 `Segment?`，表示该范围在 `PsiFile` 内部的位置。
+3. **失效语义**：当范围本身或所属 `PsiFile` 失效时返回 null。不能仅以文件仍存在推断范围仍有效，也不能仅以范围坐标仍可表示推断文件 pointer 有效。
+4. **创建入口**：`SmartPointerManager.createSmartPsiFileRangePointer(PsiFile, TextRange)` 创建该类型；管理器文档将其归类为可跨 PSI reparse 的 smart pointer。
+5. **父接口的双坐标语义继续适用**：继承的 `getRange()` 表示当前 document range；继承的 `getPsiRange()` 表示 committed PSI range。文档未提交时二者可能不同，当前 document range 还可能随编辑移动或失效。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiSmartPointers.kt`
+- 参考父接口 `SmartPsiElementPointer.java` 与创建入口 `SmartPointerManager.java`
+
+ZeroStudio 当前唯一直接对应的类型是：
+
+```kotlin
+data class PsiFileRangeAnchor(
+  val documentId: String,
+  val documentVersion: DocumentVersion,
+  val startByte: Long,
+  val endByte: Long,
+)
+```
+
+该类型验证 document id 非空、起点非负且终点不早于起点，并用 `DocumentVersion` 将 byte range 绑定到一个文档版本。它是不可变坐标锚点，不是可跨编辑/重解析自动更新的 pointer。当前文件没有针对该 anchor 的 resolver、pointer interface/implementation、factory 或 range tracking registration。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | 专用 SmartPsiFileRange 类型 | PsiFileRangeAnchor | PARTIAL | 只有数据锚点；没有继承文件 pointer 契约的对象。 |
+| 2 | pointer 目标是 PsiFile | documentId | PARTIAL | document id 可定位文档身份，但没有解析为当前 PsiFile facade 的契约。 |
+| 3 | 表示文件内部范围 | startByte/endByte | PARTIAL | 保存创建时 byte range；没有 range marker 或跨版本坐标映射。 |
+| 4 | getRange(): Segment? | 无 | ✗ | 没有当前 document range 访问器。 |
+| 5 | 范围或 PsiFile 失效时返回 null | 无 | ✗ | 没有独立范围失效与文件失效状态，也没有 nullable 查询入口。 |
+| 6 | 跨 PSI reparse 保持 pointer 语义 | version-bound anchor | PARTIAL | anchor 记录一个版本；未实现重解析后的文件/范围重绑定。 |
+| 7 | 继承 getElement()/dereference() 文件解引用 | 无 | ✗ | 没有 PsiFile pointer resolver 或通用 dereference 接口。 |
+| 8 | 继承 getContainingFile()/getProject()/getVirtualFile() | documentId | PARTIAL | 只有文档身份；没有文件 facade/workspace scope/resource handle 查询。Project/VirtualFile 不应直接引入中立核心。 |
+| 9 | 当前 document range 与 committed PSI range 分离 | documentVersion + byte range | ✗ | 单一版本绑定范围无法表达未提交编辑坐标与已提交 PSI 坐标的差异。 |
+| 10 | 当前 range 可随编辑移动或失效 | 无 | ✗ | 没有 document edit tracking、range marker 更新规则或边界失效机制。 |
+| 11 | SmartPointerManager 创建入口 | 无 | ✗ | 没有 workspace-scoped factory 或从 PsiFile 与 range 创建 pointer 的公开 API。 |
+| 12 | byte range 坐标有效性 | Long byte offsets | PARTIAL | 起止顺序已校验，但没有 UTF-8 code-point/byte boundary 约束、编辑映射和 overflow/文档长度校验证据。 |
+
+### 关键语义边界
+
+1. **Anchor 不等于 smart range pointer**：`PsiFileRangeAnchor` 只描述“某文档某版本中的一段 byte range”。Smart pointer 还必须定义后续版本如何映射该范围、何时失效，以及如何重新取得所属文件。
+2. **文件有效与范围有效必须分别判断**：参考接口明确指出范围或 PsiFile 任一失效都返回 null。实现不应把 document 可打开、文件 identity 可解析或原始 range 仍在长度范围内，单独当作 pointer 有效的充分条件。
+3. **两套范围不可合并**：当前编辑缓冲区范围与最近一次 committed PSI 范围属于不同版本时间域。未提交插入/删除后，当前范围可以移动或失效，而 committed PSI range 仍对应旧解析快照；提交后才按新的 PSI snapshot 更新。
+4. **坐标单位必须维持 ZeroStudio 契约**：参考使用 `Segment`，其坐标单位由 IntelliJ 文档/PSI API 定义；ZeroStudio 当前 anchor 明确使用 UTF-8 byte offset。不能直接将字符偏移或 Java/Kotlin String index 写入 byte range。
+5. **范围边界更新策略尚未定义**：插入恰好发生在起点、终点或范围内部时，必须定义 marker 的贪婪性/边界亲和性；删除覆盖部分或全部范围时，必须定义收缩、失效或重定位规则。参考文件本身没有给出这些策略的细节，ZeroStudio 需要基于自身 document marker 契约明确决定。
+6. **不照搬 IntelliJ 平台类型**：Project 与 VirtualFile 属于父接口平台环境。ZeroStudio 应通过 workspace scope、file/document handle 或资源 URI 表达文件归属与资源定位，避免把 IntelliJ 依赖引入中立 PSI 核心。
+
+### 本文件完成条件
+
+- [ ] 定义 `PsiSmartFileRangePointer`（或等价类型），同时暴露所属文件的解析结果与范围查询结果。
+- [ ] 增加 workspace-scoped factory，从当前 PsiFile/file identity 与合法 byte range 创建 pointer。
+- [ ] 定义跨 document edit 与 PSI reparse 的范围重绑定算法，明确无法可靠映射时的失效结果。
+- [ ] 分离当前 document byte range 与 committed PSI byte range，并绑定各自的 document/snapshot version。
+- [ ] 定义范围 marker 的起止边界亲和性，以及插入、部分删除、完全删除、文件关闭/替换时的行为。
+- [ ] 校验 byte range 不越过文档长度且端点符合 UTF-8 边界；所有坐标变换避免整数溢出。
+- [ ] 分离文件失效、范围失效、版本不可用、映射歧义与 pointer closed 等状态。
+- [ ] 明确 pointer 生命周期与 manager/registry 资源释放规则；关闭单个 pointer 不得误关闭共享 document tracking 服务。
+- [ ] 增加未提交编辑、提交后重解析、范围前后插入、范围内插入、部分/全部删除、多字节 UTF-8 边界、文件不可用与跨版本映射测试。
+- [ ] 只有工厂、真实 document tracking 接线、双范围语义及测试证据齐备后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 目前只有版本绑定的 `PsiFileRangeAnchor`，没有跨版本重绑定、动态 range marker、双坐标查询或失效管理；不能视为 `SmartPsiFileRange` 的完整替代。
