@@ -120,4 +120,58 @@ class IndexedSyntaxTreeTest {
     assertEquals(ReparseDecision.ReparseInPlace, policy.decide(base.copy(newTextHash = 5)))
     assertEquals(ReparseDecision.ReparseInPlace, policy.decide(base.copy(newRangeEnd = 11)))
   }
+
+  @Test fun builderValidatesElementTypesAndBuildsParentChildLinks() {
+    val registry = LanguageElementTypeRegistry.builder("lang")
+      .register(FileElementType(fileType, "lang", "FILE"))
+      .register(CompositeElementType(blockType, "lang", "BLOCK"))
+      .register(LeafElementType(tokenType, "lang", "TOKEN"))
+      .build()
+    val built = SyntaxTreeBuilder("lang", "r2", registry, root)
+      .addNode(root, fileType, SyntaxByteRange(0, 20), null, 1)
+      .addNode(block, blockType, SyntaxByteRange(2, 12), root, 2)
+      .addNode(name, tokenType, SyntaxByteRange(4, 8), block, 3)
+      .addNode(leaf, tokenType, SyntaxByteRange(14, 18), root, 4)
+      .build()
+    assertEquals(listOf(block, leaf), built.require(root).childIds)
+    assertEquals(listOf(name), built.require(block).childIds)
+  }
+
+  @Test fun builderRejectsUnknownTypeAndDoesNotPartiallyInsertNode() {
+    val registry = LanguageElementTypeRegistry.builder("lang")
+      .register(FileElementType(fileType, "lang", "FILE"))
+      .register(LeafElementType(tokenType, "lang", "TOKEN"))
+      .build()
+    val builder = SyntaxTreeBuilder("lang", "r2", registry, root)
+      .addNode(root, fileType, SyntaxByteRange(0, 10), null, 1)
+    assertThrows(IllegalArgumentException::class.java) {
+      builder.addNode(name, LanguageElementTypeId("missing"), SyntaxByteRange(1, 2), root, 2)
+    }
+    assertThrows(IllegalArgumentException::class.java) {
+      builder.addNode(name, tokenType, SyntaxByteRange(1, 2), SyntaxNodeId("missing-parent"), 2)
+    }
+    val tree = builder.addNode(name, tokenType, SyntaxByteRange(1, 2), root, 2).build()
+    assertEquals(listOf(name), tree.require(root).childIds)
+  }
+
+  @Test fun subtreeReplacementProducesNewTreeAndPreservesOriginal() {
+    val original = tree()
+    val replacementRoot = SyntaxNodeId("replacement")
+    val replacementLeaf = SyntaxNodeId("replacement-leaf")
+    val updated = original.replaceSubtree(
+      oldSubtreeRoot = block,
+      replacementRootId = replacementRoot,
+      replacementRecords = listOf(
+        SyntaxNodeRecord(replacementRoot, blockType, SyntaxByteRange(2, 12), root,
+          listOf(replacementLeaf), 20),
+        SyntaxNodeRecord(replacementLeaf, tokenType, SyntaxByteRange(5, 9),
+          replacementRoot, emptyList(), 21),
+      ),
+    )
+    assertEquals(listOf(replacementRoot, leaf), updated.require(root).childIds)
+    assertEquals(replacementLeaf, updated.smallestContaining(SyntaxByteRange(6, 7))?.id)
+    assertEquals(listOf(block, leaf), original.require(root).childIds)
+    assertNull(updated.find(name))
+  }
+
 }
