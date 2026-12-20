@@ -81,7 +81,7 @@ class DefaultPsiSmartElementPointer<E : PsiElement>(
     return PsiPointerResolution(typed, PsiPointerResolutionStatus.RESOLVED)
   }
 
-  override suspend fun element(): E? = resolution().element as? E
+  override suspend fun element(): E? = resolution().element?.let(typeCheck)
 }
 
 /** Range pointer for a source region, independent of a particular syntax node identity. */
