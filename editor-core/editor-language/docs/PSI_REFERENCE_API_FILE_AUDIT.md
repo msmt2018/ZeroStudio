@@ -252,3 +252,20 @@ CI run `50614429116` 在当时仍处于运行中，且该 run 的 SHA 为修复�
 - 最新分支 HEAD 需要以 GitHub branch 查询结果为准。
 - 已启动的 Editor Language CI 运行基于旧提交 `a02d03cee8295b9549f12926407d50ea6510a6f7`，不包含第二批 Tree runtime 文件。
 - 因此第二批源码目前状态为 SOURCE，不得标记为 BUILD_VERIFIED 或 TESTED。
+
+
+## 11. Tree Runtime 第三批：类型绑定、构建器与子树替换
+
+在前两批 Tree 基础上补充：
+
+- `IndexedSyntaxTree` 可接收 `LanguageElementTypeRegistry`，校验语言 ID 和每个节点的 ElementType ID。
+- `SyntaxTreeBuilder`：面向 Parser 输出的受校验构建入口；要求父节点先于子节点注册，自动建立父子索引；拒绝未知类型、跨语言类型、重复 ID、错误 File root 类型。
+- `replaceSubtree`：以不可变事务方式替换一个非根子树，校验替换根的父节点、替换节点 ID 冲突和最终树结构；旧树不发生修改。
+- Builder 节点插入先校验父节点，再写入索引，避免非法父引用导致 builder 内部留下半插入状态。
+- 测试补充类型注册、构建器失败原子性、父子链接和子树替换旧树保留行为。
+
+边界说明：`SyntaxTreeBuilder` 是 Parser 输出的结构装配器，不是 Lexer/Parser 本身；它不负责语法分析、错误恢复或 Token 生成。增量替换当前以完整 replacementRecords 为输入，尚未实现 edit-span 到最小重解析区域的自动推导、节点内容哈希计算、跨版本 ID 稳定化和父级范围自动更新。上述能力仍列为后续 Tree 工作。
+
+## 12. 最新 CI 记录
+
+本批源码提交后触发的 Editor Language Platform CI：`50614872855`，当前状态 pending；对应源码提交 `7c9268665d88daebc0d3e8b0191ed377ea5ab1e4`。测试文件随后更新至 `e36c37d427be686cbe740d8d68dc4d69b730611f`，需等待该 HEAD 对应的新一轮 CI。当前不标记 BUILD_VERIFIED。
