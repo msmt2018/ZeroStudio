@@ -180,6 +180,61 @@ class IndexedSyntaxTree(
     return IndexedSyntaxTree(languageId, revision, rootId, result.values, typeRegistry)
   }
 
+  /**
+   * Returns a new tree after expanding changed nodes and their ancestors to contain all children.
+   * Existing parent boundaries are preserved; this policy never shrinks ranges or removes
+   * delimiters/trivia that may be owned by a parent node.
+   */
+  fun expandAncestorRanges(changedNodeIds: Set<SyntaxNodeId>): IndexedSyntaxTree {
+    ensureOpen()
+    if (changedNodeIds.isEmpty()) {
+      return IndexedSyntaxTree(languageId, revision, nodes.values, typeRegistry)
+    }
+    val updated = LinkedHashMap<SyntaxNodeId, SyntaxNodeRecord>(nodes)
+    val affectedAncestors = LinkedHashSet<SyntaxNodeId>()
+    changedNodeIds.forEach { changedId ->
+      require(changedId in nodes) { "Changed syntax node is missing: ${changedId.value}" }
+      var parentId = require(changedId).parentId
+      while (parentId != null) {
+        affectedAncestors += parentId
+        parentId = require(parentId).parentId
+      }
+    }
+    val ordered = affectedAncestors.sortedByDescending { ancestors(it, nodes.size).size }
+    ordered.forEach { parentId ->
+      val parent = updated.getValue(parentId)
+      var start = parent.range.start
+      var end = parent.range.endExclusive
+      parent.childIds.forEach { childId ->
+        val childRange = updated.getValue(childId).range
+        start = minOf(start, childRange.start)
+        end = maxOf(end, childRange.endExclusive)
+      }
+      val expanded = SyntaxByteRange(start, end)
+      if (expanded != parent.range) {
+        updated[parentId] = SyntaxNodeRecord(
+          parent.id, parent.typeId, expanded, parent.parentId, parent.childIds, parent.textHash,
+        )
+      }
+    }
+    return IndexedSyntaxTree(languageId, revision, rootId, updated.values, typeRegistry)
+  }
+
+  /** Creates a new tree with content hashes from exact UTF-8 byte slices. */
+  fun withContentHashes(sourceUtf8: ByteArray): IndexedSyntaxTree {
+    ensureOpen()
+    val updated = nodes.values.map { node ->
+      require(node.range.endExclusive <= sourceUtf8.size.toLong()) {
+        "Node range exceeds supplied UTF-8 source: ${node.id.value}"
+      }
+      val start = node.range.start.toInt()
+      val end = node.range.endExclusive.toInt()
+      val hash = SyntaxContentHash.hash(sourceUtf8, start, end)
+      SyntaxNodeRecord(node.id, node.typeId, node.range, node.parentId, node.childIds, hash)
+    }
+    return IndexedSyntaxTree(languageId, revision, rootId, updated, typeRegistry)
+  }
+
   fun close() { closed.set(true) }
 
   private fun ensureOpen() {
