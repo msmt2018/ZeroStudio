@@ -113,7 +113,10 @@ class DefaultPsiParserFacade(
     file: LanguageFile,
     requestedRange: TextRange?,
   ): PsiFile {
-    requestedRange?.let { require(it.end.byteOffset <= file.snapshot.byteLength) }
+    requestedRange?.let {
+      require(it.start.byteOffset >= 0L)
+      require(it.end.byteOffset <= file.snapshot.byteLength)
+    }
     val snapshot = fragmentFactory.parse(file, requestedRange)
     require(snapshot.identity.documentId == file.snapshot.id)
     return snapshot.asPsiFile()
