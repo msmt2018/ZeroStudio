@@ -34,10 +34,12 @@ class RecoveryStartupScanner(
       val store = storeFactory(path)
       try {
         var checkpoint: RecoveryCheckpoint? = null
+        var fullReplacementSeen = false
         try {
           store.forEachRecord { record ->
-            if (record.isFullReplacement && record.fullReplacementCheckpoint != null) {
-              checkpoint = checkpointStore.readMetadata(record.fullReplacementCheckpoint)
+            if (record.isFullReplacement) {
+              fullReplacementSeen = true
+              checkpoint = record.fullReplacementCheckpoint?.let(checkpointStore::readMetadata)
             }
           }
         } catch (cancelled: CancellationException) {
@@ -47,7 +49,7 @@ class RecoveryStartupScanner(
         }
         val valid = checkpoint?.let { checkpointStore.verify(it) } ?: false
         val recoverable = descriptor.integrity.validRecordCount > 0L &&
-          (checkpoint == null || valid)
+          (!fullReplacementSeen || (checkpoint != null && valid))
         val quarantined = if (!descriptor.integrity.isValid && quarantineStore != null) {
           val prefixBytes = store.validPrefixBytes()
           if (prefixBytes != null) {
@@ -62,7 +64,7 @@ class RecoveryStartupScanner(
           checkpointValid = valid,
           recoverable = recoverable,
           reason = when {
-            checkpoint != null && !valid -> "Recovery checkpoint checksum failed"
+            fullReplacementSeen && (checkpoint == null || !valid) -> "Recovery checkpoint metadata or checksum failed"
             !descriptor.integrity.isValid -> descriptor.integrity.failure
             !recoverable -> "No valid recovery records"
             else -> null
