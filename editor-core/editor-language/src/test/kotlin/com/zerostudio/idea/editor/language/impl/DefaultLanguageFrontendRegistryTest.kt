@@ -104,10 +104,10 @@ class DefaultLanguageFrontendRegistryTest {
   }
 
   private class TestFrontend(
-    id: String,
+    frontendId: String,
     val priority: Int = 0,
-    languages: Set<String> = setOf("kotlin"),
-    capabilities: LanguageFrontendCapabilities = LanguageFrontendCapabilities(
+    supportedLanguageIds: Set<String> = setOf("kotlin"),
+    frontendCapabilities: LanguageFrontendCapabilities = LanguageFrontendCapabilities(
       syntaxStructure = true,
       lexicalTokens = true,
       incrementalUpdates = true,
@@ -121,10 +121,10 @@ class DefaultLanguageFrontendRegistryTest {
       private set
 
     val frontend = object : LanguageFrontend {
-      override val id = FrontendId(id)
+      override val id = FrontendId(frontendId)
       override val revision = "1"
-      override val supportedLanguages = languages.toSet()
-      override val capabilities = capabilities
+      override val supportedLanguages = supportedLanguageIds.toSet()
+      override val capabilities = frontendCapabilities
 
       override suspend fun open(
         file: LanguageFile,
