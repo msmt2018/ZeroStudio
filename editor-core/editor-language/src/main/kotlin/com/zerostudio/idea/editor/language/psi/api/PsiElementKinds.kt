@@ -4,7 +4,7 @@ import com.zerostudio.idea.editor.api.model.TextRange
 
 /** Element whose name is represented by a distinct identifier range in source text. */
 interface PsiNameIdentifierOwner : PsiNamedElement {
-  val nameIdentifierRange: TextRange?
+  override val nameIdentifierRange: TextRange?
 }
 
 /** Comment node with a frontend-defined token kind. */
