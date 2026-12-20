@@ -4,14 +4,16 @@ import com.zerostudio.idea.editor.api.document.DocumentSource
 import com.zerostudio.idea.editor.api.document.EditorDocument
 import com.zerostudio.idea.editor.api.document.ExternalDocumentChange
 import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
+import com.zerostudio.idea.editor.document.io.internal.DocumentIoRuntime
 import com.zerostudio.idea.editor.document.io.provider.DefaultDocumentProviderRouter
 
 class ExternalDocumentChangeMonitor(
   private val router: DefaultDocumentProviderRouter,
   private val metadataStore: DocumentIoMetadataStore,
   private val debouncer: ExternalChangeDebouncer = ExternalChangeDebouncer(),
+  private val runtime: DocumentIoRuntime = DocumentIoRuntime(),
   private val fingerprintCalculator: suspend (java.io.InputStream) -> ExternalDocumentFingerprint =
-    { ExternalFingerprintCalculator.calculate(it) },
+    { ExternalFingerprintCalculator.calculate(it, runtime = runtime) },
 ) {
   suspend fun check(document: EditorDocument): ExternalDocumentChange? {
     val initial = metadataStore.get(document.id) ?: return null
