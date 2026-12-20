@@ -105,20 +105,19 @@ class DefaultPlatformProviderRegistry : PlatformProviderRegistry {
 
   override fun register(provider: RegisteredPlatformProvider): Boolean {
     val id = provider.descriptor.id
-    val accepted = lock.withLock {
+    val registration = lock.withLock {
       check(!disposed) { "Platform provider registry is disposed" }
-      if (providers.containsKey(id)) false
-      else {
+      val existing = providers[id]
+      if (existing != null) {
+        false to (existing.provider === provider)
+      } else {
         providers[id] = Entry(provider)
         currentGeneration++
-        true
+        true to false
       }
     }
-    if (!accepted) {
-      val alreadyRegisteredInstance = lock.withLock { providers[id]?.provider === provider }
-      if (!alreadyRegisteredInstance) provider.dispose()
-    }
-    return accepted
+    if (!registration.first && !registration.second) provider.dispose()
+    return registration.first
   }
 
   override fun unregister(id: ProviderId): Boolean {
@@ -243,19 +242,19 @@ class DefaultPlatformResourceScope : PlatformResourceScope {
     get() = lock.withLock { disposed }
 
   override fun register(resource: PlatformDisposable): Boolean {
-    val accepted = lock.withLock {
-      if (disposed || identities.containsKey(resource)) false
-      else {
-        resources += resource
-        identities[resource] = true
-        true
+    val registration = lock.withLock {
+      when {
+        disposed -> false to false
+        identities.containsKey(resource) -> false to true
+        else -> {
+          resources += resource
+          identities[resource] = true
+          true to false
+        }
       }
     }
-    if (!accepted) {
-      val alreadyOwned = lock.withLock { identities.containsKey(resource) }
-      if (!alreadyOwned) resource.dispose()
-    }
-    return accepted
+    if (!registration.first && !registration.second) resource.dispose()
+    return registration.first
   }
 
   override fun detach(resource: PlatformDisposable): Boolean =
