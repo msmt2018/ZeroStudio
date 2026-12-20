@@ -379,6 +379,52 @@ ZeroStudio 主候选：`src/main/kotlin/com/zerostudio/idea/editor/language/psi/
 - [ ] 定义快照关闭、删除、增量重解析、文档提交前后元素永久失效语义。
 - [ ] 对所有方法入口和常量建立测试；通过最新 HEAD CI 后才可将此文件标记 ✓ 已完成开发。
 
+## 3.2 PsiElementVisitor.java 逐 API 审计（第二个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiElementVisitor.java`
+
+ZeroStudio 候选：
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElement.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiVisitors.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiTraversal.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElementKinds.kt`
+
+参考接口提供 EMPTY_VISITOR，并定义 10 个可覆写分派入口。Visitor 默认入口会执行取消检查；专用入口默认委托到通用入口或文件入口。当前 ZeroStudio visitor 使用中立类型体系，不引入 IntelliJ 的 ProgressIndicator、OuterLanguageElement 或其具体文件类型。
+
+| # | IntelliJ 参考 API | ZeroStudio 当前对应 | 状态 | 缺口/审计说明 |
+|---:|---|---|:---:|---|
+| 1 | EMPTY_VISITOR | 无 | ✗ | 缺少可复用空 visitor 常量；需要明确其是否执行取消检查。 |
+| 2 | visitBinaryFile(PsiBinaryFile) | 无 | ✗ | 有 PsiBinaryFile 中立类型，但 visitor 没有二进制文件分派入口。 |
+| 3 | visitComment(PsiComment) | 无 | ✗ | PsiComment 类型存在候选，但 visitor 没有注释分派入口。 |
+| 4 | visitDirectory(PsiDirectory) | 无 | ✗ | 文件系统目录类型与 visitor 分派未接通。 |
+| 5 | visitElement(PsiElement) | visitElement(PsiElement) | ✗ | 方法存在，但默认实现为空；参考默认执行取消检查。取消机制需用中立 CancellationToken 定义，不能直接依赖 IntelliJ。 |
+| 6 | visitErrorElement(PsiErrorElement) | 无 | ✗ | 缺少错误元素 visitor 分派入口。 |
+| 7 | visitFile(PsiFile) | visitFile(PsiFile) | ✓ | 具备文件类型分派；需补充委托关系测试，确认默认回退到 visitElement。 |
+| 8 | visitOuterLanguageElement(OuterLanguageElement) | 无 | ✗ | 缺少外层语言片段的中立类型与 visitor 分派。 |
+| 9 | visitPlainText(PsiPlainText) | 无 | ✗ | 缺少 plain-text element 类型/分派；PsiPlainTextFile 不能代替普通文本节点。 |
+| 10 | visitPlainTextFile(PsiPlainTextFile) | 无 | ✗ | 有 PsiPlainTextFile 类型，但 visitor 没有专用入口及默认委托到 visitFile 的行为。 |
+| 11 | visitWhiteSpace(PsiWhiteSpace) | 无 | ✗ | 缺少空白元素类型及 visitor 分派入口。 |
+
+### 当前 visitor 实现的额外差异
+
+- `PsiRecursiveElementVisitor` 使用迭代式遍历避免 JVM 递归栈溢出，这是 ZeroStudio 的实现策略，不等价于参考 visitor 本身提供的 API。
+- 当前递归 visitor 对 `PsiFile`、`PsiNamedElement`、`PsiReferenceElement` 做类型分派；对注释、错误节点、空白、纯文本、二进制文件和目录没有专用分派。
+- 当前 `visitElement` 默认无操作，缺少取消检查的中立抽象。不能在没有取消契约和测试的情况下标记完成。
+- `PsiTraversalOptions` 提供最大元素数和深度限制；这是额外保护机制，不替代参考 visitor 的取消响应行为。
+- 参考 visitor 的默认委托链需要逐个测试：binary/plain-text-file → file → element；comment/directory/error/outer-language/plain-text/whitespace → element。
+- 不应为了 API 名称相似而把平台专属类型直接引入生产 API；应先确定 ZeroStudio 的中立元素类别，再验证默认分派语义。
+
+### 本文件完成条件
+
+- [ ] 定义并实现中立取消检查契约，确保默认 visitElement 在遍历过程中可响应取消。
+- [ ] 增加 EMPTY_VISITOR，明确空 visitor 对取消检查的策略。
+- [ ] 补齐 BinaryFile、Comment、Directory、Error、OuterLanguage、PlainText、PlainTextFile、WhiteSpace 的中立 visitor 分派。
+- [ ] 验证每个专用入口的默认委托链与参考源码一致。
+- [ ] 验证递归 visitor 对新增类别的分派，且不破坏迭代遍历、深度/数量限制和停止语义。
+- [ ] 增加逐方法单元测试及取消/边界测试；通过最新 HEAD CI 后才可将此文件标记 ✓ 已完成开发。
+
+**当前状态：✗ 未完成。** 本节为 API 审计，不代表生产实现或测试已经补齐。
+
 ## 4. 当前 ZeroStudio 生产源码清单（候选，不代表逐项等价）
 
 | # | ZeroStudio 生产源码相对路径 |
