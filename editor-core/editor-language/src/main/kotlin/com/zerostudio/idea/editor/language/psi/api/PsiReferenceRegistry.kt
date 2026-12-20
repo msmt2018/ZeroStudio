@@ -13,7 +13,7 @@ class DefaultPsiReferenceRegistrar : PsiReferenceRegistrar {
     }
   }
 
-  fun unregister(registration: PsiReferenceProviderRegistration<out PsiElement>): Boolean {
+  override fun unregister(registration: PsiReferenceProviderRegistration<out PsiElement>): Boolean {
     val removed = java.util.concurrent.atomic.AtomicBoolean(false)
     entries.computeIfPresent(registration.id) { _, current ->
       if (current === registration) {
@@ -107,6 +107,9 @@ class PsiReferenceContributorRegistration(
 
       override fun unregister(id: String): Boolean = registrar.unregister(id)
 
+      override fun unregister(registration: PsiReferenceProviderRegistration<out PsiElement>): Boolean =
+        registrar.unregister(registration)
+
       override fun registrations(): List<PsiReferenceProviderRegistration<out PsiElement>> =
         registrar.registrations()
     }
@@ -128,10 +131,6 @@ class PsiReferenceContributorRegistration(
   }
 
   private fun unregisterOwned(registration: PsiReferenceProviderRegistration<out PsiElement>) {
-    if (registrar is DefaultPsiReferenceRegistrar) {
-      registrar.unregister(registration)
-    } else if (registrar.registrations().any { it === registration }) {
-      registrar.unregister(registration.id)
-    }
+    registrar.unregister(registration)
   }
 }
