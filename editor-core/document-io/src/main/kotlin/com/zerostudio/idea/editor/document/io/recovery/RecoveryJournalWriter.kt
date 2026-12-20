@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 data class RecoveryCheckpointRequest(
   val snapshot: DocumentSnapshot,
@@ -38,6 +40,10 @@ class RecoveryJournalWriter(
 
   private val queue = Channel<Command>(queueCapacity)
   private val job: Job
+  private val acceptedSequence = AtomicLong(0L)
+  private val durableSequence = AtomicLong(0L)
+  private val queuedCommands = AtomicInteger(0)
+  @Volatile private var failureCategory: String? = null
 
   init {
     require(queueCapacity > 0 && groupCommitSize > 0)
@@ -49,7 +55,10 @@ class RecoveryJournalWriter(
         val tail = store.lastRecord()
         lastVersion = tail?.resultVersion
         lastSequence = tail?.sequence
+        acceptedSequence.set(lastSequence ?: 0L)
+        durableSequence.set(lastSequence ?: 0L)
         for (command in queue) {
+          queuedCommands.decrementAndGet()
           when (command) {
             is Command.Append -> {
               if (lastVersion != null && command.record.baseVersion != lastVersion) {
@@ -119,6 +128,7 @@ class RecoveryJournalWriter(
             is Command.Flush -> {
               try {
                 store.sync()
+                durableSequence.set(lastSequence ?: durableSequence.get())
                 pending = 0
                 command.completion.complete(Unit)
               } catch (failure: Throwable) {
@@ -129,33 +139,61 @@ class RecoveryJournalWriter(
           }
           if (pending >= groupCommitSize) {
             store.sync()
+            durableSequence.set(lastSequence ?: durableSequence.get())
             pending = 0
           }
         }
-        if (pending > 0) store.sync()
+        if (pending > 0) {
+          store.sync()
+          durableSequence.set(lastSequence ?: durableSequence.get())
+        }
       } catch (cancelled: kotlinx.coroutines.CancellationException) {
         queue.close(cancelled)
         throw cancelled
       } catch (failure: Throwable) {
+        failureCategory = failure.javaClass.simpleName.take(128)
         runCatching { onFailure(failure) }
         queue.close(failure)
       }
     }
   }
 
-  fun offer(record: RecoveryRecord): Boolean = queue.trySend(Command.Append(record)).isSuccess
+  fun offer(record: RecoveryRecord): Boolean {
+    val sent = queue.trySend(Command.Append(record)).isSuccess
+    if (sent) {
+      acceptedSequence.accumulateAndGet(record.sequence, ::maxOf)
+      queuedCommands.incrementAndGet()
+    }
+    return sent
+  }
 
-  fun offerFullReplacement(request: RecoveryCheckpointRequest): Boolean =
-    queue.trySend(Command.FullReplacement(request)).isSuccess
+  fun offerFullReplacement(request: RecoveryCheckpointRequest): Boolean {
+    val sent = queue.trySend(Command.FullReplacement(request)).isSuccess
+    if (sent) {
+      acceptedSequence.accumulateAndGet(request.sequence, ::maxOf)
+      queuedCommands.incrementAndGet()
+    }
+    return sent
+  }
+
+  fun durabilityState(): RecoveryDurabilityState = RecoveryDurabilityState(
+    acceptedSequence = acceptedSequence.get(),
+    durableSequence = durableSequence.get(),
+    queueDepth = queuedCommands.get().coerceAtLeast(0),
+    degraded = failureCategory != null,
+    lastFailureCategory = failureCategory,
+  )
 
   suspend fun clearIfVersion(version: DocumentVersion): Boolean {
     val completion = CompletableDeferred<Boolean>()
+    queuedCommands.incrementAndGet()
     queue.send(Command.ClearIfVersion(version, completion))
     return completion.await()
   }
 
   suspend fun flush() {
     val completion = CompletableDeferred<Unit>()
+    queuedCommands.incrementAndGet()
     queue.send(Command.Flush(completion))
     completion.await()
   }
