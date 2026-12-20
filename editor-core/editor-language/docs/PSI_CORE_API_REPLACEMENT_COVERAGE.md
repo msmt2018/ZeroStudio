@@ -11,15 +11,15 @@
 | IntelliJ 参考能力 | ZeroStudio 替代入口 | 当前边界 |
 |---|---|---|
 | PsiElement / PsiFile / PsiNamedElement | `psi/api/PsiElement.kt` | 以版本化 LanguageStructureSnapshot 为数据源 |
-| PsiElementVisitor / PsiRecursiveElementVisitor / PsiWalkingState | `PsiElement.kt`, `PsiVisitors.kt`, `PsiTraversal.kt` | 迭代式遍历，支持深度和节点数上限 |
+| PsiElementVisitor / PsiRecursiveElementVisitor / PsiWalkingState | `PsiElement.kt`, `PsiVisitors.kt`, `PsiTraversal.kt` | 迭代式遍历；子节点缓冲与待处理前沿受节点预算约束 |
 | PsiReference / PsiPolyVariantReference / ResolveResult | `PsiReference.kt` | 单目标、多目标解析结果 |
-| PsiReferenceContributor / Provider / Registrar / Service | `PsiReferenceProviders.kt`, `PsiReferenceRegistry.kt` | 优先级排序、注册生命周期、提供者异常隔离 |
+| PsiReferenceContributor / Provider / Registrar / Service | `PsiReferenceProviders.kt`, `PsiReferenceRegistry.kt` | 优先级排序、注册生命周期、提供者异常隔离 |\n| Multi-range reference | `PsiReferenceRanges.kt` | 多段 UTF-8 byte range 与拼接偏移映射 |
 | PsiManager / PsiDocumentManager | `PsiManager.kt`, `PsiDocument.kt` | workspace 作用域，不使用 EDT/read-action 假设 |
 | PsiDirectory / PsiFileSystemItem | `PsiFileSystem.kt` | 路径与文件系统由宿主提供，目录分页 |
 | SmartPsiElementPointer | `PsiSmartPointers.kt` | 基于稳定锚点的重新解析，不持有 parser-native 节点 |
 | PsiTreeChangeEvent / Listener / Adapter | `PsiTreeEvents.kt`, `PsiCompatibilityAdapters.kt` | 只发布已提交的结构变更 |
 | PsiElementFactory / PsiFileFactory / PsiParserFacade | `PsiFactories.kt` | 解析委托给 LanguageFrontend adapter |
-| FileViewProvider | `PsiFileViewProvider.kt` | 当前提供单语言实现，多语言需后续实现 |
+| FileViewProvider | `PsiFileViewProvider.kt` | 单语言与多语言视图；校验同一文档版本并集中关闭快照 |
 | PsiLanguageInjectionHost / LiteralTextEscaper | `PsiLanguageInjection.kt` | 以 UTF-8 byte range 表达宿主映射 |
 | PsiScopeProcessor / ResolveState / ResolveHelper | `PsiResolution.kt`, `PsiScopeProcessing.kt` | 语言适配器提供声明顺序与语义解析 |
 | PsiModificationTracker | `PsiResolution.kt` | 文档级单调版本计数 |
@@ -42,7 +42,7 @@
 ## 已知需要继续处理
 
 - 对 reference 根目录及 `scope/`, `search/`, `stubs/`, `tree/`, `util/`, `impl/` 子目录逐项分类，区分公共语义、平台实现和 IntelliJ 专属基础设施。
-- 完成多语言 FileViewProvider、语言替换/文件上下文、qualified reference、multi-range reference。
+- 完成语言替换/文件上下文与 qualified reference 的完整适配器和生命周期。\n- multi-range reference 已建立契约，仍需补充实现适配与行为测试。
 - 完成 PSI cache / cached value 的中立版本失效机制。
 - 完成 stub 索引的持久化格式、增量更新和损坏恢复。
 - 为所有新增契约补充行为测试，并运行 editor-language 模块编译与单元测试。
