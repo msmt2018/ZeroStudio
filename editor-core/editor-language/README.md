@@ -1,12 +1,12 @@
 # editor-language
 
-`:editor-core:editor-language` 是 ZeroStudio 的 **Language Intelligence Platform（语言智能平台）**。参考 IntelliJ IDEA / IntelliJ Platform、Visual Studio Code 和 Android Studio 的公开能力体系，面向代码编辑器、IDE、DSL、脚本、配置文件和工程语言场景提供长期语言基础设施。
+`:editor-core:editor-language` 是 ZeroStudio 的 **PSI 级程序结构与语言智能平台（Program Structure & Language Intelligence Platform）**。长期目标是提供类似 IntelliJ PSI 的结构访问、语义分析、索引、引用、代码检查和安全重构能力。参考 IntelliJ IDEA / IntelliJ Platform、Visual Studio Code 和 Android Studio 的公开能力体系，面向代码编辑器、IDE、DSL、脚本、配置文件和工程语言场景提供长期语言基础设施。
 
-它不是轻量 LanguageId/Profile 注册表，也不是单一 ATS 包装层。目标覆盖语言身份与配置、语法/结构模型、符号/作用域/引用/类型事实、Capability Catalog、Provider 平台、代码智能、检查与快速修复、重构分析、格式化、索引契约、嵌入语言、模板和扩展生态。
+它不是轻量 LanguageId/Profile 注册表，也不是单一 ATS 包装层，更不以“ATS → 自研 Parser → 自研 Analyzer”为默认路线。平台优先复用成熟 PSI、编译器和语义前端；Kotlin 优先评估 JetBrains 官方 Kt PSI + K2 Analysis API。目标覆盖语言身份与配置、语法/结构模型、符号/作用域/引用/类型事实、Capability Catalog、Provider 平台、代码智能、检查与快速修复、重构分析、格式化、索引契约、嵌入语言、模板和扩展生态。
 
 ## 设计文档
 
-- [完整语言智能平台架构、功能目录、应用场景与开发计划](docs/editor-language-comprehensive-design.md)
+- [PSI 级语言平台长期战略、架构与重写路线](docs/editor-language-comprehensive-design.md)
 - [模块边界摘要](docs/editor-language.md)
 - [ATS 结构能力适配边界](docs/editor-language-ats.md)
 - [进阶研究、架构深化与实施规划](docs/editor-language-advanced-research-and-planning.md)
@@ -20,8 +20,8 @@
 ## 核心能力域
 
 - Language Foundation：Identity、Descriptor、Dialect、Profile、Language Configuration。
-- Syntax & Structure：中立结构模型、Grammar 元数据、增量解析契约、Folding、Outline、Text Object。
-- Semantic Model：Symbol、Scope、Reference、Resolve、Type Facts、Import/Module。
+- PSI-like Program Structure：ProgramFile、ProgramElement、Visitor、Element Query、Declaration、Reference、Scope、Source Mapping。
+- Semantic Model：Symbol、Scope、Reference、Resolve、Type Facts、Import/Module、Call/Type Hierarchy。
 - Code Intelligence：Completion、Hover、Signature、Navigation、Inspection、Quick Fix、Refactoring、Formatting。
 - IDE Features：CodeLens/Inlay 数据、Documentation、Templates、Code Generation、Structural Search。
 - Workspace Intelligence：符号/引用/依赖索引契约、项目上下文和增量失效。
@@ -39,7 +39,7 @@
 
 ## 当前实现状态
 
-当前已有符号 Provider 路由实现 `DocumentSymbolResolverImpl`；它不代表完整语言平台已实现。Language Foundation、Capability Platform、Syntax/Semantic Model、各类真实 Provider、索引、重构、嵌入语言和宿主接线均需按完整设计分阶段开发。
+当前已有符号 Provider 路由实现 `DocumentSymbolResolverImpl`；它不代表 PSI-like 平台已实现。PSI-like Core、Kotlin PSI/K2 Adapter、语义索引和重构能力仍处于规划阶段。Language Foundation、Capability Platform、Syntax/Semantic Model、各类真实 Provider、索引、重构、嵌入语言和宿主接线均需按完整设计分阶段开发。
 
 Grammar-Kit convention plugin 已配置，不等于 Grammar 输入或生成语法已经存在。功能状态必须分别记录 SPEC、CONTRACT、SOURCE、WIRED、BUILD、UNIT_TEST、INTEGRATION_TEST、DEVICE、PERF。
 
