@@ -51,7 +51,7 @@
 | 8 | `reference/core-api/src/com/intellij/psi/ElementDescriptionUtil.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 9 | `reference/core-api/src/com/intellij/psi/ElementManipulator.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 10 | `reference/core-api/src/com/intellij/psi/ElementManipulators.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
-| 11 | `reference/core-api/src/com/intellij/psi/EmptyResolveResult.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 11 | `reference/core-api/src/com/intellij/psi/EmptyResolveResult.java` | 根目录 PSI API | `psi/api/PsiReference.kt`（nullable `PsiResolveResult` / `SnapshotPsiResolveResult`） | ✗ 未完成 |
 | 12 | `reference/core-api/src/com/intellij/psi/ExternallyAnnotated.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 13 | `reference/core-api/src/com/intellij/psi/ExternallyDefinedPsiElement.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 14 | `reference/core-api/src/com/intellij/psi/FileContextProvider.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -1575,3 +1575,60 @@ interface PsiResolveResult {
 - [ ] 只有生产实现、测试与真实调用链证据齐备后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 目前只有 nullable data-class 结果对象及已有结果列表的 defensive copy；没有参考类的非空单目标实现、相等性/诊断语义或 element 集合批量工厂。
+
+
+## 3.17 EmptyResolveResult.java 逐 API 审计（第十七个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/EmptyResolveResult.java`
+
+### 参考源码公开契约
+
+参考类是 `final`，实现 `ResolveResult`，只提供一个全局单例：
+
+- `public static final ResolveResult INSTANCE`：唯一公开实例，外部通过接口类型访问。
+- 构造器为 private，调用方不能创建额外实例。
+- `getElement()` 恒返回 null。
+- `isValidResult()` 恒返回 false。
+
+它表达的是“没有解析目标且结果无效”的固定状态。源码没有额外错误原因、诊断消息、解析上下文或生命周期字段。由于实例不可变且无状态，所有调用共享同一对象。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiReference.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiResolution.kt`
+
+当前 `PsiResolveResult` 允许 nullable element；`SnapshotPsiResolveResult(null, false)` 可以表达与参考 singleton 相同的字段组合，但它是可重复构造的数据类对象，不是共享单例。没有发现专用 `EmptyPsiResolveResult`、`EMPTY` 或同等公开常量。
+
+`SnapshotPsiResolveResult` 的 init 只禁止 valid=true 且 element=null，因此 null/false 组合有效。其 data class 相等性基于两个字段；同样字段的实例相等，但不保证对象身份相同。没有证据表明 resolver 统一返回共享实例，亦没有证据表明空解析结果在真实调用链中被规范化。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | ResolveResult 实现 | `SnapshotPsiResolveResult : PsiResolveResult` | PARTIAL | 可表达字段组合，但并非专用空结果类型。 |
+| 2 | element 恒为 null | 可构造 `SnapshotPsiResolveResult(null, false)` | PARTIAL | 可表达但没有固定不变量的专用对象。 |
+| 3 | validity 恒为 false | 可传入 false | PARTIAL | 调用方仍可构造其他状态；没有类型级固定保证。 |
+| 4 | public static INSTANCE 单例 | 未发现 | ✗ | 没有共享、不可变、全局空结果实例。 |
+| 5 | private constructor | data class 公共构造 | ✗ | 可由任意调用方重复构造。 |
+| 6 | 无状态、稳定身份 | data class value equality | PARTIAL | 值相等不等于单例身份；调用链没有规范化证据。 |
+
+### 关键语义边界
+
+1. **空结果与无效目标结果**：参考 singleton 明确代表 null target + invalid。它不应被用来表达“存在目标但解析过程无效”；后者由 `PsiElementResolveResult(element, false)` 表达。
+2. **单例是对象身份契约**：仅仅提供相同字段的 data class 值不能满足 `INSTANCE` 的稳定引用身份；若调用方可能使用 referential equality 或依赖分配稳定性，需要真正的 object singleton。
+3. **Kotlin 设计可以保持 idiomatic**：可采用 `data object EmptyPsiResolveResult`（需核对项目 Kotlin 版本与 Java 互操作要求），或普通 `object` 实现 `PsiResolveResult`，并通过显式 adapter 暴露 Java static INSTANCE；不能仅凭可构造 null/false 组合判为完成。
+4. **空结果列表与空结果对象不同**：共享 empty list/array 表示没有候选项；`EmptyResolveResult.INSTANCE` 是一个具体的无目标无效结果对象。二者不能混为同一 API。
+5. **动态有效性不适用于空 singleton**：该对象的 element 和 validity 恒定，不依赖 document snapshot；无需通过 PSI validity 查询更新。
+
+### 本文件完成条件
+
+- [ ] 决定是否增加专用 `EmptyPsiResolveResult` singleton，并明确 Kotlin/Java 静态访问方式。
+- [ ] 保证 singleton 的 element 恒为 null、valid 恒为 false，且不持有 document/snapshot/PSI 引用。
+- [ ] 将 resolver 的“无候选/无目标”结果规范化到 singleton（若采用该语义），同时保留“非空目标但无效”的独立表达。
+- [ ] 明确 empty result object 与 empty result collection 的不同用途。
+- [ ] 增加单例身份、固定字段、跨解析调用复用及 poly-variant 消费行为测试。
+- [ ] 只有公开 API、resolver 接线和测试齐备后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 的 nullable data class 可以表示 null/false，但没有不可构造的专用 singleton，也没有 resolver 统一复用该状态的证据。
