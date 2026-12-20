@@ -128,13 +128,10 @@ class DefaultPsiCache(
   }
 
   override fun invalidate(fileIdentity: LanguageFileIdentity) {
-    synchronized(lock) {
-      if (closed.get()) return
-      val iterator = entries.keys.iterator()
-      while (iterator.hasNext()) {
-        if (iterator.next().fileIdentity == fileIdentity) iterator.remove()
-      }
-    }
+    // Advancing the document generation also prevents an in-flight computation for this identity
+    // from being inserted after invalidation. Removing all document entries is conservative but
+    // safe because the generation is document-scoped.
+    invalidate(fileIdentity.documentId)
   }
 
   override fun clear() {
