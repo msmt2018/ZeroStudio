@@ -71,13 +71,25 @@ class DefaultPsiFileFactory(
 ) : PsiFileFactory {
   override suspend fun createFile(request: PsiCreateFileRequest): PsiFile {
     val snapshot = structureFactory.parse(request.file)
-    require(snapshot.identity.documentId == request.file.snapshot.id) {
-      "Parsed snapshot document identity does not match input"
+    try {
+      require(snapshot.identity.documentId == request.file.snapshot.id) {
+        "Parsed snapshot document identity does not match input"
+      }
+      require(snapshot.identity.documentVersion == request.file.snapshot.version) {
+        "Parsed snapshot document version does not match input"
+      }
+      require(snapshot.identity.languageId == request.expectedLanguageId) {
+        "Parsed snapshot language does not match request"
+      }
+      return snapshot.asPsiFile()
+    } catch (error: Throwable) {
+      try {
+        snapshot.close()
+      } catch (closeError: Throwable) {
+        if (error !== closeError) error.addSuppressed(closeError)
+      }
+      throw error
     }
-    require(snapshot.identity.languageId == request.expectedLanguageId) {
-      "Parsed snapshot language does not match request"
-    }
-    return snapshot.asPsiFile()
   }
 }
 
@@ -118,8 +130,25 @@ class DefaultPsiParserFacade(
       require(it.end.byteOffset <= file.snapshot.byteLength)
     }
     val snapshot = fragmentFactory.parse(file, requestedRange)
-    require(snapshot.identity.documentId == file.snapshot.id)
-    return snapshot.asPsiFile()
+    try {
+      require(snapshot.identity.documentId == file.snapshot.id) {
+        "Fragment snapshot document identity does not match input"
+      }
+      require(snapshot.identity.documentVersion == file.snapshot.version) {
+        "Fragment snapshot document version does not match input"
+      }
+      require(snapshot.identity.languageId == file.language.id.value) {
+        "Fragment snapshot language does not match input"
+      }
+      return snapshot.asPsiFile()
+    } catch (error: Throwable) {
+      try {
+        snapshot.close()
+      } catch (closeError: Throwable) {
+        if (error !== closeError) error.addSuppressed(closeError)
+      }
+      throw error
+    }
   }
 
   override fun isWhitespace(text: CharSequence): Boolean =
