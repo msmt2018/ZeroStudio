@@ -209,7 +209,7 @@ class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
         frontend.close()
       } catch (error: Throwable) {
         val previous = failure
-        if (previous == null) failure = error else if (previous !== error) if (previous !== error) previous.addSuppressed(error)
+        if (previous == null) failure = error else if (previous !== error) previous.addSuppressed(error)
       }
     }
     failure?.let { throw IllegalStateException("Failed to close language frontends", it) }
@@ -246,7 +246,7 @@ class LanguageFrontendSession internal constructor(
       lease.close()
     } catch (error: Throwable) {
       val previous = failure
-      if (previous == null) failure = error else if (previous !== error) if (previous !== error) previous.addSuppressed(error)
+      if (previous == null) failure = error else if (previous !== error) previous.addSuppressed(error)
     }
     failure?.let { throw IllegalStateException("Failed to close language frontend session", it) }
   }
@@ -281,7 +281,7 @@ class LanguageFrontendSessionFactory(
       } catch (error: Throwable) {
         val previous = unusedLeaseFailure
         if (previous == null) unusedLeaseFailure = error
-        else if (previous !== error) if (previous !== error) previous.addSuppressed(error)
+        else if (previous !== error) previous.addSuppressed(error)
       }
     }
     unusedLeaseFailure?.let { error ->
@@ -292,9 +292,11 @@ class LanguageFrontendSessionFactory(
       }
       throw error
     }
+    var snapshot: LanguageStructureSnapshot? = null
+    var primaryFailure: Throwable? = null
     try {
       request.cancellation.ensureActive()
-      val snapshot = lease.frontend.open(file, request)
+      snapshot = lease.frontend.open(file, request)
       val expected = com.zerostudio.idea.editor.language.api.LanguageFileIdentity(
         documentId = file.snapshot.documentId,
         documentVersion = file.snapshot.version,
@@ -302,15 +304,22 @@ class LanguageFrontendSessionFactory(
         frontendId = lease.frontend.id,
         frontendRevision = lease.frontend.revision,
       )
-      if (snapshot.identity != expected) {
-        snapshot.close()
-        throw IllegalStateException(
-          "Frontend '${lease.frontend.id.value}' returned a snapshot for a different input revision",
-        )
+      check(snapshot.identity == expected) {
+        "Frontend '${lease.frontend.id.value}' returned a snapshot for a different input revision"
       }
       return LanguageFrontendSession(snapshot, lease)
     } catch (error: Throwable) {
-      lease.close()
+      primaryFailure = error
+      try {
+        snapshot?.close()
+      } catch (closeError: Throwable) {
+        if (error !== closeError) error.addSuppressed(closeError)
+      }
+      try {
+        lease.close()
+      } catch (leaseError: Throwable) {
+        if (error !== leaseError) error.addSuppressed(leaseError)
+      }
       throw error
     }
   }
