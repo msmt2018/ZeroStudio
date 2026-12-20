@@ -101,6 +101,9 @@ class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
 
   private val lock = ReentrantLock()
   private val entries = LinkedHashMap<FrontendId, Entry>()
+  private val retiredFrontends = java.util.Collections.newSetFromMap(
+    java.util.IdentityHashMap<LanguageFrontend, Boolean>(),
+  )
   private var currentGeneration = 0L
   private var closed = false
 
@@ -112,7 +115,9 @@ class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
     val result = lock.withLock {
       check(!closed) { "Language frontend registry is closed" }
       val existing = entries[frontend.id]
-      if (existing != null) {
+      if (retiredFrontends.contains(frontend)) {
+        false to true
+      } else if (existing != null) {
         false to (existing.registration.frontend === frontend)
       } else {
         entries[frontend.id] = Entry(registration)
@@ -129,6 +134,7 @@ class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
       check(!closed) { "Language frontend registry is closed" }
       val entry = entries.remove(id) ?: return false
       entry.retired = true
+      retiredFrontends.add(entry.registration.frontend)
       currentGeneration++
       claimDisposal(entry)
     }
@@ -191,7 +197,10 @@ class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
       currentGeneration++
       val all = entries.values.toList()
       entries.clear()
-      all.forEach { it.retired = true }
+      all.forEach {
+        it.retired = true
+        retiredFrontends.add(it.registration.frontend)
+      }
       all.mapNotNull(::claimDisposal)
     }
     var failure: Throwable? = null
@@ -200,7 +209,7 @@ class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
         frontend.close()
       } catch (error: Throwable) {
         val previous = failure
-        if (previous == null) failure = error else previous.addSuppressed(error)
+        if (previous == null) failure = error else if (previous !== error) previous.addSuppressed(error)
       }
     }
     failure?.let { throw IllegalStateException("Failed to close language frontends", it) }
@@ -237,7 +246,7 @@ class LanguageFrontendSession internal constructor(
       lease.close()
     } catch (error: Throwable) {
       val previous = failure
-      if (previous == null) failure = error else previous.addSuppressed(error)
+      if (previous == null) failure = error else if (previous !== error) previous.addSuppressed(error)
     }
     failure?.let { throw IllegalStateException("Failed to close language frontend session", it) }
   }
@@ -260,10 +269,29 @@ class LanguageFrontendSessionFactory(
     require(selection.languageId == file.language.id.value) {
       "Frontend selection language does not match the input file"
     }
-    val lease = registry.acquire(selection).firstOrNull()
+    val leases = registry.acquire(selection)
+    val lease = leases.firstOrNull()
       ?: throw NoSuchElementException(
         "No language frontend supports '${selection.languageId}' with the requested capabilities",
       )
+    var unusedLeaseFailure: Throwable? = null
+    leases.drop(1).forEach { unused ->
+      try {
+        unused.close()
+      } catch (error: Throwable) {
+        val previous = unusedLeaseFailure
+        if (previous == null) unusedLeaseFailure = error
+        else if (previous !== error) previous.addSuppressed(error)
+      }
+    }
+    unusedLeaseFailure?.let { error ->
+      try {
+        lease.close()
+      } catch (closeError: Throwable) {
+        if (error !== closeError) error.addSuppressed(closeError)
+      }
+      throw error
+    }
     try {
       request.cancellation.ensureActive()
       val snapshot = lease.frontend.open(file, request)
