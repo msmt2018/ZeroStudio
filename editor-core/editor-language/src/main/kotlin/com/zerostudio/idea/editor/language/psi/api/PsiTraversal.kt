@@ -20,12 +20,29 @@ data class PsiTraversalResult(
   val limitReached: Boolean,
 )
 
-/** Iterative bounded traversal with pre-order, post-order and breadth-first semantics. */
+/**
+ * Iterative traversal whose retained frontier and per-node child buffer are bounded by
+ * [PsiTraversalOptions.maxElements]. It never materializes an unbounded child sequence.
+ *
+ * Child order is preserved for pre-order and post-order traversal. Breadth-first traversal
+ * retains at most maxElements pending entries; exceeding that budget terminates explicitly.
+ */
 fun PsiElement.walk(
   options: PsiTraversalOptions = PsiTraversalOptions(),
   visitor: (element: PsiElement, depth: Int) -> Boolean,
 ): PsiTraversalResult {
   data class Entry(val element: PsiElement, val depth: Int, val expanded: Boolean = false)
+
+  fun readChildren(element: PsiElement): List<PsiElement>? {
+    val result = ArrayList<PsiElement>()
+    val iterator = element.children().iterator()
+    while (iterator.hasNext()) {
+      if (result.size >= options.maxElements) return null
+      result.add(iterator.next())
+    }
+    return result
+  }
+
   val pending = ArrayDeque<Entry>()
   pending.addLast(Entry(this, 0))
   var visited = 0
@@ -36,16 +53,21 @@ fun PsiElement.walk(
     } else {
       pending.removeLast()
     }
+
     if (current.depth > options.maxDepth) {
       return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
     }
 
     if (options.order == TraversalOrder.POST_ORDER && !current.expanded) {
-      pending.addLast(current.copy(expanded = true))
-      val children = current.element.children().toList()
+      val children = readChildren(current.element)
+        ?: return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
       if (children.isNotEmpty() && current.depth >= options.maxDepth) {
         return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
       }
+      if (pending.size + children.size + 1 > options.maxElements) {
+        return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
+      }
+      pending.addLast(current.copy(expanded = true))
       for (index in children.indices.reversed()) {
         pending.addLast(Entry(children[index], current.depth + 1))
       }
@@ -61,8 +83,12 @@ fun PsiElement.walk(
     }
 
     if (options.order != TraversalOrder.POST_ORDER) {
-      val children = current.element.children().toList()
+      val children = readChildren(current.element)
+        ?: return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
       if (children.isNotEmpty() && current.depth >= options.maxDepth) {
+        return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
+      }
+      if (pending.size + children.size > options.maxElements - visited) {
         return PsiTraversalResult(visited, stoppedByVisitor = false, limitReached = true)
       }
       if (options.order == TraversalOrder.BREADTH_FIRST) {
