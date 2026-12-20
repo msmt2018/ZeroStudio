@@ -1,0 +1,141 @@
+package com.zerostudio.idea.editor.language.impl
+
+import com.zerostudio.idea.editor.language.api.FrontendId
+import com.zerostudio.idea.editor.language.api.LanguageFile
+import com.zerostudio.idea.editor.language.api.LanguageFrontend
+import com.zerostudio.idea.editor.language.api.LanguageFrontendCapabilities
+import com.zerostudio.idea.editor.language.api.LanguageStructureSnapshot
+import com.zerostudio.idea.editor.language.api.ParserRequest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DefaultLanguageFrontendRegistryTest {
+  @Test
+  fun selectsByLanguageCapabilitiesPriorityAndStableId() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val low = TestFrontend("frontend.low", priority = 1)
+    val highB = TestFrontend("frontend.high.b", priority = 10)
+    val highA = TestFrontend("frontend.high.a", priority = 10)
+    val lexicalOnly = TestFrontend(
+      "frontend.lexical",
+      capabilities = LanguageFrontendCapabilities(lexicalTokens = true),
+    )
+    registry.register(LanguageFrontendRegistration(low.frontend, low.priority))
+    registry.register(LanguageFrontendRegistration(highB.frontend, highB.priority))
+    registry.register(LanguageFrontendRegistration(highA.frontend, highA.priority))
+    registry.register(LanguageFrontendRegistration(lexicalOnly.frontend, lexicalOnly.priority))
+
+    val selected = registry.select(LanguageFrontendSelectionRequest("kotlin"))
+
+    assertEquals(
+      listOf("frontend.high.a", "frontend.high.b", "frontend.low"),
+      selected.map { it.frontend.id.value },
+    )
+    registry.close()
+  }
+
+  @Test
+  fun filtersUnsupportedLanguageAndCapabilities() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val java = TestFrontend("frontend.java", languages = setOf("java"))
+    val limited = TestFrontend(
+      "frontend.limited",
+      capabilities = LanguageFrontendCapabilities(syntaxStructure = false),
+    )
+    val valid = TestFrontend("frontend.valid")
+    listOf(java, limited, valid).forEach {
+      registry.register(LanguageFrontendRegistration(it.frontend, it.priority))
+    }
+
+    val selected = registry.select(
+      LanguageFrontendSelectionRequest(languageId = "kotlin", syntaxStructure = true),
+    )
+
+    assertEquals(listOf("frontend.valid"), selected.map { it.frontend.id.value })
+    registry.close()
+  }
+
+  @Test
+  fun unregisterDefersCloseUntilFinalLeaseRelease() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val frontend = TestFrontend("frontend.leased")
+    registry.register(LanguageFrontendRegistration(frontend.frontend))
+    val lease = registry.acquire(LanguageFrontendSelectionRequest("kotlin")).single()
+
+    assertTrue(registry.unregister(frontend.frontend.id))
+    assertEquals(0, frontend.closeCount)
+    assertNull(registry.select(LanguageFrontendSelectionRequest("kotlin")).firstOrNull())
+
+    lease.close()
+    lease.close()
+
+    assertEquals(1, frontend.closeCount)
+    assertTrue(lease.isClosed)
+    registry.close()
+  }
+
+  @Test
+  fun registryCloseRetainsFrontendWhileSessionLeaseExists() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val frontend = TestFrontend("frontend.close")
+    registry.register(LanguageFrontendRegistration(frontend.frontend))
+    val lease = registry.acquire(LanguageFrontendSelectionRequest("kotlin")).single()
+
+    registry.close()
+
+    assertEquals(0, frontend.closeCount)
+    lease.close()
+    assertEquals(1, frontend.closeCount)
+  }
+
+  @Test
+  fun duplicateRegistrationOfSameFrontendDoesNotCloseActiveInstance() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val frontend = TestFrontend("frontend.duplicate")
+    assertTrue(registry.register(LanguageFrontendRegistration(frontend.frontend)))
+    assertFalse(registry.register(LanguageFrontendRegistration(frontend.frontend)))
+
+    assertEquals(0, frontend.closeCount)
+    registry.close()
+    assertEquals(1, frontend.closeCount)
+  }
+
+  private class TestFrontend(
+    id: String,
+    val priority: Int = 0,
+    languages: Set<String> = setOf("kotlin"),
+    capabilities: LanguageFrontendCapabilities = LanguageFrontendCapabilities(
+      syntaxStructure = true,
+      lexicalTokens = true,
+      incrementalUpdates = true,
+      declarations = true,
+      references = true,
+      semanticResolution = true,
+      documentation = true,
+    ),
+  ) {
+    var closeCount: Int = 0
+      private set
+
+    val frontend = object : LanguageFrontend {
+      override val id = FrontendId(id)
+      override val revision = "1"
+      override val supportedLanguages = languages.toSet()
+      override val capabilities = capabilities
+
+      override suspend fun open(
+        file: LanguageFile,
+        request: ParserRequest,
+      ): LanguageStructureSnapshot {
+        throw UnsupportedOperationException("Not used by registry selection tests")
+      }
+
+      override fun close() {
+        closeCount++
+      }
+    }
+  }
+}
