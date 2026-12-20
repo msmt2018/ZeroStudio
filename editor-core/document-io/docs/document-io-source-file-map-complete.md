@@ -22,7 +22,7 @@ Main remains a scaffold baseline. This map describes the implementation branch a
 | File | Status | Responsibility |
 |---|---|---|
 | DocumentIoLifecycleController.kt | PRESENT / HOST_WIRE | Compose open, save, Save As, reload and external-change services behind editor-api lifecycle contract. Host supplies atomic reload and recovery wiring. |
-| integration/DocumentIoHostBinding.kt | PRESENT / HOST_WIRE | Owns per-document recovery subscriptions and external observer registrations. |
+| integration/DocumentIoHostBinding.kt | PRESENT / HOST_WIRE | Owns per-document recovery subscriptions/observers, startup scan callback and host checkpoint-restore callback. |
 | integration/DocumentIoRuntimeHealth.kt | PRESENT / HOST_WIRE | Host-visible provider/open/save/observer/recovery health snapshot contract. |
 
 ### 2.2 api — provider and stream contracts [P0]
@@ -80,7 +80,8 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 |---|---|---|
 | encoding/EncodingProbe.kt | PRESENT | Bounded sample/BOM/candidate charset probe. |
 | encoding/EncodingRoundTripValidator.kt | PRESENT | Bounded sample strict decode/encode byte-exact evidence. |
-| encoding/SourceReDecodePlan.kt | PRESENT / HOST_WIRE | Immutable destructive re-decode request; atomic host reload remains required. |
+| encoding/SourceReDecodePlan.kt | PRESENT | Immutable destructive re-decode request. |
+| encoding/SourceReDecodeCoordinator.kt | PRESENT / HOST_WIRE | Reopens original provider bytes, strictly decodes with target encoding/BOM and delegates the destructive swap to the host atomic replacement transaction. |
 | encoding/EncodingSelectionPolicy.kt | PRESENT | Select, request confirmation or reject based on evidence. |
 | encoding/BomCodec.kt | PRESENT | BOM recognition and output bytes. |
 | encoding/TextDecoderPipeline.kt | PRESENT | Stateful incremental decoder and malformed/unmappable policy. |
@@ -119,14 +120,15 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 
 | File | Status | Responsibility |
 |---|---|---|
-| external/ExternalDocumentChangeMonitor.kt | PRESENT | Revalidate provider revision/size/mtime and emit change DTO. |
+| external/ExternalDocumentChangeMonitor.kt | PRESENT | Revalidate provider revision/size/mtime and use the open-time SHA-256 fingerprint fallback when provider observation metadata is insufficient. |
 | external/ExternalObservationPolicy.kt | PRESENT | Resolves observer/poll/fingerprint cadence from tri-state provider capability. |
 | external/ExternalChangeSourceRegistry.kt | PRESENT / HOST_WIRE | Owns document-scoped provider watcher registrations and cleanup. |
+| external/ExternalObservationScheduler.kt | PRESENT / HOST_WIRE | Cancellable document-scoped polling fallback; host supplies policy and lifecycle start/stop. |
 | external/DocumentReloadTransaction.kt | PRESENT / HOST_WIRE | Explicit host contract for atomic Piece Tree replacement. |
 | external/ExternalChangeDebouncer.kt | PRESENT | Coalesce bursts while retaining final observation. |
 | external/DocumentReloadCoordinator.kt | PRESENT / HOST_WIRE | Prepare replacement and call host atomic Piece Tree replacement. |
 | external/DocumentReloadConflictResolver.kt | PRESENT | Clean/dirty reload choices. |
-| external/ExternalDocumentFingerprint.kt | PRESENT / GAP | Cancellable SHA-256 primitive; not fully integrated as monitor fallback. |
+| external/ExternalDocumentFingerprint.kt | PRESENT | Cancellable SHA-256 primitive integrated with open-time source fingerprints and monitor fallback. |
 
 ### 2.10 recovery [P5]
 
@@ -145,7 +147,7 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 | recovery/RecoveryReplayEngine.kt | PRESENT / HOST_WIRE | Replay edits; checkpoint restore requires host callback. |
 | recovery/RecoveryRetentionManager.kt | PRESENT | Session/total/per-document retention selection. |
 | recovery/RecoverySessionCatalog.kt | PRESENT | File-backed session enumeration and integrity metadata. |
-| recovery/RecoveryStartupScanner.kt | PRESENT | Startup inventory of journal valid-prefix and referenced checkpoint integrity. |
+| recovery/RecoveryStartupScanner.kt | PRESENT | Startup inventory includes fully corrupt journals without valid identity records and preserves corrupt tails before truncation. |
 | recovery/RecoveryQuarantineStore.kt | PRESENT | Bounded preservation of corrupt journal tail without mutating source journal. |
 | recovery/RecoveryDurabilityState.kt | PRESENT | Accepted/durable sequence, queue depth and degraded-state contract. |
 | recovery/RecoveryConflictResolver.kt | PRESENT | Source-revision conflict choices. |
@@ -159,7 +161,7 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 | internal/BoundedInputReader.kt | PRESENT | Short/zero-read handling and cancellation. |
 | internal/StreamCopyEngine.kt | PRESENT | Bounded backpressure-aware stream copy. |
 | internal/ChecksumEngine.kt | PRESENT | SHA-256/CRC32 and incremental digest. |
-| internal/IoDispatcher.kt | PRESENT / GAP | Dispatcher bundle; some components still inject dispatchers independently. |
+| internal/IoDispatcher.kt | PRESENT | Shared read/write/codec dispatcher bundle consumed through DocumentIoRuntime by loader, file provider and recovery stores. |
 | internal/IoMetricsRecorder.kt | PRESENT | Bounded latency samples, p50/p95/p99 and counters. |
 | internal/IoOperationScope.kt | PRESENT | Structured cancellation boundary for one I/O operation. |
 | internal/IoTraceSink.kt | PRESENT | Redacted structured trace events without URI/content/credential fields. |
@@ -206,6 +208,7 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 - external/ExternalFingerprintTest.kt
 - recovery/RecoveryDurabilityStateTest.kt
 - recovery/RecoveryQuarantineStoreTest.kt
+- recovery/RecoveryStartupScannerTest.kt
 - recovery/RecoveryCheckpointStoreTest.kt
 - recovery/RecoveryConflictResolverTest.kt
 - recovery/RecoveryCrashFaultInjectionTest.kt
@@ -229,6 +232,7 @@ Do not duplicate editor-api DocumentSource, DocumentOpenOptions, DocumentSaveOpt
 - save/SaveOperationRegistryTest.kt
 - external/ExternalObservationPolicyTest.kt
 - internal/IoBenchmarkFixturesTest.kt
+- internal/DocumentIoRuntimeTest.kt
 - internal/IoOperationScopeTest.kt
 - internal/IoBenchmarkFixturesTest.kt
 - internal/IoMetricsRecorderTest.kt
@@ -299,8 +303,8 @@ No gate can be inferred from stale commits, source presence or test source prese
 
 ## 7. Implementation pass status (2026-12-20)
 
-The implementation branch currently contains 91 production Kotlin source files, 60 JVM test source files and one Android instrumentation test source file. The source tree includes the added provider identity/capability boundaries, open consistency guard, structured operation scope, encoding sample round-trip validator, save target registry and atomicity policy, external observation/source registries, host reload transaction contract, recovery startup scanner/quarantine/durability DTO, redacted trace sink, benchmark fixtures and host binding/health DTOs.
+The implementation branch currently contains 94 production Kotlin source files, 62 JVM test source files and one Android instrumentation test source file. The source tree includes the added provider identity/capability boundaries, open consistency guard, structured operation scope, encoding sample round-trip validator, save target registry and atomicity policy, external observation/source registries, host reload transaction contract, recovery startup scanner/quarantine/durability DTO, redacted trace sink, benchmark fixtures and host binding/health DTOs.
 
 The following are intentionally not separate source files: `RecoveryJournalHeader.kt` because `RecoveryJournalCodec` already writes a magic/schema/length/checksum frame for each record; `RecoveryJournalRotationManager.kt` because segmented rotation requires a crash-safe manifest design; `OpaqueByteSpanCodec.kt` because opaque byte spans need editor-api/document-engine semantics; and `LineEndingEditReconciler.kt` because edit-to-EOL reconciliation remains owned by the host transaction boundary unless that ownership is explicitly moved.
 
-Implemented source presence is not proof of complete wiring. In particular, source re-decode, periodic observation scheduling, provider watcher attachment, trace/metrics injection, recovery durability state aggregation, startup quarantine automation and atomic host replacement remain host integration gates.
+Implemented source presence is not proof of complete wiring. In particular, provider watcher attachment, host construction/injection of one shared runtime, recovery durability state aggregation and concrete atomic Piece Tree replacement remain host integration gates. Source re-decode and periodic polling have implementation contracts and runtime coordinators but still require host wiring.
