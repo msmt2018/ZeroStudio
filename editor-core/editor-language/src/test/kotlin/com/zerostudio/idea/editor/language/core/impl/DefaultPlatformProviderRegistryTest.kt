@@ -196,7 +196,25 @@ class DefaultPlatformProviderRegistryTest {
 
     lease.close()
     assertEquals(1, provider.disposeCount)
+    assertFalse(registry.register(provider))
+    assertEquals(1, provider.disposeCount)
     registry.dispose()
+  }
+
+  @Test
+  fun registeringDifferentInstanceWithExistingIdDisposesOnlyRejectedInstance() {
+    val registry = DefaultPlatformProviderRegistry()
+    val registered = TestProvider("provider.same-id")
+    val rejected = TestProvider("provider.same-id")
+
+    assertTrue(registry.register(registered))
+    assertFalse(registry.register(rejected))
+
+    assertEquals(0, registered.disposeCount)
+    assertEquals(1, rejected.disposeCount)
+    assertSame(registered, registry.find(registered.descriptor.id))
+    registry.dispose()
+    assertEquals(1, registered.disposeCount)
   }
 
   @Test
