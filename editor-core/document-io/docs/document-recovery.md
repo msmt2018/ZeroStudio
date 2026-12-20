@@ -108,3 +108,10 @@ The implementation branch contains:
 - retention selection and a file-backed session catalog.
 
 **Not yet verified:** Gradle compilation, unit tests, crash/device tests, and measured durability latency. The journal is currently a single append-only file, not a segmented journal. The host must supply the checkpoint restore callback and checkpoint/session catalog wiring. When attaching `RecoveryCoordinator` to an existing journal, seed `initialSequence` from that journal's tail sequence; the default zero seed is only suitable for a new/cleared journal. Recovery cleanup is safe only when wired to the same `RecoveryJournalWriter`, which serializes cleanup with later append commands.
+
+
+## Startup integrity and quarantine implementation
+
+The current implementation exposes the last valid journal-frame byte offset for file-backed journals. Startup scanning can preserve the corrupt tail into a bounded app-private quarantine file before attempting to truncate the active journal to the last valid sequence. A failed quarantine or compaction does not erase the source journal. The scanner reports valid-prefix recoverability separately from checkpoint validity.
+
+The journal writer now exposes accepted sequence, durable sequence, queue depth and degraded failure category. Queue saturation is surfaced as degraded durability; queued full-replacement snapshots are closed if the writer fails or is cancelled. The host must publish this state and attach the scanner/quarantine flow during application startup.
