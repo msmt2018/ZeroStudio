@@ -15,7 +15,7 @@ data class PsiInjectionPlace(
   val suffix: String = "",
 ) {
   init {
-    require(!hostRange.isEmpty)
+    require(hostRange.end.byteOffset > hostRange.start.byteOffset)
   }
 }
 
