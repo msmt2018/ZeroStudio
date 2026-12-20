@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption.CREATE
 import java.nio.file.StandardOpenOption.READ
 import java.nio.file.StandardOpenOption.WRITE
+import java.util.UUID
 
 data class QuarantinedRecoveryTail(
   val sourcePath: Path,
@@ -37,7 +38,7 @@ class FileRecoveryQuarantineStore(
       require(tailBytes <= maximumTailBytes) { "Corrupt recovery tail exceeds quarantine bound" }
       Files.createDirectories(quarantineDirectory)
       val destination = quarantineDirectory.resolve(
-        source.fileName.toString() + ".corrupt-" + System.currentTimeMillis(),
+        source.fileName.toString() + ".corrupt-" + UUID.randomUUID(),
       )
       val temporary = destination.resolveSibling(destination.fileName.toString() + ".tmp")
       FileChannel.open(source, READ).use { input ->
