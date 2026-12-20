@@ -578,3 +578,54 @@ project_progress:
     - "Utility Runtime"
   next_action_trigger: "按参考文件顺序逐个提取完整 API 契约、映射实现、补齐源码与测试；未通过逐项一致性审计不得标记完成"
 ```
+
+## 3.4 PsiFileFactory.java 逐 API 审计（第四个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiFileFactory.java`
+
+ZeroStudio 候选映射：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiFactories.kt`：`PsiFileFactory`、`PsiCreateFileRequest`、`DefaultPsiFileFactory`、`PsiElementFactory`、`PsiParserFacade`。
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiFileSystem.kt`：`PsiSourceFile` 与文件系统身份。
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiFileViewProvider.kt`：多语言 PSI 视图候选。
+
+参考类是项目级抽象服务。它既支持按 FileType 创建，也支持按 Language 创建；创建参数覆盖修改戳、PSI 事件支持、copy 标记、大小限制、原始 VirtualFile、字符范围，以及从已有 PsiFile 继承上下文的创建方式。旧的 name/text 重载通过文件名扩展名推断类型，并明确标记为 deprecated。
+
+| # | IntelliJ 参考 API | ZeroStudio 当前对应 | 状态 | 缺口/审计说明 |
+|---:|---|---|:---:|---|
+| 1 | `ORIGINAL_FILE` | 无 | ✗ | 缺少带类型的文件元数据 Key，以及创建副本时关联原始 PSI 文件的传播/读取语义。 |
+| 2 | `getInstance(Project)` | `PsiFileFactory` 注入接口 | ✗ | 当前通过构造器注入，没有 Project/Workspace 服务定位契约、作用域与单例生命周期语义。 |
+| 3 | `createFileFromText(name, text)`（deprecated） | 无 | ✗ | 缺少扩展名解析到 FileType 的注册/冲突规则、二进制类型拒绝及弃用兼容入口。 |
+| 4 | `createFileFromText(fileName, fileType, text)` | `createFile(PsiCreateFileRequest)` | ✗ | 当前请求只携带 LanguageFile；没有显式 FileType 与文件名组合，也未证明二进制 FileType 的拒绝语义。 |
+| 5 | `createFileFromText(name, fileType, text, modificationStamp, supportsSendingPsiEvents)` | 无 | ✗ | 缺少显式修改戳和事件支持参数；DocumentVersion 校验不能直接替代修改戳。 |
+| 6 | 上述 FileType 重载 + `markAsCopy` | 无 | ✗ | 缺少副本标记及 formatter/插入到其他文件时的复制语义。 |
+| 7 | `createFileFromText(name, language, text)` | `createFile(PsiCreateFileRequest)` | ✗ | 现有入口要求预先构造 LanguageFile 与 snapshot；没有按语言和原始文本创建的完整工厂入口。 |
+| 8 | `createFileFromText(language, text)` | 无 | ✗ | 缺少默认文件名 `foo.bar` 的参考委托行为；不能仅以自定义命名策略替代。 |
+| 9 | `createFileFromText(name, language, text, supportsSendingPsiEvents, markAsCopy)` | 无 | ✗ | 缺少事件支持与 copy 标记参数及其生命周期语义。 |
+| 10 | 上述 Language 重载 + `noSizeLimit` | 无 | ✗ | 缺少大小限制策略；当前 parse 入口没有可审计的默认大小限制/绕过行为。 |
+| 11 | 上述 Language 重载 + `noSizeLimit` + nullable `original` | 无 | ✗ | 缺少原始 VirtualFile 来源绑定；现有 PsiSourceFile 不能证明与外部原始文件身份等价。 |
+| 12 | `createFileFromText(fileType, fileName, chars, startOffset, endOffset)` | `PsiParserFacade.parseFragment(file, requestedRange)` | ✗ | 当前使用 TextRange 的 byteOffset，并要求预先存在 LanguageFile；参考 API 的 int 字符偏移、FileType 解析及范围校验/截取语义均未实现。 |
+| 13 | `createFileFromText(chars, original)` | 无 | ✗ | 缺少从原始 PsiFile 的语言、文件类型、上下文、事件配置和原始文件关系创建新文件的入口；参考返回值允许 null。 |
+
+### 现有实现边界
+
+- `PsiFactories.kt` 的 `PsiFileFactory` 目前只有一个 suspend 方法：`createFile(PsiCreateFileRequest)`。它接收已构造的 `LanguageFile`，调用 `PsiStructureFactory.parse`，并校验 documentId、documentVersion 与 languageId。
+- `DefaultPsiFileFactory` 在校验失败时关闭新 snapshot，并将关闭异常作为 suppressed exception；这是当前已有的资源所有权保护，但不等价参考工厂的各类创建重载。
+- `PsiParserFacade.parseFragment` 接收可选 `TextRange`，当前边界校验使用 byteOffset 和文件 byteLength。参考范围重载使用 Java `int` 字符偏移，二者不能直接视为等价。
+- `PsiFileViewProvider.kt` 已有单语言/多语言 provider 候选，但 PsiFileFactory 没有创建并配置这些 provider 的公开入口，也没有证明其 original-file、事件开关和 copy 标记行为。
+- 参考源码中的 `FileType`、`Language`、`Project`、`VirtualFile`、`Key` 与异常类型均为 IntelliJ 平台类型。ZeroStudio 应建立中立契约，不应把 `com.intellij.*` 类型带入生产 API；但替代契约仍须覆盖对应行为与失败边界。
+
+### 本文件完成条件
+
+- [ ] 定义中立的 Project/Workspace 服务作用域与 PsiFileFactory 获取方式。
+- [ ] 定义 FileType、Language、文件名推断、二进制拒绝及错误类型。
+- [ ] 补齐 FileType 和 Language 的文本创建入口及全部参数组合。
+- [ ] 定义字符偏移到内部 byteOffset 的严格转换，覆盖 UTF-8 多字节字符、非法范围和边界值。
+- [ ] 定义修改戳、PSI 事件开关、copy 标记、noSizeLimit 和 original-file 的传播语义。
+- [ ] 定义从原始 PsiFile 创建副本时的语言/文件类型/上下文继承及 nullable 结果语义。
+- [ ] 定义 `ORIGINAL_FILE` 对应的类型安全元数据机制及生命周期。
+- [ ] 为每个重载和失败路径建立测试；验证资源关闭、超大文件、二进制类型、范围边界和多语言视图。
+- [ ] 通过最新 HEAD CI 后才可将本文件标记 ✓ 已完成开发。
+
+**当前状态：✗ 未完成。** 本节为参考 API 与现有候选实现的逐项差异审计；没有新增生产实现或测试，不代表该文件已达到 API parity。
+
