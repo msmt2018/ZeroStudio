@@ -12,15 +12,13 @@ class DocumentOpenConsistencyGuard {
     opened: com.zerostudio.idea.editor.document.io.api.DocumentResourceMetadata,
   ) {
     val observed = provider.metadata(source)
-    val revisionKnown = opened.providerRevision != null && observed.providerRevision != null
-    val changed = when {
-      revisionKnown -> opened.providerRevision != observed.providerRevision
-      opened.byteLength != null && observed.byteLength != null &&
-        opened.byteLength != observed.byteLength -> true
-      opened.modifiedAtMillis != null && observed.modifiedAtMillis != null &&
-        opened.modifiedAtMillis != observed.modifiedAtMillis -> true
-      else -> false
-    }
+    val revisionChanged = opened.providerRevision != null && observed.providerRevision != null &&
+      opened.providerRevision != observed.providerRevision
+    val sizeChanged = opened.byteLength != null && observed.byteLength != null &&
+      opened.byteLength != observed.byteLength
+    val timeChanged = opened.modifiedAtMillis != null && observed.modifiedAtMillis != null &&
+      opened.modifiedAtMillis != observed.modifiedAtMillis
+    val changed = revisionChanged || sizeChanged || timeChanged
     if (changed) throw DocumentIoFailure.SourceChangedDuringOpen(
       "Source resource changed while it was being opened",
     )
