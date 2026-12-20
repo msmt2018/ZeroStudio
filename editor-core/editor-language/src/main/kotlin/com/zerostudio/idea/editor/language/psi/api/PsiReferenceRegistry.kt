@@ -13,8 +13,18 @@ class DefaultPsiReferenceRegistrar : PsiReferenceRegistrar {
     }
   }
 
-  fun unregister(registration: PsiReferenceProviderRegistration<out PsiElement>): Boolean =
-    entries.remove(registration.id, registration)
+  fun unregister(registration: PsiReferenceProviderRegistration<out PsiElement>): Boolean {
+    val removed = java.util.concurrent.atomic.AtomicBoolean(false)
+    entries.computeIfPresent(registration.id) { _, current ->
+      if (current === registration) {
+        removed.set(true)
+        null
+      } else {
+        current
+      }
+    }
+    return removed.get()
+  }
 
   override fun unregister(id: String): Boolean {
     require(id.isNotBlank())
