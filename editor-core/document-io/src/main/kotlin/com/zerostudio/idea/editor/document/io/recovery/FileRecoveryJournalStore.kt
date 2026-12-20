@@ -36,6 +36,25 @@ class FileRecoveryJournalStore(
     }
   }
 
+  override suspend fun validPrefixBytes(): Long? = mutex.withLock {
+    ensureOpen()
+    withContext(Dispatchers.IO) {
+      if (!Files.exists(path)) return@withContext 0L
+      var validBytes = 0L
+      CountingInputStream(BufferedInputStream(Files.newInputStream(path))).use { input ->
+        while (true) {
+          try {
+            val record = codec.readRecord(input) ?: break
+            validBytes = input.count
+          } catch (_: Exception) {
+            break
+          }
+        }
+      }
+      validBytes
+    }
+  }
+
   override suspend fun lastRecord(): RecoveryRecord? = mutex.withLock {
     ensureOpen()
     withContext(Dispatchers.IO) {
@@ -99,4 +118,12 @@ class FileRecoveryJournalStore(
 
   override fun close() { closed.set(true) }
   private fun ensureOpen() { check(!closed.get()) { "Recovery journal store is closed" } }
+
+  private class CountingInputStream(input: java.io.InputStream) : java.io.FilterInputStream(input) {
+    var count: Long = 0L
+      private set
+    override fun read(): Int = super.read().also { if (it >= 0) count++ }
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+      super.read(buffer, offset, length).also { if (it > 0) count += it.toLong() }
+  }
 }
