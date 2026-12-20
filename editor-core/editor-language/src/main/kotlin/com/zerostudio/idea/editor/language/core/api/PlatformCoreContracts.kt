@@ -257,6 +257,20 @@ class PlatformFailure(
     require(this.attributes.keys.none { it.isBlank() })
   }
 
+  operator fun component1(): PlatformFailureCode = code
+  operator fun component2(): String = message
+  operator fun component3(): ProviderId? = providerId
+  operator fun component4(): Boolean = retryable
+  operator fun component5(): Map<String, String> = attributes
+
+  fun copy(
+    code: PlatformFailureCode = this.code,
+    message: String = this.message,
+    providerId: ProviderId? = this.providerId,
+    retryable: Boolean = this.retryable,
+    attributes: Map<String, String> = this.attributes,
+  ): PlatformFailure = PlatformFailure(code, message, providerId, retryable, attributes)
+
   override fun equals(other: Any?): Boolean =
     other is PlatformFailure &&
       code == other.code &&
