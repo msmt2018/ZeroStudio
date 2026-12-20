@@ -43,13 +43,15 @@ class StructureDelta(
     require(previous.documentId == current.documentId) {
       "A structure delta cannot cross document identities"
     }
-    require(previous.documentVersion != current.documentVersion) {
+    require(current.documentVersion.value > previous.documentVersion.value) {
       "A structure delta must advance the document version"
     }
     require(previous.languageId == current.languageId)
-    require(previous.frontendId == current.frontendId)
-    require(previous.frontendRevision == current.frontendRevision) {
-      "Frontend revision changes require a full parse"
+    if (!requiresFullReparse) {
+      require(previous.frontendId == current.frontendId)
+      require(previous.frontendRevision == current.frontendRevision) {
+        "Frontend revision changes require a full parse"
+      }
     }
     require(this.edits.zipWithNext().all { (left, right) ->
       left.oldRange.end.byteOffset <= right.oldRange.start.byteOffset
@@ -125,7 +127,8 @@ class ElementRangeIndex(elements: Collection<com.zerostudio.idea.editor.language
 
   /** Returns the smallest containing element among the indexed entries. */
   fun smallestContaining(range: TextRange): com.zerostudio.idea.editor.language.api.LanguageElement? =
-    intersecting(range).asSequence()
+    entries.asSequence()
+      .map { it.element }
       .filter {
         it.range.start.byteOffset <= range.start.byteOffset &&
           it.range.end.byteOffset >= range.end.byteOffset
