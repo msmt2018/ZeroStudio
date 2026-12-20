@@ -173,13 +173,7 @@ object SyntaxTreeRevisionReuser {
         }
       }
     }
-    val remapped = candidate.allNodes().map { node ->
-      val id = mapping[node.id] ?: node.id
-      val parentId = node.parentId?.let { mapping[it] ?: it }
-      val childIds = node.childIds.map { mapping[it] ?: it }
-      SyntaxNodeRecord(id, node.typeId, node.range, parentId, childIds, node.textHash)
-    }
-    val tree = IndexedSyntaxTree(candidate.languageId, candidate.revision, mapping[candidate.rootId] ?: candidate.rootId, remapped)
+    val tree = candidate.remapNodeIds(mapping)
     return SyntaxTreeReuseResult(tree, Collections.unmodifiableMap(mapping))
   }
 
