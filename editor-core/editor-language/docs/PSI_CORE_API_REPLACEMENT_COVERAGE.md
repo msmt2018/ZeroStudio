@@ -43,7 +43,7 @@
 7. **Injection**：注入文本与宿主位置必须显式映射，所有范围统一采用 UTF-8 byte offset。
 8. **Stub/Search**：Stub 是可重建的紧凑元数据，不保留完整 PSI 树；搜索结果通过稳定元素 ID 延迟恢复。
 9. **Language substitution**：语言替换由 workspace 注册表执行，优先级降序、同优先级按注册顺序；provider 异常隔离，但协程取消必须继续传播。
-10. **Cache**：缓存计算不得在锁内执行；条目有容量上限，文档失效通过 generation 检查阻止正在执行的旧计算写回。
+10. **Cache**：缓存计算不得在锁内执行；条目表和 generation 元数据表均有容量上限，文档失效通过全局唯一 generation token 阻止正在执行的旧计算写回。
 
 ## 已知需要继续处理
 
