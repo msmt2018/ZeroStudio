@@ -40,7 +40,9 @@ class IndexedLanguageStructureSnapshot(
     val root = index.getValue(rootId)
     require(root.parentId == null) { "Root element must not have a parent" }
 
+    val childMembership = HashMap<ElementId, Set<ElementId>>(index.size)
     index.values.forEach { parent ->
+      childMembership[parent.id] = parent.childIds.toHashSet()
       parent.childIds.forEach { childId ->
         val child = index[childId]
           ?: throw IllegalArgumentException(
@@ -60,7 +62,7 @@ class IndexedLanguageStructureSnapshot(
           ?: throw IllegalArgumentException(
             "Element '${element.id.value}' references missing parent '${parentId.value}'",
           )
-        require(element.id in parent.childIds) {
+        require(element.id in childMembership.getValue(parentId)) {
           "Parent '${parentId.value}' does not list child '${element.id.value}'",
         }
       }
@@ -138,7 +140,10 @@ class IndexedLanguageStructureSnapshot(
             truncated = true
             continue
           }
-          for (index in element.childIds.indices.reversed()) {
+          val available = (request.maxElements - count - stack.size).coerceAtLeast(0)
+          val childCount = minOf(element.childIds.size, available)
+          if (childCount < element.childIds.size) truncated = true
+          for (index in childCount - 1 downTo 0) {
             stack.addLast(element.childIds[index] to depth + 1)
           }
         }
@@ -169,10 +174,17 @@ class IndexedLanguageStructureSnapshot(
               continue
             }
             stack.addLast(TraversalFrame(frame.id, frame.depth, true))
-            for (index in element.childIds.indices.reversed()) {
+            val available = (request.maxElements - count - stack.size).coerceAtLeast(0)
+            var added = 0
+            for (index in element.childIds.indices) {
               val childId = element.childIds[index]
               if (childId !in visited) {
+                if (added >= available) {
+                  truncated = true
+                  break
+                }
                 stack.addLast(TraversalFrame(childId, frame.depth + 1, false))
+                added++
               }
             }
           }
@@ -200,7 +212,12 @@ class IndexedLanguageStructureSnapshot(
             truncated = true
             continue
           }
-          element.childIds.forEach { queue.addLast(it to depth + 1) }
+          val available = (request.maxElements - count - queue.size).coerceAtLeast(0)
+          val childCount = minOf(element.childIds.size, available)
+          if (childCount < element.childIds.size) truncated = true
+          for (index in 0 until childCount) {
+            queue.addLast(element.childIds[index] to depth + 1)
+          }
         }
       }
     }
