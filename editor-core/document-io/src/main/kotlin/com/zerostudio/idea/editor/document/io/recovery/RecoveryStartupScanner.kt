@@ -23,7 +23,7 @@ class RecoveryStartupScanner(
     val byName = descriptors.associateBy { it.sessionId }
     val journals = if (!Files.isDirectory(directory)) emptyList() else Files.list(directory).use { stream ->
       stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".journal") }
-        .toList()
+        .collect(java.util.stream.Collectors.toList())
     }
     val result = ArrayList<RecoveryStartupEntry>(journals.size)
     for (path in journals) {
