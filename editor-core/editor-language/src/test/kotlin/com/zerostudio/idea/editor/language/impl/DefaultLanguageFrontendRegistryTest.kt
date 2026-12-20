@@ -11,6 +11,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 class DefaultLanguageFrontendRegistryTest {
   @Test
@@ -92,6 +96,70 @@ class DefaultLanguageFrontendRegistryTest {
   }
 
   @Test
+  fun unregisterRacingWithLeaseCloseClosesFrontendExactlyOnce() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val frontend = TestFrontend("frontend.unregister-race")
+    assertTrue(registry.register(LanguageFrontendRegistration(frontend.frontend)))
+    val lease = registry.acquire(LanguageFrontendSelectionRequest("kotlin")).single()
+    val start = CountDownLatch(1)
+    val executor = Executors.newFixedThreadPool(2)
+
+    try {
+      val unregister = executor.submit<Boolean> {
+        check(start.await(5, TimeUnit.SECONDS))
+        registry.unregister(frontend.frontend.id)
+      }
+      val release = executor.submit {
+        check(start.await(5, TimeUnit.SECONDS))
+        lease.close()
+      }
+
+      start.countDown()
+      assertTrue(unregister.get(5, TimeUnit.SECONDS))
+      release.get(5, TimeUnit.SECONDS)
+
+      assertTrue(lease.isClosed)
+      assertEquals(1, frontend.closeCount)
+    } finally {
+      executor.shutdownNow()
+      assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS))
+      registry.close()
+    }
+  }
+
+  @Test
+  fun registryCloseRacingWithLeaseCloseClosesFrontendExactlyOnce() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val frontend = TestFrontend("frontend.registry-close-race")
+    assertTrue(registry.register(LanguageFrontendRegistration(frontend.frontend)))
+    val lease = registry.acquire(LanguageFrontendSelectionRequest("kotlin")).single()
+    val start = CountDownLatch(1)
+    val executor = Executors.newFixedThreadPool(2)
+
+    try {
+      val closeRegistry = executor.submit {
+        check(start.await(5, TimeUnit.SECONDS))
+        registry.close()
+      }
+      val release = executor.submit {
+        check(start.await(5, TimeUnit.SECONDS))
+        lease.close()
+      }
+
+      start.countDown()
+      closeRegistry.get(5, TimeUnit.SECONDS)
+      release.get(5, TimeUnit.SECONDS)
+
+      assertTrue(lease.isClosed)
+      assertEquals(1, frontend.closeCount)
+    } finally {
+      executor.shutdownNow()
+      assertTrue(executor.awaitTermination(5, TimeUnit.SECONDS))
+      registry.close()
+    }
+  }
+
+  @Test
   fun duplicateRegistrationOfSameFrontendDoesNotCloseActiveInstance() {
     val registry = DefaultLanguageFrontendRegistry()
     val frontend = TestFrontend("frontend.duplicate")
@@ -165,8 +233,10 @@ class DefaultLanguageFrontendRegistryTest {
       documentation = true,
     ),
   ) {
-    var closeCount: Int = 0
-      private set
+    private val closeCounter = AtomicInteger(0)
+
+    val closeCount: Int
+      get() = closeCounter.get()
 
     val frontend = object : LanguageFrontend {
       override val id = FrontendId(frontendId)
@@ -182,7 +252,7 @@ class DefaultLanguageFrontendRegistryTest {
       }
 
       override fun close() {
-        closeCount++
+        closeCounter.incrementAndGet()
       }
     }
   }
