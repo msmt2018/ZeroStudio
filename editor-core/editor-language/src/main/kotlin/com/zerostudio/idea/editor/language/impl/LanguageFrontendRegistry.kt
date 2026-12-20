@@ -295,7 +295,8 @@ class LanguageFrontendSessionFactory(
     var snapshot: LanguageStructureSnapshot? = null
     try {
       request.cancellation.ensureActive()
-      snapshot = lease.frontend.open(file, request)
+      val parsed = lease.frontend.open(file, request)
+      snapshot = parsed
       val expected = com.zerostudio.idea.editor.language.api.LanguageFileIdentity(
         documentId = file.snapshot.documentId,
         documentVersion = file.snapshot.version,
@@ -303,10 +304,10 @@ class LanguageFrontendSessionFactory(
         frontendId = lease.frontend.id,
         frontendRevision = lease.frontend.revision,
       )
-      check(snapshot.identity == expected) {
+      check(parsed.identity == expected) {
         "Frontend '${lease.frontend.id.value}' returned a snapshot for a different input revision"
       }
-      return LanguageFrontendSession(snapshot, lease)
+      return LanguageFrontendSession(parsed, lease)
     } catch (error: Throwable) {
       try {
         snapshot?.close()
