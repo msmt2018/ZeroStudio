@@ -1,8 +1,8 @@
 package com.zerostudio.idea.editor.document.io.external
 
-import kotlinx.coroutines.Dispatchers
+import com.zerostudio.idea.editor.document.io.api.DocumentIoStage
+import com.zerostudio.idea.editor.document.io.internal.DocumentIoRuntime
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
@@ -16,9 +16,16 @@ data class ExternalDocumentFingerprint(
 }
 
 object ExternalFingerprintCalculator {
-  suspend fun calculate(input: InputStream, maximumBytes: Long? = null): ExternalDocumentFingerprint =
-    withContext(Dispatchers.IO) {
-      require(maximumBytes == null || maximumBytes >= 0L)
+  suspend fun calculate(
+    input: InputStream,
+    maximumBytes: Long? = null,
+    runtime: DocumentIoRuntime = DocumentIoRuntime(),
+  ): ExternalDocumentFingerprint {
+    require(maximumBytes == null || maximumBytes >= 0L)
+    return runtime.execute(
+      stage = DocumentIoStage.VERIFYING,
+      bytes = ExternalDocumentFingerprint::bytesRead,
+    ) {
       val digest = MessageDigest.getInstance("SHA-256")
       val buffer = ByteArray(128 * 1024)
       var total = 0L
@@ -34,6 +41,11 @@ object ExternalFingerprintCalculator {
           total = Math.addExact(total, count.toLong())
         }
       }
-      ExternalDocumentFingerprint("SHA-256", digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) }, total)
+      ExternalDocumentFingerprint(
+        "SHA-256",
+        digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) },
+        total,
+      )
     }
+  }
 }
