@@ -269,3 +269,41 @@ CI run `50614429116` 在当时仍处于运行中，且该 run 的 SHA 为修复�
 ## 12. 最新 CI 记录
 
 本批源码提交后触发的 Editor Language Platform CI：`50614872855`，当前状态 pending；对应源码提交 `7c9268665d88daebc0d3e8b0191ed377ea5ab1e4`。测试文件随后更新至 `e36c37d427be686cbe740d8d68dc4d69b730611f`，需等待该 HEAD 对应的新一轮 CI。当前不标记 BUILD_VERIFIED。
+
+
+## 13. Tree Runtime 第四批：Frontend Snapshot 接线与 Delta 重解析规划
+
+新增：
+
+- `tree/LanguageFrontendTreeSnapshot.kt`
+  - 通过现有 `LanguageFrontendSessionFactory` 打开真实 `LanguageFrontend` 会话，不引入第二套 Parser 注册机制。
+  - 从 `LanguageStructureSnapshot` 根节点开始，按 `children(parentId, offset, limit)` 分页读取结构。
+  - 使用调用方提供的 `typeIdFor` 将中立 `ElementKindId` 映射到语言自有 `LanguageElementTypeId`，并由 `SyntaxTreeBuilder` 统一验证类型注册。
+  - 保留前端会话与 Tree 的共同生命周期；关闭 Tree Snapshot 时同时释放树和 Frontend Session。
+  - 对不完整快照、重复节点、无进展分页、预算超限和取消请求采取失败关闭，不发布半成品 Tree。
+  - 当前 `textHash` 使用 0 作为“未提供源码哈希”值；适配层不伪造内容哈希，也不据此宣称跨版本复用。
+
+- `tree/StructureDeltaReparsePlanner.kt`
+  - 校验 `StructureDelta` 是否适用于当前快照的精确旧版本身份。
+  - 将 edit oldRange 映射到 Tree 中最小包含节点，并合并显式 invalidated element IDs。
+  - 折叠被其它候选祖先覆盖的子树区域，输出互不冗余的重解析根节点。
+  - 文档身份/版本不匹配、前端 revision 变化、失效节点缺失或编辑超出树范围时回退完整重解析。
+  - 规划器只选择重解析区域，不执行 Parser，也不更新节点范围或替换 Tree。
+
+### 当前边界
+
+- 已建立现有 LanguageFrontend -> LanguageStructureSnapshot -> IndexedSyntaxTree 的结构接线入口，但尚未接入具体语言 Parser 实现及真实项目语言。
+- 现有 IncrementalLexerProvider / LanguageLexer 输出尚未与 Tree Builder 形成 Token 到 Leaf 节点的标准转换协议。
+- Lazy Parse 当前仍是独立执行器，未接入前端 Tree Snapshot 的延迟子节点加载。
+- StructureDelta 目前只计算保守重解析区域；跨版本节点复用、自动父级 range 更新、parser recovery 和多语言边界仍未实现。
+- TokenSet 仍未提供针对 IndexedSyntaxTree 的直接查询 API。
+- 因此本批状态为 SOURCE；不得标记 WIRED（具体语言接线）、TESTED 或 BUILD_VERIFIED，直到补充测试并由 CI 验证。
+
+## 14. 最新分支与 CI
+
+- 当前分支 HEAD：`78e7a00e83804f6dca535e0e22115f5e63539e08`。
+- 新增 Frontend Tree Snapshot 适配提交：`39236197e8973bd24478cef811ad7db15adde630`。
+- 新增 StructureDelta 重解析规划提交：`78e7a00e83804f6dca535e0e22115f5e63539e08`。
+- 前一轮 run `50614899699` 已取消，未进入源码编译步骤。
+- 新提交触发的 Editor Language Platform CI run `50615026812` 仍在运行；Document I/O run `50615026818` 仍在运行；Android APK run `50615026841` 处于 pending。
+- 本文档记录时，最新提交尚无通过 CI 的证据。
