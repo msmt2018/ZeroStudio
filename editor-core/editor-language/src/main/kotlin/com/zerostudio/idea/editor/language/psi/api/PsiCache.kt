@@ -66,7 +66,8 @@ class DefaultPsiCache(
   private val capacity = maxEntries.also { require(it > 0) }
   private val lock = Any()
   private val closed = AtomicBoolean(false)
-  private val generations = HashMap<DocumentId, AtomicLong>()
+  private val generations = LinkedHashMap<DocumentId, Long>(16, 0.75f, true)
+  private val generationSequence = AtomicLong(0L)
   private val entries = LinkedHashMap<PsiCacheKey, Entry>(16, 0.75f, true)
   private val modificationSubscription = modificationTracker?.subscribe { event ->
     invalidate(event.documentId)
@@ -80,7 +81,7 @@ class DefaultPsiCache(
     val generation: Long
     synchronized(lock) {
       checkOpen()
-      generation = generationOf(key.documentId).get()
+      generation = generationOf(key.documentId)
       val cached = entries[key]
       if (cached != null && cached.generation == generation) {
         @Suppress("UNCHECKED_CAST")
@@ -92,7 +93,7 @@ class DefaultPsiCache(
     val computed = compute()
     synchronized(lock) {
       checkOpen()
-      if (generationOf(key.documentId).get() != generation) {
+      if (generationOf(key.documentId) != generation) {
         throw PsiCacheInvalidatedException(key.documentId)
       }
       entries[key] = Entry(generation, computed)
@@ -105,7 +106,7 @@ class DefaultPsiCache(
     checkOpen()
     synchronized(lock) {
       checkOpen()
-      val generation = generationOf(key.documentId).get()
+      val generation = generationOf(key.documentId)
       val entry = entries[key] ?: return null
       if (entry.generation != generation) {
         entries.remove(key)
@@ -119,7 +120,8 @@ class DefaultPsiCache(
   override fun invalidate(documentId: DocumentId) {
     synchronized(lock) {
       if (closed.get()) return
-      generationOf(documentId).incrementAndGet()
+      generations[documentId] = generationSequence.incrementAndGet()
+      trimGenerations()
       val iterator = entries.keys.iterator()
       while (iterator.hasNext()) {
         if (iterator.next().documentId == documentId) iterator.remove()
@@ -138,7 +140,7 @@ class DefaultPsiCache(
     synchronized(lock) {
       checkOpen()
       entries.clear()
-      generations.values.forEach { it.incrementAndGet() }
+      generations.clear()
     }
   }
 
@@ -151,8 +153,28 @@ class DefaultPsiCache(
     }
   }
 
-  private fun generationOf(documentId: DocumentId): AtomicLong =
-    generations.getOrPut(documentId) { AtomicLong(0L) }
+  private fun generationOf(documentId: DocumentId): Long {
+    val current = generations[documentId]
+    if (current != null) return current
+    val created = generationSequence.incrementAndGet()
+    generations[documentId] = created
+    trimGenerations()
+    return created
+  }
+
+  /**
+   * The generation table is bounded independently from the value table. Evicting a generation
+   * deliberately invalidates any in-flight computation holding its old token: a recreated entry
+   * receives a globally unique token and cannot accidentally validate stale work.
+   */
+  private fun trimGenerations() {
+    while (generations.size > capacity) {
+      val iterator = generations.entries.iterator()
+      if (!iterator.hasNext()) return
+      iterator.next()
+      iterator.remove()
+    }
+  }
 
   private fun trimToCapacity() {
     while (entries.size > capacity) {
