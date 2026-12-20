@@ -118,6 +118,7 @@ class RecoveryJournalWriter(
                 val cleared = lastVersion == command.version
                 if (cleared) {
                   store.sync()
+                  durableSequence.set(lastSequence ?: durableSequence.get())
                   store.delete()
                   pending = 0
                 }
@@ -151,12 +152,27 @@ class RecoveryJournalWriter(
         }
       } catch (cancelled: kotlinx.coroutines.CancellationException) {
         queue.close(cancelled)
+        discardPending(cancelled)
         throw cancelled
       } catch (failure: Throwable) {
         failureCategory = failure.javaClass.simpleName.take(128)
         runCatching { onFailure(failure) }
         queue.close(failure)
+        discardPending(failure)
       }
+    }
+  }
+
+  private fun discardPending(cause: Throwable) {
+    while (true) {
+      val command = queue.tryReceive().getOrNull() ?: break
+      when (command) {
+        is Command.FullReplacement -> runCatching { command.request.snapshot.close() }
+        is Command.ClearIfVersion -> command.completion.completeExceptionally(cause)
+        is Command.Flush -> command.completion.completeExceptionally(cause)
+        is Command.Append -> Unit
+      }
+      queuedCommands.decrementAndGet()
     }
   }
 
