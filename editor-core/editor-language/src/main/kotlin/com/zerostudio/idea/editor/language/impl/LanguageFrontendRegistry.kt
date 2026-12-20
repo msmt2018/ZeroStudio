@@ -6,6 +6,7 @@ import com.zerostudio.idea.editor.language.api.LanguageFrontend
 import com.zerostudio.idea.editor.language.api.LanguageFrontendCapabilities
 import com.zerostudio.idea.editor.language.api.LanguageStructureSnapshot
 import com.zerostudio.idea.editor.language.api.ParserRequest
+import java.util.Collections
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -90,6 +91,9 @@ interface LanguageFrontendRegistry : AutoCloseable {
  */
 class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
   private class Entry(val registration: LanguageFrontendRegistration) {
+    val supportedLanguages: Set<String> =
+      Collections.unmodifiableSet(LinkedHashSet(registration.frontend.supportedLanguages))
+    val capabilities: LanguageFrontendCapabilities = registration.frontend.capabilities
     var leases: Int = 0
     var retired: Boolean = false
     var disposalClaimed: Boolean = false
@@ -156,10 +160,9 @@ class DefaultLanguageFrontendRegistry : LanguageFrontendRegistry {
     entries.values.asSequence()
       .filter { it.registration.frontend.id !in request.excludedFrontendIds }
       .filter {
-        val frontend = it.registration.frontend
-        "*" in frontend.supportedLanguages || request.languageId in frontend.supportedLanguages
+        "*" in it.supportedLanguages || request.languageId in it.supportedLanguages
       }
-      .filter { request.accepts(it.registration.frontend.capabilities) }
+      .filter { request.accepts(it.capabilities) }
       .sortedWith(
         compareByDescending<Entry> { it.registration.priority }
           .thenBy { it.registration.frontend.id.value },
