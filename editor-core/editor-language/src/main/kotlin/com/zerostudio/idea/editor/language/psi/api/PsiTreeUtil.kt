@@ -34,9 +34,13 @@ object PsiTreeUtil {
   ): List<PsiElement> {
     require(maxElements > 0)
     val result = ArrayList<PsiElement>()
+    var examined = 0
     for (child in element.children()) {
+      examined++
+      check(examined <= maxElements) {
+        "PSI child query examined more than maxElements=$maxElements children"
+      }
       if (type.isInstance(child)) result += child
-      check(result.size <= maxElements) { "PSI child query exceeded maxElements=$maxElements" }
     }
     return result
   }
@@ -86,6 +90,11 @@ object PsiTreeUtil {
 
   fun findCommonParent(first: PsiElement, second: PsiElement, maxDepth: Int = 512): PsiElement? {
     require(maxDepth > 0)
+    val firstIdentity = (first as? SnapshotPsiElement)?.snapshotIdentity
+      ?: (first as? PsiFile)?.identity
+    val secondIdentity = (second as? SnapshotPsiElement)?.snapshotIdentity
+      ?: (second as? PsiFile)?.identity
+    if (firstIdentity != secondIdentity) return null
     val ancestors = HashSet<com.zerostudio.idea.editor.language.api.ElementId>()
     var current: PsiElement? = first
     var depth = 0
