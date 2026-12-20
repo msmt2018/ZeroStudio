@@ -1,0 +1,188 @@
+# PSI Reference API 逐文件替代审计
+
+- Repository: `msmt2018/ZeroStudio`
+- Branch: `feature/psi-like-language-platform-core`
+- Audited revision: `678d8af4655e71ad13b3c9c8b7d93037bea135b1`
+- Reference root: `editor-core/editor-language/reference/core-api/src/com/intellij/psi/`
+- Replacement root: `editor-core/editor-language/src/main/kotlin/com/zerostudio/idea/editor/language/`
+
+## 1. 统计口径
+
+GitHub reference tree 当前递归盘点得到 **252 个 Java/Kotlin 源文件**。用户交接记录中的 255 是待核对数字；两者差额 3 项尚未确认是否为非 Java/Kotlin 源码、生成文件或统计范围差异。本审计不将 252 伪装成 255，也不把目录数量当作实现数量。
+
+当前生产源码树中有 35 个 Kotlin 文件（包含一个 editor/analysis 下的符号解析文件）；其中属于 language platform 的文件见第 3 节。参考源码是 API/实现行为的研究输入，不是要复制进运行时的 IntelliJ 代码。
+
+## 2. 状态定义
+
+| 状态 | 含义 | 计入完成率 |
+|---|---|---:|
+| NOT_STARTED | 未发现对应 ZeroStudio 实现 | 否 |
+| CONTRACT | 只有接口、数据类型或协议，缺少完整执行实现 | 否 |
+| IMPLEMENTED | 有可执行实现，但尚未证明真实语言前端接线 | 部分 |
+| WIRED | 已接入真实 LanguageFrontend / workspace / document 生命周期 | 是 |
+| TESTED | 有针对性测试覆盖，测试结果已实际通过 | 是 |
+| BUILD_VERIFIED | 对应模块构建和测试在 CI 中通过 | 是 |
+| EXCLUDED | IntelliJ 专属基础设施或非通用 PSI 能力，已明确排除或延后 | 不纳入分母，必须记录理由 |
+
+注意：存在同名类、相似命名或 API 声明，不足以判定 IMPLEMENTED。必须检查行为、生命周期、错误处理、取消传播、版本一致性和并发边界。
+
+## 3. 已存在的 ZeroStudio 生产源码
+
+以下文件已存在于当前分支。此表只证明文件存在，不代表它们覆盖了所有 IntelliJ 参考行为。
+
+| ZeroStudio 源码 | 覆盖能力 | 当前审计状态 |
+|---|---|---|
+| `language/api/LanguagePlatformApi.kt` | 语言平台入口契约 | CONTRACT |
+| `language/core/IncrementalStructurePrimitives.kt` | 增量结构基础原语 | IMPLEMENTED |
+| `language/core/IndexedLanguageStructureSnapshot.kt` | 结构快照与索引 | IMPLEMENTED |
+| `language/core/api/PlatformCoreContracts.kt` | 平台核心契约 | CONTRACT |
+| `language/core/impl/DefaultPlatformProviderRegistry.kt` | Provider 注册与生命周期 | IMPLEMENTED |
+| `language/impl/LanguageFrontendRegistry.kt` | Frontend 注册与租约 | IMPLEMENTED |
+| `language/lexing/IncrementalLexing.kt` | 增量词法协议与实现 | IMPLEMENTED |
+| `language/psi/api/PsiAdvancedElements.kt` | 高级元素契约 | CONTRACT |
+| `language/psi/api/PsiCache.kt` | 有界 PSI 缓存 | IMPLEMENTED |
+| `language/psi/api/PsiCompatibilityAdapters.kt` | 中立兼容适配器 | CONTRACT |
+| `language/psi/api/PsiDocument.kt` | 文档管理抽象 | CONTRACT |
+| `language/psi/api/PsiElement.kt` | PSI 元素与文件基础模型 | IMPLEMENTED |
+| `language/psi/api/PsiElementKinds.kt` | 元素种类 | CONTRACT |
+| `language/psi/api/PsiFactories.kt` | 元素/文件工厂入口 | CONTRACT |
+| `language/psi/api/PsiFileSystem.kt` | 文件系统抽象 | CONTRACT |
+| `language/psi/api/PsiFileViewProvider.kt` | 文件视图与多语言快照 | IMPLEMENTED |
+| `language/psi/api/PsiLanguageInjection.kt` | 语言注入契约 | CONTRACT |
+| `language/psi/api/PsiLanguageSubstitution.kt` | 文件上下文与语言替换 | IMPLEMENTED |
+| `language/psi/api/PsiManager.kt` | Workspace PSI 管理 | CONTRACT |
+| `language/psi/api/PsiPackagesAndSearch.kt` | 包和搜索基础契约 | CONTRACT |
+| `language/psi/api/PsiQualifiedReferenceAdapter.kt` | 限定名引用适配 | IMPLEMENTED |
+| `language/psi/api/PsiReference.kt` | 引用与解析结果模型 | CONTRACT |
+| `language/psi/api/PsiReferenceProviders.kt` | Provider 抽象 | CONTRACT |
+| `language/psi/api/PsiReferenceRanges.kt` | 多范围与 UTF-8 映射 | IMPLEMENTED |
+| `language/psi/api/PsiReferenceRegistry.kt` | 引用注册表 | IMPLEMENTED |
+| `language/psi/api/PsiResolution.kt` | Resolve、修改计数与编辑意图 | CONTRACT |
+| `language/psi/api/PsiScopeProcessing.kt` | Scope Processor 契约 | CONTRACT |
+| `language/psi/api/PsiSmartPointers.kt` | 稳定锚点指针 | IMPLEMENTED |
+| `language/psi/api/PsiTraversal.kt` | 有界遍历 | IMPLEMENTED |
+| `language/psi/api/PsiTreeEvents.kt` | 结构变更事件 | IMPLEMENTED |
+| `language/psi/api/PsiTreeUtil.kt` | PSI 树工具 | IMPLEMENTED |
+| `language/psi/api/PsiVisitors.kt` | Visitor 模型 | IMPLEMENTED |
+| `language/structure/ProgramStructure.kt` | 程序结构模型 | IMPLEMENTED |
+| `language/structure/ProgramStructureResolver.kt` | 程序结构解析 | IMPLEMENTED |
+
+## 4. 按参考目录的逐项审计结论
+
+### 4.1 根目录 PSI API
+
+| 参考文件组 | ZeroStudio 对应入口 | 结论 |
+|---|---|---|
+| `PsiElement`, `PsiFile`, `PsiNamedElement`, `PsiNameIdentifierOwner`, `PsiQualifiedNamedElement` | `PsiElement.kt`, `PsiAdvancedElements.kt` | 基础模型已有；注释、错误节点、空白节点、代码片段、编译文件、镜像元素等细分语义未逐项完成 |
+| `PsiElementVisitor`, `PsiRecursiveElementVisitor`, `PsiRecursiveElementWalkingVisitor`, `PsiWalkingState`, `SyntaxTraverser` | `PsiVisitors.kt`, `PsiTraversal.kt`, `PsiTreeUtil.kt` | 通用有界遍历已有；所有 Visitor 兼容行为和遍历状态语义仍需逐项验证 |
+| `PsiReference`, `PsiPolyVariantReference`, `PsiReferenceBase`, `ResolveResult`, `ResolveState`, `ResolvingHint` | `PsiReference.kt` | 基础引用模型有；Base、ResolveState/Hints 等完整行为未完成 |
+| `PsiReferenceContributor`, `PsiReferenceProvider`, `PsiReferenceRegistrar`, `PsiReferenceService`, `PsiReferencesWrapper`, `PsiReferenceProviderBean` | `PsiReferenceProviders.kt`, `PsiReferenceRegistry.kt` | Provider/Registry 基础能力有；Contributor 生命周期、Service 收集流程、Wrapper 与配置 Bean 尚未证明完整 |
+| `MultiRangeReference`, `ReferenceRange`, `PsiQualifiedReference` | `PsiReferenceRanges.kt`, `PsiQualifiedReferenceAdapter.kt` | 范围映射和限定名适配器已有；需接入真实语言前端 |
+| `PsiManager`, `PsiDocumentManager`, `PsiDocumentListener` | `PsiManager.kt`, `PsiDocument.kt` | 管理抽象已有；完整文档事件桥接与宿主事务接线待完成 |
+| `PsiDirectory`, `PsiFileSystemItem`, `PackagePrefixFileSystemItem` | `PsiFileSystem.kt` | 文件系统抽象已有；目录树、包前缀与实际 VFS provider 集成待完成 |
+| `PsiFileFactory`, `PsiParserFacade`, `FileViewProviderFactory`, `LanguageFileViewProviders` | `PsiFactories.kt`, `PsiFileViewProvider.kt` | 工厂和视图入口有；完整 ParserFacade 与多语言 provider factory 生命周期待完成 |
+| `SmartPointerManager`, `SmartPsiElementPointer`, `SmartPsiFileRange` | `PsiSmartPointers.kt` | 稳定锚点基础能力有；文件范围指针与编辑重定位边界需补齐 |
+| `PsiTreeChangeEvent`, `PsiTreeChangeListener`, `PsiTreeChangeAdapter`, `PsiTreeAnyChangeAbstractAdapter` | `PsiTreeEvents.kt` | 事件模型有；全部事件类型映射和 adapter 便利层待补 |
+| `PsiLanguageInjectionHost`, `LiteralTextEscaper`, `ContributedReferenceHost`, `HintedReferenceHost` | `PsiLanguageInjection.kt`, `PsiReferenceProviders.kt` | 注入契约有；Escaper 双向偏移映射、注入解析执行和 Host 提示机制待完成 |
+| `ElementManipulator`, `AbstractElementManipulator`, `ElementManipulators`, `PsiCheckedRenameElement` | `PsiResolution.kt` | 编辑意图基础抽象有；Manipulator 注册、范围校验、Rename 检查和事务执行未完成 |
+| `PsiLargeFile`, `PsiLargeTextFile`, `PsiLargeBinaryFile`, `PsiBinaryFile`, `PsiPlainTextFile` | 无完整专用替代 | NOT_STARTED/需与 document-engine 大文件分页能力协作 |
+| `PsiComment`, `PsiDocCommentBase`, `PsiErrorElement`, `PsiWhiteSpace`, `PsiPlainText`, `PsiLiteralValue`, `PsiListLikeElement` | `PsiAdvancedElements.kt`, `PsiElementKinds.kt` | 只有部分通用契约；逐类语义和工厂未完成 |
+| `PsiTarget`, `NavigatablePsiElement`, `DelegatePsiTarget`, `OriginInfoAwareElement` | 无完整替代 | NOT_STARTED |
+| `ElementDescriptionProvider`, `ElementDescriptionUtil`, `ElementDescriptionLocation` | 无完整替代 | NOT_STARTED |
+| `PsiMetaData` 相关根接口 | 无完整替代 | NOT_STARTED |
+| `ParsingDiagnostics`, `FilePropertyKey`, `PsiLock` | 无完整替代 | 需设计中立诊断、文件属性与并发协议；不得复制 IntelliJ 锁模型 |
+
+### 4.2 tree/
+
+参考文件：`CustomLanguageASTComparator`, `CustomParsingType`, `ICompositeElementType`, `ICustomParsingType`, `IElementType`, `IFileElementType`, `ILazyParseableElementType`, `ILazyParseableElementTypeBase`, `ILeafElementType`, `ILightLazyParseableElementType`, `IReparseableElementType`, `IReparseableElementTypeBase`, `IReparseableLeafElementType`, `IStrongWhitespaceHolderElementType`, `ParentAwareTokenSet`, `ParentProviderElementType`, `StubFileElementType`, `TokenSet`。
+
+**结论：CONTRACT/NOT_STARTED。** 当前结构快照不是 ElementType 系统的完整替代。需要独立的节点类型注册、TokenSet、Composite/Leaf/File 类型、lazy parse、reparse、parent-aware token set 和 stub-root 协议。
+
+### 4.3 stubs/
+
+参考文件：`BinaryFileStubBuilder`, `BinaryFileStubBuilders`, `EmptyStub`, `EmptyStubElementType`, `EmptyStubSerializer`, `Hash`, `ILightStubElementType`, `IStubElementType`, `IndexSink`, `LanguageStubDefinition`, `LanguageStubDescriptor`, `LightLanguageStubDefinition`, `LightStubElementFactory`, `MostlyUShortIntList`, `NamedStub`, `ObjectStubBase`, `ObjectStubSerializer`, `PsiFileStub`, `SerializerNotFoundException`, `StrippedIntOpenHashMap`, `Stub`, `StubBase`, `StubBuildCachedValuesManager`, `StubElement`, `StubElementFactory`, `StubElementRegistryService`, `StubElementTypeHolderEP`, `StubFieldAccessor`, `StubIndexKey`, `StubInputStream`, `StubList`, `StubOutputStream`, `StubRegistryExtension`, `StubSerializationUtil`, `StubSerializer`, `StubSerializingElementFactory`。
+
+**结论：CONTRACT。** 目前存在 Stub 基础适配入口，但没有证据证明已具备完整 Stub 树、序列化格式、持久化、索引更新、增量维护、版本迁移和损坏恢复。必须作为独立子系统开发。
+
+### 4.4 search/
+
+参考文件：`AbstractFilesScope`, `CodeInsightContextAwareSearchScopes`, `CodeInsightContextByScope`, `CodeInsightContextInfoIntersection`, `CodeInsightContextInfoUnion`, `DelegatingGlobalSearchScope`, `EverythingGlobalScope`, `FileLanguageGlobalScope`, `FileScope`, `FileTypeRestrictionScope`, `FileWeakScope`, `FilesScopeWithDisplayName`, `GlobalAndLocalUnionScope`, `GlobalSearchScope`, `GlobalSearchScopeUtil`, `IntersectionFileEnumeration`, `IntersectionScope`, `LazyFilesScope`, `LocalSearchScope`, `NonClasspathDirectoriesScope`, `NotScope`, `ProjectAwareFileFilter`, `ProjectScope`, `ProjectScopeBuilder`, `PsiElementProcessor`, `PsiElementProcessorAdapter`, `PsiNonJavaFileReferenceProcessor`, `PsiSearchScopeUtil`, `RootBoundSearchScope`, `SearchScope`, `UnionCapableScope`, `UnionFileEnumeration`, `VirtualFileEnumeration`, `VirtualFileEnumerationAware`, `ExtensibleQueryFactory`。
+
+**结论：CONTRACT。** `PsiPackagesAndSearch.kt` 只覆盖部分入口。完整 Scope 运算、惰性文件枚举、项目上下文、文件类型过滤、查询工厂、分页搜索、取消与索引协作尚未完成。
+
+### 4.5 scope/
+
+参考：`PsiScopeProcessor`。
+
+**结论：CONTRACT。** 已有 `PsiScopeProcessing.kt`，仍需实现声明顺序、处理结果控制、ResolveState 数据传递、作用域链、取消传播以及语言前端集成。
+
+### 4.6 util/
+
+参考：`CachedValue`, `CachedValueProfiler`, `CachedValueProvider`, `CachedValuesManager`, `ParameterizedCachedValue`, `ParameterizedCachedValueProvider`, `PsiAwareObject`, `PsiCacheKey`, `PsiElementFilter`, `PsiFormatUtilBase`, `PsiModificationTracker`, `PsiTreeUtil`, `PsiUtilCore`, `PsiVersioningService`, `QualifiedName`, `ReadActionCache`, `ReadActionCachedValue`, `UnsupportedNodeElementTypeException`, `psiTreeUtil`。
+
+**结论：部分 IMPLEMENTED。** `PsiCache.kt`、`PsiTreeUtil.kt` 已有实现基础；参数化缓存、依赖追踪、统一版本服务、QualifiedName 完整操作、格式化、过滤器及节点类型异常体系仍未逐项完成。ReadAction 不应照搬，应替换为版本化快照与明确的并发协议。
+
+### 4.7 codeStyle/
+
+参考：`ChangedRangesInfo`, `CodeStyleManager`, `CodeStyleSettingsFacade`, `DocCommentSettings`, `FormattingModeAwareIndentAdjuster`, `Indent`, `SuggestedNameInfo`。
+
+**结论：NOT_STARTED。** 需要 ZeroStudio 自有格式化模型、缩进计算、格式化范围、文档事务适配及命名建议契约。
+
+### 4.8 filters/
+
+参考：`ElementFilter`, `ElementFilterBase`, `FilterPattern`, `PatternFilter`。
+
+**结论：NOT_STARTED。** 需要中立元素过滤器组合、位置/父子关系过滤和可取消匹配。
+
+### 4.9 meta/
+
+参考：`MetaDataContributor`, `MetaDataRegistrar`, `PsiMetaData`, `PsiMetaOwner`, `PsiPresentableMetaData`, `PsiWritableMetaData`。
+
+**结论：NOT_STARTED。** 需要 workspace 作用域元数据注册、读取、写入、失效和 provider 生命周期。
+
+### 4.10 targets/
+
+参考：`AliasingPsiTarget`, `AliasingPsiTargetMapper`, `DecapitalizedAliasingPsiTarget`。
+
+**结论：NOT_STARTED。** 需要稳定目标 ID、别名映射、导航位置和目标失效协议。
+
+### 4.11 templateLanguages/
+
+参考：`ITemplateDataElementType`, `OuterLanguageElement`, `TemplateLanguage`, `TemplateLanguageFileViewProvider`, `TemplateLanguageUtil`。
+
+**结论：NOT_STARTED。** 需要模板语言与宿主语言分层、片段映射、多语言 snapshot 和增量更新协议。
+
+### 4.12 impl/
+
+参考：`IndentHelper`, `ReferenceProvidersRegistry` 及 package 元信息。
+
+**结论：需拆分审计。** 其中可迁移的缩进和 Provider 聚合能力应抽取为中立实现；依赖 IntelliJ Service、ExtensionPoint、VirtualFile、ASTNode 或项目容器的部分应明确 EXCLUDED，不得复制平台内部实现。
+
+### 4.13 jsp/
+
+参考：`IJspClassLevelDeclarationStatement`, `IJspCodeBlock`, `IJspJavaComment`, `IJspTemplateStatement` 及 JSP 类型标记。
+
+**结论：EXCLUDED/P2 待评估。** JSP 是特定模板语言生态，不属于通用 PSI 核心必需能力。通用模板语言 API 完成后再评估是否提供独立扩展。
+
+## 5. 主要未完成工作清单
+
+1. Tree Element Type Core：类型注册、TokenSet、节点类型、Lazy Parse、Reparse。
+2. Stub Core：树构建、序列化、持久化、索引、增量更新、损坏恢复。
+3. Search Core：Scope 运算、文件枚举、搜索执行器、分页、取消、索引协调。
+4. Scope Runtime：声明处理、ResolveState、作用域链和前端接线。
+5. Reference Runtime：Contributor、Service、Wrapper、Base 类型、真实 provider 接线。
+6. Injection Runtime：Escaper、双向偏移映射、注入解析和嵌套语言。
+7. PSI File Variants：大文件、二进制、纯文本、编译文件、代码片段及细分节点语义。
+8. Utility Runtime：参数化缓存、依赖追踪、版本服务、QualifiedName、格式化和过滤。
+9. Meta / Target：元数据注册和导航目标别名。
+10. Template Language：宿主/注入语言的多视图结构和增量同步。
+11. CodeStyle：格式化、缩进、变更范围与命名建议。
+12. Reference 全量核对：把 252 个源文件逐项归入 IMPLEMENTED/CONTRACT/NOT_STARTED/EXCLUDED，并为每项记录 ZeroStudio 目标文件及测试证据。
+
+## 6. 验证状态
+
+- Git 分支 HEAD：`678d8af4655e71ad13b3c9c8b7d93037bea135b1`。
+- 本文档为源码树静态盘点，不代表构建或测试已通过。
+- 未将 API 存在视为功能完成。
+- 未将 IntelliJ 专属运行时基础设施计入 ZeroStudio 必须实现的目标。
+- 下一阶段必须先完成 Tree Element Type Core，再推进 Stub 和 Search；每个阶段均需添加针对性单元测试并以 CI 结果更新状态。
