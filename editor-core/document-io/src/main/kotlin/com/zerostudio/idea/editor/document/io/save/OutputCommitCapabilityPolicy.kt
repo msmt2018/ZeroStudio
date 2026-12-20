@@ -12,7 +12,7 @@ object OutputCommitCapabilityPolicy {
     when (capabilities.atomicReplace) {
       CapabilitySupport.SUPPORTED -> Unit
       CapabilitySupport.UNSUPPORTED -> if (mode == Mode.STRICT_ATOMIC) {
-        throw DocumentIoFailure.AtomicReplaceUnsupported("Provider does not support atomic replacement")
+        throw DocumentIoFailure.AtomicReplaceUnavailable("Provider does not support atomic replacement")
       }
       CapabilitySupport.UNKNOWN -> if (mode == Mode.STRICT_ATOMIC) {
         throw DocumentIoFailure.AtomicReplaceUnsupported("Provider atomic replacement capability is unknown")
@@ -20,7 +20,7 @@ object OutputCommitCapabilityPolicy {
     }
     if (capabilities.write == CapabilitySupport.UNSUPPORTED ||
       (capabilities.write == CapabilitySupport.UNKNOWN && mode == Mode.STRICT_ATOMIC)) {
-      throw DocumentIoFailure.ReadOnly("Provider write capability is unavailable or unknown")
+      throw DocumentIoFailure.ReadOnlyResource("Provider write capability is unavailable or unknown")
     }
   }
 }
