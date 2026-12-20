@@ -61,6 +61,7 @@ class RecoveryJournalWriter(
           queuedCommands.decrementAndGet()
           when (command) {
             is Command.Append -> {
+              acceptedSequence.accumulateAndGet(command.record.sequence) { current, update -> maxOf(current, update) }
               if (lastVersion != null && command.record.baseVersion != lastVersion) {
                 throw IllegalStateException("Recovery journal version gap before sequence ${command.record.sequence}")
               }
@@ -74,6 +75,7 @@ class RecoveryJournalWriter(
             }
             is Command.FullReplacement -> {
               val request = command.request
+              acceptedSequence.accumulateAndGet(request.sequence) { current, update -> maxOf(current, update) }
               try {
                 if (lastVersion != null && request.baseVersion != lastVersion) {
                   throw IllegalStateException("Recovery journal version gap before full-replacement checkpoint")
