@@ -153,6 +153,52 @@ class DefaultPlatformProviderRegistryTest {
   }
 
   @Test
+  fun requiredCapabilitiesAreCheckedDuringSelection() {
+    val registry = DefaultPlatformProviderRegistry()
+    val required = CapabilityId("syntax.tokens")
+    val insufficient = TestProvider("provider.insufficient")
+    val capable = TestProvider(
+      "provider.capable",
+      capabilities = setOf(capability.id, required),
+    )
+    registry.register(insufficient)
+    registry.register(capable)
+
+    val request = ProviderSelectionRequest(
+      languageId = "kotlin",
+      capability = CapabilityDescriptor(
+        id = capability.id,
+        compositionPolicy = ProviderCompositionPolicy.MERGE,
+        requiredCapabilities = setOf(required),
+      ),
+      scope = ProviderScope.DOCUMENT,
+    )
+
+    assertEquals(listOf("provider.capable"), registry.select(request).map {
+      it.provider.descriptor.id.value
+    })
+    registry.dispose()
+  }
+
+  @Test
+  fun retiredProviderInstanceCannotBeRegisteredAgainWhileLeaseExists() {
+    val registry = DefaultPlatformProviderRegistry()
+    val provider = TestProvider("provider.retired")
+    assertTrue(registry.register(provider))
+    val lease = registry.acquire(
+      ProviderSelectionRequest("kotlin", capability, ProviderScope.DOCUMENT),
+    ).single()
+
+    assertTrue(registry.unregister(provider.descriptor.id))
+    assertFalse(registry.register(provider))
+    assertEquals(0, provider.disposeCount)
+
+    lease.close()
+    assertEquals(1, provider.disposeCount)
+    registry.dispose()
+  }
+
+  @Test
   fun globalProviderCanServeDocumentButDocumentProviderCannotServeProject() {
     val registry = DefaultPlatformProviderRegistry()
     val global = TestProvider("provider.global", scope = ProviderScope.GLOBAL)
@@ -209,6 +255,7 @@ class DefaultPlatformProviderRegistryTest {
     enabled: Boolean = true,
     requiredContext: Set<String> = emptySet(),
     scope: ProviderScope = ProviderScope.DOCUMENT,
+    capabilities: Set<CapabilityId> = setOf(CapabilityId("syntax.structure")),
   ) : RegisteredPlatformProvider {
     var disposeCount: Int = 0
       private set
@@ -224,7 +271,7 @@ class DefaultPlatformProviderRegistryTest {
         com.zerostudio.idea.editor.language.core.api.ProviderAvailability.DISABLED
       },
       supportedLanguageIds = languages,
-      capabilities = setOf(CapabilityId("syntax.structure")),
+      capabilities = capabilities,
       requiredContextKeys = requiredContext,
     )
 
