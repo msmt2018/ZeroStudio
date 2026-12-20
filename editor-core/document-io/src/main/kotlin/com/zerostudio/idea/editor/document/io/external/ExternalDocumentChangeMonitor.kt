@@ -23,6 +23,7 @@ class ExternalDocumentChangeMonitor(
     )
     val provider = router.resolve(source)
     val observed = provider.metadata(source)
+    val observationPolicy = ExternalObservationPolicy.resolve(provider.capabilities(source))
     val oldRevision = initial.resource.providerRevision
     val changedByRevision = oldRevision != observed.providerRevision &&
       (oldRevision != null || observed.providerRevision != null)
@@ -31,7 +32,8 @@ class ExternalDocumentChangeMonitor(
     val changedByTime = initial.resource.modifiedAtMillis != null && observed.modifiedAtMillis != null &&
       initial.resource.modifiedAtMillis != observed.modifiedAtMillis
     var changedByFingerprint = false
-    if (!changedByRevision && !changedBySize && !changedByTime &&
+    if (observationPolicy.fingerprintFallback &&
+      !changedByRevision && !changedBySize && !changedByTime &&
       initial.sourceFingerprintSha256 != null && initial.sourceFingerprintBytes != null) {
       val fingerprint = provider.openInput(source).use { handle ->
         fingerprintCalculator(handle.stream)
