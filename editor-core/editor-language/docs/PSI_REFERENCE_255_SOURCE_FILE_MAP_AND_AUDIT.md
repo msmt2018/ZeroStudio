@@ -865,3 +865,78 @@ ZeroStudio 当前候选：
 
 **当前状态：✗ 未完成。** 现有 Workspace manager 只覆盖部分查找、订阅与关闭能力，不能视为 IntelliJ PsiManager 的 API/行为平替。
 
+## 3.9 PsiModificationTracker.java 逐 API 审计（第九个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/util/PsiModificationTracker.java`
+
+该接口继承 `ModificationTracker`，用于跟踪 Project 范围内 physical PSI 的修改。参考源码明确列出三类用途：读取 PSI 状态 stamp、作为 CachedValue 依赖触发缓存过期、订阅修改通知。它还提供按 Language 与 Predicate 过滤的 tracker。
+
+### 参考源码公开契约
+
+| # | 参考 API / 常量 / 行为 | 参考源码明确语义 |
+|---:|---|---|
+| 1 | `PsiModificationTracker extends ModificationTracker` | 继承通用修改计数接口，提供 `getModificationCount()`。 |
+| 2 | `SERVICE.getInstance(Project)` | deprecated、ScheduledForRemoval 的旧服务入口，委托到主接口的 getInstance。 |
+| 3 | `getInstance(Project)` | 从 Project service 获取该项目的 tracker。 |
+| 4 | `MODIFICATION_COUNT` | Key 名为 `MODIFICATION_COUNT`；可作为 CachedValue dependency。 |
+| 5 | MODIFICATION_COUNT invalidation | physical PSI 任意修改时失效；进入/退出 Dumb Mode 也会使依赖它的 CachedValue 过期。 |
+| 6 | `JAVA_STRUCTURE_MODIFICATION_COUNT` | deprecated、ScheduledForRemoval；直接等于 MODIFICATION_COUNT，不是独立计数。 |
+| 7 | `TOPIC` | ProjectLevel Topic；Listener 广播方向 TO_PARENT，支持向父层广播。 |
+| 8 | `getModificationCount()` | 返回当前项目 PSI modification stamp；任意属于项目的 physical PSI 修改时递增。 |
+| 9 | `forLanguage(Language)` | 返回只在指定语言文件发生 PSI 修改时递增的 ModificationTracker。 |
+| 10 | `forLanguages(Predicate<? super Language>)` | 返回只在语言满足 predicate 的文件发生 PSI 修改时递增的 ModificationTracker。 |
+| 11 | `Listener.modificationCountChanged()` | 每次 physical PSI 修改后通知；参考注释明确回调在 EDT。 |
+| 12 | `Listener` | FunctionalInterface，单方法监听器。 |
+
+### ZeroStudio 生产实现对照
+
+本轮核对的 ZeroStudio 生产候选文件包括：
+
+- `psi/api/PsiManager.kt`：Manager 暴露服务集合、文件查找、树变更订阅与生命周期；没有 modification tracker 属性或访问方法。
+- `psi/api/PsiElement.kt`：PSI facade 暴露 `isValid`、`identity` 等快照属性，但没有 physical PSI 概念，也没有修改计数。
+- `psi/api/PsiFileViewProvider.kt`：provider 管理语言视图与 snapshot 所有权；没有 modification tracker 或 CachedValue dependency 接口。
+- `psi/api/PsiDocument.kt`：本次按该路径读取未能取得文件内容，不能据此认定存在/不存在具体实现；本审计不将其作为通过证据。
+- `psi/api/PsiTreeChangeListener`：Manager 的 `subscribeTreeChanges` 仅能证明存在树变更订阅入口，不能证明 modification count listener 的事件、调度和发布语义。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | 继承通用 ModificationTracker | 未发现对应生产类型 | ✗ | 没有通用 `modificationCount: Long` tracker contract。 |
+| 2 | deprecated SERVICE 入口 | 未发现 | ✗ | 若要保持兼容 API，需提供标记与委托；也可明确不移植 deprecated API，但需在兼容性策略中记录。 |
+| 3 | Project service lookup | Workspace Manager 注入 | ✗ | 现有 Manager 没有 tracker 服务，也没有 Project service lookup；Workspace service registry 不能仅凭注入属性视为等价。 |
+| 4 | MODIFICATION_COUNT dependency Key | 未发现 | ✗ | 缺少稳定 dependency token/key 及 CachedValue 与其绑定、读取和失效机制。 |
+| 5 | physical PSI + Dumb Mode invalidation | 未发现 | ✗ | ZeroStudio 当前 PSI facade 未定义 physical/非 physical；也未发现 Dumb Mode 状态或其进入/退出时的失效传播。 |
+| 6 | JAVA_STRUCTURE_MODIFICATION_COUNT alias | 未发现 | ✗ | 没有兼容别名；参考源码明确它与 MODIFICATION_COUNT 是同一 Key，不应错误实现为另一计数器。 |
+| 7 | ProjectLevel TOPIC | 未发现 | ✗ | 没有 Project message bus topic、父级广播或同等 Workspace event topic 的可验证契约。 |
+| 8 | project physical PSI global count | 未发现 | ✗ | 没有全局计数递增规则；也未定义物理 PSI 修改边界和跨文件原子递增。 |
+| 9 | forLanguage | 未发现 | ✗ | 没有按文件 LanguageId 过滤的 tracker；需要定义多语言文件、注入语言和语言视图的归属规则。 |
+| 10 | forLanguages(predicate) | 未发现 | ✗ | 没有 Predicate tracker；需要明确 predicate 执行线程、异常处理、语言注册变更和缓存策略。 |
+| 11 | modificationCountChanged on EDT | 未发现 | ✗ | 树变更 subscription 不是修改计数通知；没有 EDT dispatcher 或可验证的回调顺序/合并规则。 |
+| 12 | functional Listener | 未发现 | ✗ | 没有专用 listener contract、注册 token、取消与 owner 生命周期语义。 |
+
+### 关键语义边界
+
+1. **physical PSI 定义**：参考计数只在属于当前 Project 的 physical PSI 修改时递增。ZeroStudio 必须区分磁盘/Workspace 文件对应的物理 PSI、临时解析结果、fragment、copy、未保存文档快照和只读库 PSI；不能将所有 snapshot 新建都视为 physical modification。
+2. **计数器单调性与原子性**：同一次成功提交的 PSI 修改应产生明确定义的计数变化；并发文件修改不得丢失递增。应定义计数器宽度、溢出策略和 revision 对应关系。
+3. **语言过滤**：参考 tracker 按发生修改的文件语言过滤，而不是按某个节点的局部 language 字段随意过滤。多语言 ViewProvider、language injection 与 base language 的计数归属必须有明确规则。
+4. **Predicate tracker**：predicate 可能有副作用或抛异常。实现必须明确是否要求 predicate 纯函数、是否缓存匹配结果，以及 predicate 执行时机；不可在每次读取 count 时任意重新执行。
+5. **CachedValue dependency**：Key 的价值不仅是命名常量，而是作为依赖对象参与缓存过期判断。仅增加常量但没有 dependency tracking / cached value invalidation 不能算实现。
+6. **Dumb Mode**：参考 MODIFICATION_COUNT 的缓存依赖明确覆盖 Dumb Mode 进入和退出。若 ZeroStudio 不采用索引 Dumb Mode，需提供自身等价的索引可用性状态或在兼容矩阵中标记该差异，不能静默忽略。
+7. **TOPIC 与 listener**：TOPIC 是 ProjectLevel message bus topic，Listener 在 EDT 接收每次 physical PSI change。树变更事件订阅不等价于计数变化 topic；二者可能有不同粒度、时序和消费场景。
+8. **deprecated API 策略**：SERVICE 与 JAVA_STRUCTURE_MODIFICATION_COUNT 都标记为 ScheduledForRemoval。优先实现现代入口；若 ZeroStudio 不承诺 IntelliJ 源码兼容，可不实现 deprecated API，但必须将其记为有意排除，而不是遗漏后宣称完整平替。
+
+### 本文件完成条件
+
+- [ ] 定义 Workspace/Project 级通用 ModificationTracker 接口及全局修改计数。
+- [ ] 定义 physical PSI 的归属与修改提交点，确保临时 snapshot、copy、fragment 等不会错误递增。
+- [ ] 实现按语言与 predicate 过滤的 tracker，并覆盖多语言 provider / injection 的计数归属。
+- [ ] 定义可作为 CachedValue dependency 的 MODIFICATION_COUNT 等价 token，并实现依赖失效传播。
+- [ ] 明确 Dumb Mode 等索引可用性状态是否纳入缓存依赖；若不采用，写入兼容差异。
+- [ ] 定义修改计数 topic/listener、Workspace 作用域、EDT 或替代 dispatcher、事件顺序及取消生命周期。
+- [ ] 覆盖并发修改、重复/合并事件、计数单调性、语言过滤、predicate 异常和 listener dispose 的测试。
+- [ ] 明确两个 deprecated API 的兼容策略；不得把 JAVA_STRUCTURE_MODIFICATION_COUNT 实现为独立计数。
+- [ ] 所有 API/行为通过逐项一致性审计并通过最新 HEAD CI 后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** 本轮未发现 ZeroStudio 生产代码中可证明等价的修改计数器、语言过滤 tracker、缓存依赖 Key 或修改计数 Listener。现有树变更订阅与快照 identity 不能替代这些契约。
+
