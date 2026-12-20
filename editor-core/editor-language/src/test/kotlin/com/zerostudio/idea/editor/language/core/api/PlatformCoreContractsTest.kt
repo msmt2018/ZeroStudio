@@ -35,6 +35,25 @@ class PlatformCoreContractsTest {
   }
 
   @Test
+  fun platformFailureDefensivelyCopiesAndFreezesAttributes() {
+    val source = linkedMapOf("origin" to "frontend")
+    val failure = PlatformFailure(
+      code = PlatformFailureCode.PROVIDER_FAILURE,
+      message = "provider failed",
+      attributes = source,
+    )
+
+    source["origin"] = "mutated"
+    source[""] = "invalid"
+
+    assertEquals(mapOf("origin" to "frontend"), failure.attributes)
+    assertThrows(UnsupportedOperationException::class.java) {
+      (failure.attributes as MutableMap<String, String>)["later"] = "mutation"
+    }
+    assertEquals(failure, failure.copy())
+  }
+
+  @Test
   fun providerDescriptorSupportsWildcardAndExactLanguage() {
     val descriptor = ProviderDescriptor(
       id = ProviderId("provider.test"),
