@@ -182,6 +182,26 @@ class IndexedSyntaxTree(
       parent.childIds.map { if (it == oldSubtreeRoot) replacementRootId else it },
       parent.textHash,
     )
+    val ancestorsToUpdate = LinkedHashSet<SyntaxNodeId>()
+    ancestorsToUpdate += parentId
+    ancestors(parentId, nodes.size).forEach { ancestorsToUpdate += it.id }
+    ancestorsToUpdate.sortedByDescending { ancestors(it, nodes.size).size }.forEach { ancestorId ->
+      val ancestor = result.getValue(ancestorId)
+      var start = ancestor.range.start
+      var end = ancestor.range.endExclusive
+      ancestor.childIds.forEach { childId ->
+        val childRange = result.getValue(childId).range
+        start = minOf(start, childRange.start)
+        end = maxOf(end, childRange.endExclusive)
+      }
+      val expanded = SyntaxByteRange(start, end)
+      if (expanded != ancestor.range) {
+        result[ancestorId] = SyntaxNodeRecord(
+          ancestor.id, ancestor.typeId, expanded, ancestor.parentId,
+          ancestor.childIds, ancestor.textHash,
+        )
+      }
+    }
     return IndexedSyntaxTree(languageId, revision, rootId, result.values, typeRegistry)
   }
 
