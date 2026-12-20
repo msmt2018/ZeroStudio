@@ -242,17 +242,40 @@ enum class PlatformFailureCode {
 }
 
 /** Immutable failure metadata; exception instances are deliberately not retained in results. */
-data class PlatformFailure(
+class PlatformFailure(
   val code: PlatformFailureCode,
   val message: String,
   val providerId: ProviderId? = null,
   val retryable: Boolean = false,
-  val attributes: Map<String, String> = emptyMap(),
+  attributes: Map<String, String> = emptyMap(),
 ) {
+  val attributes: Map<String, String> =
+    Collections.unmodifiableMap(LinkedHashMap(attributes))
+
   init {
     require(message.isNotBlank())
-    require(attributes.keys.none { it.isBlank() })
+    require(this.attributes.keys.none { it.isBlank() })
   }
+
+  override fun equals(other: Any?): Boolean =
+    other is PlatformFailure &&
+      code == other.code &&
+      message == other.message &&
+      providerId == other.providerId &&
+      retryable == other.retryable &&
+      attributes == other.attributes
+
+  override fun hashCode(): Int {
+    var result = code.hashCode()
+    result = 31 * result + message.hashCode()
+    result = 31 * result + (providerId?.hashCode() ?: 0)
+    result = 31 * result + retryable.hashCode()
+    result = 31 * result + attributes.hashCode()
+    return result
+  }
+
+  override fun toString(): String =
+    "PlatformFailure(code=$code, message=$message, providerId=$providerId, retryable=$retryable, attributes=$attributes)"
 }
 
 /** Common outcome envelope for bounded platform operations. */
