@@ -144,6 +144,7 @@ class IndexedLanguageStructureSnapshot(
           val childCount = minOf(element.childIds.size, available)
           if (childCount < element.childIds.size) truncated = true
           for (index in childCount - 1 downTo 0) {
+            request.cancellation.ensureActive()
             stack.addLast(element.childIds[index] to depth + 1)
           }
         }
@@ -175,12 +176,18 @@ class IndexedLanguageStructureSnapshot(
             }
             stack.addLast(TraversalFrame(frame.id, frame.depth, true))
             val available = (request.maxElements - count - stack.size).coerceAtLeast(0)
-            val candidates = element.childIds.asSequence()
-              .filterNot { it in visited }
-              .take(available + 1)
-              .toList()
-            if (candidates.size > available) truncated = true
-            candidates.take(available).asReversed().forEach { childId ->
+            val candidates = ArrayList<ElementId>(minOf(available, 256))
+            for (childId in element.childIds) {
+              request.cancellation.ensureActive()
+              if (childId in visited) continue
+              if (candidates.size >= available) {
+                truncated = true
+                break
+              }
+              candidates += childId
+            }
+            candidates.asReversed().forEach { childId ->
+              request.cancellation.ensureActive()
               stack.addLast(TraversalFrame(childId, frame.depth + 1, false))
             }
           }
@@ -212,6 +219,7 @@ class IndexedLanguageStructureSnapshot(
           val childCount = minOf(element.childIds.size, available)
           if (childCount < element.childIds.size) truncated = true
           for (index in 0 until childCount) {
+            request.cancellation.ensureActive()
             queue.addLast(element.childIds[index] to depth + 1)
           }
         }
