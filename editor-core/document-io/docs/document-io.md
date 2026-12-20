@@ -215,4 +215,6 @@ This is a **source implementation pass**, not a verified release. No Gradle comp
 - Generic SAF output cannot promise atomic replacement. Requests requiring it fail rather than silently downgrade.
 - I/O operation progress and dispatcher primitives exist, but progress/metrics are not yet injected into every coordinator.
 
-See [document-io-source-file-map.md](document-io-source-file-map.md) for exact source and test paths and the remaining gates.
+See [document-io-complete-design.md](document-io-complete-design.md) and [document-io-source-file-map-complete.md](document-io-source-file-map-complete.md) for normative architecture, exact source/test paths and remaining gates.
+
+The implementation branch additionally includes canonical provider identity normalization, conservative tri-state capability resolution, source-mutation detection during open, target-level save serialization, explicit atomic output preflight, external observer registration contracts, a recovery startup scanner, bounded corrupt-tail quarantine, accepted-versus-durable recovery state, and redacted tracing/host-health contracts. Source re-decode, periodic observation scheduling, trace/metrics aggregation, host atomic reload/recovery restoration, and device/performance validation remain explicit integration gates.
