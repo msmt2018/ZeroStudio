@@ -295,6 +295,7 @@ class DefaultPlatformResourceScope : PlatformResourceScope {
   private val lock = ReentrantLock()
   private val resources = ArrayList<PlatformDisposable>()
   private val identities = IdentityHashMap<PlatformDisposable, Boolean>()
+  private val disposedResources = WeakIdentitySet<PlatformDisposable>()
   private var disposed = false
 
   override val isDisposed: Boolean
@@ -303,7 +304,11 @@ class DefaultPlatformResourceScope : PlatformResourceScope {
   override fun register(resource: PlatformDisposable): Boolean {
     val registration = lock.withLock {
       when {
-        disposed -> false to false
+        disposed && disposedResources.contains(resource) -> false to true
+        disposed -> {
+          disposedResources.add(resource)
+          false to false
+        }
         identities.containsKey(resource) -> false to true
         else -> {
           resources += resource
@@ -332,6 +337,7 @@ class DefaultPlatformResourceScope : PlatformResourceScope {
       if (disposed) return
       disposed = true
       resources.asReversed().toList().also {
+        it.forEach(disposedResources::add)
         resources.clear()
         identities.clear()
       }
