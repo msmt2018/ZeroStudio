@@ -1,0 +1,67 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.polySymbols.web` start
+content_module_jar(module = ":web")
+### auto-generated section `dev intellij.platform.polySymbols.web` end
+
+### auto-generated section `build intellij.platform.polySymbols.web` start
+jvm_library(
+    name = "web",
+    srcs = glob(
+        [
+            "gen/**/*.kt",
+            "gen/**/*.java",
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.polySymbols.web",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/indexing-api:indexing",
+        "//platform/editor-ui-ex:editor-ex",
+        "//libraries/jackson3/module-kotlin:libraries-jackson3-module-kotlin",
+        "//libraries/fastutil",
+        "//libraries/markdown",
+        "//libraries/gson",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/polySymbols/shared:polySymbols",
+        "//platform/ide-core",
+        "//platform/analysis-api:analysis",
+        "//platform/lang-impl",
+        "//platform/platform-impl:ide-impl",
+        "//platform/ide-core-impl",
+        "//platform/core-ui",
+        "//platform/util-ex",
+        "//platform/core-api:core",
+        "//libraries/jackson3/databind",
+        "//libraries/jackson3/jackson:libraries-jackson3",
+        "//libraries/commons/compress",
+        "//platform/projectModel-api:projectModel",
+        "//platform/markdown-utils",
+        "//platform/indexing-impl",
+        "//platform/core-impl",
+        "//platform/util:util-ui",
+    ],
+)
+### auto-generated section `build intellij.platform.polySymbols.web` end
+
+### auto-generated section `iml intellij.platform.polySymbols.web` start
+jps_module(
+    name = "intellij.platform.polySymbols.web",
+    descriptors = ["resources/intellij.platform.polySymbols.web.xml"],
+    target = "web",
+)
+### auto-generated section `iml intellij.platform.polySymbols.web` end

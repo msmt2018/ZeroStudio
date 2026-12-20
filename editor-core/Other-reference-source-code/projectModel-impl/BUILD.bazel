@@ -1,0 +1,72 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.projectModel.impl` start
+content_module_jar(module = ":projectModel-impl")
+### auto-generated section `dev intellij.platform.projectModel.impl` end
+
+### auto-generated section `build intellij.platform.projectModel.impl` start
+jvm_library(
+    name = "projectModel-impl",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+            "gen/**/*.kt",
+            "gen/**/*.java",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.projectModel.impl",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//libraries/opentelemetry-semconv",
+        "//platform/ide-core",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/core-api:core",
+        "//platform/projectModel-api:projectModel",
+        "//platform/core-impl",
+        "//jps/model-api:model",
+        "//jps/model-impl",
+        "//platform/util",
+        "//jps/model-serialization",
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/util-ex",
+        "//platform/util/concurrency",
+        "//platform/workspace/storage",
+        "//platform/workspace/jps",
+        "//libraries/fastutil",
+        "//libraries/guava",
+        "//platform/util/jdom",
+        "//libraries/kryo5",
+        "//platform/diagnostic/telemetry",
+        "//libraries/opentelemetry",
+        "//libraries/hash4j",
+        "//platform/backend/workspace",
+        "//platform/diagnostic",
+        "//platform/eel-provider",
+        "//platform/util/coroutines",
+        "//platform/util/multiplatform",
+        "//platform/util/base",
+        "//platform/analysis-api:analysis",
+    ],
+)
+### auto-generated section `build intellij.platform.projectModel.impl` end
+
+### auto-generated section `iml intellij.platform.projectModel.impl` start
+jps_module(
+    name = "intellij.platform.projectModel.impl",
+    descriptors = ["resources/intellij.platform.projectModel.impl.xml"],
+    target = "projectModel-impl",
+)
+### auto-generated section `iml intellij.platform.projectModel.impl` end

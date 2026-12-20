@@ -1,0 +1,327 @@
+// Copyright 2000-2024 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+package com.intellij.refactoring.copy;
+
+import com.intellij.CommonBundle;
+import com.intellij.ide.scratch.ScratchUtil;
+import com.intellij.ide.util.DirectoryUtil;
+import com.intellij.ide.util.PropertiesComponent;
+import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.command.CommandProcessor;
+import com.intellij.openapi.editor.Editor;
+import com.intellij.openapi.fileChooser.impl.FileChooserUtil;
+import com.intellij.openapi.fileTypes.FileType;
+import com.intellij.openapi.fileTypes.ex.FileTypeChooser;
+import com.intellij.openapi.project.DumbAware;
+import com.intellij.openapi.project.Project;
+import com.intellij.openapi.ui.Messages;
+import com.intellij.openapi.util.io.FileUtil;
+import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.psi.PsiBinaryFile;
+import com.intellij.psi.PsiDirectory;
+import com.intellij.psi.PsiElement;
+import com.intellij.psi.PsiFile;
+import com.intellij.psi.PsiManager;
+import com.intellij.refactoring.RefactoringBundle;
+import com.intellij.refactoring.move.moveFilesOrDirectories.MoveFilesOrDirectoriesUtil;
+import com.intellij.refactoring.ui.RefactoringDialog;
+import com.intellij.ui.EditorTextField;
+import com.intellij.ui.RecentsManager;
+import com.intellij.ui.TextFieldWithHistory;
+import com.intellij.util.IncorrectOperationException;
+import com.intellij.util.ObjectUtils;
+import com.intellij.util.PathUtil;
+import com.intellij.util.PathUtilRt;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NonNls;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import java.awt.BorderLayout;
+
+public class CopyFilesOrDirectoriesDialog extends RefactoringDialog implements DumbAware {
+  public static final int MAX_PATH_LENGTH = 70;
+
+  private static final @NonNls String COPY = "Copy";
+  private static final @NonNls String COPY_OPEN_IN_EDITOR = "Copy.OpenInEditor";
+  static final @NonNls String RECENT_KEYS = "CopyFile.RECENT_KEYS";
+
+  public static String shortenPath(@NotNull VirtualFile file) {
+    return StringUtil.shortenPathWithEllipsis(file.getPresentableUrl(), MAX_PATH_LENGTH);
+  }
+
+  /**
+   * Checkbox enabled via the constructor parameters provides a better UX.
+   *
+   * @deprecated use {@link RefactoringDialog#RefactoringDialog(Project, boolean, boolean)} instead
+   */
+  @ApiStatus.Internal
+  @Deprecated(forRemoval = true)
+  public static JCheckBox createOpenInEditorCB() {
+    JCheckBox checkBox = new JCheckBox(RefactoringBundle.message("open.copy.in.editor"), PropertiesComponent.getInstance().getBoolean(COPY_OPEN_IN_EDITOR, true));
+    return checkBox;
+  }
+
+  /**
+   * There's no need so save state explicitly if the constructor parameter is used to create a checkbox.
+   *
+   * @deprecated use {@link RefactoringDialog#RefactoringDialog(Project, boolean, boolean)} instead
+   */
+  @ApiStatus.Internal
+  @Deprecated(forRemoval = true)
+  public static void saveOpenInEditorState(boolean selected) {
+    PropertiesComponent.getInstance().setValue(COPY_OPEN_IN_EDITOR, String.valueOf(selected));
+  }
+
+  private CopyFilesOrDirectoriesUi ui;
+  private boolean myUnknownFileType = false;
+
+  private final PsiElement[] myElements;
+  private final boolean myShowDirectoryField;
+  private final boolean myShowNewNameField;
+
+  private PsiDirectory myTargetDirectory;
+  private final boolean myFileCopy;
+
+  public CopyFilesOrDirectoriesDialog(PsiElement[] elements, @Nullable PsiDirectory defaultTargetDirectory, Project project, boolean doClone) {
+    super(project, true, canBeOpenedInEditor(elements));
+    myElements = elements;
+    myShowDirectoryField = !doClone;
+    myShowNewNameField = elements.length == 1;
+    myFileCopy = elements.length == 1 && elements[0] instanceof PsiFile;
+
+    if (doClone && elements.length != 1) {
+      throw new IllegalArgumentException("wrong number of elements to clone: " + elements.length);
+    }
+
+    setTitle(RefactoringBundle.message(doClone ? "copy.files.clone.title" : "copy.files.copy.title"));
+    init();
+
+    for (int i = 0; i < elements.length; i++) {
+      if (elements[i] instanceof PsiFile) {
+        elements[i] = ((PsiFile)elements[i]).getOriginalFile();
+      }
+    }
+
+    if (elements.length == 1) {
+      String text;
+      if (elements[0] instanceof PsiFile file) {
+        VirtualFile vFile = file.getVirtualFile();
+        text = RefactoringBundle.message(doClone ? "copy.files.clone.file.0" : "copy.files.copy.file.0", shortenPath(vFile));
+        String fileName = vFile.isInLocalFileSystem() ? vFile.getName() : PathUtil.suggestFileName(file.getName(), true, true);
+        if (StringUtil.isEmpty(vFile.getExtension()) && ScratchUtil.isScratch(vFile)) {
+          FileType type = ObjectUtils.notNull(file.getLanguage().getAssociatedFileType(), file.getFileType());
+          fileName = PathUtil.makeFileName(fileName, type.getDefaultExtension());
+        }
+        ui.getNewNameField().setText(fileName);
+        int dotIdx = fileName.lastIndexOf('.');
+        if (dotIdx > 0) {
+          selectNameWithoutExtension(dotIdx);
+        }
+        myTargetDirectory = file.getContainingDirectory();
+      }
+      else {
+        VirtualFile vFile = ((PsiDirectory)elements[0]).getVirtualFile();
+        text = RefactoringBundle.message(doClone ? "copy.files.clone.directory.0" : "copy.files.copy.directory.0", shortenPath(vFile));
+        ui.getNewNameField().setText(vFile.getName());
+      }
+      ui.getInformationLabel().setText(text);
+    }
+    else {
+      setMultipleElementCopyLabel(elements);
+    }
+
+    if (myShowDirectoryField) {
+      String targetPath = defaultTargetDirectory == null ? "" : defaultTargetDirectory.getVirtualFile().getPresentableUrl();
+      getTargetDirectoryComponent().setText(targetPath);
+    }
+    validateButtons();
+    setRefactorButtonText(CommonBundle.getOkButtonText());
+  }
+
+  private static boolean canBeOpenedInEditor(PsiElement[] elements) {
+    for (PsiElement element : elements) {
+      if (!(element.getContainingFile() instanceof PsiBinaryFile)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @Override
+  protected boolean isOpenInEditorEnabledByDefault() {
+    return myFileCopy;
+  }
+
+  private void selectNameWithoutExtension(int dotIdx) {
+    Runnable selectRunnable = () -> {
+      EditorTextField newNameField = ui.getNewNameField();
+      Editor editor = newNameField.getEditor();
+      if (editor != null) {
+        editor.getSelectionModel().setSelection(0, dotIdx);
+        editor.getCaretModel().moveToOffset(dotIdx);
+      }
+      else {
+        newNameField.selectAll();
+      }
+    };
+    SwingUtilities.invokeLater(selectRunnable);
+  }
+
+  private void setMultipleElementCopyLabel(PsiElement[] elements) {
+    boolean allFiles = true;
+    boolean allDirectories = true;
+    for (PsiElement element : elements) {
+      if (element instanceof PsiDirectory) {
+        allFiles = false;
+      }
+      else {
+        allDirectories = false;
+      }
+    }
+    if (allFiles) {
+      ui.getInformationLabel().setText(RefactoringBundle.message("copy.files.copy.specified.files.label"));
+    }
+    else if (allDirectories) {
+      ui.getInformationLabel().setText(RefactoringBundle.message("copy.files.copy.specified.directories.label"));
+    }
+    else {
+      ui.getInformationLabel().setText(RefactoringBundle.message("copy.files.copy.specified.mixed.label"));
+    }
+  }
+
+  @Override
+  public JComponent getPreferredFocusedComponent() {
+    return myShowNewNameField ? ui.getNewNameField() : getTargetDirectoryComponent();
+  }
+
+  protected TextFieldWithHistory getTargetDirectoryComponent() {
+    return ui.getTargetDirectoryField().getChildComponent();
+  }
+
+  @Override
+  protected JComponent createCenterPanel() {
+    return new JPanel(new BorderLayout());
+  }
+
+  @Override
+  protected JComponent createNorthPanel() {
+    ui = new CopyFilesOrDirectoriesUi(myProject, myShowNewNameField, myShowDirectoryField, this::validateButtons);
+    return ui.getPanel();
+  }
+
+  public PsiDirectory getTargetDirectory() {
+    return myTargetDirectory;
+  }
+
+  public String getNewName() {
+    return myShowNewNameField ? ui.getNewNameField().getText().trim() : null;
+  }
+
+  /**
+   * @deprecated use {@link #isOpenInEditor()} instead
+   */
+  @Deprecated
+  public boolean openInEditor() {
+    return isOpenInEditor();
+  }
+
+  @Override
+  public boolean isOpenInEditor() {
+    return !myUnknownFileType && super.isOpenInEditor();
+  }
+
+  @Override
+  protected void doAction() {
+    if (myShowNewNameField) {
+      String newName = getNewName();
+
+      if (newName.isEmpty()) {
+        Messages.showErrorDialog(myProject, RefactoringBundle.message("no.new.name.specified"), RefactoringBundle.message("error.title"));
+        return;
+      }
+
+      if (myFileCopy && !PathUtilRt.isValidFileName(newName, false)) {
+        Messages.showErrorDialog(ui.getNewNameField(), RefactoringBundle.message("name.is.not.a.valid.file.name"));
+        return;
+      }
+
+      if (myFileCopy && myTargetDirectory != null && isOpenInEditor()) {
+        if (FileTypeChooser.getKnownFileTypeOrAssociate(myTargetDirectory.getVirtualFile(), newName, myProject) == null) {
+          myUnknownFileType = true;
+        }
+      }
+    }
+
+    if (myShowDirectoryField) {
+      final String targetDirectoryName = getTargetDirectoryComponent().getText();
+
+      if (targetDirectoryName.isEmpty()) {
+        Messages.showErrorDialog(myProject, RefactoringBundle.message("no.target.directory.specified"),
+                                 RefactoringBundle.message("error.title"));
+        return;
+      }
+
+      RecentsManager.getInstance(myProject).registerRecentEntry(RECENT_KEYS, targetDirectoryName);
+
+      CommandProcessor.getInstance().executeCommand(myProject, () -> ApplicationManager.getApplication().runWriteAction(() -> {
+        try {
+          String path = FileUtil.toSystemIndependentName(targetDirectoryName);
+          myTargetDirectory = DirectoryUtil.mkdirs(PsiManager.getInstance(myProject), path);
+        }
+        catch (IncorrectOperationException ignored) { }
+      }), RefactoringBundle.message("create.directory"), null);
+
+      if (myTargetDirectory == null) {
+        Messages.showErrorDialog(myProject, RefactoringBundle.message("cannot.create.directory"), RefactoringBundle.message("error.title"));
+        return;
+      }
+      FileChooserUtil.setLastOpenedFile(myProject, myTargetDirectory.getVirtualFile().toNioPath());
+
+      try {
+        for (PsiElement element : myElements) {
+          MoveFilesOrDirectoriesUtil.checkIfMoveIntoSelf(element, myTargetDirectory);
+        }
+      }
+      catch (IncorrectOperationException e) {
+        Messages.showErrorDialog(myProject, e.getMessage(), RefactoringBundle.message("error.title"));
+        return;
+      }
+    }
+
+    closeOKAction();
+  }
+
+  @Override
+  protected boolean hasPreviewButton() {
+    return false;
+  }
+
+  @Override
+  protected boolean areButtonsValid() {
+    if (myShowDirectoryField && getTargetDirectoryComponent().getText().isEmpty()) {
+      return false;
+    }
+    if (myShowNewNameField) {
+      String newName = getNewName();
+      if (newName.isEmpty() || myFileCopy && !PathUtilRt.isValidFileName(newName, false)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  @Override
+  protected @NotNull String getRefactoringId() {
+    return COPY;
+  }
+
+  @Override
+  protected String getHelpId() {
+    return "refactoring.copyClass";
+  }
+}

@@ -1,0 +1,49 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.codeStyle` start
+content_module_jar(module = ":codeStyle")
+### auto-generated section `dev intellij.platform.codeStyle` end
+
+### auto-generated section `build intellij.platform.codeStyle` start
+jvm_library(
+    name = "codeStyle",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.codeStyle",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable"],
+    deps = [
+        # do not sort,
+        "//platform/core-api:core",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/extensions",
+        "//platform/util",
+        "//platform/projectModel-api:projectModel",
+        "@lib//:kotlin-stdlib",
+        "//platform/util/jdom",
+        "//platform/util/multiplatform",
+        "//platform/util/base",
+        "//platform/util/concurrency",
+    ],
+)
+### auto-generated section `build intellij.platform.codeStyle` end
+
+### auto-generated section `iml intellij.platform.codeStyle` start
+jps_module(
+    name = "intellij.platform.codeStyle",
+    descriptors = ["resources/intellij.platform.codeStyle.xml"],
+    target = "codeStyle",
+)
+### auto-generated section `iml intellij.platform.codeStyle` end

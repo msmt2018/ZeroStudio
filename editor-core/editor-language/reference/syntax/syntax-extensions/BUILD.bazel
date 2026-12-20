@@ -1,0 +1,101 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
+load("//build:compiler-options.bzl", "create_kotlinc_options")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+jps_test(
+    name = "extensions-tests_test",
+    timeout = "moderate",
+    tags = ["community-aggregator"],
+    runtime_deps = [":extensions-tests_test_lib"],
+)
+
+### skip generation section `test intellij.platform.syntax.extensions.tests`
+
+### auto-generated section `dev intellij.platform.syntax.extensions` start
+content_module_jar(module = ":extensions")
+### auto-generated section `dev intellij.platform.syntax.extensions` end
+
+### auto-generated section `build intellij.platform.syntax.extensions` start
+create_kotlinc_options(
+    name = "custom_extensions",
+    jvm_target = "8",
+    x_no_call_assertions = True,
+    x_no_param_assertions = True,
+)
+
+jvm_provided_library(
+    name = "platform_multiplatformSupport_provided",
+    lib = "//platform/multiplatformSupport",
+)
+
+jvm_library(
+    name = "extensions",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+            "srcJvmMain/**/*.kt",
+            "srcJvmMain/**/*.java",
+            "srcJvmMain/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = ":custom_extensions",
+    module_name = "intellij.platform.syntax.extensions",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//platform/syntax/syntax-api:syntax",
+        ":platform_multiplatformSupport_provided",
+    ],
+)
+### auto-generated section `build intellij.platform.syntax.extensions` end
+
+### auto-generated section `iml intellij.platform.syntax.extensions` start
+jps_module(
+    name = "intellij.platform.syntax.extensions",
+    descriptors = ["resources/intellij.platform.syntax.extensions.xml"],
+    target = "extensions",
+)
+### auto-generated section `iml intellij.platform.syntax.extensions` end
+
+### auto-generated section `build intellij.platform.syntax.extensions.tests` start
+jvm_library(
+    name = "extensions-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "test/**/*.kt",
+            "test/**/*.java",
+            "test/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//platform/syntax/syntax-extensions:extensions"],
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/multiplatformSupport",
+        "//libraries/junit6",
+        "//libraries/kotlin/test:libraries-kotlinTest",
+    ],
+)
+### auto-generated section `build intellij.platform.syntax.extensions.tests` end
+
+### auto-generated section `iml intellij.platform.syntax.extensions.tests` start
+jps_module(
+    name = "intellij.platform.syntax.extensions.tests",
+    resources = False,
+    target = "extensions-tests_test_lib",
+)
+### auto-generated section `iml intellij.platform.syntax.extensions.tests` end

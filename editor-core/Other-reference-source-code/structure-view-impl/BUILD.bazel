@@ -1,0 +1,71 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.structureView` start
+content_module_jar(module = ":structureView")
+### auto-generated section `dev intellij.platform.structureView` end
+
+### auto-generated section `build intellij.platform.structureView` start
+jvm_library(
+    name = "structureView",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.structureView",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = ["//platform/util"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/icons",
+        "//libraries/automaton",
+        "//platform/remote-topics/shared:rpc-topics",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/kernel/rpc.lite",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/util",
+        "//platform/extensions",
+        "//platform/core-api:core",
+        "//platform/projectModel-api:projectModel",
+        "//platform/platform-api:ide",
+        "//platform/core-impl",
+        "//platform/analysis-api:analysis",
+        "//platform/util:util-ui",
+        "//libraries/fastutil",
+        "//platform/core-ui",
+        "//platform/statistics",
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/serialization/core",
+        "//platform/platform-impl:ide-impl",
+        "//platform/platform-impl/rpc",
+        "//platform/project/shared:project",
+        "//platform/util/concurrency",
+        "//platform/lang-core",
+        "//platform/platform-impl/concurrency",
+        "//platform/ide-core",
+        "//platform/util/coroutines",
+        "//platform/lang-impl",
+        "//platform/lang-api:lang",
+    ],
+)
+### auto-generated section `build intellij.platform.structureView` end
+
+### auto-generated section `iml intellij.platform.structureView` start
+jps_module(
+    name = "intellij.platform.structureView",
+    descriptors = ["resources/intellij.platform.structureView.xml"],
+    target = "structureView",
+)
+### auto-generated section `iml intellij.platform.structureView` end

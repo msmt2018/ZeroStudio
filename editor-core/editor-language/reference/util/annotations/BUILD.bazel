@@ -1,0 +1,37 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.util.annotations` start
+content_module_jar(module = ":annotations")
+### auto-generated section `dev intellij.platform.util.annotations` end
+
+### auto-generated section `build intellij.platform.util.annotations` start
+jvm_library(
+    name = "annotations",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k8",
+    module_name = "intellij.platform.util.annotations",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    deps = ["//libraries/jetbrains/annotations"],
+)
+### auto-generated section `build intellij.platform.util.annotations` end
+
+### auto-generated section `iml intellij.platform.util.annotations` start
+jps_module(
+    name = "intellij.platform.util.annotations",
+    descriptors = ["resources/intellij.platform.util.annotations.xml"],
+    target = "annotations",
+)
+### auto-generated section `iml intellij.platform.util.annotations` end

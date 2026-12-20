@@ -1,0 +1,62 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.core` start
+content_module_jar(module = ":core")
+### auto-generated section `dev intellij.platform.core` end
+
+### auto-generated section `build intellij.platform.core` start
+jvm_library(
+    name = "core",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k8",
+    module_name = "intellij.platform.core",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = [
+        # do not sort,
+        "//platform/extensions",
+        "//platform/util/multiplatform",
+        "//platform/util/base/multiplatform",
+        "//platform/util/base",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/util",
+        "//platform/extensions",
+        "//platform/util/progress",
+        "//platform/util/jdom",
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/util/xmlDom",
+        "//platform/diagnostic",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+        "//platform/util/coroutines",
+        "//platform/util/multiplatform",
+        "//platform/util/base/multiplatform",
+        "//platform/util/base",
+        "//libraries/jetbrains/annotations",
+        "//libraries/fastutil",
+    ],
+)
+### auto-generated section `build intellij.platform.core` end
+
+### auto-generated section `iml intellij.platform.core` start
+jps_module(
+    name = "intellij.platform.core",
+    descriptors = ["resources/intellij.platform.core.xml"],
+    target = "core",
+    exports = ["resources/META-INF/Core.analyzer.xml"],
+)
+### auto-generated section `iml intellij.platform.core` end

@@ -1,0 +1,37 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.util.base` start
+jvm_library(
+    name = "base",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k8",
+    module_name = "intellij.platform.util.base",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "//libraries/jetbrains/annotations",
+        "//platform/util-rt",
+        "//libraries/fastutil",
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlinx/coroutines/debug",
+        "//platform/util/base/multiplatform",
+    ],
+)
+### auto-generated section `build intellij.platform.util.base` end
+
+### auto-generated section `iml intellij.platform.util.base` start
+jps_module(
+    name = "intellij.platform.util.base",
+    resources = False,
+    target = "base",
+)
+### auto-generated section `iml intellij.platform.util.base` end

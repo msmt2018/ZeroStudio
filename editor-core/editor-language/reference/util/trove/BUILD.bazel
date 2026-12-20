@@ -1,0 +1,24 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.util.trove` start
+jvm_library(
+    name = "trove",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.util.trove",
+    visibility = ["//visibility:public"],
+    exports = ["@lib//:platform-util-trove-trove"],
+    runtime_deps = ["@lib//:platform-util-trove-trove"],
+)
+### auto-generated section `build intellij.platform.util.trove` end
+
+### auto-generated section `iml intellij.platform.util.trove` start
+jps_module(
+    name = "intellij.platform.util.trove",
+    resources = False,
+    target = "trove",
+)
+### auto-generated section `iml intellij.platform.util.trove` end

@@ -1,0 +1,60 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.lang.core` start
+content_module_jar(module = ":lang-core")
+### auto-generated section `dev intellij.platform.lang.core` end
+
+### auto-generated section `build intellij.platform.lang.core` start
+jvm_library(
+    name = "lang-core",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.lang.core",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/util-class-loader:util-classLoader",
+        "//platform/util/concurrency",
+        "//platform/code-style-api:codeStyle",
+        "//platform/util:util-ui",
+        "//platform/util-ex",
+        "//platform/analysis-api:analysis",
+        "//platform/usageView",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/ide-core",
+        "//jps/model-api:model",
+        "//platform/util/jdom",
+        "//platform/util",
+        "//platform/core-api:core",
+        "//platform/core-ui",
+        "//platform/projectModel-api:projectModel",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/eel-provider",
+    ],
+)
+### auto-generated section `build intellij.platform.lang.core` end
+
+### auto-generated section `iml intellij.platform.lang.core` start
+jps_module(
+    name = "intellij.platform.lang.core",
+    descriptors = ["resources/intellij.platform.lang.core.xml"],
+    target = "lang-core",
+)
+### auto-generated section `iml intellij.platform.lang.core` end

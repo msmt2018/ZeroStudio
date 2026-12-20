@@ -1,0 +1,121 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+jps_test(
+    name = "core-impl-tests_test",
+    timeout = "moderate",
+    tags = ["community-aggregator"],
+    runtime_deps = [":core-impl-tests_test_lib"],
+)
+
+### skip generation section `test intellij.platform.core.impl.tests`
+
+### auto-generated section `dev intellij.platform.core.impl` start
+content_module_jar(module = ":core-impl")
+### auto-generated section `dev intellij.platform.core.impl` end
+
+### auto-generated section `build intellij.platform.core.impl` start
+jvm_library(
+    name = "core-impl",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k8",
+    module_name = "intellij.platform.core.impl",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = ["@lib//:kotlin-stdlib"],
+    runtime_deps = [
+        # do not sort,
+        "//libraries/opentelemetry-semconv",
+        "//platform/eel",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/core-api:core",
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/util/jdom",
+        "//libraries/fastutil",
+        "//platform/util-class-loader:util-classLoader",
+        "//libraries/aalto-xml",
+        "//platform/util/xmlDom",
+        "//libraries/automaton",
+        "//libraries/guava",
+        "//platform/util/diff",
+        "//platform/diagnostic",
+        "//platform/util",
+        "//platform/diagnostic/telemetry",
+        "//libraries/opentelemetry",
+        "//platform/util/coroutines",
+        "//platform/util/multiplatform",
+        "//platform/util/base",
+        "//platform/productMode",
+        "//platform/pluginSystem/parser/impl",
+        "//platform/syntax/syntax-api:syntax",
+        "//platform/eel-nioFs",
+    ],
+)
+### auto-generated section `build intellij.platform.core.impl` end
+
+### auto-generated section `iml intellij.platform.core.impl` start
+jps_module(
+    name = "intellij.platform.core.impl",
+    descriptors = ["resources/intellij.platform.core.impl.xml"],
+    target = "core-impl",
+    exports = ["resources/META-INF/CoreImpl.analyzer.xml"],
+)
+### auto-generated section `iml intellij.platform.core.impl` end
+
+### auto-generated section `build intellij.platform.core.impl.tests` start
+jvm_library(
+    name = "core-impl-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    associates = ["//platform/core-impl"],
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//community-resources:customization",
+        "//platform/settings-local",
+        "//platform/testFramework",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//platform/core-api:core",
+        "//platform/util",
+        "//platform/util-ex",
+        "//libraries/junit6",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/common",
+        "//libraries/kotlinx/coroutines/core",
+    ],
+)
+### auto-generated section `build intellij.platform.core.impl.tests` end
+
+### auto-generated section `iml intellij.platform.core.impl.tests` start
+jps_module(
+    name = "intellij.platform.core.impl.tests",
+    resources = False,
+    target = "core-impl-tests_test_lib",
+)
+### auto-generated section `iml intellij.platform.core.impl.tests` end

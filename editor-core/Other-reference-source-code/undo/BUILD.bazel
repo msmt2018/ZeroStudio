@@ -1,0 +1,55 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.undo` start
+content_module_jar(module = ":undo")
+### auto-generated section `dev intellij.platform.undo` end
+
+### auto-generated section `build intellij.platform.undo` start
+jvm_library(
+    name = "undo",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.undo",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//platform/platform-resources-en:resources-en"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/jetbrains/annotations",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+        "//platform/analysis-api:analysis",
+        "//platform/util/concurrency",
+        "//platform/core-api:core",
+        "//platform/core-impl",
+        "//platform/core-ui",
+        "//platform/diagnostic",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/extensions",
+        "//platform/platform-api:ide",
+        "//platform/lvcs-api:lvcs",
+        "//platform/projectModel-api:projectModel",
+        "//platform/util",
+        "//platform/util:util-ui",
+    ],
+)
+### auto-generated section `build intellij.platform.undo` end
+
+### auto-generated section `iml intellij.platform.undo` start
+jps_module(
+    name = "intellij.platform.undo",
+    descriptors = ["resources/intellij.platform.undo.xml"],
+    target = "undo",
+)
+### auto-generated section `iml intellij.platform.undo` end

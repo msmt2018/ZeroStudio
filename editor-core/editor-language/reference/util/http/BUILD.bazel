@@ -1,0 +1,44 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.util.http` start
+content_module_jar(module = ":http")
+### auto-generated section `dev intellij.platform.util.http` end
+
+### auto-generated section `build intellij.platform.util.http` start
+jvm_library(
+    name = "http",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k11",
+    module_name = "intellij.platform.util.http",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//libraries/io"],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/jetbrains/annotations",
+        "//libraries/ktor/client",
+    ],
+)
+### auto-generated section `build intellij.platform.util.http` end
+
+### auto-generated section `iml intellij.platform.util.http` start
+jps_module(
+    name = "intellij.platform.util.http",
+    descriptors = ["resources/intellij.platform.util.http.xml"],
+    target = "http",
+)
+### auto-generated section `iml intellij.platform.util.http` end

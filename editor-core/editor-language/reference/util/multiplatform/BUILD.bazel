@@ -1,0 +1,41 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
+
+### auto-generated section `build intellij.platform.util.multiplatform` start
+jvm_provided_library(
+    name = "platform_multiplatformSupport_provided",
+    lib = "//platform/multiplatformSupport",
+)
+
+jvm_library(
+    name = "multiplatform",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+            "srcJvm/**/*.kt",
+            "srcJvm/**/*.java",
+            "srcJvm/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k8",
+    module_name = "intellij.platform.util.multiplatform",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "//libraries/jetbrains/annotations",
+        "@lib//:kotlin-stdlib",
+        ":platform_multiplatformSupport_provided",
+    ],
+)
+### auto-generated section `build intellij.platform.util.multiplatform` end
+
+### auto-generated section `iml intellij.platform.util.multiplatform` start
+jps_module(
+    name = "intellij.platform.util.multiplatform",
+    resources = False,
+    target = "multiplatform",
+)
+### auto-generated section `iml intellij.platform.util.multiplatform` end

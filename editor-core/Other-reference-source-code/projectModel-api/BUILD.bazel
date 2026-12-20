@@ -1,0 +1,58 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.projectModel` start
+content_module_jar(module = ":projectModel")
+### auto-generated section `dev intellij.platform.projectModel` end
+
+### auto-generated section `build intellij.platform.projectModel` start
+jvm_library(
+    name = "projectModel",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+            "gen/**/*.kt",
+            "gen/**/*.java",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.projectModel",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = ["//jps/model-api:model"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/util/concurrency",
+        "//platform/util/xmlDom",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/core-api:core",
+        "//platform/util",
+        "//jps/model-api:model",
+        "@lib//:kotlin-stdlib",
+        "//platform/util/jdom",
+        "//platform/workspace/storage",
+        "//platform/workspace/jps",
+        "//platform/backend/workspace",
+        "//platform/util/multiplatform",
+        "//platform/util/base",
+        "//platform/eel",
+        "//platform/eel-nioFs",
+    ],
+)
+### auto-generated section `build intellij.platform.projectModel` end
+
+### auto-generated section `iml intellij.platform.projectModel` start
+jps_module(
+    name = "intellij.platform.projectModel",
+    descriptors = ["resources/intellij.platform.projectModel.xml"],
+    target = "projectModel",
+)
+### auto-generated section `iml intellij.platform.projectModel` end

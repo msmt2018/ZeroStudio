@@ -1,0 +1,58 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+jps_test(
+    name = "psi-tests_test",
+    timeout = "moderate",
+    tags = ["community-aggregator"],
+    runtime_deps = [":psi-tests_test_lib"],
+)
+
+### skip generation section `test intellij.platform.syntax.psi.tests`
+
+### auto-generated section `build intellij.platform.syntax.psi.tests` start
+jvm_library(
+    name = "psi-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.syntax.psi.tests",
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/testFramework/junit5",
+        "//platform/syntax/syntax-extensions:extensions",
+        "//platform/util",
+        "//platform/util-rt",
+        "//platform/syntax/syntax-api:syntax",
+        "//platform/core-api:core",
+        "@lib//:kotlin-stdlib",
+        "//platform/core-impl",
+        "//libraries/fastutil",
+        "//platform/syntax/syntax-util:util",
+        "//platform/platform-impl:ide-impl",
+        "//libraries/junit6",
+        "//platform/testFramework",
+    ],
+)
+### auto-generated section `build intellij.platform.syntax.psi.tests` end
+
+### auto-generated section `iml intellij.platform.syntax.psi.tests` start
+jps_module(
+    name = "intellij.platform.syntax.psi.tests",
+    resources = False,
+    target = "psi-tests_test_lib",
+)
+### auto-generated section `iml intellij.platform.syntax.psi.tests` end

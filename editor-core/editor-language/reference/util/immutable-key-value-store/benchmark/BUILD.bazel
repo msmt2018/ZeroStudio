@@ -1,0 +1,39 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### skip generation section `test intellij.platform.util.immutableKeyValueStore.benchmark`
+
+### auto-generated section `build intellij.platform.util.immutableKeyValueStore.benchmark` start
+jvm_library(
+    name = "benchmark_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "test/**/*.kt",
+            "test/**/*.java",
+            "test/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.util.immutableKeyValueStore.benchmark",
+    visibility = ["//visibility:public"],
+    deps = [
+        # do not sort,
+        "@lib//:jmh-core",
+        "@lib//:jmh-generator-annprocess",
+        "@lib//:kotlin-stdlib",
+        "//platform/util/zip",
+        "//platform/util/rt-java8",
+        "@community//build:zip",
+        "//libraries/hash4j",
+    ],
+)
+### auto-generated section `build intellij.platform.util.immutableKeyValueStore.benchmark` end
+
+### auto-generated section `iml intellij.platform.util.immutableKeyValueStore.benchmark` start
+jps_module(
+    name = "intellij.platform.util.immutableKeyValueStore.benchmark",
+    resources = False,
+    target = "benchmark_test_lib",
+)
+### auto-generated section `iml intellij.platform.util.immutableKeyValueStore.benchmark` end

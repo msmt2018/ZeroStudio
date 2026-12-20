@@ -1,0 +1,49 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.scriptDebugger.protocolReaderRuntime` start
+content_module_jar(module = ":protocol-reader-runtime")
+### auto-generated section `dev intellij.platform.scriptDebugger.protocolReaderRuntime` end
+
+### auto-generated section `build intellij.platform.scriptDebugger.protocolReaderRuntime` start
+jvm_library(
+    name = "protocol-reader-runtime",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.scriptDebugger.protocolReaderRuntime",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/backend",
+        "//libraries/netty/codec-http:libraries-netty-codec-http",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/gson",
+        "//platform/util",
+        "//platform/platform-impl:ide-impl",
+        "//libraries/fastutil",
+        "//libraries/netty/buffer",
+    ],
+)
+### auto-generated section `build intellij.platform.scriptDebugger.protocolReaderRuntime` end
+
+### auto-generated section `iml intellij.platform.scriptDebugger.protocolReaderRuntime` start
+jps_module(
+    name = "intellij.platform.scriptDebugger.protocolReaderRuntime",
+    descriptors = ["resources/intellij.platform.scriptDebugger.protocolReaderRuntime.xml"],
+    target = "protocol-reader-runtime",
+)
+### auto-generated section `iml intellij.platform.scriptDebugger.protocolReaderRuntime` end

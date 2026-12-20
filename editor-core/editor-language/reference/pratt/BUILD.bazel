@@ -1,0 +1,49 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.pratt` start
+content_module_jar(module = ":pratt")
+### auto-generated section `dev intellij.platform.pratt` end
+
+### auto-generated section `build intellij.platform.pratt` start
+jvm_library(
+    name = "pratt",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.pratt",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/core-api:core",
+        "//libraries/jetbrains/annotations",
+        "//platform/util",
+        "//platform/util/multiplatform",
+        "//platform/util/base",
+        "//platform/core-impl",
+    ],
+)
+### auto-generated section `build intellij.platform.pratt` end
+
+### auto-generated section `iml intellij.platform.pratt` start
+jps_module(
+    name = "intellij.platform.pratt",
+    descriptors = ["resources/intellij.platform.pratt.xml"],
+    target = "pratt",
+)
+### auto-generated section `iml intellij.platform.pratt` end

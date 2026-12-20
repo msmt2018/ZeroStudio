@@ -1,0 +1,75 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library")
+
+### auto-generated section `build intellij.platform.polySymbols.testFramework` start
+jvm_provided_library(
+    name = "libraries_junit4_provided",
+    lib = "//libraries/junit4",
+)
+
+jvm_provided_library(
+    name = "libraries_junit6_provided",
+    lib = "//libraries/junit6",
+)
+
+jvm_library(
+    name = "testFramework",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.polySymbols.testFramework",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//libraries/fastutil",
+        "//libraries/commons/compress",
+        "//libraries/gson",
+        "//platform/util/jdom",
+        "//jps/model-api:model",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/lang-impl",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/polySymbols/shared:polySymbols",
+        "//platform/polySymbols/web",
+        "//platform/analysis-api:analysis",
+        "//platform/core-impl",
+        "//platform/platform-impl:ide-impl",
+        "//platform/core-ui",
+        "//platform/editor-ui-ex:editor-ex",
+        "//platform/core-api:core",
+        "@lib//:kotlin-stdlib",
+        "//platform/projectModel-api:projectModel",
+        "//platform/usageView",
+        "//platform/refactoring",
+        "//platform/analysis-impl",
+        "//platform/testFramework",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5/codeInsight",
+        "//platform/indexing-api:indexing",
+        "//platform/ide-core",
+        "//platform/code-style-api:codeStyle",
+        "//platform/util:util-ui",
+        ":libraries_junit4_provided",
+        ":libraries_junit6_provided",
+    ],
+)
+### auto-generated section `build intellij.platform.polySymbols.testFramework` end
+
+### auto-generated section `iml intellij.platform.polySymbols.testFramework` start
+jps_module(
+    name = "intellij.platform.polySymbols.testFramework",
+    descriptors = ["resources/intellij.platform.polySymbols.testFramework.xml"],
+    target = "testFramework",
+)
+### auto-generated section `iml intellij.platform.polySymbols.testFramework` end

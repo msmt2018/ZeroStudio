@@ -1,0 +1,63 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.projectView.frontend` start
+content_module_jar(module = ":frontend")
+### auto-generated section `dev intellij.platform.projectView.frontend` end
+
+### auto-generated section `build intellij.platform.projectView.frontend` start
+jvm_library(
+    name = "frontend",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.projectView.frontend",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/platform-frontend:frontend",
+        "//platform/platform-impl/rpc",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/analysis-api:analysis",
+        "@lib//:kotlin-stdlib",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/projectView/shared:projectView",
+        "//platform/platform-api:ide",
+        "//platform/core-api:core",
+        "//platform/core-ui",
+        "//platform/project/shared:project",
+        "//fleet/rpc",
+        "//platform/platform-impl:ide-impl",
+        "//platform/projectModel-api:projectModel",
+        "//platform/util/jdom",
+        "//platform/lang-api:lang",
+        "//platform/lang-impl",
+        "//libraries/fastutil",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/ide-core",
+        "//platform/util:util-ui",
+        "//platform/project-frame",
+        "//platform/util/coroutines",
+    ],
+)
+### auto-generated section `build intellij.platform.projectView.frontend` end
+
+### auto-generated section `iml intellij.platform.projectView.frontend` start
+jps_module(
+    name = "intellij.platform.projectView.frontend",
+    descriptors = ["resources/intellij.platform.projectView.frontend.xml"],
+    target = "frontend",
+)
+### auto-generated section `iml intellij.platform.projectView.frontend` end

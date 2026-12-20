@@ -1,0 +1,263 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//build:tests-options.bzl", "jps_test")
+load("@rules_jvm//:jvm.bzl", "jvm_library", "jvm_provided_library", "kt_javac_options", "resourcegroup")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+jps_test(
+    name = "util-tests_test",
+    timeout = "eternal",
+    jvm_flags = [
+        "-Djava.nio.file.spi.DefaultFileSystemProvider=com.intellij.platform.core.nio.fs.MultiRoutingFileSystemProvider",
+        "-Duser.country=US",
+        "-Duser.language=en",
+    ],
+    tags = ["community-aggregator"],
+    runtime_deps = [":util-tests_test_lib"],
+)
+### skip generation section `test intellij.platform.util.tests`
+
+### auto-generated section `dev intellij.platform.util.ui` start
+content_module_jar(module = ":util-ui")
+### auto-generated section `dev intellij.platform.util.ui` end
+
+### auto-generated section `build intellij.platform.util` start
+jvm_provided_library(
+    name = "platform_util_troveCompileOnly_provided",
+    lib = "//platform/util/troveCompileOnly",
+)
+
+jvm_library(
+    name = "util",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k8",
+    module_name = "intellij.platform.util",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    exports = [
+        # do not sort,
+        "//libraries/jetbrains/annotations",
+        "//platform/util-rt",
+        "//platform/util/base",
+        "//platform/icons-api",
+        "//platform/icons-api/rendering",
+    ],
+    runtime_deps = [
+        # do not sort,
+        "//libraries/commons/io",
+        "//libraries/commons/codec",
+        "//libraries/commons/lang3",
+        "//platform/util/coroutines",
+        "//platform/eel",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/util/jdom",
+        "@lib//:log4_j",
+        "//libraries/jetbrains/annotations",
+        "//platform/util-rt",
+        "//platform/bazel-runfiles",
+        "//platform/util-class-loader:util-classLoader",
+        "//libraries/oro-matcher",
+        "//libraries/lz4",
+        "//libraries/commons/compress",
+        "//libraries/fastutil",
+        "@lib//:kotlin-stdlib",
+        "//platform/util/base",
+        "//platform/util/base/multiplatform",
+        "//libraries/aalto-xml",
+        "//platform/util/xmlDom",
+        "//libraries/kotlinx/coroutines/core",
+        "//libraries/kotlinx/serialization/core",
+        "//libraries/kotlinx/serialization/json",
+        "//platform/util/multiplatform",
+        "//platform/eel-nioFs",
+        "//platform/icons-api",
+        "//platform/icons-api/rendering",
+        ":platform_util_troveCompileOnly_provided",
+    ],
+)
+### auto-generated section `build intellij.platform.util` end
+
+### auto-generated section `iml intellij.platform.util` start
+jps_module(
+    name = "intellij.platform.util",
+    target = "util",
+)
+### auto-generated section `iml intellij.platform.util` end
+
+### auto-generated section `build intellij.platform.util.tests` start
+resourcegroup(
+    name = "util-tests_test_resources",
+    srcs = glob(
+        ["testResources/**/*"],
+    ),
+    strip_prefix = "testResources",
+)
+
+jvm_library(
+    name = "util-tests_test_lib",
+    testonly = True,
+    srcs = glob(
+        [
+            "testSrc/**/*.kt",
+            "testSrc/**/*.java",
+            "testSrc/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.util.tests",
+    resource_jars = [":util-tests_test_resources"],
+    resource_strip_prefix = "testData",
+    resources = glob(
+        ["testData/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/main/intellij.platform.monolith.main:monolith-main",
+        "//community-resources:customization",
+    ],
+    deps = [
+        # do not sort,
+        "//libraries/kotlinx/coroutines/test",
+        "//libraries/kotlin/test:libraries-kotlinTest",
+        "//platform/eel-provider",
+        "//platform/util/concurrency",
+        "//platform/core-ui",
+        "//platform/indexing-api:indexing",
+        "//jps/model-api:model",
+        "//platform/util",
+        "//platform/core-impl",
+        "@lib//:kotlin-stdlib",
+        "//libraries/assertj-core",
+        "//libraries/jna",
+        "//platform/core-api:core",
+        "//platform/indexing-impl",
+        "//platform/util/storages",
+        "//platform/lang-api:lang",
+        "//platform/projectModel-impl",
+        "//libraries/jetcheck",
+        "//libraries/commons/compress",
+        "//libraries/guava",
+        "//platform/testFramework",
+        "//platform/testFramework/extensions:testExtensions",
+        "//libraries/memoryfilesystem",
+        "//platform/util-class-loader:util-classLoader",
+        "//libraries/fastutil",
+        "//platform/platform-util-io:ide-util-io",
+        "//platform/util-ex",
+        "//platform/util/diff",
+        "//libraries/junit6",
+        "//platform/util/jdom",
+        "//platform/boot",
+        "//platform/testFramework/junit5",
+        "//platform/testFramework/junit5.jimfs",
+        "//libraries/kotlinx/coroutines/debug",
+        "//tools/intellij.tools.ide.metrics.benchmark:ide-metrics-benchmark",
+        "//platform/util/coroutines",
+        "//platform/util:util-ui",
+        "//libraries/byte-buddy",
+        "@lib//:jetbrains-kotlinx-lincheck-jvm",
+        "//libraries/mockito",
+        "//libraries/mockito-kotlin",
+        "@lib//:jimfs",
+        "//platform/ijent/buildConstants",
+        "//platform/testFramework/monorepo",
+        "//platform/analysis-api:analysis",
+        "//platform/code-style-api:codeStyle",
+        "//platform/testFramework/junit5/eel",
+        "//platform/editor-ui-api:editor-ui",
+        "//libraries/junit6-params",
+        "//platform/execution-impl",
+        "//platform/lang-impl",
+    ],
+)
+### auto-generated section `build intellij.platform.util.tests` end
+
+### auto-generated section `iml intellij.platform.util.tests` start
+jps_module(
+    name = "intellij.platform.util.tests",
+    target = "util-tests_test_lib",
+)
+### auto-generated section `iml intellij.platform.util.tests` end
+
+### auto-generated section `build intellij.platform.util.ui` start
+kt_javac_options(
+    name = "custom-javac-options",
+    add_exports = [
+        "java.desktop/sun.font=ALL-UNNAMED",
+        "java.desktop/sun.awt.image=ALL-UNNAMED",
+        "java.desktop/sun.swing=ALL-UNNAMED",
+    ],
+    no_proc = True,
+    warn = "off",
+    x_ep_disable_all_checks = True,
+)
+
+jvm_library(
+    name = "util-ui",
+    srcs = glob(
+        [
+            "ui/src/**/*.kt",
+            "ui/src/**/*.java",
+            "ui/src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    javac_opts = ":custom-javac-options",
+    module_name = "intellij.platform.util.ui",
+    resource_strip_prefix = "ui/resources",
+    resources = glob(
+        ["ui/resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//libraries/java-compatibility",
+        "//libraries/netty/buffer",
+        "//platform/util/zip",
+        "//platform/util/rt-java8",
+    ],
+    deps = [
+        # do not sort,
+        "@lib//:mac-provided",
+        "//platform/util",
+        "//libraries/imgscalr",
+        "@lib//:kotlin-stdlib",
+        "//libraries/fastutil",
+        "//platform/util-ex",
+        "//libraries/caffeine",
+        "//libraries/aalto-xml",
+        "//platform/util/xmlDom",
+        "//libraries/jbr",
+        "//libraries/jsvg",
+        "//platform/util/multiplatform",
+        "//platform/util/base/multiplatform",
+        "//platform/util/base",
+        "//libraries/hash4j",
+        "//libraries/kotlinx/coroutines/core",
+        "//platform/diagnostic",
+        "//libraries/kotlinx/serialization/core",
+        "//libraries/kotlinx/serialization/protobuf",
+        "//libraries/mvstore",
+    ],
+)
+### auto-generated section `build intellij.platform.util.ui` end
+
+### auto-generated section `iml intellij.platform.util.ui` start
+jps_module(
+    name = "intellij.platform.util.ui",
+    descriptors = ["ui/resources/intellij.platform.util.ui.xml"],
+    target = "util-ui",
+)
+### auto-generated section `iml intellij.platform.util.ui` end

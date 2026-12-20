@@ -1,0 +1,52 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.duplicates.analysis` start
+content_module_jar(module = ":duplicates-analysis")
+### auto-generated section `dev intellij.platform.duplicates.analysis` end
+
+### auto-generated section `build intellij.platform.duplicates.analysis` start
+jvm_library(
+    name = "duplicates-analysis",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.duplicates.analysis",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = [
+        # do not sort,
+        "//platform/indexing-api:indexing",
+        "//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable",
+    ],
+    deps = [
+        # do not sort,
+        "//platform/analysis-impl",
+        "//platform/core-api:core",
+        "//platform/extensions",
+        "//platform/util",
+        "//platform/projectModel-api:projectModel",
+        "//platform/projectModel-impl",
+        "//libraries/fastutil",
+        "//platform/util/jdom",
+        "//platform/core-impl",
+    ],
+)
+### auto-generated section `build intellij.platform.duplicates.analysis` end
+
+### auto-generated section `iml intellij.platform.duplicates.analysis` start
+jps_module(
+    name = "intellij.platform.duplicates.analysis",
+    descriptors = ["resources/intellij.platform.duplicates.analysis.xml"],
+    target = "duplicates-analysis",
+)
+### auto-generated section `iml intellij.platform.duplicates.analysis` end

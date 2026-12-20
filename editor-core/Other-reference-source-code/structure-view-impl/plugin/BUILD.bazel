@@ -1,0 +1,44 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@community//platform/build-scripts/bazel-rules:ij_plugin.bzl", "ij_plugin")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.structureView.plugin` start
+jvm_library(
+    name = "plugin",
+    srcs = glob(
+        [],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.structureView.plugin",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `build intellij.platform.structureView.plugin` end
+
+### auto-generated section `plugin intellij.platform.structureView.plugin` start
+ij_plugin(
+    name = "plugin_plugin",
+    descriptor_module = ":plugin",
+    content_modules = [
+        # do not sort,
+        "//platform/structure-view-impl:structureView",
+        "//platform/structure-view-impl/backend",
+        "//platform/structure-view-impl/rpc.backend",
+        "//platform/structure-view-impl/frontend",
+        "//platform/structure-view-impl/intellij.platform.structureView.impl:structureView-impl",
+    ],
+    visibility = ["//visibility:public"],
+)
+### auto-generated section `plugin intellij.platform.structureView.plugin` end
+
+### auto-generated section `iml intellij.platform.structureView.plugin` start
+jps_module(
+    name = "intellij.platform.structureView.plugin",
+    descriptors = ["resources/META-INF/plugin.xml"],
+    plugin = True,
+    target = "plugin",
+)
+### auto-generated section `iml intellij.platform.structureView.plugin` end

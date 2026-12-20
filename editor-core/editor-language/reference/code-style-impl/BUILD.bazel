@@ -1,0 +1,52 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+load("//platform/build-scripts/bazel-rules:content_module_jar.bzl", "content_module_jar")
+
+### auto-generated section `dev intellij.platform.codeStyle.impl` start
+content_module_jar(module = ":codeStyle-impl")
+### auto-generated section `dev intellij.platform.codeStyle.impl` end
+
+### auto-generated section `build intellij.platform.codeStyle.impl` start
+jvm_library(
+    name = "codeStyle-impl",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    module_name = "intellij.platform.codeStyle.impl",
+    resource_strip_prefix = "resources",
+    resources = glob(
+        ["resources/**/*"],
+    ),
+    visibility = ["//visibility:public"],
+    runtime_deps = ["//libraries/kotlinx/collections-immutable:libraries-kotlinx-collections-immutable"],
+    deps = [
+        # do not sort,
+        "//platform/analysis-api:analysis",
+        "//platform/analysis-impl",
+        "//platform/code-style-api:codeStyle",
+        "//platform/core-api:core",
+        "//platform/projectModel-api:projectModel",
+        "//platform/util",
+        "//platform/util:util-ui",
+        "//platform/core-impl",
+        "@lib//:kotlin-stdlib",
+        "//libraries/fastutil",
+        "//platform/editor-ui-api:editor-ui",
+        "//platform/progress/shared:ide-progress",
+        "//platform/util/coroutines",
+    ],
+)
+### auto-generated section `build intellij.platform.codeStyle.impl` end
+
+### auto-generated section `iml intellij.platform.codeStyle.impl` start
+jps_module(
+    name = "intellij.platform.codeStyle.impl",
+    descriptors = ["resources/intellij.platform.codeStyle.impl.xml"],
+    target = "codeStyle-impl",
+)
+### auto-generated section `iml intellij.platform.codeStyle.impl` end

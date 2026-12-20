@@ -1,0 +1,28 @@
+load("@community//build:jps_module.bzl", "jps_module")
+load("@rules_jvm//:jvm.bzl", "jvm_library")
+
+### auto-generated section `build intellij.platform.util.rt.java8` start
+jvm_library(
+    name = "rt-java8",
+    srcs = glob(
+        [
+            "src/**/*.kt",
+            "src/**/*.java",
+            "src/**/*.form",
+        ],
+        allow_empty = True,
+    ),
+    kotlinc_opts = "@community//:k8",
+    module_name = "intellij.platform.util.rt.java8",
+    visibility = ["//visibility:public"],
+    deps = ["//libraries/jetbrains/annotations"],
+)
+### auto-generated section `build intellij.platform.util.rt.java8` end
+
+### auto-generated section `iml intellij.platform.util.rt.java8` start
+jps_module(
+    name = "intellij.platform.util.rt.java8",
+    resources = False,
+    target = "rt-java8",
+)
+### auto-generated section `iml intellij.platform.util.rt.java8` end
