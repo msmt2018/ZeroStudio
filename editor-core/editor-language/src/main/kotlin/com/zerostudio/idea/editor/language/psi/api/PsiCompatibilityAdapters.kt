@@ -135,7 +135,16 @@ class DefaultPsiImplementationAdapterRegistry : PsiImplementationAdapterRegistry
       "PSI adapter already registered: ${adapter.id}"
     }
     return PsiAdapterRegistration {
-      if (entries.remove(adapter.id, entry)) adapter.close()
+      val removed = java.util.concurrent.atomic.AtomicBoolean(false)
+      entries.computeIfPresent(adapter.id) { _, current ->
+        if (current === entry) {
+          removed.set(true)
+          null
+        } else {
+          current
+        }
+      }
+      if (removed.get()) adapter.close()
     }
   }
 
