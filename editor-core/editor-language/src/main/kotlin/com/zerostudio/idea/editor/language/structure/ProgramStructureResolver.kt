@@ -56,10 +56,11 @@ class ProgramStructureResolverImpl(
     var primaryFailure: Throwable? = null
     try {
       currentCoroutineContext().ensureActive()
-      snapshot = provider.open(request)
+      val opened = provider.open(request)
+      snapshot = opened
       currentCoroutineContext().ensureActive()
-      validateProviderResult(provider, request, snapshot)
-      val leased = ProviderLeasedProgramStructureSnapshot(snapshot) {
+      validateProviderResult(provider, request, opened)
+      val leased = ProviderLeasedProgramStructureSnapshot(opened) {
         releaseLease()
       }
       leaseTransferred = true
