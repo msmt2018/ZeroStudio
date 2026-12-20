@@ -14,7 +14,7 @@ import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
 class DocumentReloadCoordinator(
   private val opener: DocumentOpenCoordinator,
   private val metadataStore: DocumentIoMetadataStore,
-  private val replaceCleanDocument: suspend (target: EditorDocument, replacement: EditorDocument) -> DocumentReloadResult,
+  private val replaceCleanDocument: DocumentReloadTransaction,
 ) {
   suspend fun reload(document: EditorDocument): DocumentReloadResult {
     if (document.isDirty) return DocumentReloadResult.Conflict(document.version, null)
@@ -27,7 +27,7 @@ class DocumentReloadCoordinator(
       is DocumentOpenResult.Opened -> {
         try {
           if (document.isDirty) DocumentReloadResult.Conflict(document.version, null)
-          else replaceCleanDocument(document, opened.document)
+          else replaceCleanDocument.replaceAtomically(document, opened.document)
         } finally {
           opened.document.close()
           metadataStore.remove(opened.document.id)
