@@ -1,0 +1,112 @@
+package com.zerostudio.idea.editor.language.psi.api
+
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+
+/** Thread-safe provider registry with deterministic priority and identifier ordering. */
+class DefaultPsiReferenceRegistrar : PsiReferenceRegistrar {
+  private val entries = ConcurrentHashMap<String, PsiReferenceProviderRegistration<out PsiElement>>()
+
+  override fun <T : PsiElement> register(registration: PsiReferenceProviderRegistration<T>) {
+    check(entries.putIfAbsent(registration.id, registration) == null) {
+      "PSI reference provider already registered: ${registration.id}"
+    }
+  }
+
+  override fun unregister(id: String): Boolean {
+    require(id.isNotBlank())
+    return entries.remove(id) != null
+  }
+
+  override fun registrations(): List<PsiReferenceProviderRegistration<out PsiElement>> =
+    Collections.unmodifiableList(
+      entries.values.sortedWith(
+        compareByDescending<PsiReferenceProviderRegistration<out PsiElement>> { it.priority }
+          .thenBy { it.id },
+      ),
+    )
+}
+
+/**
+ * Default provider service. A provider failure is isolated so one extension cannot suppress
+ * references contributed by unrelated providers. Failures can be observed through [onFailure].
+ */
+class DefaultPsiReferenceService(
+  private val registrar: PsiReferenceRegistrar,
+  private val onFailure: (providerId: String, error: Throwable) -> Unit = { _, _ -> },
+) : PsiReferenceService {
+  override fun references(
+    element: PsiElement,
+    context: PsiReferenceContext,
+    targetHint: PsiElement?,
+  ): List<PsiReference> {
+    val result = ArrayList<PsiReference>()
+    for (registration in registrar.registrations()) {
+      appendFromProvider(registration, element, context, targetHint, result)
+    }
+    return Collections.unmodifiableList(result)
+  }
+
+  @Suppress("UNCHECKED_CAST")
+  private fun appendFromProvider(
+    registration: PsiReferenceProviderRegistration<out PsiElement>,
+    element: PsiElement,
+    context: PsiReferenceContext,
+    targetHint: PsiElement?,
+    output: MutableList<PsiReference>,
+  ) {
+    try {
+      val typed = registration as PsiReferenceProviderRegistration<PsiElement>
+      if (!typed.pattern.accepts(element, context)) return
+      val references = typed.provider.references(element, context)
+      references.forEach { reference ->
+        if (targetHint == null || typed.provider.acceptsTarget(targetHint)) {
+          output += reference
+        }
+      }
+    } catch (error: Throwable) {
+      onFailure(registration.id, error)
+    }
+  }
+}
+
+/** Contributor registration is transactional: failed registration rolls back prior providers. */
+class PsiReferenceContributorRegistration(
+  private val registrar: PsiReferenceRegistrar,
+  private val contributorId: String,
+  contributor: PsiReferenceContributor,
+) : AutoCloseable {
+  private val registeredIds = ArrayList<String>()
+  private var closed = false
+
+  init {
+    require(contributorId.isNotBlank())
+    val trackingRegistrar = object : PsiReferenceRegistrar {
+      override fun <T : PsiElement> register(registration: PsiReferenceProviderRegistration<T>) {
+        check(!closed)
+        registrar.register(registration)
+        registeredIds += registration.id
+      }
+
+      override fun unregister(id: String): Boolean = registrar.unregister(id)
+
+      override fun registrations(): List<PsiReferenceProviderRegistration<out PsiElement>> =
+        registrar.registrations()
+    }
+
+    try {
+      contributor.registerReferenceProviders(trackingRegistrar)
+    } catch (error: Throwable) {
+      registeredIds.asReversed().forEach(registrar::unregister)
+      registeredIds.clear()
+      throw error
+    }
+  }
+
+  override fun close() {
+    if (closed) return
+    closed = true
+    registeredIds.asReversed().forEach(registrar::unregister)
+    registeredIds.clear()
+  }
+}
