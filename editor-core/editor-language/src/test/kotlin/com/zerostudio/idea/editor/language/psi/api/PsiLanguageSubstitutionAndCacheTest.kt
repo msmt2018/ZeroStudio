@@ -17,6 +17,24 @@ import org.junit.Test
 
 class PsiLanguageSubstitutionAndCacheTest {
   @Test
+  fun fileContextProviderCapturesWorkspaceProjectAndFileMetadata() = runBlocking {
+    val file = context().file
+    val provider = DefaultPsiFileContextProvider(
+      workspaceId = "workspace-context",
+      projectIds = PsiProjectIdResolver { "project-context" },
+      attributes = PsiFileContextAttributesProvider { mapOf("source" to "test") },
+    )
+
+    val result = provider.contextFor(file)
+
+    assertEquals("workspace-context", result.workspaceId)
+    assertEquals("project-context", result.projectId)
+    assertEquals(file.metadata.id, result.fileId)
+    assertEquals(file.path, result.path)
+    assertEquals("test", result.attributes["source"])
+  }
+
+  @Test
   fun languageSubstitutionUsesPriorityAndStableRegistrationOrder() = runBlocking {
     val service = DefaultPsiLanguageSubstitutionService()
     val base = language("plain")
