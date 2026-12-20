@@ -9,10 +9,10 @@ pluginManagement {
     // Resolve Android Gradle Plugin and AndroidX plugin markers from their authoritative Google Maven first.
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    maven("https://repo1.maven.org/maven2/")
+    maven("https://repo.maven.apache.org/maven2/")
     gradlePluginPortal()
     // Alternate Central endpoint avoids a single-host HTTP 429 blocking plugin marker resolution.
-    maven("https://repo1.maven.org/maven2/")
+    maven("https://repo.maven.apache.org/maven2/")
     mavenCentral()
     maven("https://maven.scijava.org/content/repositories/public/")
     mavenLocal()
@@ -80,7 +80,7 @@ dependencyResolutionManagement {
   repositories {
     google()
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    maven("https://repo1.maven.org/maven2/")
+    maven("https://repo.maven.apache.org/maven2/")
     mavenCentral()
     // This must be in dependencyResolutionManagement, not only pluginManagement.
     maven("https://maven.scijava.org/content/repositories/public/")
@@ -104,7 +104,7 @@ val skipNyx = System.getenv("ZEROSTUDIO_SKIP_NYX") == "true"
 buildscript {
   repositories {
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
-    maven("https://repo1.maven.org/maven2/")
+    maven("https://repo.maven.apache.org/maven2/")
     mavenCentral()
   }
   dependencies {
