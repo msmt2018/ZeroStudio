@@ -186,3 +186,39 @@ GitHub reference tree 当前递归盘点得到 **252 个 Java/Kotlin 源文件**
 - 未将 API 存在视为功能完成。
 - 未将 IntelliJ 专属运行时基础设施计入 ZeroStudio 必须实现的目标。
 - 下一阶段必须先完成 Tree Element Type Core，再推进 Stub 和 Search；每个阶段均需添加针对性单元测试并以 CI 结果更新状态。
+
+
+## 7. 后续提交进展（HEAD 之后）
+
+审计文档创建后，已开始 Tree Element Type Core 第一批实现：
+
+- `language/tree/LanguageElementTypes.kt`
+  - `LanguageElementTypeId` 和语言限定类型标识。
+  - File / Composite / Leaf 元素类型描述。
+  - 不可变、单语言、恰好一个 File root 的类型注册表。
+  - 不可变 TokenSet，支持 union/intersect/subtract。
+  - Parent-aware token set。
+  - 增量 Reparse 请求、策略和决策类型。
+  - Lazy composite node 状态及原子发布契约。
+- `language/tree/LanguageElementTypesTest.kt`
+  - 注册表根类型约束、重复 ID 和跨语言类型校验。
+  - TokenSet 运算。
+  - Parent-aware 类型过滤。
+  - Reparse range length 判断。
+  - Lazy / File / Leaf shape 检查。
+
+这批源码是 Tree 子系统的第一阶段，尚不包括真实 Lazy Parse 执行器、语法树节点存储、父子索引、增量重解析算法或 Stub root 集成，不能标记为 Tree 全量完成。
+
+## 8. 构建问题追踪
+
+对上一轮 Editor Language CI（run `50612075147`）的编译日志复核，确认失败并非单纯 Maven 429；日志同时报告以下源码错误：
+
+- `IndexedLanguageStructureSnapshot.kt:66`：lambda 参数末尾存在非法逗号，触发 Kotlin Unexpected tokens。
+- `PsiFactories.kt:75` 和 `:134`：`DocumentSnapshot.id` 不存在，应使用文档模型公开的 `documentId`。
+
+已提交对应修复：
+
+- `eb7dcae63c0c1a50f6c84c1562ba10b302815403`
+- `78af87e895ecdf051672918b59bd190e1101f7a7`
+
+CI run `50614429116` 在当时仍处于运行中，且该 run 的 SHA 为修复前的 `9b624fe37f01bc176024a8804fc170eba043e5fa`。因此不能把这次修复描述为已通过 CI；必须等待包含 `78af87e` 的新验证结果。
