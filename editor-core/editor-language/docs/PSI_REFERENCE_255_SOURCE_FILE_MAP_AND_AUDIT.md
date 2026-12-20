@@ -128,7 +128,7 @@
 | 85 | `reference/core-api/src/com/intellij/psi/PsiTreeChangeEvent.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 86 | `reference/core-api/src/com/intellij/psi/PsiTreeChangeListener.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 87 | `reference/core-api/src/com/intellij/psi/PsiWalkingState.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
-| 88 | `reference/core-api/src/com/intellij/psi/PsiWhiteSpace.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 88 | `reference/core-api/src/com/intellij/psi/PsiWhiteSpace.java` | 根目录 PSI API | `psi/api/PsiElement.kt`、`tree/LanguageElementTypes.kt`、`api/LanguagePlatformApi.kt`、`tree/LexicalTreeIntegration.kt` | ✗ 未完成 |
 | 89 | `reference/core-api/src/com/intellij/psi/ReferenceRange.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 90 | `reference/core-api/src/com/intellij/psi/ResolveResult.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 91 | `reference/core-api/src/com/intellij/psi/ResolveState.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -1256,3 +1256,65 @@ ZeroStudio 当前候选：
 - [ ] 只有生产遍历器、测试和调用链集成均通过，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 有快照绑定的元素 facade 和单节点 visitor dispatch，但没有 PSI 专用 WalkingState、TreeGuide、整树 Processor 遍历或版本固定的 traversal session。
+
+
+## 3.13 PsiWhiteSpace.java 逐 API 审计（第十三个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiWhiteSpace.java`
+
+### 参考源码公开契约
+
+参考源码是一个无额外方法声明的 PSI marker interface：
+
+```java
+public interface PsiWhiteSpace extends PsiElement {
+}
+```
+
+源码文档只明确说明它表示一个 whitespace token。该接口没有新增 getter、属性、构造器、常量或独立生命周期方法；其余元素行为全部继承自 `PsiElement`。因此本项只审计“空白 token 的专门类型身份”及其作为 PSI 元素参与树结构的契约，不把词法器如何识别空白、空白文本规范或格式化规则扩展成参考源码保证。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElement.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/tree/LanguageElementTypes.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/api/LanguagePlatformApi.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/tree/LexicalTreeIntegration.kt`
+
+当前 ZeroStudio 已有若干相关但不同层级的表达：
+
+1. `LanguageElementType.isWhitespace` 提供元素类型级别的 whitespace 标记；`LeafElementType` 可将其设置为 true，并限制 whitespace/comment/error 三个标志互斥。
+2. `ElementCategory.TRIVIA` 与 `TokenChannel.TRIVIA` 提供更宽泛的 trivia/channel 分类；TRIVIA 不等于 whitespace，不能单独识别空白 token。
+3. `LexicalTreeIntegration.appendLeafBatch` 将词法 token 转成普通 leaf syntax records，并通过注册表验证元素类型；它没有把 whitespace 类型包装成专门的 PSI 子接口。
+4. `PsiElement` 暴露通用 `kind`、`range`、`text`、children 和 visitor API，但没有 `PsiWhiteSpace` marker interface，也没有 `isWhitespace` 属性或标准 whitespace subtype dispatch。
+5. 本轮没有发现从 `LanguageElementType.isWhitespace` 到 PSI facade subtype 的生产映射/工厂接线证据。因此类型注册层具备标记能力，不代表 PSI 消费者能通过类型安全的 `PsiWhiteSpace` 判断空白节点。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | `PsiWhiteSpace extends PsiElement` | 只有通用 `PsiElement`；未发现 `PsiWhiteSpace` 子接口 | ✗ | 无法通过 PSI 类型系统区分 whitespace element。 |
+| 2 | 表示 whitespace token | `LanguageElementType.isWhitespace`、`LeafElementType.isWhitespace` | PARTIAL | 注册表可标记类型，但未证明该标记在 PSI facade 上可查询或被稳定保留。 |
+| 3 | 继承 PsiElement 的元素树/文本/visitor 契约 | `PsiElement` 有 range/text/children/accept | PARTIAL | 通用契约存在；没有 whitespace subtype 的 visitor dispatch 或具体 facade 构造路径。 |
+| 4 | whitespace 节点作为语法树元素可被消费者识别 | `LexicalTreeIntegration` 生成普通 leaf records | PARTIAL | 节点可能保留 element type ID，但 PSI facade 只暴露 kind 字符串；没有标准类型到 PSI marker 的映射保证。 |
+
+### 关键语义边界
+
+1. **marker interface 本身没有额外行为**：参考类型的价值是类型身份，不是额外文本转换或编辑操作。ZeroStudio 可继续采用 language-neutral element type 设计，但若要宣称等价，必须提供可被 PSI 消费者稳定识别的 whitespace subtype 或明确记录有意采用 kind/type predicate 替代。
+2. **TRIVIA 不等于 whitespace**：注释、空白及其他词法附属 token 都可能被归入 trivia。仅检查 `ElementCategory.TRIVIA` 或 `TokenChannel.TRIVIA` 会误把注释等非空白节点识别为空白。
+3. **类型注册标记不等于运行时 PSI 类型**：`LanguageElementType.isWhitespace` 目前停留在 element type registry 层；必须核对 type registry、syntax node、LanguageStructureSnapshot 与 SnapshotPsiElement 的端到端映射，不能仅凭标志字段存在判为完成。
+4. **visitor 兼容策略**：若新增 `PsiWhiteSpace`，其 `accept(visitor)` 仍应遵循 PSI visitor 基类默认行为，除非明确增加 whitespace 专用 visitor callback；参考 `PsiWhiteSpace.java` 本身没有声明专用 accept 实现或回调。
+5. **文本语义不应被过度规定**：参考源码只称其为 whitespace token，没有限定只包含空格/Tab，也没有声明换行归一化、Unicode whitespace 集合或文本内容必须非空；这些应由语言 lexer/token definition 决定。
+
+### 本文件完成条件
+
+- [ ] 决定 ZeroStudio 对 whitespace 的公开 PSI 契约：新增 `PsiWhiteSpace : PsiElement`，或正式定义稳定的 `isWhitespace`/element-type predicate 替代方案。
+- [ ] 建立 `LanguageElementType.isWhitespace` 到 syntax record、structure snapshot、PSI facade 的端到端类型映射，确保不会因 facade 重建丢失。
+- [ ] 若采用 marker subtype，提供统一 facade factory，使 whitespace token 创建为 `PsiWhiteSpace`，并保留原始 ElementId、range、snapshot identity 与 text 读取行为。
+- [ ] 明确 whitespace 与 comment/其他 trivia 的区分规则；不得将 TRIVIA channel 直接视为 whitespace。
+- [ ] 确保 whitespace 节点参与 children、range、text、findElementAt 与 visitor 遍历，不被结构分页或词法整合静默丢弃。
+- [ ] 增加测试覆盖空格、Tab、换行、连续空白、空白与注释相邻、跨分页边界及不同 frontend element type 的映射。
+- [ ] 只有生产映射、公开 API、实际 parser/lexer 接线及测试均具备证据后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 的 element type registry 已能标记 whitespace，但尚无从词法/语法类型到 PSI whitespace 专门类型或等价稳定查询 API 的完整生产接线；`TRIVIA` 分类不能替代 whitespace 身份。
