@@ -293,7 +293,6 @@ class LanguageFrontendSessionFactory(
       throw error
     }
     var snapshot: LanguageStructureSnapshot? = null
-    var primaryFailure: Throwable? = null
     try {
       request.cancellation.ensureActive()
       snapshot = lease.frontend.open(file, request)
@@ -309,7 +308,6 @@ class LanguageFrontendSessionFactory(
       }
       return LanguageFrontendSession(snapshot, lease)
     } catch (error: Throwable) {
-      primaryFailure = error
       try {
         snapshot?.close()
       } catch (closeError: Throwable) {
