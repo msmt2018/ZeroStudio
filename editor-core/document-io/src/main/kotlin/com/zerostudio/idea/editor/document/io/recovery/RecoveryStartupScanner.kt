@@ -1,0 +1,67 @@
+package com.zerostudio.idea.editor.document.io.recovery
+
+import kotlinx.coroutines.CancellationException
+import java.nio.file.Files
+import java.nio.file.Path
+
+data class RecoveryStartupEntry(
+  val session: RecoverySessionDescriptor,
+  val checkpoint: RecoveryCheckpoint?,
+  val checkpointValid: Boolean,
+  val recoverable: Boolean,
+  val reason: String?,
+)
+
+class RecoveryStartupScanner(
+  private val directory: Path,
+  private val storeFactory: (Path) -> RecoveryJournalStore,
+  private val catalog: RecoverySessionCatalog,
+  private val checkpointStore: RecoveryCheckpointStore,
+) {
+  suspend fun scan(): List<RecoveryStartupEntry> {
+    val descriptors = catalog.listSessions()
+    val byName = descriptors.associateBy { it.sessionId }
+    val journals = if (!Files.isDirectory(directory)) emptyList() else Files.list(directory).use { stream ->
+      stream.filter { Files.isRegularFile(it) && it.fileName.toString().endsWith(".journal") }
+        .toList()
+    }
+    val result = ArrayList<RecoveryStartupEntry>(journals.size)
+    for (path in journals) {
+      val sessionId = path.fileName.toString().removeSuffix(".journal")
+      val descriptor = byName[sessionId] ?: continue
+      val store = storeFactory(path)
+      try {
+        var checkpoint: RecoveryCheckpoint? = null
+        store.forEachRecord { record ->
+          if (record.isFullReplacement && record.fullReplacementCheckpoint != null) {
+            checkpoint = checkpointStore.readMetadata(record.fullReplacementCheckpoint)
+          }
+        }
+        val valid = checkpoint?.let { checkpointStore.verify(it) } ?: false
+        val recoverable = descriptor.integrity.validRecordCount > 0L &&
+          (checkpoint == null || valid)
+        result += RecoveryStartupEntry(
+          session = descriptor,
+          checkpoint = checkpoint,
+          checkpointValid = valid,
+          recoverable = recoverable,
+          reason = when {
+            !descriptor.integrity.isValid -> descriptor.integrity.failure
+            checkpoint != null && !valid -> "Recovery checkpoint checksum failed"
+            !recoverable -> "No valid recovery records"
+            else -> null
+          },
+        )
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (failure: Throwable) {
+        result += RecoveryStartupEntry(
+          descriptor, null, false, false, failure.message ?: failure.javaClass.simpleName,
+        )
+      } finally {
+        store.close()
+      }
+    }
+    return result
+  }
+}
