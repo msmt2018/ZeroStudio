@@ -18,7 +18,7 @@ The `design/document-io-complete-architecture` branch now contains the expanded 
 Build/test/device gates are still being verified on the latest branch head. Known integration boundaries are documented in the complete source map:
 - host supplies the atomic Piece Tree replacement action for reload;
 - host supplies checkpoint restoration for recovery full-replacement records;
-- source re-decode and opaque invalid-byte preservation are not yet wired into the decode path;
+- source re-decode now streams the original bytes and delegates the atomic swap to the host transaction; opaque invalid-byte preservation still requires editor-api/document-engine semantics;
 - Android SAF cannot promise atomic replacement through the generic ContentResolver contract, so atomic saves fail explicitly.
 
 ## Module boundaries
