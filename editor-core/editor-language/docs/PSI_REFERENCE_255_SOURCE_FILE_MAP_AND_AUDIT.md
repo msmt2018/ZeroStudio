@@ -710,3 +710,76 @@ ZeroStudio 候选映射：
 
 **当前状态：✗ 未完成。** 当前没有 ZeroStudio 对应标记接口，且没有足够测试证明其语义。
 
+## 3.7 PsiInvalidElementAccessException.java 逐 API 审计（第七个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiInvalidElementAccessException.java`
+
+该类不是普通的 IllegalStateException 包装。它同时承担失效 PSI 访问异常、元素弱引用、失效/创建追踪、递归诊断保护、AST/PSI 双路径诊断和可附加诊断文件输出。完整 parity 必须覆盖公开构造器与静态 API、消息和 cause、附件内容、追踪元数据的存取、诊断递归安全以及元素生命周期。
+
+ZeroStudio 当前候选：
+
+- `psi/api/PsiElement.kt`：`PsiElement.isValid` 只提供当前快照元素可查性。
+- `psi/api/PsiCache.kt`：`PsiCacheInvalidatedException` 表达缓存计算跨失效代际。
+- `psi/api/PsiManager.kt`：Workspace manager 的 disposed 状态。
+- `psi/api/PsiCompatibilityAdapters.kt`：适配器注册与关闭生命周期。
+- 尚未发现与该参考异常对应的专用 PSI invalid-access exception、诊断附件模型或 creation/invalidation trace holder。
+
+### 公开 API 与行为逐项对照
+
+| # | IntelliJ 参考 API / 行为 | ZeroStudio 当前对应 | 状态 | 缺口/审计说明 |
+|---:|---|---|:---:|---|
+| 1 | `PsiInvalidElementAccessException(PsiElement?)` | 无 | ✗ | 缺少以失效元素为上下文的专用异常构造器。 |
+| 2 | `PsiInvalidElementAccessException(PsiElement?, String?)` | 无 | ✗ | 缺少可选用户消息的构造器及与诊断原因拼接的稳定格式。 |
+| 3 | `PsiInvalidElementAccessException(PsiElement?, Throwable?)` | 无 | ✗ | `PsiCacheInvalidatedException` 不接受 cause，也不表达 PSI 元素诊断。 |
+| 4 | `PsiInvalidElementAccessException(PsiElement?, String?, Throwable?)` | 无 | ✗ | 缺少 message/cause 同时存在的构造路径；cause 必须保留在异常链。 |
+| 5 | `createByNode(ASTNode, String?)` | 无 | ✗ | ZeroStudio 没有 IntelliJ ASTNode；需要中立树节点诊断入口，且不能为生成诊断而强制展开惰性根节点。 |
+| 6 | `getMessage()` | 通用异常 message | ✗ | 缺少确定性失效原因文本、语言标识、追踪状态和递归保护下的消息降级格式。 |
+| 7 | `getCause()` | 通用 Throwable cause | ✗ | 没有该异常类；需要验证 cause 保留与异常构造过程不覆盖原始原因。 |
+| 8 | `getAttachments()` | 无 | ✗ | 缺少不可变诊断附件数组/列表、附件命名、Throwable 与字符串内容的区分及空附件语义。 |
+| 9 | `getPsiElement()` | 无 | ✗ | 缺少元素弱引用读取；必须避免日志系统长期保存异常时强引用 PSI 快照/树资源。 |
+| 10 | `findInvalidationTrace(ASTNode?)` | 无 | ✗ | 缺少沿树父级向上查找失效追踪、文件根节点 PSI fallback 的能力。 |
+| 11 | `findOutInvalidationReason(PsiElement)` | 无 | ✗ | 缺少从元素 parent/context/file/provider/original/manager 状态诊断失效原因的中立机制。 |
+| 12 | `setInvalidationTrace(UserDataHolder, Object)` | 无 | ✗ | 缺少类型安全的元素/节点追踪元数据写入能力及 null 清除语义。 |
+| 13 | `getInvalidationTrace(UserDataHolder)` | 无 | ✗ | 缺少对应读取 API；必须定义 trace 的线程安全、快照隔离和持有生命周期。 |
+| 14 | `getCreationTrace(UserDataHolder)` | 无 | ✗ | 缺少创建追踪读取及向父节点/文件来源回溯规则。 |
+| 15 | `setCreationTrace(UserDataHolderBase, Object)` | 无 | ✗ | 缺少创建追踪写入能力；应限制在可写的诊断 holder，而非任意元素强制写入。 |
+| 16 | `isTrackingInvalidation()` | 无 | ✗ | 缺少可配置的追踪开关；需要定义默认值、运行时变更与关闭时是否仍保留已有 trace。 |
+| 17 | `INVALIDATION_TRACE` / `CREATION_TRACE` / `REPORTING_EXCEPTION` 私有 Key | 无 | ✗ | 缺少私有元数据 key 隔离和递归报告保护；不能把内部诊断 key 暴露为普通业务属性。 |
+| 18 | 递归异常构造保护 | 无 | ✗ | 参考实现避免构造异常时再次调用失效元素方法导致递归；ZeroStudio 需要诊断深度/递归保护与安全降级。 |
+| 19 | AST 与 PSI 双路径 creation trace 搜索 | 无 | ✗ | 需要沿元素/结构节点祖先链搜索，并在文件根处查询文件来源；不得触发 lazy parse 或 stub materialization。 |
+| 20 | 弱引用元素防止 logger 保留对象 | 无 | ✗ | 必须通过 WeakReference 或等价机制避免异常对象长期持有元素；还需测试元素回收后 getter 返回 null。 |
+
+### 参考实现的诊断流程与关键边界
+
+1. **构造器路径**：元素为 null 时保留用户消息并返回空附件；特殊 NULL_PSI_ELEMENT 使用专门消息；普通元素先设置 REPORTING_EXCEPTION 防递归标记，再收集失效追踪、创建追踪和失效原因，最后在 finally 中清除递归标记。
+2. **节点构造路径**：`createByNode` 不持有 PSI 元素，消息包含节点实现类型和 element type；附件分别收集节点祖先上的 invalidation/creation trace。
+3. **附件转换**：Throwable trace 转为 Throwable 附件；其他对象通过 `toString()` 生成文本附件；无 trace 不生成附件。失效和创建附件使用不同名称。
+4. **创建追踪**：普通元素先尝试读取自身节点；递归保护避免 stub 元素的 getNode 导致 StackOverflowError；文件元素避免调用 getNode 触发惰性文件树构建；节点链逐层检查 AST 与 PSI user data，并在 FileASTNode 处检查文件及 VirtualFile。
+5. **失效追踪**：先查元素本身；文件元素继续检查 original file；普通元素沿 AST parent 向上查找，文件根节点 parent 为空时再检查文件 PSI。
+6. **失效原因**：检查 NULL_PSI_ELEMENT、parent 缺失、stub 祖先链、containing file/context、VirtualFile 有效性、original file、Project disposed、file/provider language 一致性、缓存 ViewProvider 身份以及 non-physical provider；最终才回退为 PSI outdated。
+7. **追踪开关**：`psi.track.invalidation` 默认 true。关闭追踪时消息显示 disabled，但不能将其误解为自动清理已有诊断元数据。
+8. **对象保留**：异常只弱引用 PsiElement；附件和消息不得意外闭包捕获整个 PSI 树、文档或 Workspace。
+
+### ZeroStudio 现有近似项不能替代的原因
+
+- `PsiElement.isValid` 只是对当前 snapshot.find(id) 的可查性判断；它不记录何时、由谁、因何失效，也没有原始文件、provider、context 或 workspace 失效链。
+- `PsiCacheInvalidatedException` 只说明缓存计算期间 document generation 发生变化；它不带 PSI 元素、不生成诊断附件，也没有创建追踪和失效原因解析。
+- `PsiManager.isDisposed()` 只能提供 Workspace 生命周期中的一个状态；不能单独解释文件、provider、原始文件、元素父链或结构快照为什么失效。
+- 当前 PSI facade 不暴露通用 UserDataHolder；不能在不定义所有权和并发规则的情况下向元素对象任意附加 Throwable/trace。
+- 当前结构快照使用版本化不可变记录。应优先基于稳定 ElementId、LanguageFileIdentity 和 revision 构造诊断上下文，避免为诊断而持有 parser-native node 或强制展开 lazy subtree。
+
+### 本文件完成条件
+
+- [ ] 新增中立 `PsiInvalidElementAccessException`，覆盖四种元素构造器形态、message/cause 和元素弱引用。
+- [ ] 定义中立诊断附件模型，覆盖 Throwable 附件、文本附件、命名和空附件。
+- [ ] 定义受控 UserData/diagnostic trace holder，覆盖 invalidation 与 creation trace 的 set/get/null 清除。
+- [ ] 实现元素/结构节点祖先链追踪查找及文件根回退，不触发不必要的 lazy parse。
+- [ ] 实现失效原因解析：元素 parent、containing file、context、original file、workspace disposed、provider/file revision 一致性等。
+- [ ] 实现可配置追踪开关，默认行为与参考配置一致，并定义并发读取/写入语义。
+- [ ] 实现递归诊断保护，确保构造异常不会因读取失效元素属性而无限递归或 StackOverflowError。
+- [ ] 验证异常不强引用 PSI 元素；验证弱引用回收、cause、附件、递归和节点根边界。
+- [ ] 为 null 元素、特殊空元素、失效快照、缺失 parent、过期 revision、原始文件失效、Workspace disposed、trace disabled、trace Throwable/String、lazy root 等场景补齐测试。
+- [ ] 只有所有公开 API 和关键诊断行为均通过逐项测试，且最新 HEAD CI 通过后，才可将本文件标记 ✓ 已完成开发。
+
+**当前状态：✗ 未完成。** 当前只有通用元素有效性、缓存失效异常和 Workspace disposed 状态等局部基础设施，没有该参考类的专用实现、附件模型、追踪 API 或测试。
+
