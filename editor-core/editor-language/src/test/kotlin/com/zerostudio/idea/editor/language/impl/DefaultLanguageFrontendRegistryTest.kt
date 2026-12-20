@@ -119,6 +119,38 @@ class DefaultLanguageFrontendRegistryTest {
     registry.close()
   }
 
+  @Test
+  fun registeringDifferentFrontendWithExistingIdClosesOnlyRejectedInstance() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val registered = TestFrontend("frontend.same-id")
+    val rejected = TestFrontend("frontend.same-id")
+
+    assertTrue(registry.register(LanguageFrontendRegistration(registered.frontend)))
+    assertFalse(registry.register(LanguageFrontendRegistration(rejected.frontend)))
+
+    assertEquals(0, registered.closeCount)
+    assertEquals(1, rejected.closeCount)
+    assertTrue(
+      registry.select(LanguageFrontendSelectionRequest("kotlin"))
+        .single().frontend === registered.frontend,
+    )
+    registry.close()
+    assertEquals(1, registered.closeCount)
+  }
+
+  @Test
+  fun retiredFrontendCannotBeRegisteredAgainAfterClose() {
+    val registry = DefaultLanguageFrontendRegistry()
+    val frontend = TestFrontend("frontend.retired-after-close")
+    assertTrue(registry.register(LanguageFrontendRegistration(frontend.frontend)))
+
+    assertTrue(registry.unregister(frontend.frontend.id))
+    assertEquals(1, frontend.closeCount)
+    assertFalse(registry.register(LanguageFrontendRegistration(frontend.frontend)))
+    assertEquals(1, frontend.closeCount)
+    registry.close()
+  }
+
   private class TestFrontend(
     frontendId: String,
     val priority: Int = 0,
