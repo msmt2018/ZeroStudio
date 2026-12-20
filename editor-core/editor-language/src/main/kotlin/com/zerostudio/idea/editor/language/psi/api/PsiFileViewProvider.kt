@@ -4,6 +4,7 @@ import com.zerostudio.idea.editor.language.api.LanguageFileIdentity
 import com.zerostudio.idea.editor.language.api.LanguageStructureSnapshot
 import java.util.Collections
 import java.util.LinkedHashMap
+import java.util.IdentityHashMap
 
 /** Multi-language view over one physical source document. */
 interface PsiFileViewProvider : AutoCloseable {
@@ -60,9 +61,14 @@ class MultiLanguagePsiFileViewProvider(
     }) { "All language views must describe the same document revision" }
 
     views = Collections.unmodifiableMap(copy)
-    val snapshots = LinkedHashMap<LanguageStructureSnapshot, Unit>()
-    copy.values.forEach { snapshots[it.snapshot] = Unit }
-    ownedSnapshots = snapshots.keys.toList()
+    val seenSnapshots = Collections.newSetFromMap(
+      IdentityHashMap<LanguageStructureSnapshot, Boolean>(),
+    )
+    val snapshots = ArrayList<LanguageStructureSnapshot>()
+    copy.values.forEach { file ->
+      if (seenSnapshots.add(file.snapshot)) snapshots += file.snapshot
+    }
+    ownedSnapshots = snapshots.toList()
   }
 
   override val languages: Set<String>
