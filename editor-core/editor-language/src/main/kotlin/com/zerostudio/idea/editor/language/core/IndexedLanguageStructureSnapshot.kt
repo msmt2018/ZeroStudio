@@ -63,7 +63,7 @@ class IndexedLanguageStructureSnapshot(
             "Element '${element.id.value}' references missing parent '${parentId.value}'",
           )
         require(element.id in childMembership.getValue(parentId)) {
-          "Parent '${parentId.value}' does not list child '${element.id.value}'",
+          "Parent '${parentId.value}' does not list child '${element.id.value}'"
         }
       }
     }
