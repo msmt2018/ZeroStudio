@@ -132,7 +132,7 @@
 | 89 | `reference/core-api/src/com/intellij/psi/ReferenceRange.java` | 根目录 PSI API | `psi/api/PsiReference.kt`、`psi/api/PsiElement.kt`、`api/LanguagePlatformApi.kt` | ✗ 未完成 |
 | 90 | `reference/core-api/src/com/intellij/psi/ResolveResult.java` | 根目录 PSI API | `psi/api/PsiReference.kt`（PsiResolveResult / SnapshotPsiResolveResult）；`psi/api/PsiResolution.kt`（resolver/outcome 消费侧） | ✗ 未完成 |
 | 91 | `reference/core-api/src/com/intellij/psi/ResolveState.java` | 根目录 PSI API | `psi/api/PsiResolution.kt`（PsiResolveState；仅概念映射） | ✗ 未完成 |
-| 92 | `reference/core-api/src/com/intellij/psi/ResolvingHint.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 92 | `reference/core-api/src/com/intellij/psi/ResolvingHint.java` | 根目录 PSI API | `psi/api/PsiReference.kt`（PsiReference；缺少目标类型提示契约） | ✗ 未完成 |
 | 93 | `reference/core-api/src/com/intellij/psi/SmartPointerManager.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 94 | `reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 95 | `reference/core-api/src/com/intellij/psi/SmartPsiFileRange.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -1716,3 +1716,66 @@ class PsiResolveState(values: Map<String, Any?> = emptyMap()) {
 - [ ] 只有 API、语义测试、真实调用链和性能证据齐备后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 已有不可变 String-key processor state，但没有 ResolveState 的 typed Key、默认值 Key 或 putAll 合并语义；当前只能认定为概念层部分映射。
+
+
+## 3.19 ResolvingHint.java 逐 API 审计（第十九个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/ResolvingHint.java`
+
+### 参考源码公开契约
+
+参考文件声明一个独立接口：
+
+```java
+public interface ResolvingHint {
+  boolean canResolveTo(@NotNull Class<? extends PsiElement> elementClass);
+}
+```
+
+其语义是：reference 可以实现该接口，针对给定的 PSI 元素运行时类型回答“是否可能解析到该类型”。参数是非 null 的 `Class<? extends PsiElement>`，返回值是布尔值。参考源码注释明确将其定位为 Java method searcher 性能 workaround：在搜索器尚未完全遵循 `PsiReference.isReferenceTo(PsiElement)` 契约时，提前过滤不可能的目标类型；注释同时说明该 workaround 未来可能移除。
+
+该接口本身不执行 resolve，不返回候选，不承诺目标一定可解析，也不替代 `isReferenceTo` 的最终语义判断。
+
+### ZeroStudio 生产实现对照
+
+本轮检查：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiReference.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiResolution.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiSmartPointers.kt`
+
+当前 `PsiReference` 提供 `resolve()`、`isReferenceTo(target)` 和 completion `variants()`；`PsiPolyVariantReference` 提供 `multiResolve()` 并按 valid result 检查目标。未发现 reference 目标类型预筛选接口，也没有 `canResolveTo(Class)`、KClass 等价入口或类型提示被搜索器消费的调用链。
+
+`PsiResolveState` 是 processor 上下文，不是目标类型提示；`PsiElementAnchorResolver` 和 smart pointer 负责按稳定锚点重绑定元素，也不提供 reference 的候选目标类型约束。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | 独立 ResolvingHint 接口 | 未发现 | ✗ | 没有目标类型提示接口。 |
+| 2 | canResolveTo 方法 | 未发现 | ✗ | PsiReference 没有该方法或扩展契约。 |
+| 3 | 参数为 PsiElement 子类 Class | 未发现 | ✗ | 没有 Class/KClass 类型参数入口。 |
+| 4 | 返回 Boolean | 未发现 | ✗ | 没有类型可解析性判断。 |
+| 5 | 可由 PsiReference 实现 | PsiReference 无该父接口 | ✗ | Reference 实现无法声明类型提示能力。 |
+| 6 | 仅作候选类型预筛选，不替代 resolve/isReferenceTo | 现有 resolve/isReferenceTo | PARTIAL | 最终解析/引用判断存在，但没有提示与最终判断的分层契约。 |
+| 7 | 搜索器消费提示以减少不必要查询 | 未发现消费点 | ✗ | 没有搜索器接线或性能证据。 |
+
+### 关键语义边界
+
+1. **提示不是解析结果**：`canResolveTo` 返回 false 只表示该 reference 不可能指向该类目标；返回 true 也不证明实际存在目标，调用方仍必须执行 resolve 或 isReferenceTo。
+2. **优化接口不应成为正确性依赖**：参考注释将它描述为 workaround。ZeroStudio 若新增此能力，搜索器必须在 hint 缺失时回退正常语义路径，且 hint 不能过滤掉真实可解析目标。
+3. **类型边界必须清晰**：参数应限定为 PSI element 类型，而不是任意 JVM Class；Kotlin API 可考虑 KClass 与 Java Class adapter，但要避免类型擦除或错误 cast。
+4. **性能收益需要证据**：该接口的价值是减少昂贵的候选搜索。只有搜索器真实消费，并通过基准证明减少工作量且不改变结果集合，才能认定完成。
+5. **不要把 completion variants 当作 hint**：completion 候选是实际展示数据；ResolvingHint 是目标类型可达性预判，两者语义不同。
+
+### 本文件完成条件
+
+- [ ] 决定是否保留这一历史性能 workaround，或在 ZeroStudio 搜索器设计中正式排除并记录原因。
+- [ ] 若实现，定义 `PsiResolvingHint` 或兼容接口，参数限定为 `Class<out PsiElement>` / 明确的 Kotlin 等价类型。
+- [ ] 明确 hint 的单向保证：false 必须意味着不可能解析到该类型；true 仅表示可能，不保证解析成功。
+- [ ] 将 hint 作为可选能力接入 reference 搜索器，缺失 hint 时必须走完整搜索路径。
+- [ ] 增加正/负类型判断、继承类型、接口类型、hint 缺失回退及结果不被错误过滤的测试。
+- [ ] 增加搜索基准或计数型测试，证明 hint 真实减少候选检查且不改变最终解析结果。
+- [ ] 只有接口、搜索器消费、正确性测试和性能证据齐备后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 已有 reference resolve/isReferenceTo 能力，但没有目标类型提示接口或搜索器消费证据；现阶段不能将其视为 ResolvingHint 的替代实现。
