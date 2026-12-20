@@ -12,6 +12,9 @@ import com.zerostudio.idea.editor.document.io.metadata.DocumentIoMetadataStore
 import com.zerostudio.idea.editor.document.io.metadata.LineEndingTracker
 import com.zerostudio.idea.editor.document.storage.PieceTreeEditorDocument
 import kotlinx.coroutines.CancellationException
+import java.io.FilterInputStream
+import java.io.InputStream
+import java.security.MessageDigest
 import java.util.UUID
 
 class StreamingDocumentLoader(
@@ -30,10 +33,12 @@ class StreamingDocumentLoader(
   ): DocumentLoadResult {
     val builder = PieceTreeDocumentBuilder(plan.charset)
     val lineEndings = LineEndingTracker()
+    val digest = MessageDigest.getInstance("SHA-256")
+    val fingerprintInput = DigestCountingInputStream(plan.inputStream, digest)
     var decodedCharacters = 0L
     try {
       val stats = decoder.decode(
-        input = BomCodec.strip(plan.inputStream, plan.bom),
+        input = BomCodec.strip(fingerprintInput, plan.bom),
         charset = plan.charset,
         invalidPolicy = if (plan.strictDecoding) InvalidByteSequencePolicy.REJECT else InvalidByteSequencePolicy.REPLACE,
         unmappablePolicy = if (plan.strictDecoding) UnmappableCharacterPolicy.REJECT else UnmappableCharacterPolicy.REPLACE,
@@ -57,6 +62,9 @@ class StreamingDocumentLoader(
         mapOf("LF" to eol.lf, "CRLF" to eol.crlf, "CR" to eol.cr),
         eol.map,
         eol.hasFinalNewline,
+      ).copy(
+        sourceFingerprintSha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) },
+        sourceFingerprintBytes = fingerprintInput.bytesRead,
       )
       val storage = builder.build()
       val pageSize = maxOf(plan.options.initialPageBytes, 4)
@@ -91,6 +99,45 @@ class StreamingDocumentLoader(
       throw cancelled
     } finally {
       plan.input.close()
+    }
+  }
+
+  private class DigestCountingInputStream(
+    input: InputStream,
+    private val digest: MessageDigest,
+  ) : FilterInputStream(input) {
+    var bytesRead: Long = 0L
+      private set
+
+    override fun read(): Int {
+      val value = super.read()
+      if (value >= 0) {
+        digest.update(value.toByte())
+        bytesRead = Math.addExact(bytesRead, 1L)
+      }
+      return value
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+      val count = super.read(buffer, offset, length)
+      if (count > 0) {
+        digest.update(buffer, offset, count)
+        bytesRead = Math.addExact(bytesRead, count.toLong())
+      }
+      return count
+    }
+
+    override fun skip(count: Long): Long {
+      if (count <= 0L) return 0L
+      val buffer = ByteArray(minOf(8192L, count).toInt())
+      var skipped = 0L
+      while (skipped < count) {
+        val read = read(buffer, 0, minOf(buffer.size.toLong(), count - skipped).toInt())
+        if (read < 0) break
+        if (read == 0) continue
+        skipped += read.toLong()
+      }
+      return skipped
     }
   }
 }
