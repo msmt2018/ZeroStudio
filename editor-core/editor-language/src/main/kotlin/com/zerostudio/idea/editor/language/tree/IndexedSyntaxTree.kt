@@ -323,14 +323,14 @@ class SyntaxTreeBuilder(
     require((type.shape == LanguageElementShape.FILE) == (id == rootId)) {
       "Only the designated root may use the file element type"
     }
+    val parent = parentId?.let { nodes[it] }
+    require(parentId == null || parent != null) {
+      "Parent must be added before child: " + parentId?.value
+    }
     require(nodes.putIfAbsent(id, MutableNode(id, typeId, range, parentId, textHash)) == null) {
       "Duplicate syntax node ID: " + id.value
     }
-    if (parentId != null) {
-      val parent = nodes[parentId]
-        ?: throw IllegalArgumentException("Parent must be added before child: " + parentId.value)
-      parent.children += id
-    }
+    parent?.children?.add(id)
     return this
   }
 
