@@ -95,6 +95,18 @@ object PsiTreeUtil {
     val secondIdentity = (second as? SnapshotPsiElement)?.snapshotIdentity
       ?: (second as? PsiFile)?.identity
     if (firstIdentity != secondIdentity) return null
+    if (firstIdentity == null) {
+      fun rootOf(element: PsiElement): PsiElement {
+        var root = element
+        var remaining = maxDepth
+        while (remaining-- > 0) {
+          val parent = root.parent ?: return root
+          root = parent
+        }
+        return root
+      }
+      if (rootOf(first) !== rootOf(second)) return null
+    }
     val ancestors = HashSet<com.zerostudio.idea.editor.language.api.ElementId>()
     var current: PsiElement? = first
     var depth = 0
