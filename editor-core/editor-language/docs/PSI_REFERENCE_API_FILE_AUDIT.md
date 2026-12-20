@@ -222,3 +222,33 @@ GitHub reference tree 当前递归盘点得到 **252 个 Java/Kotlin 源文件**
 - `78af87e895ecdf051672918b59bd190e1101f7a7`
 
 CI run `50614429116` 在当时仍处于运行中，且该 run 的 SHA 为修复前的 `9b624fe37f01bc176024a8804fc170eba043e5fa`。因此不能把这次修复描述为已通过 CI；必须等待包含 `78af87e` 的新验证结果。
+
+
+## 9. Tree Runtime 第二批实现
+
+新增：
+
+- `tree/IndexedSyntaxTree.kt`
+  - 不可变语法节点记录及半开字节范围。
+  - 节点 ID 索引、父子双向一致性、范围包含和循环校验。
+  - 强制单根树结构。
+  - 有界直接子节点分页、祖先链查询、最小包含节点查询。
+  - close 后拒绝访问。
+  - Single-flight Lazy Parse：并发调用共享一次解析、只发布不可变完整结果、递归解析检测、稳定失败状态。
+  - Conservative Incremental Reparse Policy：节点类型变化重建子树；类型不变且内容哈希和长度不变时复用；其它情况原位重解析。
+
+- `tree/IndexedSyntaxTreeTest.kt`
+  - 树索引、分页、最小包含节点和祖先查询。
+  - 非法父子引用及越界节点。
+  - 关闭后访问保护。
+  - Lazy Parse 单次执行、不可变发布、并发共享及失败不重试。
+  - 保守重解析策略。
+
+此实现仍是通用运行时底座，不等同于完整 Parser/AST 前端。当前尚未提供语法解析器执行、token 到节点构建、跨版本节点 ID 复用算法、结构快照桥接、错误恢复策略及真实语言接线。上述项目仍保留在 pending。
+
+## 10. 当前提交验证边界
+
+- 新增 Tree runtime 与测试源码已提交到当前分支。
+- 最新分支 HEAD 需要以 GitHub branch 查询结果为准。
+- 已启动的 Editor Language CI 运行基于旧提交 `a02d03cee8295b9549f12926407d50ea6510a6f7`，不包含第二批 Tree runtime 文件。
+- 因此第二批源码目前状态为 SOURCE，不得标记为 BUILD_VERIFIED 或 TESTED。
