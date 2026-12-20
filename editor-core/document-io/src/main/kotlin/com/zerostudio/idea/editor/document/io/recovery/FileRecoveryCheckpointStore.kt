@@ -34,50 +34,57 @@ class FileRecoveryCheckpointStore(
   ): RecoveryCheckpoint = withContext(Dispatchers.IO) {
     require(journalSequence >= 0L)
     Files.createDirectories(directory)
-    val base = "${snapshot.documentId.value}-${snapshot.version.value}"
+    val base = "${snapshot.documentId.value}-${snapshot.version.value}-${journalSequence}-${System.nanoTime()}"
     val destination = directory.resolve("$base.checkpoint")
-    val temporary = directory.resolve("$base.${System.nanoTime()}.tmp")
-    val digest = MessageDigest.getInstance("SHA-256")
-    var offset = 0L
-    var bytesWritten = 0L
-    FileOutputStream(temporary.toFile()).use { output ->
-      while (offset < snapshot.byteLength) {
-        coroutineContext.ensureActive()
-        val chunk = snapshot.read(
-          TextRange(TextOffset(offset), TextOffset(snapshot.byteLength)),
-          readBufferBytes,
-        )
-        check(chunk.range.end.byteOffset > offset) { "Checkpoint snapshot read made no progress" }
-        val bytes = chunk.text.toByteArray(Charsets.UTF_8)
-        output.write(bytes)
-        digest.update(bytes)
-        bytesWritten = Math.addExact(bytesWritten, bytes.size.toLong())
-        offset = chunk.range.end.byteOffset
+    val temporary = directory.resolve("$base.tmp")
+    try {
+      val digest = MessageDigest.getInstance("SHA-256")
+      var offset = 0L
+      var bytesWritten = 0L
+      FileOutputStream(temporary.toFile()).use { output ->
+        while (offset < snapshot.byteLength) {
+          coroutineContext.ensureActive()
+          val chunk = snapshot.read(
+            TextRange(TextOffset(offset), TextOffset(snapshot.byteLength)),
+            readBufferBytes,
+          )
+          check(chunk.range.end.byteOffset > offset) { "Checkpoint snapshot read made no progress" }
+          val bytes = chunk.text.toByteArray(Charsets.UTF_8)
+          output.write(bytes)
+          digest.update(bytes)
+          bytesWritten = Math.addExact(bytesWritten, bytes.size.toLong())
+          offset = chunk.range.end.byteOffset
+        }
+        output.flush()
+        output.fd.sync()
       }
-      output.flush()
-      output.fd.sync()
+      moveCommitted(temporary, destination)
+      val checkpoint = RecoveryCheckpoint(
+        documentId = snapshot.documentId,
+        documentVersion = snapshot.version,
+        sourceUri = metadata.resource.uri.toString(),
+        sourceBaseRevision = metadata.resource.providerRevision,
+        journalSequence = journalSequence,
+        contentPath = destination.toString(),
+        contentBytes = bytesWritten,
+        sha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) },
+        charsetName = metadata.encoding.sourceEncoding.canonicalName,
+        bomName = metadata.encoding.sourceBom.name,
+        hasFinalNewline = metadata.hasFinalNewline,
+        lineTerminatorCount = metadata.lineEndingMap.lineTerminatorCount,
+        lineEndingPackedBytes = metadata.lineEndingMap.packedBytes(),
+        outputCharsetName = metadata.encoding.outputEncoding.canonicalName,
+        outputBomName = metadata.encoding.outputBom.name,
+        preserveMixedLineEndings = metadata.preserveMixedLineEndings,
+      )
+      writeMetadata(checkpoint)
+      checkpoint
+    } catch (failure: Throwable) {
+      Files.deleteIfExists(temporary)
+      Files.deleteIfExists(destination)
+      Files.deleteIfExists(metadataPath(destination))
+      throw failure
     }
-    moveCommitted(temporary, destination)
-    val checkpoint = RecoveryCheckpoint(
-      documentId = snapshot.documentId,
-      documentVersion = snapshot.version,
-      sourceUri = metadata.resource.uri.toString(),
-      sourceBaseRevision = metadata.resource.providerRevision,
-      journalSequence = journalSequence,
-      contentPath = destination.toString(),
-      contentBytes = bytesWritten,
-      sha256 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xFF) },
-      charsetName = metadata.encoding.sourceEncoding.canonicalName,
-      bomName = metadata.encoding.sourceBom.name,
-      hasFinalNewline = metadata.hasFinalNewline,
-      lineTerminatorCount = metadata.lineEndingMap.lineTerminatorCount,
-      lineEndingPackedBytes = metadata.lineEndingMap.packedBytes(),
-      outputCharsetName = metadata.encoding.outputEncoding.canonicalName,
-      outputBomName = metadata.encoding.outputBom.name,
-      preserveMixedLineEndings = metadata.preserveMixedLineEndings,
-    )
-    writeMetadata(checkpoint)
-    checkpoint
   }
 
   override suspend fun openContent(checkpoint: RecoveryCheckpoint): java.io.InputStream =
