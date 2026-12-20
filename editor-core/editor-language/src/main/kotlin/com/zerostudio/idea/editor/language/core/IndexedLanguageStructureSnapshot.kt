@@ -10,6 +10,7 @@ import com.zerostudio.idea.editor.language.api.ElementTraversalRequest
 import com.zerostudio.idea.editor.language.api.LanguageElementVisitor
 import java.util.ArrayDeque
 import java.util.Collections
+import java.util.LinkedHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
