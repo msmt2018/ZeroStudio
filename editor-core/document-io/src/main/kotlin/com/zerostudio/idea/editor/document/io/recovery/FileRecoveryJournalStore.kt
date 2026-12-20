@@ -41,7 +41,7 @@ class FileRecoveryJournalStore(
 
   override suspend fun validPrefixBytes(): Long? = mutex.withLock {
     ensureOpen()
-    withContext(Dispatchers.IO) {
+    withContext(runtime.dispatchers.read) {
       if (!Files.exists(path)) return@withContext 0L
       var validBytes = 0L
       CountingInputStream(BufferedInputStream(Files.newInputStream(path))).use { input ->
@@ -63,7 +63,7 @@ class FileRecoveryJournalStore(
 
   override suspend fun lastRecord(): RecoveryRecord? = mutex.withLock {
     ensureOpen()
-    withContext(Dispatchers.IO) {
+    withContext(runtime.dispatchers.read) {
       var last: RecoveryRecord? = null
       if (Files.exists(path)) BufferedInputStream(Files.newInputStream(path)).use { input ->
         while (true) {
@@ -77,14 +77,14 @@ class FileRecoveryJournalStore(
 
   override suspend fun sync() = mutex.withLock {
     ensureOpen()
-    withContext(Dispatchers.IO) {
+    withContext(runtime.dispatchers.write) {
       if (Files.exists(path)) FileChannel.open(path, WRITE).use { it.force(true) }
     }
   }
 
   override suspend fun forEachRecord(consumer: suspend (RecoveryRecord) -> Unit) = mutex.withLock {
     ensureOpen()
-    withContext(Dispatchers.IO) {
+    withContext(runtime.dispatchers.read) {
       if (Files.exists(path)) BufferedInputStream(Files.newInputStream(path)).use { input ->
         while (true) {
           val record = codec.readRecord(input) ?: break
@@ -97,7 +97,7 @@ class FileRecoveryJournalStore(
   override suspend fun truncateAfter(sequence: Long) = mutex.withLock {
     ensureOpen()
     require(sequence >= 0L)
-    withContext(Dispatchers.IO) {
+    withContext(runtime.dispatchers.write) {
       if (!Files.exists(path)) return@withContext
       val temporary = path.resolveSibling(path.fileName.toString() + ".compact.tmp")
       BufferedInputStream(Files.newInputStream(path)).use { input ->
@@ -124,7 +124,7 @@ class FileRecoveryJournalStore(
 
   override suspend fun delete() = mutex.withLock {
     ensureOpen()
-    withContext(Dispatchers.IO) { Files.deleteIfExists(path); Unit }
+    withContext(runtime.dispatchers.write) { Files.deleteIfExists(path); Unit }
   }
 
   override fun close() { closed.set(true) }
