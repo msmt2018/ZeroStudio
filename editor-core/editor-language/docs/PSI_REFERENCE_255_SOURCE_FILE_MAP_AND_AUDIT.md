@@ -1067,3 +1067,106 @@ ZeroStudio 当前候选：
 - [ ] 只有逐项行为与所选兼容策略均有生产实现及测试证据，并通过最新 HEAD CI 后，才可标记 ✓ 已完成开发。
 
 **当前状态：✗ 未完成。** ZeroStudio 目前只有单一提交后树事件模型，尚不具备参考事件字段面、12 个 before/after 回调、标准 property tokens、文件 nullable/偏移语义和事件生命周期/失效保证。
+
+
+## 3.11 PsiTreeChangeListener.java 逐 API 审计（第十一个根级文件）
+
+参考文件：`reference/core-api/src/com/intellij/psi/PsiTreeChangeListener.java`
+
+配套管理入口：`reference/core-api/src/com/intellij/psi/PsiManager.java`；配套事件载体：`reference/core-api/src/com/intellij/psi/PsiTreeChangeEvent.java`。
+
+### 参考源码公开契约
+
+`PsiTreeChangeListener` 是继承 Java `EventListener` 的监听器接口，用于接收项目 PSI 树变化通知。接口声明 12 个独立回调，before 与 after 分别表达变更前、变更后观察点；具体事件数据通过 `PsiTreeChangeEvent` 提供。接口文档要求尽量避免在 PSI 事件中执行处理，并明确给出后台可调用监听注册入口的引用。
+
+| # | API / 回调 | 参考源码明确契约 |
+|---:|---|---|
+| 1 | `extends EventListener` | 标记为 Java 事件监听器接口；不是单一 Kotlin 函数回调。 |
+| 2 | `beforeChildAddition(event)` | child 加入树之前调用；event 提供 parent 与 child。 |
+| 3 | `beforeChildRemoval(event)` | child 从树移除之前调用；event 提供 parent 与待移除 child。 |
+| 4 | `beforeChildReplacement(event)` | child 被另一个元素替换之前调用；通过 oldChild 表示将被替换元素。 |
+| 5 | `beforeChildMovement(event)` | child 改变 parent 或在同一 parent 内改变位置之前调用；提供 child、oldParent、newParent。 |
+| 6 | `beforeChildrenChange(event)` | 指定节点的多个 children 发生批量变化之前调用；提供 parent。 |
+| 7 | `beforePropertyChange(event)` | 元素属性改变之前调用；提供 element、propertyName、oldValue。 |
+| 8 | `childAdded(event)` | 新 child 加入树之后调用；提供 parent 与新增 child。 |
+| 9 | `childRemoved(event)` | child 移除之后调用；被移除 child 已失效，只能安全调用 equals/hashCode/isValid，不能读取其 PSI 内容。 |
+| 10 | `childReplaced(event)` | child 替换之后调用；提供 parent、oldChild、newChild；oldChild 已失效。 |
+| 11 | `childrenChanged(event)` | 指定节点的 children 批量变化之后调用；提供 parent。 |
+| 12 | `childMoved(event)` | child 改变 parent 或同一 parent 内位置之后调用；提供 child、oldParent、newParent。 |
+| 13 | `propertyChanged(event)` | 元素属性变化之后调用；提供 element、propertyName、oldValue、newValue。 |
+| 14 | `EP` | 项目扩展点常量，类型 `ProjectExtensionPointName<PsiTreeChangeListener>`，名称为 `com.intellij.psi.treeChangeListener`。 |
+
+### PsiManager 注册、调度与生命周期契约
+
+监听器本身不定义注册、线程或 dispose 机制；这些语义由配套 `PsiManager` API 明确：
+
+| # | 注册/管理 API | 参考源码明确契约 |
+|---:|---|---|
+| 1 | `addPsiTreeChangeListener(listener)` | deprecated；回调在 EDT；没有 parent Disposable 参数，存在手动移除/泄漏风险。 |
+| 2 | `addPsiTreeChangeListener(listener, parentDisposable)` | 回调在 EDT；parent Disposable dispose 后自动移除监听器。文档建议考虑后台可调用版本。 |
+| 3 | `addPsiTreeChangeListenerBackgroundable(listener, parentDisposable)` | Experimental；回调可在任意线程；parent Disposable dispose 后自动移除监听器。 |
+| 4 | `removePsiTreeChangeListener(listener)` | deprecated；显式移除监听器的旧式入口。 |
+| 5 | listener 扩展点 | 通过项目扩展点注册监听器；它与针对某个 manager 实例调用 add 方法是不同的扩展注册机制。 |
+
+参考源码没有为所有监听器回调承诺固定线程：EDT 约束属于普通带 Disposable 的注册重载；后台可调用重载明确允许任意线程。实现消费者不能仅依据接口类型假定 EDT，也不能在后台重载中直接访问 EDT-only UI 状态。参考 API 也没有在本接口中定义回调异常隔离、并发回调顺序、重复注册去重或 listener 自身的 close 方法；这些不能从源码推断为平台保证。
+
+### ZeroStudio 生产实现对照
+
+本轮检查的生产文件：
+
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiTreeEvents.kt`
+- `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiManager.kt`
+
+当前 ZeroStudio listener 是单方法 `fun interface PsiTreeChangeListener { fun onTreeChanged(event) }`，事件类型为不可变 `PsiTreeChangeEvent`，发布接口提供 `subscribe(documentId?, listener)` 与 `publish(event)`。订阅句柄 `PsiTreeChangeSubscription` 继承 `AutoCloseable`，以 `close()` 取消订阅。Workspace 级 `PsiManager.subscribeTreeChanges` 先检查 manager 未关闭，再委托 publisher 订阅。
+
+`AbstractPsiManager.close()` 使用 `AtomicBoolean.compareAndSet(false, true)` 保证 `onDispose()` 仅由首次 close 调用；但当前抽象基类本身没有保存订阅句柄集合，也没有显示证明在 manager close 时批量取消由其建立的 tree subscriptions。它将订阅生命周期管理留给 publisher/具体实现或调用者。现有代码也未声明回调 dispatcher、EDT/后台线程语义、回调顺序、并发策略或 listener 异常处理。
+
+### 逐项一致性结论
+
+| # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
+|---:|---|---|:---:|---|
+| 1 | Java EventListener 监听器类型 | Kotlin 单方法 fun interface | ✗ | 可函数式使用，但接口类型及 Java 监听器继承契约不同。 |
+| 2 | beforeChildAddition | 无 | ✗ | 不能在结构提交前观察 child addition。 |
+| 3 | beforeChildRemoval | 无 | ✗ | 不能在移除前观察 parent/child。 |
+| 4 | beforeChildReplacement | 无 | ✗ | 无替换前回调及 oldChild 事件载体。 |
+| 5 | beforeChildMovement | 无 | ✗ | 无移动前回调及 old/new parent 事件。 |
+| 6 | beforeChildrenChange | 无 | ✗ | 无批量 children 变化前回调。 |
+| 7 | beforePropertyChange | 无 | ✗ | 无属性变化前回调。 |
+| 8 | childAdded | 只有通用 committed event | ✗ | 没有专门回调；消费者需检查 kind，且事件数据不足以完整表达 child 对象语义。 |
+| 9 | childRemoved | 只有通用 committed event | ✗ | 没有专门回调，也未声明移除元素失效后的安全访问契约。 |
+| 10 | childReplaced | ELEMENT_REPLACED kind | ✗ | 有类别但没有 oldChild/newChild 双端独立身份字段与回调契约。 |
+| 11 | childrenChanged | CHILDREN_CHANGED kind | PARTIAL | 有批量变化 kind，但没有专门回调、parent 对象语义及其阶段约束。 |
+| 12 | childMoved | ELEMENT_MOVED kind | PARTIAL | 有移动 kind 与 parent ID 字段，但无专门回调，亦未完整定义 child 与 revision 绑定。 |
+| 13 | propertyChanged | PROPERTY_CHANGED kind | PARTIAL | 有通用 kind/propertyName/字符串值，但没有专门回调和 before/after 阶段。 |
+| 14 | 项目扩展点 EP | 未发现对应生产扩展点 | ✗ | 没有 Project/Workspace extension point 注册模型；若不移植，应标记为平台差异。 |
+| 15 | 默认 listener 回调 EDT | 未声明 dispatcher | ✗ | 无 EDT 保证或替代的 UI dispatcher 契约。 |
+| 16 | Disposable 自动移除 | AutoCloseable subscription | PARTIAL | 有显式 close token；尚无证据证明 owner disposal 自动 close 所有订阅。 |
+| 17 | Backgroundable 任意线程重载 | 未声明 | ✗ | 没有显式线程模式/任意线程 API；当前 publisher 调用线程语义未在接口中约束。 |
+| 18 | deprecated 无 owner 注册与手动移除 | 无对应重载 | ✗ | 未实现旧式入口；可选择不兼容 deprecated API，但需在兼容策略中说明。 |
+| 19 | listener 异常/并发行为 | 未声明 | ✗ | 未定义异常是否中断其他 listener、重入、并发 publish、回调顺序与串行化。 |
+| 20 | 避免事件回调重负载处理 | 文档强调 committed changes | PARTIAL | 事件不可变且 after-only 有利于隔离，但未提供回调耗时/禁止阻塞等规范。 |
+
+### 关键语义边界
+
+1. **12 个回调不是 12 种可随意归并的枚举标签**：before 回调在修改前观察旧树状态；after 回调观察提交后的状态。若 ZeroStudio 继续采用 after-only 模型，应明确这是有意的安全/架构差异，不能宣称 listener API 等价。
+2. **回调阶段与事务失败**：若将来增加 before callbacks，必须先定义变更失败、取消、回滚时 before 是否已经发出、是否有 abort/rollback 通知，以及 listener 异常能否阻断 PSI commit。参考接口本身没有定义这些额外机制，ZeroStudio 不能臆造兼容语义。
+3. **线程模式必须是注册契约**：参考普通注册重载明确 EDT，backgroundable 重载明确任意线程。ZeroStudio 当前 `subscribe` 未说明执行线程，调用者无法安全判断是否可访问 UI，也无法选择调度方式。
+4. **Disposable 与 AutoCloseable 不自动等价**：AutoCloseable 只证明调用者可主动 close；Disposable overload 还要求 owner 生命周期结束时自动注销。Manager close 是否释放订阅、publisher close 是否存在、close 与 publish 并发如何处理均需实现并测试。
+5. **扩展点与实例订阅不同**：EP 是项目级扩展注册机制；不能用普通 publisher subscribe 的存在来证明扩展点等价。若 ZeroStudio 不需要第三方平台扩展，应在兼容范围中明确排除。
+6. **失效节点约束**：childRemoved/childReplaced 的旧 child 已失效。ZeroStudio ID 事件应绑定 previous/current revision，并禁止通过当前 snapshot 将旧 ID 当作仍有效节点解析；如果提供历史 snapshot 访问，需定义保留期限与过期结果。
+7. **事件处理应轻量**：参考接口文档要求尽量避免处理 PSI events。ZeroStudio 应将监听回调定位为失效标记/调度刷新，不应在发布线程同步执行大规模遍历、索引或 UI 工作。
+8. **异常与并发是待定义项**：参考 listener API 未声明 listener 异常隔离和并发排序保证。ZeroStudio 应明确自己的策略（例如逐 listener 隔离异常、订阅快照、串行或并发发布），并以测试验证，不得将任何一种策略写成 IntelliJ 参考契约。
+
+### 本文件完成条件
+
+- [ ] 决定并记录 ZeroStudio 的兼容目标：完整 12 回调，或明确采用 after-only committed listener 并列出差异。
+- [ ] 若实现完整回调，分别定义 6 个 before 与 6 个 after 回调的数据字段、阶段可见性与调用顺序；不能仅用 enum 名称替代字段契约。
+- [ ] 若采用 after-only，补齐 add/remove/replace/move/batch/property 的 typed event payload，尤其 replace old/new child identity。
+- [ ] 为 listener 注册增加明确 dispatcher/thread mode；区分 UI/EDT 与后台任意线程回调。
+- [ ] 定义 Workspace/Manager owner 关闭时自动取消订阅；处理 close 与 publish 并发、重复 close、重复注册和 listener 异常隔离。
+- [ ] 定义是否支持项目扩展点；若不支持，将其列入平台专属排除项。
+- [ ] 为失效 child 的 previous revision 身份、不可解析行为和事件处理轻量原则增加 API 文档。
+- [ ] 增加测试覆盖 12 回调或 after-only 兼容策略、线程调度、Disposable/owner 生命周期、异常隔离、并发 publish/close 和 revision 绑定。
+- [ ] 所有纳入兼容范围的行为具备生产实现与测试证据，并通过最新 HEAD CI 后，才可标记 ✓ 已完成。
+
+**当前状态：✗ 未完成。** ZeroStudio 当前只有通用提交后事件 listener 与可关闭订阅句柄；缺少 12 个独立 before/after 回调、线程模式、owner 自动注销保证及项目扩展点契约。
