@@ -1,419 +1,730 @@
-# editor-language：完整语言智能平台架构、能力目录、应用场景与实施路线
+# editor-language：PSI 级语言平台长期战略与重构路线
 
-> 状态：DESIGN / SPEC。本文定义目标架构和验收标准，不表示所列能力已经实现。
+> 状态：STRATEGY / ARCHITECTURE / ROADMAP。本文是 editor-language 的长期目标基线，不代表其中任何未实现能力已经落地。
 > 模块：`:editor-core:editor-language`
-> 参考：IntelliJ IDEA / IntelliJ Platform、Visual Studio Code Extension API、Android Studio 公开产品与开发者文档。
-> **硬边界：不包含 TSH/Tree-sitter 高亮执行引擎及绘制；不包含任何 LSP 协议、Client、Server、Transport、JSON-RPC、LSP Provider/Adapter 或服务器进程管理源码。全部 LSP 源码唯一归属 `:editor-core:editor-lsp`。**
-
-## 0. 目标：从语言能力注册表升级为 Language Intelligence Platform
-
-本模块是 ZeroStudio 面向代码编辑器、IDE、DSL、脚本、配置文件和工程分析的长期语言基础设施。它不是 LanguageId + Profile + 几个 Provider 的轻量注册表。
-
-参考成熟产品时借鉴能力和架构思想，不照搬内部实现：
-- **IntelliJ IDEA / IntelliJ Platform**：PSI/AST 思想、Resolve、Reference、Stub Index、Code Insight、Inspection、Intention、Quick Fix、Refactoring、Structure View、Language Injection、Live Templates。
-- **Visual Studio Code**：Declarative/Programmatic Language Features、Document Selector、Completion、Hover、Signature Help、Definition、References、Code Actions、CodeLens、Inlay Hints、Folding、Document Links、Formatting、Semantic Tokens、Snippets、Workspace Symbols 和扩展贡献模型。
-- **Android Studio**：继承 IntelliJ 平台语言能力，并在宿主/Android 专用模块增加 Android Project Model、Gradle、Manifest、资源、布局、Compose、Lint 和构建上下文。
-
-产品功能不等于模块所有权。编辑器绘制、文档写入、LSP、Android 工程模型和 UI 工具窗口必须留在各自模块；editor-language 提供语言侧模型、分析、能力契约和本地 Provider 基础。
-
-### 0.1 设计原则
-
-1. Language-first：以语言身份、版本、方言和文件上下文组织能力。
-2. Structure + Semantics：语法结构事实与语义结论分层，AST 节点不等于语义解析结果。
-3. Capability-oriented：以稳定 Capability ID 描述功能。
-4. Provider-neutral：ATS、Regex、Compiler、Metadata、Index、规则和自定义引擎可以提供能力；LSP 实现不属于本模块。
-5. Incremental by design：支持增量、范围请求、失效传播和版本校验。
-6. Large-document safe：使用 editor-api 稳定快照/范围读取，不默认展平整份文档。
-7. Read/compute separated from mutation：分析 Provider 不直接改文档；修改交给 runtime/document transaction。
-8. Deterministic and explainable：结果包含来源、证据、置信度、版本、完整性和失败原因。
-9. Degradable：索引未就绪、编译器缺失或规则超预算时保留本地编辑能力。
-10. Host-neutral：不将 Android Context、Activity、Intent、Service、UI、文件系统和进程启动塞入核心语言模型。
-11. Extensible but safe：扩展具备版本、能力声明、预算、权限边界、冲突处理和卸载语义。
-12. No false completion：SPEC、API、实现、接线、测试、设备验证和性能验收分别记录。
-
-## 1. 模块职责和硬边界
-
-### 1.1 editor-language 负责
-
-- 语言身份、别名、语言家族、方言、文件匹配和语言识别。
-- Language Descriptor、Profile、配置继承/覆盖、版本和兼容性。
-- Grammar/Parser 描述性元数据、结构模型契约和外部结构引擎适配契约。
-- 中立语言结构模型：节点、Token/Trivia 元数据、声明、作用域、Reference、语法错误和结构范围。
-- 语言能力目录、依赖关系、可用性和功能开关。
-- Provider SPI、注册、发现、选择、路由、组合、调度、取消和生命周期。
-- 文件内结构分析、符号提取、作用域/引用分析及语言级规则。
-- Folding、Outline、Delimiter、Text Object、结构导航、Completion 等可由本地 Provider 实现的能力。
-- 通用语义结果模型：Definition、References、Diagnostics、Code Actions 等中立结果；不定义 LSP 协议或专用适配契约。
-- Inspection、Quick Fix 建议、重构分析、格式化分析和 Edit Plan 模型。
-- 语言级索引模型/Provider 契约；实际 Workspace 持久化索引引擎可独立实现。
-- 嵌入语言、模板语言、注入语言及多语言文档范围映射。
-- Snippet/Template、代码生成模板、Postfix/Live Template 的语言侧定义。
-- 语言包、规则包、Profile 包和自定义 DSL 扩展模型。
-- 性能预算、缓存键、结果 provenance、观测数据和测试夹具。
-
-### 1.2 明确不负责
-
-| 内容 | 正确归属 |
-|---|---|
-| TSH Parser/Compiler/Executor/Native Runtime、Tree-sitter JNI/NDK、Native Tree 生命周期 | Windbell TSH / 独立 Tree-sitter 引擎及其独立适配边界 |
-| TSH/ATS 高亮 Query 执行、Highlight Capture、高亮缓存、语法颜色和主题映射 | 独立高亮模块/现有高亮引擎 |
-| TextStyle、Decoration、Canvas、Viewport、Inline UI 绘制 | `:editor-core:editor-presentation` |
-| 文档真相、Piece Tree、文档事务、分页、文件读写和恢复 | editor-api、document-engine、document-paging、document-io |
-| LSP 协议、LSP4J、JSON-RPC、Client、Server、Transport、会话、进程管理、LSP Provider/Adapter | **`:editor-core:editor-lsp`，全部 LSP 源码统一归属** |
-| Android Context/Activity/Service/Intent、Android 文件/权限和进程启动 | App/Android 宿主适配模块 |
-| Gradle Tooling、Android Project Model、Manifest/资源/Compose 专用模型 | Android/Project 专用模块 |
-| 终端、构建、调试器、包管理器、设备管理 | 对应工程工具模块 |
-| 应用 WorkspaceEdit、写文件、跨文件事务和撤销栈 | editor-runtime、document-engine、document-io、宿主事务 |
-| 诊断列表、Problems 面板、工具窗口和设置 UI | editor-presentation / App |
-
-### 1.3 LSP 严格边界
-
-editor-language 不依赖 editor-lsp，不定义 LSP 专用 SPI、Provider、Adapter、Session、Protocol DTO 或 Transport API。上层宿主可同时依赖两个模块，负责把 editor-lsp 结果映射到编辑器中立功能展示/动作模型。该映射属于宿主集成层或 editor-lsp 对外 facade，不得放入 editor-language。
-
-不得以“通用 Provider”名义创建实际承载 LSP 请求/响应的接口；通用语言模型不得暴露 LSP 方法名、协议对象或生命周期。
-
-## 2. 总体架构
-
-逻辑层次（不意味着立即拆成 Gradle 子模块）：
-
-1. **Language Foundation**：Identity、Descriptor、Profile、Version、Language Matching。
-2. **Syntax & Structure**：Grammar metadata、Syntax Model、Structure Snapshot、Embedded Language。
-3. **Semantic Model**：Symbol、Scope、Reference、Type Fact、Resolution、Import/Module。
-4. **Capability Platform**：Capability Catalog、Provider SPI、Registry、Router、Scheduler、Lifecycle。
-5. **Code Intelligence**：Completion、Navigation、Inspection、Quick Fix、Refactoring、Formatting。
-6. **Workspace Intelligence Contracts**：Index、Project Context、Dependency/Call/Type Graph 的语言侧契约。
-7. **Language Extension Ecosystem**：Language Pack、Rule Pack、Template、Custom DSL、Extension Manifest。
-8. **Runtime Support**：Incremental Invalidation、Cache、Budget、Metrics、Trace、Cancellation。
-9. **Host Integration Boundary**：中立 facade/结果；宿主装配 editor-lsp、Project Model、Runtime 和 Presentation。
-
-```text
-Document / Project Context
-          |
- Language Detection
-          |
- Descriptor + Profile
-          |
- Capability Snapshot
-          |
- Provider Registry
-          |
- Capability Router / Scheduler
-     /       |        \
-   ATS     Regex    Compiler
- Structure  Text     / Index
-     \       |       /
-     Neutral Language Results
-          |
- Version / Range / Budget Validation
-          |
- editor-runtime / Host
-          |
- Presentation / Document
-```
-
-LSP 不出现在 Provider 实现树中。宿主可旁路组合 editor-lsp 结果，但不得将其实现塞入本模块。
-
-## 3. Language Foundation
-
-### 3.1 Language Identity
-
-Canonical LanguageId、Display Name、Aliases、Language Family、Dialect、Variant、Version Range、Extension、Compound Extension、File Name Pattern、MIME、Shebang、有限前缀 Content Signature、扩展名冲突消歧、用户显式覆盖、文件/项目/嵌入区域识别、Unknown/Ambiguous/Unsupported/Detected 状态、识别证据和 ID 迁移。
-
-### 3.2 Language Descriptor
-
-描述 ID、名称、家族、方言、别名、版本、文件匹配、注释/括号/缩进元数据、声明/作用域/导入结构元数据、Grammar/Compiler/Schema 标识、默认能力、兼容性、语言包版本、来源、许可证和校验和。不得持有 Parser 实例、Android Context、文档快照或 Native handle。
-
-### 3.3 Language Profile
-
-表达当前文件/项目的有效语言环境：LanguageId、Dialect、Language Version、Grammar/Parser 选择元数据、编译目标/参数/宏/include path、缩进/换行/注释/括号/格式化规则、Feature Flags、Provider 策略/预算、Embedded Language 规则、配置来源、Profile Revision/Hash。优先级：显式文件设置 > 项目 > 用户 > 内置默认；安全限制不可被项目配置静默放宽。
-
-### 3.4 Language Configuration
-
-借鉴 VS Code declarative configuration：Line/Block Comment、Brackets、Auto Closing/Surrounding Pairs、Indentation/On Enter Rules、Word Pattern/Boundary、Folding Marker、Electric Characters、Auto Indent、Comment Toggle、Smart Enter 规则元数据。颜色绘制不属于本模块。
-
-## 4. Syntax & Structure
-
-### 4.1 中立结构模型（借鉴 PSI 思想，不复制 PSI）
-
-SyntaxNode（类型、父子关系、全局范围、语法状态）、Token/Trivia、Declaration、Scope、Reference、Import/Export、Syntax Error、Embedded Region。支持 partial tree、error recovery、lazy materialization 和按需结构访问；不要求每个 Provider 生成完整常驻对象密集 PSI 树。
-
-### 4.2 Grammar / Parser
-
-Grammar 元数据和兼容性、Parser Provider 选择、全量/增量/范围解析、错误恢复、不完整输入、Parse Snapshot、增量 Edit Mapping、坐标转换、Grammar ABI、预算、深度限制、取消和故障隔离。Tree-sitter/ATS 是外部结构引擎；本模块只消费结构事实。
-
-### 4.3 ATS 使用范围
-
-ATS 可用于 Folding、Outline、结构导航、声明/导入/调用/注解提取、Text Object、Expand/Shrink Selection、结构规则、Embedded Language 边界、Inline Candidate 锚点、Test/Function/Region 发现。
-
-ATS 不能单独证明类型正确性、重载解析、符号唯一身份、跨文件引用完整性、宏展开语义、重构行为安全或运行时行为。TSH 高亮 Query/Capture 不属于 ATS 结构 Provider 实现范围。
-
-## 5. Semantic Model
-
-### 5.1 Symbol
-
-SymbolId、Name、Qualified Name、Kind、Declaration/Name/Selection Range、Container、Parent、Visibility、Modifiers、Source Document/Revision、Origin、Confidence、Resolution State、Completeness。类型覆盖 Class、Interface、Object、Function、Method、Constructor、Property、Field、Variable、Parameter、Type Alias、Enum、Namespace、Module、Package、Macro、Label、Type Parameter、Annotation、Trait、Extension 等。
-
-### 5.2 Scope / Resolve / Reference
-
-Lexical/Block/Function/Class/Module Scope、Shadowing、Visibility、Import Alias、Declaration-to-Reference、Reference Candidates；状态 Resolved、Unresolved、Ambiguous、Partial、Stale；区分局部绑定和跨文件解析来源；支持增量失效。
-
-### 5.3 Type Facts
-
-Inferred/Declared/Expected Type、Generic Parameter/Argument、Subtype/Assignable Relation、Overload Candidate、Nullability、Mutability、Constness、Type Evidence/Provenance。必须标记来源和可信度，不能把 ATS 推断冒充 Compiler 结论。
-
-### 5.4 Module / Import
-
-Import、Export、Package、Namespace、Module Graph、Dependency Edge、Alias、Wildcard/Static Import、Unused/Unresolved Import、Circular Dependency Candidate、Build Target/Source Set 元数据。
-
-## 6. 完整语言功能目录
-
-### 6.1 语言识别和基础编辑
-Language/Dialect Detection、Language Configuration、Comment Toggle、Block Comment、Auto Indent、Smart Enter/Backspace、Bracket Matching、Pair Completion、Surround With、Word/Identifier Boundary、Folding Marker、Snippets、Tab Stops、Placeholder Navigation、Language-specific Key Action Metadata。
-
-### 6.2 结构分析与编辑
-Document Symbols/Outline、Folding Ranges、Breadcrumb Structure、Structure Navigation、Syntax-aware Expand/Shrink Selection、Text Objects（函数/参数/表达式/语句/块/注释）、Declaration/Statement Boundary、Import Grouping、Region Detection、Structural Search/Replace Pattern、Multi-cursor Structural Anchors、Embedded Region Navigation。
-
-### 6.3 Completion / IntelliSense
-Word/Symbol/Member/Type/Import/Keyword/Grammar/Path/File/Resource/Snippet Completion、Ranking、Filtering、Deduplication、Resolve/Detail/Documentation、Commit Character、Insert/Replace Range、Expected Type、Context-aware Completion、Session、Partial Result、Cancellation。
-
-### 6.4 Hover / Signature / Context
-Hover Documentation、Symbol Quick Documentation、Signature Help、Parameter Information、Type Information、Error Explanation、API/Library Documentation、Usage Examples、Resolve-on-demand Detail。
-
-### 6.5 Navigation / Find Usages
-Go to Declaration/Definition/Type Declaration/Implementation、Find References/Usages、File/Project Usages、Go to Symbol/Workspace Symbol、Related Symbol、Call Hierarchy、Type Hierarchy、Inheritance/Implementation Hierarchy、Super/Sub Declaration、Import/Module Navigation。
-
-### 6.6 Diagnostics / Inspections / Lint
-Syntax/Semantic/Compiler Diagnostics、Static Analysis、Code Style、Probable Bug、Performance、Security、Deprecated API/Compatibility、Unused Symbol/Import、Duplicate/Dead Code Candidate、Complexity/Maintainability、Suppression、Inspection Profile/Severity/Scope、Incremental/On-the-fly Analysis。Android Lint、Compiler 和外部工具可在对应模块实现。
-
-### 6.7 Quick Fix / Intention / Code Actions
-Quick Fix、Intention、Context/Refactor Action、Add/Remove Import、Add Annotation/Modifier、Convert Syntax、Generate Missing Member、Implement/Override、Inspection Fix、Fix All、Availability Predicate、Preview、Risk、Confirmation Requirement。
-
-### 6.8 Refactoring
-Rename、Change Signature、Extract Method/Function/Variable/Constant、Inline Variable/Function/Method、Move Declaration/Class/File、Safe Delete、Introduce Parameter/Field、Pull Up/Push Down、Extract Interface/Superclass、Convert Anonymous/Lambda/Function、Encapsulate Field、Optimize Imports、Organize Declarations、Package/Module Refactoring、Structural Search & Replace、Preview、Conflict Detection、Impact Analysis。
-
-Provider 负责分析、候选和 Edit Plan；多文件修改、原子性、Undo/Redo、保存和回滚由 editor-runtime/document-engine/document-io 宿主事务负责。ATS 不能单独保证重构安全。
-
-### 6.9 Formatting / Code Style
-Whole Document/Range/On-Type Formatting、Format-on-Save 策略元数据、Indentation/Tabs/Spaces、Line Wrapping、Brace/Blank Line Rules、Import Layout/Optimize Imports、Code Style Profile、Formatter Capability Negotiation、Format Diff/Edit Plan、Idempotence Tests。
-
-### 6.10 Inlay / CodeLens / Inline Data
-Parameter Name、Inferred/Return Type、Chained Call Hints、Reference/Usage Count、Test Count、CodeLens Command Descriptor、Inline Completion Candidate、Inline Value/Annotation Anchor、Linked Editing Ranges。仅提供数据与锚点；UI、绘制和点击行为归 presentation/runtime。
-
-### 6.11 Documentation / API Knowledge
-Symbol Documentation、Doc Comment Parsing、Documentation Link Resolution、Markdown/HTML Documentation Model、External API Reference Metadata、Deprecated/Since/Experimental Tags、Example Snippet Association、Documentation Search Index Contract、Quick Documentation Content Model。
-
-### 6.12 Code Generation / Templates
-Generate Constructor/Getter/Setter/Override/Implement/Test/Documentation Stub、File/Class/Module Templates、Live/Postfix/Surround Templates、Template Variables、Context Predicate、Expansion Plan、Generated Code Provenance。
-
-### 6.13 Embedded / Injected / Polyglot
-Host/Guest Language、Injection Rule、Template String Injection、HTML/CSS/JS/SQL/Regex in String、Markdown Fenced Code、XML Attribute/Script Region、Nested Regions、Host↔Guest Range Mapping、Nested Provider Routing、Cycle Prevention、Overlap Validation。
-
-### 6.14 Structural Search / Pattern Rules
-AST/Structure Pattern、Declaration/Call/Annotation/Import Pattern、Structural Search Query、Structural Replace Template、Rule Pack、Match Explanation、False-positive Suppression、Bounded Query Execution。
-
-### 6.15 Test / Framework Awareness
-Test Declaration Discovery、Framework Metadata、Test Method/Case/Parameterized Structure、Test/Production Source Relationship、Test Navigation Anchors、Naming/Annotation Rules、Framework Inspections/Templates。运行测试归测试模块。
-
-### 6.16 Build / Project Context
-Language Version、Source Set、Module、Compile Target、Macro/Include/Classpath Metadata、Dependency/Library Symbols、Generated Source、Build Variant、Project Profile、Build Configuration Diagnostics。Gradle Tooling 和 Android Project Model 不属于本模块。
-
-### 6.17 DSL / Config / Data Languages
-JSON/JSONC/YAML/TOML/XML/HTML/CSS/SQL/Regex/Shell/Markdown/Protocol Schema/Build DSL/Custom DSL：Schema Validation、Key/Value Completion、Path Navigation、Duplicate Key、Required Property、Value Type、Enum Completion、Schema Hover、Formatting/Sorting、Cross-file Reference Candidate、Embedded Expression。
-
-### 6.18 AI-assisted Features（可选）
-Explain Code、Suggested Refactoring、Generate Documentation/Tests、Natural Language to Code Action、Error Explanation、API Usage Suggestion。AI 结果标记建议性和置信度；默认不直接执行修改，必须经宿主确认并走 Edit Plan/事务。
-
-## 7. Provider Platform
-
-### 7.1 Provider 分类
-Language Detector、Grammar/Parser、Structural、Symbol/Scope/Reference、Completion、Documentation、Navigation、Inspection/Diagnostic、Code Action/Refactoring Analyzer、Formatter、Template/Snippet、Schema/Metadata、Compiler、Project Index、Custom Rule。**不定义 LSP Provider 类型或 LSP Adapter。**
-
-### 7.2 Provider Descriptor
-ProviderId/Version/Source/License、Language/Dialect/Version 匹配、Capability ID、输入输出模型版本、Grammar/Compiler ABI、Document/Project/Workspace Scope、Incremental/Range/Partial 能力、确定性/可信度/优先级、Dispatcher、时间/节点/内存/结果预算、Cancel/Close/in-flight 生命周期、健康状态和降级策略。
-
-### 7.3 Registry / Router / Scheduler
-1. 按 Language/Profile/Capability 过滤；
-2. 检查版本、Grammar ABI、工程上下文和权限；
-3. 检查健康状态及预算；
-4. 按能力选择 SINGLE、FALLBACK、MERGE、AGGREGATE、BROADCAST；
-5. 调度并发、去重、取消旧请求；
-6. 校验文档版本、Profile revision、范围、结果数和来源；
-7. 合并、稳定排序、去重并保留 provenance；
-8. 记录 metrics/trace 并释放临时资源。
-
-不同 Capability 必须声明合并语义，不能用一个全局 priority 解决所有冲突。
-
-### 7.4 Lifecycle
-Registration、Unregistration、Activate/Deactivate、Warm-up/Ready/Degraded/Failed、in-flight tracking、Close admission、Cancel/Drain、Resource release、Failure isolation、Recovery。Provider close 不得提前释放仍被请求使用的 Native/Compiler 资源。
-
-## 8. Workspace Intelligence / Index Contracts
-
-借鉴 IntelliJ File-Based Index、Stub Index 思想：File Metadata、Declaration/Symbol、Name/Qualified Name、Import/Dependency、Reference、Type/Inheritance、Call、Test Discovery、Documentation、Schema/Resource Reference Index。
-
-索引必须增量、分片、版本化和可重建；支持未就绪状态（类似 Dumb Mode），基础编辑继续可用；结果携带 Index/Workspace Revision 和 completeness；删除/重命名清理旧索引；不长期驻留全项目文本；持久化索引引擎与语言侧契约分离。
-
-## 9. Embedded Language / Polyglot
-
-Document 可包含多个 Language Region：RegionId、ParentRegionId、LanguageId、Host/Guest Range、映射方向、Nesting Depth、Priority、Ownership、Detection Evidence、Overlap Resolution、Incremental Boundary Invalidation。示例：HTML 中 CSS/JS、Kotlin/Java 字符串中的 SQL/Regex、Markdown fenced code、模板表达式、XML 脚本。分页边界不是语言 Region 边界；范围始终使用 editor-api 全局坐标。
-
-## 10. 模块协作
-
-| 模块 | 职责 |
-|---|---|
-| editor-api | DocumentId、Revision、Range、Snapshot、统一坐标 |
-| document-engine / paging | Piece Tree、分页、有界读取 |
-| document-io | 编码、外部变更、保存/恢复事务 |
-| editor-runtime | 命令、Code Action、Edit Plan、撤销和事务 |
-| editor-presentation | Outline、Folding、Inlay、Diagnostics、Completion 展示 |
-| editor-lsp | 独占全部 LSP 源码；宿主组合，不反向依赖 |
-| project/index modules | Workspace、模块、依赖、索引上下文 |
-| Android/Gradle modules | Android Project Context、Gradle、Manifest、资源、Compose 元数据 |
-| TSH/Tree-sitter | 外部结构引擎，通过独立 Adapter 提供结构事实 |
-
-editor-language 不依赖 editor-lsp、presentation、runtime UI、Android App 或具体 TSH Native 实现。依赖必须无环。
-
-## 11. 缓存、增量和版本一致性
-
-缓存键包含 DocumentId/Revision、LanguageId/Profile Revision、ProviderId/Version、Grammar/Compiler/Schema Version、Project/Workspace/Index Revision（适用时）、Capability ID 和 Request Scope。
-
-编辑后按 Provider 声明的影响范围失效；结构树、符号、引用、诊断和索引分层失效；无法可靠增量时受控重建；旧结果不得覆盖新版本；重复请求合并；快速输入时取消或降级低优先级任务。缓存必须有容量、TTL/版本淘汰和观测指标。
-
-## 12. 大文档与性能
-
-- 默认按可见范围、结构范围和按需查询；全文件扫描显式声明并受预算限制。
-- 使用 Piece Tree/Document Snapshot 有界读取；分页不丢失全局坐标和跨页结构。
-- 长行、深层嵌套、极端符号数量和恶意 Regex 有预算。
-- Parser/Compiler/Index 不在 UI 主线程运行。
-- 请求支持优先级、取消、去重和 backpressure。
-- Partial 必须明确标记，不伪装完整；故障、超时、内存压力触发隔离/降级。
-
-测量输入到结构结果延迟、Folding/Outline 首次结果、增量解析/索引耗时、Completion p50/p95、队列等待/取消响应、JVM/Native Heap/PSS、缓存命中和重建成本，以及 100 MiB、多百万行、超长行、深层嵌套表现。先建立设备基线，再设回归阈值，不虚构性能指标。
-
-## 13. 安全、扩展和兼容性
-
-Language Pack/Rule Pack/Provider Manifest 声明版本、来源、许可证、哈希和依赖；外部 Provider 默认不获得任意文件/网络/进程/写权限；Regex/ATS 查询设置复杂度、时间、节点、结果预算；Compiler/Native 崩溃不得影响编辑；插件卸载取消请求、失效缓存、释放资源；Profile 升级失败保留最后有效版本；AI/外部建议不得绕过用户确认和文档事务。
-
-## 14. Android Studio 能力的正确边界
-
-Android 专用模块提供领域模型并消费本模块语言能力：Gradle Build Model/Variant/Source Set、Manifest 结构/属性/权限/组件导航、Resource XML/资源 ID/引用/补全、Layout XML、Compose 结构与预览关联、Kotlin/Java Android API 检查、Android Lint 映射、Navigation Graph、Data/View Binding、AIDL/Protobuf/Room Schema、SDK/AGP/compileSdk/minSdk/targetSdk 兼容性、NDK/CMake/C++ 项目上下文。
-
-editor-language 只提供通用语言能力和中立结果契约；Android 专用语义/工程模型归 Android/Project 模块，构建执行归 Build 模块，预览归 UI/Preview 模块。
-
-## 15. 应用场景矩阵
-
-| 场景 | 组合能力 | 主要 Provider/模块 |
-|---|---|---|
-| Kotlin/Java/C++ 文件打开 | 识别、Profile、结构、符号 | Foundation + Parser |
-| 编辑时折叠 | 增量结构、Folding | ATS/Parser Structural |
-| 大文件 Outline | 有界解析、符号快照 | Structural + Symbol |
-| Go to Declaration | Scope/Reference/Resolve | Compiler/Index/宿主语义服务 |
-| Find Usages | Symbol Index + Reference | Workspace Index |
-| 补全 | Context、Symbol、Type、Ranking | Local/Compiler |
-| 错误提示 | Syntax/Inspection/Compiler Diagnostics | Inspection/Compiler |
-| 快速修复 | Diagnostic + Action + Edit Plan | Rule/Compiler + Runtime |
-| Rename | Symbol Identity + Reference Search + Conflict | Semantic/Index + Runtime |
-| Extract Method | Structure + Scope + Type + Control Flow | Parser/Compiler + Runtime |
-| Optimize Imports | Import Model + Usage Analysis | Structure/Index |
-| Format on Save | Formatter + Profile + Save Transaction | Formatter + document-io/runtime |
-| 参数提示 | Call Structure + Type Facts | Structural/Compiler |
-| CodeLens | Symbol/Reference/Test Metadata | Index/Test |
-| SQL in String | Embedded Language + SQL Provider | Injection + SQL |
-| Markdown Code Fence | Region Detection + Child Language | Embedded Router |
-| JSON Schema | Schema + Validation + Completion | Schema Provider |
-| Android Manifest | XML Structure + Android Context | XML + Android module |
-| Compose Kotlin | Kotlin Structure + Compose Metadata | Kotlin + Android module |
-| C/C++ 工程 | Compile Context + Macro + Include + Index | Compiler/Project |
-| DSL 插件 | Descriptor + Grammar + Rule Pack | Extension Platform |
-| AI 代码解释 | Symbol Context + Documentation + AI | Host AI integration |
-
-## 16. 测试与验收
-
-**单元测试**：LanguageId/alias/dialect/matcher、Profile merge/revision/conflict、Capability dependency、Provider registry/router/lifecycle、Scope/Reference/Resolve、Symbol identity/range/provenance、Embedded Region、Cache invalidation、Result validation、Cancellation/timeout/close race。
-
-**功能测试**：Folding/Outline/Text Object、Completion/Resolve/Ranking、Hover/Signature、Definition/References/Workspace Symbols、Inspection/Quick Fix、Rename/Extract/Inline Edit Plan、Formatting、Snippet/Template、Schema/Embedded Language、索引未就绪和故障降级。
-
-**架构测试**：
-- editor-language 无 editor-lsp Gradle 依赖；
-- 无 LSP4J/JSON-RPC/Transport/Server 类型；
-- 无 TSH Highlight Capture/Renderer 依赖；
-- 不依赖 Android UI；
-- 不重复定义 editor-api 文档身份/坐标；
-- Gradle 依赖无环；
-- API 不泄漏具体 Native 类型。
-
-**大文档/设备测试**：100 MiB、多百万行、超长行、混合语言、深层嵌套、连续输入/撤销/大范围粘贴、取消并发、前后台/低内存/Native 崩溃、版本一致性、JVM/Native/PSS 和延迟回归。
-
-## 17. 分阶段开发计划
-
-| 阶段 | 主题 | 主要交付 |
-|---|---|---|
-| P0 | 仓库和 API 审计 | Resolver/API/依赖/重复实现清单 |
-| P1 | Language Foundation | Identity、Descriptor、Matcher、Profile、Configuration |
-| P2 | Capability Platform | Capability Catalog、Provider Descriptor、Registry、Router、Scheduler |
-| P3 | Syntax & Structure | 中立结构模型、Parser Contract、增量/范围语义 |
-| P4 | Symbol & Scope | Symbol、Scope、Reference、Resolve、Import |
-| P5 | Core Editor Features | Folding、Outline、Delimiter、Text Object、Navigation |
-| P6 | ATS Structural Integration | 外部 ATS 结构适配，真实 Folding/Outline，不接高亮 |
-| P7 | Local Intelligence | Completion、Hover、Signature、本地 Diagnostics、规则 |
-| P8 | Inspection & Actions | Inspection、Quick Fix、Intention、中立 Action 模型 |
-| P9 | Refactoring & Formatting | Edit Plan、重构分析、Formatter、Import Organizer |
-| P10 | Index & Workspace Contracts | Symbol/Reference/Import/Call/Type 索引契约 |
-| P11 | Embedded & Polyglot | Injection、Template、Markdown/HTML/SQL |
-| P12 | Templates & Code Generation | Snippet、Live/Postfix Template、Generate Actions |
-| P13 | Extension Ecosystem | Language Pack、Rule Pack、Manifest、安全卸载 |
-| P14 | Host Integration | Runtime/Presentation/Project/editor-lsp 宿主组合；不向本模块加入 LSP 代码 |
-| P15 | Android/Project Expansion | Android/Gradle/Manifest/Compose 专用模块协作 |
-| P16 | Quality & Performance | 大文档、设备、稳定性和性能基线 |
-
-阶段可并行审计，但公共契约按依赖顺序稳定；禁止先建大量空接口，再把接口存在当成功能完成。
-
-## 18. 源码地图规划原则
-
-P0 审计当前目录、导出 API、包名、Gradle 依赖和测试后，再生成最终逐文件地图。逻辑目录建议：
-
-- `identity/`：LanguageId、Descriptor、Matcher、Detection；
-- `profile/`：Profile、Configuration、Merge、Revision；
-- `capability/`：CapabilityId、Descriptor、Availability、Dependency；
-- `provider/`：Provider API、Descriptor、Registry、Lifecycle；
-- `routing/`：Router、Selection、Composition、Fallback；
-- `runtime/`：Scheduler、Budget、Cancellation、Metrics；
-- `syntax/`：Syntax Model、Parser Contract、Parse Snapshot；
-- `structure/`：Folding、Outline、Text Object、Navigation；
-- `semantic/`：Symbol、Scope、Reference、Resolve、Type Facts；
-- `completion/`：Completion Context、Item、Ranking、Resolve；
-- `documentation/`：Hover、Signature、Documentation Model；
-- `diagnostics/`：Diagnostic、Inspection、Severity、Suppression；
-- `actions/`：Intention、Quick Fix、Code Action、Edit Plan；
-- `refactoring/`：Rename/Extract/Inline/Move 分析模型；
-- `formatting/`：Formatter Contract、Style、Format Result；
-- `index/`：Index Contract、Symbol/Reference Query；
-- `embedded/`：Language Region、Injection、Range Mapping；
-- `templates/`：Snippet、Live Template、Postfix、Generation；
-- `rules/`：Rule Descriptor、Rule Pack、Rule Execution；
-- `extensions/`：Manifest、Compatibility、Trust、Install Metadata；
-- `testing/`：Fixtures、Golden Tests、Provider Test Harness。
-
-以上是逻辑边界，不要求全部形成 Gradle 子模块。禁止空壳目录、重复已有契约或将 LSP/TSH 高亮源码混入。
-
-## 19. 当前基线与完成定义
-
-已知现有实现包含 `DocumentSymbolResolverImpl`，先审计其 API 和职责，再决定复用/扩展/迁移，不能重复建设 Resolver。Grammar-Kit 插件存在不等于 Grammar 已实现；ATS 外部项目存在不等于 ZeroStudio 已接入。
-
-每项功能分别记录 SPEC、CONTRACT、SOURCE、WIRED、BUILD、UNIT_TEST、INTEGRATION_TEST、DEVICE、PERF。完成必须有真实 Provider、宿主调用链、版本/取消/错误处理、边界测试和性能证据（适用时）。不能以接口定义、文档描述、ATS 查询成功或 LSP 模块存在作为 IDE 功能完成证据。
-
-## 20. 官方参考资料
-
-- IntelliJ Platform SDK：<https://plugins.jetbrains.com/docs/intellij/intellij-platform.html>
-- IntelliJ Parser and PSI：<https://plugins.jetbrains.com/docs/intellij/implementing-parser-and-psi.html>
-- IntelliJ Indexing and PSI Stubs：<https://plugins.jetbrains.com/docs/intellij/indexing-and-psi-stubs.html>
-- IntelliJ Modifying PSI：<https://plugins.jetbrains.com/docs/intellij/modifying-psi.html>
-- IntelliJ Code Inspections：<https://plugins.jetbrains.com/docs/intellij/code-inspections.html>
-- VS Code Extension Capabilities：<https://code.visualstudio.com/api/extension-capabilities/overview>
-- VS Code Programmatic Language Features：<https://code.visualstudio.com/api/language-extensions/programmatic-language-features>
-- VS Code Extension API：<https://code.visualstudio.com/api/references/vscode-api>
-- Android Studio UI：<https://developer.android.com/studio/intro/user-interface>
-- Android Studio Overview：<https://developer.android.com/studio/intro>
+> 产品目标：让 ZeroStudio 从代码编辑器逐步发展为可承载多语言、多工程、多工具链的 IDE 平台。
+> 架构关键词：PSI-like Program Structure Platform、Semantic Model、Language Frontend、Workspace Intelligence、Code Insight、Refactoring。
+> 硬边界：TSH 高亮实现不属于本模块；LSP 协议和实现唯一归属 `:editor-core:editor-lsp`。
 
 ---
 
-**最终定义：editor-language 是 ZeroStudio 的通用语言智能平台，负责语言身份、结构/语义模型、语言能力、Provider 扩展与路由、代码分析和语言级工程能力契约。它借鉴 IntelliJ 的结构/索引/语义体系、VS Code 的语言功能与扩展体系、Android Studio 的工程语言场景，但不复制它们的内部实现；不包含 TSH 高亮实现，不包含任何 LSP 源码，不替代文档、运行时、渲染和工程宿主模块。**
+## 0. 战略方向变更
+
+旧路线的隐含模式是：
+
+`ATS → 自己写 Parser → 自己写 Analyzer → 为每个功能开发一套逻辑`
+
+这不是 ZeroStudio 的长期路线。它把语言支持和功能实现耦合在一起：每新增语言都要重新造结构能力，每新增功能又要重复遍历和分析语法树。最终形成多个 Parser、Analyzer、Symbol、Index 和 Feature Provider 的碎片化集合。
+
+新路线改为：
+
+`成熟语言前端 / 编译器 / PSI / AST / Metadata`
+`                 ↓`
+`       ZeroStudio Program Structure Platform`
+`                 ↓`
+`   Symbol / Reference / Scope / Type / Index`
+`                 ↓`
+` Completion / Navigation / Inspection / Refactoring / Code Generation / ...`
+
+**核心不是让 editor-language 自己解析所有语言，而是让它统一承载、组织、组合和消费不同语言前端提供的程序结构与语义能力。**
+
+长期目标是获得 IntelliJ PSI 级别的开发体验和能力覆盖，而不是在短期内复刻 IntelliJ Platform 的全部内部实现。
+
+### 0.1 目标定义
+
+editor-language 是 ZeroStudio 的长期语言平台。它为 IDE、代码编辑器、源代码、编程语言、DSL、脚本和配置语言提供：
+
+- 可遍历、可查询、可定位、可映射回源代码的程序结构模型；
+- 从词法/语法结构到声明、作用域、引用、符号和语义的完整能力层次；
+- 可跨文件、跨模块、跨语言、跨工程上下文查询的索引与解析能力；
+- 统一的代码智能功能基础设施；
+- 安全的源码修改、重构、生成和批量转换能力；
+- 可持续接入成熟编译器、PSI、AST、语义引擎和外部工具的语言前端生态。
+
+### 0.2 不再以 ATS 为中心
+
+ATS/Tree-sitter 可以是某些语言的结构前端，但不再是平台的核心，也不是所有语言必须经过的入口。
+
+语言前端可来自：
+
+1. **Native PSI Frontend**：直接复用成熟 PSI，例如 Kotlin Kt PSI。
+2. **Compiler Frontend**：复用编译器提供的 AST、Symbol、Type、Resolve 等。
+3. **IDE Platform Frontend**：在适当运行环境中复用 IntelliJ PSI/语言插件能力。
+4. **Parser Frontend**：ANTLR、Grammar-Kit、手写 Parser 等成熟解析器。
+5. **Incremental Syntax Frontend**：Tree-sitter/ATS 等增量结构引擎。
+6. **Metadata Frontend**：Schema、IDL、配置描述、反射元数据和生成代码描述。
+7. **External Analysis Frontend**：独立分析服务或工具提供的结果；LSP 的协议与客户端实现仍归 editor-lsp，不进入本模块。
+8. **Hybrid Frontend**：组合上述多种来源，例如语法结构来自 Parser，类型与 Resolve 来自 Compiler。
+
+前端是能力来源，不是 editor-language 的架构中心。平台必须避免绑定某个 Parser 的节点类型或生命周期。
+
+---
+
+## 1. IntelliJ PSI 的能力本质与 ZeroStudio 的目标
+
+IntelliJ Platform 的价值不只是“有一棵 AST”。PSI 是一套程序结构访问体系，围绕文件、元素、树遍历、引用、Resolve、索引、语义检查、修改和重构建立了统一的 IDE 编程模型。
+
+ZeroStudio 应以这些能力作为长期目标。
+
+### 1.1 PSI 级核心能力矩阵
+
+| PSI 领域 | ZeroStudio 长期目标 | 典型上层功能 |
+|---|---|---|
+| PsiFile / Language File | 统一源文件与语言视图 | 文件结构、语言注入、多视图 |
+| PsiElement | 统一程序结构元素 | 遍历、祖先、子节点、查找 |
+| AST / Syntax Tree | 具体语法结构与错误恢复 | 结构导航、代码分析 |
+| Text Range | 节点到文档坐标的精确映射 | 光标定位、选择、编辑 |
+| Visitor / Tree Traversal | 结构访问和筛选 | Inspection、索引、转换 |
+| Named Element | 可命名声明与身份 | Rename、Outline、Search |
+| Reference | 源码引用关系 | Go to Declaration、Find Usages |
+| Resolve | 名称/调用/导入绑定 | Navigation、Completion、Inspection |
+| Scope | 词法、成员、模块和工程作用域 | 名称查找、可见性判断 |
+| Stub / Declaration Index | 轻量跨文件声明索引 | 快速符号查找 |
+| Semantic Model | 类型、继承、调用和数据流事实 | 类型提示、检查、重构 |
+| Modification / Edit Plan | 结构化修改和替换 | Quick Fix、Rename、Refactoring |
+| Formatter / Code Style | 语言格式化规则 | Format Document/Selection |
+| Inspection / Intention | 可组合的检查和动作 | Problems、Quick Fix |
+| Injection / Polyglot | 宿主/嵌入语言映射 | SQL、HTML、Regex、Template |
+| Workspace Model | 项目、模块、依赖和源集上下文 | 跨文件语义和工程导航 |
+
+### 1.2 目标是 PSI 级平台，不是 IntelliJ 二进制兼容层
+
+不要求 ZeroStudio 直接实现 `com.intellij.psi.PsiElement` 的二进制兼容，也不要求把整个 IntelliJ Platform 搬进 Android App。
+
+原因：
+- IntelliJ PSI 依赖 IntelliJ Platform 的项目、文件系统、索引、读写动作、生命周期和扩展体系；
+- Kotlin PSI 的结构 API 与 IntelliJ Platform PSI 概念紧密相关；
+- 直接把 IntelliJ Platform 全量运行时放入 Android App，会引入平台适配、依赖体积、类加载、线程模型和生命周期风险；
+- Android 应用运行环境与桌面 JVM IDE 环境不同，不能把“Standalone JVM 可运行”直接等同于“Android ART 可运行”。
+
+因此采用 **PSI-like Platform Contract**：保留 PSI 的关键抽象与开发体验，底层允许不同前端适配；不复制 IntelliJ 的所有内部 API，也不强行复用其内部实现。
+
+---
+
+## 2. Kotlin PSI 平替研究结论
+
+Kotlin 是 ZeroStudio 自身的主要开发语言，Kotlin 语言支持应成为第一优先级。首选研究路线不是自己编写 Kotlin Parser，而是评估并复用 JetBrains 官方 Kotlin PSI + K2 Analysis API。
+
+### 2.1 JetBrains 官方组件的分工
+
+- **Kotlin PSI（Kt*）**：提供 Kotlin 源码结构，例如 `KtFile`、`KtElement`、`KtDeclaration`、`KtExpression`。
+- **K2 Analysis API（Ka*）**：在 PSI 之上提供语义查询，例如 Symbol、Type、Resolve、继承和调用相关语义。
+- **Standalone Analysis API**：允许普通 JVM 工具在没有 IDE 的情况下建立分析 Session；需要调用方提供 Module、Source Roots、Libraries、Classpath 和 Compiler Options。
+- **IntelliJ Kotlin Plugin**：在 IntelliJ Platform 内提供 IDE 环境下的 Kotlin PSI 和 Analysis API 集成。
+
+Kotlin PSI 负责“源码是什么结构”；K2 Analysis API 负责“这些结构在当前工程环境下意味着什么”。两者不可混为一层。
+
+### 2.2 可行性结论
+
+**技术上存在比自研 Kotlin Parser 更成熟的复用路线。** 官方 Kotlin Analysis API 已提供 Standalone 使用方式；其核心分析 API 稳定部分可用于普通 JVM 工具，但 Standalone Session/Project Setup API 当前仍标记为 Experimental，升级时需要隔离适配层。
+
+但这不等于可以直接把整套 Kotlin PSI/K2 依赖放进 Android App 并宣称完成：
+
+- Standalone 文档描述的是普通 JVM 应用，不是 Android ART 兼容承诺；
+- Kotlin Analysis API 依赖 Kotlin 编译器和 IntelliJ Platform 的部分组件；
+- 项目结构、文件系统、模块、库、生命周期等仍需平台组件和宿主提供；
+- API/Compiler 版本需要和被分析 Kotlin 语言版本匹配；
+- 分析 Session、Symbol、Type 等对象存在生命周期约束，不能任意跨 Session 缓存；
+- 必须实测 DEX、R8、反射、类加载、资源占用、启动开销和目标 Android API。
+
+### 2.3 Kotlin 前端实施策略
+
+建立独立的 Kotlin Frontend Adapter，不把 JetBrains 类暴露到 editor-api 或 editor-language 的公共中立模型：
+
+`Document Snapshot`
+`      ↓`
+`Kotlin PSI Adapter (KtFile / KtElement)`
+`      ↓`
+`K2 Analysis Adapter (KaSession / KaSymbol / KaType)`
+`      ↓`
+`ZeroStudio PSI-like Structure + Semantic Facade`
+`      ↓`
+`Editor Features`
+
+Adapter 负责：
+- Document Snapshot 到 Kotlin PSI 文件的输入映射；
+- KtElement 到 ZeroStudio Structure Element 的身份/范围映射；
+- KtDeclaration 到中立 Declaration/Symbol 的映射；
+- KaSymbol/KaType/Resolve 结果到中立语义事实的映射；
+- Kotlin 文件、Script、Snippet、Fragment、Generated Source 的不同环境；
+- Session 与 Symbol/Type 的生命周期约束；
+- DocumentVersion、ProjectContextRevision 和分析结果一致性；
+- PSI 修改建议到 ZeroStudio Edit Plan 的转换；
+- Kotlin Compiler/Analysis API 版本兼容和能力声明。
+
+不能把 `KtElement`、`KaSymbol`、`KaType` 存入跨请求、跨 Session 的长期公共缓存。可持久化的是经过映射的中立摘要、稳定 SymbolKey、源位置和版本化索引记录。
+
+### 2.4 Kotlin 前端的候选部署形态
+
+必须通过真实原型比较，不能预先假定其中一种可行：
+
+| 方案 | 运行位置 | 优势 | 风险/限制 | 定位 |
+|---|---|---|---|---|
+| A. Android App 内嵌 | App/ART 进程 | 调用链直接、无 IPC | ART/依赖兼容、体积、内存、启动、类冲突 | 优先验证，未验证不承诺 |
+| B. 独立 JVM 服务 | 桌面/远端 JVM | 与官方 Standalone 使用模型接近 | Android 本机不一定有 JVM；部署和 IPC | 可用于桌面/远端分析 |
+| C. Android 子进程隔离 | Android 独立进程 | 可隔离崩溃和内存峰值 | 仍是 ART，不解决 JVM/ART 兼容问题 | 仅在 A 可运行后验证 |
+| D. 编译器/分析离线任务 | CI/开发机/远端 | 完整工具链环境、版本控制容易 | 实时编辑体验受 IPC/网络影响 | 补充能力，不替代本地实时前端 |
+| E. Kotlin 语言服务 | 通过 editor-lsp 接入 | 复用外部工具生态 | LSP 实现归 editor-lsp；能力和部署独立 | 可选宿主方案 |
+
+### 2.5 Kotlin POC 必须验证的事项
+
+1. 官方 Kotlin PSI 是否能在项目目标 Android API/ART 上安全初始化和解析文件。
+2. K2 Analysis API Standalone Session 能否在 Android 环境构建并稳定释放。
+3. 是否存在不可用的 JVM 文件系统、反射、类加载、线程或服务组件。
+4. R8/ProGuard 是否需要 keep 规则；是否有动态加载和 ServiceLoader 限制。
+5. 解析 1 MiB、10 MiB、100 MiB Kotlin 文本的内存峰值与耗时。
+6. 编辑后增量更新是否可用；Standalone Session 是否必须重建。
+7. Kotlin 多模块、Gradle Variant、Classpath、JDK、Android SDK、KMP Module 的环境如何提供。
+8. Kt PSI / Ka Symbol / Ka Type 的有效期和线程约束如何转换为 ZeroStudio 请求模型。
+9. 许可证、依赖传递、发布方式和 Android 分发合规。
+10. Kotlin Compiler/Analysis API 每个目标版本升级的兼容测试矩阵。
+
+若 A/B 不能满足 Android 实时编辑的内存、延迟或兼容性要求，则采用本地轻量结构能力 + 外部/隔离语义分析的分层降级方案；不能退回到自研完整 Kotlin Parser。
+
+---
+
+## 3. ZeroStudio PSI-like Platform：核心对象模型
+
+以下是目标模型，不代表现有 editor-api 已提供全部接口。新增契约前必须先审计并复用现有 API。
+
+### 3.1 Program Structure 层
+
+建议提供下列稳定概念：
+
+- **ProgramFile**：文档在某个语言视图下的根结构。
+- **ProgramElement**：统一结构节点。
+- **ElementKind**：语言无关的元素分类。
+- **LanguageElementKind**：语言专属细分类，由 Frontend Adapter 映射。
+- **ElementIdentity**：在 DocumentId + DocumentVersion + FrontendRevision 范围内稳定。
+- **ElementRange**：与 editor-api UTF-8 byte offset 契约一致。
+- **ElementParent/Children**：结构关系。
+- **ElementVisitor**：深度优先/广度优先/短路遍历。
+- **ElementQuery**：按 Kind、Name、Range、Flags、Ancestor 查找。
+- **ElementOrigin**：源文件、生成文件、注入区域、反编译文件等来源。
+- **SyntaxError**：错误节点、错误位置、错误恢复信息。
+- **Trivia**：注释、空白、分隔符等源代码附属结构；具体保留能力由 Frontend 声明。
+
+不要要求所有前端必须构建完全相同的树形结构。中立层保证公共操作与语义；保留 Frontend-Specific Payload 供语言专用功能在受控 Adapter 内使用。
+
+### 3.2 Declaration / Symbol 层
+
+- NamedDeclaration；
+- SymbolKey；
+- SymbolKind；
+- QualifiedName；
+- Signature / Callable Signature；
+- Visibility / Modifiers；
+- Container / Owner；
+- Declaration Site；
+- Source Origin；
+- Export / Public API；
+- Generated / Synthetic；
+- Partial / Incomplete；
+- Symbol Equivalence / Alias。
+
+SymbolKey 必须跨索引重建稳定，并区分重载、模块、方言、目标平台和编译配置。不得仅用名称作为身份。
+
+### 3.3 Reference / Resolve 层
+
+- ProgramReference；
+- ReferenceRange；
+- ReferenceKind；
+- ResolveTarget；
+- ResolveCandidate；
+- ResolveStatus：Resolved、Ambiguous、Unresolved、Incomplete、Unsupported；
+- ResolveEvidence；
+- ResolveScope；
+- Reference Search；
+- Rename Safety。
+
+必须允许一个引用拥有多个候选结果；动态语言、宏、反射和条件编译环境下不能伪造唯一 Resolve。
+
+### 3.4 Scope / Semantic 层
+
+- Lexical Scope；
+- Member Scope；
+- Package/Namespace Scope；
+- Module Scope；
+- Project Scope；
+- Import/Using Scope；
+- Type Facts；
+- Inheritance Facts；
+- Call Facts；
+- Data Flow Facts；
+- Constant Evaluation；
+- Macro/Preprocessor Facts；
+- Nullability/Mutability/Ownership Facts。
+
+语义模型必须声明来源和精度：Compiler-Exact、Frontend-Resolved、Heuristic、Syntax-Only、Unknown。不能把弱推断伪装为编译器结果。
+
+### 3.5 PSI Modification / Edit 层
+
+IntelliJ PSI 的重要价值是结构化修改。ZeroStudio 不应让前端直接修改真实文档，而应输出：
+
+- Element Replacement；
+- Child Insertion/Removal；
+- Declaration Rename；
+- Import Update；
+- Qualified Name Rewrite；
+- Formatter Result；
+- Refactoring Edit Plan；
+- Multi-document Edit Plan；
+- Preconditions / Expected Versions；
+- Conflict / Risk Report。
+
+最终文本变更必须由 document-engine/runtime 的统一事务提交，保障版本校验、原子性、Undo/Redo 和外部变更冲突处理。
+
+---
+
+## 4. Language Frontend Platform：多前端，而非单解析器
+
+### 4.1 Frontend SPI 的职责
+
+Frontend 不是“Parser Provider”的同义词。一个 Frontend 可提供一项或多项能力：
+
+- Parse / Syntax Tree；
+- Structure Query；
+- Declaration Extraction；
+- Reference Extraction；
+- Resolve；
+- Type Analysis；
+- Diagnostics；
+- Completion；
+- Formatting；
+- Refactoring；
+- Index Contribution；
+- Embedded Language Mapping。
+
+每项能力独立声明版本、范围、上下文要求、增量支持、预算、生命周期和完整性。
+
+### 4.2 Frontend 适配层级
+
+| 层级 | 说明 | 示例 |
+|---|---|---|
+| L0 Text | 纯文本能力 | 搜索、基础词汇补全 |
+| L1 Lexical | Token/Trivia | Lexer |
+| L2 Syntax | AST/PSI/CST | Kt PSI、ANTLR、ATS |
+| L3 Structure | Declaration/Scope/Reference | 语言结构 Provider |
+| L4 Semantic | Resolve/Type/Call/Inheritance | K2 Analysis API、Compiler |
+| L5 Workspace | Cross-file Index/References | Stub Index、Compiler Index |
+| L6 Transform | Safe Edit/Refactoring | PSI/AST transformation + Edit Plan |
+
+语言可以从 L0/L1 起步，逐步增加能力；但平台不要求每个语言都从 L0 自己写到 L6。成熟前端可以直接提供 L2–L6。
+
+### 4.3 多 Provider 组合
+
+每个 Capability 明确声明：
+- AUTHORITATIVE_SINGLE；
+- FALLBACK；
+- MERGE；
+- AGGREGATE；
+- RANKED_MERGE；
+- CANDIDATE_SET；
+- STREAMING_AGGREGATE；
+- NESTED_ROUTING。
+
+例如 Kotlin 的 Syntax 和语义可以由 Kotlin Frontend 权威提供；本地词汇补全与 Kotlin Semantic Completion 可以合并；Diagnostics 可以聚合编译器、规则和工程检查结果；Rename 必须有明确的语义绑定和事务校验。
+
+### 4.4 Frontend 不得污染公共模型
+
+公共模型不能直接暴露：
+- `KtElement` / `KaSymbol` / `KaType`；
+- `com.intellij.psi.*`；
+- Tree-sitter Node/Tree/Query；
+- ANTLR ParserRuleContext；
+- LSP4J 类型；
+- 任何 Native pointer/handle。
+
+适配器可在内部保留短生命周期的原生句柄，但必须通过稳定 ElementIdentity、DocumentVersion 和 Session 生命周期控制访问。
+
+---
+
+## 5. IntelliJ PSI 能力域完整目标
+
+长期发展不是只做 Outline 和 Completion。能力地图按 PSI 的真实价值组织。
+
+### 5.1 结构理解
+- AST/PSI Tree；
+- Element Visitor / Query；
+- Syntax Error Recovery；
+- Declaration / Named Element；
+- Scope / Parent / Owner；
+- Structure View / Breadcrumb；
+- Folding / Delimiter / Text Object；
+- Language Injection / Embedded Region。
+
+### 5.2 语义理解
+- Reference / Resolve；
+- Definition / Implementation；
+- Find Usages；
+- Symbol Search；
+- Type Inference / Expected Type；
+- Overload Resolution；
+- Import / Package Resolution；
+- Call Hierarchy；
+- Type Hierarchy；
+- Data Flow / Control Flow；
+- Constant Evaluation；
+- Macro / Preprocessor；
+- Cross-Language Symbol Mapping。
+
+### 5.3 Code Insight
+- Completion；
+- Smart Completion；
+- Auto Import；
+- Import Optimization；
+- Hover / Quick Documentation；
+- Signature Help；
+- Parameter Info；
+- Inlay Hints；
+- Code Lens；
+- Semantic Context；
+- Documentation Lookup。
+
+### 5.4 Code Quality
+- Syntax Diagnostics；
+- Compiler Diagnostics；
+- Inspections；
+- Lint Rules；
+- Suppression；
+- Quick Fix；
+- Intentions；
+- Error Recovery；
+- Duplicate Code / Structural Search；
+- Security/Taint Analysis；
+- Complexity / Metrics；
+- API Compatibility Inspection。
+
+### 5.5 Code Transformation
+- Rename；
+- Safe Delete；
+- Extract Method/Function/Variable；
+- Inline；
+- Move；
+- Change Signature；
+- Introduce Parameter/Property；
+- Convert Syntax；
+- Generate Constructor/Getter/Override；
+- Implement Members；
+- Import Rewrite；
+- Format Code；
+- Structural Replace；
+- Multi-file Refactoring；
+- Preview / Conflict / Rollback。
+
+### 5.6 Workspace Intelligence
+- File/Module/Project/Workspace Symbol；
+- Declaration/Stub Index；
+- Reference Index；
+- Search Index；
+- Call/Type/Inheritance Graph；
+- Dependency Graph；
+- Generated Source Map；
+- Binary/Library Symbol；
+- External Documentation；
+- Build Variant / Target Context；
+- Test-to-Production Mapping。
+
+### 5.7 语言与工程拓展
+- Kotlin / Java / Groovy；
+- C / C++ / JNI；
+- Rust / Go / Python / JavaScript / TypeScript；
+- XML / JSON / YAML / TOML / Properties；
+- SQL / Regex / Shell；
+- Markdown / HTML / CSS；
+- Gradle Kotlin DSL / Groovy DSL；
+- Android Manifest / Resource / Compose DSL；
+- Protocol/IDL/Schema；
+- Template / Notebook / Embedded Languages。
+
+具体语言支持以成熟前端复用和工程优先级决定，不意味着一次性实现所有语言。
+
+---
+
+## 6. Workspace、Index 与 Project Context
+
+### 6.1 Project Context Bridge
+
+editor-language 只消费中立工程事实，不拥有 Android/Gradle 工程模型。
+
+输入包括：
+- Workspace / Project / Module；
+- Source Root / Test Root / Generated Root；
+- Language Version / Compiler Options；
+- Classpath / Library / SDK；
+- Build Variant / Target；
+- Dependency Graph；
+- Conditional Compilation；
+- File Origin / Read-only / Excluded。
+
+Android/Gradle/Kotlin/Java/C++ 专用模块负责采集并转换这些信息。
+
+### 6.2 Index 分层
+
+1. File Index：文件元数据和文本搜索。
+2. Declaration/Stub Index：跨文件声明摘要。
+3. Reference Index：符号引用关系。
+4. Semantic Query Cache：Resolve、Type、Call 等派生结果。
+5. Graph Index：继承、调用、依赖和数据流图。
+
+索引可重建，必须有 Schema Version、Frontend Version、Language Version、Project Context Revision 和内容指纹。索引损坏不能阻止文件编辑。
+
+### 6.3 增量一致性
+
+任何结构/语义结果必须关联：
+- DocumentId；
+- DocumentVersion；
+- Language Environment Revision；
+- Project Context Revision；
+- Frontend/Compiler Version；
+- Index Schema Version。
+
+旧版本结果不能写回当前文档。无法增量更新的前端允许有界重建，但必须可取消并有明确成本声明。
+
+---
+
+## 7. 大文档与移动端运行时约束
+
+ZeroStudio 目标包括 100 MiB 级文档，不能将传统 IDE 的“完整 PSI 树常驻内存”直接照搬。
+
+必须提供：
+- Lazy/Partial Structure；
+- Range/Viewport Analysis；
+- Declaration Summary；
+- On-demand Semantic Session；
+- Bounded Text Snapshot；
+- Incremental Invalidation；
+- Node/Depth/Time/Memory Budget；
+- Result Truncation/Completeness；
+- Cancellation；
+- Native/Compiler Session 生命周期隔离。
+
+对 100 MiB 源文件，不承诺所有语言前端都能构建完整 PSI。平台应按能力声明降级：文本编辑始终可用，结构功能按需启用，跨文件语义按资源预算启用。
+
+---
+
+## 8. 模块归属与硬边界
+
+### 8.1 editor-language
+拥有中立 PSI-like 模型、语言环境、Frontend SPI、Capability/Provider Platform、Semantic Facade、Index Contracts、Edit Plan、语言规则和语言功能调度。
+
+### 8.2 editor-api
+拥有文档身份、版本、范围、快照、基础编辑器功能契约。已有语言 API 必须审计、拆分和复用，不能复制第二套 DocumentSymbol/Diagnostic/LanguageId。
+
+### 8.3 editor-lsp
+唯一拥有 LSP 协议、LSP4J、JSON-RPC、Client/Server、Transport、Session、LSP Provider/Adapter 和进程生命周期。
+
+### 8.4 editor-runtime / document-engine
+拥有文档修改、事务、原子提交、Undo/Redo、跨文档 Edit 应用。
+
+### 8.5 editor-presentation
+拥有 UI 绘制、装饰、CodeLens/Inlay 的视觉呈现、Outline/Problems 面板。
+
+### 8.6 TSH / Syntax Highlight
+拥有 Tree-sitter/TSH 高亮执行、Query/Capture/Renderer/主题映射。editor-language 可消费与高亮无关的结构能力，但不能持有高亮实现。
+
+### 8.7 Project / Build / Android
+拥有 Gradle、AGP、Android SDK、Manifest、Resource、Build Variant 和工程导入。通过 Project Context Bridge 向语言平台提供中立数据。
+
+---
+
+## 9. 推荐的长期逻辑架构
+
+逻辑分区，不要求立即拆成多个 Gradle 模块：
+
+1. `psi.model`：ProgramFile、ProgramElement、ElementIdentity、ElementRange、Visitor。
+2. `psi.frontend`：Frontend Descriptor、Frontend Session、Feature Contribution。
+3. `language.foundation`：LanguageId、Dialect、Version、Descriptor、Environment。
+4. `language.capability`：Capability Catalog、Availability、Dependency。
+5. `language.provider`：Registry、Lifecycle、Health、Compatibility。
+6. `language.routing`：Selector、Composition Policy、Fallback、Merge。
+7. `semantic.symbol`：Declaration、SymbolKey、SymbolKind。
+8. `semantic.scope`：Scope、Visibility、Import。
+9. `semantic.reference`：Reference、Resolve、Candidate。
+10. `semantic.type`：Type Facts、Inference、Substitution。
+11. `semantic.query`：Query Graph、Dependency Tracking、Cache。
+12. `workspace.index`：File/Stub/Reference/Graph Index Contracts。
+13. `workspace.context`：Project Context Bridge。
+14. `features.inspection`：Inspection、Diagnostic、Suppression、Quick Fix。
+15. `features.refactoring`：Refactoring Analysis、Edit Plan、Safety。
+16. `features.completion`：Completion、Ranking、Auto Import。
+17. `features.navigation`：Definition、References、Hierarchy。
+18. `polyglot`：Injection、Embedded Region、Segment Mapping。
+19. `templates`：Snippet、Live Template、Code Generation。
+20. `runtime`：Budget、Cancellation、Metrics、Version Validation。
+21. `frontend.kotlin`：Kotlin PSI + K2 Analysis API Adapter（独立集成边界）。
+22. `testkit`：Frontend Harness、Golden Tests、Property Tests、Performance Fixtures。
+
+第一阶段保留单 Gradle 模块，通过 package 分层；只有当依赖、发布或平台隔离确实需要时再拆模块。
+
+---
+
+## 10. 重写后的实施路线
+
+### Phase 0 — 现有契约与运行环境审计
+- 审计 editor-api 的 Language、Symbol、Diagnostic、Folding、CodeAction、Document 坐标契约；
+- 审计 editor-language 当前 Resolver 和 Provider；
+- 审计 LSP4J 是否越界存在于 editor-api；
+- 审计 TSH 与语言结构是否有不必要耦合；
+- 审计 Gradle 依赖和 Android/ART 兼容边界；
+- 输出完整源码地图、API 复用矩阵、模块依赖图。
+
+验收：没有重复模型；所有权明确；没有未经证明的依赖兼容结论。
+
+### Phase 1 — PSI-like Core Contract
+- ProgramFile / ProgramElement / ElementIdentity / ElementRange；
+- Visitor / Query / Tree Snapshot；
+- Declaration / Named Element；
+- Frontend Capability Descriptor；
+- Source Mapping / Element Origin；
+- Version / Lifetime Contract。
+
+验收：能适配至少一个真实成熟前端，不只是手写 Mock Tree。
+
+### Phase 2 — Kotlin PSI + K2 Feasibility Spike
+- 建立独立 Kotlin Frontend 原型；
+- JVM Standalone 跑通 Kt PSI + K2 Analysis；
+- Android ART 兼容性独立验证；
+- 版本、内存、启动、增量、生命周期和依赖冲突测试；
+- 决定内嵌、隔离进程或外部服务的产品路线。
+
+验收：给出设备实测报告；未通过的能力明确标记不可用，不做“理论可行”声明。
+
+### Phase 3 — Frontend Platform
+- Frontend Registry；
+- Session/Lifecycle；
+- Capability Contribution；
+- Compatibility Selector；
+- Result Envelope；
+- Cancellation/Budget；
+- Multi-Frontend Routing。
+
+验收：同一中立接口可接入不同实现，不暴露前端私有类型。
+
+### Phase 4 — Kotlin First-Class Language Support
+- Kotlin PSI 结构树；
+- Declaration/Symbol；
+- K2 Resolve/Type；
+- Completion/Navigation/Inspection；
+- Rename/Refactoring Edit Plan；
+- Kotlin Script/DSL；
+- Gradle/Android Project Context。
+
+验收：对真实 Kotlin 项目完成结构、语义和修改闭环。
+
+### Phase 5 — Workspace Intelligence
+- Project Context；
+- Declaration/Stub Index；
+- Reference Index；
+- Symbol Search；
+- Find Usages；
+- Cross-file Resolve；
+- Incremental Invalidation。
+
+验收：多模块项目索引、增量更新、删除/移动/重命名和索引恢复。
+
+### Phase 6 — Code Insight & Quality
+- Completion、Hover、Signature、Auto Import；
+- Diagnostics、Inspection、Suppression；
+- Quick Fix、Intentions；
+- Formatting；
+- Inlay/CodeLens 数据契约。
+
+验收：每个功能明确数据来源、完整性、延迟和版本一致性。
+
+### Phase 7 — Safe Refactoring
+- Rename；
+- Extract/Inline/Move；
+- Change Signature；
+- Import Rewrite；
+- Generate Members；
+- Multi-file Edit Plan；
+- Preview、Conflict、Rollback。
+
+验收：所有修改通过 document transaction；无绕过文档引擎的写入。
+
+### Phase 8 — Polyglot & Additional Languages
+- Java 与 Kotlin 互操作；
+- C/C++/JNI；
+- XML/JSON/YAML/TOML/SQL/Regex；
+- HTML/Markdown/Template；
+- Language Injection；
+- Segment Mapping；
+- Compiler/Parser/ATS/Metadata 前端。
+
+验收：至少两个不同类型前端共存，证明平台不是 Kotlin 专用包装层。
+
+### Phase 9 — IDE Platform Expansion
+- Call/Type Hierarchy；
+- Structural Search/Replace；
+- Code Generation；
+- API Compatibility；
+- Test Awareness；
+- Build/Dependency Intelligence；
+- Security/Taint Analysis；
+- AI Context Assembly。
+
+验收：能力按插件/Provider 可组合扩展，不将工程/UI/执行职责混入 editor-language。
+
+### Phase 10 — Production Quality
+- 大文件和多模块性能；
+- 内存与并发预算；
+- Provider 崩溃隔离；
+- 索引损坏恢复；
+- 版本兼容矩阵；
+- 设备和集成测试；
+- License/Supply Chain 审计。
+
+---
+
+## 11. 决策原则
+
+1. **优先复用成熟前端，不重复实现成熟编译器。**
+2. **平台抽象稳定，前端实现可替换。**
+3. **PSI-like 结构和语义模型是长期资产，ATS 只是可选输入。**
+4. **Kotlin 优先复用官方 Kt PSI + K2 Analysis API；Android 兼容性必须实测。**
+5. **语言前端不直接拥有文档写入权。**
+6. **语法结构不等于语义结论。**
+7. **索引摘要与短生命周期 PSI/Compiler Session 分离。**
+8. **LSP 实现只属于 editor-lsp。**
+9. **高亮执行只属于独立 TSH/Highlight 模块。**
+10. **任何能力都要区分 SPEC、CONTRACT、SOURCE、WIRED、BUILD、TEST、DEVICE、PERF。**
+11. **不为了架构图好看而提前创建大量空模块。**
+12. **不能以“支持 Kotlin PSI”掩盖只支持语法解析、没有工程语义的事实。**
+
+---
+
+## 12. 官方研究资料
+
+### IntelliJ PSI / Platform
+- [The IntelliJ Platform](https://plugins.jetbrains.com/docs/intellij/intellij-platform.html)
+- [PSI Elements](https://plugins.jetbrains.com/docs/intellij/psi-elements.html)
+- [Implementing Parser and PSI](https://plugins.jetbrains.com/docs/intellij/implementing-parser-and-psi.html)
+- [Indexing and PSI Stubs](https://plugins.jetbrains.com/docs/intellij/indexing-and-psi-stubs.html)
+- [Stub Indexes](https://plugins.jetbrains.com/docs/intellij/stub-indexes.html)
+
+### Kotlin PSI / K2 Analysis API
+- [Kotlin Analysis API](https://analysis-api.kotlinlang.org/)
+- [Standalone Mode](https://analysis-api.kotlinlang.org/topics/Standalone/)
+- [Standalone Project Structure](https://analysis-api.kotlinlang.org/topics/Standalone-Project-Structure/)
+- [Kotlin PSI and Analysis API Reference](https://kotlin.github.io/analysis-api/api/)
+- [KtPsiFactory](https://kotlin.github.io/analysis-api/api/psi-api/org.jetbrains.kotlin.psi/-kt-psi-factory/)
+- [Analysis API in IntelliJ Plugins](https://analysis-api.kotlinlang.org/topics/IntelliJ-Plugins/)
+- [Kotlin compiler repository](https://github.com/JetBrains/kotlin)
+
+### 版本与平台事实
+- Kotlin Analysis API 的核心分析接口与 Standalone Session Setup 的稳定性等级不同；Standalone Project Setup 当前为 Experimental。
+- Standalone 模式面向普通 JVM 工具，不等于 Android ART 兼容认证。
+- IntelliJ IDEA 的 Kotlin 插件已转向 K2 Analysis API；新集成应以 K2 为主线，不再围绕 K1 Binding Context 设计。
+
+---
+
+## 13. 最终定义
+
+**editor-language 的长期目标，是成为 ZeroStudio 的 PSI 级程序结构与语言智能平台。**
+
+它不以某一种 Parser 为中心，而以统一的程序结构、语义、索引、引用、修改和语言功能模型为中心；它可以接入 Kotlin PSI/K2、其他语言编译器、成熟 AST/PSI、ATS、Schema 和外部分析能力。
+
+对于 Kotlin，优先研究并复用 JetBrains 官方 Kt PSI + K2 Analysis API；对于其他语言，优先复用成熟前端；只有没有可用成熟前端且确有产品价值时，才考虑自研 Parser/Analyzer。
+
+这使 ZeroStudio 的长期投资集中在真正难以替代的平台能力上：统一结构访问、跨前端语义、Workspace Index、Code Insight、Safe Refactoring、Polyglot 和 IDE 扩展生态。
