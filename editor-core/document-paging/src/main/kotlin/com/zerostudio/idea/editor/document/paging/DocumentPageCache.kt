@@ -39,15 +39,21 @@ class DocumentPageCache(
     if (old != null && old.pins > 0 && old.page != page) return PageCacheAdmission.REJECTED_PINNED_BUDGET
     val oldBytes = old?.page?.residentBytes ?: 0L
     var projectedResidentBytes = residentBytes - oldBytes
+    var candidates: MutableList<PageEvictionCandidate>? = null
     while (!budget.admits(projectedResidentBytes, page.residentBytes)) {
-      val candidates = entries.asSequence()
+      val evictionCandidates = candidates ?: entries.asSequence()
         .filter { it.key != page.descriptor.pageIndex }
         .map { (index, entry) ->
           PageEvictionCandidate(index, entry.lastAccess, entry.page.residentBytes, entry.pins)
-        }.toList()
-      val candidate = evictionPolicy.selectCandidate(candidates)
+        }.toMutableList().also { candidates = it }
+      val candidate = evictionPolicy.selectCandidate(evictionCandidates)
         ?: return PageCacheAdmission.REJECTED_PINNED_BUDGET
-      val removed = entries.remove(candidate) ?: continue
+      val removed = entries.remove(candidate)
+      if (removed == null) {
+        evictionCandidates.removeAll { it.pageIndex == candidate }
+        continue
+      }
+      evictionCandidates.removeAll { it.pageIndex == candidate }
       residentBytes -= removed.page.residentBytes
       projectedResidentBytes -= removed.page.residentBytes
     }

@@ -270,9 +270,7 @@ class PieceTreeDocumentBuffer private constructor(
     val stable = snapshot()
     require(startUtf16Offset <= stable.length.toLong()) { "Window starts beyond document end" }
     val start = startUtf16Offset.toInt()
-    val text = synchronized(stable) {
-      stable.getNearestChunk(start, maxChars)
-    }
+    val text = stable.getNearestChunk(start, maxChars)
     return PieceTreeWindow(start, text, stable.versionId)
   }
 

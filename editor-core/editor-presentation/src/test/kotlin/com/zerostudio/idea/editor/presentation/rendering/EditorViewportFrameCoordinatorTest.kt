@@ -31,7 +31,7 @@ class EditorViewportFrameCoordinatorTest {
     val snapshot = AsciiSnapshot("abc\ndef", version = 1L)
     val engine = RecordingLayoutEngine()
     val published = ArrayList<EditorDrawFrame>()
-    val coordinator = EditorViewportFrameCoordinator(engine) { published += it }
+    val coordinator = EditorViewportFrameCoordinator(engine, frameAssembler()) { published += it }
 
     val frame = coordinator.render(request(snapshot))
 
@@ -48,7 +48,7 @@ class EditorViewportFrameCoordinatorTest {
     val first = AsciiSnapshot("abc\ndef", version = 1L)
     val engine = RecordingLayoutEngine()
     val published = ArrayList<EditorDrawFrame>()
-    val coordinator = EditorViewportFrameCoordinator(engine) { published += it }
+    val coordinator = EditorViewportFrameCoordinator(engine, frameAssembler()) { published += it }
     val initial = coordinator.render(request(first))
     assertNotNull(initial)
 
@@ -76,7 +76,7 @@ class EditorViewportFrameCoordinatorTest {
   fun changesInsideViewportForceFreshLayout() = runBlocking {
     val snapshot = AsciiSnapshot("abc\ndef", version = 2L)
     val engine = RecordingLayoutEngine()
-    val coordinator = EditorViewportFrameCoordinator(engine) {}
+    val coordinator = EditorViewportFrameCoordinator(engine, frameAssembler()) {}
     val previous = layout(AsciiSnapshot("abc\ndef", version = 1L), range(0, 3))
 
     val frame = coordinator.render(
@@ -97,7 +97,7 @@ class EditorViewportFrameCoordinatorTest {
   fun changedConstraintsForceFreshLayoutEvenWhenDocumentVersionIsUnchanged() = runBlocking {
     val snapshot = AsciiSnapshot("abc\ndef", version = 1L)
     val engine = RecordingLayoutEngine()
-    val coordinator = EditorViewportFrameCoordinator(engine) {}
+    val coordinator = EditorViewportFrameCoordinator(engine, frameAssembler()) {}
     val previous = layout(snapshot, range(0, 3))
     val wider = defaultConstraints(width = 180f)
 
@@ -128,7 +128,7 @@ class EditorViewportFrameCoordinatorTest {
       },
     )
     val published = ArrayList<EditorDrawFrame>()
-    val coordinator = EditorViewportFrameCoordinator(engine) { published += it }
+    val coordinator = EditorViewportFrameCoordinator(engine, frameAssembler()) { published += it }
     val first = launch {
       coordinator.render(request(AsciiSnapshot("abc", version = 1L)))
     }
@@ -160,7 +160,7 @@ class EditorViewportFrameCoordinatorTest {
       },
     )
     val published = ArrayList<EditorDrawFrame>()
-    val coordinator = EditorViewportFrameCoordinator(engine) { published += it }
+    val coordinator = EditorViewportFrameCoordinator(engine, frameAssembler()) { published += it }
     coordinator.render(request(AsciiSnapshot("before", version = 1L)))
     val pending = launch {
       coordinator.render(request(AsciiSnapshot("old", version = 2L)))
@@ -183,7 +183,7 @@ class EditorViewportFrameCoordinatorTest {
     val snapshot = AsciiSnapshot("abc", version = 2L, id = "target")
     val foreign = AsciiSnapshot("xyz", version = 1L, id = "foreign")
     val engine = RecordingLayoutEngine()
-    val coordinator = EditorViewportFrameCoordinator(engine) {}
+    val coordinator = EditorViewportFrameCoordinator(engine, frameAssembler()) {}
     val frame = coordinator.render(
       request(
         snapshot = snapshot,
@@ -207,10 +207,14 @@ class EditorViewportFrameCoordinatorTest {
     snapshot = snapshot,
     visibleRange = range(0, minOf(3L, snapshot.byteLength)),
     constraints = constraints,
-    frameStyle = style(),
+    viewport = viewport(),
     previousLayout = previousLayout,
     previousConstraints = previousConstraints,
     changedRanges = changedRanges,
+  )
+
+  private fun frameAssembler() = EditorDrawFrameAssembler(
+    textStyleResolver = { EditorDrawTextStyle(colorArgb = 0xffeeeeee.toInt(), fontSizePx = 14f) },
   )
 
   private fun defaultConstraints(width: Float = 200f) = EditorLayoutConstraints(
@@ -223,9 +227,9 @@ class EditorViewportFrameCoordinatorTest {
     wordWrap = false,
   )
 
-  private fun style() = EditorDrawFrameStyle(
-    viewportWidthPx = 240f,
-    viewportHeightPx = 100f,
+  private fun viewport() = EditorRenderViewport(
+    widthPx = 240f,
+    heightPx = 100f,
     gutterWidthPx = 40f,
     backgroundArgb = 0xff101010.toInt(),
     gutterBackgroundArgb = 0xff181818.toInt(),

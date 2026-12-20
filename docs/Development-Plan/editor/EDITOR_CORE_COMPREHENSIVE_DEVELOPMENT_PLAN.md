@@ -24,7 +24,7 @@ Android Studio / IntelliJ IDEA 公开展示的代码补全、快速修复、检�
 ## 2. 已审计基线与必须纠正的冲突
 
 ### 2.1 当前源码基线（当前 11 模块权威布局）
-当前 project paths、生产/测试文件数量、物理源码及 exact-head CI 以 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md) 为唯一权威。当前 11 modules：editor-api、document-engine、document-paging、document-io、editor-runtime、editor-presentation、editor-tools、editor-language、editor-lsp、editor-core、sora-editor。旧 26/27 modules 仅作来源模块历史标识。模块收敛不表示功能已实现、接线、构建或设备验收完成。
+历史 main 分支基线见 [MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md](MAIN_BRANCH_SOURCE_AUDIT_2026-12-12.md)，该审计日期之后的模块变化必须以当前分支 `settings.gradle.kts` 为准。本修复分支（2026-12-20）当前为 12 modules：editor-api、document-engine、document-paging、document-io、editor-runtime、editor-presentation、editor-tools、editor-language、editor-lsp、editor-lsp-android、editor-core、sora-editor。旧 26/27/11 modules 仅作对应历史时点的模块口径，不应混作当前计数。模块收敛不表示功能已实现、接线、构建或设备验收完成。
 
 ### 2.2 架构冲突处理决定
 

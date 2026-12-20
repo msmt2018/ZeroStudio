@@ -114,11 +114,13 @@ android {
     }
 }
 dependencies {
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")         // JVM 用 JUnit 5
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    androidTestImplementation("org.jetbrains.kotlin:kotlin-test-junit")    // 设备必须用 JUnit 4 版本
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test:runner:1.6.2")
+    // JVM 与 Android instrumentation 统一使用 JUnit 4，避免 JUnit 5 / Vintage 混用。
+    testImplementation(libs.tests.junit)
+    testImplementation(libs.tests.kotlin.test.junit)
+    androidTestImplementation(libs.tests.kotlin.test.junit)
+    androidTestImplementation(libs.tests.androidx.junit)
+    androidTestImplementation(libs.tests.androidx.test.rules)
+    androidTestImplementation(libs.tests.androidx.test.runner)
 }
 ```
 

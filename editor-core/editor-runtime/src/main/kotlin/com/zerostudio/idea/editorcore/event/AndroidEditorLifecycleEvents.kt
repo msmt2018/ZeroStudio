@@ -81,7 +81,7 @@ fun EditorEventHub.subscribeWhileStarted(
   lifecycle: Lifecycle,
   ownerScope: CoroutineScope,
   scopeId: ScopeId,
-  options: SubscriptionOptions = SubscriptionOptions("editor-lifecycle"),
+  options: SubscriptionOptions<EditorDomainEvent> = SubscriptionOptions(),
   handler: suspend (EventEnvelope<EditorDomainEvent>) -> Unit,
 ): Job = ownerScope.launch {
   lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {

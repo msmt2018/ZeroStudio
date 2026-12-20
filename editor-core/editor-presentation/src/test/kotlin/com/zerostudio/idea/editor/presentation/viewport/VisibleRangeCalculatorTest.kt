@@ -2,6 +2,7 @@ package com.zerostudio.idea.editor.presentation.viewport
 
 import com.zerostudio.idea.editor.api.layout.EditorLayoutSnapshot
 import com.zerostudio.idea.editor.api.layout.VisualLineLayout
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
@@ -11,6 +12,7 @@ import org.junit.Test
 
 class VisibleRangeCalculatorTest {
   private fun layout() = EditorLayoutSnapshot(
+    documentId = DocumentId("visible-range-test"),
     documentVersion = DocumentVersion(7),
     visibleRange = TextRange(TextOffset(0), TextOffset(30)),
     visualLines = listOf(
@@ -28,7 +30,7 @@ class VisibleRangeCalculatorTest {
     val result = VisibleRangeCalculator().calculate(layout(), 9f, 21f)
     assertEquals(TextRange(TextOffset(0), TextOffset(30)), result.documentRange)
     assertEquals(0L, result.firstVisualLineIndex)
-    assertEquals(3L, result.lastVisibleVisualLine)
+    assertEquals(3L, result.lastVisualLineIndex)
   }
 
   @Test fun emptyViewportIntersectionProducesEmptyRange() {

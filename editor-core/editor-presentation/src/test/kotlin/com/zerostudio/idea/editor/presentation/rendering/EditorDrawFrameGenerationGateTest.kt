@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.presentation.rendering
 
+import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
@@ -62,6 +63,7 @@ class EditorDrawFrameGenerationGateTest {
   }
 
   private fun frame(generation: Long) = EditorDrawFrame(
+    documentId = DocumentId("generation-gate-test"),
     documentVersion = DocumentVersion(1L),
     visibleRange = TextRange(TextOffset(0L), TextOffset(0L)),
     viewportWidthPx = 320f,

@@ -59,7 +59,7 @@ class PagePrefetchSchedulerTest {
     withTimeout(2_000) {
       while (scheduler.statistics().activePageWaiters < 2L) yield()
     }
-    scheduler.cancelGeneration(10L)
+    scheduler.cancelGeneration(demand(10L, listOf(5L)).documentId, DocumentVersion(1), 10L)
     try {
       older.await()
       throw AssertionError("Cancelled generation completed normally")

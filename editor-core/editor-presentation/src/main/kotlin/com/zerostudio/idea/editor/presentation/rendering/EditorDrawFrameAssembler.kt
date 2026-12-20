@@ -39,6 +39,9 @@ class EditorDrawFrameAssembler(
     carets: List<EditorCaretRequest> = emptyList(),
     decorationSnapshot: DecorationStoreSnapshot? = null,
   ): EditorDrawFrame {
+    require(snapshot.documentId == layout.documentId) {
+      "Layout and document snapshot identities must match"
+    }
     require(snapshot.version == layout.documentVersion) {
       "Layout and document snapshot versions must match"
     }
