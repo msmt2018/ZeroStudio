@@ -37,6 +37,19 @@
 
 文档、Piece Tree、分页、文件读写、事务、UI 绘制、Android 工程模型和构建执行均由对应模块负责。
 
+## 文件与文档边界
+
+editor-language 不依赖 IntelliJ VFS，也不创建第二套文件系统。文件字节资源由 `:editor-core:document-io` 的 `DocumentProvider` 管理；编辑文本由 `:editor-core:document-engine` 管理；语言层只消费 `DocumentSnapshot`。
+
+当前新增的 `ProgramFile` / `ProgramFileViewProvider` 是 PSI-facing 的单文档、单语言视图：
+- 以 `DocumentSource` 保存原始 URI 身份，不要求本地 `File` 路径；
+- 以 `DocumentId` + `DocumentVersion` 绑定文档快照；
+- 通过有界 snapshot read 获取文本，不物化第二份完整文本；
+- 由 view provider 持有并释放 snapshot lease；
+- 不负责目录遍历、文件监听、文件读写、缓存或索引。
+
+目录/工程范围查询由 Workspace/Project 层提供；跨文件索引由语言索引层提供。后续若某个 PSI 适配器需要 IntelliJ `VirtualFile`，只允许在隔离适配边界提供最小兼容对象，不得把 VFS 引入语言平台核心。
+
 ## 当前实现状态
 
 当前已有符号 Provider 路由实现 `DocumentSymbolResolverImpl`；它不代表 PSI-like 平台已实现。PSI-like Core、Kotlin PSI/K2 Adapter、语义索引和重构能力仍处于规划阶段。Language Foundation、Capability Platform、Syntax/Semantic Model、各类真实 Provider、索引、重构、嵌入语言和宿主接线均需按完整设计分阶段开发。
