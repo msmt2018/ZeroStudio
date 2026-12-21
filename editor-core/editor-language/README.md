@@ -52,7 +52,7 @@ editor-language 不依赖 IntelliJ VFS，也不创建第二套文件系统。文
 
 ## 当前实现状态
 
-当前已有符号 Provider 路由实现 `DocumentSymbolResolverImpl`；它不代表 PSI-like 平台已实现。PSI-like Core、Kotlin PSI/K2 Adapter、语义索引和重构能力仍处于规划阶段。Language Foundation、Capability Platform、Syntax/Semantic Model、各类真实 Provider、索引、重构、嵌入语言和宿主接线均需按完整设计分阶段开发。
+当前已有符号 Provider 路由实现 `DocumentSymbolResolverImpl`，并新增了基于 `DocumentSnapshot` 的 `ProgramFile` / 单根 `ProgramFileViewProvider` 文件边界。该文件边界不等于 PSI-like Core 已实现；AST/ProgramElement、Visitor、Reference/Resolve、Scope、语义索引、Kotlin PSI/K2 Adapter 和重构能力仍待开发。Language Foundation、Capability Platform、Syntax/Semantic Model、各类真实 Provider、索引、重构、嵌入语言和宿主接线均需按完整设计分阶段开发。
 
 Grammar-Kit convention plugin 已配置，不等于 Grammar 输入或生成语法已经存在。功能状态必须分别记录 SPEC、CONTRACT、SOURCE、WIRED、BUILD、UNIT_TEST、INTEGRATION_TEST、DEVICE、PERF。
 
