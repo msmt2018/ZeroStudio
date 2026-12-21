@@ -35,7 +35,7 @@ data class ParserRecoverySynchronizationPoint(
   init { require(byteOffset >= 0L); require(reason.isNotBlank()) }
 }
 
-data class ParserRecoveryResult(
+class ParserRecoveryResult(
   val snapshot: LanguageStructureSnapshot,
   diagnostics: List<ParserDiagnostic>,
   synchronizationPoints: List<ParserRecoverySynchronizationPoint>,
