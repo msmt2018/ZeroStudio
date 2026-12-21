@@ -86,8 +86,7 @@ class PsiStubTree(
       "Stub tree contains records that are not reachable from the file root"
     }
 
-    records = Collections.unmodifiableList(normalized)
-    this.records = records
+    this.records = Collections.unmodifiableList(normalized)
     byId = Collections.unmodifiableMap(index)
     childrenByParent = Collections.unmodifiableMap(
       mutableChildren.mapValues { (_, values) -> Collections.unmodifiableList(values.toList()) },
@@ -178,12 +177,12 @@ object PsiStubCodec {
     require(maxPayloadBytes > 0)
     require(maxRecords > 0)
     require(bytes.size >= ENVELOPE_BYTES) { "Truncated stub envelope" }
-    require(bytes.size <= maxPayloadBytes + ENVELOPE_BYTES) {
+    require(bytes.size.toLong() <= maxPayloadBytes.toLong() + ENVELOPE_BYTES) {
       "Stub envelope exceeds configured size limit"
     }
 
-    val payload: ByteArray
-    val expectedChecksum: Long
+    var payload: ByteArray? = null
+    var expectedChecksum = -1L
     DataInputStream(ByteArrayInputStream(bytes)).use { input ->
       require(input.readInt() == MAGIC) { "Invalid stub magic" }
       require(input.readInt() == CURRENT_FORMAT_VERSION) { "Unsupported stub codec version" }
@@ -194,17 +193,19 @@ object PsiStubCodec {
       require(bytes.size == ENVELOPE_BYTES + payloadLength) {
         "Stub envelope length does not match its payload header"
       }
-      payload = ByteArray(payloadLength)
-      input.readFully(payload)
+      val payloadBytes = ByteArray(payloadLength)
+      input.readFully(payloadBytes)
+      payload = payloadBytes
       expectedChecksum = input.readLong()
       require(input.available() == 0) { "Unexpected trailing stub envelope bytes" }
     }
 
-    val actualChecksum = CRC32().apply { update(payload) }.value
+    val payloadBytes = requireNotNull(payload)
+    val actualChecksum = CRC32().apply { update(payloadBytes) }.value
     require(actualChecksum == expectedChecksum) { "Stub payload checksum mismatch" }
 
     val decodedRecords = ArrayList<PsiStubRecord>()
-    DataInputStream(ByteArrayInputStream(payload)).use { input ->
+    DataInputStream(ByteArrayInputStream(payloadBytes)).use { input ->
       require(readString(input) == expectedIdentity.documentId.toString()) {
         "Stub document ID does not match the requested file"
       }
