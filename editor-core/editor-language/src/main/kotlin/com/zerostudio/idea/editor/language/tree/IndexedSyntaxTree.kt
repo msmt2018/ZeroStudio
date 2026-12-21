@@ -214,7 +214,7 @@ class IndexedSyntaxTree(
   fun expandAncestorRanges(changedNodeIds: Set<SyntaxNodeId>): IndexedSyntaxTree {
     ensureOpen()
     if (changedNodeIds.isEmpty()) {
-      return IndexedSyntaxTree(languageId, revision, nodes.values, typeRegistry)
+      return IndexedSyntaxTree(languageId, revision, rootId, nodes.values, typeRegistry)
     }
     val updated = LinkedHashMap<SyntaxNodeId, SyntaxNodeRecord>(nodes)
     val affectedAncestors = LinkedHashSet<SyntaxNodeId>()
