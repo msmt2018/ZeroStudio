@@ -137,8 +137,8 @@
 | 94 | `reference/core-api/src/com/intellij/psi/SmartPsiElementPointer.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（anchor/rebind 基础；缺少文件/项目/VFS/range 访问器及同步解引用契约） | ✗ 未完成 |
 | 95 | `reference/core-api/src/com/intellij/psi/SmartPsiFileRange.java` | 根目录 PSI API | `psi/api/PsiSmartPointers.kt`（仅有版本绑定的 `PsiFileRangeAnchor`；缺少可重绑定范围 pointer、动态 range 与失效语义） | ✗ 未完成 |
 | 96 | `reference/core-api/src/com/intellij/psi/StringEscapesTokenTypes.java` | 根目录 PSI API | `lexing/IncrementalLexing.kt`（通用词法 token）；`tree/LanguageElementTypes.kt`（语言元素类型与 TokenSet） | ✗ 未完成 |
-| 97 | `reference/core-api/src/com/intellij/psi/StubBasedPsiElement.java` | 根目录 PSI API | `psi/api/PsiStubElements.kt`（typed Stub / StubBasedElement / Stub element type / deprecated compatibility bridge）；`psi/api/PsiCompatibilityAdapters.kt`（Stub ID / record / index / builder / resolver） | PARTIAL | 元素侧泛型 API 已落地；完整 StubElement parent/children/getPsi 关系与语言 adapter 实现仍需补齐。 |
-| 98 | `reference/core-api/src/com/intellij/psi/StubBuilder.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
+| 97 | `reference/core-api/src/com/intellij/psi/StubBasedPsiElement.java` | 根目录 PSI API | `psi/api/PsiStubElements.kt`（typed Stub / StubBasedElement / element type / deprecated compatibility bridge / validating facade）；`psi/stubs/DefaultPsiStubTreeMaterializer.kt`（typed record rehydration） | PARTIAL | 元素侧 typed Stub API 和记录反序列化已实现；语言专属 Stub-backed PSI facade 与 lazy AST/tree 边界的集成仍需验证。 |
+| 98 | `reference/core-api/src/com/intellij/psi/StubBuilder.java` | 根目录 PSI API | `psi/stubs/DefaultPsiStubTreeBuilder.kt`（bounded paged DFS）；`psi/stubs/DefaultPsiStubTreeMaterializer.kt`（typed lazy rehydration）；`psi/stubs/PsiDocumentStubLifecycle.kt` | PARTIAL |
 | 99 | `reference/core-api/src/com/intellij/psi/SyntaxTraverser.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 100 | `reference/core-api/src/com/intellij/psi/SyntheticElement.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
 | 101 | `reference/core-api/src/com/intellij/psi/TokenType.java` | 根目录 PSI API | PsiElement.kt / PsiAdvancedElements.kt / PsiReference.kt / PsiReferenceProviders.kt / PsiDocument.kt / PsiFileSystem.kt / PsiFactories.kt / PsiFileViewProvider.kt / PsiSmartPointers.kt / PsiTreeEvents.kt / PsiResolution.kt | PARTIAL |
@@ -220,7 +220,7 @@
 | 177 | `reference/core-api/src/com/intellij/psi/stubs/EmptyStubSerializer.java` | stubs | — | NOT_STARTED |
 | 178 | `reference/core-api/src/com/intellij/psi/stubs/Hash.java` | stubs | — | NOT_STARTED |
 | 179 | `reference/core-api/src/com/intellij/psi/stubs/ILightStubElementType.java` | stubs | — | NOT_STARTED |
-| 180 | `reference/core-api/src/com/intellij/psi/stubs/IStubElementType.java` | stubs | — | NOT_STARTED |
+| 180 | `reference/core-api/src/com/intellij/psi/stubs/IStubElementType.java` | stubs | `psi/api/PsiStubElements.kt`（typed PsiStubElementType<S> descriptor / codec / identity validation） | PARTIAL | 已有统一 typed descriptor 与 codec；语言 extension discovery、完整 element type adapter 生命周期仍待实现。 |
 | 181 | `reference/core-api/src/com/intellij/psi/stubs/IndexSink.java` | stubs | — | NOT_STARTED |
 | 182 | `reference/core-api/src/com/intellij/psi/stubs/LanguageStubDefinition.kt` | stubs | — | NOT_STARTED |
 | 183 | `reference/core-api/src/com/intellij/psi/stubs/LanguageStubDescriptor.kt` | stubs | — | NOT_STARTED |
@@ -236,7 +236,7 @@
 | 193 | `reference/core-api/src/com/intellij/psi/stubs/Stub.java` | stubs | — | NOT_STARTED |
 | 194 | `reference/core-api/src/com/intellij/psi/stubs/StubBase.java` | stubs | — | NOT_STARTED |
 | 195 | `reference/core-api/src/com/intellij/psi/stubs/StubBuildCachedValuesManager.kt` | stubs | — | NOT_STARTED |
-| 196 | `reference/core-api/src/com/intellij/psi/stubs/StubElement.java` | stubs | — | NOT_STARTED |
+| 196 | `reference/core-api/src/com/intellij/psi/stubs/StubElement.java` | stubs | `psi/api/PsiStubElements.kt`（PsiStub parent / children / getPsi / identity contract） | PARTIAL | 基础 parent/children/getPsi 已实现；Stub 自身的 typed element-type accessor 和跨节点 child materialization 仍待补齐。 |
 | 197 | `reference/core-api/src/com/intellij/psi/stubs/StubElementFactory.kt` | stubs | — | NOT_STARTED |
 | 198 | `reference/core-api/src/com/intellij/psi/stubs/StubElementRegistryService.kt` | stubs | — | NOT_STARTED |
 | 199 | `reference/core-api/src/com/intellij/psi/stubs/StubElementTypeHolderEP.java` | stubs | — | NOT_STARTED |
@@ -2218,3 +2218,12 @@ ZeroStudio 已有以下 Stub 相关中立模型：
 - Commits: `269695c455483b8a75f0022c82db957af6769053`, `88f57125cfce39c7bc30decb5135e2811d4ac714`, `01d4885b94bf0159ead0edb0092cc4ba161bf042`, `ef69e1eed3cdd697bd9abe57ebedfd991364394f`, `25164c0f2287717debaa08779dd743832586dc5b`, `c86989576062e17caa9d908e7419bb5131259c04`.
 - These changes are committed to `feature/psi-like-language-platform-core` and PR #663.
 - CI is still required for the latest branch HEAD. No BUILD_VERIFIED or TESTED status is assigned until the matching workflow run completes successfully.
+
+
+## Stub tree materialization audit update
+
+- The Stub builder now creates compact records using paged, iterative traversal with explicit record, visited-node and depth budgets.
+- The typed materializer rebuilds the Stub object graph from the unique root and parent links. It tolerates valid persisted record orderings where a child record appears before its parent.
+- Materialization resolves only record-backed PSI elements and does not traverse non-Stub descendants. This is the current no-forced-AST-expansion boundary; a language frontend must still supply an exact-revision element resolver.
+- Missing type descriptors, invalid elements, identity/version mismatches and cancellation fail closed; no partial materialized map is returned.
+- This advances the StubBuilder and StubElement coverage but does not complete their 255-entry replacement rows. Language-specific extension registration and production frontend adapters remain outstanding.
