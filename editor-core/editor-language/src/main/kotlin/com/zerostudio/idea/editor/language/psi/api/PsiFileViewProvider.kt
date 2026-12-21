@@ -3,8 +3,9 @@ package com.zerostudio.idea.editor.language.psi.api
 import com.zerostudio.idea.editor.language.api.LanguageFileIdentity
 import com.zerostudio.idea.editor.language.api.LanguageStructureSnapshot
 import java.util.Collections
-import java.util.LinkedHashMap
 import java.util.IdentityHashMap
+import java.util.LinkedHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Multi-language view over one physical source document. */
 interface PsiFileViewProvider : AutoCloseable {
@@ -13,15 +14,49 @@ interface PsiFileViewProvider : AutoCloseable {
   val basePsi: PsiFile
   val languages: Set<String>
   val isEventSystemEnabled: Boolean
-  fun psi(languageId: String): PsiFile?
+
+  /** Borrowed snapshot. It remains valid only while this provider is open. */
   fun snapshot(languageId: String): LanguageStructureSnapshot?
+
+  /**
+   * Acquires a stable snapshot lease. Provider close prevents new leases and defers snapshot
+   * disposal until all existing leases have been released.
+   */
+  fun acquireSnapshot(languageId: String): PsiSnapshotLease?
+
+  fun psi(languageId: String): PsiFile?
   fun identity(languageId: String): LanguageFileIdentity?
   override fun close()
 }
 
 /**
+ * Explicit retained ownership of a provider snapshot.
+ *
+ * The snapshot must not be used after this lease is closed. Closing a lease is idempotent.
+ */
+class PsiSnapshotLease internal constructor(
+  snapshot: LanguageStructureSnapshot,
+  private val release: () -> Unit,
+) : AutoCloseable {
+  private val closed = AtomicBoolean(false)
+  private val retainedSnapshot = snapshot
+
+  val snapshot: LanguageStructureSnapshot
+    get() {
+      check(!closed.get()) { "Psi snapshot lease is closed" }
+      return retainedSnapshot
+    }
+
+  override fun close() {
+    if (closed.compareAndSet(false, true)) release()
+  }
+}
+
+/**
  * Immutable provider containing independently parsed language views of one document revision.
- * Snapshot ownership transfers to this provider; each distinct snapshot is closed exactly once.
+ *
+ * Snapshot ownership transfers to this provider. Each distinct snapshot is closed exactly once.
+ * Existing leases remain valid after provider close; new lookups and leases are rejected.
  */
 class MultiLanguagePsiFileViewProvider(
   override val physicalFile: PsiSourceFile?,
@@ -33,6 +68,8 @@ class MultiLanguagePsiFileViewProvider(
   private val views: Map<String, PsiFile>
   private val ownedSnapshots: List<LanguageStructureSnapshot>
   private var closed = false
+  private var activeLeases = 0
+  private var snapshotsDisposed = false
 
   init {
     require(baseLanguageId.isNotBlank())
@@ -83,30 +120,65 @@ class MultiLanguagePsiFileViewProvider(
   }
 
   override fun snapshot(languageId: String): LanguageStructureSnapshot? =
-    psi(languageId)?.snapshot
+    synchronized(this) {
+      checkOpen()
+      views[languageId]?.snapshot
+    }
+
+  override fun acquireSnapshot(languageId: String): PsiSnapshotLease? =
+    synchronized(this) {
+      checkOpen()
+      val snapshot = views[languageId]?.snapshot ?: return@synchronized null
+      check(activeLeases < Int.MAX_VALUE) { "Too many active PSI snapshot leases" }
+      activeLeases++
+      PsiSnapshotLease(snapshot) { releaseLease() }
+    }
 
   override fun identity(languageId: String): LanguageFileIdentity? =
-    psi(languageId)?.identity
+    synchronized(this) {
+      checkOpen()
+      views[languageId]?.identity
+    }
 
   override fun close() {
-    val snapshots = synchronized(this) {
+    val snapshotsToClose = synchronized(this) {
       if (closed) return
       closed = true
-      ownedSnapshots
+      takeSnapshotsForDisposalIfReady()
     }
+    closeSnapshots(snapshotsToClose)
+  }
+
+  private fun releaseLease() {
+    val snapshotsToClose = synchronized(this) {
+      check(activeLeases > 0) { "PSI snapshot lease accounting underflow" }
+      activeLeases--
+      takeSnapshotsForDisposalIfReady()
+    }
+    closeSnapshots(snapshotsToClose)
+  }
+
+  private fun takeSnapshotsForDisposalIfReady(): List<LanguageStructureSnapshot> {
+    if (!closed || activeLeases != 0 || snapshotsDisposed) return emptyList()
+    snapshotsDisposed = true
+    return ownedSnapshots
+  }
+
+  private fun checkOpen() {
+    check(!closed) { "PsiFileViewProvider is closed" }
+  }
+
+  private fun closeSnapshots(snapshots: List<LanguageStructureSnapshot>) {
     var failure: Throwable? = null
     snapshots.forEach { snapshot ->
       try {
         snapshot.close()
       } catch (error: Throwable) {
-        if (failure == null) failure = error else if (failure !== error) failure?.addSuppressed(error)
+        if (failure == null) failure = error
+        else if (failure !== error) failure?.addSuppressed(error)
       }
     }
     failure?.let { throw it }
-  }
-
-  private fun checkOpen() {
-    check(!closed) { "PsiFileViewProvider is closed" }
   }
 }
 
@@ -127,10 +199,17 @@ class SingleLanguagePsiFileViewProvider(
 
   override val languages: Set<String>
     get() = delegate.languages
+
   override fun psi(languageId: String): PsiFile? = delegate.psi(languageId)
+
   override fun snapshot(languageId: String): LanguageStructureSnapshot? =
     delegate.snapshot(languageId)
+
+  override fun acquireSnapshot(languageId: String): PsiSnapshotLease? =
+    delegate.acquireSnapshot(languageId)
+
   override fun identity(languageId: String): LanguageFileIdentity? =
     delegate.identity(languageId)
+
   override fun close() = delegate.close()
 }
