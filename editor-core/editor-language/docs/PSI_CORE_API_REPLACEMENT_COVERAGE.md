@@ -168,3 +168,12 @@
 - Added `DefaultPsiStubElementTypeRegistry` with unique language/type keys and deterministic enumeration.
 - Tests cover typed record round-trip, stale version rejection, file/frontend mismatch, parent/child consistency and duplicate-child rejection, element accessor and deprecated/new type-entry consistency, and registry duplicate rejection.
 - The neutral API contract for the curated `StubBasedPsiElement` entry now includes a generic validating facade wrapper. It does not yet prove that a concrete language implementation can serve Stub-backed PSI without materializing its complete syntax tree; lazy materialization and frontend builder integration remain open.
+
+
+## Bounded PSI Stub tree builder
+
+- `DefaultPsiStubTreeBuilder` implements the document lifecycle's `PsiStubTreeFactory` and builds a versioned `PsiStubTree` from a complete borrowed PSI file facade.
+- It traverses iteratively in depth-first order, consumes paged child sequences without materializing sibling lists, and propagates the nearest Stub parent across non-Stub PSI nodes.
+- The builder enforces one tree schema version across registered element types, requires a registered file-root Stub type, checks cancellation, and applies independent maximum record, visited-element and depth budgets. Any budget breach fails the whole build; partial trees are never published.
+- A file without a registered root Stub type returns null, allowing the document lifecycle bridge to remove stale Stub state rather than persist an invalid multi-root tree.
+- Tests cover paged parent linkage, borrowed snapshot ownership, record and traversal budgets, missing root type, schema mismatch and cancellation.

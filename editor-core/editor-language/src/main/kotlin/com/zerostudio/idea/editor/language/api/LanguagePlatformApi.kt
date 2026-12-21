@@ -120,6 +120,9 @@ class ElementPage(
     require(offset >= 0L)
     require(this.elements.isNotEmpty() || nextOffset == null)
     require(nextOffset == null || nextOffset > offset)
+    require(isComplete == (nextOffset == null)) {
+      "A complete element page must not expose a continuation, and an incomplete page must expose one"
+    }
     require(this.elements.all { it.parentId == parentId })
     require(this.elements.map { it.id }.distinct().size == this.elements.size)
   }
