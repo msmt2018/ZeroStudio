@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.language.tree
 
+import kotlinx.coroutines.CancellationException
 import java.util.Collections
 
 /**
@@ -35,7 +36,7 @@ class SingleFlightLazySyntaxSubtree(
           monitor.wait(25L)
         } catch (interrupted: InterruptedException) {
           Thread.currentThread().interrupt()
-          throw IllegalStateException("Interrupted while waiting for lazy syntax subtree", interrupted)
+          throw CancellationException("Interrupted while waiting for lazy syntax subtree")
         }
       }
       when (currentState) {
@@ -68,6 +69,13 @@ class SingleFlightLazySyntaxSubtree(
         monitor.notifyAll()
       }
       return immutable
+    } catch (cancelled: CancellationException) {
+      resetAfterCancellation()
+      throw cancelled
+    } catch (interrupted: InterruptedException) {
+      Thread.currentThread().interrupt()
+      resetAfterCancellation()
+      throw CancellationException("Lazy syntax subtree parsing was interrupted")
     } catch (error: Throwable) {
       synchronized(monitor) {
         failure = error
@@ -76,6 +84,16 @@ class SingleFlightLazySyntaxSubtree(
         monitor.notifyAll()
       }
       throw error
+    }
+  }
+
+  private fun resetAfterCancellation() {
+    synchronized(monitor) {
+      failure = null
+      parsedRecords = null
+      parsingThread = null
+      currentState = LazyParseState.UNPARSED
+      monitor.notifyAll()
     }
   }
 

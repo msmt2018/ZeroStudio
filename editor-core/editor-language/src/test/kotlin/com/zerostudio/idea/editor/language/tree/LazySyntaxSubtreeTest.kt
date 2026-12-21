@@ -60,6 +60,31 @@ class LazySyntaxSubtreeTest {
     assertEquals(1, calls.get())
   }
 
+
+  @Test fun cancellationDoesNotPoisonLazySubtreeState() {
+    val attempts = AtomicInteger()
+    val replacementRoot = SyntaxNodeId("new-block")
+    val lazy = SingleFlightLazySyntaxSubtree(blockType, replacementRoot) {
+      if (attempts.incrementAndGet() == 1) {
+        throw kotlinx.coroutines.CancellationException("cancelled")
+      }
+      listOf(
+        SyntaxNodeRecord(
+          replacementRoot, blockType, SyntaxByteRange(2, 18), root, emptyList(), 3L,
+        ),
+      )
+    }
+
+    assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+      lazy.materialize()
+    }
+
+    assertEquals(LazyParseState.UNPARSED, lazy.state)
+    assertEquals(replacementRoot, lazy.materialize().single().id)
+    assertEquals(2, attempts.get())
+    assertEquals(LazyParseState.PARSED, lazy.state)
+  }
+
   @Test fun failedLazyParseIsStableAndNotRetried() {
     val calls = AtomicInteger()
     val lazy = SingleFlightLazySyntaxSubtree(blockType, SyntaxNodeId("new-block")) {

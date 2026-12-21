@@ -309,6 +309,12 @@ class LanguageFrontendSessionFactory(
     require(request.file.snapshot.documentId == file.snapshot.documentId) {
       "Parser request belongs to a different document"
     }
+    require(request.file.snapshot.version == file.snapshot.version) {
+      "Parser request belongs to a different document version"
+    }
+    require(request.file.language.id == file.language.id) {
+      "Parser request language does not match the input file"
+    }
     require(selection.languageId == file.language.id.value) {
       "Frontend selection language does not match the input file"
     }
@@ -340,6 +346,7 @@ class LanguageFrontendSessionFactory(
       request.cancellation.ensureActive()
       val parsed = lease.frontend.open(file, request)
       snapshot = parsed
+      request.cancellation.ensureActive()
       val expected = com.zerostudio.idea.editor.language.api.LanguageFileIdentity(
         documentId = file.snapshot.documentId,
         documentVersion = file.snapshot.version,
