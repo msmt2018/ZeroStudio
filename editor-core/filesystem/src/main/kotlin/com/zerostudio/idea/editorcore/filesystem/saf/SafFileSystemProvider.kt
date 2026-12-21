@@ -73,15 +73,32 @@ class SafFileSystemProvider(
         ?: throw FileSystemException("Unable to open SAF resource for writing: $resource")
     }
 
-  override suspend fun createDirectory(directory: FileResource): FileResource =
+  override suspend fun createFile(
+    parent: FileResource,
+    name: String,
+    mimeType: String?,
+  ): FileResource = withContext(Dispatchers.IO) {
+    requireContentUri(parent)
+    requireValidName(name)
+    val created = DocumentsContract.createDocument(
+      contentResolver,
+      parent.uri,
+      mimeType ?: "application/octet-stream",
+      name,
+    ) ?: throw FileSystemException("Unable to create SAF file '$name' under: $parent")
+    FileResource(created)
+  }
+
+  override suspend fun createDirectory(parent: FileResource, name: String): FileResource =
     withContext(Dispatchers.IO) {
-      requireContentUri(directory)
+      requireContentUri(parent)
+      requireValidName(name)
       val created = DocumentsContract.createDocument(
         contentResolver,
-        directory.uri,
+        parent.uri,
         DocumentsContract.Document.MIME_TYPE_DIR,
-        "New folder",
-      ) ?: throw FileSystemException("Unable to create SAF directory under: $directory")
+        name,
+      ) ?: throw FileSystemException("Unable to create SAF directory '$name' under: $parent")
       FileResource(created)
     }
 
@@ -90,16 +107,26 @@ class SafFileSystemProvider(
     DocumentsContract.deleteDocument(contentResolver, resource.uri)
   }
 
-  override suspend fun move(source: FileResource, target: FileResource): FileResource {
+  override suspend fun move(
+    source: FileResource,
+    targetParent: FileResource,
+    newName: String?,
+  ): FileResource {
     requireContentUri(source)
-    requireContentUri(target)
+    requireContentUri(targetParent)
     throw UnsupportedFileSystemOperationException(
-      "SAF move requires provider-specific parent-document identity and is not exposed by this operation"
+      "SAF move requires provider-specific parent-document identity and is not supported by this provider"
     )
   }
 
   private fun requireContentUri(resource: FileResource) {
     require(resource.scheme == scheme) { "Expected content URI, got: $resource" }
+  }
+
+  private fun requireValidName(name: String) {
+    require(name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name) {
+      "Invalid resource name: $name"
+    }
   }
 
   private fun <T> query(uri: Uri, block: (Cursor) -> T): T? {
