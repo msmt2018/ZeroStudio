@@ -137,6 +137,7 @@ class DefaultPsiLanguageInjectionService(
         require(decoded.length <= maxDecodedCharactersPerPlace) {
           "Decoded injection text exceeds $maxDecodedCharactersPerPlace characters"
         }
+        require(host.isValid) { "PSI injection host became invalid during decoding" }
         val identity = InjectionIdentity(
           candidate.languageId,
           range.start.byteOffset,
