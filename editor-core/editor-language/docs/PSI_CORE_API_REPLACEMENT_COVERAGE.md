@@ -110,3 +110,42 @@
 - `PsiStubIndexCoordinator` validates a tree before persisting and replacing the live index, supports restoring a persisted tree into the live index, and removes both live and durable state.
 - Persistence and in-memory index mutation are not a cross-resource transaction. Durable save precedes live replacement; hosts should treat a failed index replacement as a recoverable startup condition and restore from the persisted generation.
 - Tests cover exact-revision persistence, schema-version mismatch, durable deletion and preservation of stored bytes after a rejected load.
+
+
+## Reference, resolve and search runtime
+
+- `DefaultPsiResolveHelper` applies a configurable candidate provider or the reference's native resolve contract, filters invalid results, removes duplicate element identities and enforces the caller's candidate budget.
+- `DefaultPsiSearchService` maintains an explicit revision-keyed PSI file registry. Registration is borrowed: the owner must unregister before releasing the structure snapshot.
+- Search supports name, kind, source text and byte-range predicates, optional language and file scopes, bounded traversal, coroutine cancellation checks and query-bound continuation tokens. File registration changes advance an index generation; in-flight searches fail closed and old cursors are rejected rather than returning mixed-generation results. Text queries require an explicit `PsiTextProvider`; scoped queries require a file-system item resolver.
+- `findUsages` traverses registered files, applies the same query predicate, and evaluates references through the configured `PsiReferenceService`. It supports the same query-bound continuation model, including target identity in the cursor fingerprint.
+- Tests cover candidate de-duplication, bounded resolution, paginated search and usages, cross-query continuation rejection, index-generation invalidation, service closure, contributor rollback and missing text-provider failure.
+- Provider registration and contributor lifecycle remain in `DefaultPsiReferenceRegistrar` and `PsiReferenceContributorRegistration`; the latter now rolls back partial registration and aggregates cleanup failures during close.
+
+## Durable PSI stub storage and index coordination
+
+- `FilePsiStubPersistenceStore` stores the versioned `PsiStubCodec` payload under a SHA-256 identity-derived path. It writes to a sibling temporary file and atomically replaces the previous generation when the filesystem supports atomic moves.
+- Loads validate the exact document/frontend identity and expected stub schema version through the codec. Missing entries return null; malformed, oversized or mismatched payloads fail closed.
+- `PsiStubIndexCoordinator` validates a tree before persisting and replacing the live index, supports restoring a persisted tree into the live index, and removes both live and durable state.
+- Persistence and in-memory index mutation are not a cross-resource transaction. Durable save precedes live replacement; hosts should treat a failed index replacement as a recoverable startup condition and restore from the persisted generation.
+- Tests cover exact-revision persistence, schema-version mismatch, durable deletion and preservation of stored bytes after a rejected load.
+
+
+## Workspace service composition and lifecycle
+
+- `DefaultPsiRuntimeServices` is the workspace composition root for the reference registrar/service, resolve helper, modification tracker, PSI search registry, in-memory stub index and persistence/index coordinator.
+- The container owns and closes the registrar, modification tracker and search service in reverse dependency order, aggregating disposal failures. The filesystem-backed persistence store is borrowed and remains owned by the workspace host.
+- `DefaultPsiReferenceRegistrar` now rejects registrations after close and clears its registry exactly once. `DefaultPsiModificationTracker` has explicit close semantics, idempotent subscription handles and rejects advances/subscriptions after disposal.
+- Search registrations remain borrowed PSI facades; the host must unregister files before releasing their structure snapshots. The service container does not silently assume ownership of parser snapshots.
+
+## Document I/O build corrections
+
+- `PieceTreeDocumentBuilder` and the document-io test factory now reference the nested builder through `PieceTreeDocumentBuffer.Companion.Builder`, matching its actual declaration inside the companion object.
+- `RecoveryStartupScanner` removes the invalid trailing comma after the final `when` branch. The previous CI run failed compilation at these two locations; the corrected source is included in the current branch and requires the new workflow result for verification.
+
+
+## Package manager runtime
+
+- `DefaultPsiPackageManager` provides language-scoped provider registration, stable provider-ID ordering, exact-instance unregister handles, package-ID de-duplication and lazy package enumeration.
+- Provider results are validated against the requested language. Manager close clears registrations and prevents later lookups or enumeration.
+- The workspace runtime composition root owns the package manager and closes it together with search, modification tracking and reference registration services.
+- Tests cover deterministic provider ordering, duplicate package suppression, provider removal, lookup and manager disposal.

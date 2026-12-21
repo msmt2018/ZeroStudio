@@ -75,7 +75,12 @@ data class PsiSearchResult(
   val continuation: String? = null,
 ) {
   init {
-    require(isComplete || continuation != null)
+    require(isComplete == (continuation == null)) {
+      "A complete search result must not expose a continuation, and an incomplete result must expose one"
+    }
+    require(continuation == null || continuation.isNotBlank()) {
+      "Search continuation token must not be blank"
+    }
   }
 }
 

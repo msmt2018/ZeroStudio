@@ -29,12 +29,9 @@ class DefaultPsiResolveHelper(
       .filter { it.isValid && it.element?.isValid == true }
       .distinctBy { result ->
         val element = result.element!!
-        Triple(
-          (element as? SnapshotPsiElement)?.snapshotIdentity
-            ?: (element as? PsiFile)?.identity,
-          element.id,
-          element.range,
-        )
+        val identity = (element as? SnapshotPsiElement)?.snapshotIdentity
+          ?: (element as? PsiFile)?.identity
+        if (identity != null) Triple(identity, element.id, element.range) else element
       }
       .toList()
     val bounded = valid.take(request.maxCandidates)
@@ -132,7 +129,7 @@ class DefaultPsiSearchService(
       val traversal = indexed.file.walk(
         options = PsiTraversalOptions(
           maxElements = maxVisitedElementsPerSearch - visited,
-          maxDepth = 512,
+          maxDepth = Int.MAX_VALUE,
         ),
       ) { element, _ ->
         coroutineContext.ensureActive()

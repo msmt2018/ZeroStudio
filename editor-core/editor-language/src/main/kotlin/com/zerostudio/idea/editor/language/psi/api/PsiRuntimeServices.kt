@@ -1,0 +1,66 @@
+package com.zerostudio.idea.editor.language.psi.api
+
+import com.zerostudio.idea.editor.language.psi.stubs.DefaultPsiStubIndex
+import com.zerostudio.idea.editor.language.psi.stubs.PsiStubIndexCoordinator
+import com.zerostudio.idea.editor.language.psi.stubs.PsiStubPersistenceStore
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Workspace-scoped composition root for the language-neutral PSI services.
+ *
+ * This container owns its registrar, modification tracker and search registry. The persistence
+ * store is borrowed because its filesystem location and lifetime belong to the workspace host.
+ * The stub index is in-memory and is rebuilt from [stubCoordinator] when a workspace is opened.
+ */
+class DefaultPsiRuntimeServices(
+  textProvider: (PsiFile) -> PsiTextProvider?,
+  fileSystemItem: (PsiFile) -> PsiFileSystemItem? = { null },
+  persistenceStore: PsiStubPersistenceStore,
+  resolveCandidateProvider: PsiResolveCandidateProvider? = null,
+  onReferenceProviderFailure: (providerId: String, error: Throwable) -> Unit = { _, _ -> },
+  maxVisitedElementsPerSearch: Int = 1_000_000,
+) : AutoCloseable {
+  val referenceRegistrar = DefaultPsiReferenceRegistrar()
+  val referenceService = DefaultPsiReferenceService(
+    registrar = referenceRegistrar,
+    onFailure = onReferenceProviderFailure,
+  )
+  val resolveHelper = DefaultPsiResolveHelper(resolveCandidateProvider)
+  val packageManager = DefaultPsiPackageManager()
+  val modificationTracker = DefaultPsiModificationTracker()
+  val searchService = DefaultPsiSearchService(
+    referenceService = referenceService,
+    textProvider = textProvider,
+    fileSystemItem = fileSystemItem,
+    maxVisitedElementsPerSearch = maxVisitedElementsPerSearch,
+  )
+  val stubIndex = DefaultPsiStubIndex()
+  val stubCoordinator = PsiStubIndexCoordinator(stubIndex, persistenceStore)
+
+  private val closed = AtomicBoolean(false)
+
+  fun checkActive() {
+    check(!closed.get()) { "PSI runtime services are closed" }
+  }
+
+  override fun close() {
+    if (!closed.compareAndSet(false, true)) return
+    var failure: Throwable? = null
+
+    fun closeService(action: () -> Unit) {
+      try {
+        action()
+      } catch (error: Throwable) {
+        val first = failure
+        if (first == null) failure = error
+        else if (first !== error) first.addSuppressed(error)
+      }
+    }
+
+    closeService(searchService::close)
+    closeService(modificationTracker::close)
+    closeService(packageManager::close)
+    closeService(referenceRegistrar::close)
+    failure?.let { throw it }
+  }
+}

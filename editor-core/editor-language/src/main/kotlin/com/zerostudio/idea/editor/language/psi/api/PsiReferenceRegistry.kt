@@ -3,42 +3,59 @@ package com.zerostudio.idea.editor.language.psi.api
 import kotlinx.coroutines.CancellationException
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Thread-safe provider registry with deterministic priority and identifier ordering. */
-class DefaultPsiReferenceRegistrar : PsiReferenceRegistrar {
+class DefaultPsiReferenceRegistrar : PsiReferenceRegistrar, AutoCloseable {
+  private val lock = Any()
   private val entries = ConcurrentHashMap<String, PsiReferenceProviderRegistration<out PsiElement>>()
+  private val closed = AtomicBoolean(false)
 
   override fun <T : PsiElement> register(registration: PsiReferenceProviderRegistration<T>) {
-    check(entries.putIfAbsent(registration.id, registration) == null) {
-      "PSI reference provider already registered: ${registration.id}"
+    synchronized(lock) {
+      check(!closed.get()) { "PSI reference registrar is closed" }
+      check(entries.putIfAbsent(registration.id, registration) == null) {
+        "PSI reference provider already registered: ${registration.id}"
+      }
     }
   }
 
-  override fun unregister(registration: PsiReferenceProviderRegistration<out PsiElement>): Boolean {
-    val removed = java.util.concurrent.atomic.AtomicBoolean(false)
-    entries.computeIfPresent(registration.id) { _, current ->
+  override fun unregister(registration: PsiReferenceProviderRegistration<out PsiElement>): Boolean =
+    synchronized(lock) {
+      if (closed.get()) return@synchronized false
+      val current = entries[registration.id]
       if (current === registration) {
-        removed.set(true)
-        null
+        entries.remove(registration.id, current)
+        true
       } else {
-        current
+        false
       }
     }
-    return removed.get()
-  }
 
   override fun unregister(id: String): Boolean {
     require(id.isNotBlank())
-    return entries.remove(id) != null
+    return synchronized(lock) {
+      if (closed.get()) false else entries.remove(id) != null
+    }
   }
 
   override fun registrations(): List<PsiReferenceProviderRegistration<out PsiElement>> =
-    Collections.unmodifiableList(
-      entries.values.sortedWith(
-        compareByDescending<PsiReferenceProviderRegistration<out PsiElement>> { it.priority }
-          .thenBy { it.id },
-      ),
-    )
+    synchronized(lock) {
+      if (closed.get()) return@synchronized emptyList()
+      Collections.unmodifiableList(
+        entries.values.sortedWith(
+          compareByDescending<PsiReferenceProviderRegistration<out PsiElement>> { it.priority }
+            .thenBy { it.id },
+        ),
+      )
+    }
+
+  override fun close() {
+    synchronized(lock) {
+      if (!closed.compareAndSet(false, true)) return
+      entries.clear()
+    }
+  }
 }
 
 /**

@@ -79,10 +79,15 @@ fun interface PsiModificationSubscription : AutoCloseable {
 }
 
 /** Thread-safe tracker implementation suitable for workspace-scoped service composition. */
-class DefaultPsiModificationTracker : PsiModificationTracker {
+class DefaultPsiModificationTracker : PsiModificationTracker, AutoCloseable {
+  private class ListenerEntry(val listener: (PsiModificationEvent) -> Unit) {
+    val active = java.util.concurrent.atomic.AtomicBoolean(true)
+  }
+
   private val global = AtomicLong(0L)
   private val documentCounts = java.util.concurrent.ConcurrentHashMap<DocumentId, AtomicLong>()
-  private val listeners = java.util.concurrent.CopyOnWriteArrayList<(PsiModificationEvent) -> Unit>()
+  private val listeners = java.util.concurrent.CopyOnWriteArrayList<ListenerEntry>()
+  private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
 
   override val globalCount: Long get() = global.get()
 
@@ -90,18 +95,41 @@ class DefaultPsiModificationTracker : PsiModificationTracker {
     documentCounts[documentId]?.get() ?: 0L
 
   fun advance(documentId: DocumentId, identity: LanguageFileIdentity? = null): Long {
+    check(!closed.get()) { "PSI modification tracker is closed" }
     val counter = documentCounts.computeIfAbsent(documentId) { AtomicLong(0L) }
-    val previous = counter.getAndIncrement()
-    val current = previous + 1L
-    global.incrementAndGet()
+    val current = counter.updateAndGet { Math.addExact(it, 1L) }
+    val previous = current - 1L
+    global.updateAndGet { Math.addExact(it, 1L) }
     val event = PsiModificationEvent(documentId, previous, current, identity)
-    listeners.forEach { listener -> runCatching { listener(event) } }
+    listeners.forEach { entry ->
+      if (!entry.active.get()) return@forEach
+      try {
+        entry.listener(event)
+      } catch (_: Throwable) {
+        // A tracker observer must not prevent other observers from receiving invalidation.
+      }
+    }
     return current
   }
 
   override fun subscribe(listener: (PsiModificationEvent) -> Unit): PsiModificationSubscription {
-    listeners += listener
-    return PsiModificationSubscription { listeners -= listener }
+    check(!closed.get()) { "PSI modification tracker is closed" }
+    val entry = ListenerEntry(listener)
+    listeners += entry
+    if (closed.get() && entry.active.compareAndSet(true, false)) {
+      listeners.remove(entry)
+      throw IllegalStateException("PSI modification tracker is closed")
+    }
+    return PsiModificationSubscription {
+      if (entry.active.compareAndSet(true, false)) listeners.remove(entry)
+    }
+  }
+
+  override fun close() {
+    if (!closed.compareAndSet(false, true)) return
+    listeners.forEach { it.active.set(false) }
+    listeners.clear()
+    documentCounts.clear()
   }
 }
 
