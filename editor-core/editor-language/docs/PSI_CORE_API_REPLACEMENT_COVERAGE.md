@@ -90,3 +90,14 @@
 - Disposal is idempotent and failure-resilient: all cleanup actions are attempted, the first thrown failure is retained, and later failures are attached as suppressed exceptions.
 - `PsiManagerLifecycleTest` verifies reverse-order disposal, identity deduplication, borrowed-service preservation, repeated close, and cleanup after manager/service failures.
 - The lifecycle contract does not imply that all exposed service interfaces are manager-owned. Concrete workspace assembly must explicitly declare ownership at construction time.
+
+
+## PSI document synchronization and tree event runtime
+
+- `DefaultPsiDocumentManager` owns parsed language-structure snapshots and treats incoming document snapshots as borrowed inputs. It validates document ID, revision and language identity before publishing a PSI file.
+- Parsing is serialized per document, while unrelated documents can parse concurrently. Same-revision concurrent requests reuse the committed file rather than launching duplicate parses.
+- State transitions are explicit: `PARSING` → `COMMITTED`, `FAILED`, or cancellation rollback to the previous committed state / `DIRTY`. Invalidation and document close release manager-owned structure snapshots and clear cached PSI.
+- Snapshot replacement is committed atomically before the previous structure snapshot is released. Snapshot close failures are routed to a cleanup handler and do not corrupt the new committed entry.
+- `DefaultPsiTreeChangePublisher` provides document-filtered subscriptions, idempotent handles, ordered single-drainer dispatch and reentrant publication queuing. Listener exceptions are isolated and forwarded to an optional failure handler.
+- Runtime tests cover cache reuse, forced replacement, snapshot release, invalidation, close, parse cancellation, revision mismatch, concurrent same-document requests, filtered subscriptions, reentrant event ordering and listener isolation.
+- The runtime does not yet subscribe directly to the editor document event stream. Hosts must call `invalidate(documentId, currentVersion)` when a committed document revision changes; automatic editor-event bridge wiring remains a separate integration item.

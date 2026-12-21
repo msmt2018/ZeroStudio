@@ -40,7 +40,7 @@ fun interface PsiDocumentSubscription : AutoCloseable {
  * Manages document snapshots and PSI snapshots without imposing an EDT/read-action model.
  * Implementations must never block the caller thread waiting for parsing.
  */
-interface PsiDocumentManager {
+interface PsiDocumentManager : AutoCloseable {
   fun status(documentId: DocumentId): PsiDocumentStatus?
   fun cachedFile(documentId: DocumentId): PsiFile?
 
@@ -61,4 +61,7 @@ interface PsiDocumentManager {
   )
 
   suspend fun closeDocument(documentId: DocumentId)
+
+  /** Closes all manager-owned structure snapshots and rejects subsequent operations. */
+  override fun close()
 }
