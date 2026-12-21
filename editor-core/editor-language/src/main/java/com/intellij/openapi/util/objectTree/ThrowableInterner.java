@@ -4,7 +4,6 @@ package com.intellij.openapi.util.objectTree;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.WeakHashMap;
 import java.lang.ref.WeakReference;
 
 /**
