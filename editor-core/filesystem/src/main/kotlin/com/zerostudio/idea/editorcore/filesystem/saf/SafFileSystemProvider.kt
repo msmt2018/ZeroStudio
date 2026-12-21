@@ -76,7 +76,6 @@ class SafFileSystemProvider(
   override suspend fun createDirectory(directory: FileResource): FileResource =
     withContext(Dispatchers.IO) {
       requireContentUri(directory)
-      val id = DocumentsContract.getDocumentId(directory.uri)
       val created = DocumentsContract.createDocument(
         contentResolver,
         directory.uri,
