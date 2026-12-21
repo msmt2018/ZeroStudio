@@ -46,8 +46,15 @@ data class PsiDirectoryPage(
   val isComplete: Boolean,
 ) {
   init {
-    require(items.map { it.metadata.id }.distinct().size == items.size)
-    require(isComplete || nextOffset != null)
+    require(items.map { it.metadata.id }.distinct().size == items.size) {
+      "A directory page must not contain duplicate file IDs"
+    }
+    require(nextOffset == null || nextOffset.isNotBlank()) {
+      "A continuation token must not be blank"
+    }
+    require(isComplete == (nextOffset == null)) {
+      "A complete page must not expose a continuation token, and an incomplete page must expose one"
+    }
   }
 }
 
@@ -81,20 +88,42 @@ suspend fun PsiDirectory.listFiles(
   scope: PsiFileScope? = null,
   pageSize: Int = PsiDirectory.DEFAULT_PAGE_SIZE,
   maxFiles: Int = 10_000,
+  maxPages: Int = 100_000,
 ): List<PsiSourceFile> {
   require(pageSize > 0)
   require(maxFiles > 0)
+  require(maxPages > 0)
   val result = ArrayList<PsiSourceFile>()
+  val observedFileIds = HashSet<PsiFileId>()
+  val observedContinuations = HashSet<String>()
   var continuation: String? = null
-  do {
+  var pagesRead = 0
+
+  while (true) {
+    check(pagesRead < maxPages) {
+      "Directory listing exceeded maxPages=$maxPages without completing"
+    }
     val page = listChildren(continuation, pageSize)
+    pagesRead++
+
     page.items.forEach { item ->
+      check(observedFileIds.add(item.metadata.id)) {
+        "Directory listing returned duplicate file ID ${item.metadata.id.value}"
+      }
       if (item is PsiSourceFile && (scope == null || scope.contains(item))) {
         check(result.size < maxFiles) { "Directory file listing exceeded maxFiles=$maxFiles" }
         result += item
       }
     }
-    continuation = page.nextOffset
-  } while (continuation != null)
-  return result
+
+    if (page.isComplete) return result
+
+    val next = checkNotNull(page.nextOffset) {
+      "An incomplete directory page must provide a continuation token"
+    }
+    check(observedContinuations.add(next)) {
+      "Directory listing repeated continuation token: $next"
+    }
+    continuation = next
+  }
 }

@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.language.psi.api
 
+import kotlinx.coroutines.CancellationException
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 
@@ -73,13 +74,24 @@ class DefaultPsiReferenceService(
       if (!typed.pattern.accepts(element, context)) return
       val references = typed.provider.references(element, context)
       references.forEach { reference ->
-        if (targetHint == null || typed.provider.acceptsTarget(targetHint)) {
+        if (!reference.element.isSamePsiElement(element)) {
+          onFailure(
+            registration.id,
+            IllegalStateException(
+              "Reference provider ${registration.id} returned a reference owned by another PSI element",
+            ),
+          )
+        } else if (targetHint == null || typed.provider.acceptsTarget(targetHint)) {
           output += reference
         }
       }
+    } catch (cancelled: CancellationException) {
+      throw cancelled
     } catch (error: Exception) {
       try {
         onFailure(registration.id, error)
+      } catch (cancelled: CancellationException) {
+        throw cancelled
       } catch (_: Exception) {
         // A diagnostic reporter must not break provider failure isolation.
       }
