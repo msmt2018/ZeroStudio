@@ -91,26 +91,13 @@ class SafFileSystemProvider(
     DocumentsContract.deleteDocument(contentResolver, resource.uri)
   }
 
-  override suspend fun move(source: FileResource, target: FileResource): FileResource =
-    withContext(Dispatchers.IO) {
-      requireContentUri(source)
-      requireContentUri(target)
-      val sourceParent = DocumentsContract.getTreeDocumentId(source.uri)
-      val targetParent = DocumentsContract.getDocumentId(target.uri)
-      val moved = try {
-        DocumentsContract.moveDocument(
-          contentResolver,
-          source.uri,
-          DocumentsContract.buildDocumentUriUsingTree(source.uri, sourceParent),
-          DocumentsContract.buildDocumentUriUsingTree(target.uri, targetParent),
-        )
-      } catch (error: UnsupportedOperationException) {
-        throw UnsupportedFileSystemOperationException(
-          "The SAF provider does not support moving this document: ${error.message}"
-        )
-      }
-      FileResource(moved ?: throw FileSystemException("SAF provider failed to move: $source"))
-    }
+  override suspend fun move(source: FileResource, target: FileResource): FileResource {
+    requireContentUri(source)
+    requireContentUri(target)
+    throw UnsupportedFileSystemOperationException(
+      "SAF move requires provider-specific parent-document identity and is not exposed by this operation"
+    )
+  }
 
   private fun requireContentUri(resource: FileResource) {
     require(resource.scheme == scheme) { "Expected content URI, got: $resource" }
