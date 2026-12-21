@@ -184,7 +184,7 @@ class CompositeTextEncodingRegistry(
     charsetById = usable.mapValues { it.value.first }
     descriptorById = usable.mapValues { it.value.second }
     val mutableNames = linkedMapOf<String, MutableList<TextEncodingDescriptor>>()
-    descriptors.values.forEach { descriptor ->
+    descriptorById.values.forEach { descriptor ->
       (descriptor.aliases + descriptor.id.canonicalName).forEach { name ->
         mutableNames.getOrPut(normalize(name)) { mutableListOf() }.add(descriptor)
       }
