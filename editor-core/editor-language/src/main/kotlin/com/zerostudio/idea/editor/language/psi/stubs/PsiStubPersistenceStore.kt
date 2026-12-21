@@ -9,6 +9,7 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -117,7 +118,9 @@ class PsiStubIndexCoordinator(
     val lock = fileLocks.computeIfAbsent(tree.fileIdentity) { Mutex() }
     lock.withLock {
       val validated = PsiStubTree(tree.fileIdentity, tree.stubVersion, tree.records)
-      withContext(Dispatchers.IO) { persistence.save(validated) }
+      withContext(NonCancellable + Dispatchers.IO) {
+        persistence.save(validated)
+      }
       index.replaceFile(validated.fileIdentity, validated.records)
     }
   }
@@ -128,7 +131,7 @@ class PsiStubIndexCoordinator(
   ): PsiStubTree? {
     val lock = fileLocks.computeIfAbsent(identity) { Mutex() }
     return lock.withLock {
-      val tree = withContext(Dispatchers.IO) {
+      val tree = withContext(NonCancellable + Dispatchers.IO) {
         persistence.load(identity, expectedStubVersion)
       } ?: return@withLock null
       index.replaceFile(identity, tree.records)
@@ -139,7 +142,9 @@ class PsiStubIndexCoordinator(
   suspend fun remove(identity: LanguageFileIdentity) {
     val lock = fileLocks.computeIfAbsent(identity) { Mutex() }
     lock.withLock {
-      withContext(Dispatchers.IO) { persistence.remove(identity) }
+      withContext(NonCancellable + Dispatchers.IO) {
+        persistence.remove(identity)
+      }
       index.removeFile(identity)
     }
   }
