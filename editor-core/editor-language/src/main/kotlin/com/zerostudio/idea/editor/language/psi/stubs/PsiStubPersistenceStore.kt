@@ -7,7 +7,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -35,6 +34,7 @@ class FilePsiStubPersistenceStore(
   private val rootDirectory: Path,
 ) : PsiStubPersistenceStore {
   private val lock = Any()
+
   init {
     Files.createDirectories(rootDirectory)
     require(Files.isDirectory(rootDirectory)) {
@@ -104,24 +104,29 @@ class FilePsiStubPersistenceStore(
 /**
  * Coordinates persistent storage and the live index.
  *
- * Trees are validated before either store is mutated. The durable write precedes live-index
- * replacement, so a process restart can recover the new generation even if the process exits
- * immediately after persistence. Removal deletes the live index first and then durable state.
+ * The per-file transaction boundary includes both durable storage and live-index mutation inside
+ * one NonCancellable section. This prevents prompt cancellation at an IO dispatcher return from
+ * leaving the persisted generation updated while the in-memory index still exposes the old one.
+ *
+ * A fixed striped lock set bounds synchronization memory independently of the number of document
+ * identities observed by a long-lived workspace. Hash collisions only serialize unrelated files;
+ * they never weaken same-file ordering.
  */
 class PsiStubIndexCoordinator(
   private val index: PsiStubIndex,
   private val persistence: PsiStubPersistenceStore,
 ) {
-  private val fileLocks = ConcurrentHashMap<LanguageFileIdentity, Mutex>()
+  private val fileLocks = Array(STRIPED_LOCK_COUNT) { Mutex() }
 
   suspend fun replace(tree: PsiStubTree) {
-    val lock = fileLocks.computeIfAbsent(tree.fileIdentity) { Mutex() }
-    lock.withLock {
-      val validated = PsiStubTree(tree.fileIdentity, tree.stubVersion, tree.records)
-      withContext(NonCancellable + Dispatchers.IO) {
-        persistence.save(validated)
+    val validated = PsiStubTree(tree.fileIdentity, tree.stubVersion, tree.records)
+    lockFor(tree.fileIdentity).withLock {
+      withContext(NonCancellable) {
+        withContext(Dispatchers.IO) {
+          persistence.save(validated)
+        }
+        index.replaceFile(validated.fileIdentity, validated.records)
       }
-      index.replaceFile(validated.fileIdentity, validated.records)
     }
   }
 
@@ -129,23 +134,36 @@ class PsiStubIndexCoordinator(
     identity: LanguageFileIdentity,
     expectedStubVersion: Int,
   ): PsiStubTree? {
-    val lock = fileLocks.computeIfAbsent(identity) { Mutex() }
-    return lock.withLock {
-      val tree = withContext(NonCancellable + Dispatchers.IO) {
-        persistence.load(identity, expectedStubVersion)
-      } ?: return@withLock null
-      index.replaceFile(identity, tree.records)
-      tree
+    require(expectedStubVersion > 0)
+    return lockFor(identity).withLock {
+      withContext(NonCancellable) {
+        val tree = withContext(Dispatchers.IO) {
+          persistence.load(identity, expectedStubVersion)
+        } ?: return@withContext null
+        index.replaceFile(identity, tree.records)
+        tree
+      }
     }
   }
 
   suspend fun remove(identity: LanguageFileIdentity) {
-    val lock = fileLocks.computeIfAbsent(identity) { Mutex() }
-    lock.withLock {
-      withContext(NonCancellable + Dispatchers.IO) {
-        persistence.remove(identity)
+    lockFor(identity).withLock {
+      withContext(NonCancellable) {
+        withContext(Dispatchers.IO) {
+          persistence.remove(identity)
+        }
+        index.removeFile(identity)
       }
-      index.removeFile(identity)
     }
+  }
+
+  private fun lockFor(identity: LanguageFileIdentity): Mutex {
+    val hash = identity.hashCode()
+    val index = (hash xor (hash ushr 16)) and Int.MAX_VALUE
+    return fileLocks[index % fileLocks.size]
+  }
+
+  private companion object {
+    const val STRIPED_LOCK_COUNT = 64
   }
 }
