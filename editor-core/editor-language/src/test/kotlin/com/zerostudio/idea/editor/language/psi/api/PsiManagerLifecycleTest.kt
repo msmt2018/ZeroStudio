@@ -1,10 +1,8 @@
 package com.zerostudio.idea.editor.language.psi.api
 
-import com.zerostudio.idea.editor.api.model.DocumentId
 import java.lang.reflect.Proxy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -31,7 +29,7 @@ class PsiManagerLifecycleTest {
     assertEquals(1, shared.closeCount)
     assertEquals(1, last.closeCount)
     assertThrows(IllegalStateException::class.java) {
-      manager.findFile("workspace://file")
+      manager.subscribeTreeChanges(listener = PsiTreeChangeListener { })
     }
   }
 
