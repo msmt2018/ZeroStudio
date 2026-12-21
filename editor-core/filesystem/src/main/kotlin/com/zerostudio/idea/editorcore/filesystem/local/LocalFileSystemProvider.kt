@@ -56,34 +56,55 @@ class LocalFileSystemProvider : FileSystemProvider {
       FileOutputStream(file, !truncate)
     }
 
-  override suspend fun createDirectory(directory: FileResource): FileResource =
+  override suspend fun createFile(
+    parent: FileResource,
+    name: String,
+    mimeType: String?,
+  ): FileResource = withContext(Dispatchers.IO) {
+    requireValidName(name)
+    val parentFile = resolve(parent)
+    if (!parentFile.isDirectory) throw FileSystemException("Not a directory: $parent")
+    val file = File(parentFile, name)
+    if (!file.createNewFile()) throw FileSystemException("File already exists: $file")
+    FileResource(Uri.fromFile(file.canonicalFile))
+  }
+
+  override suspend fun createDirectory(parent: FileResource, name: String): FileResource =
     withContext(Dispatchers.IO) {
-      val file = resolve(directory)
-      if (!file.isDirectory && !file.mkdirs()) {
-        throw FileSystemException("Unable to create directory: $directory")
-      }
-      FileResource(Uri.fromFile(file))
+      requireValidName(name)
+      val parentFile = resolve(parent)
+      if (!parentFile.isDirectory) throw FileSystemException("Not a directory: $parent")
+      val directory = File(parentFile, name)
+      if (!directory.mkdir()) throw FileSystemException("Unable to create directory: $directory")
+      FileResource(Uri.fromFile(directory.canonicalFile))
     }
 
   override suspend fun delete(resource: FileResource): Boolean = withContext(Dispatchers.IO) {
     resolve(resource).delete()
   }
 
-  override suspend fun move(source: FileResource, target: FileResource): FileResource =
-    withContext(Dispatchers.IO) {
-      val sourceFile = resolve(source)
-      val targetFile = resolve(target)
-      require(sourceFile.exists()) { "Source does not exist: $source" }
-      targetFile.parentFile?.let { parent ->
-        if (!parent.exists() && !parent.mkdirs()) {
-          throw FileSystemException("Unable to create target directory: $parent")
-        }
-      }
-      if (!sourceFile.renameTo(targetFile)) {
-        throw FileSystemException("Unable to move '$source' to '$target'")
-      }
-      FileResource(Uri.fromFile(targetFile))
+  override suspend fun move(
+    source: FileResource,
+    targetParent: FileResource,
+    newName: String?,
+  ): FileResource = withContext(Dispatchers.IO) {
+    val sourceFile = resolve(source)
+    val targetParentFile = resolve(targetParent)
+    if (!sourceFile.exists()) throw FileSystemException("Source does not exist: $source")
+    if (!targetParentFile.isDirectory) throw FileSystemException("Target parent is not a directory: $targetParent")
+    val targetFile = File(targetParentFile, newName ?: sourceFile.name)
+    if (targetFile.exists()) throw FileSystemException("Target already exists: $targetFile")
+    if (!sourceFile.renameTo(targetFile)) {
+      throw FileSystemException("Unable to move '$source' into '$targetParent'")
     }
+    FileResource(Uri.fromFile(targetFile.canonicalFile))
+  }
+
+  private fun requireValidName(name: String) {
+    require(name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name) {
+      "Invalid resource name: $name"
+    }
+  }
 
   private fun resolve(resource: FileResource): File {
     require(resource.scheme == scheme) { "Expected file URI, got: $resource" }
