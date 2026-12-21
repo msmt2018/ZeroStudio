@@ -19,20 +19,30 @@ class FileSystem(
   suspend fun openWrite(resource: FileResource, truncate: Boolean = true): OutputStream =
     registry.providerFor(resource).openWrite(resource, truncate)
 
-  suspend fun createDirectory(directory: FileResource): FileResource =
-    registry.providerFor(directory).createDirectory(directory)
+  suspend fun createFile(
+    parent: FileResource,
+    name: String,
+    mimeType: String? = null,
+  ): FileResource = registry.providerFor(parent).createFile(parent, name, mimeType)
+
+  suspend fun createDirectory(parent: FileResource, name: String): FileResource =
+    registry.providerFor(parent).createDirectory(parent, name)
 
   suspend fun delete(resource: FileResource): Boolean =
     registry.providerFor(resource).delete(resource)
 
-  suspend fun move(source: FileResource, target: FileResource): FileResource {
+  suspend fun move(
+    source: FileResource,
+    targetParent: FileResource,
+    newName: String? = null,
+  ): FileResource {
     val sourceProvider = registry.providerFor(source)
-    val targetProvider = registry.providerFor(target)
+    val targetProvider = registry.providerFor(targetParent)
     if (sourceProvider !== targetProvider) {
       throw UnsupportedFileSystemOperationException(
         "Moving resources between filesystem providers is not supported"
       )
     }
-    return sourceProvider.move(source, target)
+    return sourceProvider.move(source, targetParent, newName)
   }
 }
