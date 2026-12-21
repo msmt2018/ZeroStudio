@@ -15,7 +15,15 @@ enum class PsiScopeProcessorEvent {
 
 /** Processor used by language frontends to expose declarations in lexical scope order. */
 fun interface PsiScopeProcessor {
+  /** Returns false to stop the complete scope walk. */
   fun execute(element: PsiElement, state: PsiResolveState): Boolean
+
+  /** Allows a processor to carry immutable state from one declaration to the next. */
+  fun stateFor(element: PsiElement, current: PsiResolveState): PsiResolveState = current
+
+  /** Controls whether processing continues in this level, the parent level, or stops. */
+  fun event(element: PsiElement, state: PsiResolveState): PsiScopeProcessorEvent =
+    PsiScopeProcessorEvent.CONTINUE
 }
 
 /** Immutable processor state; values are copied to prevent accidental cross-resolution mutation. */

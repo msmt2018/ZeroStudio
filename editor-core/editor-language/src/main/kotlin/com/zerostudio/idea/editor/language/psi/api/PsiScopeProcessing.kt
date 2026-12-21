@@ -21,6 +21,12 @@ class PsiScopeChain(levels: List<PsiScopeLevel>) {
   init {
     require(this.levels.map { it.id }.distinct().size == this.levels.size)
     require(this.levels.isNotEmpty())
+    this.levels.forEachIndexed { index, level ->
+      val expectedParentId = this.levels.getOrNull(index + 1)?.id
+      require(level.parentLevelId == expectedParentId) {
+        "Scope level ${level.id} must point to the next outer level ${expectedParentId ?: "<root>"}"
+      }
+    }
   }
 }
 
@@ -50,17 +56,46 @@ object PsiScopeProcessing {
   ): PsiScopeProcessingResult {
     require(maxDeclarations > 0)
     var processed = 0
+    var state = initialState
     for (level in chain.levels) {
       for (declaration in level.declarations) {
         if (processed >= maxDeclarations) {
-          return PsiScopeProcessingResult(processed, stopped = false, exhausted = false, stoppedAtLevelId = level.id)
+          return PsiScopeProcessingResult(
+            processedDeclarations = processed,
+            stopped = false,
+            exhausted = false,
+            stoppedAtLevelId = level.id,
+          )
         }
+
+        state = processor.stateFor(declaration, state)
         processed++
-        if (!processor.execute(declaration, initialState)) {
-          return PsiScopeProcessingResult(processed, stopped = true, exhausted = false, stoppedAtLevelId = level.id)
+        if (!processor.execute(declaration, state)) {
+          return PsiScopeProcessingResult(
+            processedDeclarations = processed,
+            stopped = true,
+            exhausted = false,
+            stoppedAtLevelId = level.id,
+          )
+        }
+
+        when (processor.event(declaration, state)) {
+          PsiScopeProcessorEvent.CONTINUE -> Unit
+          PsiScopeProcessorEvent.STOP -> return PsiScopeProcessingResult(
+            processedDeclarations = processed,
+            stopped = true,
+            exhausted = false,
+            stoppedAtLevelId = level.id,
+          )
+          PsiScopeProcessorEvent.CHANGE_LEVEL -> break
         }
       }
     }
-    return PsiScopeProcessingResult(processed, stopped = false, exhausted = true, stoppedAtLevelId = null)
+    return PsiScopeProcessingResult(
+      processedDeclarations = processed,
+      stopped = false,
+      exhausted = true,
+      stoppedAtLevelId = null,
+    )
   }
 }
