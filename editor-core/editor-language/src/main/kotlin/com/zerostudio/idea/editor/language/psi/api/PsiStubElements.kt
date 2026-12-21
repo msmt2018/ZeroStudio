@@ -155,6 +155,15 @@ interface PsiStubElementTypeRegistry {
   fun register(type: PsiStubElementType<out PsiStub>)
   fun unregister(languageId: String, id: LanguageElementTypeId): Boolean
   fun find(languageId: String, id: LanguageElementTypeId): PsiStubElementType<out PsiStub>?
+  fun findByKind(languageId: String, stubKind: String): PsiStubElementType<out PsiStub>? {
+    require(languageId.isNotBlank())
+    require(stubKind.isNotBlank())
+    val matches = all(languageId).filter { it.stubKind == stubKind }
+    check(matches.size <= 1) {
+      "Ambiguous PSI Stub kind registration: $languageId/$stubKind"
+    }
+    return matches.singleOrNull()
+  }
   fun all(languageId: String): List<PsiStubElementType<out PsiStub>>
 }
 
