@@ -18,11 +18,21 @@ interface FileSystemProvider {
 
   suspend fun openWrite(resource: FileResource, truncate: Boolean = true): OutputStream
 
-  suspend fun createDirectory(directory: FileResource): FileResource
+  suspend fun createFile(
+    parent: FileResource,
+    name: String,
+    mimeType: String? = null,
+  ): FileResource
+
+  suspend fun createDirectory(parent: FileResource, name: String): FileResource
 
   suspend fun delete(resource: FileResource): Boolean
 
-  suspend fun move(source: FileResource, target: FileResource): FileResource
+  suspend fun move(
+    source: FileResource,
+    targetParent: FileResource,
+    newName: String? = null,
+  ): FileResource
 }
 
 open class FileSystemException(
