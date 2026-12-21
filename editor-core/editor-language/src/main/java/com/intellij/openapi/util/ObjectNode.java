@@ -4,7 +4,6 @@ import android.util.Log;
 
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.util.objectTree.ThrowableInterner;
-import com.intellij.util.SmartList;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -289,7 +288,7 @@ public final class ObjectNode {
         private final List<ObjectNode> nodes;
 
         ListNodeChildren(ObjectNode firstNode) {
-            nodes = new SmartList<>(firstNode);
+            nodes = new ArrayList<>(Collections.singletonList(firstNode));
         }
 
         @Override
