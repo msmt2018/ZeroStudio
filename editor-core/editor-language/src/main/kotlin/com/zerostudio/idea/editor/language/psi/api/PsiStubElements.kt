@@ -70,6 +70,16 @@ interface PsiStubElementType<S : PsiStub> : LanguageElementType {
     return stub
   }
 
+  /** Creates a typed Stub and its validated persistence record as one operation. */
+  fun createAndEncode(
+    element: PsiElement,
+    fileIdentity: LanguageFileIdentity,
+    parent: PsiStub?,
+  ): Pair<S, PsiStubRecord> {
+    val stub = createValidatedStub(element, fileIdentity, parent)
+    return stub to encode(stub)
+  }
+
   fun encode(stub: S): PsiStubRecord {
     validateStub(stub)
     val record = serialize(stub)
