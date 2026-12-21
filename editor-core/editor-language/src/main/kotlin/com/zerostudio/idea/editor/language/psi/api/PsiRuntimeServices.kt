@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Workspace-scoped composition root for the language-neutral PSI services.
  *
- * This container owns its registrar, modification tracker and search registry. The persistence
+ * This container owns its registrars, modification tracker and search registry. The persistence
  * store is borrowed because its filesystem location and lifetime belong to the workspace host.
  * The stub index is in-memory and is rebuilt from [stubCoordinator] when a workspace is opened.
  */
@@ -22,6 +22,7 @@ class DefaultPsiRuntimeServices(
   resolveCandidateProvider: PsiResolveCandidateProvider? = null,
   onReferenceProviderFailure: (providerId: String, error: Throwable) -> Unit = { _, _ -> },
   maxVisitedElementsPerSearch: Int = 1_000_000,
+  injectionTextProvider: (PsiLanguageInjectionHost) -> PsiTextProvider? = { null },
 ) : AutoCloseable {
   val referenceRegistrar = DefaultPsiReferenceRegistrar()
   val referenceService = DefaultPsiReferenceService(
@@ -41,6 +42,12 @@ class DefaultPsiRuntimeServices(
   val stubMaterializer = DefaultPsiStubTreeMaterializer(stubElementTypes)
   val stubIndex = DefaultPsiStubIndex()
   val stubCoordinator = PsiStubIndexCoordinator(stubIndex, persistenceStore)
+
+  val languageInjectionProviders = DefaultPsiLanguageInjectionProviderRegistry()
+  val languageInjectionService = DefaultPsiLanguageInjectionService(
+    registry = languageInjectionProviders,
+    textProvider = injectionTextProvider,
+  )
 
   private val closed = AtomicBoolean(false)
 
@@ -69,6 +76,7 @@ class DefaultPsiRuntimeServices(
       }
     }
 
+    closeService(languageInjectionProviders::close)
     closeService(searchService::close)
     closeService(modificationTracker::close)
     closeService(packageManager::close)
