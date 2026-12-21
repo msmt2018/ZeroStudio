@@ -81,3 +81,12 @@
 - PsiManager：将语言替换服务接入按路径打开文件的调用链。
 
 测试源码已添加或扩展，但必须等待最新 HEAD 的 Editor Language Platform CI 完成后，才能把这些增量标记为 TESTED / BUILD_VERIFIED。
+
+
+## Manager resource ownership and disposal
+
+- `AbstractPsiManager` accepts an explicit `ownedServices` list. Only entries in this list transfer close responsibility to the manager; constructor dependencies not listed remain borrowed.
+- Owned services are copied and deduplicated by object identity, then closed in reverse registration order after the manager's `onDispose` hook has stopped manager-local producers.
+- Disposal is idempotent and failure-resilient: all cleanup actions are attempted, the first thrown failure is retained, and later failures are attached as suppressed exceptions.
+- `PsiManagerLifecycleTest` verifies reverse-order disposal, identity deduplication, borrowed-service preservation, repeated close, and cleanup after manager/service failures.
+- The lifecycle contract does not imply that all exposed service interfaces are manager-owned. Concrete workspace assembly must explicitly declare ownership at construction time.

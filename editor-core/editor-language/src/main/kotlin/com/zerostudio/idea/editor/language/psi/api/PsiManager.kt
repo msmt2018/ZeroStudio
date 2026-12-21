@@ -2,6 +2,8 @@ package com.zerostudio.idea.editor.language.psi.api
 
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.language.api.LanguageFileIdentity
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -36,7 +38,17 @@ interface PsiManager : AutoCloseable {
   override fun close()
 }
 
-/** Optional common lifecycle guard for concrete workspace managers. */
+/**
+ * Common lifecycle guard for concrete workspace managers.
+ *
+ * Services supplied through [ownedServices] transfer their close responsibility to this manager.
+ * Dependencies not listed there are borrowed and are never closed by this class. The list is
+ * copied and identity-deduplicated at construction. Disposal first invokes [onDispose] so the
+ * concrete manager can stop publishing work, then closes owned services in reverse order.
+ *
+ * Every disposal action is attempted even if an earlier action fails. The first failure is thrown
+ * and later failures are attached as suppressed exceptions.
+ */
 abstract class AbstractPsiManager(
   final override val workspaceId: String,
   final override val fileSystem: PsiFileSystem,
@@ -48,6 +60,7 @@ abstract class AbstractPsiManager(
   final override val parserFacade: PsiParserFacade,
   private val languageSubstitutionService: PsiLanguageSubstitutionService? = null,
   fileContextProvider: PsiFileContextProvider? = null,
+  ownedServices: List<AutoCloseable> = emptyList(),
 ) : PsiManager {
   private val disposed = AtomicBoolean(false)
   private val resolvedFileContextProvider: PsiFileContextProvider =
@@ -55,6 +68,7 @@ abstract class AbstractPsiManager(
       workspaceId = workspaceId,
       projectIds = PsiProjectIdResolver { null },
     )
+  private val ownedServices: List<AutoCloseable> = identityDistinct(ownedServices)
 
   init {
     require(workspaceId.isNotBlank())
@@ -74,6 +88,7 @@ abstract class AbstractPsiManager(
 
   final override suspend fun findPsiFile(path: String): PsiFile? {
     checkActive()
+    require(path.isNotBlank())
     val item = fileSystem.findByPath(path) as? PsiSourceFile ?: return null
     val languageFile = item.openLanguageFile()
     val substitution = languageSubstitutionService?.substitute(
@@ -99,12 +114,52 @@ abstract class AbstractPsiManager(
   }
 
   final override fun close() {
-    if (disposed.compareAndSet(false, true)) {
-      onDispose()
+    if (!disposed.compareAndSet(false, true)) return
+
+    var failure: Throwable? = null
+
+    fun recordFailure(error: Throwable) {
+      val first = failure
+      if (first == null) {
+        failure = error
+      } else if (first !== error) {
+        first.addSuppressed(error)
+      }
     }
+
+    try {
+      onDispose()
+    } catch (error: Throwable) {
+      recordFailure(error)
+    }
+
+    ownedServices.asReversed().forEach { service ->
+      try {
+        service.close()
+      } catch (error: Throwable) {
+        recordFailure(error)
+      }
+    }
+
+    failure?.let { throw it }
   }
 
+  /** Releases manager-local resources and stops manager-owned producers before service teardown. */
   protected abstract fun onDispose()
+
+  private companion object {
+    fun identityDistinct(services: List<AutoCloseable>): List<AutoCloseable> {
+      val seen = Collections.newSetFromMap(
+        IdentityHashMap<AutoCloseable, Boolean>(),
+      )
+      val result = ArrayList<AutoCloseable>(services.size)
+      services.forEach { service ->
+        requireNotNull(service) { "Owned PSI services must not contain null" }
+        if (seen.add(service)) result += service
+      }
+      return Collections.unmodifiableList(result)
+    }
+  }
 }
 
 /** Immutable key for caches that must be invalidated on frontend or document revision changes. */
