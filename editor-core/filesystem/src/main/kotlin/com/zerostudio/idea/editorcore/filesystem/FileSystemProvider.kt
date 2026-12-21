@@ -25,7 +25,7 @@ interface FileSystemProvider {
   suspend fun move(source: FileResource, target: FileResource): FileResource
 }
 
-class FileSystemException(
+open class FileSystemException(
   message: String,
   cause: Throwable? = null,
 ) : Exception(message, cause)
