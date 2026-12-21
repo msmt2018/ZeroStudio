@@ -13,6 +13,7 @@ android {
 dependencies {
   api(project(":editor-core:editor-api"))
   implementation(project(":editor-core:document-engine"))
+  implementation(project(":editor-core:filesystem"))
   implementation(libs.common.kotlin.coroutines.android)
 
   testImplementation(libs.tests.junit)
