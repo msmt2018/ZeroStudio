@@ -1207,7 +1207,7 @@ ZeroStudio 当前候选：
 - `psi/api/PsiAdvancedElements.kt`
 - `psi/api/PsiScopeProcessing.kt`
 
-当前 `PsiElement` 提供 `children(pageSize)`、`firstChild()`、`lastChild()`、`parent` 与 `accept(visitor)`；`SnapshotPsiElement` 基于固定 `LanguageStructureSnapshot` 构造不可变 facade，children 通过分页 sequence 读取。Visitor 目前只有 `visitElement`、`visitFile`、`visitNamedElement`、`visitReferenceElement`。没有发现 PsiWalkingState、TreeGuide 或与该类一一对应的生产实现文件。
+当前 `PsiElement` 提供 `children(pageSize)`、`firstChild()`、`lastChild()`、`parent` 与 `accept(visitor)`；`SnapshotPsiElement` 基于固定 `LanguageStructureSnapshot` 构造不可变 facade，children 通过分页 sequence 读取。Visitor 基类目前提供 `visitElement`、`visitFile`、`visitNamedElement`、`visitReferenceElement`；`PsiVisitors.kt` 另有迭代式 `PsiRecursiveElementVisitor` 和有界、不可重入的 `PsiWalkingState.walk`，后者委托 `PsiElement.walk` 并支持 visitor 返回 false 停止。尚未发现可替换的 `TreeGuide`、版本化 parent/child/sibling 导航策略或与 IntelliJ `processAll(root, Processor)` 完全一致的入口。
 
 `PsiScopeProcessing` 是声明作用域链处理器，不是 PSI 树 walking state：它只遍历预先提供的 scope levels/declarations，不执行通用 PSI parent/child/sibling DFS，也不实现 PsiElementVisitor dispatch。不能将其作为 PsiWalkingState 的替代证据。
 
@@ -1215,8 +1215,8 @@ ZeroStudio 当前候选：
 
 | # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
 |---:|---|---|:---:|---|
-| 1 | PSI 专用 WalkingState 基类 | 未发现 | ✗ | 没有通用可继承的 PSI walking-state 状态机。 |
-| 2 | processAll(root, processor) | 未发现 | ✗ | 没有对整棵 PSI 子树执行 Processor 的静态/实例入口。 |
+| 1 | PSI 专用 WalkingState 基类 | `PsiWalkingState` | PARTIAL | 已有封装 `PsiElement.walk` 的有界状态对象，但不是可注入 TreeGuide 的继承式 WalkingState。 |
+| 2 | processAll(root, processor) | `PsiElement.walk(options, visitor)` / `PsiWalkingState.walk` | PARTIAL | 已支持整树有界遍历和 visitor 停止；尚无 IntelliJ Processor 兼容入口及其精确返回/状态语义。 |
 | 3 | TreeGuide 可替换导航策略 | 无 | ✗ | 没有统一导航策略接口；不能注入版本化或自定义父子兄弟关系。 |
 | 4 | nextSibling | 无 | ✗ | PsiElement 没有 nextSibling API；需要定义分页结构下的稳定兄弟定位。 |
 | 5 | prevSibling | 无 | ✗ | PsiElement 没有 prevSibling API；反向遍历不能依赖 Sequence 重扫而假定具备一致成本。 |
@@ -1225,7 +1225,7 @@ ZeroStudio 当前候选：
 | 8 | NULL_PSI_ELEMENT 防御 | nullable navigation | PARTIAL | Kotlin nullable 设计避免部分 sentinel 风险，但没有对应 sentinel 检测及非法导航结果异常契约。 |
 | 9 | visitor 构造器 | 无 walking state 构造器 | ✗ | 没有接收 visitor 的状态机基类。 |
 | 10 | 自定义 TreeGuide 构造器 | 无 | ✗ | 无自定义导航策略扩展点。 |
-| 11 | visit -> element.accept(visitor) | accept(visitor) | PARTIAL | 单节点 visitor dispatch 存在；没有 walking state 将其与遍历状态机连接。 |
+| 11 | visit -> element.accept(visitor) | `PsiElement.accept(visitor)`、`PsiRecursiveElementVisitor` | PARTIAL | 根节点通过 accept dispatch；递归 visitor 对后代执行显式类别 dispatch，尚未保证所有后代都经由语言专用 accept dispatch。 |
 | 12 | compiled PSI 慢 sibling 诊断 | 无 compiled PSI 分类/诊断 | ✗ | 没有 compiled PSI 遍历性能警告或等价诊断。 |
 | 13 | 遍历固定版本 | immutable snapshot facade | PARTIAL | snapshot facade 本身绑定结构快照，但未提供遍历状态机/版本 token 约束，且 visitor 可跨多个外部 facade 混用。 |
 | 14 | version service fallback | 无 | ✗ | 没有 PSI versioning service、版本捕获和导航回退策略。 |
@@ -1282,21 +1282,21 @@ public interface PsiWhiteSpace extends PsiElement {
 - `src/main/kotlin/com/zerostudio/idea/editor/language/api/LanguagePlatformApi.kt`
 - `src/main/kotlin/com/zerostudio/idea/editor/language/tree/LexicalTreeIntegration.kt`
 
-当前 ZeroStudio 已有若干相关但不同层级的表达：
+当前 ZeroStudio 已有以下相关表达：
 
 1. `LanguageElementType.isWhitespace` 提供元素类型级别的 whitespace 标记；`LeafElementType` 可将其设置为 true，并限制 whitespace/comment/error 三个标志互斥。
 2. `ElementCategory.TRIVIA` 与 `TokenChannel.TRIVIA` 提供更宽泛的 trivia/channel 分类；TRIVIA 不等于 whitespace，不能单独识别空白 token。
-3. `LexicalTreeIntegration.appendLeafBatch` 将词法 token 转成普通 leaf syntax records，并通过注册表验证元素类型；它没有把 whitespace 类型包装成专门的 PSI 子接口。
-4. `PsiElement` 暴露通用 `kind`、`range`、`text`、children 和 visitor API，但没有 `PsiWhiteSpace` marker interface，也没有 `isWhitespace` 属性或标准 whitespace subtype dispatch。
-5. 本轮没有发现从 `LanguageElementType.isWhitespace` 到 PSI facade subtype 的生产映射/工厂接线证据。因此类型注册层具备标记能力，不代表 PSI 消费者能通过类型安全的 `PsiWhiteSpace` 判断空白节点。
+3. `LexicalTreeIntegration.appendLeafBatch` 将词法 token 转成普通 leaf syntax records，并通过注册表验证元素类型；`PsiElementKinds.kt` 已定义 `PsiWhiteSpace : PsiElement`，但当前 facade 创建路径尚未证明会实例化该 subtype。
+4. `PsiElementKinds.kt` 已定义 `PsiWhiteSpace` marker interface，并在 `PsiLanguageElementVisitor` 中定义 `visitWhiteSpace`；但 `SnapshotPsiElement.children` 仍创建通用 `SnapshotPsiElement`，尚未完成 marker subtype 的 facade 映射与 dispatch 接线。
+5. 因此，公开 marker 和 visitor callback 已存在，但 element type 标记到 PSI facade subtype 的生产映射仍未完成；不能将 API 声明等同于端到端可用。
 
 ### 逐项一致性结论
 
 | # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
 |---:|---|---|:---:|---|
-| 1 | `PsiWhiteSpace extends PsiElement` | 只有通用 `PsiElement`；未发现 `PsiWhiteSpace` 子接口 | ✗ | 无法通过 PSI 类型系统区分 whitespace element。 |
+| 1 | `PsiWhiteSpace extends PsiElement` | `PsiWhiteSpace : PsiElement` | PARTIAL | marker 已定义，但 SnapshotPsiElement 子节点工厂尚未映射为该 subtype。 |
 | 2 | 表示 whitespace token | `LanguageElementType.isWhitespace`、`LeafElementType.isWhitespace` | PARTIAL | 注册表可标记类型，但未证明该标记在 PSI facade 上可查询或被稳定保留。 |
-| 3 | 继承 PsiElement 的元素树/文本/visitor 契约 | `PsiElement` 有 range/text/children/accept | PARTIAL | 通用契约存在；没有 whitespace subtype 的 visitor dispatch 或具体 facade 构造路径。 |
+| 3 | 继承 PsiElement 的元素树/文本/visitor 契约 | `PsiWhiteSpace`、`PsiLanguageElementVisitor.visitWhiteSpace` | PARTIAL | marker 与 callback 已定义；具体 facade 构造及 accept dispatch 尚未接线。 |
 | 4 | whitespace 节点作为语法树元素可被消费者识别 | `LexicalTreeIntegration` 生成普通 leaf records | PARTIAL | 节点可能保留 element type ID，但 PSI facade 只暴露 kind 字符串；没有标准类型到 PSI marker 的映射保证。 |
 
 ### 关键语义边界
@@ -1344,7 +1344,7 @@ public interface PsiWhiteSpace extends PsiElement {
 - `src/main/kotlin/com/zerostudio/idea/editor/language/psi/api/PsiElement.kt`
 - `src/main/kotlin/com/zerostudio/idea/editor/language/api/LanguagePlatformApi.kt`
 
-当前实现有单范围引用契约：`PsiReference.rangeInElement: TextRange`，范围相对引用元素；`PsiReference.element` 提供宿主元素，`PsiElement.range` 提供元素范围。未发现 `MultiRangeReference`、范围集合 API 或 `ReferenceRange` 等价工具类。
+当前实现除 `PsiReference.rangeInElement: TextRange` 外，已定义 `PsiMultiRangeReference`、不可变有序的 `PsiReferenceRangeSet` 和 `PsiReferenceOffsetMap`。这些类型可表达离散 UTF-8 byte ranges，并在拼接偏移与源偏移之间映射；尚未发现覆盖参考 `ReferenceRange` 全部静态工具语义的统一工具类。
 
 `PsiReference.kt` 还提供 resolve、canonicalText、isSoft、variants、poly-variant resolve 等能力，但这些不构成多范围范围运算。现有 `TextRange` 使用 UTF-8 byteOffset 坐标（项目文档/模型约定），与参考 IntelliJ `TextRange` 的整数文本偏移不能直接按数值互换；若实现兼容工具，必须明确坐标单位并通过元素范围起点平移，不能混用 UTF-16 字符偏移和 UTF-8 字节偏移。
 
@@ -1353,13 +1353,13 @@ public interface PsiWhiteSpace extends PsiElement {
 | # | 参考契约 | ZeroStudio 当前证据 | 状态 | 缺失/不等价点 |
 |---:|---|---|:---:|---|
 | 1 | 普通引用 ranges 返回单元素列表 | `PsiReference.rangeInElement` | PARTIAL | 数据字段存在，但没有统一 `getRanges` 工具返回不可变单元素列表。 |
-| 2 | MultiRangeReference 支持多个离散范围 | 未发现多范围引用接口 | ✗ | 只能表达一个连续范围，无法精确表示跳过分隔符的多个引用片段。 |
+| 2 | MultiRangeReference 支持多个离散范围 | `PsiMultiRangeReference.rangesInElement` | PARTIAL | 多范围接口已存在；仍需验证引用实现接线、范围相对宿主元素的边界及完整调用方覆盖。 |
 | 3 | absolute ranges 将相对范围平移到文件坐标 | 有元素 `range` 与相对引用范围 | PARTIAL | 无工具函数；需验证相对范围和元素范围的坐标单位/边界。 |
-| 4 | getRange 返回首尾范围的包络范围 | 无多范围包络运算 | ✗ | 单范围属性不能表达多范围包络语义。 |
-| 5 | offset 命中任意成员范围 | 无成员范围集合查询 | ✗ | 缺少多范围包含 offset 的工具方法。 |
-| 6 | 输入范围须完整包含于某一个成员范围 | 无成员范围集合包含查询 | ✗ | 不可错误实现为多个范围的整体包络包含判断。 |
+| 4 | getRange 返回首尾范围的包络范围 | `PsiReferenceRangeSet.startOffset/endOffset` | PARTIAL | 可取得范围集合首尾边界；尚无接受任意 `PsiReference` 并自动选择普通/多范围的统一 facade。 |
+| 5 | offset 命中任意成员范围 | `PsiReferenceOffsetMap` | PARTIAL | 已提供拼接偏移到源偏移映射；尚未提供与参考工具同签名的 offset containment helper。 |
+| 6 | 输入范围须完整包含于某一个成员范围 | `PsiReferenceRangeSet.ranges` | PARTIAL | 范围集合可供调用方逐成员判断，但尚无统一的 containsRangeInElement helper。 |
 | 7 | 空多范围列表行为 | 参考 `getRange` 会访问首尾元素 | N/A | 参考工具不提供空列表容错；ZeroStudio 若新增 API 应显式拒绝空集合或定义安全行为，避免隐式崩溃。 |
-| 8 | ranges 顺序及绝对平移保持一致 | 未发现 ranges 集合 | ✗ | 新实现应保留稳定顺序，不应擅自排序改变 frontend 语义。 |
+| 8 | ranges 顺序及绝对平移保持一致 | `PsiReferenceRangeSet` 保留输入顺序并校验非空、非重叠 | PARTIAL | 集合顺序约束已定义；引用元素起点平移到文件绝对范围的 helper 尚未实现。 |
 | 9 | offset/range 坐标单位 | ZeroStudio `TextRange` 采用 UTF-8 byteOffset | ✗ | IntelliJ 参考签名为 int 文本偏移；需提供清晰的字节坐标版本或显式转换层，不能静默等同。 |
 
 ### 关键语义边界
