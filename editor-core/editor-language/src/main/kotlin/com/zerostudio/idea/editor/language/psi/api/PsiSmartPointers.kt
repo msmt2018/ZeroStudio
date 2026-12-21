@@ -21,6 +21,14 @@ data class PsiElementAnchor(
 
   companion object {
     fun from(element: PsiElement, file: PsiFile): PsiElementAnchor {
+      val elementIdentity = when (element) {
+        is SnapshotPsiElement -> element.snapshotIdentity
+        is PsiFile -> element.identity
+        else -> null
+      }
+      require(element === file || elementIdentity == file.identity) {
+        "Cannot create a smart pointer anchor for an element outside the supplied PSI file"
+      }
       require(element.range.end.byteOffset >= element.range.start.byteOffset)
       return PsiElementAnchor(
         fileIdentity = file.identity,
@@ -81,7 +89,8 @@ class DefaultPsiSmartElementPointer<E : PsiElement>(
     return PsiPointerResolution(typed, PsiPointerResolutionStatus.RESOLVED)
   }
 
-  override suspend fun element(): E? = resolution().element?.let(typeCheck)
+  @Suppress("UNCHECKED_CAST")
+  override suspend fun element(): E? = resolution().element as? E
 }
 
 /** Range pointer for a source region, independent of a particular syntax node identity. */
