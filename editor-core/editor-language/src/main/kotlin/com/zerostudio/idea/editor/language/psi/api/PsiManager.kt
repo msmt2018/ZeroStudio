@@ -46,8 +46,15 @@ abstract class AbstractPsiManager(
   final override val elementFactory: PsiElementFactory,
   final override val fileFactory: PsiFileFactory,
   final override val parserFacade: PsiParserFacade,
+  private val languageSubstitutionService: PsiLanguageSubstitutionService? = null,
+  fileContextProvider: PsiFileContextProvider? = null,
 ) : PsiManager {
   private val disposed = AtomicBoolean(false)
+  private val resolvedFileContextProvider: PsiFileContextProvider =
+    fileContextProvider ?: DefaultPsiFileContextProvider(
+      workspaceId = workspaceId,
+      projectIds = PsiProjectIdResolver { null },
+    )
 
   init {
     require(workspaceId.isNotBlank())
@@ -69,7 +76,13 @@ abstract class AbstractPsiManager(
     checkActive()
     val item = fileSystem.findByPath(path) as? PsiSourceFile ?: return null
     val languageFile = item.openLanguageFile()
-    return documentManager.getFile(languageFile.snapshot, languageFile)
+    val substitution = languageSubstitutionService?.substitute(
+      context = resolvedFileContextProvider.contextFor(item),
+      baseLanguage = languageFile.language,
+    )
+    val effectiveLanguageFile = substitution?.let { languageFile.copy(language = it.language) }
+      ?: languageFile
+    return documentManager.getFile(effectiveLanguageFile.snapshot, effectiveLanguageFile)
   }
 
   final override suspend fun findPsiFile(documentId: DocumentId): PsiFile? {
