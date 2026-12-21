@@ -82,5 +82,9 @@ data class PsiSearchResult(
 /** Search provider owns indexing and query semantics; no IntelliJ SearchScope dependency leaks. */
 interface PsiSearchService {
   suspend fun search(request: PsiSearchRequest, continuation: String? = null): PsiSearchResult
-  suspend fun findUsages(target: PsiElement, request: PsiSearchRequest): PsiSearchResult
+  suspend fun findUsages(
+    target: PsiElement,
+    request: PsiSearchRequest,
+    continuation: String? = null,
+  ): PsiSearchResult
 }

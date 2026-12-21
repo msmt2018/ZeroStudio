@@ -101,3 +101,12 @@
 - `DefaultPsiTreeChangePublisher` provides document-filtered subscriptions, idempotent handles, ordered single-drainer dispatch and reentrant publication queuing. Listener exceptions are isolated and forwarded to an optional failure handler.
 - Runtime tests cover cache reuse, forced replacement, snapshot release, invalidation, close, parse cancellation, revision mismatch, concurrent same-document requests, filtered subscriptions, reentrant event ordering and listener isolation.
 - The runtime does not yet subscribe directly to the editor document event stream. Hosts must call `invalidate(documentId, currentVersion)` when a committed document revision changes; automatic editor-event bridge wiring remains a separate integration item.
+
+
+## Durable PSI stub storage and index coordination
+
+- `FilePsiStubPersistenceStore` stores the versioned `PsiStubCodec` payload under a SHA-256 identity-derived path. It writes to a sibling temporary file and atomically replaces the previous generation when the filesystem supports atomic moves.
+- Loads validate the exact document/frontend identity and expected stub schema version through the codec. Missing entries return null; malformed or mismatched payloads fail closed.
+- `PsiStubIndexCoordinator` validates a tree before persisting and replacing the live index, supports restoring a persisted tree into the live index, and removes both live and durable state.
+- Persistence and in-memory index mutation are not a cross-resource transaction. Durable save precedes live replacement; hosts should treat a failed index replacement as a recoverable startup condition and restore from the persisted generation.
+- Tests cover exact-revision persistence, schema-version mismatch, durable deletion and preservation of stored bytes after a rejected load.

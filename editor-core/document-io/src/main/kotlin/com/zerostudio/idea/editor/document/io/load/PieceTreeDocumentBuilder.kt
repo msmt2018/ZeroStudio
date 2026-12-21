@@ -8,7 +8,7 @@ class PieceTreeDocumentBuilder(
   charset: Charset,
   defaultEol: EndOfLine = EndOfLine.LF,
 ) {
-  private val builder = PieceTreeDocumentBuffer.Builder(charset, defaultEol)
+  private val builder = PieceTreeDocumentBuffer.Companion.Builder(charset, defaultEol)
   private var completed = false
 
   fun appendDecodedChunk(text: CharSequence) {

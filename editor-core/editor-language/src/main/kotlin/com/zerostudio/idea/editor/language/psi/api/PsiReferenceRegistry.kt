@@ -105,6 +105,7 @@ class PsiReferenceContributorRegistration(
   private val contributorId: String,
   contributor: PsiReferenceContributor,
 ) : AutoCloseable {
+  private val lock = Any()
   private val registeredIds = ArrayList<PsiReferenceProviderRegistration<out PsiElement>>()
   private var closed = false
 
@@ -112,9 +113,11 @@ class PsiReferenceContributorRegistration(
     require(contributorId.isNotBlank())
     val trackingRegistrar = object : PsiReferenceRegistrar {
       override fun <T : PsiElement> register(registration: PsiReferenceProviderRegistration<T>) {
-        check(!closed)
-        registrar.register(registration)
-        registeredIds += registration
+        synchronized(lock) {
+          check(!closed) { "Reference contributor $contributorId is closed" }
+          registrar.register(registration)
+          registeredIds += registration
+        }
       }
 
       override fun unregister(id: String): Boolean = registrar.unregister(id)
@@ -129,20 +132,41 @@ class PsiReferenceContributorRegistration(
     try {
       contributor.registerReferenceProviders(trackingRegistrar)
     } catch (error: Throwable) {
-      registeredIds.asReversed().forEach(::unregisterOwned)
-      registeredIds.clear()
+      closeOwnedRegistrations(error)
       throw error
     }
   }
 
   override fun close() {
-    if (closed) return
-    closed = true
-    registeredIds.asReversed().forEach(::unregisterOwned)
-    registeredIds.clear()
+    val owned = synchronized(lock) {
+      if (closed) return
+      closed = true
+      registeredIds.asReversed().toList().also { registeredIds.clear() }
+    }
+    var failure: Throwable? = null
+    owned.forEach { registration ->
+      try {
+        registrar.unregister(registration)
+      } catch (error: Throwable) {
+        val first = failure
+        if (first == null) failure = error
+        else if (first !== error) first.addSuppressed(error)
+      }
+    }
+    failure?.let { throw it }
   }
 
-  private fun unregisterOwned(registration: PsiReferenceProviderRegistration<out PsiElement>) {
-    registrar.unregister(registration)
+  private fun closeOwnedRegistrations(originalFailure: Throwable) {
+    val owned = synchronized(lock) {
+      closed = true
+      registeredIds.asReversed().toList().also { registeredIds.clear() }
+    }
+    owned.forEach { registration ->
+      try {
+        registrar.unregister(registration)
+      } catch (cleanupFailure: Throwable) {
+        if (cleanupFailure !== originalFailure) originalFailure.addSuppressed(cleanupFailure)
+      }
+    }
   }
 }
