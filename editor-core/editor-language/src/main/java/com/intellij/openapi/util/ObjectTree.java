@@ -4,7 +4,6 @@ import android.util.Log;
 
 import com.intellij.openapi.Disposable;
 import com.intellij.util.IncorrectOperationException;
-import com.intellij.util.SmartList;
 
 import java.lang.ref.ReferenceQueue;
 import java.lang.ref.WeakReference;
@@ -185,7 +184,7 @@ public final class ObjectTree {
                     ((Disposable.Parent) disposable).beforeTreeDispose();
                 } catch (Throwable throwable) {
                     if (exceptions == null) {
-                        exceptions = new SmartList<>();
+                        exceptions = new ArrayList<>();
                     }
                     exceptions.add(throwable);
                 }
@@ -197,7 +196,7 @@ public final class ObjectTree {
                 disposable.dispose();
             } catch (Throwable throwable) {
                 if (exceptions == null) {
-                    exceptions = new SmartList<>();
+                    exceptions = new ArrayList<>();
                 }
                 exceptions.add(throwable);
             }
