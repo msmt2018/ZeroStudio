@@ -174,7 +174,7 @@
 
 - `DefaultPsiStubTreeBuilder` implements the document lifecycle's `PsiStubTreeFactory` and builds a versioned `PsiStubTree` from a complete borrowed PSI file facade.
 - It traverses iteratively in depth-first order, consumes paged child sequences without materializing sibling lists, and propagates the nearest Stub parent across non-Stub PSI nodes.
-- The builder enforces one tree schema version across registered element types, requires a registered file-root Stub type, checks cancellation, and applies independent maximum record, visited-element and depth budgets. Any budget breach fails the whole build; partial trees are never published.
+- The builder enforces one tree schema version across registered element types, requires a registered FILE-shaped root Stub type, rejects nested FILE descriptors, checks snapshot validity and cancellation during traversal, and applies independent maximum record, visited-element and depth budgets. Any budget breach fails the whole build; partial trees are never published.
 - A file without a registered root Stub type returns null, allowing the document lifecycle bridge to remove stale Stub state rather than persist an invalid multi-root tree.
 - Tests cover paged parent linkage, borrowed snapshot ownership, record and traversal budgets, missing root type, schema mismatch and cancellation.
 
