@@ -158,3 +158,13 @@
 - Document invalidation and close remove the exact previous revision from both the live index and persistent store. Successful revision replacement publishes the new stub tree before removing the old revision.
 - Lifecycle tests cover commit/invalidation wiring, persistent and in-memory index updates, and rejection of a factory-produced tree for another document identity.
 - Workspace shutdown intentionally retains durable stub files for startup restoration; the in-memory index is owned by the runtime service container and is discarded with that container.
+
+
+## Typed Stub-backed PSI element contract
+
+- Added `PsiStub` as the typed in-memory base contract with parent, child and PSI accessors plus stable ID/type identity; `PsiStubRecord` remains a distinct serialized/index DTO.
+- Added `PsiStubElementType<S : PsiStub>`, extending the language-neutral element type descriptor. It owns typed creation, serialization and deserialization contracts and validates schema version, language, element kind, type ID, file/frontend identity and parent identity.
+- Added `PsiStubBasedElement<S : PsiStub> : PsiElement` with a non-null typed `getStub()` accessor, deprecated `getElementType()` compatibility entry and default `getIElementType()` delegation to the same descriptor.
+- Added `DefaultPsiStubElementTypeRegistry` with unique language/type keys and deterministic enumeration.
+- Tests cover typed record round-trip, stale version rejection, file/frontend mismatch, parent/child consistency and duplicate-child rejection, element accessor and deprecated/new type-entry consistency, and registry duplicate rejection.
+- The neutral API contract for the curated `StubBasedPsiElement` entry now includes a generic validating facade wrapper. It does not yet prove that a concrete language implementation can serve Stub-backed PSI without materializing its complete syntax tree; lazy materialization and frontend builder integration remain open.

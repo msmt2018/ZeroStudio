@@ -27,7 +27,8 @@ object IoBenchmarkFixtures {
     repetitions: Long,
   ) : InputStream() {
     private var remainingBlocks = repetitions
-    private var offset = 0
+    // Start at the end so the first read consumes exactly one of the requested repetitions.
+    private var offset = block.size
 
     override fun read(): Int {
       while (offset >= block.size) {
@@ -39,7 +40,7 @@ object IoBenchmarkFixtures {
     }
 
     override fun read(buffer: ByteArray, off: Int, len: Int): Int {
-      require(off >= 0 && len >= 0 && off + len <= buffer.size)
+      require(off >= 0 && len >= 0 && len <= buffer.size && off <= buffer.size - len)
       if (len == 0) return 0
       val first = read()
       if (first < 0) return -1

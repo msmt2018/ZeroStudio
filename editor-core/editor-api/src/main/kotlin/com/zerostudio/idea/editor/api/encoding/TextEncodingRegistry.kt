@@ -146,12 +146,20 @@ class CompositeTextEncodingRegistry(
       }
     }
 
-    val descriptors = charsets.mapValues { (id, charset) ->
+    val usable = linkedMapOf<TextEncodingId, Pair<Charset, TextEncodingDescriptor>>()
+    charsets.forEach { (id, charset) ->
+      // Some JDK charset providers expose decoder-only entries whose newEncoder() throws
+      // UnsupportedOperationException (for example ISO-2022-CN). This registry is used by both
+      // decoding and encoding workflows, so advertise only charsets with a usable encoder.
+      val encoder = try {
+        charset.newEncoder()
+      } catch (_: UnsupportedOperationException) {
+        return@forEach
+      }
       val aliases = charset.aliases().toSortedSet(String.CASE_INSENSITIVE_ORDER)
       val canonical = id.canonicalName.uppercase()
       val unicode = canonical.startsWith("UTF-") || canonical.startsWith("UTF")
       val stateful = canonical.contains("2022") || canonical.contains("HZ-")
-      val encoder = charset.newEncoder()
       val averageBytesPerCharacter = encoder.averageBytesPerChar()
       val maximumBytesPerCharacter = encoder.maxBytesPerChar()
       val family = when {
@@ -160,7 +168,7 @@ class CompositeTextEncodingRegistry(
         maximumBytesPerCharacter <= 1f -> TextEncodingFamily.LEGACY_SINGLE_BYTE
         else -> TextEncodingFamily.LEGACY_MULTIBYTE
       }
-      TextEncodingDescriptor(
+      val descriptor = TextEncodingDescriptor(
         id = id,
         displayName = id.canonicalName,
         aliases = aliases,
@@ -170,10 +178,11 @@ class CompositeTextEncodingRegistry(
         isUnicode = unicode,
         isStateful = stateful,
       )
+      usable[id] = charset to descriptor
     }
 
-    charsetById = charsets.toMap()
-    descriptorById = descriptors
+    charsetById = usable.mapValues { it.value.first }
+    descriptorById = usable.mapValues { it.value.second }
     val mutableNames = linkedMapOf<String, MutableList<TextEncodingDescriptor>>()
     descriptors.values.forEach { descriptor ->
       (descriptor.aliases + descriptor.id.canonicalName).forEach { name ->

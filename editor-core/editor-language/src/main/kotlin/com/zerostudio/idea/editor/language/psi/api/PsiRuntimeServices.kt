@@ -36,6 +36,7 @@ class DefaultPsiRuntimeServices(
     fileSystemItem = fileSystemItem,
     maxVisitedElementsPerSearch = maxVisitedElementsPerSearch,
   )
+  val stubElementTypes = DefaultPsiStubElementTypeRegistry()
   val stubIndex = DefaultPsiStubIndex()
   val stubCoordinator = PsiStubIndexCoordinator(stubIndex, persistenceStore)
 
