@@ -131,7 +131,10 @@ class LanguageTokenSet private constructor(
 
   companion object {
     val EMPTY = LanguageTokenSet(emptySet())
-    fun of(vararg ids: LanguageElementTypeId): LanguageTokenSet = of(ids.asList())
+    fun of(id: LanguageElementTypeId): LanguageTokenSet = of(listOf(id))
+    fun of(first: LanguageElementTypeId, second: LanguageElementTypeId): LanguageTokenSet = of(listOf(first, second))
+    fun of(first: LanguageElementTypeId, second: LanguageElementTypeId, third: LanguageElementTypeId): LanguageTokenSet = of(listOf(first, second, third))
+    fun of(first: LanguageElementTypeId, second: LanguageElementTypeId, third: LanguageElementTypeId, fourth: LanguageElementTypeId): LanguageTokenSet = of(listOf(first, second, third, fourth))
     fun of(ids: Iterable<LanguageElementTypeId>): LanguageTokenSet {
       val copy = LinkedHashSet<LanguageElementTypeId>()
       ids.forEach(copy::add)
