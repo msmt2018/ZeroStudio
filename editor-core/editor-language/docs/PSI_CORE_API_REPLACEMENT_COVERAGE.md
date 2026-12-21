@@ -177,3 +177,14 @@
 - The builder enforces one tree schema version across registered element types, requires a registered file-root Stub type, checks cancellation, and applies independent maximum record, visited-element and depth budgets. Any budget breach fails the whole build; partial trees are never published.
 - A file without a registered root Stub type returns null, allowing the document lifecycle bridge to remove stale Stub state rather than persist an invalid multi-root tree.
 - Tests cover paged parent linkage, borrowed snapshot ownership, record and traversal budgets, missing root type, schema mismatch and cancellation.
+
+
+## Typed Stub materialization
+
+- `DefaultPsiStubTreeMaterializer` rehydrates typed `PsiStub` instances from validated compact `PsiStubTree` records.
+- Materialization follows parent relationships from the unique file root; it does not depend on serialized record ordering.
+- Only record-backed PSI elements are resolved. It does not walk non-Stub descendants or force AST/tree materialization; the caller-provided resolver owns the policy for resolving the exact current element facade.
+- Every element resolution checks validity, registered language/kind descriptor, schema version, file identity, element identity and parent identity through the typed descriptor codec.
+- Cancellation is checked between records and after element resolution. Missing descriptors, unresolved elements, stale versions and incomplete materialization fail the operation without returning a partial map.
+- `DefaultPsiRuntimeServices.stubMaterializer` exposes the workspace-scoped materializer using the same registry as the Stub tree builder.
+- Tests cover parent-first and reordered persisted records, typed parent linkage, missing type, unresolved element and cancellation.

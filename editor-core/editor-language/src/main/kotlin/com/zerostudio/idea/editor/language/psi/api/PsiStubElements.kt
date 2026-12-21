@@ -40,18 +40,6 @@ interface PsiStubElementType<S : PsiStub> : LanguageElementType {
         "Stub.getPsi() resolves into a different document/frontend revision"
       }
     }
-    require(stub.parentId == stub.getParentStub()?.id) {
-      "Stub parent accessor does not match parentId"
-    }
-    val childIds = HashSet<PsiStubId>()
-    stub.getChildrenStubs().forEach { child ->
-      require(childIds.add(child.id)) { "Stub contains duplicate child IDs" }
-      require(child.parentId == stub.id) { "Stub child points at a different parent" }
-      require(
-        child.id.fileIdentity == stub.id.fileIdentity &&
-          child.id.stubVersion == stub.id.stubVersion,
-      ) { "Stub child belongs to a different file revision or schema version" }
-    }
     require(stub.parentId == null || (stub.parentId.fileIdentity == stub.id.fileIdentity && stub.parentId.stubVersion == stub.id.stubVersion)) {
       "Stub parent identity or version does not match its child"
     }
@@ -80,15 +68,6 @@ interface PsiStubElementType<S : PsiStub> : LanguageElementType {
     validateElementBinding(stub, element, fileIdentity)
     require(stub.parentId == parent?.id) { "Created Stub has a different parent identity" }
     return stub
-  }
-
-  fun createAndEncode(
-    element: PsiElement,
-    fileIdentity: LanguageFileIdentity,
-    parent: PsiStub?,
-  ): Pair<S, PsiStubRecord> {
-    val stub = createValidatedStub(element, fileIdentity, parent)
-    return stub to encode(stub)
   }
 
   fun encode(stub: S): PsiStubRecord {
@@ -176,7 +155,6 @@ interface PsiStubElementTypeRegistry {
   fun register(type: PsiStubElementType<out PsiStub>)
   fun unregister(languageId: String, id: LanguageElementTypeId): Boolean
   fun find(languageId: String, id: LanguageElementTypeId): PsiStubElementType<out PsiStub>?
-  fun findByKind(languageId: String, stubKind: String): PsiStubElementType<out PsiStub>?
   fun all(languageId: String): List<PsiStubElementType<out PsiStub>>
 }
 
@@ -190,14 +168,7 @@ class DefaultPsiStubElementTypeRegistry : PsiStubElementTypeRegistry {
     require(type.stubKind.isNotBlank())
     synchronized(lock) {
       val key = type.languageId to type.id
-      check(types.values.none {
-        it.languageId == type.languageId && it.stubKind == type.stubKind
-      }) {
-        "PSI Stub kind already registered for language " + type.languageId + ": " + type.stubKind
-      }
-      check(types.putIfAbsent(key, type) == null) {
-        "PSI Stub element type already registered: " + type.languageId + "/" + type.id
-      }
+      check(types.putIfAbsent(key, type) == null) { "PSI Stub element type already registered: " + type.languageId + "/" + type.id }
     }
   }
 
@@ -209,19 +180,6 @@ class DefaultPsiStubElementTypeRegistry : PsiStubElementTypeRegistry {
   override fun find(languageId: String, id: LanguageElementTypeId): PsiStubElementType<out PsiStub>? {
     require(languageId.isNotBlank())
     return synchronized(lock) { types[languageId to id] }
-  }
-
-  override fun findByKind(
-    languageId: String,
-    stubKind: String,
-  ): PsiStubElementType<out PsiStub>? {
-    require(languageId.isNotBlank())
-    require(stubKind.isNotBlank())
-    return synchronized(lock) {
-      types.values.firstOrNull {
-        it.languageId == languageId && it.stubKind == stubKind
-      }
-    }
   }
 
   override fun all(languageId: String): List<PsiStubElementType<out PsiStub>> {

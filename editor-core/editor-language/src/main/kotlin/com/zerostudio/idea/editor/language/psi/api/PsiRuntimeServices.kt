@@ -5,6 +5,7 @@ import com.zerostudio.idea.editor.language.psi.stubs.DefaultPsiStubIndex
 import com.zerostudio.idea.editor.language.psi.stubs.PsiStubIndexCoordinator
 import com.zerostudio.idea.editor.language.psi.stubs.PsiStubPersistenceStore
 import com.zerostudio.idea.editor.language.psi.stubs.PsiStubTreeFactory
+import com.zerostudio.idea.editor.language.psi.stubs.DefaultPsiStubTreeMaterializer
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -37,6 +38,7 @@ class DefaultPsiRuntimeServices(
     maxVisitedElementsPerSearch = maxVisitedElementsPerSearch,
   )
   val stubElementTypes = DefaultPsiStubElementTypeRegistry()
+  val stubMaterializer = DefaultPsiStubTreeMaterializer(stubElementTypes)
   val stubIndex = DefaultPsiStubIndex()
   val stubCoordinator = PsiStubIndexCoordinator(stubIndex, persistenceStore)
 
