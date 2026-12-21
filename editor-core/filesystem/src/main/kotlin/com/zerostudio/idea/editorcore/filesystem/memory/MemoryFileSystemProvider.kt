@@ -87,20 +87,36 @@ class MemoryFileSystemProvider : FileSystemProvider {
     }
   }
 
-  override suspend fun createDirectory(directory: FileResource): FileResource = synchronized(lock) {
-    val key = normalize(directory)
-    val existing = nodes[key]
-    if (existing != null) {
-      if (existing.directory) return@synchronized directory
-      throw FileSystemException("A file already exists at: $directory")
-    }
-    ensureParentExists(key)
-    nodes[key] = Node(
-      name = directory.uri.lastPathSegment.orEmpty(),
-      directory = true,
-    )
-    directory
+  override suspend fun createFile(
+    parent: FileResource,
+    name: String,
+    mimeType: String?,
+  ): FileResource = synchronized(lock) {
+    requireValidName(name)
+    val parentKey = normalize(parent)
+    val parentNode = nodes[parentKey]
+      ?: throw FileSystemException("Memory parent does not exist: $parent")
+    if (!parentNode.directory) throw FileSystemException("Not a memory directory: $parent")
+    val child = childResource(parent, name)
+    val childKey = normalize(child)
+    if (nodes.containsKey(childKey)) throw FileSystemException("Resource already exists: $child")
+    nodes[childKey] = Node(name = name, directory = false)
+    child
   }
+
+  override suspend fun createDirectory(parent: FileResource, name: String): FileResource =
+    synchronized(lock) {
+      requireValidName(name)
+      val parentKey = normalize(parent)
+      val parentNode = nodes[parentKey]
+        ?: throw FileSystemException("Memory parent does not exist: $parent")
+      if (!parentNode.directory) throw FileSystemException("Not a memory directory: $parent")
+      val child = childResource(parent, name)
+      val childKey = normalize(child)
+      if (nodes.containsKey(childKey)) throw FileSystemException("Resource already exists: $child")
+      nodes[childKey] = Node(name = name, directory = true)
+      child
+    }
 
   override suspend fun delete(resource: FileResource): Boolean = synchronized(lock) {
     val key = normalize(resource)
@@ -113,32 +129,37 @@ class MemoryFileSystemProvider : FileSystemProvider {
     nodes.remove(key) != null
   }
 
-  override suspend fun move(source: FileResource, target: FileResource): FileResource =
-    synchronized(lock) {
-      val sourceKey = normalize(source)
-      val targetKey = normalize(target)
-      if (sourceKey == "memory:///") throw FileSystemException("Cannot move memory root")
-      val node = nodes[sourceKey] ?: throw FileSystemException("Source does not exist: $source")
-      if (nodes.containsKey(targetKey)) throw FileSystemException("Target already exists: $target")
-      ensureParentExists(targetKey)
-      if (node.directory && targetKey.startsWith(sourceKey.trimEnd('/') + "/")) {
-        throw FileSystemException("Cannot move a directory into itself")
-      }
-      val descendants = nodes.entries.filter {
-        it.key == sourceKey || it.key.startsWith(sourceKey.trimEnd('/') + "/")
-      }
-      val moved = descendants.map { (key, value) ->
-        val movedValue = if (key == sourceKey) {
-          value.copy(name = Uri.parse(targetKey).lastPathSegment.orEmpty())
-        } else {
-          value
-        }
-        targetKey + key.removePrefix(sourceKey) to movedValue
-      }
-      descendants.forEach { nodes.remove(it.key) }
-      moved.forEach { (key, value) -> nodes[key] = value }
-      target
+  override suspend fun move(
+    source: FileResource,
+    targetParent: FileResource,
+    newName: String?,
+  ): FileResource = synchronized(lock) {
+    val sourceKey = normalize(source)
+    val targetParentKey = normalize(targetParent)
+    if (sourceKey == "memory:///") throw FileSystemException("Cannot move memory root")
+    val sourceNode = nodes[sourceKey] ?: throw FileSystemException("Source does not exist: $source")
+    val parentNode = nodes[targetParentKey]
+      ?: throw FileSystemException("Target parent does not exist: $targetParent")
+    if (!parentNode.directory) throw FileSystemException("Target parent is not a directory: $targetParent")
+    val targetName = newName ?: sourceNode.name
+    requireValidName(targetName)
+    val target = childResource(targetParent, targetName)
+    val targetKey = normalize(target)
+    if (nodes.containsKey(targetKey)) throw FileSystemException("Target already exists: $target")
+    if (sourceNode.directory && targetKey.startsWith(sourceKey.trimEnd('/') + "/")) {
+      throw FileSystemException("Cannot move a directory into itself")
     }
+    val descendants = nodes.entries.filter {
+      it.key == sourceKey || it.key.startsWith(sourceKey.trimEnd('/') + "/")
+    }
+    val moved = descendants.map { (key, value) ->
+      val movedValue = if (key == sourceKey) value.copy(name = targetName) else value
+      targetKey + key.removePrefix(sourceKey) to movedValue
+    }
+    descendants.forEach { nodes.remove(it.key) }
+    moved.forEach { (key, value) -> nodes[key] = value }
+    target
+  }
 
   private fun ensureParentExists(key: String) {
     val path = Uri.parse(key).encodedPath.orEmpty()
@@ -148,11 +169,18 @@ class MemoryFileSystemProvider : FileSystemProvider {
     if (!parent.directory) throw FileSystemException("Parent is not a directory: $parentKey")
   }
 
+  private fun childResource(parent: FileResource, name: String): FileResource =
+    FileResource(parent.uri.buildUpon().appendPath(name).build())
+
   private fun normalize(resource: FileResource): String {
     require(resource.scheme == scheme) { "Expected memory URI, got: $resource" }
     val path = resource.uri.encodedPath.orEmpty().trimStart('/')
     return if (path.isEmpty()) "memory:///" else "memory:///$path"
   }
 
-  private fun FileResourceFromString(value: String): FileResource = FileResource(Uri.parse(value))
+  private fun requireValidName(name: String) {
+    require(name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name) {
+      "Invalid resource name: $name"
+    }
+  }
 }
