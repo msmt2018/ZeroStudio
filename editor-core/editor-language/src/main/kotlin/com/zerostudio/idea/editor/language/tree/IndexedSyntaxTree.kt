@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editor.language.tree
 
+import kotlinx.coroutines.CancellationException
 import java.util.Collections
 import java.util.LinkedHashMap
 import java.util.concurrent.atomic.AtomicReference
@@ -337,7 +338,12 @@ class SingleFlightLazyCompositeNode(
       while (currentState == LazyParseState.PARSING) {
         check(parsingThread !== Thread.currentThread()) { "Recursive lazy parse detected" }
         cancellation()
-        monitor.wait(25L)
+        try {
+          monitor.wait(25L)
+        } catch (interrupted: InterruptedException) {
+          Thread.currentThread().interrupt()
+          throw CancellationException("Interrupted while waiting for lazy syntax parsing")
+        }
       }
       when (currentState) {
         LazyParseState.PARSED -> return publishedChildren!!
@@ -363,6 +369,13 @@ class SingleFlightLazyCompositeNode(
         monitor.notifyAll()
       }
       return immutable
+    } catch (cancelled: CancellationException) {
+      resetAfterCancellation()
+      throw cancelled
+    } catch (interrupted: InterruptedException) {
+      Thread.currentThread().interrupt()
+      resetAfterCancellation()
+      throw CancellationException("Lazy syntax parsing was interrupted")
     } catch (error: Throwable) {
       synchronized(monitor) {
         failure = error
@@ -371,6 +384,15 @@ class SingleFlightLazyCompositeNode(
         monitor.notifyAll()
       }
       throw error
+    }
+  }
+
+  private fun resetAfterCancellation() {
+    synchronized(monitor) {
+      failure = null
+      parsingThread = null
+      currentState = LazyParseState.UNPARSED
+      monitor.notifyAll()
     }
   }
 }

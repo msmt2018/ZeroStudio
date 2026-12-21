@@ -99,6 +99,26 @@ class IndexedSyntaxTreeTest {
     }
   }
 
+
+  @Test fun cancellationDoesNotPoisonLazyParseState() {
+    val attempts = AtomicInteger()
+    val node = SingleFlightLazyCompositeNode(blockType) {
+      if (attempts.incrementAndGet() == 1) {
+        throw kotlinx.coroutines.CancellationException("cancelled")
+      }
+      listOf("child")
+    }
+
+    assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+      node.materializeChildren()
+    }
+
+    assertEquals(LazyParseState.UNPARSED, node.state)
+    assertEquals(listOf("child"), node.materializeChildren())
+    assertEquals(2, attempts.get())
+    assertEquals(LazyParseState.PARSED, node.state)
+  }
+
   @Test fun failedLazyParseIsNotRetried() {
     val calls = AtomicInteger()
     val error = IllegalArgumentException("broken")
