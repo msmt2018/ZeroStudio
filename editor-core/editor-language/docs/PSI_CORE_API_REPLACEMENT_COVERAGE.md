@@ -68,3 +68,16 @@
 - Gradle 编译：尚未执行。
 - 单元测试：已添加本轮测试源码，尚未执行。
 - 参考目录覆盖：持续盘点中；本文件不宣称 115 个条目均已实现。
+
+
+## 本轮实现增量（2026-12-21）
+
+- 目录分页：补齐 completion/token 一致性、跨页 ID 去重、循环 token 检测和 maxPages 预算。
+- Reference Provider：拒绝跨 PSI 元素返回引用，并传播协程取消。
+- Scope Processor：补齐 immutable ResolveState 顺序传递及 CONTINUE / STOP / CHANGE_LEVEL。
+- Lazy Tree：取消/中断回到 UNPARSED，普通解析异常保持 FAILED。
+- Frontend Session：校验请求 documentId、DocumentVersion、LanguageId，并在解析完成后再次检查取消。
+- Smart Pointer：验证锚点所属文件，避免重复类型检查。
+- PsiManager：将语言替换服务接入按路径打开文件的调用链。
+
+测试源码已添加或扩展，但必须等待最新 HEAD 的 Editor Language Platform CI 完成后，才能把这些增量标记为 TESTED / BUILD_VERIFIED。

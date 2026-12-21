@@ -2168,3 +2168,53 @@ ZeroStudio 已有以下 Stub 相关中立模型：
 - [ ] 只有元素侧 Stub 访问、类型关联、版本语义、构建/加载边界与测试证据齐备后，才可标记 ✓ 已完成。
 
 **当前状态：✗ 未完成。** ZeroStudio 已有 Stub record、索引、构建器和 resolver 契约，但没有 StubElement 泛型模型、元素侧 Stub accessor 或 Stub element type descriptor；也没有足够证据证明其 AST/lazy tree 加载边界等价，不能视为 `StubBasedPsiElement` 的完整替代。
+
+
+## 17. PSI runtime implementation batch (2026-12-21)
+
+### Reference scope clarification
+
+- The exact **255-entry replacement map** is the curated PSI API surface under `reference/core-api/src/com/intellij/psi/`: 252 Java/Kotlin source files plus 3 metadata/documentation files.
+- `reference/core-impl/` is additionally used as the implementation-behavior reference for lifecycle, indexing, traversal, and runtime semantics. Its 749 Kotlin/Java source files are not a second 749-file one-to-one port target.
+- The full `core-api/` and `core-impl/` trees contain broader platform APIs beyond the curated PSI 255-entry map. Those broader sources must be classified against the 255 PSI contracts and the ZeroStudio architecture rather than copied mechanically.
+- The 255-entry map remains a strict semantic checklist. A production file or interface existing in ZeroStudio does not count as complete until contract, edge-case, lifecycle, and integration evidence is recorded.
+
+### Implemented in this batch
+
+- `psi/api/PsiFileSystem.kt`
+  - Directory page completion state must agree with continuation-token presence.
+  - Reject blank and repeated continuation tokens, duplicate file IDs across pages, and unbounded pagination.
+  - Added a separate `maxPages` budget; cancellation continues to propagate through the suspend listing call.
+- `psi/api/PsiReferenceRegistry.kt`
+  - Provider-returned references must belong to the queried PSI element.
+  - Coroutine cancellation is rethrown rather than converted into provider failure isolation.
+- `psi/api/PsiResolution.kt` and `psi/api/PsiScopeProcessing.kt`
+  - Scope processor can carry immutable state between declarations.
+  - Implemented CONTINUE / STOP / CHANGE_LEVEL control flow.
+  - Scope chain parent IDs are validated against the actual innermost-to-outermost sequence.
+- `tree/IndexedSyntaxTree.kt` and `tree/LazySyntaxSubtree.kt`
+  - Cancellation and interruption no longer poison lazy-parse state as permanent parse failures.
+  - Cancelled parsing resets to UNPARSED and wakes waiters; ordinary parser failures remain stable FAILED results.
+  - Interrupted waiters restore the thread interrupt flag and receive cancellation.
+- `impl/LanguageFrontendRegistry.kt`
+  - Parser requests must match the opened file's document ID, document version, and language.
+  - Cancellation is checked after frontend parsing before a snapshot can be published.
+- `psi/api/PsiSmartPointers.kt`
+  - Pointer anchors reject elements that cannot be proven to belong to the supplied file.
+  - `element()` no longer executes the type predicate twice.
+- `psi/api/PsiManager.kt`
+  - Workspace file lookup now invokes the optional language-substitution service before requesting the PSI file from the document manager.
+
+### Tests added or extended
+
+- `PsiFileSystemPagingTest.kt`
+- `PsiScopeProcessingTest.kt`
+- `IndexedSyntaxTreeTest.kt`
+- `LazySyntaxSubtreeTest.kt`
+- `PsiSmartPointerContractTest.kt`
+
+### Validation
+
+- Commits: `269695c455483b8a75f0022c82db957af6769053`, `88f57125cfce39c7bc30decb5135e2811d4ac714`, `01d4885b94bf0159ead0edb0092cc4ba161bf042`, `ef69e1eed3cdd697bd9abe57ebedfd991364394f`, `25164c0f2287717debaa08779dd743832586dc5b`, `c86989576062e17caa9d908e7419bb5131259c04`.
+- These changes are committed to `feature/psi-like-language-platform-core` and PR #663.
+- CI is still required for the latest branch HEAD. No BUILD_VERIFIED or TESTED status is assigned until the matching workflow run completes successfully.
