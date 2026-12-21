@@ -8,6 +8,8 @@ import com.zerostudio.idea.editor.language.api.LanguageStructureSnapshot
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -152,11 +154,17 @@ class DefaultPsiDocumentManager(
         }
         newFile
       } catch (cancelled: CancellationException) {
-        parsed?.let(::closeSnapshotSafely)
+        parsed?.let { snapshot ->
+          invalidateStubSafely(snapshot.identity)
+          closeSnapshotSafely(snapshot)
+        }
         restoreAfterCancellation(entry, parsingStatus, previousStatus)
         throw cancelled
       } catch (error: Throwable) {
-        parsed?.let(::closeSnapshotSafely)
+        parsed?.let { snapshot ->
+          invalidateStubSafely(snapshot.identity)
+          closeSnapshotSafely(snapshot)
+        }
         val previousSnapshot = synchronized(lock) {
           check(!closed && entries[documentId] === entry) {
             "PSI document manager closed while parsing"
@@ -374,6 +382,24 @@ class DefaultPsiDocumentManager(
           // Listener error reporting is isolated from other subscribers.
         }
       }
+    }
+  }
+
+  /**
+   * A stub lifecycle callback may persist or index a candidate revision before the document
+   * commit is published. If a later step aborts that commit, remove the candidate revision too.
+   * Cleanup is non-cancellable so cancellation cannot strand an unpublished stub generation.
+   */
+  private suspend fun invalidateStubSafely(
+    identity: com.zerostudio.idea.editor.language.api.LanguageFileIdentity,
+  ) {
+    val lifecycle = stubLifecycle ?: return
+    try {
+      withContext(NonCancellable) {
+        lifecycle.onInvalidated(identity)
+      }
+    } catch (error: Throwable) {
+      reportCleanupFailure(error)
     }
   }
 
