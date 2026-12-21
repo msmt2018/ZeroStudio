@@ -24,6 +24,7 @@ class DefaultPsiDocumentManager(
   private val treeChangePublisher: PsiTreeChangePublisher,
   private val listenerFailureHandler: (Throwable) -> Unit = {},
   private val cleanupFailureHandler: (Throwable) -> Unit = {},
+  private val stubLifecycle: PsiDocumentStubLifecycle? = null,
 ) : PsiDocumentManager {
   private class Entry {
     val mutex = Mutex()
@@ -106,6 +107,7 @@ class DefaultPsiDocumentManager(
         parsed = structureFactory.parse(languageFile)
         validateSnapshot(parsed, document, languageFile)
         val newFile = parsed.asPsiFile()
+        stubLifecycle?.onCommitted(newFile)
         val previousSnapshot = synchronized(lock) {
           checkActive()
           check(entries[documentId] === entry) {
@@ -124,6 +126,13 @@ class DefaultPsiDocumentManager(
         }
         parsed = null
         notifyStatus(PsiDocumentSyncEvent(parsingStatus, checkNotNull(entry.status)))
+        if (previousSnapshot != null && previousSnapshot.identity != newFile.identity) {
+          try {
+            stubLifecycle?.onInvalidated(previousSnapshot.identity)
+          } catch (error: Throwable) {
+            reportCleanupFailure(error)
+          }
+        }
         try {
           previousSnapshot?.close()
         } catch (error: Throwable) {
@@ -165,7 +174,14 @@ class DefaultPsiDocumentManager(
           old
         }
         notifyStatus(PsiDocumentSyncEvent(parsingStatus, checkNotNull(entry.status)))
-        previousSnapshot?.let(::closeSnapshotSafely)
+        previousSnapshot?.let { old ->
+          try {
+            stubLifecycle?.onInvalidated(old.identity)
+          } catch (cleanupError: Throwable) {
+            reportCleanupFailure(cleanupError)
+          }
+          closeSnapshotSafely(old)
+        }
         throw error
       }
     }
@@ -214,18 +230,21 @@ class DefaultPsiDocumentManager(
       notifyStatus(PsiDocumentSyncEvent(oldStatus, nextStatus))
       oldSnapshot?.let { old ->
         try {
-          try {
-            treeChangePublisher.publish(
-              PsiTreeChangeEvent(
-                kind = PsiTreeChangeKind.DOCUMENT_INVALIDATED,
-                fileIdentity = old.identity,
-                previousVersion = old.identity.documentVersion,
-                currentVersion = currentVersion,
-              ),
-            )
-          } catch (error: Throwable) {
-            reportCleanupFailure(error)
-          }
+          stubLifecycle?.onInvalidated(old.identity)
+        } catch (error: Throwable) {
+          reportCleanupFailure(error)
+        }
+        try {
+          treeChangePublisher.publish(
+            PsiTreeChangeEvent(
+              kind = PsiTreeChangeKind.DOCUMENT_INVALIDATED,
+              fileIdentity = old.identity,
+              previousVersion = old.identity.documentVersion,
+              currentVersion = currentVersion,
+            ),
+          )
+        } catch (error: Throwable) {
+          reportCleanupFailure(error)
         } finally {
           closeSnapshotSafely(old)
         }
@@ -259,7 +278,14 @@ class DefaultPsiDocumentManager(
         }
       } ?: return@withLock
       notifyStatus(PsiDocumentSyncEvent(previous, next))
-      oldSnapshot?.let(::closeSnapshotSafely)
+      oldSnapshot?.let { old ->
+        try {
+          stubLifecycle?.onInvalidated(old.identity)
+        } catch (error: Throwable) {
+          reportCleanupFailure(error)
+        }
+        closeSnapshotSafely(old)
+      }
     }
   }
 

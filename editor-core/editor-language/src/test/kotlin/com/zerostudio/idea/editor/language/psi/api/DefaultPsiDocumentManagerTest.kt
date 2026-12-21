@@ -230,4 +230,35 @@ class DefaultPsiDocumentManagerTest {
       closeCount++
     }
   }
+  @Test
+  fun documentManagerCommitsAndInvalidatesStubLifecycleWithThePsiRevision() = runBlocking {
+    val committed = ArrayList<com.zerostudio.idea.editor.language.api.LanguageFileIdentity>()
+    val invalidated = ArrayList<com.zerostudio.idea.editor.language.api.LanguageFileIdentity>()
+    val manager = DefaultPsiDocumentManager(
+      structureFactory = PsiStructureFactory {
+        TrackingStructureSnapshot(it.snapshot.documentId, it.snapshot.version)
+      },
+      treeChangePublisher = DefaultPsiTreeChangePublisher(),
+      stubLifecycle = object : PsiDocumentStubLifecycle {
+        override suspend fun onCommitted(file: PsiFile) {
+          committed += file.identity
+        }
+
+        override suspend fun onInvalidated(
+          identity: com.zerostudio.idea.editor.language.api.LanguageFileIdentity,
+        ) {
+          invalidated += identity
+        }
+      },
+    )
+    val document = documentSnapshot(DocumentId("doc-stub-lifecycle"), DocumentVersion(1L))
+    manager.getFile(document, languageFile(document))
+    manager.invalidate(document.documentId, DocumentVersion(2L))
+
+    assertEquals(1, committed.size)
+    assertEquals(1, invalidated.size)
+    assertEquals(committed.single(), invalidated.single())
+    manager.close()
+  }
+
 }

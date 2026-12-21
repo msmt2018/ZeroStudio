@@ -1,8 +1,10 @@
 package com.zerostudio.idea.editor.language.psi.api
 
+import com.zerostudio.idea.editor.language.psi.stubs.DefaultPsiDocumentStubLifecycle
 import com.zerostudio.idea.editor.language.psi.stubs.DefaultPsiStubIndex
 import com.zerostudio.idea.editor.language.psi.stubs.PsiStubIndexCoordinator
 import com.zerostudio.idea.editor.language.psi.stubs.PsiStubPersistenceStore
+import com.zerostudio.idea.editor.language.psi.stubs.PsiStubTreeFactory
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -41,6 +43,13 @@ class DefaultPsiRuntimeServices(
 
   fun checkActive() {
     check(!closed.get()) { "PSI runtime services are closed" }
+  }
+
+  fun createDocumentStubLifecycle(
+    treeFactory: PsiStubTreeFactory,
+  ): PsiDocumentStubLifecycle {
+    checkActive()
+    return DefaultPsiDocumentStubLifecycle(treeFactory, stubCoordinator)
   }
 
   override fun close() {

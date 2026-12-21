@@ -4,6 +4,7 @@ import com.zerostudio.idea.editor.api.document.DocumentSnapshot
 import com.zerostudio.idea.editor.api.model.DocumentId
 import com.zerostudio.idea.editor.api.model.DocumentVersion
 import com.zerostudio.idea.editor.language.api.LanguageFile
+import com.zerostudio.idea.editor.language.api.LanguageFileIdentity
 
 /** State of the relation between the current document and its parsed structure. */
 enum class PsiDocumentSyncState {
@@ -34,6 +35,12 @@ data class PsiDocumentSyncEvent(
 /** Listener handle; close removes the listener and is idempotent. */
 fun interface PsiDocumentSubscription : AutoCloseable {
   override fun close()
+}
+
+/** Bridges committed PSI files and document invalidation into the persistent stub index. */
+interface PsiDocumentStubLifecycle {
+  suspend fun onCommitted(file: PsiFile)
+  suspend fun onInvalidated(identity: LanguageFileIdentity)
 }
 
 /**

@@ -79,6 +79,7 @@ class DefaultPsiSearchService(
     val indexed = IndexedFile(file, textProvider(file), fileSystemItem(file))
     synchronized(lifecycleLock) {
       checkOpen()
+      check(file.isValid) { "PSI file became invalid while it was being indexed" }
       files[file.identity] = indexed
       indexGeneration.incrementAndGet()
     }
@@ -145,6 +146,7 @@ class DefaultPsiSearchService(
     }
 
     if (indexGeneration.get() != generation) throw PsiSearchIndexChangedException()
+    require(startOffset <= candidates.size) { "PSI search continuation offset exceeds the result set" }
     val page = candidates.drop(startOffset).take(request.maxResults)
     val nextOffset = startOffset + page.size
     val complete = nextOffset >= candidates.size
@@ -210,6 +212,7 @@ class DefaultPsiSearchService(
       }
     }
     if (indexGeneration.get() != generation) throw PsiSearchIndexChangedException()
+    require(startOffset <= usages.size) { "PSI usage continuation offset exceeds the result set" }
     val page = usages.drop(startOffset).take(request.maxResults)
     val nextOffset = startOffset + page.size
     val complete = nextOffset >= usages.size

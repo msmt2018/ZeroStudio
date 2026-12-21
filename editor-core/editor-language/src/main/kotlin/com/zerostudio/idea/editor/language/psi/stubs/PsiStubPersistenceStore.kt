@@ -7,6 +7,11 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** Durable storage contract for validated, versioned PSI stub trees. */
 interface PsiStubPersistenceStore {
@@ -28,6 +33,7 @@ interface PsiStubPersistenceStore {
 class FilePsiStubPersistenceStore(
   private val rootDirectory: Path,
 ) : PsiStubPersistenceStore {
+  private val lock = Any()
   init {
     Files.createDirectories(rootDirectory)
     require(Files.isDirectory(rootDirectory)) {
@@ -36,24 +42,26 @@ class FilePsiStubPersistenceStore(
   }
 
   override fun save(tree: PsiStubTree) {
-    val destination = pathFor(tree.fileIdentity)
-    val encoded = PsiStubCodec.encode(tree)
-    Files.createDirectories(rootDirectory)
-    val temporary = Files.createTempFile(rootDirectory, ".psi-stub-", ".pending")
-    try {
-      Files.write(temporary, encoded)
+    synchronized(lock) {
+      val destination = pathFor(tree.fileIdentity)
+      val encoded = PsiStubCodec.encode(tree)
+      Files.createDirectories(rootDirectory)
+      val temporary = Files.createTempFile(rootDirectory, ".psi-stub-", ".pending")
       try {
-        Files.move(
-          temporary,
-          destination,
-          StandardCopyOption.ATOMIC_MOVE,
-          StandardCopyOption.REPLACE_EXISTING,
-        )
-      } catch (_: AtomicMoveNotSupportedException) {
-        Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING)
+        Files.write(temporary, encoded)
+        try {
+          Files.move(
+            temporary,
+            destination,
+            StandardCopyOption.ATOMIC_MOVE,
+            StandardCopyOption.REPLACE_EXISTING,
+          )
+        } catch (_: AtomicMoveNotSupportedException) {
+          Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING)
+        }
+      } finally {
+        Files.deleteIfExists(temporary)
       }
-    } finally {
-      Files.deleteIfExists(temporary)
     }
   }
 
@@ -62,19 +70,22 @@ class FilePsiStubPersistenceStore(
     expectedStubVersion: Int,
   ): PsiStubTree? {
     require(expectedStubVersion > 0)
-    val source = pathFor(identity)
-    if (!Files.exists(source)) return null
-    require(Files.isRegularFile(source)) { "PSI stub storage entry is not a regular file" }
-    val size = Files.size(source)
-    require(size in 1L..MAX_STUB_FILE_BYTES) {
-      "PSI stub payload exceeds the maximum file size: $size"
+    return synchronized(lock) {
+      val source = pathFor(identity)
+      if (!Files.exists(source)) return@synchronized null
+      require(Files.isRegularFile(source)) { "PSI stub storage entry is not a regular file" }
+      val size = Files.size(source)
+      require(size in 1L..MAX_STUB_FILE_BYTES) {
+        "PSI stub payload exceeds the maximum file size: $size"
+      }
+      PsiStubCodec.decode(Files.readAllBytes(source), identity, expectedStubVersion)
     }
-    val bytes = Files.readAllBytes(source)
-    return PsiStubCodec.decode(bytes, identity, expectedStubVersion)
   }
 
   override fun remove(identity: LanguageFileIdentity) {
-    Files.deleteIfExists(pathFor(identity))
+    synchronized(lock) {
+      Files.deleteIfExists(pathFor(identity))
+    }
   }
 
   private fun pathFor(identity: LanguageFileIdentity): Path {
@@ -100,23 +111,36 @@ class PsiStubIndexCoordinator(
   private val index: PsiStubIndex,
   private val persistence: PsiStubPersistenceStore,
 ) {
+  private val fileLocks = ConcurrentHashMap<LanguageFileIdentity, Mutex>()
+
   suspend fun replace(tree: PsiStubTree) {
-    val validated = PsiStubTree(tree.fileIdentity, tree.stubVersion, tree.records)
-    persistence.save(validated)
-    index.replaceFile(validated.fileIdentity, validated.records)
+    val lock = fileLocks.computeIfAbsent(tree.fileIdentity) { Mutex() }
+    lock.withLock {
+      val validated = PsiStubTree(tree.fileIdentity, tree.stubVersion, tree.records)
+      withContext(Dispatchers.IO) { persistence.save(validated) }
+      index.replaceFile(validated.fileIdentity, validated.records)
+    }
   }
 
   suspend fun restore(
     identity: LanguageFileIdentity,
     expectedStubVersion: Int,
   ): PsiStubTree? {
-    val tree = persistence.load(identity, expectedStubVersion) ?: return null
-    index.replaceFile(identity, tree.records)
-    return tree
+    val lock = fileLocks.computeIfAbsent(identity) { Mutex() }
+    return lock.withLock {
+      val tree = withContext(Dispatchers.IO) {
+        persistence.load(identity, expectedStubVersion)
+      } ?: return@withLock null
+      index.replaceFile(identity, tree.records)
+      tree
+    }
   }
 
   suspend fun remove(identity: LanguageFileIdentity) {
-    index.removeFile(identity)
-    persistence.remove(identity)
+    val lock = fileLocks.computeIfAbsent(identity) { Mutex() }
+    lock.withLock {
+      withContext(Dispatchers.IO) { persistence.remove(identity) }
+      index.removeFile(identity)
+    }
   }
 }

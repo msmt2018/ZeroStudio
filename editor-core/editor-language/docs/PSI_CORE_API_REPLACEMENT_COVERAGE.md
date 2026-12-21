@@ -107,7 +107,7 @@
 
 - `FilePsiStubPersistenceStore` stores the versioned `PsiStubCodec` payload under a SHA-256 identity-derived path. It writes to a sibling temporary file and atomically replaces the previous generation when the filesystem supports atomic moves.
 - Loads validate the exact document/frontend identity and expected stub schema version through the codec. Missing entries return null; malformed or mismatched payloads fail closed.
-- `PsiStubIndexCoordinator` validates a tree before persisting and replacing the live index, supports restoring a persisted tree into the live index, and removes both live and durable state.
+- `PsiStubIndexCoordinator` validates a tree before persisting and replacing the live index, supports restoring a persisted tree into the live index, and removes both live and durable state. Per-file coroutine mutexes serialize replacement, restore and removal; persistence operations run on `Dispatchers.IO`.
 - Persistence and in-memory index mutation are not a cross-resource transaction. Durable save precedes live replacement; hosts should treat a failed index replacement as a recoverable startup condition and restore from the persisted generation.
 - Tests cover exact-revision persistence, schema-version mismatch, durable deletion and preservation of stored bytes after a rejected load.
 
@@ -116,7 +116,7 @@
 
 - `DefaultPsiResolveHelper` applies a configurable candidate provider or the reference's native resolve contract, filters invalid results, removes duplicate element identities and enforces the caller's candidate budget.
 - `DefaultPsiSearchService` maintains an explicit revision-keyed PSI file registry. Registration is borrowed: the owner must unregister before releasing the structure snapshot.
-- Search supports name, kind, source text and byte-range predicates, optional language and file scopes, bounded traversal, coroutine cancellation checks and query-bound continuation tokens. File registration changes advance an index generation; in-flight searches fail closed and old cursors are rejected rather than returning mixed-generation results. Text queries require an explicit `PsiTextProvider`; scoped queries require a file-system item resolver.
+- Search supports name, kind, source text and byte-range predicates, optional language and file scopes, bounded traversal, coroutine cancellation checks and query-bound continuation tokens. Cursors are checked against the current result-set size and registration generation. File registration changes advance an index generation; in-flight searches fail closed and old cursors are rejected rather than returning mixed-generation results. Text queries require an explicit `PsiTextProvider`; scoped queries require a file-system item resolver.
 - `findUsages` traverses registered files, applies the same query predicate, and evaluates references through the configured `PsiReferenceService`. It supports the same query-bound continuation model, including target identity in the cursor fingerprint.
 - Tests cover candidate de-duplication, bounded resolution, paginated search and usages, cross-query continuation rejection, index-generation invalidation, service closure, contributor rollback and missing text-provider failure.
 - Provider registration and contributor lifecycle remain in `DefaultPsiReferenceRegistrar` and `PsiReferenceContributorRegistration`; the latter now rolls back partial registration and aggregates cleanup failures during close.
@@ -147,5 +147,14 @@
 
 - `DefaultPsiPackageManager` provides language-scoped provider registration, stable provider-ID ordering, exact-instance unregister handles, package-ID de-duplication and lazy package enumeration.
 - Provider results are validated against the requested language. Manager close clears registrations and prevents later lookups or enumeration.
-- The workspace runtime composition root owns the package manager and closes it together with search, modification tracking and reference registration services.
+- The workspace runtime composition root owns the package manager and closes it together with search, modification tracking and reference registration services. It exposes `createDocumentStubLifecycle(treeFactory)` to assemble the document-manager bridge against its owned stub coordinator.
 - Tests cover deterministic provider ordering, duplicate package suppression, provider removal, lookup and manager disposal.
+
+
+## PSI document and stub lifecycle integration
+
+- `PsiDocumentStubLifecycle` is an explicit bridge invoked by `DefaultPsiDocumentManager` on successful parse commit, replacement of an older revision, invalidation, parse failure and document close.
+- `DefaultPsiDocumentStubLifecycle` builds a stub tree from the committed PSI file, validates exact `LanguageFileIdentity`, then delegates durable and in-memory replacement to `PsiStubIndexCoordinator`. A null tree removes stale stub state.
+- Document invalidation and close remove the exact previous revision from both the live index and persistent store. Successful revision replacement publishes the new stub tree before removing the old revision.
+- Lifecycle tests cover commit/invalidation wiring, persistent and in-memory index updates, and rejection of a factory-produced tree for another document identity.
+- Workspace shutdown intentionally retains durable stub files for startup restoration; the in-memory index is owned by the runtime service container and is discarded with that container.
