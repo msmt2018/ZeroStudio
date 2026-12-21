@@ -43,15 +43,15 @@ class MemoryFileSystemProvider : FileSystemProvider {
   }
 
   override suspend fun list(directory: FileResource): List<FileResource> = synchronized(lock) {
-    val parentKey = normalize(directory).trimEnd('/')
-    val parent = nodes[parentKey.ifEmpty { "memory:///" }]
+    val parentKey = normalize(directory)
+    val parent = nodes[parentKey]
       ?: throw FileSystemException("Memory directory does not exist: $directory")
     if (!parent.directory) throw FileSystemException("Not a memory directory: $directory")
-    val prefix = if (parentKey.isEmpty()) "memory:///" else "$parentKey/"
+    val prefix = if (parentKey == "memory:///") parentKey else "$parentKey/"
     nodes.keys.asSequence()
-      .filter { it.startsWith(prefix) && it != prefix }
+      .filter { it.startsWith(prefix) && it != parentKey }
       .filter { it.removePrefix(prefix).isNotEmpty() && '/' !in it.removePrefix(prefix) }
-      .map(::FileResourceFromString)
+      .map { FileResource(Uri.parse(it)) }
       .toList()
   }
 
@@ -121,24 +121,29 @@ class MemoryFileSystemProvider : FileSystemProvider {
       val node = nodes[sourceKey] ?: throw FileSystemException("Source does not exist: $source")
       if (nodes.containsKey(targetKey)) throw FileSystemException("Target already exists: $target")
       ensureParentExists(targetKey)
+      if (node.directory && targetKey.startsWith(sourceKey.trimEnd('/') + "/")) {
+        throw FileSystemException("Cannot move a directory into itself")
+      }
       val descendants = nodes.entries.filter {
         it.key == sourceKey || it.key.startsWith(sourceKey.trimEnd('/') + "/")
       }
       val moved = descendants.map { (key, value) ->
-        targetKey + key.removePrefix(sourceKey) to value
+        val movedValue = if (key == sourceKey) {
+          value.copy(name = Uri.parse(targetKey).lastPathSegment.orEmpty())
+        } else {
+          value
+        }
+        targetKey + key.removePrefix(sourceKey) to movedValue
       }
       descendants.forEach { nodes.remove(it.key) }
       moved.forEach { (key, value) -> nodes[key] = value }
-      if (node.directory && targetKey.startsWith(sourceKey.trimEnd('/') + "/")) {
-        throw FileSystemException("Cannot move a directory into itself")
-      }
       target
     }
 
   private fun ensureParentExists(key: String) {
-    val normalized = key.trimEnd('/')
-    val separator = normalized.lastIndexOf('/')
-    val parentKey = if (separator <= "memory://".length) "memory:///" else normalized.substring(0, separator)
+    val path = Uri.parse(key).encodedPath.orEmpty()
+    val parentPath = path.substringBeforeLast('/', "").ifEmpty { "/" }
+    val parentKey = "memory://$parentPath"
     val parent = nodes[parentKey] ?: throw FileSystemException("Parent directory does not exist: $parentKey")
     if (!parent.directory) throw FileSystemException("Parent is not a directory: $parentKey")
   }
