@@ -171,7 +171,11 @@ class PsiStubElementsTest {
     registry.register(second)
     assertEquals(listOf("kotlin.class.stub", "kotlin.function.stub"), registry.all("kotlin").map { it.id.value })
     assertSame(first, registry.find("kotlin", first.id))
+    assertSame(first, registry.findByKind("kotlin", "class"))
+    assertSame(second, registry.findByKind("kotlin", "function"))
+    assertEquals(null, registry.findByKind("kotlin", "interface"))
     assertTrue(registry.unregister("kotlin", first.id))
+    assertEquals(null, registry.findByKind("kotlin", "class"))
     assertThrows(IllegalStateException::class.java) { registry.register(second) }
   }
 }
