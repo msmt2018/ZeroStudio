@@ -28,11 +28,13 @@ class ProgramFileViewProvider internal constructor(
 
   fun findView(languageId: LanguageId): ProgramFile? {
     check(!closed.get()) { "ProgramFileViewProvider is closed" }
+    check(!rootFile.isClosed()) { "ProgramFile snapshot lease is closed" }
     return rootFile.takeIf { it.language.id == languageId }
   }
 
   fun allFiles(): List<ProgramFile> {
     check(!closed.get()) { "ProgramFileViewProvider is closed" }
+    check(!rootFile.isClosed()) { "ProgramFile snapshot lease is closed" }
     return listOf(rootFile)
   }
 
