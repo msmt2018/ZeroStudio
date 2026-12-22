@@ -11,9 +11,9 @@ import java.util.concurrent.ConcurrentMap;
  * process-local; there is no plugin descriptor or IDE extension dependency.</p>
  */
 public class Language {
-  public static final Language ANY = register("ANY", "Any", null);
-
   private static final ConcurrentMap<String, Language> LANGUAGES = new ConcurrentHashMap<>();
+
+  public static final Language ANY = register("ANY", "Any", null);
 
   private final String id;
   private final String displayName;
