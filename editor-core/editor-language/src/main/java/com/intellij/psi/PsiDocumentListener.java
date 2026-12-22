@@ -12,7 +12,11 @@ import java.util.concurrent.Executor;
  * there is no IntelliJ message bus or Topic runtime.
  */
 public interface PsiDocumentListener {
-  void documentCreated(Document document, PsiFile psiFile, Project project);
+  void documentCreated(Document document, PsiFile psiFile);
+
+  default void documentCreated(Document document, PsiFile psiFile, Project project) {
+    documentCreated(document, psiFile);
+  }
 
   default void fileCreated(PsiFile psiFile, Document document) {
   }
