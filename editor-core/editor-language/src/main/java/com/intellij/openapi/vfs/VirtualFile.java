@@ -178,14 +178,14 @@ public abstract class VirtualFile extends UserDataHolderBase implements Modifica
     public abstract OutputStream getOutputStream(Object requestor, long newModificationStamp, long newTimeStamp) throws IOException;
     public abstract byte[] contentsToByteArray() throws IOException;
     public byte[] contentsToByteArray(boolean cacheContent) throws IOException { return contentsToByteArray(); }
-    public long getModificationStamp() { return getModificationCount(); }
+    public long getModificationStamp() { throw new UnsupportedOperationException(getClass().getName()); }
     public abstract long getTimeStamp();
     public abstract long getLength();
 
     public void refresh(boolean asynchronous, boolean recursive) { refresh(asynchronous, recursive, null); }
     public abstract void refresh(boolean asynchronous, boolean recursive, Runnable postRunnable);
     public String getPresentableName() { return getName(); }
-    @Override public long getModificationCount() { return getModificationStamp(); }
+    @Override public long getModificationCount() { return isValid() ? getTimeStamp() : -1L; }
     protected boolean nameEquals(String left, String right) {
         return getFileSystem().isCaseSensitive() ? left.equals(right) : left.equalsIgnoreCase(right);
     }
