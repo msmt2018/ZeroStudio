@@ -1,5 +1,14 @@
 package com.zerostudio.idea.editor.language.psi
 
+import com.zerostudio.idea.editor.language.platform.application.ModalityState
+import com.zerostudio.idea.editor.language.platform.codeInsight.multiverse.CodeInsightContext
+import com.zerostudio.idea.editor.language.platform.editor.Document
+import com.zerostudio.idea.editor.language.platform.project.Project
+import com.zerostudio.idea.editor.language.platform.util.Computable
+import com.zerostudio.idea.editor.language.platform.vfs.VirtualFile
+import com.zerostudio.idea.editor.language.platform.util.concurrency.annotations.RequiresBackgroundThread
+import com.zerostudio.idea.editor.language.platform.util.concurrency.annotations.RequiresReadLock
+
 import java.util.Collection
 import java.util.concurrent.CancellationException
 import java.util.concurrent.ConcurrentHashMap
@@ -181,7 +190,7 @@ class DefaultPsiDocumentManager(
       if ((states[key]?.version ?: -1L) >= version) return
       committer.commit(document, file, context)
       if (document.version != version) return
-      states[key] = State(version, document.committedText(), version)
+      states[key] = State(version, document.committedTextProjection(), version)
     }
     drainDocument(document.id)
     drainAll()
