@@ -39,7 +39,7 @@ class VfsPsiDirectory(
       .mapNotNull(manager::findDirectory)
       .toList()
       .toTypedArray()
-      .ifEmpty { EMPTY_ARRAY }
+      .ifEmpty { PsiDirectory.EMPTY_ARRAY }
   }
 
   override fun getFiles(): Array<PsiFile> {
