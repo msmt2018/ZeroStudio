@@ -40,7 +40,7 @@ public final class PsiDocumentEventBus {
     publish(project, entry -> {
       if (entry.active.get()) {
         entry.serial.execute(() -> {
-          if (entry.active.get()) entry.listener.documentCreated(document, psiFile, project);
+          if (entry.active.get()) entry.listener.documentCreated(document, psiFile);
         });
       }
     });
