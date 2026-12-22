@@ -17,6 +17,8 @@ class VfsPsiDirectory(
   override val text: CharSequence get() = virtualFile.name
   override val textRange: PsiTextRange get() = PsiTextRange.from(0, text.length)
   override val isValid: Boolean get() = virtualFile.isValid && virtualFile.isDirectory
+  override val parentDirectory: PsiDirectory?
+    get() = virtualFile.parent?.let(manager::findDirectory)
   override val isWritable: Boolean get() = isValid && virtualFile.isWritable
 
   override fun setName(newName: String): PsiElement {
