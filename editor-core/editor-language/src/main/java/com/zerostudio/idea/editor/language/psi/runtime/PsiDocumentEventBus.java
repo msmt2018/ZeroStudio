@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Project-scoped ordered PSI/document lifecycle event bus. Listener callbacks
@@ -29,19 +30,30 @@ public final class PsiDocumentEventBus {
         listeners.computeIfAbsent(project.getProjectId(), ignored -> new CopyOnWriteArrayList<>());
     entries.add(entry);
     return new Registration(() -> {
+      entry.active.set(false);
       entries.remove(entry);
       if (entries.isEmpty()) listeners.remove(project.getProjectId(), entries);
     });
   }
 
   public void publishDocumentCreated(Project project, Document document, PsiFile psiFile) {
-    publish(project, entry -> entry.serial.execute(
-        () -> entry.listener.documentCreated(document, psiFile, project)));
+    publish(project, entry -> {
+      if (entry.active.get()) {
+        entry.serial.execute(() -> {
+          if (entry.active.get()) entry.listener.documentCreated(document, psiFile, project);
+        });
+      }
+    });
   }
 
   public void publishFileCreated(Project project, PsiFile psiFile, Document document) {
-    publish(project, entry -> entry.serial.execute(
-        () -> entry.listener.fileCreated(psiFile, document)));
+    publish(project, entry -> {
+      if (entry.active.get()) {
+        entry.serial.execute(() -> {
+          if (entry.active.get()) entry.listener.fileCreated(psiFile, document);
+        });
+      }
+    });
   }
 
   private void publish(Project project, java.util.function.Consumer<ListenerEntry> event) {
@@ -55,6 +67,7 @@ public final class PsiDocumentEventBus {
   private static final class ListenerEntry {
     private final PsiDocumentListener listener;
     private final SerialExecutor serial;
+    private final AtomicBoolean active = new AtomicBoolean(true);
     private ListenerEntry(PsiDocumentListener listener, SerialExecutor serial) {
       this.listener = listener;
       this.serial = serial;
