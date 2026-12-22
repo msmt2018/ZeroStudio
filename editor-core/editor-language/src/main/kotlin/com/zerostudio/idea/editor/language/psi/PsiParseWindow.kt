@@ -7,12 +7,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.nio.charset.StandardCharsets
 
-/**
- * Bounded immutable text projection acquired from one DocumentSnapshot version.
- *
- * The document's canonical coordinates remain UTF-8 byte offsets. Parser/AST coordinates are
- * UTF-16 offsets local to [text]. A window never materializes the full document.
- */
+/** Bounded immutable text projection acquired from one DocumentSnapshot version. */
 class PsiParseWindow internal constructor(
   val documentId: String,
   val documentVersion: Long,
@@ -46,29 +41,30 @@ class PsiParseWindow internal constructor(
       require(chunk.range.start.byteOffset == startByteOffset) {
         "Snapshot returned a chunk with an unexpected starting byte offset"
       }
-      require(chunk.text.toByteArray(StandardCharsets.UTF_8).size <= maxBytes) {
-        "Snapshot violated the bounded UTF-8 read limit"
-      }
-      require(chunk.range.length == chunk.text.toByteArray(StandardCharsets.UTF_8).size.toLong()) {
+      val encodedLength = chunk.text.toByteArray(StandardCharsets.UTF_8).size
+      require(encodedLength <= maxBytes) { "Snapshot violated the bounded UTF-8 read limit" }
+      require(chunk.range.length == encodedLength.toLong()) {
         "Snapshot chunk range does not match its UTF-8 payload length"
       }
-      return PsiParseWindow(
-        documentId = snapshot.documentId.value,
-        documentVersion = snapshot.version.value,
-        byteRange = chunk.range,
-        text = chunk.text,
-      )
+      return PsiParseWindow(snapshot.documentId.value, snapshot.version.value, chunk.range, chunk.text)
     }
   }
 }
 
 /** Concrete bounded builder. It owns no document or snapshot resources. */
 internal class DefaultPsiParseBuilder(
+  override val documentId: String,
+  override val documentVersion: Long,
   override val sourceWindow: String,
   override val lexer: PsiLexer,
 ) : PsiParseBuilder {
   private val mutableErrors = ArrayList<PsiParseError>()
   private var nodesCreated = 0L
+
+  init {
+    require(documentId.isNotBlank())
+    require(documentVersion >= 0L)
+  }
 
   override val windowStartOffset: Int = 0
   override val windowEndOffset: Int = sourceWindow.length
@@ -99,10 +95,7 @@ internal class DefaultPsiParseBuilder(
   }
 }
 
-/**
- * Runs a registered parser against one bounded snapshot window and publishes only if the
- * document/version ticket remains current. The caller retains ownership of [snapshot].
- */
+/** Runs a registered parser against one bounded snapshot window and publishes only current results. */
 class PsiParserRuntime(
   private val coordinator: VersionedPsiParseCoordinator,
 ) {
@@ -129,7 +122,7 @@ class PsiParserRuntime(
 
     val lexer = definition.createLexer(project)
     lexer.start(window.text)
-    val builder = DefaultPsiParseBuilder(window.text, lexer)
+    val builder = DefaultPsiParseBuilder(window.documentId, window.documentVersion, window.text, lexer)
     val root = definition.createParser(project).parse(definition.fileNodeType, builder)
     ticket.ensureActive()
     currentCoroutineContext().ensureActive()
