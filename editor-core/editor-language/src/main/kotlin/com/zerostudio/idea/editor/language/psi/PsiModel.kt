@@ -18,6 +18,7 @@ interface PsiVirtualFile {
   val uri: URI
   val name: String
   val isValid: Boolean
+  val isWritable: Boolean
   val isDirectory: Boolean
   val modificationStamp: Long
   val parent: PsiVirtualFile?
