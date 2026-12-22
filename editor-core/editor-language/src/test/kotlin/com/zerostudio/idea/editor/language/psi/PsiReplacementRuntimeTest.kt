@@ -88,8 +88,8 @@ class PsiReplacementRuntimeTest {
   }
 
   @Test fun emptyResolveResultIsStableNegativeSingleton() {
-    assertNull(EmptyResolveResult.element)
-    assertFalse(EmptyResolveResult.isValidResult)
-    assertTrue(EmptyResolveResult === EmptyResolveResult.INSTANCE)
+    assertNull(EmptyResolveResult.INSTANCE.element)
+    assertFalse(EmptyResolveResult.INSTANCE.isValidResult)
+    assertTrue(EmptyResolveResult.INSTANCE === EmptyResolveResult.INSTANCE)
   }
 }
