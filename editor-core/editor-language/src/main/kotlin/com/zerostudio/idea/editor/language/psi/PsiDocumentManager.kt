@@ -7,10 +7,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.function.Supplier
 
-/**
- * ZeroStudio-native document/PSI synchronization contract. All document text remains owned by
- * EditorDocument; this manager stores version metadata and PSI references, never a mutable text copy.
- */
+/** ZeroStudio-native document/PSI synchronization contract. */
 abstract class PsiDocumentManager protected constructor(protected val project: Project) : AutoCloseable {
   abstract fun isCommitted(document: Document): Boolean
   abstract fun getPsiFile(document: Document): PsiFile?
@@ -58,14 +55,13 @@ abstract class PsiDocumentManager protected constructor(protected val project: P
 }
 
 fun interface PsiDocumentCommitter {
-  /** Must not publish a result for a document version newer or older than the captured version. */
   fun commit(document: Document, psiFile: PsiFile?, context: CodeInsightContext)
 }
 fun interface PsiFileReparser { fun reparse(file: VirtualFile, includeOpenFiles: Boolean) }
 
 /**
- * Concrete manager. Commits are synchronous host operations; asynchronous parsers must publish
- * through VersionedPsiParseCoordinator before the committer returns successfully.
+ * Commits are synchronous host operations. Async parser implementations must version-fence their
+ * result with VersionedPsiParseCoordinator before returning from PsiDocumentCommitter.commit.
  */
 class DefaultPsiDocumentManager(
   project: Project,
@@ -75,7 +71,7 @@ class DefaultPsiDocumentManager(
   },
 ) : PsiDocumentManager(project) {
   private data class Key(val id: String, val context: CodeInsightContext)
-  private data class State(val version: Long, val text: CharSequence, val stamp: Long)
+  private data class State(val version: Long, val text: CharSequence?, val stamp: Long)
   private val lock = Any()
   private val documents = ConcurrentHashMap<String, Document>()
   private val psiFiles = ConcurrentHashMap<Key, PsiFile>()
@@ -128,24 +124,21 @@ class DefaultPsiDocumentManager(
   override fun getCachedPsiFile(document: Document) = getCachedPsiFile(document, document.context)
 
   @RequiresReadLock
-  override fun getCachedPsiFile(document: Document, context: CodeInsightContext): PsiFile? {
-    checkOpen()
-    return psiFiles[Key(document.id, context)]?.takeIf {
+  override fun getCachedPsiFile(document: Document, context: CodeInsightContext): PsiFile? =
+    psiFiles[Key(document.id, context)]?.takeIf {
       it.isValid && states[Key(document.id, context)]?.version == document.version
     }
-  }
 
   @RequiresReadLock
   override fun getDocument(psiFile: PsiFile): Document? =
     documents.values.firstOrNull { psiFiles[Key(it.id, it.context)] === psiFile }
 
   @RequiresReadLock
-  override fun getCachedDocument(psiFile: PsiFile): Document? =
-    getDocument(psiFile)?.takeIf(::isCommitted)
+  override fun getCachedDocument(psiFile: PsiFile): Document? = getDocument(psiFile)?.takeIf(::isCommitted)
 
   override fun commitAllDocuments() {
     checkOpen()
-    requireDispatchThread()
+    check(project.executionScheduler.isDispatchThread()) { "Commit-all requires the host dispatch thread" }
     getUncommittedDocuments().forEach(::commitDocument)
     drainAll()
   }
@@ -158,9 +151,8 @@ class DefaultPsiDocumentManager(
 
   override fun performForCommittedDocument(document: Document, action: Runnable) {
     checkOpen()
-    if (isCommitted(document)) dispatchWhenAlive(ModalityState.NON_MODAL) {
-      if (isCommitted(document)) action.run()
-    } else {
+    if (isCommitted(document)) dispatch(ModalityState.NON_MODAL) { if (isCommitted(document)) action.run() }
+    else {
       pendingDocument.computeIfAbsent(document.id) { CopyOnWriteArrayList() }.add(action)
       if (isCommitted(document)) drainDocument(document.id)
     }
@@ -168,24 +160,18 @@ class DefaultPsiDocumentManager(
 
   override fun commitDocument(document: Document) {
     checkOpen(); document.requireOpen()
-    val key = Key(document.id, document.context)
-    val file = psiFiles[key] ?: return
+    val file = psiFiles[Key(document.id, document.context)] ?: return
     commit(document, document.context, file)
   }
 
   private fun commit(document: Document, context: CodeInsightContext, file: PsiFile) {
     val key = Key(document.id, context)
-    val targetVersion = document.version
+    val version = document.version
     synchronized(lock) {
-      if ((states[key]?.version ?: -1L) >= targetVersion) return
+      if ((states[key]?.version ?: -1L) >= version) return
       committer.commit(document, file, context)
-      if (document.version != targetVersion) return
-      val text = try { document.committedText() } catch (_: IllegalStateException) {
-        throw IllegalStateException(
-          "Committed text projection is unavailable. Large documents must use snapshot-backed PSI access.",
-        )
-      }
-      states[key] = State(targetVersion, text, targetVersion)
+      if (document.version != version) return
+      states[key] = State(version, document.committedText(), version)
     }
     drainDocument(document.id)
     drainAll()
@@ -194,10 +180,10 @@ class DefaultPsiDocumentManager(
   override fun getLastCommittedText(document: Document): CharSequence {
     checkOpen()
     return states[Key(document.id, document.context)]?.text
-      ?: throw IllegalStateException("Document has no committed PSI version")
+      ?: throw IllegalStateException("No immutable committed-text projection is available")
   }
 
-  override fun getLastCommittedStamp(document: Document): Long =
+  override fun getLastCommittedStamp(document: Document) =
     states[Key(document.id, document.context)]?.stamp ?: -1L
 
   override fun getLastCommittedDocument(psiFile: PsiFile): Document? =
@@ -215,27 +201,19 @@ class DefaultPsiDocumentManager(
 
   override fun <T> commitAndRunReadAction(computation: Computable<T>): T {
     checkOpen()
-    return project.executionScheduler.computeReadAction {
-      getUncommittedDocuments().forEach { document ->
-        val provider = psiFiles[Key(document.id, document.context)]?.viewProvider
-        if (provider?.supportsSendingPsiEvents() == true && !project.executionScheduler.isDispatchThread()) {
-          throw IllegalStateException("Event-system PSI must be committed on the dispatch thread")
-        }
-        commitDocument(document)
+    getUncommittedDocuments().forEach { document ->
+      val provider = psiFiles[Key(document.id, document.context)]?.viewProvider
+      if (provider?.supportsSendingPsiEvents() == true && !project.executionScheduler.isDispatchThread()) {
+        throw IllegalStateException("Event-system PSI must be committed on the host dispatch thread")
       }
-      computation.compute()
+      commitDocument(document)
     }
+    return project.executionScheduler.computeReadAction { computation.compute() }
   }
 
   override fun reparseFiles(files: Collection<VirtualFile>, includeOpenFiles: Boolean) {
     checkOpen()
-    files.forEach { file ->
-      if (file.isValid) {
-        reparser.reparse(file, includeOpenFiles)
-        project.psiProject.reparseScheduler.cancel(file.psiVirtualFile)
-        project.psiProject.reparseScheduler.schedule(file.psiVirtualFile, PsiLanguage.ANY, PsiLanguage.ANY)
-      }
-    }
+    files.forEach { if (it.isValid) reparser.reparse(it, includeOpenFiles) }
   }
 
   override fun isDocumentBlockedByPsi(document: Document) = blocked[document.id]?.get() == true
@@ -249,7 +227,8 @@ class DefaultPsiDocumentManager(
   override fun doPostponedOperationsAndUnblockDocument(document: Document) { blocked.remove(document.id) }
 
   override fun performWhenAllCommitted(action: Runnable): Boolean {
-    checkOpen(); requireDispatchThread()
+    checkOpen()
+    check(project.executionScheduler.isDispatchThread()) { "Operation requires the host dispatch thread" }
     if (!hasEventSystemEnabledUncommittedDocuments()) { action.run(); return true }
     pendingAll += ModalityState.NON_MODAL to action
     return false
@@ -266,8 +245,8 @@ class DefaultPsiDocumentManager(
 
   override fun <T> allowIsolatedCommits(document: Document, action: Supplier<out T>): T {
     checkOpen()
-    if (!project.executionScheduler.isWriteActionActive()) {
-      throw UnsupportedOperationException("Isolated commits require a host timeline implementation")
+    check(project.executionScheduler.isWriteActionActive()) {
+      "Isolated commits require a host timeline implementation"
     }
     return action.get()
   }
@@ -282,9 +261,7 @@ class DefaultPsiDocumentManager(
     val document = documents[id] ?: return
     if (!isCommitted(document)) return
     val actions = pendingDocument.remove(id) ?: return
-    actions.forEach { action -> dispatchWhenAlive(ModalityState.NON_MODAL) {
-      if (isCommitted(document)) action.run()
-    } }
+    actions.forEach { action -> dispatch(ModalityState.NON_MODAL) { if (isCommitted(document)) action.run() } }
   }
 
   private fun drainAll() {
@@ -292,20 +269,14 @@ class DefaultPsiDocumentManager(
     val ready = pendingAll.toList()
     pendingAll.removeAll(ready.toSet())
     ready.forEach { (modality, action) ->
-      dispatchWhenAlive(modality) {
-        if (!hasEventSystemEnabledUncommittedDocuments()) action.run()
-      }
+      dispatch(modality) { if (!hasEventSystemEnabledUncommittedDocuments()) action.run() }
     }
   }
 
-  private fun dispatchWhenAlive(modality: ModalityState, action: () -> Unit) {
+  private fun dispatch(modality: ModalityState, action: () -> Unit) {
     project.executionScheduler.executeOnDispatchThread(modality) {
       if (!project.isDisposed && !closed.get()) action()
     }
-  }
-
-  private fun requireDispatchThread() {
-    check(project.executionScheduler.isDispatchThread()) { "Operation requires the host dispatch thread" }
   }
 
   override fun close() {
