@@ -14,8 +14,8 @@ data class PsiAstNode(
       "Every child AST range must be contained by its parent range"
     }
     require(children.zipWithNext().all { (left, right) ->
-      left.range.startOffset <= right.range.startOffset
-    }) { "AST children must be ordered by source position" }
+      left.range.endOffset <= right.range.startOffset
+    }) { "AST siblings must be ordered and non-overlapping" }
   }
 }
 

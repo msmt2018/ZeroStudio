@@ -147,4 +147,58 @@ class PsiReplacementRuntimeTest {
     assertFalse(EmptyResolveResult.INSTANCE.isValidResult)
     assertTrue(EmptyResolveResult.INSTANCE === EmptyResolveResult.INSTANCE)
   }
+
+  @Test fun astTreeIndexesParentsAndFindsDeepestNode() {
+    val language = PsiLanguage("ast-test")
+    val rootType = PsiElementType("ROOT", language)
+    val groupType = PsiElementType("GROUP", language)
+    val tokenType = PsiElementType("TOKEN", language)
+    val token = PsiAstNode(tokenType, PsiTextRange(1, 3))
+    val group = PsiAstNode(groupType, PsiTextRange(0, 4), listOf(token))
+    val root = PsiAstNode(rootType, PsiTextRange(0, 5), listOf(group))
+    val tree = PsiAstTree(root, "abcde")
+    assertTrue(tree.findDeepestNodeAt(2) === token)
+    assertTrue(tree.findParentOf(token) === group)
+    assertEquals("bc", tree.textOf(token).toString())
+    assertTrue(tree.findNodeAt(2, rootType) === root)
+  }
+
+  @Test fun astPsiWrappersShareTreeAndPreserveParentIdentity() {
+    val project = TestProject()
+    val language = PsiLanguage("ast-wrapper-test")
+    val rootType = PsiElementType("ROOT", language)
+    val leafType = PsiElementType("LEAF", language)
+    val leaf = PsiAstNode(leafType, PsiTextRange(1, 3))
+    val root = PsiAstNode(rootType, PsiTextRange(0, 3), listOf(leaf))
+    val psiRoot = PsiAstElement.create(project, PsiAstTree(root, "abc"))
+    val child = psiRoot.children.single() as PsiAstElement
+    assertTrue(child.parent === psiRoot)
+    assertEquals("bc", child.text.toString())
+    assertTrue(psiRoot.findElementAt(1) === child)
+  }
+
+  @Test fun parseResultStoreRejectsOlderVersionsAndEvictsLeastRecentlyUsed() {
+    val store = PsiParseResultStore(maxDocuments = 2)
+    val language = PsiLanguage("store-test")
+    val type = PsiElementType("ROOT", language)
+    fun result(id: String, version: Long) =
+      VersionedPsiParseCoordinator.ParseResult(
+        documentId = id,
+        documentVersion = version,
+        windowStartOffset = 0,
+        windowEndOffset = 1,
+        root = PsiAstNode(type, PsiTextRange(0, 1)),
+        errors = emptyList(),
+        parsingTimeNs = 0,
+        sourceWindow = "x",
+      )
+    assertTrue(store.put(result("a", 2)))
+    assertTrue(store.put(result("b", 1)))
+    assertEquals(2L, store.get("a", 2)?.documentVersion)
+    assertTrue(store.put(result("c", 1)))
+    assertNull(store.get("b", 1))
+    assertFalse(store.put(result("a", 1)))
+    assertEquals(2, store.size())
+    store.close()
+  }
 }

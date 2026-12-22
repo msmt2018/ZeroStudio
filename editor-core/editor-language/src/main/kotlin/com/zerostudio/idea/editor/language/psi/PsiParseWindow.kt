@@ -143,6 +143,7 @@ class PsiParserRuntime(
       root = root,
       errors = builder.errors,
       parsingTimeNs = elapsed,
+      sourceWindow = window.text,
     )
     ParsingDiagnostics.registerParse(builder, definition.language, elapsed)
     return if (coordinator.isCurrent(ticket)) result else null

@@ -31,6 +31,8 @@ class VersionedPsiParseCoordinator {
     val root: PsiAstNode,
     val errors: List<PsiParseError>,
     val parsingTimeNs: Long,
+    /** Bounded decoded source window; null only for externally constructed legacy results. */
+    val sourceWindow: String? = null,
   ) {
     init {
       require(documentId.isNotBlank())
