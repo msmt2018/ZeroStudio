@@ -55,6 +55,18 @@ public final class Environment {
   private static volatile boolean INITIALIZED = false;
   private static volatile EnvironmentPaths PATHS;
 
+  private static final ExecutorService PREPARATION_EXECUTOR =
+      Executors.newSingleThreadExecutor(
+          runnable -> {
+            Thread thread = new Thread(runnable, "ZeroStudio-Environment-Preparation");
+            thread.setDaemon(true);
+            return thread;
+          });
+
+  private static CompletableFuture<Void> DIRECTORY_PREPARATION;
+  private static CompletableFuture<Void> BASE_PREPARATION;
+  private static CompletableFuture<Void> SECONDARY_PREPARATION;
+
   public static final String PROJECTS_FOLDER = "AndroidIDEProjects";
   private static final Logger LOG = LoggerFactory.getLogger(Environment.class);
   public static File ROOT;
@@ -154,6 +166,7 @@ public final class Environment {
         PROJETS_JAVA2KOTLIN_BAK = new File(PROJECTS_FOLDER, ".j2k_bak");
         PROJECTS_DIR =
             new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER);
+        PATHS = new EnvironmentPaths(ROOT, PROJECTS_DIR);
 
         ANDROID_JAR = new File(ANDROIDIDE_HOME, "android.jar");
         TOOLING_API_JAR =
@@ -387,105 +400,31 @@ public final class Environment {
   }
 
   private static void createFile(File file) {
-    if (file == null || file.isFile()) return;
+    if (file == null || file.isFile()) {
+      return;
+    }
+
     createDirectory(file.getParentFile());
     try {
       if (!file.createNewFile() && !file.isFile()) {
         throw new IllegalStateException(
             "Unable to create environment file: " + file.getAbsolutePath());
       }
-      // Resolve an immutable path snapshot only. Directory creation and filesystem
-      // validation belong to EnvironmentManager on Dispatchers.IO.
-      ROOT = new File(context.getApplicationInfo().dataDir, "files");
-      DEVELOPMENT_ENVIRONMENT_HOME = new File(ROOT.getParentFile(), "dev-environment");
-      SDKMAN_DIR = new File(DEVELOPMENT_ENVIRONMENT_HOME, "sdkman");
-      SDKMAN_INIT_SCRIPT = new File(SDKMAN_DIR, "bin/sdkman-init.sh");
-      SDKMAN_JAVA_LIST_FILE = new File(SDKMAN_DIR, "java-list.txt");
-      SDKMAN_JAVA_VERSIONS_FILE = new File(SDKMAN_DIR, "java-versions.txt");
-      SDKMAN_INSTALL_MARKER = new File(SDKMAN_DIR, ".zerostudio-install.done");
-      SDKMAN_INSTALL_ERROR = new File(SDKMAN_DIR, ".zerostudio-install.error");
-      PROJECTS_DIR = new File(FileUtil.getExternalStorageDir(), PROJECTS_FOLDER);
-      PATHS = new EnvironmentPaths(ROOT, PROJECTS_DIR);
-      PREFIX = PATHS.prefix;
-      HOME = PATHS.home;
-      ANDROIDIDE_HOME = PATHS.androidIdeHome;
-      TMP_DIR = PATHS.tmpDir;
-      BIN_DIR = PATHS.binDir;
-      LIB_DIR = PATHS.libDir;
-      PROJETS_JAVA2KOTLIN_BAK = new File(PROJECTS_FOLDER, ".j2k_bak");
-      ANDROID_JAR = PATHS.androidJar;
-      TOOLING_API_JAR = PATHS.toolingApiJar;
-      AAPT2 = PATHS.aapt2;
-      ANDROIDIDE_UI = PATHS.androidIdeUi;
-      REALM_DB_DIR = PATHS.realmDbDir;
-      COMPOSE_HOME = PATHS.composeHome;
+    } catch (IOException error) {
+      if (!file.isFile()) {
+        throw new IllegalStateException(
+            "Unable to create environment file: " + file.getAbsolutePath(), error);
+      }
+    }
+  }
 
-      INIT_SCRIPT = PATHS.initScript;
-      GRADLE_USER_HOME = PATHS.gradleUserHome;
-      MAVEN_REPOSITORY = PATHS.mavenRepository;
-
-
-       File java17Home = new File(PREFIX, "lib/jvm/java-17-openjdk");
-       File java21Home = new File(PREFIX, "lib/jvm/java-21-openjdk");
-
-
-      ANDROID_HOME = PATHS.androidHome;
-
-      // 交叉编译变量环境
-      ANDROID_NDK_HOME = PATHS.androidNdkHome;
-      NDK_HOME = ANDROID_NDK_HOME;
-      CMAKE_HOME = PATHS.cmakeHome;
-      CMAKE_BIN = PATHS.cmakeBin;
-      // Protobuf (protoc) 路径
-      PROTOC_BIN = PATHS.protocBin;
-
-
-      KOTLINC_HOME = PATHS.kotlincHome;
-
-      //plugin
-      PLUGIN_HOME = PATHS.pluginHome;
-
-      KOTLIN_LSP_HOME = PATHS.kotlinLspHome;
-      KOTLIN_LSP_LAUNCHER = PATHS.kotlinLspLauncher;
-      KOTLIN_LSP_LIBS_JAR_DIR = PATHS.kotlinLspLibsJarDir;
-      SERVERS_KOTLIN_DIR = KOTLIN_LSP_HOME;
-      SERVER_CONFIG_DIR = PATHS.serverConfigDir;
-      //格式化插件
-      FORMAT_KOTLIN_KTFMT = PATHS.ktfmtHome;
-
-      JAVA_HOME = PATHS.javaHome;
-      ANDROIDIDE = PATHS.androidIdeProperties;
-
-           // SHELL_KOTLIN_LSP = new File(KOTLIN_LSP_HOME, "bin/kotlin-language-server");
-      JAVA = PATHS.javaBinary;
-      BASH_SHELL = PATHS.bashShell;
-      LOGIN_SHELL = PATHS.loginShell;
-
-      // Executable-bit repair is intentionally deferred to asynchronous capability
-      // preparation. Environment.init() must remain path-only and safe during startup.
-
-      // 设置 Java System Properties (供 JVM 内部使用)
-      System.setProperty("user.home", HOME.getAbsolutePath());
-      System.setProperty("android.home", ANDROID_HOME.getAbsolutePath());
-      System.setProperty("ANDROID_HOME", ANDROID_HOME.getAbsolutePath());
-      System.setProperty("ANDROID_NDK", ANDROID_NDK_HOME.getAbsolutePath());
-      System.setProperty("ANDROID_NDK_ROOT", ANDROID_NDK_HOME.getAbsolutePath());
-      System.setProperty("ANDROID_NDK_HOME", ANDROID_NDK_HOME.getAbsolutePath());
-      System.setProperty("NDK_HOME", ANDROID_NDK_HOME.getAbsolutePath());
-      System.setProperty("cmake.dir", CMAKE_HOME.getAbsolutePath());
-      System.setProperty("CMAKE_HOME", CMAKE_HOME.getAbsolutePath());
-      // 如果使用了 Proto 插件，有时需要指定 protoc 路径
-      System.setProperty("protoc", new File(PROTOC_BIN, "protoc").getAbsolutePath());
-      System.setProperty("gradle.user.home", GRADLE_USER_HOME.getAbsolutePath());
-      System.setProperty("kotlin.home", KOTLINC_HOME.getAbsolutePath());
-      System.setProperty("kotlin.lsp.home", KOTLIN_LSP_HOME.getAbsolutePath());
-      System.setProperty("java.io.tmpdir", TMP_DIR.getAbsolutePath());
-
-      // 关键：在释放 synchronized 锁之前置位 INITIALIZED。
-      // 任何并发调用的 ensureInitialized() / putEnvironment() 等都会看到 INITIALIZED == true，
-      // 立即短路返回，避免重复执行 init() 体内的 setProperty / mkdir / setExecutable 等
-      // 副作用。彻底消除了 1.5-4s 冷启动黑屏的根因（曾经的 inject 递归链）。
-      INITIALIZED = true;
+  private static void repairExecutable(File file) {
+    if (file == null || !file.exists() || file.canExecute()) {
+      return;
+    }
+    if (!file.setExecutable(true, false) && !file.canExecute()) {
+      throw new IllegalStateException(
+          "Unable to mark environment executable: " + file.getAbsolutePath());
     }
   }
 
