@@ -18,6 +18,7 @@
 
 package com.zerostudio.idea.actions.core.context
 
+import com.zerostudio.idea.actions.core.model.ActionRevision
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -30,7 +31,7 @@ class ActionRevisionTest {
     fun zeroAndNextProvideMonotonicRevisions() {
         assertEquals(0L, ActionRevision.ZERO.value)
         assertEquals(1L, ActionRevision.ZERO.next().value)
-        assertEquals(3L, ActionRevision.of(1L).next().next().value) // Two increments from revision 1.
+        assertEquals(3L, ActionRevision.of(1L).next().next().value)
     }
 
     @Test
