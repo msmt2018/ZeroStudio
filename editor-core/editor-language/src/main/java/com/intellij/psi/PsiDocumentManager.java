@@ -1,4 +1,5 @@
-// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
+// Copyright 2000-2026 JetBrains s.r.o. and contributors.
+// This independently authored compatibility API is distributed under the Apache License, Version 2.0.
 package com.intellij.psi;
 
 import com.intellij.codeInsight.multiverse.CodeInsightContext;
@@ -19,48 +20,46 @@ import java.util.EventListener;
 import java.util.function.Supplier;
 
 /**
- * Manages the relationship between editor documents and PSI trees.
+ * Coordinates the association between editor documents and their PSI representations.
  *
- * <p>The manager is a project-scoped service. Implementations must coordinate document versions with
- * the authoritative document engine; they must not maintain an independent mutable copy of document text.
- * A committed PSI snapshot must identify the exact document version from which it was produced.
- * Commits for a stale version must never replace a newer PSI snapshot.</p>
+ * <p>This type defines the project-level contract only. A concrete implementation owns document
+ * registration, parsing, commit scheduling, PSI publication, and listener dispatch. The document
+ * engine remains the sole authority for text and document versions; an implementation must not
+ * introduce a second mutable text store.</p>
  *
- * <p>Implementations are responsible for dispatching callbacks according to the threading contract
- * documented by each method. Android implementations may provide their own UI dispatcher and modality
- * model; no Swing runtime is required by this API.</p>
+ * <p>A PSI tree is committed only for the exact document version from which it was parsed.
+ * Implementations must not publish a parse result after its source version has been superseded.
+ * A committed-text view must remain immutable for the lifetime of the PSI snapshot that uses it.</p>
+ *
+ * <p>Threading annotations describe the expected calling context. Implementations on Android may
+ * map the UI-thread and modality requirements to the host application's dispatcher and lifecycle
+ * facilities; they must still preserve the ordering and write-safety guarantees expressed here.</p>
  */
 public abstract class PsiDocumentManager {
+
   /**
-   * Checks whether the PSI tree for the specified document reflects its latest content.
-   *
-   * @param document document to check
-   * @return true when the document and its PSI representation are committed to the same version
+   * Returns whether the PSI currently associated with {@code document} represents its latest
+   * document version.
    */
   public abstract boolean isCommitted(@NotNull Document document);
 
   /**
-   * Returns the document manager service belonging to the specified project.
-   *
-   * @param project project requesting the service
-   * @return project-scoped document manager
+   * Obtains the document manager registered as a service of {@code project}.
    */
   public static PsiDocumentManager getInstance(@NotNull Project project) {
     return project.getService(PsiDocumentManager.class);
   }
 
   /**
-   * Returns the PSI file associated with the document.
-   *
-   * <p>The returned PSI must be read from a committed snapshot. If the document has uncommitted
-   * changes, this method may return the PSI corresponding to its last committed version.</p>
+   * Resolves the PSI file for a document. The result may represent the last committed version
+   * when the live document contains edits that have not yet been committed.
    */
   @RequiresBackgroundThread(generateAssertion = false)
   @RequiresReadLock
   public abstract @Nullable PsiFile getPsiFile(@NotNull Document document);
 
   /**
-   * Returns the PSI file associated with the document in the specified code-insight context.
+   * Resolves the PSI file in the requested code-insight context.
    */
   @ApiStatus.Experimental
   @RequiresBackgroundThread(generateAssertion = false)
@@ -71,13 +70,13 @@ public abstract class PsiDocumentManager {
   );
 
   /**
-   * Returns an already cached PSI file, or null when no PSI tree is currently cached.
+   * Returns a PSI file already present in the manager's cache, without forcing PSI creation.
    */
   @RequiresReadLock
   public abstract @Nullable PsiFile getCachedPsiFile(@NotNull Document document);
 
   /**
-   * Returns an already cached PSI file for the specified code-insight context.
+   * Returns a cached PSI file for the requested code-insight context, or {@code null} if absent.
    */
   @ApiStatus.Experimental
   @RequiresReadLock
@@ -87,37 +86,35 @@ public abstract class PsiDocumentManager {
   );
 
   /**
-   * Returns the document associated with a PSI file, or null for files without a text document.
+   * Returns the document associated with {@code psiFile}, or {@code null} when the file has no
+   * text document (for example, a binary file).
    */
   @RequiresReadLock
   public abstract @Nullable Document getDocument(@NotNull PsiFile psiFile);
 
   /**
-   * Returns the cached document associated with a PSI file, or null when it is not cached.
+   * Returns an already cached document for {@code psiFile}, without creating one.
    */
   @RequiresReadLock
   public abstract @Nullable Document getCachedDocument(@NotNull PsiFile psiFile);
 
   /**
-   * Commits every modified document which has not yet been committed.
-   *
-   * <p>Implementations must publish PSI snapshots atomically with respect to the document version
-   * and must not expose partially updated trees.</p>
+   * Commits all modified documents. The operation must run on the UI thread in a write-safe
+   * context; implementations publish each PSI update atomically.
    */
   @RequiresEdt
   public abstract void commitAllDocuments();
 
   /**
-   * Commits all uncommitted documents while reporting progress.
+   * Commits all pending documents while exposing progress and allowing cancellation.
    *
-   * @return true when all required commits completed; false when the operation was canceled
+   * @return {@code true} if all commits completed, or {@code false} if the operation was canceled
    */
   public abstract boolean commitAllDocumentsUnderProgress();
 
   /**
-   * Runs the action immediately when the document is committed, otherwise schedules it to run
-   * after the document becomes committed. The action is dispatched on the UI thread without a
-   * write action.
+   * Runs {@code action} on the UI thread without a write action when the document is committed.
+   * If it is not committed yet, the action is deferred until the commit completes.
    */
   public abstract void performForCommittedDocument(
       @NotNull Document document,
@@ -125,36 +122,39 @@ public abstract class PsiDocumentManager {
   );
 
   /**
-   * Updates the PSI tree for the specified document.
+   * Commits the current version of {@code document} to PSI.
    *
-   * <p>The implementation must capture a stable document snapshot, parse that snapshot away from
-   * latency-sensitive UI work where possible, and publish the resulting PSI only if the captured
-   * document version is still current. Cancellation and superseded parse results must not publish
-   * stale PSI. Event-system-enabled PSI commits must preserve the caller's write-safe synchronization
-   * contract; non-event-system commits may be performed in a background read context.</p>
+   * <p>For event-system-enabled files, callers must use the UI thread and a write-safe context.
+   * Other files may be committed under a background read context, provided the caller ensures
+   * exclusive synchronization for the affected PSI. An implementation must capture a stable
+   * document snapshot, parse that snapshot, and publish only if its version is still eligible.
+   * A superseded or canceled parse must never overwrite a newer committed PSI state.</p>
+   *
+   * <p>When invoked in an isolated versioning timeline, the commit is local to that timeline:
+   * it does not dispatch global PSI tree events or update global smart-pointer state.</p>
    */
   public abstract void commitDocument(@NotNull Document document);
 
   /**
-   * Returns the immutable text sequence on which the currently published PSI is based.
+   * Returns the immutable text sequence used as the basis of the currently committed PSI.
+   * For an uncommitted document, this is the text from before its pending edits.
    */
   public abstract @NotNull CharSequence getLastCommittedText(@NotNull Document document);
 
   /**
-   * Returns the modification stamp of the last committed document version.
+   * Returns the modification stamp belonging to the currently committed PSI version.
    */
   public abstract long getLastCommittedStamp(@NotNull Document document);
 
   /**
-   * Returns an immutable document view corresponding exactly to the current PSI version.
-   *
-   * <p>For an uncommitted document, the returned document represents the last committed text and
-   * stamp, not the live uncommitted content.</p>
+   * Returns a document view whose content and modification stamp correspond to the PSI version
+   * represented by {@code psiFile}. For uncommitted live documents, this is an immutable view of
+   * the last committed content rather than the current edited content.
    */
   public abstract @Nullable Document getLastCommittedDocument(@NotNull PsiFile psiFile);
 
   /**
-   * Returns all documents whose current content has not yet been committed to PSI.
+   * Returns a snapshot of all documents that have edits not yet reflected in committed PSI.
    */
   @RequiresReadLock
   public abstract @NotNull Document @NotNull [] getUncommittedDocuments();
@@ -167,12 +167,12 @@ public abstract class PsiDocumentManager {
   }
 
   /**
-   * Returns whether at least one document is uncommitted.
+   * Returns whether at least one document remains uncommitted.
    */
   public abstract boolean hasUncommitedDocuments();
 
   /**
-   * Returns whether any uncommitted document has event-system-enabled PSI.
+   * Returns whether any uncommitted document belongs to a file whose PSI event system is enabled.
    */
   @ApiStatus.Experimental
   public boolean hasEventSystemEnabledUncommittedDocuments() {
@@ -180,66 +180,67 @@ public abstract class PsiDocumentManager {
   }
 
   /**
-   * Commits pending documents and runs the operation in a non-blocking read action.
+   * Commits pending documents and runs {@code runnable} in a non-blocking read action.
    */
   public abstract void commitAndRunReadAction(@NotNull Runnable runnable);
 
   /**
-   * Commits pending documents and evaluates the computation in a non-blocking read action.
+   * Commits pending documents and evaluates {@code computation} in a non-blocking read action.
    */
   public abstract <T> T commitAndRunReadAction(@NotNull Computable<T> computation);
 
   /**
-   * Reparses the specified files after an external configuration change.
-   *
-   * @param files files whose PSI must be reparsed
-   * @param includeOpenFiles whether open editor files must also be reparsed
+   * Reparses the supplied virtual files after a change to parsing configuration. When
+   * {@code includeOpenFiles} is true, files currently open in editor tabs are included as well.
    */
   public abstract void reparseFiles(
-      @NotNull Collection<? extends VirtualFile> files,
-      boolean includeOpenFiles
+      final @NotNull Collection<? extends VirtualFile> files,
+      final boolean includeOpenFiles
   );
 
   /**
-   * Listener notified when a document instance is created for a file.
+   * Receives notifications when a document instance is created and associated with a PSI file.
    */
   public interface Listener extends EventListener {
     /**
-     * Called after the document instance has been created and associated with its PSI file.
+     * Called after the document has been created for its file.
      *
-     * @param document created document
-     * @param psiFile associated PSI file, if available
+     * @param document the newly created document
+     * @param psiFile the associated PSI file, or {@code null} when unavailable
      */
     void documentCreated(@NotNull Document document, @Nullable PsiFile psiFile);
   }
 
   /**
-   * Returns whether pending PSI-originated changes currently prevent direct document modification.
+   * Returns whether PSI-originated changes are waiting to be applied to the document. While this
+   * condition holds, direct document edits would conflict with the pending PSI changes.
    */
   public abstract boolean isDocumentBlockedByPsi(@NotNull Document document);
 
   /**
-   * Applies pending PSI-originated changes to the document and removes the block on direct edits.
+   * Applies pending PSI-originated changes to the document and clears its blocked state.
    */
   public abstract void doPostponedOperationsAndUnblockDocument(@NotNull Document document);
 
   /**
-   * Runs the action immediately when all event-system-enabled documents are committed, or defers
-   * it until that condition becomes true.
+   * Runs {@code action} immediately when all event-system-enabled documents are committed;
+   * otherwise arranges for it to run after that condition is reached. This method is UI-thread
+   * confined.
    *
-   * @return true when the action was run immediately
+   * @return {@code true} if the action ran immediately, or {@code false} if it was deferred
    */
   public abstract boolean performWhenAllCommitted(@NotNull Runnable action);
 
   /**
-   * Defers the action using the default modality state until all event-system-enabled documents
-   * are committed.
+   * Defers {@code runnable} until all event-system-enabled documents are committed, using the
+   * default modality state.
    */
   public abstract void performLaterWhenAllCommitted(@NotNull Runnable runnable);
 
   /**
-   * Defers the action using the supplied modality state. The action must not run inside a write
-   * action and must not run after the project has been disposed.
+   * Defers {@code runnable} until all event-system-enabled documents are committed in the supplied
+   * modality state. The callback must not execute inside a write action, and must be discarded if
+   * the owning project is disposed before execution.
    */
   public abstract void performLaterWhenAllCommitted(
       @NotNull ModalityState modalityState,
@@ -247,11 +248,12 @@ public abstract class PsiDocumentManager {
   );
 
   /**
-   * Executes an operation with an isolated committed-document timeline.
+   * Runs {@code action} against an isolated committed-document timeline.
    *
-   * <p>Commits performed inside the operation are visible only to that isolated execution and
-   * must not publish global PSI events or update global smart-pointer state. Nested consecutive
-   * calls may reuse the isolated result while the document version remains unchanged.</p>
+   * <p>Commits performed inside this call are visible only to the isolated execution. They do not
+   * publish global PSI events or update global smart-pointer state. Consecutive nested executions
+   * may reuse the isolated commit while the document version remains unchanged. If the caller
+   * already holds the required lock, the action may execute directly.</p>
    */
   @ApiStatus.Experimental
   public abstract <T> T allowIsolatedCommits(
