@@ -15,6 +15,24 @@ interface FileViewProvider {
   val modificationStamp: Long
   val fileType: PsiFileType
 
+  /** Latest bounded parse result, if the provider has published one for its current document version. */
+  val latestParseResult: VersionedPsiParseCoordinator.ParseResult? get() = null
+
+  /** Lazily creates an AST-backed PSI root without materializing the complete document. */
+  fun getAstRoot(language: PsiLanguage = baseLanguage): PsiAstElement? {
+    val result = latestParseResult ?: return null
+    if (result.documentId != virtualFile.stableId && result.documentId != virtualFile.uri.toString()) return null
+    if (result.sourceWindow == null) return null
+    if (result.documentVersion < 0L) return null
+    val definition = languages.firstOrNull { it.isSameLanguage(language) } ?: return null
+    if (!definition.isSameLanguage(language)) return null
+    return PsiAstElement.create(
+      project = manager.project,
+      tree = PsiAstTree(result.root, result.sourceWindow),
+      validity = { !manager.project.isDisposed && virtualFile.isValid && modificationStamp >= 0L },
+    )
+  }
+
   fun hasLanguage(language: PsiLanguage): Boolean = language in languages
   fun getPsi(language: PsiLanguage): PsiFile?
   fun getAllFiles(): List<PsiFile>
