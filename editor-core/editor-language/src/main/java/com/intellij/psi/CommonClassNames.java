@@ -1,14 +1,8 @@
-// Copyright 2000-2026 JetBrains s.r.o. and contributors.
-// Licensed under the Apache License, Version 2.0.
-
+// Copyright 2000-2026 JetBrains s.r.o. and contributors. Use of this source code is governed by the Apache 2.0 license.
 package com.intellij.psi;
 
-/**
- * Canonical fully qualified names of frequently referenced Java platform types.
- *
- * <p>This interface intentionally contains only names. It does not load or resolve
- * the referenced classes and is safe to use in language-independent PSI code.</p>
- */
+import org.jetbrains.annotations.NonNls;
+
 public interface CommonClassNames {
   String DEFAULT_PACKAGE = "java.lang";
 
@@ -32,7 +26,9 @@ public interface CommonClassNames {
 
   String JAVA_LANG_ITERABLE = "java.lang.Iterable";
   String JAVA_UTIL_ITERATOR = "java.util.Iterator";
+
   String JAVA_LANG_RUNNABLE = "java.lang.Runnable";
+
   String JAVA_LANG_DEPRECATED = "java.lang.Deprecated";
 
   String JAVA_LANG_ANNOTATION_TARGET = "java.lang.annotation.Target";
@@ -69,7 +65,9 @@ public interface CommonClassNames {
   String JAVA_UTIL_CALENDAR = "java.util.Calendar";
   String JAVA_UTIL_DICTIONARY = "java.util.Dictionary";
   String JAVA_UTIL_COMPARATOR = "java.util.Comparator";
+
   String JAVA_UTIL_OPTIONAL = "java.util.Optional";
+
   String JAVA_UTIL_UUID = "java.util.UUID";
 
   String JAVA_IO_BYTE_ARRAY_OUTPUT_STREAM = "java.io.ByteArrayOutputStream";
@@ -86,7 +84,7 @@ public interface CommonClassNames {
   String JAVA_IO_WRITER = "java.io.Writer";
 
   String JAVA_LANG_STRING = "java.lang.String";
-  String JAVA_LANG_STRING_SHORT = "String";
+  @NonNls String JAVA_LANG_STRING_SHORT = "String";
   String JAVA_LANG_NUMBER = "java.lang.Number";
   String JAVA_LANG_BOOLEAN = "java.lang.Boolean";
   String JAVA_LANG_BYTE = "java.lang.Byte";
@@ -106,14 +104,19 @@ public interface CommonClassNames {
 
   String JAVA_LANG_MATH = "java.lang.Math";
   String JAVA_LANG_STRICT_MATH = "java.lang.StrictMath";
+
   String JAVA_LANG_CLONEABLE = "java.lang.Cloneable";
   String JAVA_LANG_COMPARABLE = "java.lang.Comparable";
+
   String JAVA_LANG_SAFE_VARARGS = "java.lang.SafeVarargs";
   String JAVA_LANG_FUNCTIONAL_INTERFACE = "java.lang.FunctionalInterface";
+
   String JAVA_LANG_NULL_POINTER_EXCEPTION = "java.lang.NullPointerException";
+
   String JAVA_LANG_IO = "java.lang.IO";
 
   String JAVA_NIO_CHARSET_CHARSET = "java.nio.charset.Charset";
+
   String JAVA_NET_URI = "java.net.URI";
   String JAVA_NET_URL = "java.net.URL";
 
@@ -144,7 +147,10 @@ public interface CommonClassNames {
   String JAVA_UTIL_FUNCTION_SUPPLIER = "java.util.function.Supplier";
 
   String JAVA_LANG_INVOKE_MH_POLYMORPHIC = "java.lang.invoke.MethodHandle.PolymorphicSignature";
+
   String CLASS_FILE_EXTENSION = ".class";
-  String SERIAL_VERSION_UID_FIELD_NAME = "serialVersionUID";
+
+  @NonNls String SERIAL_VERSION_UID_FIELD_NAME = "serialVersionUID";
+
   String JAVA_UTIL_SERVICE_LOADER = "java.util.ServiceLoader";
 }
