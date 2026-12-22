@@ -1,14 +1,17 @@
 package com.zerostudio.idea.editor.language.psi
 
+import java.util.concurrent.atomic.AtomicLong
+
 /**
  * Thin typed facade over the project's extension registry. Registration IDs are namespaced by
  * language and the shared registry provides deterministic priority then registration-order lookup.
  */
 class PsiParserDefinitionRegistry(private val project: PsiProject) {
+  private val registrationSequence = AtomicLong()
   fun register(definition: PsiParserDefinition, priority: Int = 0): AutoCloseable {
     require(!project.isDisposed) { "Cannot register a parser in a disposed project" }
     definition.validate()
-    val id = "psi.parser.definition:${definition.language.id}"
+    val id = "psi.parser.definition:${definition.language.id}:${registrationSequence.getAndIncrement()}"
     return project.extensionRegistry.register(
       id = id,
       value = definition,

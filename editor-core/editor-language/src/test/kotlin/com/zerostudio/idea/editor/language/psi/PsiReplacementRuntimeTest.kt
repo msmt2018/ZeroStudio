@@ -87,6 +87,61 @@ class PsiReplacementRuntimeTest {
     assertEquals(-1, escaper.getOffsetInHost(3, PsiTextRange(1, 4)))
   }
 
+
+  @Test fun parserDefinitionsArePriorityOrderedAndCloseable() {
+    val project = TestProject()
+    val language = PsiLanguage("test-language")
+    val type = PsiElementType("FILE", language)
+    val registry = PsiParserDefinitionRegistry(project)
+    fun definition(name: String) = object : PsiParserDefinition {
+      override val language = PsiLanguage("test-language", name)
+      override val fileNodeType = PsiElementType("FILE", language)
+      override val whitespaceTokens = emptySet<PsiElementType>()
+      override val commentTokens = emptySet<PsiElementType>()
+      override val stringLiteralTokens = emptySet<PsiElementType>()
+      override fun createLexer(project: PsiProject): PsiLexer = error("not used")
+      override fun createParser(project: PsiProject): PsiParser = PsiParser { root, builder ->
+        builder.createNode(root, PsiTextRange(builder.windowStartOffset, builder.windowEndOffset))
+      }
+    }
+    val low = registry.register(definition("low"), priority = 1)
+    val high = registry.register(definition("high"), priority = 10)
+    try {
+      assertEquals("high", registry.find(language)?.language?.displayName)
+      assertEquals(2, registry.all().size)
+    } finally {
+      high.close()
+      low.close()
+    }
+    assertNull(registry.find(language))
+    assertTrue(registry.all().isEmpty())
+  }
+
+  @Test fun versionedParseCoordinatorRejectsSupersededResults() {
+    val coordinator = VersionedPsiParseCoordinator()
+    val first = coordinator.begin("document-1", 1)
+    val second = coordinator.begin("document-1", 2)
+    assertTrue(first.isCancelled)
+    assertFalse(coordinator.isCurrent(first))
+    assertTrue(coordinator.isCurrent(second))
+    val language = PsiLanguage("test-language")
+    val rootType = PsiElementType("FILE", language)
+    val result = VersionedPsiParseCoordinator.ParseResult(
+      documentId = "document-1",
+      documentVersion = 1,
+      windowStartOffset = 0,
+      windowEndOffset = 0,
+      root = PsiAstNode(rootType, PsiTextRange(0, 0)),
+      errors = emptyList(),
+      parsingTimeNs = 0,
+    )
+    var delivered = false
+    assertFalse(coordinator.publish(first, result) { delivered = true })
+    assertFalse(delivered)
+    coordinator.cancel("document-1")
+    assertFalse(coordinator.isCurrent(second))
+  }
+
   @Test fun emptyResolveResultIsStableNegativeSingleton() {
     assertNull(EmptyResolveResult.INSTANCE.element)
     assertFalse(EmptyResolveResult.INSTANCE.isValidResult)
