@@ -50,10 +50,7 @@ object PsiDocumentEvents {
     val entry = Entry(listener)
     bus.entries.add(entry)
     return AutoCloseable {
-      if (entry.active.compareAndSet(true, false)) {
-        bus.entries.remove(entry)
-        if (bus.entries.isEmpty()) buses.remove(project.stableId, bus)
-      }
+      if (entry.active.compareAndSet(true, false)) bus.entries.remove(entry)
     }
   }
 
@@ -77,8 +74,8 @@ object PsiDocumentEvents {
         if (!entry.active.get()) return@forEach
         try {
           callback(entry.listener)
-        } catch (failure: Throwable) {
-          try { listenerFailureHandler(entry.listener, failure) } catch (_: Throwable) { }
+        } catch (failure: Exception) {
+          try { listenerFailureHandler(entry.listener, failure) } catch (_: Exception) { }
         }
       }
     }

@@ -6,6 +6,7 @@ package com.zerostudio.idea.editor.language.psi
  */
 abstract class FileContextProvider {
   protected abstract fun isAvailable(hostFile: PsiFile): Boolean
+  internal fun isApplicable(hostFile: PsiFile): Boolean = isAvailable(hostFile)
   abstract fun getContextFolders(hostFile: PsiFile): Collection<PsiFileSystemItem>
   abstract fun getContextFile(hostFile: PsiFile): PsiFile?
 
@@ -21,6 +22,6 @@ abstract class FileContextProvider {
 
     @JvmStatic fun getProvider(hostFile: PsiFile): FileContextProvider? =
       hostFile.project.extensionRegistry.extensions(FileContextProvider::class.java, hostFile.project)
-        .firstOrNull { !hostFile.project.isDisposed && it.isAvailable(hostFile) }
+        .firstOrNull { !hostFile.project.isDisposed && it.isApplicable(hostFile) }
   }
 }

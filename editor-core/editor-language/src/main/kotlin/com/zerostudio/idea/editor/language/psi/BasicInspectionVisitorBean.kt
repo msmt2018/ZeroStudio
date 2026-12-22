@@ -5,11 +5,18 @@ import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Declares visitor base classes that an inspection traversal may use to prune irrelevant nodes.
- * The optimizer must stop before the registered base class: its visit methods are infrastructure,
+ * The optimizer stops before the registered base class: its visit methods are infrastructure,
  * not inspection logic. Registration order is irrelevant; the nearest matching superclass wins.
+ *
+ * The no-argument constructor and mutable public field support declarative bean construction.
  */
-class BasicInspectionVisitorBean(val clazz: String) {
-  init { require(clazz.isNotBlank()) }
+class BasicInspectionVisitorBean() {
+  @JvmField var clazz: String = ""
+
+  constructor(clazz: String) : this() {
+    require(clazz.isNotBlank())
+    this.clazz = clazz
+  }
 
   companion object {
     private val registered = AtomicReference<Set<String>>(emptySet())

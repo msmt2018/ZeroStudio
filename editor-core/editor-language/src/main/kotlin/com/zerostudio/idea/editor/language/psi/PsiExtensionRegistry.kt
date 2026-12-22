@@ -26,6 +26,7 @@ class PsiExtensionRegistry {
     val active: AtomicBoolean = AtomicBoolean(true),
   )
 
+  @Synchronized
   fun <T : Any> register(
     id: String,
     value: T,
@@ -39,7 +40,6 @@ class PsiExtensionRegistry {
     return Registration { entry.active.set(false); entries.remove(entry) }
   }
 
-  @Suppress("UNCHECKED_CAST")
   fun <T : Any> extensions(type: Class<T>, project: PsiProject? = null): List<T> =
     entries.asSequence()
       .filter { it.active.get() && type.isInstance(it.value) }
@@ -51,6 +51,7 @@ class PsiExtensionRegistry {
   fun <T : Any> first(type: Class<T>, project: PsiProject? = null, predicate: (T) -> Boolean): T? =
     extensions(type, project).firstOrNull(predicate)
 
+  @Synchronized
   fun clear() {
     entries.forEach { it.active.set(false) }
     entries.clear()
