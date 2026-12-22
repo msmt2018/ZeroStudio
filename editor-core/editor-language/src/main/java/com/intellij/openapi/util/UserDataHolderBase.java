@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Keys retain identity semantics through {@link Key#equals(Object)}. Null values
  * remove entries, matching the user-data holder contract.</p>
  */
-public class UserDataHolderBase implements UserDataHolder, Serializable {
+public class UserDataHolderBase implements UserDataHolderEx, Serializable {
     private static final long serialVersionUID = 1L;
 
     private static final Key<Map<Key<?>, Object>> COPYABLE_USER_MAP_KEY =
