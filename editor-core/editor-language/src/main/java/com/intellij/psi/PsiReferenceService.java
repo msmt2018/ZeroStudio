@@ -19,8 +19,8 @@ public interface PsiReferenceService {
     public static final Hints NO_HINTS = new Hints(null, null);
     public static final Hints HIGHLIGHTED_REFERENCES = new Hints(null, null);
 
-    private final PsiElement target;
-    private final Integer offsetInElement;
+    public final PsiElement target;
+    public final Integer offsetInElement;
 
     public Hints() {
       this(null, null);
