@@ -99,7 +99,7 @@ public abstract class VirtualFile extends UserDataHolderBase implements Modifica
 
     public VirtualFile findChild(String name) {
         if (name == null) return null;
-        for (VirtualFile child : getChildren()) if (nameEquals(child.getName(), name)) return child;
+        for (VirtualFile child : getChildren()) if (child.nameEquals(name)) return child;
         return null;
     }
 
@@ -186,8 +186,11 @@ public abstract class VirtualFile extends UserDataHolderBase implements Modifica
     public abstract void refresh(boolean asynchronous, boolean recursive, Runnable postRunnable);
     public String getPresentableName() { return getName(); }
     @Override public long getModificationCount() { return isValid() ? getTimeStamp() : -1L; }
-    protected boolean nameEquals(String left, String right) {
-        return getFileSystem().isCaseSensitive() ? left.equals(right) : left.equalsIgnoreCase(right);
+    protected boolean nameEquals(String name) {
+        String currentName = getName();
+        return getFileSystem().isCaseSensitive()
+                ? currentName.equals(name)
+                : currentName.equalsIgnoreCase(name);
     }
     public abstract InputStream getInputStream() throws IOException;
     public byte[] getBOM() { byte[] value = bom; return value == null ? null : value.clone(); }
