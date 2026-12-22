@@ -25,6 +25,7 @@ class VersionedPsiParseCoordinator {
   data class ParseResult(
     val documentId: String,
     val documentVersion: Long,
+    /** Absolute UTF-8 byte offsets in the authoritative document snapshot. */
     val windowStartOffset: Long,
     val windowEndOffset: Long,
     val root: PsiAstNode,

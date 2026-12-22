@@ -37,7 +37,7 @@ class PsiParseWindow internal constructor(
       require(startByteOffset in 0L..snapshot.byteLength)
       require(maxBytes > 0)
       currentCoroutineContext().ensureActive()
-      val requestedEnd = minOf(snapshot.byteLength, startByteOffset + maxBytes.toLong())
+      val requestedEnd = startByteOffset + minOf(snapshot.byteLength - startByteOffset, maxBytes.toLong())
       val chunk = snapshot.read(
         TextRange(TextOffset(startByteOffset), TextOffset(requestedEnd)),
         maxBytes,
