@@ -620,7 +620,6 @@ public final class Environment {
   /** Performs a filesystem collision check; call only from an I/O/worker thread. */
   @WorkerThread
   @NonNull
-  @WorkerThread
   public static File createTempFile() {
     var file = newTempFile();
     while (file.exists()) {
