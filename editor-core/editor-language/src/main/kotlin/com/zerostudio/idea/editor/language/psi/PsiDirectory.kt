@@ -2,7 +2,6 @@ package com.zerostudio.idea.editor.language.psi
 
 /** VFS-backed directory PSI. Operations are delegated to the project's VFS provider, including SAF. */
 interface PsiDirectory : PsiFileSystemItem {
-  fun getParentDirectory(): PsiDirectory? = parentDirectory
   fun getSubdirectories(): Array<PsiDirectory>
   fun getFiles(): Array<PsiFile>
 
