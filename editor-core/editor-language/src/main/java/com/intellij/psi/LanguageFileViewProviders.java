@@ -33,7 +33,13 @@ public final class LanguageFileViewProviders {
 
   public FileViewProviderFactory getFactory(Language language) {
     Objects.requireNonNull(language, "language");
-    return factories.get(language.getID());
+    Language current = language;
+    while (current != null) {
+      FileViewProviderFactory factory = factories.get(current.getID());
+      if (factory != null) return factory;
+      current = current.getBaseLanguage();
+    }
+    return null;
   }
 
   public FileViewProvider create(
