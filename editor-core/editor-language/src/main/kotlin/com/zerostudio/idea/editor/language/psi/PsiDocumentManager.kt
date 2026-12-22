@@ -65,7 +65,17 @@ fun interface PsiFileReparser { fun reparse(file: VirtualFile, includeOpenFiles:
  */
 class DefaultPsiDocumentManager(
   project: Project,
-  private val committer: PsiDocumentCommitter = PsiDocumentCommitter { _, _, _ -> },
+  private val committer: PsiDocumentCommitter = PsiDocumentCommitter { document, psiFile, _ ->
+    val provider = requireNotNull(psiFile?.viewProvider) {
+      "Cannot commit PSI without a FileViewProvider"
+    }
+    val result = requireNotNull(provider.latestParseResult) {
+      "Cannot commit PSI before a versioned parse result is available"
+    }
+    check(result.documentId == document.id && result.documentVersion == document.version) {
+      "PSI parse result does not match the authoritative document version"
+    }
+  },
   private val reparser: PsiFileReparser = PsiFileReparser { file, _ ->
     project.psiProject.reparseScheduler.schedule(file.psiVirtualFile, PsiLanguage.ANY, PsiLanguage.ANY)
   },
