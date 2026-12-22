@@ -1,8 +1,8 @@
 package com.zerostudio.idea.editor.language.psi
 
 /**
- * Immutable AST node whose ranges are UTF-16 offsets local to its parse window. Text is always
- * resolved through the source window; nodes never retain copied token/source strings.
+ * Immutable AST node whose ranges are UTF-16 offsets local to its bounded parse window.
+ * Source text is owned by the parse-window lease, not copied into individual nodes.
  */
 data class PsiAstNode(
   val elementType: PsiElementType,
@@ -26,11 +26,18 @@ data class PsiParseError(
 )
 
 interface PsiParseBuilder : PsiBuilder {
+  /** Immutable decoded source text for this parse window only. */
   val sourceWindow: CharSequence
+  /** UTF-16 offsets are local to [sourceWindow], so this is always zero. */
   val windowStartOffset: Int
   val windowEndOffset: Int
+  val lexer: PsiLexer
   fun error(range: PsiTextRange, message: String, code: String = "parse.error")
-  fun createNode(type: PsiElementType, range: PsiTextRange, children: List<PsiAstNode> = emptyList()): PsiAstNode
+  fun createNode(
+    type: PsiElementType,
+    range: PsiTextRange,
+    children: List<PsiAstNode> = emptyList(),
+  ): PsiAstNode
 }
 
 fun interface PsiParser {
