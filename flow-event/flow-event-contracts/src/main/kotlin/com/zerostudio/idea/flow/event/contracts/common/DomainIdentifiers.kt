@@ -47,3 +47,51 @@ public value class DiagnosticId(public val value: String) {
 public value class SettingKey(public val value: String) {
   init { requireStableId(value, "SettingKey") }
 }
+
+/** Stable opaque identity for an assistant message. */
+@JvmInline
+public value class MessageId(public val value: String) {
+  init { requireStableId(value, "MessageId") }
+}
+
+/** Stable opaque identity for a collaboration or Git conflict record. */
+@JvmInline
+public value class ConflictId(public val value: String) {
+  init { requireStableId(value, "ConflictId") }
+}
+
+/** Stable opaque identity for a debugger breakpoint. */
+@JvmInline
+public value class BreakpointId(public val value: String) {
+  init { requireStableId(value, "BreakpointId") }
+}
+
+/** Stable opaque identity for a Git branch within a repository. */
+@JvmInline
+public value class BranchId(public val value: String) {
+  init { requireStableId(value, "BranchId") }
+}
+
+/** Stable opaque identity for a Git stash within a repository. */
+@JvmInline
+public value class StashId(public val value: String) {
+  init { requireStableId(value, "StashId") }
+}
+
+/** Stable opaque identity for an interactive or preview component. */
+@JvmInline
+public value class ComponentId(public val value: String) {
+  init { requireStableId(value, "ComponentId") }
+}
+
+/** Stable opaque identity for a symbol in an indexed code model. */
+@JvmInline
+public value class SymbolId(public val value: String) {
+  init { requireStableId(value, "SymbolId") }
+}
+
+/** Stable opaque identity for a persisted storage snapshot. */
+@JvmInline
+public value class SnapshotId(public val value: String) {
+  init { requireStableId(value, "SnapshotId") }
+}
