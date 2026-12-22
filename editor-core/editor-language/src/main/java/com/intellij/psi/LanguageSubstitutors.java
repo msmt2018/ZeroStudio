@@ -76,6 +76,7 @@ public final class LanguageSubstitutors {
       }
       if (candidate.is(previousLanguage)) return candidate;
 
+      long requestedModificationStamp = file.getModificationStamp();
       String expectedId = previousId;
       if (!stateStore.compareAndSetLanguageId(project, file, expectedId, candidate.getID())) {
         String observedId = stateStore.getLanguageId(project, file);
@@ -86,8 +87,8 @@ public final class LanguageSubstitutors {
       }
 
       if (previousId != null) {
-        long expectedStamp = file.getModificationStamp();
-        reparseScheduler.schedule(project, file, expectedStamp, previousLanguage, candidate);
+        reparseScheduler.schedule(
+            project, file, requestedModificationStamp, previousLanguage, candidate);
       }
       return candidate;
     }
