@@ -4,6 +4,7 @@ import com.intellij.lang.Language;
 import com.intellij.openapi.editor.Document;
 import com.intellij.openapi.fileTypes.FileType;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.openapi.util.UserDataHolderEx;
 
 import java.util.List;
 import java.util.Set;
@@ -13,7 +14,7 @@ import java.util.Set;
  * source snapshot. Implementations must not duplicate mutable document text
  * for each language root.
  */
-public interface FileViewProvider extends Cloneable {
+public interface FileViewProvider extends Cloneable, UserDataHolderEx {
   PsiManager getManager();
 
   Document getDocument();
@@ -34,8 +35,12 @@ public interface FileViewProvider extends Cloneable {
 
   List<PsiFile> getAllFiles();
 
+  /** @deprecated use supportsSendingPsiEvents(). */
+  @Deprecated
   boolean isEventSystemEnabled();
 
+  /** @deprecated use correspondsToRealFile(). */
+  @Deprecated
   boolean isPhysical();
 
   default boolean supportsSendingPsiEvents() {
