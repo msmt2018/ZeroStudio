@@ -1,5 +1,4 @@
-// Copyright 2000-2026 JetBrains s.r.o. and contributors.
-// This independently authored compatibility API is distributed under the Apache License, Version 2.0.
+// Copyright (C) 2026 ZeroStudio contributors.
 package com.intellij.psi;
 
 import com.intellij.codeInsight.multiverse.CodeInsightContext;
