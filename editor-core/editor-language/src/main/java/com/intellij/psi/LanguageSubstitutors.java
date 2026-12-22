@@ -86,10 +86,8 @@ public final class LanguageSubstitutors {
         return observed == null ? originalLanguage : observed;
       }
 
-      if (previousId != null) {
-        reparseScheduler.schedule(
-            project, file, requestedModificationStamp, previousLanguage, candidate);
-      }
+      reparseScheduler.schedule(
+          project, file, requestedModificationStamp, previousLanguage, candidate);
       return candidate;
     }
 
