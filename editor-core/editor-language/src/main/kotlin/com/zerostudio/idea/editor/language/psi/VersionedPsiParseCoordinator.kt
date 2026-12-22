@@ -25,8 +25,8 @@ class VersionedPsiParseCoordinator {
   data class ParseResult(
     val documentId: String,
     val documentVersion: Long,
-    val windowStartOffset: Int,
-    val windowEndOffset: Int,
+    val windowStartOffset: Long,
+    val windowEndOffset: Long,
     val root: PsiAstNode,
     val errors: List<PsiParseError>,
     val parsingTimeNs: Long,
@@ -34,7 +34,7 @@ class VersionedPsiParseCoordinator {
     init {
       require(documentId.isNotBlank())
       require(documentVersion >= 0L)
-      require(windowStartOffset >= 0 && windowEndOffset >= windowStartOffset)
+      require(windowStartOffset >= 0L && windowEndOffset >= windowStartOffset)
       require(parsingTimeNs >= 0L)
     }
   }

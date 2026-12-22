@@ -145,8 +145,8 @@ class PsiParserRuntime(
     val result = VersionedPsiParseCoordinator.ParseResult(
       documentId = window.documentId,
       documentVersion = window.documentVersion,
-      windowStartOffset = Math.toIntExact(window.byteRange.start.byteOffset),
-      windowEndOffset = Math.toIntExact(window.byteRange.end.byteOffset),
+      windowStartOffset = window.byteRange.start.byteOffset,
+      windowEndOffset = window.byteRange.end.byteOffset,
       root = root,
       errors = builder.errors,
       parsingTimeNs = elapsed,
