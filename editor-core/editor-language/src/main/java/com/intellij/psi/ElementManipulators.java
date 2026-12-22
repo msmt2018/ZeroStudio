@@ -108,10 +108,12 @@ public final class ElementManipulators {
     return candidates.get(0).entry.manipulator;
   }
 
+  @SuppressWarnings({"rawtypes", "unchecked"})
   private static TextRange getValidatedRange(
-      PsiElement element, ElementManipulator<? super PsiElement> manipulator) {
+      PsiElement element, ElementManipulator<?> manipulator) {
     TextRange range = Objects.requireNonNull(
-        manipulator.getRangeInElement(element), "Manipulator returned a null range");
+        ((ElementManipulator) manipulator).getRangeInElement(element),
+        "Manipulator returned a null range");
     TextRange elementRange = TextRange.from(0, element.getTextLength());
     if (!elementRange.contains(range)) {
       throw new IllegalStateException(
