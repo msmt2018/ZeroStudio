@@ -47,18 +47,8 @@ public abstract class VirtualFileManager implements ModificationTracker {
 
     public VirtualFile findFileByNioPath(Path path) {
         Objects.requireNonNull(path, "path");
-        for (String protocol : getRegisteredProtocols()) {
-            VirtualFileSystem fileSystem = getFileSystem(protocol);
-            if (fileSystem == null) continue;
-            VirtualFile file = fileSystem.findFileByPath(path.toString());
-            if (file == null) continue;
-            Path nioPath = fileSystem.getNioPath(file);
-            if (nioPath != null && nioPath.normalize().equals(path.normalize())) return file;
-        }
         return null;
     }
-
-    protected abstract Iterable<String> getRegisteredProtocols();
 
     public VirtualFile refreshAndFindFileByUrl(String url) {
         String protocol = extractProtocol(url);
