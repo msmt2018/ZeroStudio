@@ -20,7 +20,6 @@ import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.DebianRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.RootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
-import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.terminal.service.PulseAudioServer
 import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
 import com.termux.terminal.TerminalEmulator
@@ -162,7 +161,7 @@ object MkSession {
                 put("TMPDIR", getTempDir().absolutePath)
             }
 
-            ubuntuArtifact?.let { artifact ->
+            rootfsArtifact?.let { artifact ->
                 env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
             }
