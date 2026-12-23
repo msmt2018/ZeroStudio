@@ -234,6 +234,8 @@ dependencies {
   kapt(projects.annotation.processors)
 
   implementation(projects.editorCore.soraEditor)
+  // Legacy Android editor UI implementation remains the app-facing editor adapter.
+  implementation(projects.editor.impl)
   implementation(libs.common.utilcode)
   implementation(libs.common.glide)
   implementation(libs.common.jsoup)
@@ -370,6 +372,7 @@ dependencies {
   implementation(projects.logging.idestats)
   implementation(projects.logging.logsender)
   implementation(projects.terminal.view)
+  implementation(projects.terminal.shared)
   implementation(projects.terminal.emulator)
   implementation(projects.terminal.shell)
   implementation(projects.xml.aaptcompiler)
