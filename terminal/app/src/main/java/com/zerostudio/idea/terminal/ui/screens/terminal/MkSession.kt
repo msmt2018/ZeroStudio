@@ -184,7 +184,7 @@ object MkSession {
             env["TERMIX_SHELL"] = shellPath
 
             // Preserve only Android variables that actually exist on this device.
-            envVariables.forEach { (name, value) -> value?.let { env[name] = it } }
+            System.getenv().forEach { (name, value) -> env[name] = value }
 
             localDir().child("stat").apply {
                 if (exists().not()){
