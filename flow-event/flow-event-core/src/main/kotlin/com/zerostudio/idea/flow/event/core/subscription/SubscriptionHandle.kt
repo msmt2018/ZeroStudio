@@ -25,8 +25,18 @@ public interface SubscriptionHandle : EventSubscription {
   }
 }
 
-/** Optional completion notification capability for handles backed by a coroutine Job. */
-public interface CompletionAwareSubscriptionHandle : SubscriptionHandle
+/**
+ * Optional completion notification capability for handles backed by a coroutine Job.
+ *
+ * The returned disposable unregisters the callback. Implementations must preserve the
+ * underlying Job completion semantics and may invoke the callback synchronously when already
+ * complete.
+ */
+public interface CompletionAwareSubscriptionHandle : SubscriptionHandle {
+  public fun invokeOnCompletion(
+    handler: (cause: Throwable?) -> Unit,
+  ): kotlinx.coroutines.DisposableHandle
+}
 
 private class JobSubscriptionHandle(
   private val job: Job,
@@ -51,8 +61,9 @@ private class JobSubscriptionHandle(
     job.cancel()
   }
 
-  override fun invokeOnCompletion(handler: (cause: Throwable?) -> Unit): kotlinx.coroutines.DisposableHandle =
-    job.invokeOnCompletion(handler = handler)
+  override fun invokeOnCompletion(
+    handler: (cause: Throwable?) -> Unit,
+  ): kotlinx.coroutines.DisposableHandle = job.invokeOnCompletion(handler = handler)
 }
 
 /** Collects a topic with the default exact-scope subscription policy. */
