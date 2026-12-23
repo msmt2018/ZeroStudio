@@ -55,7 +55,7 @@ class RecoveryStartupScanner(
             reason = when {
               !integrity.isValid -> integrity.failure ?: "Journal is corrupt and has no recoverable identity"
               integrity.validRecordCount == 0L -> "Journal contains no recovery records"
-              else -> "Journal has valid records but no catalog identity",
+              else -> "Journal has valid records but no catalog identity"
             },
             quarantinedTail = quarantined,
             journalPath = path,
