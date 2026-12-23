@@ -1,5 +1,6 @@
 package com.zerostudio.idea.terminal.bootstrap
 
+import android.app.Application
 import android.content.Context
 import com.zerostudio.idea.terminal.libcommons.application as termuxApplication
 import com.zerostudio.idea.terminal.resources.Res as TermuxRes
@@ -27,7 +28,7 @@ object TerminalRuntimeBootstrap {
 
     /** Assigns Termux's process references without touching the filesystem. */
     fun attach(context: Context) {
-        val app = context.applicationContext
+        val app = context.applicationContext as Application
         termuxApplication = app
         TermuxRes.application = app
     }
