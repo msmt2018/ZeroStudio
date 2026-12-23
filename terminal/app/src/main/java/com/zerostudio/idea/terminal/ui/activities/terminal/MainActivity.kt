@@ -43,7 +43,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.zerostudio.idea.terminal.core.R
+import com.zerostudio.idea.terminal.R
+import com.zerostudio.idea.terminal.resources.string
 import com.zerostudio.idea.terminal.crashhandler.CrashHandler
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.migration.OreoMigrationActivity
