@@ -8,9 +8,8 @@ import java.io.File
  * standalone Termux application module.
  */
 object App {
-    companion object {
-        @JvmStatic
-        fun getTempDir(): File {
+    @JvmStatic
+    fun getTempDir(): File {
             val app = requireNotNull(application) {
                 "Terminal application has not been attached"
             }
@@ -19,6 +18,5 @@ object App {
                     throw IllegalStateException("Unable to create terminal temp directory: $absolutePath")
                 }
             }
-        }
     }
 }
