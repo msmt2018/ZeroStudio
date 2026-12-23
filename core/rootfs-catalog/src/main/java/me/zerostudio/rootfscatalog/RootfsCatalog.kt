@@ -65,7 +65,7 @@ object RootfsCatalog {
         }
 
     fun load(context: Context): List<RootfsCatalogEntry> {
-        val json = readCompressedAsset(context, "rootfs-archives.json.gz")
+        val json = readCompressedAsset(context, "rootfs-archives.bin")
         val root = org.json.JSONObject(json)
         val rows = root.getJSONArray("entries")
         return buildList(rows.length()) {
@@ -86,24 +86,27 @@ object RootfsCatalog {
         val bytes = context.applicationContext.assets.open(assetName).use { it.readBytes() }
         if (bytes.isEmpty()) return ""
 
-        if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
-            return GZIPInputStream(ByteArrayInputStream(bytes)).use { gzip ->
-                BufferedReader(InputStreamReader(gzip, Charsets.UTF_8)).readText()
+        val decoders = buildList<(ByteArray) -> String> {
+            if (isGzip(bytes)) {
+                add { payload ->
+                    GZIPInputStream(ByteArrayInputStream(payload)).use { gzip ->
+                        BufferedReader(InputStreamReader(gzip, Charsets.UTF_8)).readText()
+                    }
+                }
+                add(::readGzipDeflateIgnoringTrailer)
             }
-        }
-
-        val decoders = listOf<(ByteArray) -> String>(
-            { payload ->
+            add { payload ->
                 InflaterInputStream(ByteArrayInputStream(payload)).use { inflater ->
                     BufferedReader(InputStreamReader(inflater, Charsets.UTF_8)).readText()
                 }
-            },
-            { payload ->
+            }
+            add { payload ->
                 InflaterInputStream(ByteArrayInputStream(payload), Inflater(true)).use { inflater ->
                     BufferedReader(InputStreamReader(inflater, Charsets.UTF_8)).readText()
                 }
-            },
-        )
+            }
+        }
+
         var lastFailure: Exception? = null
         for (decode in decoders) {
             try {
@@ -112,7 +115,48 @@ object RootfsCatalog {
                 lastFailure = failure
             }
         }
-        throw IllegalStateException("Unsupported compressed Rootfs asset: $assetName", lastFailure)
+        throw IllegalStateException("Unsupported or corrupt Rootfs asset: $assetName", lastFailure)
+    }
+
+    private fun isGzip(bytes: ByteArray): Boolean =
+        bytes.size >= 18 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
+
+    /**
+     * Android's asset merger validates and expands .gz files before packaging.
+     * The checked-in legacy index has a valid DEFLATE body but an invalid GZIP
+     * trailer, so keep it as .bin and decode its body without trusting the
+     * stale CRC/size trailer. Optional GZIP header fields are skipped correctly.
+     */
+    private fun readGzipDeflateIgnoringTrailer(bytes: ByteArray): String {
+        require(isGzip(bytes)) { "Invalid GZIP header" }
+        val flags = bytes[3].toInt() and 0xff
+        var offset = 10
+
+        if (flags and 0x04 != 0) {
+            require(offset + 2 <= bytes.size - 8) { "Truncated GZIP extra field" }
+            val extraLength = (bytes[offset].toInt() and 0xff) or
+                ((bytes[offset + 1].toInt() and 0xff) shl 8)
+            offset += 2 + extraLength
+        }
+        if (flags and 0x08 != 0) {
+            while (offset < bytes.size - 8 && bytes[offset] != 0.toByte()) offset++
+            offset++
+        }
+        if (flags and 0x10 != 0) {
+            while (offset < bytes.size - 8 && bytes[offset] != 0.toByte()) offset++
+            offset++
+        }
+        if (flags and 0x02 != 0) offset += 2
+
+        require(offset < bytes.size - 8) { "GZIP payload is empty or truncated" }
+        val payloadLength = bytes.size - offset - 8
+        require(payloadLength > 0) { "GZIP payload is empty" }
+        InflaterInputStream(
+            ByteArrayInputStream(bytes, offset, payloadLength),
+            Inflater(true),
+        ).use { inflater ->
+            return BufferedReader(InputStreamReader(inflater, Charsets.UTF_8)).readText()
+        }
     }
 
     /** All source URLs, including non-installable checksum and metadata files. */
