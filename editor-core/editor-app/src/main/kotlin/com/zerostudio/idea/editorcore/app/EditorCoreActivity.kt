@@ -182,7 +182,7 @@ private fun LargeDocumentPage(modifier: Modifier = Modifier) {
             report = withContext(Dispatchers.Default) {
               var output = ""
               val elapsed = measureTimeMillis {
-                val builder = PieceTreeDocumentBuffer.Builder()
+                val builder = PieceTreeDocumentBuffer.Companion.Builder()
                 val chunk = "0123456789abcdef\n".repeat(3_855)
                 repeat(256) {
                   builder.appendChunk(chunk)
