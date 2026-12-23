@@ -3,9 +3,12 @@ package me.zerostudio.rootfscatalog
 import android.content.Context
 import org.json.JSONArray
 import java.io.BufferedReader
+import java.io.ByteArrayInputStream
 import java.io.InputStreamReader
 import java.net.URI
 import java.util.zip.GZIPInputStream
+import java.util.zip.Inflater
+import java.util.zip.InflaterInputStream
 
 /**
  * Shared Rootfs source catalogue used by Terminal and ChatAI Workspace.
@@ -62,11 +65,7 @@ object RootfsCatalog {
         }
 
     fun load(context: Context): List<RootfsCatalogEntry> {
-        val json = context.applicationContext.assets.open("rootfs-archives.json.gz").use { input ->
-            GZIPInputStream(input).use { gzip ->
-                BufferedReader(InputStreamReader(gzip, Charsets.UTF_8)).readText()
-            }
-        }
+        val json = readCompressedAsset(context, "rootfs-archives.json.gz")
         val root = org.json.JSONObject(json)
         val rows = root.getJSONArray("entries")
         return buildList(rows.length()) {
@@ -77,13 +76,48 @@ object RootfsCatalog {
         }
     }
 
-    /** All source URLs, including non-installable checksum and metadata files. */
-    fun loadAllSourceUrls(context: Context): List<String> {
-        val json = context.applicationContext.assets.open("rootfs-source-urls.json.gz").use { input ->
-            GZIPInputStream(input).use { gzip ->
+    /**
+     * Reads the bundled JSON index. Gzip is the canonical format; raw DEFLATE
+     * is accepted for the legacy source-url blob whose historical asset was
+     * published without the gzip wrapper. The asset extension is deliberately
+     * not ".gz" so Android's asset merger does not reinterpret the payload.
+     */
+    private fun readCompressedAsset(context: Context, assetName: String): String {
+        val bytes = context.applicationContext.assets.open(assetName).use { it.readBytes() }
+        if (bytes.isEmpty()) return ""
+
+        if (bytes.size >= 2 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
+            return GZIPInputStream(ByteArrayInputStream(bytes)).use { gzip ->
                 BufferedReader(InputStreamReader(gzip, Charsets.UTF_8)).readText()
             }
         }
+
+        val decoders = listOf<(ByteArray) -> String>(
+            { payload ->
+                InflaterInputStream(ByteArrayInputStream(payload)).use { inflater ->
+                    BufferedReader(InputStreamReader(inflater, Charsets.UTF_8)).readText()
+                }
+            },
+            { payload ->
+                InflaterInputStream(ByteArrayInputStream(payload), Inflater(true)).use { inflater ->
+                    BufferedReader(InputStreamReader(inflater, Charsets.UTF_8)).readText()
+                }
+            },
+        )
+        var lastFailure: Exception? = null
+        for (decode in decoders) {
+            try {
+                return decode(bytes)
+            } catch (failure: Exception) {
+                lastFailure = failure
+            }
+        }
+        throw IllegalStateException("Unsupported compressed Rootfs asset: $assetName", lastFailure)
+    }
+
+    /** All source URLs, including non-installable checksum and metadata files. */
+    fun loadAllSourceUrls(context: Context): List<String> {
+        val json = readCompressedAsset(context, "rootfs-source-urls.bin")
         val urls = org.json.JSONObject(json).getJSONArray("urls")
         return buildList(urls.length()) {
             for (i in 0 until urls.length()) {
