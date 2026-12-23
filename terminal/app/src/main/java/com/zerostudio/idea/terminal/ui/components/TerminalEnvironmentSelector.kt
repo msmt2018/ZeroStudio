@@ -50,7 +50,7 @@ enum class TerminalEnvironmentOption(
         labelRes = strings.terminal_env_debian,
         supportsRoot = true,
         category = TerminalEnvironmentCategory.DEVELOPMENT,
-        versions = (UbuntuRootfsCatalog.supportedVersions.filter { it.startsWith("Debian ") } + DebianRootfsCatalog.supportedVersions).distinct(),
+        versions = DebianRootfsCatalog.supportedVersions,
     ),
     ALPINE(
         labelRes = strings.terminal_env_alpine,
