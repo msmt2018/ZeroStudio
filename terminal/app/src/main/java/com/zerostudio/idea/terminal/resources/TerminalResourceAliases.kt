@@ -287,6 +287,9 @@ object string {
     @JvmField val virtual_keys: Int = strings.virtual_keys
     @JvmField val virtual_keys_desc: Int = strings.virtual_keys_desc
     @JvmField val wallpaper_alpha: Int = strings.wallpaper_alpha
+    @JvmField val about_termix_title: Int = strings.about_termix_title
+    @JvmField val about_termix_summary: Int = strings.about_termix_summary
+    @JvmField val about_termix_version_only: Int = strings.about_termix_version_only
 }
 
 object drawables {
