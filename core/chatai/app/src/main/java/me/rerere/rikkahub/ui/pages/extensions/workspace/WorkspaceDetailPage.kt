@@ -595,7 +595,7 @@ private fun InstallRootfsDialog(
                     Text("可用版本与架构", style = MaterialTheme.typography.labelLarge)
                     if (catalogEntries.isEmpty()) {
                         Text(
-                            "Rootfs 索引加载失败，请检查应用资源包是否包含 rootfs-archives.json.gz。",
+                            "Rootfs 索引加载失败，请检查应用资源包是否包含 rootfs-archives.bin。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
