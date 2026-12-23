@@ -30,7 +30,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
-import com.zerostudio.idea.terminal.core.R
+import com.zerostudio.idea.terminal.R
+import com.zerostudio.idea.terminal.resources.string
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.update.UPDATE_METADATA
 import kotlinx.coroutines.Dispatchers
