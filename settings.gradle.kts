@@ -191,6 +191,7 @@ include(
     ":editor-core:document-io",
     ":editor-core:document-paging",
     ":editor-core:editor-api",
+    ":editor-core:editor-app",
     ":editor-core:editor-core",
     ":editor-core:editor-language",
     ":editor-core:editor-lsp",
