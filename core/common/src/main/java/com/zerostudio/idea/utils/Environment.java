@@ -487,13 +487,18 @@ public final class Environment {
       for (String path : paths) {
         if (path == null || path.isEmpty()) continue;
         for (String entry : path.split(":")) {
-          if (entry != null && !entry.isBlank()) {
+          if (entry != null && !entry.trim().isEmpty()) {
             entries.add(entry);
           }
         }
       }
     }
-    return String.join(":", entries);
+    final StringBuilder result = new StringBuilder();
+    for (String entry : entries) {
+      if (result.length() > 0) result.append(':');
+      result.append(entry);
+    }
+    return result.toString();
   }
 
   /**
