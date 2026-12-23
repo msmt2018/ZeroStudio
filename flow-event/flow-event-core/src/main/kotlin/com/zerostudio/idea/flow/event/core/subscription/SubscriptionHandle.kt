@@ -33,7 +33,7 @@ public interface SubscriptionHandle : EventSubscription {
  * complete.
  */
 public interface CompletionAwareSubscriptionHandle : SubscriptionHandle {
-  public fun invokeOnCompletion(
+  override fun invokeOnCompletion(
     handler: (cause: Throwable?) -> Unit,
   ): kotlinx.coroutines.DisposableHandle
 }
