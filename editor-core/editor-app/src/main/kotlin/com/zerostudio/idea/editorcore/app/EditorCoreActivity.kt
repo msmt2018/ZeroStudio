@@ -211,7 +211,9 @@ private fun LargeDocumentPage(modifier: Modifier = Modifier) {
               }
               "总耗时：${elapsed} ms\n$output"
             }
-          } catch (failure: Throwable) {
+          } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+          } catch (failure: Exception) {
             report = "测试失败：${failure::class.java.simpleName}: ${failure.message}"
           } finally {
             running = false
