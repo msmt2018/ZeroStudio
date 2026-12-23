@@ -12,6 +12,7 @@ import com.zerostudio.idea.terminal.libcommons.localDir
 import com.zerostudio.idea.terminal.libcommons.pendingCommand
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.App
+import com.zerostudio.idea.terminal.App.getTempDir
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.terminal.core.BuildConfig
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
