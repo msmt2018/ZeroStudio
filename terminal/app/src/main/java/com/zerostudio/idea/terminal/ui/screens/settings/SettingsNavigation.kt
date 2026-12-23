@@ -73,8 +73,9 @@ import androidx.navigation.NavController
 import com.rk.components.compose.preferences.base.PreferenceColumn
 import com.rk.components.compose.preferences.base.PreferenceGroup
 import com.rk.components.compose.preferences.switch.PreferenceSwitch
-import com.zerostudio.idea.terminal.core.R
+import com.zerostudio.idea.terminal.R
 import com.zerostudio.idea.terminal.resources.drawables
+import com.zerostudio.idea.terminal.resources.string
 import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
