@@ -111,7 +111,7 @@ class SdkmanRootfsCoordinator(context: Context) {
 
     test -s "${'$'}SDKMAN_DIR/bin/sdkman-init.sh"
     source "${'$'}SDKMAN_DIR/bin/sdkman-init.sh"
-    sdk list java | tee "${'$'}SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \\t]+|[ \\t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "${'$'}SDKMAN_DIR/java-versions.txt"
+    sdk list java | tee "$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "$SDKMAN_DIR/java-versions.txt"
     test -s "${'$'}SDKMAN_DIR/java-versions.txt"
     rm -f "${'$'}SDKMAN_DIR/.zerostudio-install.error"
     touch "${'$'}SDKMAN_DIR/.zerostudio-install.done"
@@ -121,7 +121,7 @@ class SdkmanRootfsCoordinator(context: Context) {
     set -Eeuo pipefail
     export SDKMAN_DIR=/opt/zerostudio/sdkman
     source "${'$'}SDKMAN_DIR/bin/sdkman-init.sh"
-    sdk list java | tee "${'$'}SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \\t]+|[ \\t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "${'$'}SDKMAN_DIR/java-versions.txt"
+    sdk list java | tee "$SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "$SDKMAN_DIR/java-versions.txt"
     test -s "${'$'}SDKMAN_DIR/java-versions.txt"
     touch "${'$'}SDKMAN_DIR/.zerostudio-java-list.done"
   """.trimIndent()
@@ -135,7 +135,7 @@ class SdkmanRootfsCoordinator(context: Context) {
       rm -f "${'$'}SDKMAN_DIR/.zerostudio-java-$safe.done" "${'$'}SDKMAN_DIR/.zerostudio-java-$safe.error"
       trap 'echo "SDKMAN Java installation failed: $version" > "${'$'}SDKMAN_DIR/.zerostudio-java-$safe.error"' ERR
       sdk install java "$version"
-      printf '%s\\n' "$version" > "${'$'}SDKMAN_DIR/java-selected.txt"
+      printf '%s\n' "$version" > "$SDKMAN_DIR/java-selected.txt"
       touch "${'$'}SDKMAN_DIR/.zerostudio-java-$safe.done"
     """.trimIndent()
   }
@@ -145,6 +145,6 @@ class SdkmanRootfsCoordinator(context: Context) {
 
   private companion object {
     const val JAVA_LIST_REFRESH_MARKER = ".zerostudio-java-list.done"
-    val VERSION_PATTERN = Regex("[0-9][A-Za-z0-9._+\\\\-]*")
+    val VERSION_PATTERN = Regex("[0-9][A-Za-z0-9._+-]*")
   }
 }
