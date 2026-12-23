@@ -44,7 +44,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.zerostudio.idea.terminal.R
-import com.zerostudio.idea.terminal.core.R as CoreR
+import com.zerostudio.idea.resources.R as CoreR
 import com.zerostudio.idea.terminal.update.AppUpdateState
 import com.zerostudio.idea.terminal.update.GitHubAppUpdater
 import com.zerostudio.idea.terminal.update.GitHubRelease
