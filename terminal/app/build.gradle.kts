@@ -92,6 +92,7 @@ tasks.withType<KotlinCompile>().configureEach {
 
 dependencies {
     implementation(project(":core:rootfs-catalog"))
+    api(projects.core.resources)
     implementation(projects.core.common)
     implementation(projects.terminal.shared)
     api(libs.androidx.appcompat)
