@@ -280,6 +280,8 @@ private fun TerminalSettings() {
     var scrollback by remember { mutableIntStateOf(Settings.scrollback_lines) }
     var linuxVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
     var debianVersion by remember { mutableStateOf(Settings.debian_distribution_version) }
+    var useCustomRootfsUrl by remember { mutableStateOf(Settings.use_custom_rootfs_url) }
+    var customRootfsUrl by remember { mutableStateOf(Settings.custom_rootfs_url) }
     val environment = terminalEnvironmentFromWorkingMode(mode)
     val root = workingModeIsRoot(mode)
     val environmentName = stringResource(environment.labelRes)
