@@ -12,7 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.core.app.NotificationCompat
 import com.zerostudio.idea.terminal.resources.drawables
 import com.zerostudio.idea.terminal.resources.strings
-import com.zerostudio.idea.terminal.App.Companion.getTempDir
+import com.zerostudio.idea.terminal.App.getTempDir
 import com.zerostudio.idea.terminal.crashhandler.CrashHandler
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.ui.screens.settings.Settings
