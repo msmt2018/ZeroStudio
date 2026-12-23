@@ -113,10 +113,24 @@ object RootfsCatalog {
             }
         }
 
+        val expectedRootKey = when (assetName) {
+            "rootfs-archives.bin" -> "entries"
+            "rootfs-source-urls.bin" -> "urls"
+            else -> throw IllegalArgumentException("Unknown Rootfs asset: $assetName")
+        }
+
         var lastFailure: Exception? = null
         for (decode in decoders) {
             try {
-                return decode(bytes)
+                val decoded = decode(bytes)
+                // A decompressor can sometimes accept bytes from another format and
+                // return garbage without throwing. Validate the expected JSON schema
+                // before accepting a decoder so the Brotli fallback is still reached.
+                val root = org.json.JSONObject(decoded)
+                require(root.optJSONArray(expectedRootKey) != null) {
+                    "Decoded Rootfs asset does not contain '$expectedRootKey'"
+                }
+                return decoded
             } catch (failure: Exception) {
                 lastFailure = failure
             }
