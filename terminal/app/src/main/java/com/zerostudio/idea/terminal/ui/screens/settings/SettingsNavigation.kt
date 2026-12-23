@@ -78,7 +78,6 @@ import com.zerostudio.idea.terminal.resources.drawables
 import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
-import me.zerostudio.rootfscatalog.RootfsCatalog
 import com.zerostudio.idea.terminal.ui.components.TerminalEnvironmentSegmentedSelector
 import com.zerostudio.idea.terminal.ui.components.terminalEnvironmentDescriptionRes
 import com.zerostudio.idea.terminal.ui.components.terminalEnvironmentFromWorkingMode
@@ -277,9 +276,6 @@ private fun TerminalSettings() {
     var runtimeBackend by remember { mutableStateOf(Settings.rootfs_execution_backend) }
     var closeBehavior by remember { mutableIntStateOf(Settings.close_last_session_behavior) }
     val context = LocalContext.current
-    val catalogEntries = remember(context) {
-        runCatching { RootfsCatalog.load(context) }.getOrDefault(emptyList())
-    }
     var scrollback by remember { mutableIntStateOf(Settings.scrollback_lines) }
     var linuxVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
     var debianVersion by remember { mutableStateOf(Settings.debian_distribution_version) }
@@ -356,24 +352,20 @@ private fun TerminalSettings() {
                                     mode = terminalEnvironmentToWorkingMode(selected, root)
                                     when (selected) {
                                         TerminalEnvironmentOption.DEBIAN -> {
-                                            if (rootfsSourceId != RootfsCatalog.DEBIAN_LXC_DEFAULT &&
-                                                rootfsSourceId != RootfsCatalog.DEBIAN_LXC_CLOUD
-                                            ) rootfsSourceId = RootfsCatalog.DEBIAN_LXC_DEFAULT
+                                            val version = selected.versions.firstOrNull() ?: "bookworm"
+                                            debianVersion = version
+                                            Settings.debian_distribution_version = version
                                         }
                                         TerminalEnvironmentOption.UBUNTU -> {
-                                            if (rootfsSourceId == RootfsCatalog.DEBIAN_LXC_DEFAULT ||
-                                                rootfsSourceId == RootfsCatalog.DEBIAN_LXC_CLOUD
-                                            ) rootfsSourceId = RootfsCatalog.UBUNTU_WSL_STANDARD
+                                            val version = selected.versions.firstOrNull {
+                                                UbuntuRootfsCatalog.isRecommended(it)
+                                            } ?: selected.versions.firstOrNull()
+                                            if (version != null) {
+                                                linuxVersion = version
+                                                Settings.linux_distribution_version = version
+                                            }
                                         }
                                         else -> Unit
-                                    }
-                                    if (selected == TerminalEnvironmentOption.DEBIAN || selected == TerminalEnvironmentOption.UBUNTU) {
-                                        val recommended = RootfsCatalog.recommended(catalogEntries, rootfsSourceId, Build.SUPPORTED_ABIS)
-                                        if (recommended != null) {
-                                            selectedVersionKey = recommended.versionKey
-                                            linuxVersion = recommended.url
-                                            Settings.linux_distribution_version = recommended.url
-                                        }
                                     }
                                     Settings.working_Mode = mode
                                 },
@@ -382,10 +374,10 @@ private fun TerminalSettings() {
                                 val isDebian = environment == TerminalEnvironmentOption.DEBIAN
                                 val selectedVersion = if (isDebian) debianVersion else linuxVersion
                                 Column(Modifier.selectableGroup()) {
-                                    RootfsCatalog.sources.forEach { source ->
+                                    environment.versions.forEach { version ->
                                         SettingsChoice(
                                             title = version,
-                                            summary = if (isDebian) "Debian RootFS (Termux proot-distro)" else "Ubuntu Base RootFS",
+                                            summary = if (isDebian) "Debian RootFS (Termux proot-distro)" else "Ubuntu RootFS",
                                             selected = selectedVersion == version,
                                         ) {
                                             if (isDebian) {
