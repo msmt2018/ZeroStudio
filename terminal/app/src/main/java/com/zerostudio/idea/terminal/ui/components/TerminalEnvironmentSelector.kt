@@ -50,13 +50,7 @@ enum class TerminalEnvironmentOption(
         labelRes = strings.terminal_env_debian,
         supportsRoot = true,
         category = TerminalEnvironmentCategory.DEVELOPMENT,
-        versions = UbuntuRootfsCatalog.supportedVersions.filter { it.startsWith("Debian ") },
-    ),
-    DEBIAN(
-        labelRes = strings.terminal_env_debian,
-        supportsRoot = true,
-        category = TerminalEnvironmentCategory.DEVELOPMENT,
-        versions = DebianRootfsCatalog.supportedVersions,
+        versions = (UbuntuRootfsCatalog.supportedVersions.filter { it.startsWith("Debian ") } + DebianRootfsCatalog.supportedVersions).distinct(),
     ),
     ALPINE(
         labelRes = strings.terminal_env_alpine,
@@ -75,7 +69,9 @@ enum class TerminalEnvironmentOption(
     ),
 }
 
-fun terminalEnvironmentFromWorkingMode(mode: Int): TerminalEnvironmentOption = when (mode) {
+fun terminalEnvironmentFromWorkingMode(mode: Int, distribution: String? = null): TerminalEnvironmentOption {
+    if (distribution.equals("debian", ignoreCase = true)) return TerminalEnvironmentOption.DEBIAN
+    return when (mode) {
     WorkingMode.UBUNTU,
     WorkingMode.UBUNTU_ROOT -> TerminalEnvironmentOption.UBUNTU
     WorkingMode.DEBIAN,
@@ -86,6 +82,7 @@ fun terminalEnvironmentFromWorkingMode(mode: Int): TerminalEnvironmentOption = w
     WorkingMode.ARCH_ROOT -> TerminalEnvironmentOption.ARCH
     WorkingMode.ANDROID -> TerminalEnvironmentOption.ANDROID
     else -> TerminalEnvironmentOption.UBUNTU
+    }
 }
 
 fun workingModeIsRoot(mode: Int): Boolean = when (mode) {
