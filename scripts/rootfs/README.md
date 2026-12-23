@@ -15,7 +15,7 @@ python3 tools/rootfs/import_merged_catalog.py \
   --input merged_ubuntu_base_all_files.csv \
   --output tools/rootfs/rootfs-sources.generated.json \
   --gzip-output core/rootfs-catalog/src/main/assets/rootfs-archives.json.gz \
-  --resource-gzip-output core/rootfs-catalog/src/main/assets/rootfs-source-urls.json.gz
+  --resource-gzip-output core/rootfs-catalog/src/main/assets/rootfs-source-urls.bin
 
 python3 -m unittest discover -s tools/rootfs -p 'test_*.py'
 ```
