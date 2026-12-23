@@ -34,6 +34,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.util.Map;
+import java.util.LinkedHashSet;
 import java.util.UUID;
 import com.zerostudio.idea.app.BaseApplication;
 
@@ -473,6 +474,44 @@ public final class Environment {
     PATHS = new EnvironmentPaths(ROOT, PROJECTS_DIR);
     // 项目的 PROJECTS 环境变量由 putEnvironment() 在调用方显式构建；
     // 这里不再 setenv 到 native 进程（与 injectNativeEnvironment 移除保持一致）。
+  }
+
+  /**
+   * Joins PATH fragments in first-seen order, removing empty entries and duplicate
+   * path elements. Each argument may itself contain a path-list.
+   */
+  @NonNull
+  public static String buildPath(String... paths) {
+    final LinkedHashSet<String> entries = new LinkedHashSet<>();
+    if (paths != null) {
+      for (String path : paths) {
+        if (path == null || path.isEmpty()) continue;
+        for (String entry : path.split(":")) {
+          if (entry != null && !entry.isBlank()) {
+            entries.add(entry);
+          }
+        }
+      }
+    }
+    return String.join(":", entries);
+  }
+
+  /**
+   * Merges shell-style KEY=VALUE assignments into an environment map.
+   * Invalid variable names and malformed entries are ignored; values may contain '='.
+   */
+  public static void putAssignments(
+      @NonNull Map<String, String> env,
+      Iterable<String> assignments) {
+    if (assignments == null) return;
+    for (String assignment : assignments) {
+      if (assignment == null) continue;
+      final int separator = assignment.indexOf('=');
+      if (separator <= 0) continue;
+      final String name = assignment.substring(0, separator);
+      if (!name.matches("[A-Za-z_][A-Za-z0-9_]*")) continue;
+      env.put(name, assignment.substring(separator + 1));
+    }
   }
 
   public static void putEnvironment(Map<String, String> env, boolean forFailsafe) {
