@@ -91,7 +91,6 @@ dependencies {
   api(treeSitterCatalog.findLibrary("androidide-ts-yaml").get())
   api(treeSitterCatalog.findLibrary("androidide-ts-zsh").get())
   api(libs.androidx.collection)
-  api(libs.common.editor)
 
   implementation(libs.common.kotlin.coroutines.android)
   implementation(projects.logging.logger)
