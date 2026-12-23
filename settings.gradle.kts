@@ -200,6 +200,8 @@ include(
     ":editor-core:editor-tools",
     ":editor-core:sora-editor",
 
+    ":editor:api",
+    ":editor:impl",
     ":editor:lexers",
     ":editor:ide-language",
     
