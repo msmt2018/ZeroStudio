@@ -1,6 +1,7 @@
 package me.zerostudio.rootfscatalog
 
 import android.content.Context
+import org.brotli.dec.BrotliInputStream
 import org.json.JSONArray
 import java.io.BufferedReader
 import java.io.ByteArrayInputStream
@@ -103,6 +104,11 @@ object RootfsCatalog {
             add { payload ->
                 InflaterInputStream(ByteArrayInputStream(payload), Inflater(true)).use { inflater ->
                     BufferedReader(InputStreamReader(inflater, Charsets.UTF_8)).readText()
+                }
+            }
+            add { payload ->
+                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
+                    BufferedReader(InputStreamReader(brotli, Charsets.UTF_8)).readText()
                 }
             }
         }
