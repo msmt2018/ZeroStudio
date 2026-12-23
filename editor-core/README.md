@@ -24,6 +24,30 @@ The 11-module consolidation is now physically present on main. The remaining pha
 | `editor-core` | Embeddable Compose integration and editor host. The migrated host is still transitional while native Compose input/rendering replaces the Sora AndroidView bridge. |
 | `sora-editor` | Isolated upstream Sora source and compatibility boundary; not the final rendering engine and not part of `editor-api`. |
 
+## Standalone Editor Core application
+
+`:editor-core:editor-app` is the independent Android application host for compiling and exercising
+the editor-core implementation on a device. It is intentionally separate from `:core:app` and
+directly depends on the active editor modules so module API and packaging regressions are caught by
+its own `assembleDebug` task.
+
+The application currently provides:
+- A Compose-hosted interactive editor page for the existing Sora compatibility adapter, including
+  text input, selection, undo/redo and widget configuration.
+- A Piece Tree stress page that incrementally builds a large document, reads a bounded window and
+  reports storage statistics without flattening the document into one String.
+
+The Sora AndroidView bridge remains transitional and does not yet propagate Piece Tree edit
+transactions bidirectionally. Therefore the app does not route large documents through Sora or
+claim that native Compose rendering, language services, LSP and all editing features are already
+unified into one end-to-end host. Those integrations remain separate acceptance targets.
+
+Build locally with:
+
+```bash
+./gradlew :editor-core:editor-app:assembleDebug
+```
+
 ## Floating editor selection actions
 
 The active `:editor-core:editor-core` module exposes `EditorFloatingSelectionToolbar` and `EditorSelectionAnchorState`. `:editor-core:editor-presentation` provides `EditorSelectionAnchorGeometryMapper`, which derives root-local bounds from the exact versioned `EditorLayoutSnapshot` and grapheme-safe caret geometry. The native renderer must publish these bounds on selection, scroll and layout changes with a monotonic geometry revision; byte offsets alone are not sufficient to position the toolbar. See [the complete Floating Selection Toolbar contract](../core/actions/FLOATING_SELECTION_TOOLBAR.md). The live geometry producer must be mounted by the active native Compose editor renderer; the deprecated root `editor/impl` tree is not an integration target.
