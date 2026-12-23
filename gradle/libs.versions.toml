@@ -100,6 +100,7 @@ lsp4jVersion = "1.0.0"
 exposedVersion = "1.6.1"
 jmhVersion = "1.37"
 org-apache-compress = "1.28.0"
+brotli-dec = "0.1.2"
 org-tukaani-tarxz = "1.12"
 commonsIo = "2.22.0"
 commonUtilcodex = "1.31.1"
@@ -318,6 +319,7 @@ common-zoomage = { module = "com.jsibbold:zoomage", version.ref = "zoomage" }
 common-colorpickerview = { module = "com.github.skydoves:colorpickerview", version.ref = "colorpickerview" }
 commons-text = { module = "org.apache.commons:commons-text", version.ref = "commonsText" }
 common-org-apache-commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "org-apache-compress" }
+common-brotli-dec = { module = "org.brotli:dec", version.ref = "brotli-dec" }
 common-org-tukaani-tarxzip = { module = "org.tukaani:xz", version.ref = "org-tukaani-tarxz" }
 common-org-jruby-joni = { module = "org.jruby.joni:joni" , version.ref = "jrubyJoni" }
 common-org-jruby-jcodings = { module = "org.jruby.jcodings:jcodings", version = "1.0.67" }
