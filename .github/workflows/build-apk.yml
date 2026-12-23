@@ -21,6 +21,8 @@ on:
       - core/shortcuts/**
       - core/resources/**
       - core/app/**
+      - editor-core/**
+      - .github/workflows/build-apk.yml
       - core/common/**
       - terminal/**
       - build-logic/**
@@ -50,7 +52,8 @@ on:
         type: string
 
 jobs:
-  build:
+  build-main-apk:
+    name: Build main ZeroStudio APK
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
@@ -190,53 +193,126 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Upload app-arm64-v8a-release.apk
-        if: github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble')
+      - name: Stage main APK outputs for the publication job
+        if: success() && (github.event_name != 'workflow_dispatch' || inputs.gradle_command == '')
         uses: actions/upload-artifact@v4
         with:
-          name: app-arm64-v8a-release.apk
-          path: core/app/build/outputs/apk/release/app-arm64-v8a-release.apk
+          name: main-apk-staging
+          path: core/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
           compression-level: 0
+          retention-days: 1
 
-      - name: Upload app-armeabi-v7a-release.apk
-        if: github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble')
-        uses: actions/upload-artifact@v4
+  # Editor Core has its own Android application build. It deliberately does not
+  # depend on the main app build and therefore can compile in parallel.
+  build-editor-core-apk:
+    name: Build Editor Core application APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g' -Dorg.gradle.daemon=false"
+    steps:
+      - name: Checkout the exact workflow commit
+        uses: actions/checkout@v4
         with:
-          name: app-armeabi-v7a-release.apk
-          path: core/app/build/outputs/apk/release/app-armeabi-v7a-release.apk
-          compression-level: 0
+          ref: ${{ github.sha }}
+          submodules: recursive
 
-      - name: Upload app-x86_64-release.apk
-        if: github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleRelease' || inputs.build_type == 'assemble')
-        uses: actions/upload-artifact@v4
+      - name: Configure JDK 21
+        uses: actions/setup-java@v4
         with:
-          name: app-x86_64-release.apk
-          path: core/app/build/outputs/apk/release/app-x86_64-release.apk
-          compression-level: 0
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
 
-      - name: Upload app-arm64-v8a-debug.apk
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleDebug' || inputs.build_type == 'assemble'))
-        uses: actions/upload-artifact@v4
+      - name: Configure Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
         with:
-          name: app-arm64-v8a-debug.apk
-          path: core/app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
-          compression-level: 0
+          gradle-version: "9.6.0"
 
-      - name: Upload app-armeabi-v7a-debug.apk
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleDebug' || inputs.build_type == 'assemble'))
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-armeabi-v7a-debug.apk
-          path: core/app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
-          compression-level: 0
+      - name: Install Android SDK platform and build tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
+          test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
 
-      - name: Upload app-x86_64-debug.apk
-        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.gradle_command == '' && (inputs.build_type == 'assembleDebug' || inputs.build_type == 'assemble'))
+      - name: Grant wrapper execution permission
+        run: chmod +x ./gradlew
+
+      - name: Assemble Editor Core debug APK
+        env:
+          CMAKE_BUILD_PARALLEL_LEVEL: "2"
+        run: |
+          set -o pipefail
+          ./gradlew :editor-core:editor-app:assembleDebug --build-cache --max-workers=2 --stacktrace --console=plain 2>&1 | tee editor-core-app-gradle.log
+
+      - name: Upload Editor Core build diagnostic log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: app-x86_64-debug.apk
-          path: core/app/build/outputs/apk/debug/app-x86_64-debug.apk
+          name: editor-core-apk-diagnostic-log
+          path: editor-core-app-gradle.log
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Stage Editor Core APK for the publication job
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editor-core-apk-staging
+          path: editor-core/editor-app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           compression-level: 0
+          retention-days: 1
+
+  # Final APK artifact publication is kept in two independent jobs.
+  upload-main-apk:
+    name: Upload main project APK artifact
+    needs:
+      - build-main-apk
+    if: >-
+      needs.build-main-apk.result == 'success' &&
+      (github.event_name != 'workflow_dispatch' || inputs.gradle_command == '')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download main project APK staging artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: main-apk-staging
+          path: main-apk
+
+      - name: Publish main project APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-main-apk
+          path: main-apk/**/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  upload-editor-core-apk:
+    name: Upload Editor Core APK artifact
+    needs:
+      - build-editor-core-apk
+    if: needs.build-editor-core-apk.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download Editor Core APK staging artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: editor-core-apk-staging
+          path: editor-core-apk
+
+      - name: Publish Editor Core APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-editor-core-debug-apk
+          path: editor-core-apk/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
 
   # Verification runs independently from APK assembly because it checks the same
   # commit and does not consume APK outputs. This lets both expensive jobs run in parallel.
@@ -450,7 +526,10 @@ jobs:
       startsWith(github.head_ref, 'renovate/') &&
       contains(github.event.pull_request.labels.*.name, 'sdk-library')
     needs:
-      - build
+      - build-main-apk
+      - build-editor-core-apk
+      - upload-main-apk
+      - upload-editor-core-apk
       - tests
     runs-on: ubuntu-24.04
     permissions:
