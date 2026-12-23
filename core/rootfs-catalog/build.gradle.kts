@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    implementation(libs.common.brotli.dec)
     testImplementation(libs.tests.junit)
     testImplementation(libs.tests.robolectric)
 }
