@@ -7,7 +7,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import com.google.android.material.color.DynamicColors
 import com.zerostudio.idea.terminal.libcommons.isDarkMode
 import com.zerostudio.idea.terminal.settings.Settings
-import com.zerostudio.idea.terminal.core.R
+import com.zerostudio.idea.terminal.R
 
 /**
  * A basic helper for applying the correct theme in the app. it manage XML Theme.
