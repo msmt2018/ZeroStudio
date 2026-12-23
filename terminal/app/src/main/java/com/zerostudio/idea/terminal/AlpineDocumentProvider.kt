@@ -26,7 +26,7 @@ import java.io.IOException
 import java.util.Collections
 import java.util.LinkedList
 import java.util.Locale
-import com.zerostudio.idea.terminal.core.R as CoreR
+import com.zerostudio.idea.resources.R as CoreR
 import com.zerostudio.idea.terminal.model.WorkingMode
 
 class AlpineDocumentProvider : DocumentsProvider() {
@@ -252,7 +252,7 @@ class AlpineDocumentProvider : DocumentsProvider() {
         row.add(DocumentsContract.Document.COLUMN_MIME_TYPE, mimeType)
         row.add(DocumentsContract.Document.COLUMN_LAST_MODIFIED, file.lastModified())
         row.add(DocumentsContract.Document.COLUMN_FLAGS, flags)
-        row.add(DocumentsContract.Document.COLUMN_ICON, R.mipmap.ic_launcher)
+        row.add(DocumentsContract.Document.COLUMN_ICON, CoreR.mipmap.ic_launcher)
     }
 
     companion object {
