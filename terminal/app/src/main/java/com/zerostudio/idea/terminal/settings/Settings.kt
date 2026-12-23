@@ -78,6 +78,16 @@ object Settings {
         get() = Preference.getString(key = "debian_distribution_version", default = "bookworm")
         set(value) = Preference.setString(key = "debian_distribution_version", value)
 
+    /** Whether a validated HTTPS archive URL overrides the selected RootFS catalog entry. */
+    var use_custom_rootfs_url
+        get() = Preference.getBoolean(key = "use_custom_rootfs_url", default = false)
+        set(value) = Preference.setBoolean(key = "use_custom_rootfs_url", value)
+
+    /** User-supplied HTTPS RootFS archive URL; validation is performed by the catalog resolver. */
+    var custom_rootfs_url
+        get() = Preference.getString(key = "custom_rootfs_url", default = "")
+        set(value) = Preference.setString(key = "custom_rootfs_url", value)
+
     var input_mode
         get() = Preference.getInt(key = "input_mode", default = InputMode.DEFAULT)
         set(value) = Preference.setInt(key = "input_mode", value)
