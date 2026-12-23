@@ -144,9 +144,9 @@ object strings {
     @JvmField val virtual_keys: Int = R.string.virtual_keys
     @JvmField val virtual_keys_desc: Int = R.string.virtual_keys_desc
     @JvmField val wallpaper_alpha: Int = R.string.wallpaper_alpha
-    @JvmField val about_termix_title: Int = com.zerostudio.idea.resources.R.string.about_termix_title
-    @JvmField val about_termix_summary: Int = com.zerostudio.idea.resources.R.string.about_termix_summary
-    @JvmField val about_termix_version_only: Int = com.zerostudio.idea.resources.R.string.about_termix_version_only
+    @JvmField val about_termix_title: Int = R.string.about_termix_title
+    @JvmField val about_termix_summary: Int = R.string.about_termix_summary
+    @JvmField val about_termix_version_only: Int = R.string.about_termix_version_only
 }
 
 /** Singular legacy resource accessor retained by older terminal call sites. */
