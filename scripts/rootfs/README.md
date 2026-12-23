@@ -1,7 +1,7 @@
 # Rootfs source index
 
 The app bundles a compact installable-archive index at
-`core/rootfs-catalog/src/main/assets/rootfs-archives.json.gz`. The shared
+`core/rootfs-catalog/src/main/assets/rootfs-archives.bin`. The shared
 `:core:rootfs-catalog` Android library reads it and derives distribution,
 release, profile, architecture and build metadata from canonical URLs.
 Terminal and ChatAI Workspace both consume this shared catalogue.
@@ -14,7 +14,7 @@ Place `merged_ubuntu_base_all_files.csv` in the repository root, then run:
 python3 tools/rootfs/import_merged_catalog.py \
   --input merged_ubuntu_base_all_files.csv \
   --output tools/rootfs/rootfs-sources.generated.json \
-  --gzip-output core/rootfs-catalog/src/main/assets/rootfs-archives.json.gz \
+  --gzip-output core/rootfs-catalog/src/main/assets/rootfs-archives.bin \
   --resource-gzip-output core/rootfs-catalog/src/main/assets/rootfs-source-urls.bin
 
 python3 -m unittest discover -s tools/rootfs -p 'test_*.py'
@@ -22,8 +22,8 @@ python3 -m unittest discover -s tools/rootfs -p 'test_*.py'
 
 The full JSON output preserves every valid HTTP(S) URL and classifies supporting
 checksums, signatures, manifests, zsync and other resources. The additional
-`rootfs-source-urls.json.gz` asset retains all source URLs in a compact list;
-`rootfs-archives.json.gz` contains only directly installable tar Rootfs archives.
+`rootfs-source-urls.bin` asset retains all source URLs in a compact list;
+`rootfs-archives.bin` contains only directly installable tar Rootfs archives.
 The runtime archive schema stores compact tuples `[url, lastModified, size]`; the app
 derives all other metadata from the URL.
 
