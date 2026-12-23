@@ -43,11 +43,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.zerostudio.idea.terminal.core.R
+import com.zerostudio.idea.terminal.R
+import com.zerostudio.idea.terminal.core.R as CoreR
 import com.zerostudio.idea.terminal.update.AppUpdateState
 import com.zerostudio.idea.terminal.update.GitHubAppUpdater
 import com.zerostudio.idea.terminal.update.GitHubRelease
 import com.zerostudio.idea.terminal.update.UpdateError
+import com.zerostudio.idea.terminal.resources.string
 import java.io.File
 
 @Suppress("DEPRECATION")
@@ -72,7 +74,7 @@ internal fun AboutTermix(updater: GitHubAppUpdater?) {
             Box(Modifier.size(88.dp).clip(RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
                 // The launcher foreground includes transparent padding for the adaptive icon mask.
                 Image(
-                    painter = painterResource(R.mipmap.ic_launcher_foreground),
+                    painter = painterResource(CoreR.drawable.ic_launcher_fg_vector),
                     contentDescription = null,
                     modifier = Modifier.requiredSize(136.dp),
                 )
