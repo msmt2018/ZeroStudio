@@ -1,0 +1,689 @@
+<!DOCTYPE html><html lang="zh-CN"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZeroStudio — 安装与初始化</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'swatch-sakura': '#F2B8C6',
+        'swatch-bay': '#4378A2',
+        'swatch-meadow': '#627F55',
+        'swatch-autumn': '#E6A938',
+        'swatch-neutral': '#2B2B2B',
+        'swatch-minimal': '#F5F6F7',
+        'swatch-polar': '#4C5E6B',
+        'swatch-coral': '#E86A42',
+        'swatch-violet': '#7C4DFF',
+        'swatch-teal': '#2A8C82',
+        'swatch-crimson': '#B83B5E',
+        'swatch-indigo': '#3B4CCA',
+        'swatch-amber': '#9C6644',
+        'swatch-ice': '#56CFE1',
+        'swatch-gold': '#C9A227',
+        'monet-lily-primary': '#6E8FA3',
+        'monet-lily-secondary': '#A8C3B8',
+        'monet-lily-tertiary': '#D7B4C4',
+        'monet-sunrise-primary': '#D97B48',
+        'monet-sunrise-secondary': '#6A8196',
+        'monet-sunrise-tertiary': '#E5B88B',
+        'monet-haystack-primary': '#C88D55',
+        'monet-haystack-secondary': '#7C6A87',
+        'monet-haystack-tertiary': '#E8C597',
+        'monet-giverny-primary': '#5D8A66',
+        'monet-giverny-secondary': '#C97B93',
+        'monet-giverny-tertiary': '#D6CFA8',
+        'monet-rouen-primary': '#8C7AA8',
+        'monet-rouen-secondary': '#C4A484',
+        'monet-rouen-tertiary': '#5B6B82',
+        'monet-venice-primary': '#B85A6C',
+        'monet-venice-secondary': '#5C7FA3',
+        'monet-venice-tertiary': '#E3B26F',
+        'amoled-black': '#000000',
+        'light-primary': '#4F378A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#6750A4',
+        'light-on-primary-container': '#E0D2FF',
+        'light-secondary': '#63597C',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E1D4FD',
+        'light-on-secondary-container': '#1F1635',
+        'light-tertiary': '#765B00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#C9A74D',
+        'light-on-tertiary-container': '#241A00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#410002',
+        'light-background': '#FDF7FF',
+        'light-on-background': '#1D1B20',
+        'light-surface': '#FDF7FF',
+        'light-surface-dim': '#DED8E0',
+        'light-surface-bright': '#FDF7FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8F2FA',
+        'light-surface-container': '#F2ECF4',
+        'light-surface-container-high': '#ECE6EE',
+        'light-surface-container-highest': '#E6E0E9',
+        'light-on-surface': '#1D1B20',
+        'light-surface-variant': '#E7E0EE',
+        'light-on-surface-variant': '#494551',
+        'light-outline': '#7A7582',
+        'light-outline-variant': '#CBC4D2',
+        'light-inverse-surface': '#322F35',
+        'light-inverse-on-surface': '#F5EFF7',
+        'light-inverse-primary': '#CFBCFF',
+        'dark-primary': '#CFBCFF',
+        'dark-on-primary': '#381E72',
+        'dark-primary-container': '#6750A4',
+        'dark-on-primary-container': '#E0D2FF',
+        'dark-secondary': '#CDC0E9',
+        'dark-on-secondary': '#342B4B',
+        'dark-secondary-container': '#4D4465',
+        'dark-on-secondary-container': '#E9DDFF',
+        'dark-tertiary': '#E7C365',
+        'dark-on-tertiary': '#3E2E00',
+        'dark-tertiary-container': '#C9A74D',
+        'dark-on-tertiary-container': '#241A00',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#141218',
+        'dark-on-background': '#E6E0E9',
+        'dark-surface': '#141218',
+        'dark-surface-dim': '#141218',
+        'dark-surface-bright': '#3B383E',
+        'dark-surface-container-lowest': '#0F0D13',
+        'dark-surface-container-low': '#1D1B20',
+        'dark-surface-container': '#211F24',
+        'dark-surface-container-high': '#2B292F',
+        'dark-surface-container-highest': '#36343A',
+        'dark-on-surface': '#E6E0E9',
+        'dark-surface-variant': '#494551',
+        'dark-on-surface-variant': '#CBC4D2',
+        'dark-outline': '#948E9C',
+        'dark-outline-variant': '#494551',
+        'dark-inverse-surface': '#E6E0E9',
+        'dark-inverse-on-surface': '#322F35',
+        'dark-inverse-primary': '#6750A4',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '500' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0.15px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'ripple-expand': '350ms',
+        'surface-enter': '280ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'ripple-expand': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'cubic-bezier(0.2, 0, 0, 1)',
+        'ripple-expand': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@500;600;700&amp;family=Source+Code+Pro:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .ambient-stage { --px: 0px; --py: 0px; }
+    @keyframes orb-drift-a { 0%, 100% { transform: translate3d(calc(var(--px) * 0.5), calc(var(--py) * 0.5), 0) scale(1); } 50% { transform: translate3d(calc(var(--px) * 0.5 + 16px), calc(var(--py) * 0.5 - 16px), 0) scale(1.07); } }
+    @keyframes liquid-flow { 0% { transform: translateX(-120%) skewX(-18deg); opacity: 0.15; } 45% { opacity: 0.55; } 100% { transform: translateX(220%) skewX(-18deg); opacity: 0.15; } }
+    .orb-a { animation: orb-drift-a 12s ease-in-out infinite; will-change: transform; }
+    .liquid-glass-pill { position: relative; overflow: hidden; backdrop-filter: blur(18px) saturate(185%); -webkit-backdrop-filter: blur(18px) saturate(185%); background: linear-gradient(135deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.28) 100%); border: 1px solid rgba(255, 255, 255, 0.65); box-shadow: 0 8px 24px -6px rgba(79, 55, 138, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.8); transition: transform 150ms cubic-bezier(0.2, 0, 0, 1); }
+    .dark .liquid-glass-pill { background: linear-gradient(135deg, rgba(207, 188, 255, 0.16) 0%, rgba(33, 31, 36, 0.55) 100%); border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: 0 10px 28px -6px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 255, 255, 0.22); }
+    .liquid-glass-card { backdrop-filter: blur(16px) saturate(170%); -webkit-backdrop-filter: blur(16px) saturate(170%); background: rgba(255, 255, 255, 0.74); border: 1px solid rgba(255, 255, 255, 0.78); box-shadow: 0 6px 20px -6px rgba(79, 55, 138, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.85); }
+    .dark .liquid-glass-card { background: rgba(33, 31, 36, 0.74); border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.12); }
+    .liquid-well { padding: 4px; border-radius: 20px; background: rgba(230, 224, 233, 0.55); border: 1px solid rgba(255, 255, 255, 0.72); box-shadow: inset 0 2px 6px rgba(79, 55, 138, 0.16), inset 0 -1px 2px rgba(255, 255, 255, 0.85), 0 4px 16px -4px rgba(79, 55, 138, 0.08); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .dark .liquid-well { background: rgba(15, 13, 19, 0.65); border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.65), inset 0 -1px 1px rgba(255, 255, 255, 0.12), 0 6px 20px -6px rgba(0, 0, 0, 0.45); }
+    .liquid-glass-cta { position: relative; overflow: hidden; backdrop-filter: blur(24px) saturate(210%); -webkit-backdrop-filter: blur(24px) saturate(210%); background: linear-gradient(145deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.42) 52%, rgba(255, 255, 255, 0.66) 100%); border: 1px solid rgba(255, 255, 255, 0.88); box-shadow: 0 10px 24px -8px rgba(79, 55, 138, 0.18), inset 0 2px 3px rgba(255, 255, 255, 0.95), inset 0 -2px 4px rgba(79, 55, 138, 0.10); transition: transform 150ms cubic-bezier(0.2, 0, 0, 1); }
+    .dark .liquid-glass-cta { background: linear-gradient(145deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.06) 52%, rgba(255, 255, 255, 0.15) 100%); border: 1px solid rgba(255, 255, 255, 0.28); box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.50), inset 0 1.5px 2px rgba(255, 255, 255, 0.35), inset 0 -2px 4px rgba(0, 0, 0, 0.35); }
+    .liquid-glass-cta::after { content: ""; position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent); animation: liquid-flow 4.2s ease-in-out infinite; pointer-events: none; }
+    .squircle-progress-btn { position: relative; border-radius: 18px; backdrop-filter: blur(20px) saturate(195%); -webkit-backdrop-filter: blur(20px) saturate(195%); background: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.56) 100%); border: 1.5px solid rgba(234, 179, 8, 0.42); box-shadow: 0 8px 20px -6px rgba(234, 179, 8, 0.18), inset 0 1.5px 2px rgba(255, 255, 255, 0.95); transition: transform 150ms cubic-bezier(0.2, 0, 0, 1); }
+    .dark .squircle-progress-btn { background: linear-gradient(145deg, rgba(45, 42, 50, 0.82) 0%, rgba(24, 22, 28, 0.72) 100%); border: 1.5px solid rgba(250, 204, 21, 0.36); box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.50), inset 0 1px 1.5px rgba(255, 255, 255, 0.18); }
+    .squircle-track-done { stroke: rgba(234, 179, 8, 0.34); }
+    .squircle-track-active { stroke: #EAB308; }
+    .circle-track-bg { stroke: rgba(120, 120, 128, 0.22); }
+    .dark .circle-track-bg { stroke: rgba(255, 255, 255, 0.16); }
+    .circle-progress-arc { transition: stroke-dashoffset 320ms cubic-bezier(0.2, 0, 0, 1), stroke 220ms ease; }
+    .m3-tooltip {
+      backdrop-filter: blur(18px) saturate(185%);
+      -webkit-backdrop-filter: blur(18px) saturate(185%);
+      box-shadow: 0 10px 28px -6px rgba(15, 13, 19, 0.22), 0 2px 8px -2px rgba(15, 13, 19, 0.12);
+      transition: opacity 200ms ease, transform 200ms cubic-bezier(0.2, 0, 0, 1);
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface font-body antialiased">
+  <div id="stage" class="ambient-stage relative min-h-[884px] flex flex-col justify-between overflow-hidden px-gutter-lg py-gutter-lg gap-gutter-md" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Ambient Background -->
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 overflow-hidden">
+      <div class="orb-a absolute -top-24 right-0 w-72 h-72 rounded-full bg-swatch-sakura/30 dark:bg-dark-primary-container/30 blur-3xl"></div>
+      <div class="orb-a absolute bottom-10 -left-20 w-80 h-80 rounded-full bg-light-secondary-container/60 dark:bg-swatch-indigo/25 blur-3xl"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="relative z-10 flex items-center justify-between gap-gutter-md">
+      <div class="liquid-glass-pill inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded-full">
+        <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary"></span>
+        <span class="font-mono text-mono-sm tabular-nums text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">05 / 05</span>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm">
+        <button type="button" class="liquid-glass-pill inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant" onclick="triggerHaptic(&#39;TextHandleMove&#39;)">
+          <span class="material-symbols-outlined text-title-md">vibration</span>
+          <span id="haptic-label" class="font-mono text-mono-sm" data-design-text-token="mono-sm">Haptic Ready</span>
+        </button>
+        <button type="button" aria-label="切换深浅色主题" class="liquid-glass-pill w-10 h-10 rounded-full inline-flex items-center justify-center text-light-on-surface dark:text-dark-on-surface" onclick="toggleTheme()">
+          <span id="theme-icon" class="material-symbols-outlined text-title-lg">dark_mode</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative z-10 flex-1 flex flex-col gap-gutter-md">
+
+      <!-- 1. Hero Header -->
+      <section class="flex items-center gap-gutter-md pt-gutter-xs">
+        <div class="w-16 h-16 shrink-0 rounded-2xl liquid-glass-card flex items-center justify-center p-1.5">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrByh4pF3jQ15H36xiNo3Tfv5BHS0WEzcnjKWv8wGR9M1fkz54lvfzGwZjiodGz0TBSE637dPdhlFpO2XKxze-LoiCAHnOP4sB3ssY9KjXnN9LBV2J5MiG2V_-rFwpnFaJmoOEQ0eeARlcEs8_SALGAhcRK0M3M7SnYvFOx6e5k_mSGXslP2oj9vfoAFiJAVmBFJSQEoC3pbR_Ef6ZjfhsrN1ypUf1GbeK6-3yGu1XPfNCx66cmWBV-2ZPc" alt="ZeroStudio 安装与初始化 3D 插画" class="w-full h-full object-contain drop-shadow-md select-none">
+        </div>
+        <div class="flex flex-col gap-0.5 min-w-0">
+          <h1 class="font-display text-display-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="display-lg-mobile">安装与初始化</h1>
+          <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">确认清单后一键部署本地开发环境。</p>
+        </div>
+      </section>
+
+      <!-- 2. Installation Manifest Widget (安装清单控件 - 移除文件大小计算) -->
+      <section aria-label="安装清单" class="liquid-glass-card rounded-2xl overflow-hidden flex flex-col">
+        <div class="px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm border-b border-light-outline-variant/40 dark:border-dark-outline-variant/30">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary">inventory_2</span>
+            <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">安装清单</span>
+          </div>
+          <span class="px-gutter-sm py-0.5 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-mono text-mono-sm" data-design-text-token="mono-sm">4 项已选</span>
+        </div>
+
+        <div class="divide-y divide-light-outline-variant/30 dark:divide-dark-outline-variant/25">
+          <div class="px-gutter-md py-2 flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary">dns</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">容器与系统</span>
+            </div>
+            <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">PRoot · Ubuntu 24.04</span>
+          </div>
+
+          <div class="px-gutter-md py-2 flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary">android</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">SDK &amp; Build</span>
+            </div>
+            <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">API 35 · 35.0.0</span>
+          </div>
+
+          <div class="px-gutter-md py-2 flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary">memory</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">原生编译链</span>
+            </div>
+            <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">NDK r27c · CMake 3.30</span>
+          </div>
+
+          <div class="px-gutter-md py-2 flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary">local_cafe</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">SDKMAN! JDK</span>
+            </div>
+            <span class="inline-flex items-center gap-1.5 font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+              21.0.13.1+2-zulu
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Deployment State Machine, Telemetry & Terminal Mini-Window -->
+      <section class="liquid-glass-card rounded-2xl p-gutter-md flex flex-col gap-gutter-sm">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-xs min-w-0">
+            <span class="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary shrink-0"></span>
+            <span id="stage-status" class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-md">等待开始部署</span>
+          </div>
+          <div class="flex items-center gap-gutter-xs shrink-0">
+            <span id="fsm-badge" class="px-2 py-0.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant font-mono text-mono-sm" data-design-text-token="mono-sm">FSM: IDLE</span>
+            <span id="progress-pct" class="font-mono text-mono-sm tabular-nums text-light-primary dark:text-dark-primary" data-design-text-token="mono-sm">0%</span>
+          </div>
+        </div>
+
+        <div class="w-full h-1.5 rounded-full bg-light-surface-container-highest dark:bg-dark-surface-container-highest overflow-hidden">
+          <div id="progress-fill" style="transform: scaleX(0.03);" class="h-full w-full rounded-full bg-light-primary dark:bg-dark-primary transition-transform duration-surface-enter ease-surface-enter origin-left"></div>
+        </div>
+
+        <!-- Telemetry Strip: Network Type, ABI, Download Speed -->
+        <div class="grid grid-cols-3 gap-gutter-xs">
+          <div class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-high px-2 py-1.5 flex items-center gap-1.5 min-w-0">
+            <span class="material-symbols-outlined text-label-lg text-light-primary dark:text-dark-primary shrink-0">wifi</span>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">网络</span>
+              <span id="net-type" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="mono-sm">Wi-Fi 6</span>
+            </div>
+          </div>
+
+          <div class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-high px-2 py-1.5 flex items-center gap-1.5 min-w-0">
+            <span class="material-symbols-outlined text-label-lg text-light-primary dark:text-dark-primary shrink-0">developer_board</span>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">ABI</span>
+              <span id="abi-arch" class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="mono-sm">arm64-v8a</span>
+            </div>
+          </div>
+
+          <div class="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-high px-2 py-1.5 flex items-center gap-1.5 min-w-0">
+            <span class="material-symbols-outlined text-label-lg text-light-primary dark:text-dark-primary shrink-0">speed</span>
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">速率</span>
+              <span id="dl-speed" class="font-mono text-mono-sm tabular-nums text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="mono-sm">0.0 MB/s</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Minimalist 4-Node Stepper -->
+        <div class="grid grid-cols-4 gap-gutter-xs py-0.5">
+          <div id="step-chip-1" class="flex items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span id="step-icon-1" class="material-symbols-outlined text-label-lg">radio_button_unchecked</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Rootfs</span>
+          </div>
+          <div id="step-chip-2" class="flex items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span id="step-icon-2" class="material-symbols-outlined text-label-lg">radio_button_unchecked</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">前置包</span>
+          </div>
+          <div id="step-chip-3" class="flex items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span id="step-icon-3" class="material-symbols-outlined text-label-lg">radio_button_unchecked</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">JDK</span>
+          </div>
+          <div id="step-chip-4" class="flex items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            <span id="step-icon-4" class="material-symbols-outlined text-label-lg">radio_button_unchecked</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">工具链</span>
+          </div>
+        </div>
+
+        <!-- Embedded Compact Terminal Mini-Window (终端小窗口) -->
+        <div aria-label="终端小窗口" class="rounded-xl bg-dark-surface-container-lowest text-dark-on-surface p-gutter-sm border border-dark-outline-variant/80 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between pb-1.5 border-b border-dark-outline-variant/50">
+            <div class="flex items-center gap-gutter-xs min-w-0">
+              <span class="material-symbols-outlined text-label-lg text-dark-primary shrink-0">terminal</span>
+              <span class="font-mono text-mono-sm text-dark-primary truncate" data-design-text-token="mono-sm">zerostudio@android:~$ bootstrap-all</span>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button id="btn-toggle-cmd-input" type="button" class="whitespace-nowrap px-2.5 py-0.5 rounded-full bg-dark-surface-container-high font-mono text-mono-sm text-dark-on-surface-variant hover:text-dark-primary inline-flex items-center gap-1" onclick="toggleCmdInput()" data-design-text-token="mono-sm">
+                <span class="material-symbols-outlined text-label-sm">keyboard</span>
+                <span>命令</span>
+              </button>
+              <button id="btn-copy-logs" type="button" class="whitespace-nowrap px-2.5 py-0.5 rounded-full bg-dark-surface-container-high font-mono text-mono-sm text-dark-on-surface-variant hover:text-dark-primary inline-flex items-center gap-1" onclick="copyTerminalLogs()" data-design-text-token="mono-sm">
+                <span id="copy-logs-icon" class="material-symbols-outlined text-label-sm">content_copy</span>
+                <span id="copy-logs-label">复制</span>
+              </button>
+            </div>
+          </div>
+          <div id="term-lines" class="min-h-24 font-mono text-mono-sm tabular-nums flex flex-col gap-1 leading-relaxed text-dark-on-surface-variant">
+            <span data-design-text-token="mono-sm">[fsm:IDLE] abi=arm64-v8a · net=Wi-Fi 6 · proot=ubuntu-24.04</span>
+            <span class="text-dark-primary" data-design-text-token="mono-sm">[wait] 点击下方「开始安装」触发状态机部署</span>
+          </div>
+          <div id="term-cmd-bar" hidden class="pt-1.5 border-t border-dark-outline-variant/50 flex items-center gap-1.5">
+            <span class="font-mono text-mono-sm text-dark-primary shrink-0" data-design-text-token="mono-sm">$</span>
+            <input id="term-cmd-input" type="text" placeholder="输入命令，例如 uname -m" onkeydown="if(event.key===&#39;Enter&#39;)runCustomCmd()" class="flex-1 min-w-0 bg-transparent border-0 p-0 font-mono text-mono-sm text-dark-on-surface placeholder:text-dark-on-surface-variant/60 focus:ring-0">
+            <button type="button" onclick="runCustomCmd()" class="shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-dark-primary text-dark-on-primary font-mono text-mono-sm" data-design-text-token="mono-sm">执行</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Dock: Back + Morphing Dual-State Button (Rounded Rect <-> Circular Progress + M3 Tooltip) -->
+    <footer id="bottom-nav-dock" class="relative z-20 flex items-center justify-between gap-gutter-md pb-gutter-xs min-h-14">
+      <button id="btn-prev-page" type="button" aria-label="上一页，当前第 5 页" class="squircle-progress-btn w-14 h-14 inline-flex items-center justify-center shrink-0 text-light-on-surface dark:text-dark-on-surface" onclick="triggerHaptic(&#39;SegmentTick&#39;)">
+        <svg viewBox="0 0 56 56" class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+          <path d="M 31.5 6 L 37 6 A 13 13 0 0 1 50 19 L 50 24.5" fill="none" stroke-width="3.2" stroke-linecap="round" class="squircle-track-done"></path>
+          <path d="M 50 31.5 L 50 37 A 13 13 0 0 1 37 50 L 31.5 50" fill="none" stroke-width="3.2" stroke-linecap="round" class="squircle-track-done"></path>
+          <path d="M 24.5 50 L 19 50 A 13 13 0 0 1 6 37 L 6 31.5" fill="none" stroke-width="3.2" stroke-linecap="round" class="squircle-track-done"></path>
+          <path d="M 6 24.5 L 6 19 A 13 13 0 0 1 19 6 L 24.5 6" fill="none" stroke-width="3.2" stroke-linecap="round" class="squircle-track-active"></path>
+        </svg>
+        <span class="material-symbols-outlined text-title-lg relative z-10">chevron_left</span>
+      </button>
+
+      <div id="dual-action-anchor" class="relative flex-1 flex justify-center">
+        <!-- Material 3 Tooltip Bubble (TooltipBox above button) -->
+        <div id="m3-tooltip-bubble" role="status" hidden class="m3-tooltip absolute bottom-full mb-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-xl px-3 py-1.5 border flex items-center gap-1.5 bg-light-inverse-surface/95 dark:bg-dark-surface-container-highest/95 text-light-inverse-on-surface dark:text-dark-on-surface border-white/20">
+          <span id="tooltip-dot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+          <span id="tooltip-text" class="font-label text-label-sm" data-design-text-token="label-sm">正在部署 · 0%</span>
+          <span id="tooltip-caret" aria-hidden="true" class="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2.5 h-2.5 rotate-45 bg-inherit border-r border-b border-inherit"></span>
+        </div>
+
+        <div id="dual-action-well" class="liquid-well w-full transition-all duration-300">
+          <button id="btn-dual-action" type="button" data-state="IDLE" onclick="handleDualAction()" class="liquid-glass-cta relative w-full h-12 rounded-2xl px-gutter-lg flex items-center justify-between text-light-on-surface dark:text-dark-on-surface active:scale-98 transition-all duration-300">
+            <!-- Inset Circular Progress Ring (shown when morphed to circle) -->
+            <svg id="circle-progress-svg" viewBox="0 0 56 56" hidden class="absolute inset-0 w-full h-full pointer-events-none -rotate-90" aria-hidden="true">
+              <circle cx="28" cy="28" r="22.5" fill="none" stroke-width="3.2" class="circle-track-bg"></circle>
+              <circle id="circle-progress-arc" cx="28" cy="28" r="22.5" fill="none" stroke-width="3.2" stroke-linecap="round" stroke="#EAB308" stroke-dasharray="141.37" stroke-dashoffset="141.37" class="circle-progress-arc"></circle>
+            </svg>
+
+            <span id="dual-action-label" class="font-title text-title-md relative z-10" data-design-text-token="title-md">开始安装</span>
+            <span id="dual-action-badge" class="relative z-10 w-8 h-8 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary inline-flex items-center justify-center shrink-0 transition-colors duration-200">
+              <span id="dual-action-icon" class="material-symbols-outlined text-title-md">play_arrow</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    var fsmState = 'IDLE';
+    var installTimers = [];
+    var CIRCUMFERENCE = 141.37;
+
+    function clearInstallTimers() {
+      installTimers.forEach(function (t) { clearTimeout(t); });
+      installTimers = [];
+    }
+    function triggerHaptic(type) {
+      var l = document.getElementById('haptic-label');
+      if (l) l.textContent = type;
+    }
+    function toggleTheme() {
+      var isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    }
+    function setStepState(idx, done) {
+      var icon = document.getElementById('step-icon-' + idx);
+      var chip = document.getElementById('step-chip-' + idx);
+      if (icon) icon.textContent = done ? 'check_circle' : 'radio_button_unchecked';
+      if (chip) {
+        chip.className = done
+          ? 'flex items-center justify-center gap-1 text-light-primary dark:text-dark-primary font-medium'
+          : 'flex items-center justify-center gap-1 text-light-on-surface-variant dark:text-dark-on-surface-variant';
+      }
+    }
+    function setCircleProgress(pctValue, strokeColor) {
+      var arc = document.getElementById('circle-progress-arc');
+      if (!arc) return;
+      var offset = CIRCUMFERENCE * (1 - Math.max(0, Math.min(100, pctValue)) / 100);
+      arc.style.strokeDashoffset = offset.toFixed(2);
+      if (strokeColor) arc.setAttribute('stroke', strokeColor);
+    }
+    function showTooltip(text, tone) {
+      var box = document.getElementById('m3-tooltip-bubble');
+      var dot = document.getElementById('tooltip-dot');
+      var lbl = document.getElementById('tooltip-text');
+      if (!box || !lbl) return;
+      lbl.textContent = text;
+      box.removeAttribute('hidden');
+      var toneMap = {
+        installing: { box: 'bg-slate-900/95 text-white border-amber-400/40', dot: 'bg-amber-400' },
+        success: { box: 'bg-emerald-950/95 text-emerald-50 border-emerald-400/50', dot: 'bg-emerald-400' },
+        interrupted: { box: 'bg-amber-950/95 text-amber-50 border-amber-400/50', dot: 'bg-amber-400' },
+        failed: { box: 'bg-red-950/95 text-red-50 border-red-400/50', dot: 'bg-red-400' }
+      };
+      var cfg = toneMap[tone] || toneMap.installing;
+      box.className = 'm3-tooltip absolute bottom-full mb-3 left-1/2 -translate-x-1/2 z-30 whitespace-nowrap rounded-xl px-3 py-1.5 border flex items-center gap-1.5 ' + cfg.box;
+      if (dot) dot.className = 'w-2 h-2 rounded-full shrink-0 ' + cfg.dot;
+    }
+    function hideTooltip() {
+      var box = document.getElementById('m3-tooltip-bubble');
+      if (box) box.setAttribute('hidden', '');
+    }
+    function setButtonShape(mode, badgeBgClass, iconName) {
+      var anchor = document.getElementById('dual-action-anchor');
+      var well = document.getElementById('dual-action-well');
+      var btn = document.getElementById('btn-dual-action');
+      var label = document.getElementById('dual-action-label');
+      var badge = document.getElementById('dual-action-badge');
+      var icon = document.getElementById('dual-action-icon');
+      var svg = document.getElementById('circle-progress-svg');
+
+      if (mode === 'circle') {
+        if (anchor) anchor.className = 'relative flex-1 flex justify-center';
+        if (well) {
+          well.className = 'liquid-well w-16 h-16 transition-all duration-300 flex items-center justify-center';
+          well.style.borderRadius = '9999px';
+        }
+        if (btn) btn.className = 'liquid-glass-cta relative w-14 h-14 rounded-full p-0 flex items-center justify-center text-light-on-surface dark:text-dark-on-surface active:scale-95 transition-all duration-300';
+        if (label) label.setAttribute('hidden', '');
+        if (svg) svg.removeAttribute('hidden');
+      } else {
+        if (anchor) anchor.className = 'relative flex-1 flex justify-center';
+        if (well) {
+          well.className = 'liquid-well w-full transition-all duration-300';
+          well.style.borderRadius = '20px';
+        }
+        if (btn) btn.className = 'liquid-glass-cta relative w-full h-12 rounded-2xl px-gutter-lg flex items-center justify-between text-light-on-surface dark:text-dark-on-surface active:scale-98 transition-all duration-300';
+        if (label) label.removeAttribute('hidden');
+        if (svg) svg.setAttribute('hidden', '');
+      }
+      if (badge && badgeBgClass) {
+        badge.className = 'relative z-10 w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 transition-colors duration-200 ' + badgeBgClass;
+      }
+      if (icon && iconName) icon.textContent = iconName;
+    }
+
+    function handleDualAction() {
+      if (fsmState === 'IDLE' || fsmState === 'INTERRUPTED' || fsmState === 'FAILED') {
+        startInstall();
+      } else if (fsmState === 'INSTALLING') {
+        interruptInstall();
+      } else if (fsmState === 'READY') {
+        launchMainActivity();
+      }
+    }
+
+    function interruptInstall() {
+      clearInstallTimers();
+      fsmState = 'INTERRUPTED';
+      triggerHaptic('Reject');
+      setCircleProgress(55, '#F59E0B');
+      setButtonShape('circle', 'bg-amber-500 text-white', 'pause');
+      showTooltip('安装已中断 · 点击圆形按钮重试', 'interrupted');
+      document.getElementById('fsm-badge').textContent = 'FSM: PAUSED';
+      document.getElementById('dl-speed').textContent = '0.0 MB/s';
+      document.getElementById('stage-status').textContent = '安装已中断，等待重试';
+      document.getElementById('term-lines').innerHTML += '<span class="text-amber-400" data-design-text-token="mono-sm">[fsm:PAUSED] 用户手动中断安装，点击重试</span>';
+    }
+
+    function simulateFailure() {
+      clearInstallTimers();
+      var prevBtn = document.getElementById('btn-prev-page');
+      if (prevBtn) prevBtn.setAttribute('hidden', '');
+      fsmState = 'FAILED';
+      triggerHaptic('Reject');
+      setButtonShape('circle', 'bg-red-500 text-white', 'error');
+      setCircleProgress(68, '#EF4444');
+      showTooltip('安装失败：镜像校验超时 · 点击重试', 'failed');
+      document.getElementById('fsm-badge').textContent = 'FSM: ERROR';
+      document.getElementById('dl-speed').textContent = '超时';
+      document.getElementById('stage-status').textContent = '安装失败，请检查网络后重试';
+      document.getElementById('term-lines').innerHTML += '<span class="text-red-400" data-design-text-token="mono-sm">[fsm:ERROR] E_CONN_TIMEOUT: 点击底部红色圆形按钮重试</span>';
+    }
+
+    function startInstall() {
+      clearInstallTimers();
+      fsmState = 'INSTALLING';
+      triggerHaptic('ToggleOn');
+
+      var prevBtn = document.getElementById('btn-prev-page');
+      var dualBtn = document.getElementById('btn-dual-action');
+      var dualLabel = document.getElementById('dual-action-label');
+      var fsmBadge = document.getElementById('fsm-badge');
+      var dlSpeed = document.getElementById('dl-speed');
+
+      // 点击开始安装后隐藏上一页按钮，按钮变形为圆形并内嵌进度条（点击可中断）
+      if (prevBtn) prevBtn.setAttribute('hidden', '');
+      if (dualBtn) dualBtn.setAttribute('data-state', 'INSTALLING');
+      setButtonShape('circle', 'bg-amber-500 text-white', 'hourglass_top');
+      setCircleProgress(25, '#EAB308');
+      showTooltip('正在部署 Rootfs · 25%（点击可中断）', 'installing');
+
+      var fill = document.getElementById('progress-fill');
+      var pct = document.getElementById('progress-pct');
+      var status = document.getElementById('stage-status');
+      var lines = document.getElementById('term-lines');
+
+      [1, 2, 3, 4].forEach(function (i) { setStepState(i, false); });
+      fill.style.transform = 'scaleX(0.25)';
+      pct.textContent = '25%';
+      if (fsmBadge) fsmBadge.textContent = 'FSM: ROOTFS';
+      if (dlSpeed) dlSpeed.textContent = '18.4 MB/s';
+      status.textContent = '正在部署 Ubuntu 24.04 Rootfs...';
+      lines.innerHTML = '<span data-design-text-token="mono-sm">[fsm:ROOTFS] proot ubuntu-24.04 (arm64-v8a) @ 18.4 MB/s</span>';
+
+      installTimers.push(setTimeout(function () {
+        setStepState(1, true);
+        fill.style.transform = 'scaleX(0.55)';
+        pct.textContent = '55%';
+        setCircleProgress(55, '#EAB308');
+        showTooltip('正在安装前置软件包 · 55%', 'installing');
+        if (fsmBadge) fsmBadge.textContent = 'FSM: APT_PKG';
+        if (dlSpeed) dlSpeed.textContent = '24.6 MB/s';
+        status.textContent = '正在安装 SDKMAN 前置软件包...';
+        lines.innerHTML += '<span data-design-text-token="mono-sm">[fsm:APT_PKG] apt install unzip zip curl wget tar git ... OK</span>';
+      }, 500));
+
+      installTimers.push(setTimeout(function () {
+        setStepState(2, true);
+        fill.style.transform = 'scaleX(0.82)';
+        pct.textContent = '82%';
+        setCircleProgress(82, '#EAB308');
+        showTooltip('正在配置 Zulu JDK · 82%', 'installing');
+        if (fsmBadge) fsmBadge.textContent = 'FSM: SDK_JDK';
+        if (dlSpeed) dlSpeed.textContent = '14.2 MB/s';
+        status.textContent = '正在执行 sdk i 21.0.13.1+2-zulu...';
+        lines.innerHTML += '<span data-design-text-token="mono-sm">[fsm:SDK_JDK] sdk i 21.0.13.1+2-zulu @ 14.2 MB/s ... OK</span>';
+      }, 1000));
+
+      installTimers.push(setTimeout(function () {
+        setStepState(3, true);
+        setStepState(4, true);
+        fill.style.transform = 'scaleX(1)';
+        pct.textContent = '100%';
+        fsmState = 'SUCCESS';
+        setCircleProgress(100, '#22C55E');
+        setButtonShape('circle', 'bg-emerald-500 text-white', 'check');
+        showTooltip('安装成功！全部环境已就绪', 'success');
+        if (fsmBadge) fsmBadge.textContent = 'FSM: READY';
+        if (dlSpeed) dlSpeed.textContent = '已完成';
+        status.textContent = '安装成功，环境初始化完成';
+        lines.innerHTML += '<span class="text-emerald-400" data-design-text-token="mono-sm">[fsm:READY] 全部就绪，即将切换至「进入主界面」</span>';
+        triggerHaptic('ToggleOn');
+
+        // 展示绿色成功反馈气泡后，恢复上一页按钮并切换回圆角长方形「进入主界面」状态按钮
+        installTimers.push(setTimeout(function () {
+          fsmState = 'READY';
+          if (prevBtn) prevBtn.removeAttribute('hidden');
+          if (dualBtn) dualBtn.setAttribute('data-state', 'READY');
+          if (dualLabel) dualLabel.textContent = '进入主界面';
+          setButtonShape('rect', 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary', 'rocket_launch');
+          hideTooltip();
+        }, 1200));
+      }, 1550));
+    }
+    function toggleCmdInput() {
+      var bar = document.getElementById('term-cmd-bar');
+      var btn = document.getElementById('btn-toggle-cmd-input');
+      var input = document.getElementById('term-cmd-input');
+      if (!bar) return;
+      var isHidden = bar.hasAttribute('hidden');
+      if (isHidden) {
+        bar.removeAttribute('hidden');
+        if (btn) btn.className = 'whitespace-nowrap px-2 py-0.5 rounded-full bg-dark-primary text-dark-on-primary font-mono text-mono-sm inline-flex items-center gap-1';
+        if (input) input.focus();
+      } else {
+        bar.setAttribute('hidden', '');
+        if (btn) btn.className = 'whitespace-nowrap px-2 py-0.5 rounded-full bg-dark-surface-container-high font-mono text-mono-sm text-dark-on-surface-variant hover:text-dark-primary inline-flex items-center gap-1';
+      }
+      triggerHaptic('SegmentTick');
+    }
+    function runCustomCmd() {
+      var input = document.getElementById('term-cmd-input');
+      var lines = document.getElementById('term-lines');
+      if (!input || !lines) return;
+      var cmd = input.value.trim();
+      if (!cmd) return;
+      var out = cmd === 'uname -m' ? 'aarch64 (arm64-v8a)'
+        : cmd.indexOf('sdk') === 0 ? '21.0.13.1+2-zulu [installed]'
+        : '[exec] ' + cmd + ' -> exit 0';
+      lines.innerHTML += '<span class="text-dark-primary" data-design-text-token="mono-sm">$ ' + cmd.replace(/</g, '&lt;') + '</span>'
+        + '<span data-design-text-token="mono-sm">' + out + '</span>';
+      input.value = '';
+      triggerHaptic('ToggleOn');
+    }
+    function copyTerminalLogs() {
+      var lines = document.getElementById('term-lines');
+      var icon = document.getElementById('copy-logs-icon');
+      var label = document.getElementById('copy-logs-label');
+      if (!lines) return;
+      var text = lines.innerText || lines.textContent || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(function () {});
+      }
+      if (icon) icon.textContent = 'check';
+      if (label) label.textContent = '已复制';
+      triggerHaptic('ToggleOn');
+      setTimeout(function () {
+        if (icon) icon.textContent = 'content_copy';
+        if (label) label.textContent = '复制';
+      }, 1500);
+    }
+    function launchMainActivity() {
+      triggerHaptic('ToggleOn');
+      document.getElementById('stage-status').textContent = '正在启动 MainActivity...';
+    }
+  </script>
+
+
+</body></html>
