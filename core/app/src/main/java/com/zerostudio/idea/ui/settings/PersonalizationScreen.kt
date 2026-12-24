@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import android.widget.Toast
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.weight
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioFoldAwareTwoPaneLayout
 import com.zerostudio.idea.common.compose.adaptive.rememberZeroStudioFoldableInfo
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioWindowClass
