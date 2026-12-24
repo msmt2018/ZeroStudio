@@ -384,6 +384,13 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
             }
             refreshSdkmanState()
           } catch (cancelled: CancellationException) {
+            _installState.update {
+              it.copy(
+                isInstalling = false,
+                phase = ToolchainDeploymentPhase.CANCELLED,
+                error = "后台部署任务已暂停"
+              )
+            }
             throw cancelled
           } catch (error: Exception) {
             _installState.update {

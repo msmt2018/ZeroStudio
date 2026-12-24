@@ -189,6 +189,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   init {
     TerminalRuntimeBootstrap.attach(applicationContext)
+    persistSelection()
     startMonitoring()
   }
 

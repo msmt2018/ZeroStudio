@@ -262,7 +262,11 @@ class RootfsSessionBootstrapper(context: Context) {
                 throw cancelled
             } catch (error: Exception) {
                 lastError = error
-                if (error.message?.contains("SHA-256 mismatch", ignoreCase = true) == true) {
+                if (
+                    error.message?.contains("SHA-256 mismatch", ignoreCase = true) == true ||
+                    error.message?.contains("Content-Range", ignoreCase = true) == true ||
+                    error.message?.contains("offset mismatch", ignoreCase = true) == true
+                ) {
                     partial.delete()
                 }
                 if (attempt < 2) kotlinx.coroutines.delay((attempt + 1) * 1_000L)

@@ -32,6 +32,7 @@ enum class ToolchainDeploymentPhase(val label: String) {
   INSTALLING_ANDROID_SDK("安装 Android SDK 工具链"),
   VERIFYING_TOOLCHAIN("验证开发工具链"),
   READY("部署完成"),
+  CANCELLED("已暂停"),
   FAILED("部署失败")
 }
 

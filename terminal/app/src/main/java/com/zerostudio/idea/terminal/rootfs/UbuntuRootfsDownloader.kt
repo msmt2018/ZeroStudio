@@ -165,7 +165,11 @@ object RootfsDownloader {
                 throw cancelled
             } catch (error: Exception) {
                 lastError = error
-                if (error.message?.contains("SHA-256 mismatch", ignoreCase = true) == true) {
+                if (
+                    error.message?.contains("SHA-256 mismatch", ignoreCase = true) == true ||
+                    error.message?.contains("Content-Range", ignoreCase = true) == true ||
+                    error.message?.contains("offset mismatch", ignoreCase = true) == true
+                ) {
                     partial.delete()
                 }
                 if (attempt == MAX_DOWNLOAD_ATTEMPTS) break
