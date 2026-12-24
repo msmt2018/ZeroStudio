@@ -6,6 +6,7 @@ import com.zerostudio.idea.editor.api.lsp.LspTransport
 import com.zerostudio.idea.editor.lsp.model.LspServerConnectionConfig
 import com.zerostudio.idea.editor.lsp.model.LspServerDefinition
 import com.zerostudio.idea.editor.lsp.model.TermuxCommandConfig
+import com.zerostudio.idea.editor.lsp.model.termuxBridge
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
