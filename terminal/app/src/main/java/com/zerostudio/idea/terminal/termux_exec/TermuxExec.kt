@@ -1,7 +1,9 @@
 package com.zerostudio.idea.terminal.termux_exec
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -116,9 +118,26 @@ fun runBashScript(
     )
 }
 
+private fun Context.hasActivityContext(): Boolean {
+    var current: Context? = this
+    while (current != null) {
+        if (current is Activity) return true
+        if (current !is ContextWrapper) return false
+        val base = current.baseContext
+        if (base === current) return false
+        current = base
+    }
+    return false
+}
+
 fun launchInternalTerminal(context: Context, terminalCommand: TerminalCommand) {
     pendingCommand = terminalCommand
-    context.startActivity(Intent(context, MainActivity::class.java))
+    val intent = Intent(context, MainActivity::class.java).apply {
+        if (!context.hasActivityContext()) {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+    }
+    context.startActivity(intent)
 }
 
 fun launchTermux(): Boolean {
