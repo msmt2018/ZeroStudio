@@ -144,9 +144,15 @@ class ToolchainInstallCoordinator(context: Context) {
     val sessionCreatedAt = System.currentTimeMillis()
 
     while (System.currentTimeMillis() < deadline) {
-      if (successMarker.isFile) break
-      if (errorMarker.isFile) {
-        val status = withContext(Dispatchers.IO) { errorMarker.readText().trim() }
+      val markerState = withContext(Dispatchers.IO) {
+        Triple(
+          successMarker.isFile,
+          errorMarker.takeIf { it.isFile }?.readText()?.trim(),
+          progressMarker.takeIf { it.isFile }?.readText()?.trim()?.toFloatOrNull()
+        )
+      }
+      if (markerState.first) break
+      markerState.second?.let { status ->
         error("Rootfs/toolchain installation failed with status " + status.ifBlank { "unknown" } + ".")
       }
 
@@ -162,9 +168,7 @@ class ToolchainInstallCoordinator(context: Context) {
         }
       }
 
-      val progress = withContext(Dispatchers.IO) {
-        progressMarker.takeIf { it.isFile }?.readText()?.trim()?.toFloatOrNull()
-      }
+      val progress = markerState.third
       progress?.let {
         val normalized = it.coerceIn(0f, 1f)
         onProgress(0.22f + normalized * 0.78f)

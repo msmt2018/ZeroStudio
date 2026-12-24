@@ -83,6 +83,7 @@ import com.zerostudio.idea.common.compose.components.SquircleProgressButton
 import com.zerostudio.idea.common.compose.theme.ZeroStudioExtendedTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioVisualTokens
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
+import com.zerostudio.idea.domain.usecase.toolchain.ToolchainDeploymentPhase
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel

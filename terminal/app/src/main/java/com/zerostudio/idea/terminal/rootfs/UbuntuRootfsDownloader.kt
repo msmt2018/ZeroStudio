@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -130,6 +131,7 @@ object RootfsDownloader {
                 lastError = error
                 partial.delete()
                 if (attempt == MAX_DOWNLOAD_ATTEMPTS) break
+                delay(attempt * 1_000L)
             }
         }
 

@@ -170,6 +170,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   val uiState: StateFlow<TerminalInitializationUiState> = _uiState.asStateFlow()
 
   private var monitorJob: Job? = null
+  private var refreshGeneration: Long = 0L
 
   private val sessionController = TerminalSessionController(applicationContext)
   private val _terminalSession = MutableStateFlow<TerminalSession?>(null)
@@ -426,12 +427,19 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   private suspend fun refreshOnce() {
     val current = _uiState.value
-    val distro = distros.first { it.id == current.selectedDistroId }
-    _uiState.update { it.copy(isChecking = true) }
+    val generation = ++refreshGeneration
+    val distro = distros.firstOrNull { it.id == current.selectedDistroId } ?: return
     runCatching {
       val ready = withContext(Dispatchers.IO) {
         Rootfs.isFilesDownloaded(distro.mode(current.rootMode))
       }
+      if (generation != refreshGeneration) return
+      val latest = _uiState.value
+      if (latest.selectedDistroId != current.selectedDistroId ||
+        latest.selectedVersion != current.selectedVersion ||
+        latest.rootMode != current.rootMode ||
+        latest.selectedBackendId != current.selectedBackendId
+      ) return
       _uiState.update {
         it.copy(
           runtimeReady = true,
@@ -441,6 +449,12 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
         )
       }
     }.onFailure { error ->
+      if (generation != refreshGeneration) return
+      val latest = _uiState.value
+      if (latest.selectedDistroId != current.selectedDistroId ||
+        latest.selectedVersion != current.selectedVersion ||
+        latest.rootMode != current.rootMode
+      ) return
       _uiState.update {
         it.copy(
           rootfsReady = false,

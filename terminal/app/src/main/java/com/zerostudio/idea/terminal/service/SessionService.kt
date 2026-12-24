@@ -113,7 +113,9 @@ class SessionService : Service() {
             operation: suspend ((String, Int?) -> Unit) -> Unit,
         ): String {
             val operationId = UUID.randomUUID().toString()
-            backgroundOperationJob?.cancel()
+            check(backgroundOperationJob?.isActive != true) {
+                "Another ZeroStudio deployment task is already running"
+            }
             backgroundOperation = BackgroundOperation(title, initialText, null)
             updateNotification()
             backgroundOperationJob = serviceScope.launch {

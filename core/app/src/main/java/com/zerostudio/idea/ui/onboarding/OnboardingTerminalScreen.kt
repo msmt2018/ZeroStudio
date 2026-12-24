@@ -268,9 +268,7 @@ fun OnboardingTerminalScreen(
               ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                   Text(
-                    when {
-                      else -> viewModel.versionLabel(selectedDistro.id, version)
-                    },
+                    viewModel.versionLabel(selectedDistro.id, version),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                   )
@@ -416,10 +414,3 @@ private fun BackendOptionCard(
   }
 }
 
-private fun distroVersionTitle(distroId: String, version: String): String? = when {
-  distroId == "ubuntu" && version == "24.04" -> "24.04 LTS (Noble)"
-  distroId == "ubuntu" && version == "22.04" -> "22.04 LTS (Jammy)"
-  distroId == "ubuntu" && version == "20.04" -> "20.04 LTS (Focal)"
-  distroId == "debian" && version.equals("bookworm", ignoreCase = true) -> "12 (Bookworm)"
-  else -> null
-}
