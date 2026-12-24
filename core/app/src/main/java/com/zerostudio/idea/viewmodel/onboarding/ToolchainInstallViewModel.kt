@@ -14,14 +14,12 @@ import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallCoordinator
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
-import com.zerostudio.idea.domain.usecase.toolchain.SdkmanRootfsCoordinator
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.utils.Environment
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -45,19 +43,11 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
   private val _sdkmanInstalled = MutableStateFlow(false)
   val sdkmanInstalled: StateFlow<Boolean> = _sdkmanInstalled.asStateFlow()
 
-  private val _sdkmanInstalling = MutableStateFlow(false)
-  val sdkmanInstalling: StateFlow<Boolean> = _sdkmanInstalling.asStateFlow()
-
   private val _sdkmanError = MutableStateFlow<String?>(null)
   val sdkmanError: StateFlow<String?> = _sdkmanError.asStateFlow()
 
-  private val _sdkmanJavaInstallingVersion = MutableStateFlow<String?>(null)
-  val sdkmanJavaInstallingVersion: StateFlow<String?> = _sdkmanJavaInstallingVersion.asStateFlow()
-
   private val _sdkmanSelectedJavaVersion = MutableStateFlow<String?>(null)
   val sdkmanSelectedJavaVersion: StateFlow<String?> = _sdkmanSelectedJavaVersion.asStateFlow()
-
-  private val sdkmanCoordinator by lazy { SdkmanRootfsCoordinator(getApplication()) }
 
   private val _treeNodes = MutableStateFlow<List<SdkTreeNode>>(emptyList())
   val treeNodes: StateFlow<List<SdkTreeNode>> = _treeNodes.asStateFlow()
@@ -99,83 +89,30 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
     _sdkmanError.value = message
   }
 
+  fun selectSdkmanJavaVersion(version: String) {
+    if (SdkmanJavaCatalog.contains(version)) {
+      _sdkmanSelectedJavaVersion.value = version
+      _sdkmanError.value = null
+    }
+  }
+
   fun refreshSdkmanState() {
     viewModelScope.launch(Dispatchers.IO) {
       runCatching {
         Environment.init(getApplication())
         _sdkmanJavaVersions.value = SdkmanJavaCatalog.releases.map { it.identifier }
         _sdkmanInstalled.value = Environment.SDKMAN_INIT_SCRIPT.isFile
-        _sdkmanSelectedJavaVersion.value = java.io.File(Environment.SDKMAN_DIR, "java-selected.txt")
-          .takeIf { it.isFile }
-          ?.readText()?.trim()?.takeIf { SdkmanJavaCatalog.contains(it) }
+        _sdkmanSelectedJavaVersion.value =
+          java.io.File(Environment.SDKMAN_DIR, "java-selected.txt")
+            .takeIf { it.isFile }
+            ?.readText()?.trim()?.takeIf { SdkmanJavaCatalog.contains(it) }
+            ?: _sdkmanSelectedJavaVersion.value
+            ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER
         _sdkmanError.value = null
       }.onFailure { error ->
         _sdkmanError.value = error.message ?: "Unable to read SDKMAN state"
       }
     }
-  }
-
-  fun installSdkman() {
-    if (_sdkmanInstalling.value) return
-    Environment.init(getApplication())
-    Environment.SDKMAN_INSTALL_MARKER.delete()
-    Environment.SDKMAN_INSTALL_ERROR.delete()
-
-    val launchError = sdkmanCoordinator.installSdkman()
-    if (launchError != null) {
-      _sdkmanError.value = launchError
-      return
-    }
-
-    _sdkmanInstalling.value = true
-    _sdkmanError.value = null
-    viewModelScope.launch {
-      val result = awaitSdkmanMarkers(
-        done = Environment.SDKMAN_INSTALL_MARKER,
-        error = Environment.SDKMAN_INSTALL_ERROR,
-        timeoutMillis = 20 * 60 * 1000L
-      )
-      _sdkmanInstalling.value = false
-      refreshSdkmanState()
-      if (result != null) _sdkmanError.value = result
-    }
-  }
-
-  fun installSdkmanJava(version: String) {
-    if (_sdkmanJavaInstallingVersion.value != null) return
-    val launchError = sdkmanCoordinator.installJava(version)
-    if (launchError != null) {
-      _sdkmanError.value = launchError
-      return
-    }
-
-    Environment.init(getApplication())
-    val done = sdkmanCoordinator.javaDoneMarker(version)
-    val error = sdkmanCoordinator.javaErrorMarker(version)
-    _sdkmanJavaInstallingVersion.value = version
-    _sdkmanError.value = null
-    viewModelScope.launch {
-      val result = awaitSdkmanMarkers(done = done, error = error, timeoutMillis = 30 * 60 * 1000L)
-      _sdkmanJavaInstallingVersion.value = null
-      refreshSdkmanState()
-      if (result != null) _sdkmanError.value = result
-    }
-  }
-
-  private suspend fun awaitSdkmanMarkers(
-    done: java.io.File,
-    error: java.io.File? = null,
-    timeoutMillis: Long
-  ): String? = withContext(Dispatchers.IO) {
-    val deadline = System.currentTimeMillis() + timeoutMillis
-    while (System.currentTimeMillis() < deadline) {
-      if (done.isFile) return@withContext null
-      if (error?.isFile == true) {
-        return@withContext error.readText().trim().ifBlank { "SDKMAN operation failed" }
-      }
-      delay(1000)
-    }
-    "SDKMAN operation timed out. Check the Terminal RootFS session."
   }
 
   fun loadData(mirrorUrl: String = currentMirror) {
@@ -361,14 +298,11 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
     _installState.value = ToolchainInstallUiState()
   }
 
-  fun installToolchain(options: ToolchainInstallOptions, rootfsReady: Boolean) {
+  fun installToolchain(
+    options: ToolchainInstallOptions,
+    terminalViewModel: TerminalInitializationViewModel
+  ) {
     if (_installState.value.isInstalling) return
-    if (!rootfsReady) {
-      _installState.value = ToolchainInstallUiState(
-        error = "Linux Rootfs 尚未就绪，已阻止工具链安装。请先完成 Rootfs 初始化。"
-      )
-      return
-    }
 
     selectSdkNode("build-tools", options.buildTools)
     selectSdkNode("ndk", options.ndkRevision)
@@ -386,6 +320,9 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
         ToolchainInstallCoordinator(getApplication()).install(
           tasks = tasks,
           options = options,
+          workingMode = terminalViewModel.selectedWorkingMode(),
+          backendId = terminalViewModel.selectedBackendId(),
+          createSession = terminalViewModel::createOnboardingSession,
           onProgress = { progress ->
             _installState.update { it.copy(progress = progress.coerceIn(0f, 1f)) }
           },
@@ -397,6 +334,7 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
         )
       }.onSuccess {
         _installState.update { it.copy(isInstalling = false, progress = 1f, isComplete = true, error = null) }
+        refreshSdkmanState()
       }.onFailure { error ->
         _installState.update {
           it.copy(

@@ -13,6 +13,7 @@ import com.zerostudio.idea.terminal.service.TerminalSessionController
 import com.zerostudio.idea.terminal.ui.components.EmbeddedTerminalClient
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.terminal.rootfs.RootfsSessionBootstrapper
+import com.zerostudio.idea.terminal.rootfs.RootfsSessionLaunchConfig
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
@@ -173,6 +174,41 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     }
   }
 
+  fun selectedWorkingMode(): Int {
+    val state = _uiState.value
+    return distros.first { it.id == state.selectedDistroId }.mode(state.rootMode)
+  }
+
+  fun selectedBackendId(): String = _uiState.value.selectedBackendId
+
+  suspend fun createOnboardingSession(launch: RootfsSessionLaunchConfig): TerminalSession {
+    val workingMode = selectedWorkingMode()
+    persistSelection()
+    activeSessionId?.let { previousId ->
+      runCatching { sessionController.terminateSession(previousId) }
+    }
+    val sessionId = "onboarding-install-${UUID.randomUUID()}"
+    val session = sessionController.createSession(
+      sessionId = sessionId,
+      workingMode = workingMode,
+      client = terminalClient,
+      initialCommand = launch.hostCommand,
+      environmentOverrides = launch.environmentOverrides,
+      runInitialCommandOnHost = true
+    )
+    activeSessionId = sessionId
+    _terminalSession.value = session
+    _uiState.update {
+      it.copy(
+        isPreparingRootfs = false,
+        preparationProgress = 1f,
+        sessionRequested = true,
+        error = null
+      )
+    }
+    return session
+  }
+
   fun openTerminalSession() {
     val state = _uiState.value
     if (state.isPreparingRootfs || (state.sessionRequested && !state.rootfsReady)) return
@@ -207,17 +243,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
             }
           }
         )
-        val sessionId = "onboarding-rootfs-${UUID.randomUUID()}"
-        val session = sessionController.createSession(
-          sessionId = sessionId,
-          workingMode = workingMode,
-          client = terminalClient,
-          initialCommand = launch.hostCommand,
-          environmentOverrides = launch.environmentOverrides,
-          runInitialCommandOnHost = true
-        )
-        activeSessionId = sessionId
-        _terminalSession.value = session
+        createOnboardingSession(launch)
       }.onSuccess {
         _uiState.update {
           it.copy(
