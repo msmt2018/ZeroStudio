@@ -61,7 +61,7 @@ fun OnboardingFlowScreen(
   var selectedToolchainOptions by remember {
     mutableStateOf(
       ToolchainInstallOptions(
-        jdkVersion = SdkmanJavaCatalog.DEFAULT_MAJOR_VERSION,
+        jdkVersion = SdkmanJavaCatalog.DEFAULT_IDENTIFIER,
         sdkApi = "35",
         buildTools = "35.0.0",
         ndkRevision = "27.2.12479018",

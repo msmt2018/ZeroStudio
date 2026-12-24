@@ -112,9 +112,9 @@ fun OnboardingInstallScreen(
   }
   val stateLabel = when {
     installState.error != null || rootfsUiState.error != null -> "ERROR"
-    rootfsUiState.isPreparingRootfs -> "PREPARING_ROOTFS"
-    !rootfsReady && rootfsSessionRequested -> "ROOTFS_BOOTSTRAP"
-    !rootfsReady -> "ROOTFS"
+    isInstalling -> "INSTALLING"
+    !rootfsReady -> "ROOTFS_PENDING"
+    isComplete -> "READY"
     isComplete -> "READY"
     isInstalling -> "INSTALLING"
     else -> "IDLE"
@@ -164,13 +164,10 @@ fun OnboardingInstallScreen(
     if (!rootfsReady) {
       LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(16.dp)) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Text("Rootfs 尚未就绪", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+          Text(if (rootfsReady) "Rootfs 已就绪" else "Rootfs 将作为首个安装阶段", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
           Text(
-            when {
-              rootfsUiState.isPreparingRootfs -> "正在下载并校验 Rootfs 与终端运行时资源。"
-              rootfsSessionRequested -> "Rootfs 正在 terminal:app 内嵌 PTY 会话中安装，请在本页查看实时输出。"
-              else -> "开始安装后将通过 terminal:app 会话服务创建 PTY，并在其中完成 Rootfs 初始化。"
-            },
+            if (rootfsReady) "已检测到所选 Linux Rootfs。工具链安装将在同一 terminal:app PTY 会话中继续执行。"
+            else "点击开始安装后，先下载并校验 Rootfs，再通过 terminal:app SessionService 创建 PTY，执行 Rootfs 解包、APT 初始化、SDKMAN 与 Android 工具链安装。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
@@ -261,7 +258,7 @@ fun OnboardingInstallScreen(
     if (installState.error != null || completionError != null) {
       LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(14.dp)) {
         Text(
-          installState.error ?: completionError.orEmpty(),
+          installState.error ?: rootfsUiState.error ?: completionError.orEmpty(),
           modifier = Modifier.fillMaxWidth().padding(12.dp),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.error
@@ -310,38 +307,29 @@ fun OnboardingInstallScreen(
           currentStep = 4,
           width = 224.dp,
           text = when {
-            !rootfsReady -> if (rootfsSessionRequested) "Rootfs 初始化中" else "初始化 Rootfs"
             isComplete -> if (isCompleting) "正在校验…" else "进入主界面"
-            installState.error != null -> "重新安装"
+            installState.error != null || rootfsUiState.error != null -> "重新安装"
             else -> "开始安装"
           },
           icon = when {
-            !rootfsReady -> Icons.Rounded.Terminal
             isComplete -> Icons.Rounded.RocketLaunch
-            installState.error != null -> Icons.Rounded.Error
+            installState.error != null || rootfsUiState.error != null -> Icons.Rounded.Error
             else -> Icons.Rounded.PlayArrow
           },
           contentDescriptionText = when {
-            !rootfsReady -> "通过 terminal:app 会话服务初始化 Linux Rootfs"
             isComplete -> "安装完成，进入主界面"
-            installState.error != null -> "重新安装工具链"
-            else -> "开始安装与初始化"
+            installState.error != null || rootfsUiState.error != null -> "通过 terminal:app PTY 重新安装 Rootfs 与工具链"
+            else -> "通过 terminal:app PTY 安装 Rootfs、SDKMAN JDK 与 Android 工具链"
           },
-          enabled = !isCompleting && !rootfsUiState.isPreparingRootfs &&
-            !(rootfsSessionRequested && !rootfsReady) &&
-            (!rootfsReady || isComplete || sdkmanSelected?.isNotBlank() == true),
+          enabled = !isCompleting && (isComplete || sdkmanSelected?.isNotBlank() == true),
           onClick = {
             when {
-              !rootfsReady -> {
-                terminalViewModel.openTerminalSession()
-                onTelemetry("ToggleOn")
-              }
               isComplete -> {
                 onClearCompletionError()
                 onFinish()
               }
               else -> {
-                setupViewModel.installToolchain(options, rootfsReady = rootfsReady)
+                setupViewModel.installToolchain(options, terminalViewModel)
                 onTelemetry("ToggleOn")
               }
             }

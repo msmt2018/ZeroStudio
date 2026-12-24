@@ -318,7 +318,7 @@ fun OnboardingTerminalScreen(
       SquircleProgressButton(
         currentStep = 2,
         width = 56.dp,
-        icon = androidx.compose.material.icons.automirrored.rounded.ArrowBack,
+        icon = Icons.AutoMirrored.Rounded.ArrowBack,
         contentDescriptionText = "上一页，当前第 3 页",
         onClick = {
           haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -330,7 +330,7 @@ fun OnboardingTerminalScreen(
         currentStep = 2,
         width = 176.dp,
         text = "配置工具链",
-        icon = androidx.compose.material.icons.automirrored.rounded.ArrowForward,
+        icon = Icons.AutoMirrored.Rounded.ArrowForward,
         contentDescriptionText = "配置工具链，第 3 页共 5 页",
         enabled = state.selectedVersion.isNotBlank() && state.selectedBackendId in supportedBackendIds,
         onClick = {

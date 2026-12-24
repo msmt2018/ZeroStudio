@@ -141,19 +141,22 @@ else
   RUNTIME_PACKAGES="$RUNTIME_PACKAGES libgcc1"
 fi
 OPTIONAL_PACKAGES=""
-for package in python3-pip python3-venv cmake ninja-build clang lld gdb strace libssl-dev zlib1g-dev libffi-dev libxml2-dev libncurses-dev sqlite3 libsqlite3-dev git-lfs; do
+for package in python3-pip python3-venv cmake ninja-build clang lld gdb strace libssl-dev zlib1g-dev libffi-dev libxml2-dev libncurses-dev sqlite3 libsqlite3-dev; do
   if apt-cache show "$package" >/dev/null 2>&1; then
     OPTIONAL_PACKAGES="$OPTIONAL_PACKAGES $package"
   fi
 done
+ONBOARDING_OPTIONAL_PACKAGES=""
+[ "${TERMIX_INSTALL_GIT:-0}" = "1" ] && ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES git"
+[ "${TERMIX_INSTALL_SSH:-0}" = "1" ] && ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES openssh-client"
 apt-get install -y --no-install-recommends \
   apt-utils ca-certificates locales tzdata dialog \
   bash bash-completion sudo passwd \
-  coreutils findutils grep sed gawk tar gzip xz-utils bzip2 \
+  coreutils findutils grep sed gawk tar gzip xz-utils bzip2 patch \
   unzip zip file tree less nano vim-tiny \
-  curl wget git openssh-client rsync \
+  curl wget rsync \
   procps psmisc iproute2 iputils-ping dnsutils net-tools \
-  build-essential pkg-config python3 $RUNTIME_PACKAGES $OPTIONAL_PACKAGES
+  build-essential pkg-config python3 $RUNTIME_PACKAGES $OPTIONAL_PACKAGES $ONBOARDING_OPTIONAL_PACKAGES
 
 if [ -f /etc/locale.gen ]; then
   sed -i 's/^[# ]*en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen || true
@@ -177,8 +180,9 @@ case "$ARCH" in
 esac
 command -v bash >/dev/null
 command -v python3 >/dev/null
-command -v git >/dev/null
 command -v curl >/dev/null
+if [ "${TERMIX_INSTALL_GIT:-0}" = "1" ]; then command -v git >/dev/null; fi
+if [ "${TERMIX_INSTALL_SSH:-0}" = "1" ]; then command -v ssh >/dev/null; fi
 apt-get clean
 echo "ZeroStudio bootstrap complete: $ID $CODENAME $ARCH"
 BOOTSTRAP

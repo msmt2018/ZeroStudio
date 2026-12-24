@@ -88,11 +88,7 @@ fun OnboardingToolchainScreen(
   val haptic = LocalHapticFeedback.current
   val nodes by setupViewModel.treeNodes.collectAsStateWithLifecycle()
   val loading by setupViewModel.isLoading.collectAsStateWithLifecycle()
-  val sdkmanInstalled by setupViewModel.sdkmanInstalled.collectAsStateWithLifecycle()
   val sdkmanSelectedJavaVersion by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
-  val sdkmanInstalling by setupViewModel.sdkmanInstalling.collectAsStateWithLifecycle()
-  val sdkmanJavaInstallingVersion by setupViewModel.sdkmanJavaInstallingVersion.collectAsStateWithLifecycle()
-  val sdkmanError by setupViewModel.sdkmanError.collectAsStateWithLifecycle()
 
   var selectedSdk by rememberSaveable { mutableStateOf("35") }
   var selectedBuildTools by rememberSaveable { mutableStateOf("35.0.0") }
@@ -246,15 +242,10 @@ fun OnboardingToolchainScreen(
     }
 
     SdkmanJdkSelectionCard(
-      installed = sdkmanInstalled,
-      installing = sdkmanInstalling,
-      installingVersion = sdkmanJavaInstallingVersion,
-      selectedVersion = sdkmanSelectedJavaVersion,
-      error = sdkmanError,
+      selectedVersion = sdkmanSelectedJavaVersion ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER,
       searchQuery = sdkmanSearchQuery,
       onSearchQueryChange = { sdkmanSearchQuery = it },
-      onInstallSdkman = setupViewModel::installSdkman,
-      onInstallJava = setupViewModel::installSdkmanJava
+      onSelectJava = setupViewModel::selectSdkmanJavaVersion
     )
 
     }
@@ -281,14 +272,14 @@ fun OnboardingToolchainScreen(
         text = "开始安装",
         icon = Icons.Rounded.ChevronRight,
         contentDescriptionText = "确认工具链配置并进入安装与初始化，第 4 页共 5 页",
-        enabled = sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank() && sdkmanJavaInstallingVersion == null,
+        enabled = !sdkmanSelectedJavaVersion.isNullOrBlank(),
         onClick = {
-          if (sdkmanInstalled && !sdkmanSelectedJavaVersion.isNullOrBlank() && sdkmanJavaInstallingVersion == null) {
+          if (!sdkmanSelectedJavaVersion.isNullOrBlank()) {
             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
             onTelemetry("ToggleOn")
             onNext(
               ToolchainInstallOptions(
-                jdkVersion = SdkmanJavaCatalog.majorVersion(sdkmanSelectedJavaVersion) ?: SdkmanJavaCatalog.DEFAULT_MAJOR_VERSION,
+                jdkVersion = sdkmanSelectedJavaVersion ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER,
                 sdkApi = selectedSdk,
                 buildTools = selectedBuildTools,
                 ndkRevision = selectedNdk,
@@ -311,20 +302,14 @@ fun OnboardingToolchainScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SdkmanJdkSelectionCard(
-  installed: Boolean,
-  installing: Boolean,
-  installingVersion: String?,
-  selectedVersion: String?,
-  error: String?,
+  selectedVersion: String,
   searchQuery: String,
   onSearchQueryChange: (String) -> Unit,
-  onInstallSdkman: () -> Unit,
-  onInstallJava: (String) -> Unit
+  onSelectJava: (String) -> Unit
 ) {
   val scope = rememberCoroutineScope()
   val tooltipState = rememberTooltipState()
   val vendors = SdkmanJavaCatalog.search(searchQuery)
-  val commandVersion = installingVersion ?: selectedVersion ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER
 
   LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
     Column(
@@ -336,8 +321,7 @@ private fun SdkmanJdkSelectionCard(
         Column(modifier = Modifier.weight(1f)) {
           Text("SDKMAN! · Linux JDK", style = MaterialTheme.typography.titleMedium)
           Text(
-            if (installed) "固定版本目录 · ${SdkmanJavaCatalog.releases.size} 个候选版本"
-            else "安装 SDKMAN! 后选择 RootFS 内的 Java 运行时",
+            "选择 JDK 发行版与完整版本号；实际安装将在第五页的 Rootfs PTY 会话中执行。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
@@ -346,105 +330,86 @@ private fun SdkmanJdkSelectionCard(
           positionProvider = TooltipDefaults.rememberRichTooltipPositionProvider(),
           tooltip = {
             RichTooltip(
-              title = { Text("为什么必须安装 SDKMAN!？") },
+              title = { Text("SDKMAN! 安装流程") },
               action = {
                 TextButton(onClick = { scope.launch { tooltipState.dismiss() } }) { Text("知道了") }
               }
             ) {
-              Text("ZeroStudio 的 Linux RootFS 需要独立、可切换的 Java 发行版。SDKMAN! 负责将选中的 JDK 安装到共享环境；版本列表来自内置确认目录，不依赖不稳定的 sdk list java 查询。")
+              Text("此页只负责选择 SDKMAN! JDK 版本。第五页会先初始化所选 Ubuntu/Debian Rootfs，再通过 terminal:app 的 SessionService PTY 执行 SDKMAN 安装命令。")
               Spacer(Modifier.size(8.dp))
-              Text("前置包：apt install -y unzip zip curl wget tar git", fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-              Text("这些工具分别用于解压、归档、下载、安装包和源码管理。若当前 Linux 用户没有包管理权限，请启用 Root 模式或提供 sudo。")
+              Text("版本列表来自内置确认目录，不调用不稳定的 sdk list java 查询。", style = MaterialTheme.typography.labelSmall)
             }
           },
           state = tooltipState
         ) {
-          IconButton(
-            onClick = { scope.launch { tooltipState.show() } },
-            modifier = Modifier.size(40.dp)
-          ) {
-            Icon(Icons.Rounded.Info, contentDescription = "查看 SDKMAN! 和前置软件包安装原因", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
+          IconButton(onClick = { scope.launch { tooltipState.show() } }, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Rounded.Info, contentDescription = "查看 SDKMAN 安装说明", tint = MaterialTheme.colorScheme.primary)
           }
         }
       }
 
-      if (!installed) {
-        Text(
-          "首次安装会先安装 unzip、zip、curl、wget、tar、git、CA 证书与 bash，再安装 SDKMAN!。Ubuntu / Debian 非 Root 用户会尝试 sudo；没有提权能力时请在 Root 模式下执行。",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        androidx.compose.material3.Button(onClick = onInstallSdkman, enabled = !installing) {
-          if (installing) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.size(8.dp))
-          }
-          Text(if (installing) "正在安装 SDKMAN!…" else "安装 SDKMAN!")
-        }
+      Text(
+        "sdk install java $selectedVersion",
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+          .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 10.dp),
+        fontFamily = FontFamily.Monospace,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.primary
+      )
+
+      OutlinedTextField(
+        value = searchQuery,
+        onValueChange = onSearchQueryChange,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "搜索") },
+        label = { Text("搜索 Java 版本或厂商") },
+        placeholder = { Text("例如 21.0.13、zulu、tem") }
+      )
+
+      if (vendors.isEmpty()) {
+        Text("没有匹配的 Java 版本。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       } else {
-        Text("已确认安装命令", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-          "sdk i $commandVersion",
-          modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 10.dp),
-          fontFamily = FontFamily.Monospace,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.primary
-        )
-        OutlinedTextField(
-          value = searchQuery,
-          onValueChange = onSearchQueryChange,
-          modifier = Modifier.fillMaxWidth(),
-          singleLine = true,
-          leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "搜索") },
-          label = { Text("搜索 Java 版本或厂商") },
-          placeholder = { Text("例如 21.0.13、zulu、tem") }
-        )
-        if (vendors.isEmpty()) {
-          Text("没有匹配的 Java 版本。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else {
-          vendors.forEach { vendor ->
+        vendors.forEach { vendor ->
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+          ) {
+            if (vendor.recommended) Box(Modifier.size(8.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen))
+            else Spacer(Modifier.size(8.dp))
+            Text(
+              if (vendor.recommended) vendor.name + " · 推荐" else vendor.name,
+              style = MaterialTheme.typography.labelLarge,
+              color = if (vendor.recommended) ZeroStudioVisualTokens.recommendedGreen else MaterialTheme.colorScheme.onSurface
+            )
+          }
+          vendor.releases.forEach { release ->
+            val selected = selectedVersion == release.identifier
             Row(
-              modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(7.dp)
+              modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+                .clickable { onSelectJava(release.identifier) }
+                .padding(horizontal = 9.dp, vertical = 9.dp),
+              verticalAlignment = Alignment.CenterVertically
             ) {
-              if (vendor.recommended) Box(Modifier.size(8.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen)) {}
-              else Spacer(Modifier.size(8.dp))
-              Text(if (vendor.recommended) "${vendor.name} · 推荐" else vendor.name, style = MaterialTheme.typography.labelLarge, color = if (vendor.recommended) ZeroStudioVisualTokens.recommendedGreen else MaterialTheme.colorScheme.onSurface)
-            }
-            vendor.releases.forEach { release ->
-              val selected = selectedVersion == release.identifier ||
-                (selectedVersion.isNullOrBlank() && release.identifier == SdkmanJavaCatalog.DEFAULT_IDENTIFIER)
-              Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                  .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
-                  .clickable(enabled = installingVersion == null) { onInstallJava(release.identifier) }
-                  .padding(horizontal = 9.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-              ) {
-                if (release.recommended) Box(Modifier.size(7.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen)) {}
-                else Spacer(Modifier.size(7.dp))
-                Text(release.version, modifier = Modifier.weight(1f), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                Spacer(Modifier.width(1.dp).size(width = 1.dp, height = 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                Text(release.vendorCode, modifier = Modifier.width(68.dp).padding(start = 9.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                when {
-                  installingVersion == release.identifier -> CircularProgressIndicator(Modifier.size(17.dp), strokeWidth = 2.dp)
-                  selected -> Icon(Icons.Rounded.Check, contentDescription = "当前选择", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-                  else -> Spacer(Modifier.size(17.dp))
-                }
+              if (release.recommended) Box(Modifier.size(7.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen))
+              else Spacer(Modifier.size(7.dp))
+              Text(release.version, modifier = Modifier.weight(1f), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+              Spacer(Modifier.width(1.dp).size(width = 1.dp, height = 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
+              Text(release.vendorCode, modifier = Modifier.width(68.dp).padding(start = 9.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              if (selected) {
+                Icon(Icons.Rounded.Check, contentDescription = "当前选择", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
+              } else {
+                Spacer(Modifier.size(17.dp))
               }
             }
           }
         }
       }
-
-      if (installingVersion != null) Text("正在安装 $installingVersion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-      if (error != null) Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
   }
 }
-
 @Composable
 private fun ToolchainAdvancedOptions(
   expanded: Boolean,
