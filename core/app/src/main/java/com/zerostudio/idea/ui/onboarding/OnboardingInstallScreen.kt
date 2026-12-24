@@ -287,7 +287,7 @@ private fun ManifestRow(label: String, value: String, recommended: Boolean = fal
   ) {
     Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (recommended) {
-      Box(Modifier.size(7.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFF2E7D32)))
+      Box(Modifier.size(7.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFF2E7D32))) {}
       Spacer(Modifier.size(6.dp))
     }
     Text(value, style = MaterialTheme.typography.bodySmall, color = if (recommended) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)

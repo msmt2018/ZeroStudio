@@ -391,7 +391,7 @@ private fun SdkmanJdkSelectionCard(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-              if (vendor.recommended) Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF2E7D32)))
+              if (vendor.recommended) Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF2E7D32))) {}
               else Spacer(Modifier.size(8.dp))
               Text(if (vendor.recommended) "${vendor.name} · 推荐" else vendor.name, style = MaterialTheme.typography.labelLarge, color = if (vendor.recommended) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurface)
             }
@@ -405,7 +405,7 @@ private fun SdkmanJdkSelectionCard(
                   .padding(horizontal = 9.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
               ) {
-                if (release.recommended) Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF2E7D32)))
+                if (release.recommended) Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF2E7D32))) {}
                 else Spacer(Modifier.size(7.dp))
                 Text(release.version, modifier = Modifier.weight(1f), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 Spacer(Modifier.width(1.dp).size(width = 1.dp, height = 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
