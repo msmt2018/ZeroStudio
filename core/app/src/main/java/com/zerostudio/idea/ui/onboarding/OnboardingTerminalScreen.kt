@@ -60,7 +60,8 @@ private data class OnboardingBackendOption(
 fun OnboardingTerminalScreen(
   viewModel: TerminalInitializationViewModel,
   onPrevious: () -> Unit,
-  onNext: () -> Unit
+  onNext: () -> Unit,
+  onTelemetry: (String) -> Unit
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val haptic = LocalHapticFeedback.current
@@ -164,6 +165,7 @@ fun OnboardingTerminalScreen(
                 if (option.enabled && state.selectedBackendId != option.id) {
                   viewModel.selectBackend(option.id)
                   haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                  onTelemetry("SegmentTick")
                 }
               }
             )
@@ -210,6 +212,7 @@ fun OnboardingTerminalScreen(
                   if (state.selectedDistroId != distro.id) {
                     viewModel.selectDistro(distro.id)
                     haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onTelemetry("SegmentTick")
                   }
                 },
                 label = {
@@ -253,6 +256,7 @@ fun OnboardingTerminalScreen(
                     if (!selected) {
                       viewModel.selectVersion(version)
                       haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                      onTelemetry("SegmentTick")
                     }
                   }
                   .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -318,6 +322,7 @@ fun OnboardingTerminalScreen(
         contentDescriptionText = "上一页，当前第 3 页",
         onClick = {
           haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+          onTelemetry("SegmentTick")
           onPrevious()
         }
       )
@@ -330,6 +335,7 @@ fun OnboardingTerminalScreen(
         enabled = state.selectedVersion.isNotBlank() && state.selectedBackendId in supportedBackendIds,
         onClick = {
           haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+          onTelemetry("ToggleOn")
           onNext()
         }
       )
