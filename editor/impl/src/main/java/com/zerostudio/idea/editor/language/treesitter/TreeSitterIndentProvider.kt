@@ -17,6 +17,7 @@
 
 package com.zerostudio.idea.editor.language.treesitter
 
+import com.zerostudio.idea.treesitter.api.recycle
 import androidx.collection.MutableLongObjectMap
 import androidx.collection.mutableIntObjectMapOf
 import androidx.collection.mutableLongObjectMapOf
