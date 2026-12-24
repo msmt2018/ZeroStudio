@@ -9,13 +9,15 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
+import com.zerostudio.idea.terminal.service.TerminalSessionController
+import com.zerostudio.idea.terminal.ui.components.EmbeddedTerminalClient
+import com.zerostudio.idea.terminal.terminal.TerminalSession
+import com.zerostudio.idea.terminal.rootfs.RootfsSessionBootstrapper
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
-import com.zerostudio.idea.terminal.termux_exec.launchInternalTerminal
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
-import com.zerostudio.idea.terminal.libcommons.TerminalCommand
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 data class OnboardingRootfsDistro(
   val id: String,
@@ -47,6 +50,9 @@ data class TerminalInitializationUiState(
   val rootfsReady: Boolean = false,
   val isChecking: Boolean = true,
   val sessionRequested: Boolean = false,
+  val isPreparingRootfs: Boolean = false,
+  val preparationProgress: Float = 0f,
+  val preparationLogs: List<String> = emptyList(),
   val error: String? = null
 )
 
@@ -108,6 +114,17 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   private var monitorJob: Job? = null
 
+  private val sessionController = TerminalSessionController(applicationContext)
+  private val _terminalSession = MutableStateFlow<TerminalSession?>(null)
+  val terminalSession: StateFlow<TerminalSession?> = _terminalSession.asStateFlow()
+  val terminalClient = EmbeddedTerminalClient(applicationContext) { exitCode ->
+    if (exitCode != 0) {
+      _uiState.update { it.copy(error = "Rootfs Terminal session exited with status $exitCode") }
+    }
+  }
+  private var activeSessionId: String? = null
+
+
   init {
     TerminalRuntimeBootstrap.attach(applicationContext)
     startMonitoring()
@@ -158,22 +175,87 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   fun openTerminalSession() {
     val state = _uiState.value
+    if (state.isPreparingRootfs || (state.sessionRequested && !state.rootfsReady)) return
+    if (_terminalSession.value?.isRunning == true) return
+
     val distro = distros.first { it.id == state.selectedDistroId }
+    val workingMode = distro.mode(state.rootMode)
     persistSelection()
-    TerminalRuntimeBootstrap.attach(applicationContext)
-    launchInternalTerminal(
-      applicationContext,
-      TerminalCommand(
-        alpine = distro.id == "alpine",
-        shell = "/system/bin/sh",
-        args = arrayOf("-c", "true"),
-        id = "onboarding-terminal-${System.currentTimeMillis()}",
-        workingMode = distro.mode(state.rootMode),
-        workingDir = applicationContext.filesDir.absolutePath,
-        rootfsCommand = "printf '%s\\n' 'ZeroStudio Terminal RootFS is ready'"
+    _uiState.update {
+      it.copy(
+        isPreparingRootfs = true,
+        preparationProgress = 0f,
+        preparationLogs = emptyList(),
+        sessionRequested = false,
+        error = null
       )
-    )
-    _uiState.update { it.copy(sessionRequested = true, error = null) }
+    }
+
+    viewModelScope.launch {
+      runCatching {
+        val launch = RootfsSessionBootstrapper(applicationContext).prepare(
+          workingMode = workingMode,
+          backendId = state.selectedBackendId,
+          onProgress = { progress ->
+            _uiState.update { current ->
+              current.copy(preparationProgress = progress.coerceIn(0f, 1f))
+            }
+          },
+          onLog = { line ->
+            _uiState.update { current ->
+              current.copy(preparationLogs = (current.preparationLogs + line).takeLast(40))
+            }
+          }
+        )
+        val sessionId = "onboarding-rootfs-${UUID.randomUUID()}"
+        val session = sessionController.createSession(
+          sessionId = sessionId,
+          workingMode = workingMode,
+          client = terminalClient,
+          initialCommand = launch.hostCommand,
+          environmentOverrides = launch.environmentOverrides,
+          runInitialCommandOnHost = true
+        )
+        activeSessionId = sessionId
+        _terminalSession.value = session
+      }.onSuccess {
+        _uiState.update {
+          it.copy(
+            isPreparingRootfs = false,
+            preparationProgress = 1f,
+            sessionRequested = true,
+            error = null
+          )
+        }
+      }.onFailure { error ->
+        _uiState.update {
+          it.copy(
+            isPreparingRootfs = false,
+            sessionRequested = false,
+            error = error.message ?: "Unable to start the Rootfs terminal installation session"
+          )
+        }
+      }
+    }
+  }
+
+  fun pauseTerminalSession(): Boolean =
+    activeSessionId?.let(sessionController::pauseSession) ?: false
+
+  fun resumeTerminalSession(): Boolean =
+    activeSessionId?.let(sessionController::resumeSession) ?: false
+
+  fun sendTerminalInput(text: String) {
+    val sessionId = activeSessionId ?: return
+    runCatching { sessionController.writeToSession(sessionId, text) }
+      .onFailure { error ->
+        _uiState.update { it.copy(error = error.message ?: "Unable to send terminal input") }
+      }
+  }
+
+  override fun onCleared() {
+    sessionController.close()
+    super.onCleared()
   }
 
   private fun startMonitoring() {

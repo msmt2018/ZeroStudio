@@ -71,6 +71,7 @@ import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
+import com.zerostudio.idea.terminal.ui.components.EmbeddedTerminalView
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -94,6 +95,8 @@ fun OnboardingInstallScreen(
   val scope = rememberCoroutineScope()
   val tooltipState = rememberTooltipState()
   val installState by setupViewModel.installState.collectAsStateWithLifecycle()
+  val terminalSession by terminalViewModel.terminalSession.collectAsStateWithLifecycle()
+  val rootfsUiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
   val sdkmanSelected by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
   val isInstalling = installState.isInstalling
   val isComplete = installState.isComplete
@@ -108,7 +111,9 @@ fun OnboardingInstallScreen(
     }
   }
   val stateLabel = when {
-    installState.error != null -> "ERROR"
+    installState.error != null || rootfsUiState.error != null -> "ERROR"
+    rootfsUiState.isPreparingRootfs -> "PREPARING_ROOTFS"
+    !rootfsReady && rootfsSessionRequested -> "ROOTFS_BOOTSTRAP"
     !rootfsReady -> "ROOTFS"
     isComplete -> "READY"
     isInstalling -> "INSTALLING"
@@ -161,8 +166,11 @@ fun OnboardingInstallScreen(
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text("Rootfs 尚未就绪", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
           Text(
-            if (rootfsSessionRequested) "请在 Terminal Activity 中完成 Linux Rootfs 初始化，然后返回此页面。"
-            else "必须先初始化所选 Linux Rootfs，才能继续部署 SDKMAN! 与 Android 工具链。",
+            when {
+              rootfsUiState.isPreparingRootfs -> "正在下载并校验 Rootfs 与终端运行时资源。"
+              rootfsSessionRequested -> "Rootfs 正在 terminal:app 内嵌 PTY 会话中安装，请在本页查看实时输出。"
+              else -> "开始安装后将通过 terminal:app 会话服务创建 PTY，并在其中完成 Rootfs 初始化。"
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
@@ -220,18 +228,30 @@ fun OnboardingInstallScreen(
             Icon(if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy, contentDescription = if (copied) "已复制日志" else "复制日志")
           }
         }
-        Column(
-          modifier = Modifier.fillMaxWidth().height(112.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(ZeroStudioExtendedTheme.colors.terminalSurface)
-            .padding(10.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-          if (logs.isEmpty()) {
-            Text("$ 等待开始安装…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-          } else {
-            logs.takeLast(8).forEach { line ->
-              Text(line, color = ZeroStudioExtendedTheme.colors.terminalText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+        if (terminalSession != null) {
+          EmbeddedTerminalView(
+            session = terminalSession!!,
+            client = terminalViewModel.terminalClient,
+            modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp))
+          )
+        } else {
+          Column(
+            modifier = Modifier.fillMaxWidth().height(112.dp)
+              .clip(RoundedCornerShape(12.dp))
+              .background(ZeroStudioExtendedTheme.colors.terminalSurface)
+              .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+          ) {
+            if (rootfsUiState.preparationLogs.isNotEmpty()) {
+              rootfsUiState.preparationLogs.takeLast(6).forEach { line ->
+                Text(line, color = ZeroStudioExtendedTheme.colors.terminalText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+              }
+            } else if (logs.isEmpty()) {
+              Text("$ 等待开始安装…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+            } else {
+              logs.takeLast(8).forEach { line ->
+                Text(line, color = ZeroStudioExtendedTheme.colors.terminalText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+              }
             }
           }
         }
@@ -265,7 +285,7 @@ fun OnboardingInstallScreen(
           onClick = onPrevious
         )
       }
-      if (isInstalling) {
+      if (isInstalling || rootfsUiState.isPreparingRootfs || (rootfsSessionRequested && !rootfsReady)) {
         Box(
           modifier = Modifier.weight(1f),
           contentAlignment = Alignment.Center
@@ -290,7 +310,7 @@ fun OnboardingInstallScreen(
           currentStep = 4,
           width = 224.dp,
           text = when {
-            !rootfsReady -> if (rootfsSessionRequested) "重新打开 Terminal" else "初始化 Rootfs"
+            !rootfsReady -> if (rootfsSessionRequested) "Rootfs 初始化中" else "初始化 Rootfs"
             isComplete -> if (isCompleting) "正在校验…" else "进入主界面"
             installState.error != null -> "重新安装"
             else -> "开始安装"
@@ -302,14 +322,14 @@ fun OnboardingInstallScreen(
             else -> Icons.Rounded.PlayArrow
           },
           contentDescriptionText = when {
-            !rootfsReady -> "打开 Terminal 初始化 Linux Rootfs"
+            !rootfsReady -> "通过 terminal:app 会话服务初始化 Linux Rootfs"
             isComplete -> "安装完成，进入主界面"
             installState.error != null -> "重新安装工具链"
             else -> "开始安装与初始化"
           },
-          enabled = !isCompleting && (
-            !rootfsReady || isComplete || sdkmanSelected?.isNotBlank() == true
-          ),
+          enabled = !isCompleting && !rootfsUiState.isPreparingRootfs &&
+            !(rootfsSessionRequested && !rootfsReady) &&
+            (!rootfsReady || isComplete || sdkmanSelected?.isNotBlank() == true),
           onClick = {
             when {
               !rootfsReady -> {
