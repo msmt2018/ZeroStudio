@@ -29,4 +29,5 @@ dependencies {
 
   implementation(projects.core.common)
   implementation(projects.logging.logger)
+  implementation(projects.utilities.shared)
 }
