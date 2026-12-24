@@ -52,7 +52,7 @@ class RootfsCatalogTest {
     }
 
     @Test
-    fun onlyExposesDebianBookwormPresets() {
+    fun exposesEveryDebianReleaseAndKeepsBookwormAsRecommended() {
         val entries = listOf(
             entry(RootfsCatalog.DEBIAN_LXC_DEFAULT, "bookworm", "default", "arm64", "20261213"),
             entry(RootfsCatalog.DEBIAN_LXC_DEFAULT, "trixie", "default", "arm64", "20261216"),
@@ -68,10 +68,11 @@ class RootfsCatalogTest {
             entries, RootfsCatalog.DEBIAN_LXC_CLOUD, arrayOf("arm64-v8a"),
         )
 
-        assertEquals(listOf("bookworm"), defaultVersions.map { it.release })
-        assertEquals(listOf("bookworm"), cloudVersions.map { it.release })
-        assertTrue(defaultVersions.single().recommended)
-        assertTrue(cloudVersions.single().recommended)
+        assertEquals(setOf("bookworm", "trixie", "forky"), defaultVersions.map { it.release }.toSet())
+        assertEquals(setOf("bookworm", "trixie"), cloudVersions.map { it.release }.toSet())
+        assertTrue(defaultVersions.single { it.release == "bookworm" }.recommended)
+        assertTrue(cloudVersions.single { it.release == "bookworm" }.recommended)
+        assertTrue(defaultVersions.none { it.release == "trixie" || it.release == "forky" && it.recommended })
     }
 
     @Test
