@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editorcore.app
 
 import androidx.activity.compose.setContent
+import androidx.core.view.WindowCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -68,9 +69,15 @@ private class IdeState {
 class EditorCoreActivity : androidx.activity.ComponentActivity() {
   override fun onCreate(savedInstanceState: android.os.Bundle?) {
     super.onCreate(savedInstanceState)
+    WindowCompat.setDecorFitsSystemWindows(window, false)
     setContent {
       MaterialTheme {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { IdeEditorAdaptiveScreen() }
+        Surface(
+          Modifier.fillMaxSize().statusBarsPadding(),
+          color = MaterialTheme.colorScheme.surface,
+        ) {
+          IdeEditorAdaptiveScreen()
+        }
       }
     }
   }
