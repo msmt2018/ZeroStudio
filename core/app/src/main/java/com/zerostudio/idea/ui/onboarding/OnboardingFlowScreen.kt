@@ -39,6 +39,7 @@ import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostUiState
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
+import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -60,7 +61,7 @@ fun OnboardingFlowScreen(
   var selectedToolchainOptions by remember {
     mutableStateOf(
       ToolchainInstallOptions(
-        jdkVersion = "17",
+        jdkVersion = SdkmanJavaCatalog.DEFAULT_MAJOR_VERSION,
         sdkApi = "35",
         buildTools = "35.0.0",
         ndkRevision = "27.2.12479018",
@@ -171,6 +172,8 @@ fun OnboardingFlowScreen(
                   options = selectedToolchainOptions,
                   rootfsSummary = rootfsSummary,
                   rootfsReady = rootfsState.rootfsReady,
+                  rootfsSessionRequested = rootfsState.sessionRequested,
+                  terminalViewModel = terminalViewModel,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(3) } },
                   onFinish = onFinish,
                   completionError = hostState.completionError,

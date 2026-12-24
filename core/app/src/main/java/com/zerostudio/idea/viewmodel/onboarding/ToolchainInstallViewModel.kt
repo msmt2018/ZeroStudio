@@ -361,8 +361,14 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
     _installState.value = ToolchainInstallUiState()
   }
 
-  fun installToolchain(options: ToolchainInstallOptions) {
+  fun installToolchain(options: ToolchainInstallOptions, rootfsReady: Boolean) {
     if (_installState.value.isInstalling) return
+    if (!rootfsReady) {
+      _installState.value = ToolchainInstallUiState(
+        error = "Linux Rootfs 尚未就绪，已阻止工具链安装。请先完成 Rootfs 初始化。"
+      )
+      return
+    }
 
     selectSdkNode("build-tools", options.buildTools)
     selectSdkNode("ndk", options.ndkRevision)

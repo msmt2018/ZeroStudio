@@ -27,6 +27,12 @@ data class SdkmanJavaVendor(
  */
 object SdkmanJavaCatalog {
   const val DEFAULT_IDENTIFIER = "21.0.13.1+2-zulu"
+  const val DEFAULT_MAJOR_VERSION = "21"
+
+  fun majorVersion(identifier: String?): String? {
+    if (identifier == null || !contains(identifier)) return null
+    return identifier.substringBefore('.').takeIf { it.toIntOrNull() != null }
+  }
 
   private fun vendor(
     name: String,

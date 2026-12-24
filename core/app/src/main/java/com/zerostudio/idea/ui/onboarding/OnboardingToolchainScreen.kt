@@ -288,7 +288,7 @@ fun OnboardingToolchainScreen(
             onTelemetry("ToggleOn")
             onNext(
               ToolchainInstallOptions(
-                jdkVersion = "17",
+                jdkVersion = SdkmanJavaCatalog.majorVersion(sdkmanSelectedJavaVersion) ?: SdkmanJavaCatalog.DEFAULT_MAJOR_VERSION,
                 sdkApi = selectedSdk,
                 buildTools = selectedBuildTools,
                 ndkRevision = selectedNdk,
@@ -411,7 +411,7 @@ private fun SdkmanJdkSelectionCard(
             ) {
               if (vendor.recommended) Box(Modifier.size(8.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen)) {}
               else Spacer(Modifier.size(8.dp))
-              Text(if (vendor.recommended) "${vendor.name} · 推荐" else vendor.name, style = MaterialTheme.typography.labelLarge, color = if (vendor.recommended) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurface)
+              Text(if (vendor.recommended) "${vendor.name} · 推荐" else vendor.name, style = MaterialTheme.typography.labelLarge, color = if (vendor.recommended) ZeroStudioVisualTokens.recommendedGreen else MaterialTheme.colorScheme.onSurface)
             }
             vendor.releases.forEach { release ->
               val selected = selectedVersion == release.identifier ||
@@ -423,7 +423,7 @@ private fun SdkmanJdkSelectionCard(
                   .padding(horizontal = 9.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
               ) {
-                if (release.recommended) Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFF2E7D32))) {}
+                if (release.recommended) Box(Modifier.size(7.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen)) {}
                 else Spacer(Modifier.size(7.dp))
                 Text(release.version, modifier = Modifier.weight(1f), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                 Spacer(Modifier.width(1.dp).size(width = 1.dp, height = 20.dp).background(MaterialTheme.colorScheme.outlineVariant))

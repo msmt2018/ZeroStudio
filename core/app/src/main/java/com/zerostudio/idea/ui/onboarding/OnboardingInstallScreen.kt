@@ -70,6 +70,7 @@ import com.zerostudio.idea.common.compose.theme.ZeroStudioVisualTokens
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
+import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
@@ -80,6 +81,8 @@ fun OnboardingInstallScreen(
   options: ToolchainInstallOptions,
   rootfsSummary: String,
   rootfsReady: Boolean,
+  rootfsSessionRequested: Boolean,
+  terminalViewModel: TerminalInitializationViewModel,
   onPrevious: () -> Unit,
   onFinish: () -> Unit,
   completionError: String?,
@@ -106,6 +109,7 @@ fun OnboardingInstallScreen(
   }
   val stateLabel = when {
     installState.error != null -> "ERROR"
+    !rootfsReady -> "ROOTFS"
     isComplete -> "READY"
     isInstalling -> "INSTALLING"
     else -> "IDLE"
@@ -149,6 +153,20 @@ fun OnboardingInstallScreen(
         ManifestRow("SDK & Build", "API ${options.sdkApi} · ${options.buildTools}")
         ManifestRow("原生编译链", "NDK ${options.ndkRevision} · CMake ${options.cmakeRevision}")
         ManifestRow("SDKMAN! JDK", sdkmanSelected ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER, recommended = true)
+      }
+    }
+
+    if (!rootfsReady) {
+      LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(16.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+          Text("Rootfs 尚未就绪", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+          Text(
+            if (rootfsSessionRequested) "请在 Terminal Activity 中完成 Linux Rootfs 初始化，然后返回此页面。"
+            else "必须先初始化所选 Linux Rootfs，才能继续部署 SDKMAN! 与 Android 工具链。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
       }
     }
 
@@ -272,29 +290,38 @@ fun OnboardingInstallScreen(
           currentStep = 4,
           width = 224.dp,
           text = when {
+            !rootfsReady -> if (rootfsSessionRequested) "重新打开 Terminal" else "初始化 Rootfs"
             isComplete -> if (isCompleting) "正在校验…" else "进入主界面"
             installState.error != null -> "重新安装"
             else -> "开始安装"
           },
           icon = when {
+            !rootfsReady -> Icons.Rounded.Terminal
             isComplete -> Icons.Rounded.RocketLaunch
             installState.error != null -> Icons.Rounded.Error
             else -> Icons.Rounded.PlayArrow
           },
           contentDescriptionText = when {
+            !rootfsReady -> "打开 Terminal 初始化 Linux Rootfs"
             isComplete -> "安装完成，进入主界面"
             installState.error != null -> "重新安装工具链"
             else -> "开始安装与初始化"
           },
-          enabled = !isCompleting && (isComplete || sdkmanSelected?.isNotBlank() == true),
+          enabled = !isCompleting && (
+            !rootfsReady || isComplete || sdkmanSelected?.isNotBlank() == true
+          ),
           onClick = {
             when {
+              !rootfsReady -> {
+                terminalViewModel.openTerminalSession()
+                onTelemetry("ToggleOn")
+              }
               isComplete -> {
                 onClearCompletionError()
                 onFinish()
               }
               else -> {
-                setupViewModel.installToolchain(options)
+                setupViewModel.installToolchain(options, rootfsReady = rootfsReady)
                 onTelemetry("ToggleOn")
               }
             }
