@@ -110,18 +110,32 @@ object RootfsCatalog {
             add { payload ->
                 val brotli = BrotliInputStream(ByteArrayInputStream(payload))
                 object : FilterInputStream(brotli) {
-                    private val singleByte = ByteArray(1)
-
                     /**
-                     * org.brotli:dec:0.1.2 has a read-contract bug: read() fills
-                     * its 16 KiB internal buffer, then a following bulk read can
-                     * report EOF while discarding bytes still buffered. Always
-                     * implement single-byte reads through the bulk-read path so
-                     * InputStreamReader/BufferedReader cannot trigger that bug.
+                     * org.brotli:dec:0.1.2 can lose buffered bytes when its bulk
+                     * read(byte[], off, len) path is used after the decoder has
+                     * filled its internal buffer. InputStreamReader uses bulk
+                     * reads, so route those reads through the decoder's single-byte
+                     * API instead. This index is small enough that the extra calls
+                     * are negligible, while preserving every decoded byte.
                      */
-                    override fun read(): Int {
-                        val count = super.read(singleByte, 0, 1)
-                        return if (count < 0) -1 else singleByte[0].toInt() and 0xff
+                    override fun read(target: ByteArray, offset: Int, length: Int): Int {
+                        if (offset < 0 || length < 0 || length > target.size - offset) {
+                            throw IndexOutOfBoundsException()
+                        }
+                        if (length == 0) return 0
+
+                        val first = super.read()
+                        if (first < 0) return -1
+
+                        target[offset] = first.toByte()
+                        var count = 1
+                        while (count < length) {
+                            val next = super.read()
+                            if (next < 0) break
+                            target[offset + count] = next.toByte()
+                            count++
+                        }
+                        return count
                     }
                 }.use { safeBrotli ->
                     BufferedReader(InputStreamReader(safeBrotli, Charsets.UTF_8)).readText()
