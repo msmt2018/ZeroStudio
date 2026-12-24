@@ -35,6 +35,7 @@ object MkSession {
         workingMode: Int,
         initialCommand: String? = null,
         environmentOverrides: Map<String, String> = emptyMap(),
+        runInitialCommandOnHost: Boolean = false,
     ): TerminalSession {
         with(context) {
             // Make the same IDE toolchain environment available to every terminal
@@ -140,6 +141,8 @@ object MkSession {
                 // CMAKE_HOME, KOTLINC_HOME, GRADLE_USER_HOME, PROJECTS, TMPDIR, etc.
                 Environment.putEnvironment(this, false)
                 // SDKMAN lives outside each distro RootFS and is mounted at this stable guest path.
+                put("TERMIX_PREFIX", requireNotNull(this["ANDROIDIDE_TERMINAL_PREFIX"]))
+                put("TERMIX_ROOTFS_RUNTIME", Settings.rootfs_execution_backend)
                 put("SDKMAN_DIR", "/opt/zerostudio/sdkman")
                 put("SDKMAN_INIT_SCRIPT", "/opt/zerostudio/sdkman/bin/sdkman-init.sh")
 
@@ -197,7 +200,7 @@ object MkSession {
             }
 
             pendingCommand?.rootfsCommand?.let { env["TERMIX_ROOTFS_COMMAND"] = it }
-            initialCommand?.takeIf { it.isNotBlank() && workingMode != WorkingMode.ANDROID }?.let { command ->
+            initialCommand?.takeIf { it.isNotBlank() && !runInitialCommandOnHost }?.let { command ->
                 require(pendingCommand?.rootfsCommand == null) {
                     "An initial command cannot be combined with a legacy pending rootfs command"
                 }
@@ -250,7 +253,7 @@ object MkSession {
 
             // A rootfsCommand is executed by the distro launcher after PRoot has mounted
             // the guest filesystem. Ordinary pending commands keep their legacy host-shell path.
-            val shell = if (workingMode == WorkingMode.ANDROID && !initialCommand.isNullOrBlank()) {
+            val shell = if (runInitialCommandOnHost && !initialCommand.isNullOrBlank()) {
                 args = arrayOf("-c", initialCommand)
                 "/system/bin/sh"
             } else if (pendingCommand == null || pendingCommand?.rootfsCommand != null || initialCommand != null) {
