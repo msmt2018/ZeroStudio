@@ -143,6 +143,7 @@ fun OnboardingInstallScreen(
     }
   }
   val stateLabel = when {
+    installState.phase == ToolchainDeploymentPhase.CANCELLED -> ToolchainDeploymentPhase.CANCELLED.label
     installState.error != null || rootfsUiState.error != null -> ToolchainDeploymentPhase.FAILED.label
     isInstalling -> installState.phase.label
     !rootfsReady -> "Rootfs 待安装"
@@ -230,17 +231,31 @@ fun OnboardingInstallScreen(
               ToolchainDeploymentPhase.VERIFYING_ROOTFS,
               ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             ),
-            rootfsReady || installState.phase.ordinal > ToolchainDeploymentPhase.INITIALIZING_ROOTFS.ordinal
+            rootfsReady || installState.phase in setOf(
+              ToolchainDeploymentPhase.INSTALLING_JDK,
+              ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK,
+              ToolchainDeploymentPhase.VERIFYING_TOOLCHAIN,
+              ToolchainDeploymentPhase.READY
+            )
           )
           StepStatus(
             "前置包",
             isInstalling && installState.phase == ToolchainDeploymentPhase.INITIALIZING_ROOTFS,
-            installState.phase.ordinal > ToolchainDeploymentPhase.INITIALIZING_ROOTFS.ordinal
+            installState.phase in setOf(
+              ToolchainDeploymentPhase.INSTALLING_JDK,
+              ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK,
+              ToolchainDeploymentPhase.VERIFYING_TOOLCHAIN,
+              ToolchainDeploymentPhase.READY
+            )
           )
           StepStatus(
             "JDK",
             isInstalling && installState.phase == ToolchainDeploymentPhase.INSTALLING_JDK,
-            installState.phase.ordinal > ToolchainDeploymentPhase.INSTALLING_JDK.ordinal
+            installState.phase in setOf(
+              ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK,
+              ToolchainDeploymentPhase.VERIFYING_TOOLCHAIN,
+              ToolchainDeploymentPhase.READY
+            )
           )
           StepStatus(
             "工具链",
