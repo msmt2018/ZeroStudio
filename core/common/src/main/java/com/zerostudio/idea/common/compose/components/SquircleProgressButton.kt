@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathMeasure
@@ -170,17 +169,12 @@ fun SquircleProgressButton(
           Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
         } else {
           Box(
-            modifier = Modifier.size(32.dp),
-            shape = CircleShape,
+            modifier = Modifier
+              .size(32.dp)
+              .background(MaterialTheme.colorScheme.primary, CircleShape),
             contentAlignment = Alignment.Center
           ) {
-            androidx.compose.foundation.layout.Box(
-              modifier = Modifier.fillMaxSize().then(Modifier),
-              contentAlignment = Alignment.Center
-            ) {
-              androidx.compose.foundation.background(MaterialTheme.colorScheme.primary, CircleShape)
-              Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(19.dp))
-            }
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(19.dp))
           }
         }
       }
