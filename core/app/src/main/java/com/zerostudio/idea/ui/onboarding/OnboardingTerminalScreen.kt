@@ -48,7 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -333,7 +333,7 @@ fun OnboardingTerminalScreen(
       TextButton(onClick = onPrevious) { Text("上一步") }
       SquircleProgressButton(
         currentStep = 2,
-        totalSteps = 4,
+        width = 224.dp,
         icon = Icons.Rounded.CheckCircle,
         text = if (canContinue) "继续" else if (!state.rootfsReady) "等待 RootFS" else "选择并安装 JDK",
         contentDescriptionText = "进入工具链安装，第 3 页共 4 页",

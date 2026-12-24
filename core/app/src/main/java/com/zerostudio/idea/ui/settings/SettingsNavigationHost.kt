@@ -10,7 +10,6 @@ import android.net.Uri
 import android.widget.Toast
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.ExperimentalActivityApi
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -74,7 +73,6 @@ private val PERSONALIZATION_PREFERENCE_KEYS = setOf(
   GeneralPreferences.DYNAMIC_COLOR_ENABLED
 )
 
-@OptIn(ExperimentalActivityApi::class)
 @Composable
 fun SettingsNavigationHost(onExit: () -> Unit) {
   val context = LocalContext.current

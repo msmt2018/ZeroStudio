@@ -53,7 +53,7 @@ import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.buildinfo.BuildInfo
 import com.zerostudio.idea.utils.BuildInfoUtils
 
-internal data class AboutContributorUi(
+data class AboutContributorUi(
   val username: String,
   val role: String,
   val contributionLabel: String,

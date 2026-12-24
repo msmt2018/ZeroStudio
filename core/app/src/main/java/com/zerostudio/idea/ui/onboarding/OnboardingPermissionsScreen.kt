@@ -37,7 +37,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SdStorage
-import androidx.compose.material.icons.rounded.ShieldLock
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -168,7 +168,7 @@ fun OnboardingPermissionsScreen(
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = RoundedCornerShape(12.dp)) {
           Icon(
-            Icons.Rounded.ShieldLock,
+            Icons.Rounded.Lock,
             contentDescription = null,
             modifier = Modifier.padding(10.dp).size(22.dp),
             tint = MaterialTheme.colorScheme.primary

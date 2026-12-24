@@ -27,7 +27,6 @@ import com.zerostudio.idea.BuildConfig
 import com.zerostudio.idea.activities.editor.IDELogcatReader
 import com.zerostudio.idea.buildinfo.BuildInfo
 import com.zerostudio.idea.events.AppEventsIndex
-import com.zerostudio.idea.events.EditorEventsIndex
 import com.zerostudio.idea.flow.event.contracts.settings.PreferenceChanged
 import com.zerostudio.idea.flow.event.contracts.settings.PreferenceRemoved
 import com.zerostudio.idea.flow.event.contracts.settings.SettingsEvent
@@ -46,7 +45,6 @@ import com.zerostudio.idea.resources.localization.LocaleProvider
 import com.zerostudio.idea.utils.RecyclableObjectPool
 import com.zerostudio.idea.utils.flashError
 import dagger.hilt.android.HiltAndroidApp
-import java.lang.Thread.UncaughtExceptionHandler
 import kotlin.system.exitProcess
 import javax.inject.Inject
 import kotlinx.coroutines.CompletableDeferred
@@ -58,8 +56,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.onJoin
-import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withContext
 import org.greenrobot.eventbus.EventBus
 import org.slf4j.LoggerFactory
@@ -106,8 +103,16 @@ class IDEApplication : BaseApplication() {
     // RikkaHubRuntime and are started when a ChatAI entry point is opened.
 
     traceStartupSection("App.CrashHandler") {
-      uncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
-      Thread.setDefaultUncaughtExceptionHandler { thread, th -> handleCrash(thread, th) }
+      val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+      Thread.setDefaultUncaughtExceptionHandler { thread, failure ->
+        log.error("Uncaught exception on thread ${thread.name}", failure)
+        if (previousHandler != null) {
+          previousHandler.uncaughtException(thread, failure)
+        } else {
+          android.os.Process.killProcess(android.os.Process.myPid())
+          exitProcess(10)
+        }
+      }
     }
 
     if (BuildConfig.DEBUG) {
@@ -128,10 +133,14 @@ class IDEApplication : BaseApplication() {
       }
     }
 
-    EventBus.builder()
-        .addIndex(AppEventsIndex())
-        .addIndex(EditorEventsIndex())
-        .installDefaultEventBus(true)
+    val eventBusBuilder = EventBus.builder().addIndex(AppEventsIndex())
+    runCatching {
+      Class.forName("com.zerostudio.idea.events.EditorEventsIndex")
+          .getDeclaredConstructor()
+          .newInstance() as org.greenrobot.eventbus.meta.SubscriberInfoIndex
+    }.onSuccess(eventBusBuilder::addIndex)
+        .onFailure { log.warn("Editor EventBus index is unavailable; using reflective subscriber lookup", it) }
+    eventBusBuilder.installDefaultEventBus(true)
 
     flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
       settingsEventBridge.run(
@@ -233,15 +242,16 @@ class IDEApplication : BaseApplication() {
     return StartedEventBridge(name, job, termination)
   }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
   private fun superviseEventBridges(bridges: List<StartedEventBridge>) {
     if (bridges.isEmpty()) return
     flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
-      val terminatedBridge = select {
-        bridges.forEach { bridge ->
-          bridge.job.onJoin { bridge }
-        }
+      val terminated = Channel<StartedEventBridge>(Channel.UNLIMITED)
+      val completionHandles = bridges.map { bridge ->
+        bridge.job.invokeOnCompletion { terminated.trySend(bridge) }
       }
+      val terminatedBridge = terminated.receive()
+      completionHandles.forEach { it.dispose() }
+      terminated.close()
       val cause = terminatedBridge.terminationCause.get()
         ?: IllegalStateException("${terminatedBridge.name} event bridge terminated unexpectedly")
       log.error(

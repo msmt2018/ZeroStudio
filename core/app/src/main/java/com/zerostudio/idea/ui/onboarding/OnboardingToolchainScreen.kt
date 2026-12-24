@@ -339,7 +339,7 @@ fun OnboardingToolchainScreen(
       SquircleProgressButton(
         currentStep = 3,
         width = 56.dp,
-        icon = androidx.compose.material.icons.automirrored.rounded.ArrowBack,
+        icon = Icons.Rounded.ChevronLeft,
         contentDescriptionText = "上一页，当前第 4 页",
         onClick = {
           haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)

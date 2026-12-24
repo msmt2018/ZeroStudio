@@ -2,6 +2,7 @@ package com.zerostudio.idea.repository.sdkmanager
 
 import android.content.Context
 import androidx.preference.PreferenceManager
+import com.zerostudio.idea.environment.EnvironmentManagerProvider
 import java.io.File
 
 /**
@@ -39,8 +40,20 @@ object StartupStateStore {
    * the completion marker and integrity anchors are durable.
    */
   fun markSetupComplete(context: Context): Boolean {
-    val jdkExecutable = SdkChecker.findValidJdkExecutable() ?: return false
-    val sdkAnchor = SdkChecker.findValidSdkAnchor() ?: return false
+    val paths = EnvironmentManagerProvider.get(context).paths
+    val jdkExecutable = sequenceOf(
+        File(paths.prefix, "lib/jvm"),
+        File(paths.prefix, "opt"),
+    ).flatMap { root ->
+      root.listFiles()?.asSequence()
+          ?.filter(File::isDirectory)
+          ?.map { File(it, "bin/java") }
+          ?: emptySequence()
+    }.firstOrNull { it.isFile && it.canExecute() } ?: return false
+    val sdkAnchor = listOf("build-tools", "platform-tools", "cmdline-tools", "platforms")
+        .asSequence()
+        .map { File(paths.androidHome, it) }
+        .firstOrNull(File::isDirectory) ?: return false
 
     return PreferenceManager.getDefaultSharedPreferences(context)
         .edit()

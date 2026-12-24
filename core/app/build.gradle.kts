@@ -221,6 +221,7 @@ configurations.all {
 dependencies {
   baselineProfile(projects.core.app.baselineprofile)
   implementation(libs.androidx.profileinstaller)
+  implementation(libs.androidx.work.ktx)
     // 强制约束: 防止传递依赖将 core-ktx 升级到 1.19.0 (需要 SDK 37)
     constraints {
         implementation("androidx.core:core-ktx:1.16.0")

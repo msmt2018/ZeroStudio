@@ -978,10 +978,7 @@ open class EditorHandlerActivity : ProjectHandlerActivity(), IEditorHandler {
   }
 
   @Subscribe(threadMode = ThreadMode.MAIN)
-  override fun onBasePreferenceChanged(event: PreferenceChangeEvent) {
-    // Delegate to BaseIDEActivity first for Theme handling
-    super.onBasePreferenceChanged(event)
-
+  fun onBasePreferenceChanged(event: PreferenceChangeEvent) {
     // Handle Editor specific preferences here
     when (event.key) {
       EditorPreferences.AUTO_SAVE_ENABLED,

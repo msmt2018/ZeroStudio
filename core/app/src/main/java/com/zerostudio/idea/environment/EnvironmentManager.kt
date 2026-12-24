@@ -206,7 +206,7 @@ class EnvironmentManager(
         listOf("build-tools", "platform-tools", "cmdline-tools", "platforms")
             .map { File(paths.androidHome, it) }
       EnvironmentCapability.ANDROID_NDK ->
-        listOf(paths.ndkHome)
+        listOf(paths.androidNdkHome)
       EnvironmentCapability.CMAKE -> {
         val versions = if (paths.cmakeHome.isDirectory) {
           paths.cmakeHome.listFiles()?.filter { it.isDirectory }.orEmpty()
