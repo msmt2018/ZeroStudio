@@ -57,12 +57,20 @@ fun OnboardingAmbientBackground(
       Canvas(modifier = Modifier.fillMaxSize()) {
         palette.orbs.forEach { orb ->
           val radius = orb.diameter.toPx() / 2f
-          val center = when (orb.alignment) {
-            Alignment.TopStart -> Offset(radius + orb.offsetX.toPx(), radius + orb.offsetY.toPx())
-            Alignment.CenterEnd -> Offset(size.width - radius + orb.offsetX.toPx(), size.height / 2f + orb.offsetY.toPx())
-            Alignment.BottomStart -> Offset(radius + orb.offsetX.toPx(), size.height - radius + orb.offsetY.toPx())
-            else -> Offset(size.width / 2f + orb.offsetX.toPx(), size.height / 2f + orb.offsetY.toPx())
+          val alignedX = when (orb.alignment) {
+            Alignment.TopStart, Alignment.BottomStart -> radius
+            Alignment.TopEnd, Alignment.BottomEnd, Alignment.CenterEnd -> size.width - radius
+            else -> size.width / 2f
           }
+          val alignedY = when (orb.alignment) {
+            Alignment.TopStart, Alignment.TopEnd -> radius
+            Alignment.BottomStart, Alignment.BottomEnd -> size.height - radius
+            else -> size.height / 2f
+          }
+          val center = Offset(
+            (orb.centerXFraction?.times(size.width) ?: alignedX) + orb.offsetX.toPx(),
+            (orb.centerYFraction?.times(size.height) ?: alignedY) + orb.offsetY.toPx()
+          )
           drawCircle(
             brush = Brush.radialGradient(
               colorStops = arrayOf(
