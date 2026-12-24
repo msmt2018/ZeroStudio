@@ -36,6 +36,7 @@ class TerminalSessionController(context: Context) : AutoCloseable {
         sessionId: String,
         workingMode: Int,
         client: TerminalSessionClient,
+        initialCommand: String? = null,
     ): TerminalSession {
         require(sessionId.isNotBlank()) { "Terminal session id must not be blank" }
         TerminalRuntimeBootstrap.ensureInitialized(appContext)
@@ -47,6 +48,7 @@ class TerminalSessionController(context: Context) : AutoCloseable {
                     client = client,
                     context = appContext,
                     workingMode = workingMode,
+                    initialCommand = initialCommand,
                 )
         }
     }
@@ -106,6 +108,11 @@ class TerminalSessionController(context: Context) : AutoCloseable {
                 deferred.await()
             }
         }
+
+    fun terminateSessionAndClose(sessionId: String) {
+        binder?.terminateSession(sessionId)
+        close()
+    }
 
     override fun close() {
         val connection = serviceConnection

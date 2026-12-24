@@ -112,10 +112,22 @@ class SessionService : Service() {
             PulseAudioServer.stop()
             updateNotification()
         }
-        fun createSession(id: String, client: TerminalSessionClient, context: Context, workingMode: Int): TerminalSession {
+        fun createSession(
+            id: String,
+            client: TerminalSessionClient,
+            context: Context,
+            workingMode: Int,
+            initialCommand: String? = null,
+        ): TerminalSession {
             require(id.isNotBlank()) { "Terminal session id must not be blank" }
             require(id !in sessions) { "Terminal session already exists: $id" }
-            return MkSession.createSession(context.applicationContext, client, id, workingMode = workingMode).also {
+            return MkSession.createSession(
+                context = context.applicationContext,
+                sessionClient = client,
+                session_id = id,
+                workingMode = workingMode,
+                initialCommand = initialCommand,
+            ).also {
                 sessions[id] = it
                 sessionOrder.add(id)
                 sessionList[id] = workingMode

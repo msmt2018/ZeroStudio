@@ -30,7 +30,10 @@ import java.io.FileOutputStream
 
 object MkSession {
     fun createSession(
-        context: Context, sessionClient: TerminalSessionClient, session_id: String,workingMode:Int
+        context: Context, sessionClient: TerminalSessionClient,
+        session_id: String,
+        workingMode: Int,
+        initialCommand: String? = null,
     ): TerminalSession {
         with(context) {
             // Make the same IDE toolchain environment available to every terminal
@@ -193,6 +196,12 @@ object MkSession {
             }
 
             pendingCommand?.rootfsCommand?.let { env["TERMIX_ROOTFS_COMMAND"] = it }
+            initialCommand?.takeIf { it.isNotBlank() }?.let { command ->
+                require(pendingCommand?.rootfsCommand == null) {
+                    "An initial command cannot be combined with a legacy pending rootfs command"
+                }
+                env["TERMIX_ROOTFS_COMMAND"] = command
+            }
             pendingCommand?.env?.let { Environment.putAssignments(env, it.asList()) }
 
             pendingCommand?.env?.forEach { entry ->
@@ -233,7 +242,7 @@ object MkSession {
 
             // A rootfsCommand is executed by the distro launcher after PRoot has mounted
             // the guest filesystem. Ordinary pending commands keep their legacy host-shell path.
-            val shell = if (pendingCommand == null || pendingCommand?.rootfsCommand != null) {
+            val shell = if (pendingCommand == null || pendingCommand?.rootfsCommand != null || initialCommand != null) {
                 val init = when (workingMode) {
                     WorkingMode.ALPINE -> initFile
                     WorkingMode.ALPINE_ROOT -> localBinDir().child("init-root")
@@ -246,8 +255,8 @@ object MkSession {
                     else -> null
                 }
                 val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")
-                val pulseServer = if (pendingCommand?.rootfsCommand == null && PulseAudioServer.supportsMode(workingMode)) {
-                    PulseAudioServer.start(activity, readyFile)
+                val pulseServer = if (pendingCommand?.rootfsCommand == null && initialCommand == null && PulseAudioServer.supportsMode(workingMode)) {
+                    PulseAudioServer.start(context, readyFile)
                 } else {
                     null
                 }
