@@ -41,7 +41,7 @@ class EditorLayoutGeometryMapper {
           ?: return@lineLoop
         val endStop = line.findStop(TextOffset(end), HitTestAffinity.BEFORE)
           ?: line.findStop(TextOffset(end), HitTestAffinity.AFTER)
-          ?: return@forEach
+          ?: return@lineLoop
 
         val left = minOf(startStop.xPx, endStop.xPx).coerceIn(gutterWidthPx, viewportWidthPx)
         val right = maxOf(startStop.xPx, endStop.xPx).coerceIn(gutterWidthPx, viewportWidthPx)
