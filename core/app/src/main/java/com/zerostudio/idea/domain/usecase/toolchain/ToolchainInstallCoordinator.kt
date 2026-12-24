@@ -64,9 +64,11 @@ class ToolchainInstallCoordinator(context: Context) {
     require(workingMode in ROOTFS_MODES) { "Onboarding installation requires an Ubuntu or Debian Rootfs mode." }
     require(tasks.isNotEmpty()) { "SDK manifest returned no installable components." }
 
-    TerminalRuntimeBootstrap.ensureInitialized(appContext)
-    Environment.init(appContext)
-    Rootfs.ensureDevelopmentEnvironment()
+    withContext(Dispatchers.IO) {
+      TerminalRuntimeBootstrap.ensureInitialized(appContext)
+      Environment.init(appContext)
+      Rootfs.ensureDevelopmentEnvironment()
+    }
 
     val developmentDirectory = Rootfs.developmentEnvironmentDir
     val successMarker = File(developmentDirectory, ".onboarding-install.done")
@@ -187,9 +189,11 @@ class ToolchainInstallCoordinator(context: Context) {
       "Rootfs/toolchain installation timed out. The embedded terminal session remains available for inspection."
     }
 
-    val rootfsReady = withContext(Dispatchers.IO) { Rootfs.isFilesDownloaded(workingMode) }
-    check(rootfsReady) { "Rootfs bootstrap finished without producing a valid ready marker." }
-    check(SdkChecker.verifyRequired()) {
+    val verification = withContext(Dispatchers.IO) {
+      Rootfs.isFilesDownloaded(workingMode) to SdkChecker.verifyRequired()
+    }
+    check(verification.first) { "Rootfs bootstrap finished without producing a valid ready marker." }
+    check(verification.second) {
       "Toolchain verification failed. JDK or Android SDK anchor is missing."
     }
 

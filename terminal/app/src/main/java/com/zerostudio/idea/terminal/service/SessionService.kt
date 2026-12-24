@@ -34,6 +34,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 class SessionService : Service() {
+    private data class BackgroundOperation(
+        val title: String,
+        val text: String,
+        val progressPercent: Int?,
+    )
+
+    @Volatile private var backgroundOperation: BackgroundOperation? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var backgroundOperationJob: Job? = null
     private val diagnosticId = Integer.toHexString(System.identityHashCode(this))
     private val sessions = linkedMapOf<String, TerminalSession>()
     private var destroyed = false
@@ -136,16 +145,18 @@ class SessionService : Service() {
                 } catch (cancelled: CancellationException) {
                     backgroundOperation = backgroundOperation?.copy(
                         text = "任务已暂停",
-                        progressPercent = null,
+                        progressPercent = 0,
                     )
                     updateNotification()
                     throw cancelled
                 } catch (error: Exception) {
                     backgroundOperation = backgroundOperation?.copy(
                         text = "部署失败：${error.message ?: error.javaClass.simpleName}",
-                        progressPercent = null,
+                        progressPercent = 100,
                     )
                     updateNotification()
+                } finally {
+                    backgroundOperationJob = null
                 }
             }
             return operationId
