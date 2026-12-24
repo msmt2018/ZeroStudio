@@ -147,8 +147,12 @@ for package in python3-pip python3-venv cmake ninja-build clang lld gdb strace l
   fi
 done
 ONBOARDING_OPTIONAL_PACKAGES=""
-[ "${TERMIX_INSTALL_GIT:-0}" = "1" ] && ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES git"
-[ "${TERMIX_INSTALL_SSH:-0}" = "1" ] && ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES openssh-client"
+if [ "${TERMIX_INSTALL_GIT:-0}" = "1" ]; then
+  ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES git"
+fi
+if [ "${TERMIX_INSTALL_SSH:-0}" = "1" ]; then
+  ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES openssh-client"
+fi
 apt-get install -y --no-install-recommends \
   apt-utils ca-certificates locales tzdata dialog \
   bash bash-completion sudo passwd \
