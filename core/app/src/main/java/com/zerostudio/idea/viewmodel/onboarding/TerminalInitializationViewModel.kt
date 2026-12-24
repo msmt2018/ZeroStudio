@@ -58,7 +58,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     OnboardingRootfsDistro(
       id = "ubuntu",
       label = "Ubuntu",
-      description = "通用开发环境，适合完整 Linux 工具链。",
+      description = "24.04 LTS 推荐 · 完整 Linux 开发工具链。",
       workingMode = WorkingMode.UBUNTU,
       rootWorkingMode = WorkingMode.UBUNTU_ROOT,
       versions = listOf("24.04", "22.04", "20.04")
@@ -66,24 +66,10 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     OnboardingRootfsDistro(
       id = "debian",
       label = "Debian",
-      description = "稳定、精简的 Debian RootFS。",
+      description = "12 Bookworm 稳定 · 适合长期开发环境。",
       workingMode = WorkingMode.DEBIAN,
       rootWorkingMode = WorkingMode.DEBIAN_ROOT,
       versions = DebianRootfsCatalog.supportedVersions
-    ),
-    OnboardingRootfsDistro(
-      id = "alpine",
-      label = "Alpine",
-      description = "轻量级 RootFS，适合快速启动终端。",
-      workingMode = WorkingMode.ALPINE,
-      rootWorkingMode = WorkingMode.ALPINE_ROOT
-    ),
-    OnboardingRootfsDistro(
-      id = "arch",
-      label = "Arch Linux",
-      description = "滚动更新发行版，适合高级用户。",
-      workingMode = WorkingMode.ARCH,
-      rootWorkingMode = WorkingMode.ARCH_ROOT
     )
   )
 
@@ -242,7 +228,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT -> "ubuntu"
     WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT -> "debian"
     WorkingMode.ARCH, WorkingMode.ARCH_ROOT -> "arch"
-    else -> "alpine"
+    else -> "debian"
   }
 
   private fun isRootWorkingMode(mode: Int): Boolean = mode in setOf(

@@ -73,15 +73,17 @@ fun OnboardingAmbientBackground(
         ),
         label = "ambient_breathe"
     )
-    val palette = when (page.coerceIn(0, 3)) {
+    val palette = when (page.coerceIn(0, 4)) {
         0 -> if (darkTheme) listOf(Color(0x596750A4), Color(0x332A8C82), Color(0x334D4465))
              else listOf(Color(0xB3E1D4FD), Color(0x4D56CFE1), Color(0x59F2B8C6))
         1 -> if (darkTheme) listOf(Color(0x4D6750A4), Color(0x332A8C82))
              else listOf(Color(0xA6E1D4FD), Color(0x334378A2))
         2 -> if (darkTheme) listOf(Color(0x332A8C82), Color(0x4D6750A4))
              else listOf(Color(0x402A8C82), Color(0x99E1D4FD))
-        else -> if (darkTheme) listOf(Color(0x4D6750A4), Color(0x403B4CCA))
-                else listOf(Color(0x4DF2B8C6), Color(0x99E1D4FD))
+        3 -> if (darkTheme) listOf(Color(0x4D6750A4), Color(0x403B4CCA))
+             else listOf(Color(0x4DF2B8C6), Color(0x99E1D4FD))
+        else -> if (darkTheme) listOf(Color(0x403B4CCA), Color(0x332A8C82))
+                else listOf(Color(0x594378A2), Color(0x99E1D4FD))
     }
 
     Box(

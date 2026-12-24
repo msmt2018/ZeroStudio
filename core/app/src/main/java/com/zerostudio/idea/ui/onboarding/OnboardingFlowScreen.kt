@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,6 +36,7 @@ import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostUiState
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
+import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import kotlinx.coroutines.launch
 
 @Composable
@@ -46,9 +48,24 @@ fun OnboardingFlowScreen(
   onExit: () -> Unit,
   onClearCompletionError: () -> Unit
 ) {
-  val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+  val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
   val hazeState = rememberZeroStudioHazeState()
   val scope = rememberCoroutineScope()
+  var selectedToolchainOptions by remember {
+    mutableStateOf(
+      ToolchainInstallOptions(
+        jdkVersion = "17",
+        sdkApi = "35",
+        buildTools = "35.0.0",
+        ndkRevision = "27.2.12479018",
+        cmakeRevision = "3.30.5",
+        installGit = true,
+        installSsh = true,
+        applyNdkFix = true,
+        applyCmakePatch = true
+      )
+    )
+  }
   var colorMode by rememberSaveable { mutableStateOf(ZeroStudioColorMode.SYSTEM) }
   var capabilityCaption by rememberSaveable {
     mutableStateOf("轻触上方胶囊体验触觉反馈与环境说明")
@@ -84,7 +101,7 @@ fun OnboardingFlowScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
           ) {
             OnboardingHeader(
-              stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 04",
+              stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 05",
               hapticLabel = "Haptic Ready",
               darkTheme = isDark,
               onThemeToggle = {
@@ -123,13 +140,22 @@ fun OnboardingFlowScreen(
                 )
                 2 -> OnboardingTerminalScreen(
                   viewModel = terminalViewModel,
-                  toolchainViewModel = setupViewModel,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
                   onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
                 )
-                else -> OnboardingToolchainScreen(
+                3 -> OnboardingToolchainScreen(
                   setupViewModel = setupViewModel,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
+                  onNext = { options ->
+                    selectedToolchainOptions = options
+                    scope.launch { pagerState.animateScrollToPage(4) }
+                  },
+                  onTelemetry = {}
+                )
+                else -> OnboardingInstallScreen(
+                  setupViewModel = setupViewModel,
+                  options = selectedToolchainOptions,
+                  onPrevious = { scope.launch { pagerState.animateScrollToPage(3) } },
                   onFinish = onFinish,
                   completionError = hostState.completionError,
                   isCompleting = hostState.isCompleting,

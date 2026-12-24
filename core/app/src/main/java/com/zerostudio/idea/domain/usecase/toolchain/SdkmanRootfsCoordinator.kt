@@ -37,18 +37,8 @@ class SdkmanRootfsCoordinator(context: Context) {
     return launch(mode, buildSdkmanBootstrapCommand())
   }
 
-  fun refreshJavaVersions(): String? {
-    val mode = selectedRootfsMode() ?: return "请先在 Terminal 初始化页面选择 Linux RootFS。"
-    if (!Rootfs.isFilesDownloaded(mode)) return "当前 Linux RootFS 尚未安装完成。"
-
-    TerminalRuntimeBootstrap.attach(appContext)
-    Environment.init(appContext)
-    File(Environment.SDKMAN_DIR, JAVA_LIST_REFRESH_MARKER).delete()
-    return launch(mode, buildJavaListCommand())
-  }
-
   fun installJava(version: String): String? {
-    if (!version.matches(VERSION_PATTERN)) return "无效的 SDKMAN Java 版本标识。"
+    if (!SdkmanJavaCatalog.contains(version)) return "该 Java 版本不在 ZeroStudio 固定版本目录中。"
     val mode = selectedRootfsMode() ?: return "请先在 Terminal 初始化页面选择 Linux RootFS。"
     if (!Rootfs.isFilesDownloaded(mode)) return "当前 Linux RootFS 尚未安装完成。"
 
@@ -83,9 +73,6 @@ class SdkmanRootfsCoordinator(context: Context) {
   fun javaErrorMarker(version: String): File =
     File(Environment.SDKMAN_DIR, ".zerostudio-java-${safeVersion(version)}.error")
 
-  fun javaListRefreshMarker(): File =
-    File(Environment.SDKMAN_DIR, JAVA_LIST_REFRESH_MARKER)
-
   private fun buildSdkmanBootstrapCommand(): String = """
     set -Eeuo pipefail
     export SDKMAN_DIR=/opt/zerostudio/sdkman
@@ -93,15 +80,24 @@ class SdkmanRootfsCoordinator(context: Context) {
     rm -f "${'$'}SDKMAN_DIR/.zerostudio-install.done" "${'$'}SDKMAN_DIR/.zerostudio-install.error"
     trap 'echo "SDKMAN bootstrap failed" > "${'$'}SDKMAN_DIR/.zerostudio-install.error"' ERR
 
+    run_as_root() {
+      if [ "$(id -u)" -eq 0 ]; then
+        "${'$'}@"
+      elif command -v sudo >/dev/null 2>&1; then
+        sudo "${'$'}@"
+      elif command -v su >/dev/null 2>&1; then
+        su -c "$(printf '%q ' "${'$'}@")"
+      else
+        echo "Package installation needs root privileges; enable Root mode or install sudo." >&2
+        return 77
+      fi
+    }
+
     if command -v apt-get >/dev/null 2>&1; then
-      apt-get update
-      DEBIAN_FRONTEND=noninteractive apt-get install -y curl zip unzip ca-certificates bash
-    elif command -v apk >/dev/null 2>&1; then
-      apk add --no-cache curl zip unzip ca-certificates bash
-    elif command -v pacman >/dev/null 2>&1; then
-      pacman -Sy --noconfirm curl zip unzip ca-certificates bash
+      run_as_root apt-get update
+      run_as_root env DEBIAN_FRONTEND=noninteractive apt install -y unzip zip curl wget tar git ca-certificates bash
     else
-      echo "Unsupported Linux package manager: install curl, zip, unzip and bash manually." >&2
+      echo "SDKMAN! onboarding supports Ubuntu and Debian RootFS with apt." >&2
       exit 127
     fi
 
@@ -111,19 +107,8 @@ class SdkmanRootfsCoordinator(context: Context) {
 
     test -s "${'$'}SDKMAN_DIR/bin/sdkman-init.sh"
     source "${'$'}SDKMAN_DIR/bin/sdkman-init.sh"
-    sdk list java | tee "${'$'}SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "${'$'}SDKMAN_DIR/java-versions.txt"
-    test -s "${'$'}SDKMAN_DIR/java-versions.txt"
     rm -f "${'$'}SDKMAN_DIR/.zerostudio-install.error"
     touch "${'$'}SDKMAN_DIR/.zerostudio-install.done"
-  """.trimIndent()
-
-  private fun buildJavaListCommand(): String = """
-    set -Eeuo pipefail
-    export SDKMAN_DIR=/opt/zerostudio/sdkman
-    source "${'$'}SDKMAN_DIR/bin/sdkman-init.sh"
-    sdk list java | tee "${'$'}SDKMAN_DIR/java-list.txt" | awk -F'|' '{ gsub(/^[ \t]+|[ \t]+$/, "", $(NF)); if ($(NF) ~ /^[0-9][A-Za-z0-9._+-]*$/) print $(NF) }' | sort -u > "${'$'}SDKMAN_DIR/java-versions.txt"
-    test -s "${'$'}SDKMAN_DIR/java-versions.txt"
-    touch "${'$'}SDKMAN_DIR/.zerostudio-java-list.done"
   """.trimIndent()
 
   private fun buildJavaInstallCommand(version: String): String {
@@ -134,7 +119,7 @@ class SdkmanRootfsCoordinator(context: Context) {
       source "${'$'}SDKMAN_DIR/bin/sdkman-init.sh"
       rm -f "${'$'}SDKMAN_DIR/.zerostudio-java-$safe.done" "${'$'}SDKMAN_DIR/.zerostudio-java-$safe.error"
       trap 'echo "SDKMAN Java installation failed: $version" > "${'$'}SDKMAN_DIR/.zerostudio-java-$safe.error"' ERR
-      sdk install java "$version"
+      sdk i "$version"
       printf '%s\n' "$version" > "${'$'}SDKMAN_DIR/java-selected.txt"
       touch "${'$'}SDKMAN_DIR/.zerostudio-java-$safe.done"
     """.trimIndent()
@@ -144,7 +129,5 @@ class SdkmanRootfsCoordinator(context: Context) {
     version.replace(Regex("[^A-Za-z0-9._+-]"), "_")
 
   private companion object {
-    const val JAVA_LIST_REFRESH_MARKER = ".zerostudio-java-list.done"
-    val VERSION_PATTERN = Regex("[0-9][A-Za-z0-9._+-]*")
   }
 }

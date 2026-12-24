@@ -15,6 +15,8 @@ import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallCoordinator
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanRootfsCoordinator
+import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
+import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaRelease
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.utils.Environment
 import java.net.HttpURLConnection
@@ -102,14 +104,7 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
     viewModelScope.launch(Dispatchers.IO) {
       runCatching {
         Environment.init(getApplication())
-        val versionsFile = Environment.SDKMAN_JAVA_VERSIONS_FILE
-        val versions = if (versionsFile.isFile) {
-          versionsFile.readLines()
-            .map(String::trim)
-            .filter { it.matches(Regex("[0-9][A-Za-z0-9._+\\-]*")) }
-            .distinct()
-        } else emptyList()
-        _sdkmanJavaVersions.value = versions
+        _sdkmanJavaVersions.value = SdkmanJavaCatalog.releases.map(SdkmanJavaRelease::identifier)
         _sdkmanInstalled.value = Environment.SDKMAN_INIT_SCRIPT.isFile
         _sdkmanSelectedJavaVersion.value = java.io.File(Environment.SDKMAN_DIR, "java-selected.txt")
           .takeIf { it.isFile }
@@ -142,25 +137,6 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
         timeoutMillis = 20 * 60 * 1000L
       )
       _sdkmanInstalling.value = false
-      if (result != null) _sdkmanError.value = result
-      refreshSdkmanState()
-    }
-  }
-
-  fun refreshSdkmanJavaVersions() {
-    Environment.init(getApplication())
-    val marker = sdkmanCoordinator.javaListRefreshMarker()
-    marker.delete()
-    val launchError = sdkmanCoordinator.refreshJavaVersions()
-    if (launchError != null) {
-      _sdkmanError.value = launchError
-      return
-    }
-    viewModelScope.launch {
-      val result = awaitSdkmanMarkers(
-        done = marker,
-        timeoutMillis = 3 * 60 * 1000L
-      )
       if (result != null) _sdkmanError.value = result
       refreshSdkmanState()
     }

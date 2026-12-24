@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Laptop
@@ -36,7 +35,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -65,36 +63,25 @@ import com.zerostudio.idea.common.compose.components.SquircleProgressButton
 import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingRootfsDistro
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
-import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingTerminalScreen(
   viewModel: TerminalInitializationViewModel,
-  toolchainViewModel: ToolchainInstallViewModel,
   onPrevious: () -> Unit,
   onNext: () -> Unit
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
-  val sdkmanVersions by toolchainViewModel.sdkmanJavaVersions.collectAsStateWithLifecycle()
-  val sdkmanInstalled by toolchainViewModel.sdkmanInstalled.collectAsStateWithLifecycle()
-  val sdkmanInstalling by toolchainViewModel.sdkmanInstalling.collectAsStateWithLifecycle()
-  val sdkmanError by toolchainViewModel.sdkmanError.collectAsStateWithLifecycle()
-  val sdkmanJavaInstallingVersion by toolchainViewModel.sdkmanJavaInstallingVersion.collectAsStateWithLifecycle()
-  val selectedJavaVersion by toolchainViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
-
   val haptic = LocalHapticFeedback.current
   val selectedDistro = viewModel.distros.first { it.id == state.selectedDistroId }
   var showConfiguration by rememberSaveable { mutableStateOf(true) }
   var showVersionOptions by rememberSaveable { mutableStateOf(false) }
-  var showJavaVersions by rememberSaveable { mutableStateOf(false) }
 
   LaunchedEffect(state.rootfsReady) {
     if (state.rootfsReady) showConfiguration = false
   }
 
-  val canContinue = state.rootfsReady && sdkmanInstalled &&
-    !selectedJavaVersion.isNullOrBlank() && sdkmanJavaInstallingVersion == null
+  val canContinue = state.rootfsReady
 
   Column(
     modifier = Modifier.fillMaxWidth(),
@@ -102,9 +89,9 @@ fun OnboardingTerminalScreen(
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
       Text("Terminal Runtime", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-      Text("Linux Rootfs 初始化", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+      Text("容器与 Rootfs 选择", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
       Text(
-        "选择容器后端、Linux 发行版与版本。RootFS 下载和部署由 Terminal 应用负责，完成后在共享环境中初始化 SDKMAN。",
+        "选择容器运行后端与 Linux 发行版（Ubuntu / Debian）。",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant
       )
@@ -303,28 +290,6 @@ fun OnboardingTerminalScreen(
       }
     }
 
-    if (state.rootfsReady) {
-      SdkmanJavaSection(
-        versions = sdkmanVersions,
-        installed = sdkmanInstalled,
-        installing = sdkmanInstalling,
-        installingVersion = sdkmanJavaInstallingVersion,
-        selectedVersion = selectedJavaVersion,
-        error = sdkmanError,
-        expanded = showJavaVersions,
-        onExpandedChange = { showJavaVersions = it },
-        onInstallSdkman = { toolchainViewModel.installSdkman() },
-        onRefresh = { toolchainViewModel.refreshSdkmanJavaVersions() },
-        onInstallJava = { version -> toolchainViewModel.installSdkmanJava(version) }
-      )
-    } else if (state.sessionRequested) {
-      Text(
-        "RootFS 安装由 Terminal 执行。完成后返回此页面，SDKMAN 与 JDK 选择区会自动出现。",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-      )
-    }
-
     Row(
       modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
@@ -335,128 +300,14 @@ fun OnboardingTerminalScreen(
         currentStep = 2,
         width = 224.dp,
         icon = Icons.Rounded.CheckCircle,
-        text = if (canContinue) "继续" else if (!state.rootfsReady) "等待 RootFS" else "选择并安装 JDK",
-        contentDescriptionText = "进入工具链安装，第 3 页共 4 页",
+        text = if (canContinue) "配置工具链" else "等待 RootFS",
+        contentDescriptionText = "进入工具链配置，第 3 页共 5 页",
         enabled = canContinue,
         onClick = {
           haptic.performHapticFeedback(HapticFeedbackType.Confirm)
           onNext()
         }
       )
-    }
-  }
-}
-
-@Composable
-private fun SdkmanJavaSection(
-  versions: List<String>,
-  installed: Boolean,
-  installing: Boolean,
-  installingVersion: String?,
-  selectedVersion: String?,
-  error: String?,
-  expanded: Boolean,
-  onExpandedChange: (Boolean) -> Unit,
-  onInstallSdkman: () -> Unit,
-  onRefresh: () -> Unit,
-  onInstallJava: (String) -> Unit
-) {
-  LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
-    Column(
-      modifier = Modifier.fillMaxWidth().padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        Icon(Icons.Rounded.Coffee, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Column(modifier = Modifier.weight(1f)) {
-          Text("SDKMAN! · JDK 选择", style = MaterialTheme.typography.titleMedium)
-          Text(
-            if (installed) "RootFS 就绪 · sdk list java"
-            else "在共享应用目录安装 SDKMAN，不写入发行版 RootFS。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-          )
-        }
-        if (installing || installingVersion != null) {
-          CircularProgressIndicator(modifier = Modifier.size(19.dp), strokeWidth = 2.dp)
-        }
-      }
-
-      if (!installed) {
-        Text(
-          "安装前会由 Terminal 补齐 curl、zip、unzip、bash 与 CA 证书。SDKMAN 本体及 JDK 下载目录位于共享挂载目录 /opt/zerostudio/sdkman。",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Button(onClick = onInstallSdkman, enabled = !installing) {
-          if (installing) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-            Spacer(Modifier.width(8.dp))
-          }
-          Text(if (installing) "正在初始化 SDKMAN…" else "安装 SDKMAN")
-        }
-      } else {
-        Row(
-          modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable { onExpandedChange(!expanded) }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-          Column(modifier = Modifier.weight(1f)) {
-            Text("可用 Java / JDK 版本", style = MaterialTheme.typography.labelLarge)
-            Text(
-              selectedVersion?.let { "已选择 $it" } ?: "${versions.size} 个可用版本 · 请选择一个版本安装",
-              style = MaterialTheme.typography.labelSmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-          }
-          TextButton(onClick = onRefresh) { Text("刷新") }
-          Icon(
-            if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-            contentDescription = if (expanded) "收起 Java 版本列表" else "展开 Java 版本列表"
-          )
-        }
-
-        AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (versions.isEmpty()) {
-              Text("暂无版本缓存，请点击“刷新”从当前 RootFS 查询 SDKMAN。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            versions.forEach { version ->
-              Row(
-                modifier = Modifier.fillMaxWidth()
-                  .clip(RoundedCornerShape(11.dp))
-                  .background(
-                    if (selectedVersion == version) MaterialTheme.colorScheme.secondaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerLow
-                  )
-                  .clickable(enabled = installingVersion == null) { onInstallJava(version) }
-                  .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-              ) {
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(version, style = MaterialTheme.typography.bodyMedium, fontWeight = if (selectedVersion == version) FontWeight.SemiBold else FontWeight.Normal)
-                  if (selectedVersion == version) {
-                    Text("当前选择", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                  }
-                }
-                when {
-                  installingVersion == version -> CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
-                  selectedVersion == version -> Icon(Icons.Rounded.CheckCircle, contentDescription = "已选择", tint = MaterialTheme.colorScheme.primary)
-                  else -> Icon(Icons.Rounded.ExpandMore, contentDescription = "安装并选择此 JDK", tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-              }
-            }
-          }
-        }
-      }
-
-      if (error != null) {
-        Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-      }
     }
   }
 }
