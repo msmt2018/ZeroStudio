@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +28,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Search
@@ -79,7 +76,7 @@ import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingToolchainScreen(
   setupViewModel: ToolchainInstallViewModel,
@@ -100,7 +97,6 @@ fun OnboardingToolchainScreen(
   var selectedBuildTools by rememberSaveable { mutableStateOf("35.0.0") }
   var selectedNdk by rememberSaveable { mutableStateOf("27.2.12479018") }
   var selectedCmake by rememberSaveable { mutableStateOf("3.30.5") }
-  var selectedJdk by rememberSaveable { mutableStateOf("17") }
   var installGit by rememberSaveable { mutableStateOf(true) }
   var installSsh by rememberSaveable { mutableStateOf(true) }
   var applyNdkFix by rememberSaveable { mutableStateOf(true) }
@@ -218,38 +214,6 @@ fun OnboardingToolchainScreen(
       }
     }
 
-    LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Icon(Icons.Rounded.Android, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-          Column(modifier = Modifier.weight(1f)) {
-            Text("OpenJDK · 构建运行时", style = MaterialTheme.typography.titleMedium)
-            Text("安装到 ZeroStudio 构建环境；Linux RootFS 的 Java 版本已在上一页通过 SDKMAN 安装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("RootFS JDK：${sdkmanSelectedJavaVersion ?: "未选择"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-          }
-          Text("JDK $selectedJdk LTS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-          listOf("17", "21").forEach { version ->
-            ToolchainChoiceChip(
-              label = "JDK $version",
-              selected = selectedJdk == version,
-              onClick = {
-                selectedJdk = version
-                setupViewModel.resetInstallState()
-                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onTelemetry("SegmentTick")
-              }
-            )
-          }
-        }
-      }
-    }
-
-
     SdkmanJdkSelectionCard(
       installed = sdkmanInstalled,
       installing = sdkmanInstalling,
@@ -306,7 +270,7 @@ fun OnboardingToolchainScreen(
             onTelemetry("ToggleOn")
             onNext(
               ToolchainInstallOptions(
-                jdkVersion = selectedJdk,
+                jdkVersion = "17",
                 sdkApi = selectedSdk,
                 buildTools = selectedBuildTools,
                 ndkRevision = selectedNdk,
@@ -585,21 +549,5 @@ private fun ToolchainDropdownRow(
         }
       }
     }
-  }
-}
-
-@Composable
-private fun ToolchainChoiceChip(label: String, selected: Boolean, onClick: () -> Unit) {
-  LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = CircleShape) {
-    Text(
-      label,
-      modifier = Modifier
-        .clip(CircleShape)
-        .clickable(onClick = onClick)
-        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-        .padding(horizontal = 12.dp, vertical = 8.dp),
-      style = MaterialTheme.typography.labelSmall,
-      color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
-    )
   }
 }

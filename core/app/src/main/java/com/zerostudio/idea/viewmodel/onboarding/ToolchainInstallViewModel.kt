@@ -16,7 +16,6 @@ import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallCoordinator
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanRootfsCoordinator
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
-import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaRelease
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.utils.Environment
 import java.net.HttpURLConnection
@@ -104,11 +103,11 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
     viewModelScope.launch(Dispatchers.IO) {
       runCatching {
         Environment.init(getApplication())
-        _sdkmanJavaVersions.value = SdkmanJavaCatalog.releases.map(SdkmanJavaRelease::identifier)
+        _sdkmanJavaVersions.value = SdkmanJavaCatalog.releases.map { it.identifier }
         _sdkmanInstalled.value = Environment.SDKMAN_INIT_SCRIPT.isFile
         _sdkmanSelectedJavaVersion.value = java.io.File(Environment.SDKMAN_DIR, "java-selected.txt")
           .takeIf { it.isFile }
-          ?.readText()?.trim()?.takeIf { it.isNotBlank() }
+          ?.readText()?.trim()?.takeIf { SdkmanJavaCatalog.contains(it) }
         _sdkmanError.value = null
       }.onFailure { error ->
         _sdkmanError.value = error.message ?: "Unable to read SDKMAN state"
