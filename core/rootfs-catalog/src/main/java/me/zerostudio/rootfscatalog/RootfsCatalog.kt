@@ -5,6 +5,7 @@ import org.brotli.dec.BrotliInputStream
 import org.json.JSONArray
 import java.io.BufferedReader
 import java.io.ByteArrayInputStream
+import java.io.FilterInputStream
 import java.io.InputStreamReader
 import java.net.URI
 import java.util.zip.GZIPInputStream
@@ -107,8 +108,23 @@ object RootfsCatalog {
                 }
             }
             add { payload ->
-                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
-                    BufferedReader(InputStreamReader(brotli, Charsets.UTF_8)).readText()
+                val brotli = BrotliInputStream(ByteArrayInputStream(payload))
+                object : FilterInputStream(brotli) {
+                    private val singleByte = ByteArray(1)
+
+                    /**
+                     * org.brotli:dec:0.1.2 has a read-contract bug: read() fills
+                     * its 16 KiB internal buffer, then a following bulk read can
+                     * report EOF while discarding bytes still buffered. Always
+                     * implement single-byte reads through the bulk-read path so
+                     * InputStreamReader/BufferedReader cannot trigger that bug.
+                     */
+                    override fun read(): Int {
+                        val count = super.read(singleByte, 0, 1)
+                        return if (count < 0) -1 else singleByte[0].toInt() and 0xff
+                    }
+                }.use { safeBrotli ->
+                    BufferedReader(InputStreamReader(safeBrotli, Charsets.UTF_8)).readText()
                 }
             }
         }
