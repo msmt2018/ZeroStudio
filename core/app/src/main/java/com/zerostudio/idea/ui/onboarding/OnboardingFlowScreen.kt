@@ -154,7 +154,8 @@ fun OnboardingFlowScreen(
                 2 -> OnboardingTerminalScreen(
                   viewModel = terminalViewModel,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
-                  onNext = { scope.launch { pagerState.animateScrollToPage(3) } }
+                  onNext = { scope.launch { pagerState.animateScrollToPage(3) } },
+                  onTelemetry = { telemetryLabel = it }
                 )
                 3 -> OnboardingToolchainScreen(
                   setupViewModel = setupViewModel,
