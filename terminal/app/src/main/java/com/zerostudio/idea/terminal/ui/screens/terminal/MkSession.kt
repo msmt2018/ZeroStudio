@@ -43,26 +43,23 @@ object MkSession {
             // PATH and loader paths remain isolated from the Android host.
             Environment.init(applicationContext)
             Rootfs.ensureDevelopmentEnvironment()
-            val rootfsArtifact: RootfsArtifact? = if (
-                workingMode in setOf(WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT)
-            ) {
+            val isDebianMode = workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
+            val isUbuntuMode = workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
+            val rootfsArtifact: RootfsArtifact? = if (isUbuntuMode || isDebianMode) {
                 Rootfs.rootfsArtifact(workingMode)
-                    ?: throw IllegalStateException(
-                        "Rootfs ${Settings.linux_distribution_version} is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
-                    )
             } else {
                 null
             }
-
-            val debianArtifact: DebianRootfsArtifact? = if (
-                workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
-            ) {
+            val debianArtifact: DebianRootfsArtifact? = if (isDebianMode && rootfsArtifact == null) {
                 Rootfs.debianArtifact(workingMode)
-                    ?: throw IllegalStateException(
-                        "Debian ${Settings.debian_distribution_version} is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
-                    )
             } else {
                 null
+            }
+            check(
+                (!isUbuntuMode || rootfsArtifact != null) &&
+                    (!isDebianMode || rootfsArtifact != null || debianArtifact != null)
+            ) {
+                "Selected Rootfs is not supported for device ABIs: ${Build.SUPPORTED_ABIS.joinToString()}"
             }
             val defaultWorkingDir = when (workingMode) {
                 WorkingMode.ARCH,

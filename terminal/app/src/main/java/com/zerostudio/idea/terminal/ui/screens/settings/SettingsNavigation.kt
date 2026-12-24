@@ -287,6 +287,31 @@ private fun TerminalSettings() {
     val root = workingModeIsRoot(mode)
     val environmentName = stringResource(environment.labelRes)
     val format = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
+    val rootfsCatalogEntries = remember(context) {
+        runCatching { RootfsCatalog.load(context) }.getOrDefault(emptyList())
+    }
+    val ubuntuVersionOptions = remember(rootfsCatalogEntries) {
+        settingsRootfsVersionOptions(
+            rootfsCatalogEntries,
+            RootfsCatalog.UBUNTU_WSL_STANDARD,
+            Build.SUPPORTED_ABIS,
+            TerminalEnvironmentOption.UBUNTU.versions,
+        )
+    }
+    val debianVersionOptions = remember(rootfsCatalogEntries) {
+        settingsRootfsVersionOptions(
+            rootfsCatalogEntries,
+            RootfsCatalog.DEBIAN_LXC_DEFAULT,
+            Build.SUPPORTED_ABIS,
+            TerminalEnvironmentOption.DEBIAN.versions,
+        )
+    }
+    val environmentVersionOptions = if (environment == TerminalEnvironmentOption.DEBIAN) {
+        debianVersionOptions
+    } else {
+        ubuntuVersionOptions
+    }
+
 
     PreferenceGroup(heading = stringResource(strings.settings_startup)) {
         SettingsLink(
@@ -354,42 +379,48 @@ private fun TerminalSettings() {
                                 selectedEnvironment = environment,
                                 onSelected = { selected ->
                                     mode = terminalEnvironmentToWorkingMode(selected, root)
-                                    when (selected) {
-                                        TerminalEnvironmentOption.DEBIAN -> {
-                                            val version = selected.versions.firstOrNull() ?: "bookworm"
-                                            debianVersion = version
-                                            Settings.debian_distribution_version = version
-                                        }
-                                        TerminalEnvironmentOption.UBUNTU -> {
-                                            val version = selected.versions.firstOrNull {
-                                                UbuntuRootfsCatalog.isRecommended(it)
-                                            } ?: selected.versions.firstOrNull()
-                                            if (version != null) {
-                                                linuxVersion = version
-                                                Settings.linux_distribution_version = version
-                                            }
-                                        }
-                                        else -> Unit
+                                    val options = if (selected == TerminalEnvironmentOption.DEBIAN) {
+                                        debianVersionOptions
+                                    } else {
+                                        ubuntuVersionOptions
                                     }
+                                    val recommended = options.firstOrNull { it.recommended } ?: options.firstOrNull()
+                                    recommended?.let { option ->
+                                        linuxVersion = option.url
+                                        Settings.linux_distribution_version = option.url
+                                        if (selected == TerminalEnvironmentOption.DEBIAN) {
+                                            debianVersion = option.url
+                                            Settings.debian_distribution_version = option.url
+                                        }
+                                    }
+                                    useCustomRootfsUrl = false
+                                    Settings.use_custom_rootfs_url = false
                                     Settings.working_Mode = mode
                                 },
                             )
-                            if (environment.versions.isNotEmpty()) {
+                            if (environmentVersionOptions.isNotEmpty()) {
                                 val isDebian = environment == TerminalEnvironmentOption.DEBIAN
-                                val selectedVersion = if (isDebian) debianVersion else linuxVersion
+                                val storedVersion = if (isDebian) debianVersion else linuxVersion
+                                val matchedVersion = environmentVersionOptions.firstOrNull { it.url == storedVersion }
+                                    ?: environmentVersionOptions.firstOrNull {
+                                        it.label.contains(storedVersion, ignoreCase = true) ||
+                                            it.release.equals(storedVersion, ignoreCase = true)
+                                    }
+                                    ?: environmentVersionOptions.firstOrNull { it.recommended }
                                 Column(Modifier.selectableGroup()) {
-                                    environment.versions.forEach { version ->
+                                    environmentVersionOptions.forEach { option ->
                                         SettingsChoice(
-                                            title = version,
-                                            summary = if (isDebian) "Debian RootFS (Termux proot-distro)" else "Ubuntu RootFS",
-                                            selected = selectedVersion == version,
+                                            title = option.label,
+                                            summary = option.detail,
+                                            selected = option.url == matchedVersion?.url,
                                         ) {
+                                            linuxVersion = option.url
+                                            Settings.linux_distribution_version = option.url
+                                            Settings.use_custom_rootfs_url = false
+                                            useCustomRootfsUrl = false
                                             if (isDebian) {
-                                                debianVersion = version
-                                                Settings.debian_distribution_version = version
-                                            } else {
-                                                linuxVersion = version
-                                                Settings.linux_distribution_version = version
+                                                debianVersion = option.url
+                                                Settings.debian_distribution_version = option.url
                                             }
                                         }
                                     }
@@ -527,3 +558,50 @@ private val closeDescriptions = listOf(
     CloseLastSessionBehavior.NEW_SESSION to strings.close_last_session_new_desc,
 )
 private val scrollbackSteps = listOf(500, 1000, 2000, 3000, 5000, 8000, 10000, 20000, 50000)
+
+
+private data class SettingsRootfsVersionOption(
+    val url: String,
+    val label: String,
+    val detail: String,
+    val release: String,
+    val recommended: Boolean,
+)
+
+private fun settingsRootfsVersionOptions(
+    entries: List<me.zerostudio.rootfscatalog.RootfsCatalogEntry>,
+    sourceId: String,
+    supportedAbis: Array<String>,
+    fallbackVersions: List<String>,
+): List<SettingsRootfsVersionOption> {
+    val preferredArchitecture = supportedAbis.firstNotNullOfOrNull(RootfsCatalog::archiveArchitecture)
+    val catalogOptions = RootfsCatalog.versions(entries, sourceId, supportedAbis)
+        .filter { preferredArchitecture == null || it.architecture == preferredArchitecture }
+        .map { version ->
+            val profile = when (version.profile) {
+                "standard" -> "WSL 标准版"
+                "minimal" -> "Base 最小版"
+                "default" -> "LXC Default"
+                "cloud" -> "LXC Cloud"
+                else -> version.profile
+            }
+            SettingsRootfsVersionOption(
+                url = version.latest.url,
+                label = "${version.releaseLabel} · $profile",
+                detail = "${version.architecture} · ${if (version.recommended) "推荐版本" else "可安装版本"}",
+                release = version.release,
+                recommended = version.recommended,
+            )
+        }
+    if (catalogOptions.isNotEmpty()) return catalogOptions
+
+    return fallbackVersions.map { version ->
+        SettingsRootfsVersionOption(
+            url = version,
+            label = version,
+            detail = "兼容版本目录",
+            release = version,
+            recommended = UbuntuRootfsCatalog.isRecommended(version),
+        )
+    }
+}

@@ -380,7 +380,13 @@ fun TerminalScreen(
                                 val recommended = me.zerostudio.rootfscatalog.RootfsCatalog.recommended(
                                     entries, sourceId, android.os.Build.SUPPORTED_ABIS,
                                 )
-                                if (recommended != null) Settings.linux_distribution_version = recommended.url
+                                if (recommended != null) {
+                                    Settings.linux_distribution_version = recommended.url
+                                    if (environment == TerminalEnvironmentOption.DEBIAN) {
+                                        Settings.debian_distribution_version = recommended.url
+                                    }
+                                    Settings.use_custom_rootfs_url = false
+                                }
                             }
                         },
                     )

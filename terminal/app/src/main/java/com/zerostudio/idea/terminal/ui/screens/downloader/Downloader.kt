@@ -129,33 +129,48 @@ fun Downloader(
             val urls = abiMap[abi] ?: throw RuntimeException("Unsupported CPU ABI: $abi")
             val isUbuntuMode = workingMode == WorkingMode.UBUNTU || workingMode == WorkingMode.UBUNTU_ROOT
             val isDebianMode = workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
-            val rootfsArtifact = if (isUbuntuMode || (isDebianMode && Settings.use_custom_rootfs_url)) {
-                val resolved = if (Settings.use_custom_rootfs_url) {
+            val configuredVersion = if (isDebianMode &&
+                !Settings.linux_distribution_version.startsWith("https://", ignoreCase = true)
+            ) {
+                Settings.debian_distribution_version
+            } else {
+                Settings.linux_distribution_version
+            }
+            val resolvedRootfs = if (isUbuntuMode || isDebianMode) {
+                if (Settings.use_custom_rootfs_url) {
                     UbuntuRootfsCatalog.resolveCustom(Settings.custom_rootfs_url, abi)
                 } else {
-                    UbuntuRootfsCatalog.resolve(Settings.linux_distribution_version, abi)
+                    UbuntuRootfsCatalog.resolve(configuredVersion, abi)
                 }
-                resolved?.let { artifact ->
-                    if (artifact.distribution != "custom") artifact
-                    else artifact.copy(distribution = if (isDebianMode) "debian" else "ubuntu")
-                } ?: throw IllegalStateException(
-                    if (Settings.use_custom_rootfs_url) {
-                        "Custom Rootfs URL is invalid or does not match a supported archive: ${Settings.custom_rootfs_url}"
-                    } else {
-                        "RootFS ${Settings.linux_distribution_version} is not available for Android ABI $abi"
-                    }
-                )
             } else {
                 null
             }
+            val rootfsArtifact = resolvedRootfs?.let { artifact ->
+                if (artifact.distribution != "custom") artifact
+                else artifact.copy(distribution = if (isDebianMode) "debian" else "ubuntu")
+            }
+            if (isUbuntuMode && rootfsArtifact == null) {
+                throw IllegalStateException(
+                    if (Settings.use_custom_rootfs_url) {
+                        "Custom Rootfs URL is invalid or does not match a supported archive: ${Settings.custom_rootfs_url}"
+                    } else {
+                        "Ubuntu RootFS $configuredVersion is not available for Android ABI $abi"
+                    }
+                )
+            }
 
-            val debianArtifact = if (isDebianMode && !Settings.use_custom_rootfs_url) {
+            val debianArtifact = if (isDebianMode && rootfsArtifact == null && !Settings.use_custom_rootfs_url) {
                 DebianRootfsCatalog.resolve(Settings.debian_distribution_version, abi)
                     ?: throw IllegalStateException(
                         "Debian ${Settings.debian_distribution_version} is not available for Android ABI $abi"
                     )
             } else {
                 null
+            }
+            if (isDebianMode && rootfsArtifact == null && debianArtifact == null) {
+                throw IllegalStateException(
+                    "Debian Rootfs is not available for Android ABI $abi"
+                )
             }
 
             val rootfsUrls = when (workingMode) {
