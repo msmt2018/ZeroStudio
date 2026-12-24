@@ -146,7 +146,7 @@ fun OnboardingWelcomeScreen(
       currentStep = 0,
       width = 224.dp,
       text = "开始配置",
-      contentDescriptionText = "开始配置，第 1 页共 4 页",
+      contentDescriptionText = "开始配置，第 1 页共 5 页",
       onClick = {
         haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
         onTelemetry("ToggleOn")

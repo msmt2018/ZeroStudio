@@ -276,7 +276,7 @@ fun OnboardingPermissionsScreen(
         width = 176.dp,
         text = if (allGranted) "继续配置" else "下一步",
         icon = Icons.AutoMirrored.Rounded.ArrowForward,
-        contentDescriptionText = "下一页，第 2 页共 4 页",
+        contentDescriptionText = "下一页，第 2 页共 5 页",
         enabled = allGranted,
         onClick = {
           if (allGranted) {
