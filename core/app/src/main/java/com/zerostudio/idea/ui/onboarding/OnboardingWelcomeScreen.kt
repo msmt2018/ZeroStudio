@@ -19,14 +19,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -39,11 +40,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -56,6 +56,7 @@ import com.zerostudio.idea.common.compose.components.SquircleProgressButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingWelcomeScreen(
   activeCapabilityCaption: String,
@@ -75,24 +76,35 @@ fun OnboardingWelcomeScreen(
     label = "welcome_float"
   )
 
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(top = 8.dp, bottom = 8.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.SpaceBetween
+  OnboardingScrollablePage(
+    contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 10.dp, bottom = 10.dp),
+    footer = {
+      Box(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        contentAlignment = Alignment.Center
+      ) {
+        SquircleProgressButton(
+          currentStep = 0,
+          width = 224.dp,
+          text = "开始配置",
+          contentDescriptionText = "开始配置，第 1 页共 5 页",
+          onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+            onTelemetry("ToggleOn")
+            onNext()
+          }
+        )
+      }
+    }
   ) {
     Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .weight(1f, fill = false),
+      modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.Center
     ) {
       OnboardingWelcomeArtwork(
         modifier = Modifier
-          .size(260.dp)
+          .size(288.dp)
           .graphicsLayer { translationY = floatY }
       )
       Spacer(Modifier.height(16.dp))
@@ -111,9 +123,10 @@ fun OnboardingWelcomeScreen(
       )
       Spacer(Modifier.height(18.dp))
 
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
       ) {
         CapabilityPill("Kotlin & Gradle", Icons.Rounded.Code) {
           haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -125,34 +138,21 @@ fun OnboardingWelcomeScreen(
           onTelemetry("SegmentTick")
           onSelectCapability("原生 NDK / CMake 编译链")
         }
-      }
-      Spacer(Modifier.height(8.dp))
-      CapabilityPill("Zsh 终端", Icons.Rounded.Terminal) {
-        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        onTelemetry("SegmentTick")
-        onSelectCapability("内置 Zsh 终端与 Git 环境")
+        CapabilityPill("Zsh 终端", Icons.Rounded.Terminal) {
+          haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+          onTelemetry("SegmentTick")
+          onSelectCapability("内置 Zsh 终端与 Git 环境")
+        }
       }
       Spacer(Modifier.height(12.dp))
       Text(
         text = activeCapabilityCaption,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.primary,
-        textAlign = TextAlign.Center
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 20.dp)
       )
     }
-
-    Spacer(Modifier.height(18.dp))
-    SquircleProgressButton(
-      currentStep = 0,
-      width = 224.dp,
-      text = "开始配置",
-      contentDescriptionText = "开始配置，第 1 页共 5 页",
-      onClick = {
-        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-        onTelemetry("ToggleOn")
-        onNext()
-      }
-    )
   }
 }
 
@@ -167,7 +167,8 @@ private fun CapabilityPill(
       modifier = Modifier
         .clip(CircleShape)
         .clickable(onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 9.dp),
+        .defaultMinSize(minHeight = 48.dp)
+        .padding(horizontal = 14.dp, vertical = 10.dp),
       horizontalArrangement = Arrangement.spacedBy(6.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
