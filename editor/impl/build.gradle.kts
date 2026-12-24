@@ -32,6 +32,7 @@ val treeSitterCatalog =
     extensions.getByType<org.gradle.api.artifacts.VersionCatalogsExtension>().named("libs")
 
 dependencies {
+  api(projects.editor.api)
   api(libs.androidide.ts)
   api(treeSitterCatalog.findLibrary("androidide-ts-aidl").get())
   api(treeSitterCatalog.findLibrary("androidide-ts-arm64").get())
