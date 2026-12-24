@@ -176,6 +176,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   fun selectedWorkingMode(): Int {
     val state = _uiState.value
+    persistSelection()
     return distros.first { it.id == state.selectedDistroId }.mode(state.rootMode)
   }
 
@@ -183,7 +184,6 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   suspend fun createOnboardingSession(launch: RootfsSessionLaunchConfig): TerminalSession {
     val workingMode = selectedWorkingMode()
-    persistSelection()
     activeSessionId?.let { previousId ->
       runCatching { sessionController.terminateSession(previousId) }
     }
