@@ -30,7 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
+import com.zerostudio.idea.common.compose.theme.ZeroStudioVisualTokens
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
@@ -102,7 +103,7 @@ fun OnboardingToolchainScreen(
   var applyNdkFix by rememberSaveable { mutableStateOf(true) }
   var applyCmakePatch by rememberSaveable { mutableStateOf(true) }
   var advancedOptionsExpanded by rememberSaveable { mutableStateOf(false) }
-  var expandedDropdown by rememberSaveable { mutableStateOf<String?>(null) }
+  var expandedDropdown by rememberSaveable { mutableStateOf<String?>("ndk") }
   var sdkmanSearchQuery by rememberSaveable { mutableStateOf("") }
   val buildToolsGroup = nodes.firstOrNull { it.componentType == "build-tools" || it.name == "Build-Tools" }
   val ndkGroup = nodes.firstOrNull { it.componentType == "ndk" || it.name.startsWith("NDK") }
@@ -127,31 +128,61 @@ fun OnboardingToolchainScreen(
   }
 
   Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(top = 8.dp, bottom = 8.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp)
+    modifier = Modifier.fillMaxSize().padding(vertical = 4.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp)
   ) {
+    Column(
+      modifier = Modifier
+        .weight(1f)
+        .fillMaxWidth()
+        .verticalScroll(rememberScrollState())
+        .padding(top = 8.dp, bottom = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
     LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
       Column(
         modifier = Modifier.fillMaxWidth().padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
       ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = RoundedCornerShape(12.dp)) {
-            Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.padding(10.dp).size(22.dp), tint = MaterialTheme.colorScheme.primary)
+          LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = RoundedCornerShape(18.dp)) {
+            Icon(
+              Icons.Rounded.Build,
+              contentDescription = null,
+              modifier = Modifier.padding(18.dp).size(44.dp),
+              tint = MaterialTheme.colorScheme.primary
+            )
           }
           Column(modifier = Modifier.weight(1f)) {
             Text("SDK 与工具链", style = MaterialTheme.typography.headlineMedium)
             Text("为每个构建工具选择目标版本与附加环境。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
-        Text(
-          "默认启用 NDK 与 CMake 兼容性补丁；可在高级安装选项中调整。",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(
+          modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable {
+              applyNdkFix = !applyNdkFix
+              applyCmakePatch = applyNdkFix
+              setupViewModel.resetInstallState()
+            }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+          Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("修复 NDK / CMake", style = MaterialTheme.typography.titleSmall)
+            Text("自动校验并修复原生编译链", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Switch(
+            checked = applyNdkFix && applyCmakePatch,
+            onCheckedChange = { enabled ->
+              applyNdkFix = enabled
+              applyCmakePatch = enabled
+              setupViewModel.resetInstallState()
+            }
+          )
+        }
       }
     }
 
@@ -167,7 +198,7 @@ fun OnboardingToolchainScreen(
         ) {
           Text("SDK 与构建工具链", style = MaterialTheme.typography.titleMedium)
           Text(
-            if (loading) "正在读取清单…" else "已选 4 项 · 当前构建配置",
+            if (loading) "正在读取清单…" else "已选 4 项 · 1.08 GB",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary
           )
@@ -226,23 +257,10 @@ fun OnboardingToolchainScreen(
       onInstallJava = setupViewModel::installSdkmanJava
     )
 
-    ToolchainAdvancedOptions(
-      expanded = advancedOptionsExpanded,
-      onExpandedChange = { advancedOptionsExpanded = it },
-      installGit = installGit,
-      onInstallGitChange = { installGit = it; setupViewModel.resetInstallState() },
-      installSsh = installSsh,
-      onInstallSshChange = { installSsh = it; setupViewModel.resetInstallState() },
-      applyNdkFix = applyNdkFix,
-      onApplyNdkFixChange = { applyNdkFix = it; setupViewModel.resetInstallState() },
-      applyCmakePatch = applyCmakePatch,
-      onApplyCmakePatchChange = { applyCmakePatch = it; setupViewModel.resetInstallState() }
-    )
-
-
+    }
 
     Row(
-      modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+      modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically
     ) {
@@ -343,9 +361,9 @@ private fun SdkmanJdkSelectionCard(
         ) {
           IconButton(
             onClick = { scope.launch { tooltipState.show() } },
-            modifier = Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.errorContainer)
+            modifier = Modifier.size(40.dp)
           ) {
-            Icon(Icons.Rounded.ErrorOutline, contentDescription = "查看 SDKMAN! 和前置软件包安装原因", tint = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.size(25.dp))
+            Icon(Icons.Rounded.Info, contentDescription = "查看 SDKMAN! 和前置软件包安装原因", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(25.dp))
           }
         }
       }
@@ -391,7 +409,7 @@ private fun SdkmanJdkSelectionCard(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-              if (vendor.recommended) Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF2E7D32))) {}
+              if (vendor.recommended) Box(Modifier.size(8.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen)) {}
               else Spacer(Modifier.size(8.dp))
               Text(if (vendor.recommended) "${vendor.name} · 推荐" else vendor.name, style = MaterialTheme.typography.labelLarge, color = if (vendor.recommended) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurface)
             }
