@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -167,7 +168,10 @@ fun OnboardingAmbientBackground(
           )
         }
       }
-      CompositionLocalProvider(LocalOnboardingParallax provides parallax) {
+      CompositionLocalProvider(
+        LocalOnboardingParallax provides parallax,
+        LocalContentColor provides MaterialTheme.colorScheme.onSurface
+      ) {
         content()
       }
     }
