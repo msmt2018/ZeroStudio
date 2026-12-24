@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,9 @@ fun OnboardingFlowScreen(
   onClearCompletionError: () -> Unit
 ) {
   val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
+  val rootfsState by terminalViewModel.uiState.collectAsStateWithLifecycle()
+  val rootfsDistro = terminalViewModel.distros.first { it.id == rootfsState.selectedDistroId }
+  val rootfsSummary = "${rootfsState.selectedBackendId} · ${rootfsDistro.label} ${rootfsState.selectedVersion}"
   val hazeState = rememberZeroStudioHazeState()
   val scope = rememberCoroutineScope()
   var selectedToolchainOptions by remember {
@@ -155,6 +159,7 @@ fun OnboardingFlowScreen(
                 else -> OnboardingInstallScreen(
                   setupViewModel = setupViewModel,
                   options = selectedToolchainOptions,
+                  rootfsSummary = rootfsSummary,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(3) } },
                   onFinish = onFinish,
                   completionError = hostState.completionError,

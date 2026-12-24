@@ -212,7 +212,7 @@ object SdkmanJavaCatalog {
           release.vendor.lowercase().contains(normalized) ||
           release.vendorCode.lowercase().contains(normalized)
       }
-      matching.takeIf(List<SdkmanJavaRelease>::isNotEmpty)?.let {
+      matching.takeIf { it.isNotEmpty() }?.let {
         vendor.copy(releases = it)
       }
     }

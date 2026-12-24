@@ -71,6 +71,7 @@ import kotlinx.coroutines.launch
 fun OnboardingInstallScreen(
   setupViewModel: ToolchainInstallViewModel,
   options: ToolchainInstallOptions,
+  rootfsSummary: String,
   onPrevious: () -> Unit,
   onFinish: () -> Unit,
   completionError: String?,
@@ -124,7 +125,7 @@ fun OnboardingInstallScreen(
           Text("安装清单", modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
           Text("4 项已选", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
-        ManifestRow("容器与系统", "PRoot / Ubuntu 或 Debian")
+        ManifestRow("容器与系统", rootfsSummary)
         ManifestRow("SDK & Build", "API ${options.sdkApi} · ${options.buildTools}")
         ManifestRow("原生编译链", "NDK ${options.ndkRevision} · CMake ${options.cmakeRevision}")
         ManifestRow("SDKMAN! JDK", sdkmanSelected ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER, recommended = true)
@@ -148,9 +149,9 @@ fun OnboardingInstallScreen(
           StepStatus("工具链", isComplete, isComplete)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          TelemetryCell("网络", if (isInstalling) "活动" else "待命")
-          TelemetryCell("ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown")
-          TelemetryCell("任务", if (isComplete) "完成" else if (isInstalling) "执行中" else "待开始")
+          TelemetryCell(Modifier.weight(1f), "网络", if (isInstalling) "活动" else "待命")
+          TelemetryCell(Modifier.weight(1f), "ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown")
+          TelemetryCell(Modifier.weight(1f), "任务", if (isComplete) "完成" else if (isInstalling) "执行中" else "待开始")
         }
       }
     }
@@ -295,9 +296,9 @@ private fun StepStatus(label: String, active: Boolean, complete: Boolean) {
 }
 
 @Composable
-private fun TelemetryCell(label: String, value: String) {
+private fun TelemetryCell(modifier: Modifier, label: String, value: String) {
   Column(
-    modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+    modifier = modifier.clip(RoundedCornerShape(10.dp))
       .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(2.dp)
   ) {
