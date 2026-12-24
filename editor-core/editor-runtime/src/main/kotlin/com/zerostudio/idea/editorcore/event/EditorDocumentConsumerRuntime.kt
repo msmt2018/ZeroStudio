@@ -103,9 +103,9 @@ public class EditorDocumentConsumerRuntime(
       }
       session
     } catch (failure: Throwable) {
-      if (!registration.isAttached) {
-        runCatching { stream.unregisterConsumer(registration) }
-      }
+      // unregisterConsumer is idempotent for an unattached/detached registration and is the
+      // public lifecycle boundary; do not inspect the stream's internal attachment flag here.
+      runCatching { stream.unregisterConsumer(registration) }
       throw failure
     }
   }
