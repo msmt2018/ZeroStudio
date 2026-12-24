@@ -210,7 +210,7 @@ class RootfsSessionBootstrapper(context: Context) {
                             val expectedLength = response.header("Content-Range")
                                 ?.substringAfter("*/")?.toLongOrNull()
                             check(expectedLength != null && expectedLength == existingBytes) {
-                                "Resumed runtime archive length does not match the server"
+                                "Runtime resume offset length does not match the server archive"
                             }
                             onProgress(existingBytes, expectedLength)
                         } else {
