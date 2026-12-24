@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import com.zerostudio.idea.terminal.libcommons.*
 import com.zerostudio.idea.terminal.resources.strings
@@ -35,6 +36,7 @@ import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsDownloader
 import com.zerostudio.idea.terminal.rootfs.RootfsInstaller
 import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
+import com.zerostudio.idea.terminal.service.TerminalSessionController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -73,6 +75,11 @@ fun Downloader(
     val networkErrorStr = stringResource(strings.network_error)
     val setupFailedStr = stringResource(strings.setup_failed)
     val retrySetupStr = stringResource(strings.retry_setup)
+    val context = LocalContext.current
+    val deploymentController = remember(context) { TerminalSessionController(context) }
+    DisposableEffect(deploymentController) {
+        onDispose { deploymentController.close() }
+    }
     var progressText by remember { mutableStateOf(installingStr) }
     var isSetupComplete by remember { mutableStateOf(false) }
     var needsDownload by remember { mutableStateOf(false) }
@@ -92,6 +99,18 @@ fun Downloader(
         while (installerLogs.size > MAX_INSTALL_LOG_LINES) {
             installerLogs.removeAt(0)
         }
+    }
+
+    fun setupErrorMessage(error: Exception): String =
+        if (error is UnknownHostException) networkErrorStr
+        else setupFailedStr.format(error.message ?: error.javaClass.simpleName)
+
+    fun showSetupError(error: Exception) {
+        val message = setupErrorMessage(error)
+        setupError = message
+        progressText = message
+        appendInstallerLog("[error] $message")
+        toast(message)
     }
 
     LaunchedEffect(installerLogs.size) {
@@ -114,12 +133,18 @@ fun Downloader(
         appendInstallerLog("[boot] ${modeLabel(Settings.working_Mode)} environment initialization started")
 
         try {
-            val workingMode = Settings.working_Mode
+            deploymentController.launchBackgroundOperation(
+                title = "ZeroStudio 环境部署",
+                initialText = "准备 Rootfs 与终端运行时",
+            ) { reportNotification ->
+                try {
+                    val workingMode = Settings.working_Mode
             if (!Rootfs.requiresRootfs(workingMode)) {
                 Rootfs.isDownloaded.value = true
                 isSetupComplete = true
                 appendInstallerLog("[done] ${modeLabel(workingMode)} mode does not require rootfs download")
-                return@LaunchedEffect
+                reportNotification("当前环境不需要 Rootfs 下载", 100)
+                return@launchBackgroundOperation
             }
 
             val abi = Build.SUPPORTED_ABIS.firstOrNull {
@@ -234,10 +259,29 @@ fun Downloader(
                     if (needsDownload) {
                         progressText = downloadingStr.format((progress * 100).toInt())
                     }
+                    val filePercent = if (snapshot.totalBytes > 0L) {
+                        ((snapshot.downloadedBytes.toDouble() / snapshot.totalBytes.toDouble()) * 100.0)
+                            .toInt().coerceIn(0, 100)
+                    } else {
+                        null
+                    }
+                    val fileDetail = if (snapshot.totalBytes > 0L) {
+                        "${formatDownloadBytes(snapshot.downloadedBytes)} / ${formatDownloadBytes(snapshot.totalBytes)}"
+                    } else {
+                        "已下载 ${formatDownloadBytes(snapshot.downloadedBytes)}"
+                    }
+                    val speedDetail = if (snapshot.bytesPerSecond > 0L) {
+                        " · ${formatDownloadBytes(snapshot.bytesPerSecond)}/s"
+                    } else {
+                        ""
+                    }
+                    val fileTitle = if (snapshot.isRootfs) "下载 Rootfs" else "下载 ${snapshot.currentFileName}"
+                    reportNotification("$fileTitle · $fileDetail$speedDetail", filePercent)
                 },
                 onStatus = { status ->
                     progressText = status
                     appendInstallerLog("[status] $status")
+                    reportNotification(status, null)
                 },
                 onInstallLog = { line ->
                     appendInstallerLog("[install] $line")
@@ -246,29 +290,17 @@ fun Downloader(
                     Rootfs.isDownloaded.value = Rootfs.isFilesDownloaded()
                     isSetupComplete = true
                     appendInstallerLog("[done] Setup completed, launching terminal")
-                },
-                onError = { error ->
-                    val message = if (error is UnknownHostException) {
-                        networkErrorStr
-                    } else {
-                        setupFailedStr.format(error.message ?: error.javaClass.simpleName)
-                    }
-                    setupError = message
-                    progressText = message
-                    appendInstallerLog("[error] $message")
-                    toast(message)
+                    reportNotification("Rootfs 安装、初始化与校验完成", 100)
                 }
             )
-        } catch (e: Exception) {
-            val message = if (e is UnknownHostException) {
-                networkErrorStr
-            } else {
-                setupFailedStr.format(e.message ?: e.javaClass.simpleName)
+                } catch (error: Exception) {
+                    showSetupError(error)
+                    reportNotification("部署失败 · ${setupError ?: error.javaClass.simpleName}", 100)
+                    throw error
+                }
             }
-            setupError = message
-            progressText = message
-            appendInstallerLog("[error] $message")
-            toast(message)
+        } catch (error: Exception) {
+            showSetupError(error)
         }
     }
 
@@ -524,6 +556,17 @@ fun Downloader(
     }
 }
 
+private fun formatDownloadBytes(bytes: Long): String {
+    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = 0
+    while (value >= 1024.0 && unit < units.lastIndex) {
+        value /= 1024.0
+        unit++
+    }
+    return String.format(java.util.Locale.ROOT, "%.1f %s", value, units[unit])
+}
+
 private data class DownloadFile(
     val urls: List<String>,
     val outputFile: File,
@@ -539,8 +582,7 @@ private suspend fun setupEnvironment(
     onProgress: (DownloadProgressSnapshot) -> Unit,
     onStatus: (String) -> Unit,
     onInstallLog: (String) -> Unit,
-    onComplete: () -> Unit,
-    onError: (Exception) -> Unit
+    onComplete: () -> Unit
 ) {
     withContext(Dispatchers.IO) {
         try {
@@ -758,7 +800,7 @@ private suspend fun setupEnvironment(
                     tempOutputFile.delete()
                 }
             }
-            withContext(Dispatchers.Main) { onError(e) }
+            throw e
         }
     }
 }
