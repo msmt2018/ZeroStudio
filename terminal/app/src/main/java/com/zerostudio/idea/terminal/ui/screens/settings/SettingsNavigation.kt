@@ -79,6 +79,7 @@ import com.zerostudio.idea.terminal.resources.string
 import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
+import me.zerostudio.rootfscatalog.RootfsCatalog
 import com.zerostudio.idea.terminal.ui.components.TerminalEnvironmentSegmentedSelector
 import com.zerostudio.idea.terminal.ui.components.TerminalEnvironmentOption
 import com.zerostudio.idea.terminal.ui.components.terminalEnvironmentDescriptionRes
