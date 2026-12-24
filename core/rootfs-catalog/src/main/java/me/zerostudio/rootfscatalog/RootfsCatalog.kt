@@ -107,8 +107,29 @@ object RootfsCatalog {
                 }
             }
             add { payload ->
-                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
-                    BufferedReader(InputStreamReader(brotli, Charsets.UTF_8)).readText()
+                val brotli = BrotliInputStream(ByteArrayInputStream(payload))
+                object : java.io.FilterInputStream(brotli) {
+                    override fun read(target: ByteArray, offset: Int, length: Int): Int {
+                        if (offset < 0 || length < 0 || length > target.size - offset) {
+                            throw IndexOutOfBoundsException()
+                        }
+                        if (length == 0) return 0
+
+                        val first = super.read()
+                        if (first < 0) return -1
+
+                        target[offset] = first.toByte()
+                        var count = 1
+                        while (count < length) {
+                            val next = super.read()
+                            if (next < 0) break
+                            target[offset + count] = next.toByte()
+                            count++
+                        }
+                        return count
+                    }
+                }.use { safeBrotli ->
+                    BufferedReader(InputStreamReader(safeBrotli, Charsets.UTF_8)).readText()
                 }
             }
         }
