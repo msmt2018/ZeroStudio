@@ -360,7 +360,7 @@ class SessionService : Service() {
                 }
             }
             .apply {
-                if (operation == null) {
+                if (operation == null || operation.progressPercent == 100) {
                     addAction(
                         NotificationCompat.Action.Builder(
                             null,
