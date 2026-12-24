@@ -9,48 +9,34 @@ import com.zerostudio.idea.treesitter.TSQueryMatch
 import com.zerostudio.idea.treesitter.TSTree
 
 /**
- * Source-compatibility names retained for the legacy Sora editor integration.
+ * Compatibility bridge for legacy Sora call sites.
  *
- * The current Tree-sitter binding returns ordinary Java value wrappers rather than pooled
- * recyclable wrappers. These aliases preserve the old call-site types without introducing a
- * second object pool or attempting to release native resources owned by the Tree-sitter tree.
+ * The concrete TreeSitter* wrappers remain the owners of pooled objects. These extensions
+ * deliberately do not introduce aliases or a second pool; they delegate recycling to the
+ * existing wrapper when the runtime value is one of those wrappers.
  */
-typealias TreeSitterInputEdit = TSInputEdit
-typealias TreeSitterNode = TSNode
-typealias TreeSitterQueryCapture = TSQueryCapture
-typealias TreeSitterQueryMatch = TSQueryMatch
+fun TSInputEdit.recycle() {
+  (this as? TreeSitterInputEdit)?.recycle()
+}
 
-/**
- * Compatibility no-op: [TSInputEdit] is a plain value wrapper and owns no native allocation.
- */
-fun TSInputEdit.recycle() = Unit
+fun TSNode.recycle() {
+  (this as? TreeSitterNode)?.recycle()
+}
 
-/**
- * Compatibility no-op: [TSNode] is a lightweight view over a node owned by its [TSTree].
- * Its lifetime is governed by the tree; callers must close the tree, not recycle the node.
- */
-fun TSNode.recycle() = Unit
+fun TSQueryCapture.recycle() {
+  (this as? TreeSitterQueryCapture)?.recycle()
+}
 
-/**
- * Compatibility no-op: query captures are value wrappers and do not own native allocations.
- */
-fun TSQueryCapture.recycle() = Unit
+fun TSQueryMatch.recycle() {
+  (this as? TreeSitterQueryMatch)?.recycle()
+}
 
-/**
- * Compatibility no-op: query matches are value wrappers and do not own native allocations.
- */
-fun TSQueryMatch.recycle() = Unit
-
-/** Legacy pool-state query. Current binding wrappers are never returned to an object pool. */
 val TSQueryCapture.isRecycled: Boolean
-  get() = false
+  get() = (this as? TreeSitterQueryCapture)?.isRecycled ?: false
 
 /**
- * Executes [query] against [tree] and visits each returned match while the cursor remains valid.
- *
- * The legacy implementation recycled pooled wrappers after each callback. The current binding
- * exposes ordinary wrappers, so [recycleNodeAfterUse] is retained as a source-compatible option
- * but requires no action. Native tree/query/cursor ownership remains with their existing owners.
+ * Executes a query against the current tree root while preserving the legacy callback contract.
+ * The cursor, query and tree remain owned by their existing lifecycle owners.
  */
 fun <T> TSQueryCursor.safeExecQueryCursor(
   query: TSQuery,
@@ -68,23 +54,16 @@ fun <T> TSQueryCursor.safeExecQueryCursor(
     return null
   }
 
-  return try {
-    exec(query, tree.rootNode)
-    var result: T? = null
-    while (matchCondition() && whileTrue()) {
-      val match = nextMatch() ?: break
-      val next = block(match)
-      if (next != null) result = next
-      if (!query.canAccess() || !tree.canAccess()) {
-        onClosedOrEdited()
-        break
-      }
-    }
-    result
-  } catch (failure: RuntimeException) {
-    if (!query.canAccess() || !tree.canAccess()) {
+  exec(query, tree.rootNode)
+  var result: T? = null
+  while (matchCondition() && whileTrue()) {
+    if (!query.canAccess() || !tree.canAccess() || !canAccess()) {
       onClosedOrEdited()
+      break
     }
-    throw failure
+    val match = nextMatch() ?: break
+    val next = block(match)
+    if (next != null) result = next
   }
+  return result
 }
