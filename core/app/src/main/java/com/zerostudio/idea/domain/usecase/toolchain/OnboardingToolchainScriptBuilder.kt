@@ -54,7 +54,7 @@ object OnboardingToolchainScriptBuilder {
       appendLine("if [ ! -s \"" + d + "SDKMAN_DIR/bin/sdkman-init.sh\" ]; then curl -fsSL 'https://get.sdkman.io?ci=true&rcupdate=false' | bash; fi")
       appendLine("test -s \"" + d + "SDKMAN_DIR/bin/sdkman-init.sh\"")
       appendLine("source \"" + d + "SDKMAN_DIR/bin/sdkman-init.sh\"")
-      appendLine("sdk install java " + shellQuote(options.jdkVersion))
+      appendLine("if [ ! -d \"" + d + "SDKMAN_DIR/candidates/java/" + options.jdkVersion + "\" ]; then sdk install java " + shellQuote(options.jdkVersion) + "; fi")
       appendLine("sdk default java " + shellQuote(options.jdkVersion))
       appendLine("printf '%s\\n' " + shellQuote(options.jdkVersion) + " > \"" + d + "SDKMAN_DIR/java-selected.txt\"")
       appendLine("export JAVA_HOME=" + d + "SDKMAN_DIR/candidates/java/current")
@@ -115,6 +115,12 @@ object OnboardingToolchainScriptBuilder {
         appendLine("  if [ -d \"" + d + "prebuilt/linux-aarch64\" ] && [ ! -e \"" + d + "prebuilt/linux-x86_64\" ]; then ln -s linux-aarch64 \"" + d + "prebuilt/linux-x86_64\"; fi")
         appendLine("  if [ -d \"" + d + "prebuilt/linux-arm64\" ] && [ ! -e \"" + d + "prebuilt/linux-aarch64\" ]; then ln -s linux-arm64 \"" + d + "prebuilt/linux-aarch64\"; fi")
         appendLine("done")
+        appendLine("if [ -d \"" + d + "NDK_DIR/shader-tools/linux-arm64\" ] && [ ! -e \"" + d + "NDK_DIR/shader-tools/linux-aarch64\" ]; then ln -s linux-arm64 \"" + d + "NDK_DIR/shader-tools/linux-aarch64\"; fi")
+        appendLine("for cmake_file in \"" + d + "NDK_DIR/build/cmake/android-legacy.toolchain.cmake\" \"" + d + "NDK_DIR/build/cmake/android.toolchain.cmake\"; do")
+        appendLine("  if [ -f \"" + d + "cmake_file\" ]; then")
+        appendLine("    sed -i 's/if(CMAKE_HOST_SYSTEM_NAME STREQUAL Linux)/if(CMAKE_HOST_SYSTEM_NAME STREQUAL Android)\\nset(ANDROID_HOST_TAG linux-aarch64)\\nelseif(CMAKE_HOST_SYSTEM_NAME STREQUAL Linux)/g' \"" + d + "cmake_file\"")
+        appendLine("  fi")
+        appendLine("done")
       }
 
       if (options.applyCmakePatch) {
@@ -134,8 +140,8 @@ object OnboardingToolchainScriptBuilder {
       appendLine("SDKMANAGER=" + d + "ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")
       appendLine("test -x \"" + d + "SDKMANAGER\"")
       appendLine("echo '[sdk] Accepting Android SDK licenses'")
-      appendLine("yes | \"" + d + "SDKMANAGER\" --sdk_root=\"" + d + "ANDROID_HOME\" --licenses >/dev/null")
-      appendLine("yes | \"" + d + "SDKMANAGER\" --sdk_root=\"" + d + "ANDROID_HOME\" " + shellQuote("platforms;android-" + options.sdkApi))
+      appendLine("if yes | \"" + d + "SDKMANAGER\" --sdk_root=\"" + d + "ANDROID_HOME\" --licenses >/dev/null; then :; else sdk_status=" + d + "{PIPESTATUS[1]}; [ \"" + d + "sdk_status\" -eq 0 ] || exit \"" + d + "sdk_status\"; fi")
+      appendLine("if yes | \"" + d + "SDKMANAGER\" --sdk_root=\"" + d + "ANDROID_HOME\" " + shellQuote("platforms;android-" + options.sdkApi) + "; then :; else sdk_status=" + d + "{PIPESTATUS[1]}; [ \"" + d + "sdk_status\" -eq 0 ] || exit \"" + d + "sdk_status\"; fi")
       appendLine("test -f \"" + d + "ANDROID_HOME/platforms/android-" + options.sdkApi + "/android.jar\"")
       appendLine("test -d \"" + d + "ANDROID_HOME/build-tools/" + options.buildTools + "\"")
       appendLine("test -d \"" + d + "ANDROID_HOME/ndk/" + options.ndkRevision + "\"")
