@@ -194,7 +194,14 @@ object Settings {
 
 
 object Preference {
-    private var sharedPreferences: SharedPreferences = application!!.getSharedPreferences("Settings", Context.MODE_PRIVATE)
+    // Resolve the terminal Application lazily. The onboarding ViewModel attaches
+    // the host Application before the first Settings access, avoiding class-init NPE.
+    private val sharedPreferences: SharedPreferences by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        val app = requireNotNull(application) {
+            "Terminal application has not been attached; call TerminalRuntimeBootstrap.attach(context) first"
+        }
+        app.getSharedPreferences("Settings", Context.MODE_PRIVATE)
+    }
 
     //store the result into memory for faster access
     private val stringCache = hashMapOf<String, String?>()

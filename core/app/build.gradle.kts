@@ -95,6 +95,15 @@ buildscript {
 }
 
 android {
+  splits {
+    abi {
+      isEnable = true
+      reset()
+      include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+      isUniversalApk = false
+    }
+  }
+
   namespace = BuildConfig.packageName
 
   // compileSdk and compileSdkMinor are supplied by the shared AndroidModuleConf.

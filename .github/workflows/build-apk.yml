@@ -193,15 +193,48 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - name: Stage main APK outputs for the publication job
+      # Publish each ABI APK as its own artifact. GitHub artifact transport still
+      # uses an archive container, but compression-level: 0 avoids recompressing APKs
+      # and each artifact contains exactly one installable APK.
+      - name: Upload ZeroStudio arm64-v8a APK
         if: success() && (github.event_name != 'workflow_dispatch' || inputs.gradle_command == '')
         uses: actions/upload-artifact@v4
         with:
-          name: main-apk-staging
-          path: core/app/build/outputs/apk/**/*.apk
+          name: zerostudio-main-arm64-v8a-apk
+          path: core/app/build/outputs/apk/debug/*arm64-v8a*.apk
           if-no-files-found: error
           compression-level: 0
-          retention-days: 1
+          retention-days: 14
+
+      - name: Upload ZeroStudio armeabi-v7a APK
+        if: success() && (github.event_name != 'workflow_dispatch' || inputs.gradle_command == '')
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-main-armeabi-v7a-apk
+          path: core/app/build/outputs/apk/debug/*armeabi-v7a*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload ZeroStudio x86 APK
+        if: success() && (github.event_name != 'workflow_dispatch' || inputs.gradle_command == '')
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-main-x86-apk
+          path: core/app/build/outputs/apk/debug/*x86*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload ZeroStudio x86_64 APK
+        if: success() && (github.event_name != 'workflow_dispatch' || inputs.gradle_command == '')
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-main-x86_64-apk
+          path: core/app/build/outputs/apk/debug/*x86_64*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
 
   # Editor Core has its own Android application build. It deliberately does not
   # depend on the main app build and therefore can compile in parallel.
@@ -266,31 +299,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
-
-  # Final APK artifact publication is kept in two independent jobs.
-  upload-main-apk:
-    name: Upload main project APK artifact
-    needs:
-      - build-main-apk
-    if: >-
-      needs.build-main-apk.result == 'success' &&
-      (github.event_name != 'workflow_dispatch' || inputs.gradle_command == '')
-    runs-on: ubuntu-24.04
-    steps:
-      - name: Download main project APK staging artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: main-apk-staging
-          path: main-apk
-
-      - name: Publish main project APKs
-        uses: actions/upload-artifact@v4
-        with:
-          name: zerostudio-main-apk
-          path: main-apk/**/*.apk
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 14
 
   upload-editor-core-apk:
     name: Upload Editor Core APK artifact
@@ -528,7 +536,6 @@ jobs:
     needs:
       - build-main-apk
       - build-editor-core-apk
-      - upload-main-apk
       - upload-editor-core-apk
       - tests
     runs-on: ubuntu-24.04

@@ -74,6 +74,13 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   )
 
   private val applicationContext = application.applicationContext
+
+  // Terminal's legacy settings store reads this process-wide Application reference.
+  // Attach before any TerminalSettings property is evaluated.
+  init {
+    TerminalRuntimeBootstrap.attach(applicationContext)
+  }
+
   private val initialMode = TerminalSettings.working_Mode
   private val initialDistroId = distroIdForWorkingMode(initialMode)
   private val initialDistro = distros.first { it.id == initialDistroId }
