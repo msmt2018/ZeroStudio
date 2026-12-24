@@ -8,7 +8,6 @@ package com.zerostudio.idea.domain.usecase.toolchain
 import android.content.Context
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import androidx.work.getWorkInfosForUniqueWorkFlow
 import com.zerostudio.idea.environment.EnvironmentBootstrapWorker
 import com.zerostudio.idea.environment.EnvironmentInstallWorker
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
@@ -16,7 +15,7 @@ import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.utils.executioncommand.TermuxCommand
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 data class ToolchainInstallOptions(
@@ -141,26 +140,38 @@ class ToolchainInstallCoordinator(context: Context) {
     onLog: (String) -> Unit
   ): Boolean {
     var lastLog = ""
-    val info = WorkManager.getInstance(appContext)
-      .getWorkInfosForUniqueWorkFlow(uniqueName)
-      .first { infos ->
-        val current = infos.firstOrNull() ?: return@first false
-        val progress = progressKey?.let { current.progress.getFloat(it, 0f) }
-        val log = current.progress.getString(logKey).orEmpty()
-        withContext(Dispatchers.Main.immediate) {
-          progress?.let(onProgress)
-          if (log.isNotBlank() && log != lastLog) {
-            lastLog = log
-            onLog(log)
-          }
-        }
-        current.state.isFinished
-      }
-      .firstOrNull()
+    val workManager = WorkManager.getInstance(appContext)
 
-    info?.outputData?.getString(logKey)?.takeIf { it.isNotBlank() && it != lastLog }?.let {
-      withContext(Dispatchers.Main.immediate) { onLog(it) }
+    while (true) {
+      val current = withContext(Dispatchers.IO) {
+        workManager.getWorkInfosForUniqueWork(uniqueName).get().firstOrNull()
+      }
+
+      if (current == null) {
+        delay(250)
+        continue
+      }
+
+      val progress = progressKey?.let { current.progress.getFloat(it, 0f) }
+      val log = current.progress.getString(logKey).orEmpty()
+      withContext(Dispatchers.Main.immediate) {
+        progress?.let(onProgress)
+        if (log.isNotBlank() && log != lastLog) {
+          lastLog = log
+          onLog(log)
+        }
+      }
+
+      if (current.state.isFinished) {
+        current.outputData.getString(logKey)
+          ?.takeIf { it.isNotBlank() && it != lastLog }
+          ?.let { outputLog ->
+            withContext(Dispatchers.Main.immediate) { onLog(outputLog) }
+          }
+        return current.state == WorkInfo.State.SUCCEEDED
+      }
+
+      delay(250)
     }
-    return info?.state == WorkInfo.State.SUCCEEDED
   }
 }
