@@ -221,7 +221,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: zerostudio-main-x86-apk
-          path: core/app/build/outputs/apk/debug/*x86*.apk
+          path: core/app/build/outputs/apk/debug/*-x86-debug.apk
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
