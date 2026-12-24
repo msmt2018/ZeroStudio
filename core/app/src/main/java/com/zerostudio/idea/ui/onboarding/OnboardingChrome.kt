@@ -5,6 +5,11 @@
  */
 package com.zerostudio.idea.ui.onboarding
 
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,6 +30,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
@@ -32,14 +44,54 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.coerceIn
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.ZeroStudioHazeProvider
 import com.zerostudio.idea.common.compose.components.zeroStudioHazeSource
 import com.zerostudio.idea.common.compose.theme.ZeroStudioVisualTokens
 import dev.chrisbanes.haze.HazeState
+
+internal val LocalOnboardingParallax = staticCompositionLocalOf { Offset.Zero }
+
+@Composable
+private fun rememberOnboardingParallax(): Offset {
+  val context = LocalContext.current
+  var target by remember { mutableStateOf(Offset.Zero) }
+  DisposableEffect(context) {
+    val manager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    val sensor = manager?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+    if (manager == null || sensor == null) {
+      onDispose { }
+    } else {
+      val listener = object : SensorEventListener {
+        private val rotationMatrix = FloatArray(9)
+        private val orientation = FloatArray(3)
+
+        override fun onSensorChanged(event: SensorEvent) {
+          SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
+          SensorManager.getOrientation(rotationMatrix, orientation)
+          val max = ZeroStudioVisualTokens.maxParallaxPx
+          target = Offset(
+            x = (-orientation[2] / 0.65f).coerceIn(-1f, 1f) * max,
+            y = (orientation[1] / 0.65f).coerceIn(-1f, 1f) * max
+          )
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+      }
+      manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+      onDispose { manager.unregisterListener(listener) }
+    }
+  }
+  return animateOffsetAsState(targetValue = target, animationSpec = spring(), label = "onboarding_parallax").value
+}
 
 @Composable
 fun OnboardingAmbientBackground(
@@ -49,6 +101,7 @@ fun OnboardingAmbientBackground(
   content: @Composable BoxScope.() -> Unit
 ) {
   val palette = ZeroStudioVisualTokens.onboardingPalette(pageIndex, darkTheme)
+  val parallax = rememberOnboardingParallax()
   ZeroStudioHazeProvider(state = hazeState) {
     Box(
       modifier = Modifier
@@ -57,7 +110,7 @@ fun OnboardingAmbientBackground(
         .zeroStudioHazeSource(hazeState)
     ) {
       Canvas(modifier = Modifier.fillMaxSize()) {
-        palette.orbs.forEach { orb ->
+        palette.orbs.forEachIndexed { index, orb ->
           val radius = orb.diameter.toPx() / 2f
           val alignedX = when (orb.alignment) {
             Alignment.TopStart, Alignment.BottomStart -> radius
@@ -69,9 +122,10 @@ fun OnboardingAmbientBackground(
             Alignment.BottomStart, Alignment.BottomEnd -> size.height - radius
             else -> size.height / 2f
           }
+          val parallaxFactor = 0.28f + index * 0.24f
           val center = Offset(
-            (orb.centerXFraction?.times(size.width) ?: alignedX) + orb.offsetX.toPx(),
-            (orb.centerYFraction?.times(size.height) ?: alignedY) + orb.offsetY.toPx()
+            (orb.centerXFraction?.times(size.width) ?: alignedX) + orb.offsetX.toPx() + parallax.x * parallaxFactor,
+            (orb.centerYFraction?.times(size.height) ?: alignedY) + orb.offsetY.toPx() + parallax.y * parallaxFactor
           )
           drawCircle(
             brush = Brush.radialGradient(
@@ -89,7 +143,9 @@ fun OnboardingAmbientBackground(
           )
         }
       }
-      content()
+      CompositionLocalProvider(LocalOnboardingParallax provides parallax) {
+        content()
+      }
     }
   }
 }
