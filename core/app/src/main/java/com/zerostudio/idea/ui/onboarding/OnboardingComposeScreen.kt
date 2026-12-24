@@ -675,7 +675,7 @@ private fun TerminalPage(progress: Int, replaying: Boolean, onReplay: () -> Unit
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("zerostudio@android:~$ init-env", Modifier.weight(1f), color = Color(0xFFE6E0E9), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                    Text("root@ZeroStudio:~$ init-env", Modifier.weight(1f), color = Color(0xFFE6E0E9), fontFamily = FontFamily.Monospace, fontSize = 11.sp)
                     Text(if (replaying) "重放中…" else "PTY 实时日志", color = Color(0xFFCFBCFF), fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(10.dp))

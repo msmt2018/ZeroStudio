@@ -709,7 +709,7 @@ data class OnboardingUiState(
     val isSdkmanExpanded: Boolean = false,
     val initProgress: Float = 1.0f,
     val initStatusText: String = "Rootfs 下载与部署就绪",
-    val terminalCommand: String = "zerostudio@android:~$ init-rootfs --proot",
+    val terminalCommand: String = "root@ZeroStudio:~$ init-rootfs --proot",
     val terminalLogs: List<String> = listOf(
         "[00:02] fetching ubuntu-24.04-arm64-rootfs.tar.xz ... 100%",
         "[00:05] mounting /proc /sys /dev via proot ... OK",
@@ -813,7 +813,7 @@ class OnboardingViewModel : ViewModel() {
         _uiState.update { state ->
             state.copy(
                 rootfsBackend = backend,
-                terminalCommand = "zerostudio@android:~$ init-rootfs --${backend.id} --distro=${state.rootfsDistro.id}"
+                terminalCommand = "root@ZeroStudio:~$ init-rootfs --${backend.id} --distro=${state.rootfsDistro.id}"
             )
         }
     }
@@ -824,7 +824,7 @@ class OnboardingViewModel : ViewModel() {
                 rootfsDistro = distro,
                 rootfsVersion = distro.versions.first(),
                 isRootfsVersionVisible = true,
-                terminalCommand = "zerostudio@android:~$ init-rootfs --${state.rootfsBackend.id} --distro=${distro.id}"
+                terminalCommand = "root@ZeroStudio:~$ init-rootfs --${state.rootfsBackend.id} --distro=${distro.id}"
             )
         }
     }
@@ -841,7 +841,7 @@ class OnboardingViewModel : ViewModel() {
                 it.copy(
                     initProgress = 0.18f,
                     initStatusText = "正在下载 $slug-arm64.tar.xz...",
-                    terminalCommand = "zerostudio@android:~$ init-rootfs --${s.rootfsBackend.id} --target=$slug",
+                    terminalCommand = "root@ZeroStudio:~$ init-rootfs --${s.rootfsBackend.id} --target=$slug",
                     terminalLogs = listOf("[00:01] fetching $slug-arm64-rootfs.tar.xz ... 18%")
                 )
             }

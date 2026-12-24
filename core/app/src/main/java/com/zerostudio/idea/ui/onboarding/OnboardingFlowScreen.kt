@@ -28,13 +28,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.components.rememberZeroStudioHazeState
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioContentWidth
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
-import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
+import com.zerostudio.idea.common.compose.theme.ZeroStudioOnboardingTheme
+import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
+import com.zerostudio.idea.common.compose.theme.rememberZeroStudioThemeSettings
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostUiState
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
@@ -52,6 +55,8 @@ fun OnboardingFlowScreen(
   onExit: () -> Unit,
   onClearCompletionError: () -> Unit
 ) {
+  val context = LocalContext.current
+  val themeSettings = rememberZeroStudioThemeSettings()
   val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
   val rootfsState by terminalViewModel.uiState.collectAsStateWithLifecycle()
   val rootfsDistro = terminalViewModel.distros.first { it.id == rootfsState.selectedDistroId }
@@ -73,7 +78,6 @@ fun OnboardingFlowScreen(
       )
     )
   }
-  var colorMode by rememberSaveable { mutableStateOf(ZeroStudioColorMode.SYSTEM) }
   var telemetryLabel by rememberSaveable { mutableStateOf("Haptic Ready") }
   LaunchedEffect(telemetryLabel) {
     if (telemetryLabel != "Haptic Ready") {
@@ -84,13 +88,13 @@ fun OnboardingFlowScreen(
   var capabilityCaption by rememberSaveable {
     mutableStateOf("轻触上方胶囊体验触觉反馈与环境说明")
   }
-  val isDark = when (colorMode) {
+  val isDark = when (themeSettings.colorMode) {
     ZeroStudioColorMode.SYSTEM -> isSystemInDarkTheme()
     ZeroStudioColorMode.LIGHT -> false
     ZeroStudioColorMode.DARK -> true
   }
 
-  ZeroStudioTheme(colorMode = colorMode) {
+  ZeroStudioOnboardingTheme {
     val blockingError = hostState.blockingError
     if (blockingError != null) {
       OnboardingAmbientBackground(
@@ -119,7 +123,11 @@ fun OnboardingFlowScreen(
               hapticLabel = telemetryLabel,
               darkTheme = isDark,
               onThemeToggle = {
-                colorMode = if (isDark) ZeroStudioColorMode.LIGHT else ZeroStudioColorMode.DARK
+                val nextMode = if (isDark) ZeroStudioColorMode.LIGHT else ZeroStudioColorMode.DARK
+                ZeroStudioThemePreferenceStore.write(
+                  context,
+                  themeSettings.copy(colorMode = nextMode)
+                )
               },
               onTelemetry = { telemetryLabel = it }
             )

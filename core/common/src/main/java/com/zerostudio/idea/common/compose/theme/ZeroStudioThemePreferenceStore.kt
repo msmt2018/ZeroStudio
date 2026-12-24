@@ -7,9 +7,13 @@ package com.zerostudio.idea.common.compose.theme
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 data class ZeroStudioThemeSettings(
   val colorMode: ZeroStudioColorMode = ZeroStudioColorMode.SYSTEM,
@@ -23,6 +27,13 @@ data class ZeroStudioThemeSettings(
   val customSeedColor: Color? get() = customSeedArgb?.let { Color(it) }
 }
 
+/**
+ * Process-observable preference facade for the shared Compose theme.
+ *
+ * SharedPreferences remains the durable source so existing theme selections are
+ * preserved. The StateFlow mirrors writes immediately, allowing every Compose
+ * entry point to update without waiting for an Activity recreation.
+ */
 object ZeroStudioThemePreferenceStore {
   private const val FILE_NAME = "zerostudio.compose.theme"
   private const val KEY_COLOR_MODE = "color_mode"
@@ -33,14 +44,57 @@ object ZeroStudioThemePreferenceStore {
   private const val KEY_CUSTOM_NAME = "custom_theme_name"
   private const val KEY_CUSTOM_SEED = "custom_theme_seed"
 
-  fun read(context: Context): ZeroStudioThemeSettings {
+  private val lock = Any()
+  private val mutableSettings = MutableStateFlow(ZeroStudioThemeSettings())
+  private var initialized = false
+
+  fun observe(context: Context): StateFlow<ZeroStudioThemeSettings> = synchronized(lock) {
+    if (!initialized) {
+      mutableSettings.value = readFromPreferences(context.applicationContext)
+      initialized = true
+    }
+    mutableSettings.asStateFlow()
+  }
+
+  fun read(context: Context): ZeroStudioThemeSettings = synchronized(lock) {
+    readFromPreferences(context.applicationContext).also {
+      mutableSettings.value = it
+      initialized = true
+    }
+  }
+
+  fun write(context: Context, settings: ZeroStudioThemeSettings) {
+    synchronized(lock) {
+      context.applicationContext.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_COLOR_MODE, settings.colorMode.name)
+        .putString(KEY_PRESET, settings.preset.name)
+        .putString(KEY_MONET, settings.monet?.name)
+        .putBoolean(KEY_DYNAMIC, settings.dynamicColor)
+        .putBoolean(KEY_AMOLED, settings.amoledDark)
+        .putString(KEY_CUSTOM_NAME, settings.customThemeName)
+        .apply {
+          if (settings.customSeedArgb == null) remove(KEY_CUSTOM_SEED)
+          else putLong(KEY_CUSTOM_SEED, settings.customSeedArgb)
+        }
+        .apply()
+      mutableSettings.value = settings
+      initialized = true
+    }
+  }
+
+  private fun readFromPreferences(context: Context): ZeroStudioThemeSettings {
     val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
     return ZeroStudioThemeSettings(
       colorMode = runCatching {
-        ZeroStudioColorMode.valueOf(prefs.getString(KEY_COLOR_MODE, null) ?: ZeroStudioColorMode.SYSTEM.name)
+        ZeroStudioColorMode.valueOf(
+          prefs.getString(KEY_COLOR_MODE, null) ?: ZeroStudioColorMode.SYSTEM.name
+        )
       }.getOrDefault(ZeroStudioColorMode.SYSTEM),
       preset = runCatching {
-        ZeroStudioPresetTheme.valueOf(prefs.getString(KEY_PRESET, null) ?: ZeroStudioPresetTheme.CLAUDE.name)
+        ZeroStudioPresetTheme.valueOf(
+          prefs.getString(KEY_PRESET, null) ?: ZeroStudioPresetTheme.CLAUDE.name
+        )
       }.getOrDefault(ZeroStudioPresetTheme.CLAUDE),
       monet = prefs.getString(KEY_MONET, null)?.let { name ->
         runCatching { ZeroStudioMonetTheme.valueOf(name) }.getOrNull()
@@ -48,31 +102,21 @@ object ZeroStudioThemePreferenceStore {
       dynamicColor = prefs.getBoolean(KEY_DYNAMIC, false),
       amoledDark = prefs.getBoolean(KEY_AMOLED, false),
       customThemeName = prefs.getString(KEY_CUSTOM_NAME, "").orEmpty(),
-      customSeedArgb = if (prefs.contains(KEY_CUSTOM_SEED)) prefs.getLong(KEY_CUSTOM_SEED, 0L) else null
-    )
-  }
-
-  fun write(context: Context, settings: ZeroStudioThemeSettings) {
-    context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
-      .edit()
-      .putString(KEY_COLOR_MODE, settings.colorMode.name)
-      .putString(KEY_PRESET, settings.preset.name)
-      .putString(KEY_MONET, settings.monet?.name)
-      .putBoolean(KEY_DYNAMIC, settings.dynamicColor)
-      .putBoolean(KEY_AMOLED, settings.amoledDark)
-      .putString(KEY_CUSTOM_NAME, settings.customThemeName)
-      .apply {
-        if (settings.customSeedArgb == null) remove(KEY_CUSTOM_SEED)
-        else putLong(KEY_CUSTOM_SEED, settings.customSeedArgb)
+      customSeedArgb = if (prefs.contains(KEY_CUSTOM_SEED)) {
+        prefs.getLong(KEY_CUSTOM_SEED, 0L)
+      } else {
+        null
       }
-      .apply()
+    )
   }
 }
 
 @Composable
 fun rememberZeroStudioThemeSettings(): ZeroStudioThemeSettings {
   val context = LocalContext.current
-  return remember(context) { ZeroStudioThemePreferenceStore.read(context) }
+  val settings by ZeroStudioThemePreferenceStore.observe(context)
+    .collectAsState()
+  return settings
 }
 
 @Composable
@@ -85,6 +129,24 @@ fun ZeroStudioAppTheme(content: @Composable () -> Unit) {
     dynamicColor = settings.dynamicColor,
     amoledDark = settings.amoledDark,
     seedColor = settings.customSeedColor,
+    content = content
+  )
+}
+
+/**
+ * Onboarding uses the shared persistent theme mode while intentionally retaining
+ * its own fixed purple semantic palette and ambient visual tokens.
+ */
+@Composable
+fun ZeroStudioOnboardingTheme(content: @Composable () -> Unit) {
+  val settings = rememberZeroStudioThemeSettings()
+  ZeroStudioTheme(
+    colorMode = settings.colorMode,
+    preset = ZeroStudioPresetTheme.CLAUDE,
+    monet = null,
+    dynamicColor = false,
+    amoledDark = false,
+    seedColor = null,
     content = content
   )
 }

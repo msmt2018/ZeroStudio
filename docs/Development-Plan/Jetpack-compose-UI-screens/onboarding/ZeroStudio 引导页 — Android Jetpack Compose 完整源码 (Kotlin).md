@@ -780,7 +780,7 @@ data class OnboardingUiState(
     val abiArch: String = "arm64-v8a",
     val downloadSpeed: String = "0.0 MB/s",
     val completedSteps: Int = 0,
-    val terminalCommand: String = "zerostudio@android:~$ bootstrap-all",
+    val terminalCommand: String = "root@ZeroStudio:~$ bootstrap-all",
     val terminalLogs: List<String> = listOf(
         "[fsm:IDLE] abi=arm64-v8a · net=Wi-Fi 6 · proot=ubuntu-24.04",
         "[wait] 点击下方「开始安装」触发状态机部署"
