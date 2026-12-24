@@ -24,6 +24,14 @@ import com.zerostudio.idea.terminal.ui.screens.terminal.MkSession
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class SessionService : Service() {
     private val diagnosticId = Integer.toHexString(System.identityHashCode(this))
@@ -99,6 +107,48 @@ class SessionService : Service() {
     }
 
     inner class SessionBinder : Binder() {
+        fun launchBackgroundOperation(
+            title: String,
+            initialText: String,
+            operation: suspend ((String, Int?) -> Unit) -> Unit,
+        ): String {
+            val operationId = UUID.randomUUID().toString()
+            backgroundOperationJob?.cancel()
+            backgroundOperation = BackgroundOperation(title, initialText, null)
+            updateNotification()
+            backgroundOperationJob = serviceScope.launch {
+                try {
+                    operation { text, progress ->
+                        serviceScope.launch(Dispatchers.Main.immediate) {
+                            backgroundOperation?.let { current ->
+                                backgroundOperation = current.copy(
+                                    text = text,
+                                    progressPercent = progress?.coerceIn(0, 100),
+                                )
+                                updateNotification()
+                            }
+                        }
+                    }
+                    backgroundOperation = null
+                    if (sessions.isEmpty()) stopSelf() else updateNotification()
+                } catch (cancelled: CancellationException) {
+                    backgroundOperation = backgroundOperation?.copy(
+                        text = "任务已暂停",
+                        progressPercent = null,
+                    )
+                    updateNotification()
+                    throw cancelled
+                } catch (error: Exception) {
+                    backgroundOperation = backgroundOperation?.copy(
+                        text = "部署失败：${error.message ?: error.javaClass.simpleName}",
+                        progressPercent = null,
+                    )
+                    updateNotification()
+                }
+            }
+            return operationId
+        }
+
         fun getService():SessionService{
             return this@SessionService
         }
@@ -221,6 +271,8 @@ class SessionService : Service() {
     }
 
     override fun onDestroy() {
+        backgroundOperationJob?.cancel()
+        serviceScope.cancel()
         destroyed = true
         CrashHandler.event("SessionService[$diagnosticId].onDestroy sessions=${sessions.size}")
         sessions.keys.toList().forEach { cleanupSessionTemp(it) }
@@ -255,6 +307,8 @@ class SessionService : Service() {
         CrashHandler.event("SessionService[$diagnosticId].onStartCommand startId=$startId flags=$flags exit=$exit sessions=${sessions.size}")
         when (intent?.action) {
             "ACTION_EXIT" -> {
+                backgroundOperationJob?.cancel()
+                backgroundOperation = null
                 sessions.keys.toList().forEach { cleanupSessionTemp(it) }
                 sessions.forEach { s -> s.value.finishIfRunning() }
                 PulseAudioServer.stop()
@@ -278,11 +332,20 @@ class SessionService : Service() {
             this, 1, exitIntent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val operation = backgroundOperation
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Termix")
-            .setContentText(getNotificationContentText())
+            .setContentTitle(operation?.title ?: "Termix")
+            .setContentText(operation?.text ?: getNotificationContentText())
             .setSmallIcon(drawables.terminal)
             .setContentIntent(pendingIntent)
+            .setOnlyAlertOnce(true)
+            .apply {
+                if (operation != null) {
+                    val percent = operation.progressPercent
+                    if (percent == null) setProgress(0, 0, true)
+                    else setProgress(100, percent, false)
+                }
+            }
             .addAction(
                 NotificationCompat.Action.Builder(
                     null,

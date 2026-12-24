@@ -17,7 +17,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Terminal session management" />
+                android:value="Terminal session management and user-requested Rootfs/toolchain deployment" />
         </service>
 
         <service

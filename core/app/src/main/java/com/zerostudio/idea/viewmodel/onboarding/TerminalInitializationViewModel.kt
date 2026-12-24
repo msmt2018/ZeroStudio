@@ -183,6 +183,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     }
   }
   private var activeSessionId: String? = null
+  @Volatile private var backgroundOperationActive = false
 
 
   init {
@@ -364,6 +365,26 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     return resumed
   }
 
+  suspend fun launchBackgroundOperation(
+    title: String,
+    initialText: String,
+    operation: suspend ((String, Int?) -> Unit) -> Unit
+  ) {
+    backgroundOperationActive = true
+    try {
+      sessionController.launchBackgroundOperation(title, initialText) { report ->
+        try {
+          operation(report)
+        } finally {
+          backgroundOperationActive = false
+        }
+      }
+    } catch (error: Exception) {
+      backgroundOperationActive = false
+      throw error
+    }
+  }
+
   fun sendTerminalInput(text: String): Boolean {
     if (text.isEmpty()) return false
     val sessionId = activeSessionId ?: return false
@@ -379,7 +400,11 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   override fun onCleared() {
-    sessionController.close()
+    if (backgroundOperationActive) {
+      sessionController.detach()
+    } else {
+      sessionController.close()
+    }
     super.onCleared()
   }
 

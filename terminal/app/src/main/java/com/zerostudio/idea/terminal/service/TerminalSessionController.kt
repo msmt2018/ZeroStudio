@@ -57,6 +57,17 @@ class TerminalSessionController(context: Context) : AutoCloseable {
         }
     }
 
+    suspend fun launchBackgroundOperation(
+        title: String,
+        initialText: String,
+        operation: suspend ((String, Int?) -> Unit) -> Unit,
+    ): String {
+        val connected = awaitBinder()
+        return withContext(Dispatchers.Main.immediate) {
+            connected.launchBackgroundOperation(title, initialText, operation)
+        }
+    }
+
     fun getSession(sessionId: String): TerminalSession? =
         binder?.getSession(sessionId)
 
@@ -147,11 +158,20 @@ class TerminalSessionController(context: Context) : AutoCloseable {
         close()
     }
 
+    fun detach() {
+        ownedSessionIds.clear()
+        unbindService()
+    }
+
     override fun close() {
         ownedSessionIds.toList().forEach { sessionId ->
             runCatching { binder?.terminateSession(sessionId) }
         }
         ownedSessionIds.clear()
+        unbindService()
+    }
+
+    private fun unbindService() {
         val connection = serviceConnection
         if (isBound && connection != null) {
             runCatching { appContext.unbindService(connection) }

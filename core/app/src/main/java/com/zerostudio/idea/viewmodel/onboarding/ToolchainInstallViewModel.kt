@@ -14,11 +14,13 @@ import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallCoordinator
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
+import com.zerostudio.idea.domain.usecase.toolchain.ToolchainDeploymentPhase
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.utils.Environment
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +32,9 @@ import kotlinx.coroutines.withContext
 data class ToolchainInstallUiState(
   val isInstalling: Boolean = false,
   val progress: Float = 0f,
+  val phase: ToolchainDeploymentPhase = ToolchainDeploymentPhase.IDLE,
+  val downloadedBytes: Long = 0L,
+  val totalBytes: Long = -1L,
   val logLines: List<String> = emptyList(),
   val isComplete: Boolean = false,
   val error: String? = null
@@ -314,37 +319,108 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
       return
     }
 
-    _installState.value = ToolchainInstallUiState(isInstalling = true, progress = 0f)
+    _installState.value = ToolchainInstallUiState(
+      isInstalling = true,
+      progress = 0f,
+      phase = ToolchainDeploymentPhase.PREPARING_RUNTIME
+    )
     viewModelScope.launch {
-      runCatching {
-        ToolchainInstallCoordinator(getApplication()).install(
-          tasks = tasks,
-          options = options,
-          workingMode = terminalViewModel.selectedWorkingMode(),
-          backendId = terminalViewModel.selectedBackendId(),
-          createSession = terminalViewModel::createOnboardingSession,
-          onProgress = { progress ->
-            _installState.update { it.copy(progress = progress.coerceIn(0f, 1f)) }
-          },
-          onLog = { line ->
-            _installState.update { current ->
-              current.copy(logLines = (current.logLines + line).takeLast(100))
+      try {
+        terminalViewModel.launchBackgroundOperation(
+          title = "ZeroStudio 环境部署",
+          initialText = ToolchainDeploymentPhase.PREPARING_RUNTIME.label
+        ) { reportNotification ->
+          try {
+            ToolchainInstallCoordinator(getApplication()).install(
+              tasks = tasks,
+              options = options,
+              workingMode = terminalViewModel.selectedWorkingMode(),
+              backendId = terminalViewModel.selectedBackendId(),
+              createSession = terminalViewModel::createOnboardingSession,
+              onProgress = { progress ->
+                _installState.update { it.copy(progress = progress.coerceIn(0f, 1f)) }
+              },
+              onPhase = { phase ->
+                _installState.update {
+                  it.copy(
+                    phase = phase,
+                    downloadedBytes = 0L,
+                    totalBytes = -1L
+                  )
+                }
+                reportNotification(phase.label, null)
+              },
+              onDownloadProgress = { downloaded, total ->
+                _installState.update {
+                  it.copy(downloadedBytes = downloaded, totalBytes = total)
+                }
+                val phaseLabel = _installState.value.phase.label
+                val detail = if (total > 0L) {
+                  "$phaseLabel · ${formatBytes(downloaded)} / ${formatBytes(total)}"
+                } else {
+                  "$phaseLabel · 已下载 ${formatBytes(downloaded)}"
+                }
+                val percent = if (total > 0L) {
+                  ((downloaded.toDouble() / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+                } else {
+                  null
+                }
+                reportNotification(detail, percent)
+              },
+              onLog = { line ->
+                _installState.update { current ->
+                  current.copy(logLines = (current.logLines + line).takeLast(100))
+                }
+              }
+            )
+            _installState.update {
+              it.copy(
+                isInstalling = false,
+                progress = 1f,
+                phase = ToolchainDeploymentPhase.READY,
+                isComplete = true,
+                error = null
+              )
             }
+            refreshSdkmanState()
+          } catch (cancelled: CancellationException) {
+            throw cancelled
+          } catch (error: Exception) {
+            _installState.update {
+              it.copy(
+                isInstalling = false,
+                phase = ToolchainDeploymentPhase.FAILED,
+                isComplete = false,
+                error = error.message ?: "Toolchain installation failed"
+              )
+            }
+            throw error
           }
-        )
-      }.onSuccess {
-        _installState.update { it.copy(isInstalling = false, progress = 1f, isComplete = true, error = null) }
-        refreshSdkmanState()
-      }.onFailure { error ->
+        }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (error: Exception) {
         _installState.update {
           it.copy(
             isInstalling = false,
+            phase = ToolchainDeploymentPhase.FAILED,
             isComplete = false,
-            error = error.message ?: "Toolchain installation failed"
+            error = error.message ?: "Unable to start background deployment"
           )
         }
       }
     }
+  }
+
+  private fun formatBytes(bytes: Long): String {
+    val units = arrayOf("B", "KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var unit = 0
+    while (value >= 1024.0 && unit < units.lastIndex) {
+      value /= 1024.0
+      unit++
+    }
+    return String.format(java.util.Locale.ROOT, "%.1f %s", value, units[unit])
   }
 
   private fun selectSdkNode(component: String, revision: String) {

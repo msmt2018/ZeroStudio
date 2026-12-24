@@ -142,11 +142,11 @@ fun OnboardingInstallScreen(
     }
   }
   val stateLabel = when {
-    installState.error != null || rootfsUiState.error != null -> "ERROR"
-    isInstalling -> "INSTALLING"
-    !rootfsReady -> "ROOTFS_PENDING"
-    isComplete -> "READY"
-    else -> "IDLE"
+    installState.error != null || rootfsUiState.error != null -> ToolchainDeploymentPhase.FAILED.label
+    isInstalling -> installState.phase.label
+    !rootfsReady -> "Rootfs 待安装"
+    isComplete -> ToolchainDeploymentPhase.READY.label
+    else -> ToolchainDeploymentPhase.IDLE.label
   }
 
   Column(
@@ -199,12 +199,56 @@ fun OnboardingInstallScreen(
           }
           Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontFamily = FontFamily.Monospace)
         }
-        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+        if (isInstalling &&
+          (installState.phase == ToolchainDeploymentPhase.DOWNLOADING_ROOTFS ||
+            installState.phase == ToolchainDeploymentPhase.DOWNLOADING_RUNTIME) &&
+          installState.totalBytes <= 0L
+        ) {
+          LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
+          LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+        }
+        if (installState.downloadedBytes > 0L) {
+          Text(
+            if (installState.totalBytes > 0L) {
+              "下载 ${formatInstallBytes(installState.downloadedBytes)} / ${formatInstallBytes(installState.totalBytes)}"
+            } else {
+              "已下载 ${formatInstallBytes(installState.downloadedBytes)}"
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+          )
+        }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-          StepStatus("Rootfs", !rootfsReady && isInstalling, rootfsReady)
-          StepStatus("前置包", isInstalling && logs.any { it.contains("[jdk]") }, progress >= 0.28f)
-          StepStatus("JDK", isInstalling && logs.any { it.contains("[jdk]") }, progress >= 0.28f)
-          StepStatus("工具链", isInstalling && logs.any { it.contains("[sdk]") }, isComplete)
+          StepStatus(
+            "Rootfs",
+            isInstalling && installState.phase in setOf(
+              ToolchainDeploymentPhase.PREPARING_RUNTIME,
+              ToolchainDeploymentPhase.DOWNLOADING_RUNTIME,
+              ToolchainDeploymentPhase.DOWNLOADING_ROOTFS,
+              ToolchainDeploymentPhase.VERIFYING_ROOTFS,
+              ToolchainDeploymentPhase.INITIALIZING_ROOTFS
+            ),
+            rootfsReady || installState.phase.ordinal > ToolchainDeploymentPhase.INITIALIZING_ROOTFS.ordinal
+          )
+          StepStatus(
+            "前置包",
+            isInstalling && installState.phase == ToolchainDeploymentPhase.INITIALIZING_ROOTFS,
+            installState.phase.ordinal > ToolchainDeploymentPhase.INITIALIZING_ROOTFS.ordinal
+          )
+          StepStatus(
+            "JDK",
+            isInstalling && installState.phase == ToolchainDeploymentPhase.INSTALLING_JDK,
+            installState.phase.ordinal > ToolchainDeploymentPhase.INSTALLING_JDK.ordinal
+          )
+          StepStatus(
+            "工具链",
+            isInstalling && installState.phase in setOf(
+              ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK,
+              ToolchainDeploymentPhase.VERIFYING_TOOLCHAIN
+            ),
+            isComplete
+          )
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           TelemetryCell(Modifier.weight(1f), "网络", if (isInstalling) "活动" else "待命")
@@ -474,6 +518,17 @@ fun OnboardingInstallScreen(
       }
     }
   }
+}
+
+private fun formatInstallBytes(bytes: Long): String {
+  val units = arrayOf("B", "KB", "MB", "GB", "TB")
+  var value = bytes.toDouble()
+  var unit = 0
+  while (value >= 1024.0 && unit < units.lastIndex) {
+    value /= 1024.0
+    unit++
+  }
+  return String.format(java.util.Locale.ROOT, "%.1f %s", value, units[unit])
 }
 
 @Composable

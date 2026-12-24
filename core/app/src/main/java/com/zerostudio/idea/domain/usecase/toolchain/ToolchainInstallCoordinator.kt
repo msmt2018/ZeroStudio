@@ -20,6 +20,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
+enum class ToolchainDeploymentPhase(val label: String) {
+  IDLE("待开始"),
+  PREPARING_RUNTIME("准备终端运行时"),
+  DOWNLOADING_RUNTIME("下载终端运行时"),
+  DOWNLOADING_ROOTFS("下载 Rootfs"),
+  VERIFYING_ROOTFS("校验 Rootfs"),
+  CREATING_PTY("创建终端会话"),
+  INITIALIZING_ROOTFS("解包与初始化 Rootfs"),
+  INSTALLING_JDK("安装 JDK"),
+  INSTALLING_ANDROID_SDK("安装 Android SDK 工具链"),
+  VERIFYING_TOOLCHAIN("验证开发工具链"),
+  READY("部署完成"),
+  FAILED("部署失败")
+}
+
 data class ToolchainInstallOptions(
   val jdkVersion: String,
   val sdkApi: String,
@@ -42,6 +57,8 @@ class ToolchainInstallCoordinator(context: Context) {
     backendId: String,
     createSession: suspend (RootfsSessionLaunchConfig) -> TerminalSession,
     onProgress: (Float) -> Unit,
+    onPhase: (ToolchainDeploymentPhase) -> Unit = {},
+    onDownloadProgress: (Long, Long) -> Unit = { _, _ -> },
     onLog: (String) -> Unit
   ): TerminalSession {
     require(workingMode in ROOTFS_MODES) { "Onboarding installation requires an Ubuntu or Debian Rootfs mode." }
@@ -89,6 +106,7 @@ class ToolchainInstallCoordinator(context: Context) {
       }
     }
 
+    onPhase(ToolchainDeploymentPhase.PREPARING_RUNTIME)
     onLog("[rootfs] Preparing verified PRoot runtime and Rootfs archive")
     val launch = RootfsSessionBootstrapper(appContext).prepare(
       workingMode = workingMode,
@@ -99,11 +117,27 @@ class ToolchainInstallCoordinator(context: Context) {
         "TERMIX_INSTALL_SSH" to if (options.installSsh) "1" else "0"
       ),
       onProgress = { progress -> onProgress((progress * 0.22f).coerceIn(0f, 0.22f)) },
+      onStage = { stage ->
+        onPhase(
+          when (stage) {
+            "DOWNLOADING_RUNTIME" -> ToolchainDeploymentPhase.DOWNLOADING_RUNTIME
+            "DOWNLOADING_ROOTFS" -> ToolchainDeploymentPhase.DOWNLOADING_ROOTFS
+            "VERIFYING_ROOTFS" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS
+            "CREATING_PTY" -> ToolchainDeploymentPhase.CREATING_PTY
+            else -> ToolchainDeploymentPhase.PREPARING_RUNTIME
+          }
+        )
+      },
+      onDownloadProgress = { sample ->
+        onDownloadProgress(sample.downloadedBytes, sample.totalBytes)
+      },
       onLog = onLog
     )
 
+    onPhase(ToolchainDeploymentPhase.CREATING_PTY)
     onLog("[terminal] Creating terminal:app SessionService PTY session")
     val session = createSession(launch)
+    onPhase(ToolchainDeploymentPhase.INITIALIZING_ROOTFS)
     val deadline = System.currentTimeMillis() + INSTALL_TIMEOUT_MILLIS
     var observedRunning = false
     var stoppedAt: Long? = null
@@ -131,7 +165,17 @@ class ToolchainInstallCoordinator(context: Context) {
       val progress = withContext(Dispatchers.IO) {
         progressMarker.takeIf { it.isFile }?.readText()?.trim()?.toFloatOrNull()
       }
-      progress?.let { onProgress(0.22f + it.coerceIn(0f, 1f) * 0.78f) }
+      progress?.let {
+        val normalized = it.coerceIn(0f, 1f)
+        onProgress(0.22f + normalized * 0.78f)
+        onPhase(
+          when {
+            normalized < 0.22f -> ToolchainDeploymentPhase.INSTALLING_JDK
+            normalized < 0.90f -> ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK
+            else -> ToolchainDeploymentPhase.VERIFYING_TOOLCHAIN
+          }
+        )
+      }
       delay(POLL_INTERVAL_MILLIS)
     }
 
@@ -146,6 +190,7 @@ class ToolchainInstallCoordinator(context: Context) {
     }
 
     onProgress(1f)
+    onPhase(ToolchainDeploymentPhase.READY)
     onLog("[done] Rootfs, SDKMAN JDK, Android SDK, NDK and CMake verified")
     return session
   }
