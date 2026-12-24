@@ -43,6 +43,7 @@ object ZeroStudioVisualTokens {
   val arcDone = Color(0x57EAB308)
   val arcIdleLight = Color(0x2E787880)
   val arcIdleDark = Color(0x29FFFFFF)
+  val recommendedGreen = Color(0xFF627F55)
   val sheenHighlight = Color(0x6BFFFFFF)
   const val sheenDurationMs = 4200
   const val maxParallaxPx = 24f
