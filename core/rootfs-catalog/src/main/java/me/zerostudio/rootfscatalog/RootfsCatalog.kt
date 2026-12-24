@@ -198,7 +198,6 @@ object RootfsCatalog {
         val preferredArch = androidAbis.firstNotNullOfOrNull(::archiveArchitecture)
         return entries.asSequence()
             .filter { it.sourceId == sourceId }
-            .filter { it.distribution != "debian" || it.release == "bookworm" }
             .groupBy { it.versionKey }
             .map { (key, builds) ->
                 val ordered = builds.sortedWith(

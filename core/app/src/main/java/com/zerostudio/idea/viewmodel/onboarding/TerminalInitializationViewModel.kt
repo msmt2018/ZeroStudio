@@ -6,6 +6,7 @@
 package com.zerostudio.idea.viewmodel.onboarding
 
 import android.app.Application
+import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
@@ -16,6 +17,8 @@ import com.zerostudio.idea.terminal.rootfs.RootfsSessionBootstrapper
 import com.zerostudio.idea.terminal.rootfs.RootfsSessionLaunchConfig
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
+import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
+import me.zerostudio.rootfscatalog.RootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
@@ -37,9 +40,12 @@ data class OnboardingRootfsDistro(
   val description: String,
   val workingMode: Int,
   val rootWorkingMode: Int,
-  val versions: List<String> = emptyList()
+  val versions: List<String> = emptyList(),
+  val versionLabels: Map<String, String> = emptyMap(),
+  val recommendedVersion: String = versions.firstOrNull().orEmpty()
 ) {
   fun mode(rootMode: Boolean): Int = if (rootMode) rootWorkingMode else workingMode
+  fun versionLabel(version: String): String = versionLabels[version] ?: version
 }
 
 data class TerminalInitializationUiState(
@@ -61,26 +67,82 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   val backends: List<RootfsRuntimeBackend> = RootfsRuntimeBackend.available()
 
+  private val applicationContext = application.applicationContext
+  private val catalogEntries = runCatching {
+    RootfsCatalog.load(applicationContext)
+  }.getOrDefault(emptyList())
+
+  private data class VersionOption(
+    val value: String,
+    val label: String,
+    val recommended: Boolean
+  )
+
+  private fun versionOptions(distribution: String): List<VersionOption> {
+    val sourceIds = if (distribution == "ubuntu") {
+      listOf(RootfsCatalog.UBUNTU_WSL_STANDARD, RootfsCatalog.UBUNTU_BASE_MINIMAL)
+    } else {
+      listOf(RootfsCatalog.DEBIAN_LXC_DEFAULT, RootfsCatalog.DEBIAN_LXC_CLOUD)
+    }
+    val preferredArchitecture = Build.SUPPORTED_ABIS
+      .firstNotNullOfOrNull(RootfsCatalog::archiveArchitecture)
+    val options = sourceIds.flatMap { sourceId ->
+      RootfsCatalog.versions(catalogEntries, sourceId, Build.SUPPORTED_ABIS)
+        .filter { preferredArchitecture == null || it.architecture == preferredArchitecture }
+        .map { version ->
+          val profileLabel = when (version.profile) {
+            "standard" -> "WSL 标准版"
+            "minimal" -> "Base 最小版"
+            "default" -> "LXC Default"
+            "cloud" -> "LXC Cloud"
+            else -> version.profile
+          }
+          VersionOption(
+            value = version.latest.url,
+            label = "${version.releaseLabel} · $profileLabel",
+            recommended = version.recommended
+          )
+        }
+    }.distinctBy(VersionOption::value)
+    if (options.isNotEmpty()) return options
+
+    return UbuntuRootfsCatalog.supportedVersions
+      .filter { value ->
+        if (distribution == "debian") value.startsWith("Debian ", ignoreCase = true)
+        else !value.startsWith("Debian ", ignoreCase = true)
+      }
+      .map { value ->
+        VersionOption(value, value, UbuntuRootfsCatalog.isRecommended(value))
+      }
+  }
+
+  private val ubuntuVersionOptions = versionOptions("ubuntu")
+  private val debianVersionOptions = versionOptions("debian")
+
   val distros: List<OnboardingRootfsDistro> = listOf(
     OnboardingRootfsDistro(
       id = "ubuntu",
       label = "Ubuntu",
-      description = "24.04 LTS 推荐 · 完整 Linux 开发工具链。",
+      description = "Canonical Ubuntu WSL 标准版与 Ubuntu Base 最小版目录。",
       workingMode = WorkingMode.UBUNTU,
       rootWorkingMode = WorkingMode.UBUNTU_ROOT,
-      versions = listOf("24.04", "22.04", "20.04")
+      versions = ubuntuVersionOptions.map(VersionOption::value),
+      versionLabels = ubuntuVersionOptions.associate { it.value to it.label },
+      recommendedVersion = ubuntuVersionOptions.firstOrNull(VersionOption::recommended)?.value
+        ?: ubuntuVersionOptions.firstOrNull()?.value.orEmpty()
     ),
     OnboardingRootfsDistro(
       id = "debian",
       label = "Debian",
-      description = "12 Bookworm 稳定 · 适合长期开发环境。",
+      description = "Linux Containers Debian Default 与 Cloud Rootfs 目录。",
       workingMode = WorkingMode.DEBIAN,
       rootWorkingMode = WorkingMode.DEBIAN_ROOT,
-      versions = DebianRootfsCatalog.supportedVersions
+      versions = debianVersionOptions.map(VersionOption::value),
+      versionLabels = debianVersionOptions.associate { it.value to it.label },
+      recommendedVersion = debianVersionOptions.firstOrNull(VersionOption::recommended)?.value
+        ?: debianVersionOptions.firstOrNull()?.value.orEmpty()
     )
   )
-
-  private val applicationContext = application.applicationContext
 
   // Terminal's legacy settings store reads this process-wide Application reference.
   // Attach before any TerminalSettings property is evaluated.
@@ -90,7 +152,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   private val initialMode = TerminalSettings.working_Mode
   private val initialDistroId = distroIdForWorkingMode(initialMode)
-  private val initialDistro = distros.first { it.id == initialDistroId }
+  private val initialDistro = distros.firstOrNull { it.id == initialDistroId } ?: distros.first()
   private val availableBackendIds = backends.map { it.id }
   private val initialBackendId = TerminalSettings.rootfs_execution_backend
     .takeIf { it in availableBackendIds }
@@ -101,13 +163,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     TerminalInitializationUiState(
       selectedBackendId = initialBackendId,
       selectedDistroId = initialDistroId,
-      selectedVersion = when (initialDistroId) {
-        "ubuntu" -> TerminalSettings.linux_distribution_version.takeIf { it in initialDistro.versions }
-          ?: initialDistro.versions.firstOrNull().orEmpty()
-        "debian" -> TerminalSettings.debian_distribution_version.takeIf { it in initialDistro.versions }
-          ?: initialDistro.versions.firstOrNull().orEmpty()
-        else -> ""
-      },
+      selectedVersion = resolveInitialVersion(initialDistro),
       rootMode = isRootWorkingMode(initialMode)
     )
   )
@@ -145,7 +201,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     _uiState.update {
       it.copy(
         selectedDistroId = distroId,
-        selectedVersion = distro.versions.firstOrNull().orEmpty(),
+        selectedVersion = distro.recommendedVersion,
         rootfsReady = false,
         sessionRequested = false,
         error = null
@@ -156,9 +212,36 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   fun selectVersion(version: String) {
-    _uiState.update { it.copy(selectedVersion = version, rootfsReady = false, sessionRequested = false) }
+    val selectedDistro = distros.firstOrNull { it.id == _uiState.value.selectedDistroId } ?: return
+    if (version !in selectedDistro.versions) return
+    _uiState.update {
+      it.copy(
+        selectedVersion = version,
+        rootfsReady = false,
+        sessionRequested = false,
+        error = null
+      )
+    }
     persistSelection()
     refresh()
+  }
+
+  fun versionLabel(distroId: String, version: String): String =
+    distros.firstOrNull { it.id == distroId }?.versionLabel(version) ?: version
+
+  private fun resolveInitialVersion(distro: OnboardingRootfsDistro): String {
+    val stored = if (distro.id == "debian") {
+      TerminalSettings.linux_distribution_version.takeIf {
+        it.startsWith("https://", ignoreCase = true)
+      } ?: TerminalSettings.debian_distribution_version
+    } else {
+      TerminalSettings.linux_distribution_version
+    }
+    if (stored in distro.versions) return stored
+    return distro.versions.firstOrNull { value ->
+      distro.versionLabel(value).contains(stored, ignoreCase = true) ||
+        value.contains(stored, ignoreCase = true)
+    } ?: distro.recommendedVersion
   }
 
   fun setRootMode(enabled: Boolean) {
@@ -349,17 +432,17 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     TerminalSettings.rootfs_execution_backend = state.selectedBackendId
     TerminalSettings.rootfs_backend_confirmed = true
     TerminalSettings.working_Mode = distro.mode(state.rootMode)
-    when (distro.id) {
-      "ubuntu" -> TerminalSettings.linux_distribution_version = state.selectedVersion
-      "debian" -> TerminalSettings.debian_distribution_version = state.selectedVersion
+    TerminalSettings.use_custom_rootfs_url = false
+    TerminalSettings.linux_distribution_version = state.selectedVersion
+    if (distro.id == "debian") {
+      TerminalSettings.debian_distribution_version = state.selectedVersion
     }
   }
 
   private fun distroIdForWorkingMode(mode: Int): String = when (mode) {
     WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT -> "ubuntu"
     WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT -> "debian"
-    WorkingMode.ARCH, WorkingMode.ARCH_ROOT -> "arch"
-    else -> "debian"
+    else -> "ubuntu"
   }
 
   private fun isRootWorkingMode(mode: Int): Boolean = mode in setOf(

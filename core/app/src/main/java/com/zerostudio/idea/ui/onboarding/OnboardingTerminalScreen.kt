@@ -198,7 +198,7 @@ fun OnboardingTerminalScreen(
           ) {
             Text("2. 选择 Rootfs 系统", style = MaterialTheme.typography.titleMedium)
             Text(
-              "${selectedDistro.label} · ${state.selectedVersion}",
+              "${selectedDistro.label} · ${viewModel.versionLabel(selectedDistro.id, state.selectedVersion)}",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.primary
             )
@@ -269,18 +269,15 @@ fun OnboardingTerminalScreen(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                   Text(
                     when {
-                      distroVersionTitle(selectedDistro.id, version) != null ->
-                        distroVersionTitle(selectedDistro.id, version).orEmpty()
-                      else -> version
+                      else -> viewModel.versionLabel(selectedDistro.id, version)
                     },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                   )
                   Text(
                     when {
-                      selectedDistro.id == "ubuntu" && index == 0 -> "arm64 · 推荐"
-                      selectedDistro.id == "debian" -> "arm64 · 稳定版本"
-                      else -> "受支持的 Rootfs 版本"
+                      selectedDistro.id == "ubuntu" && index == 0 -> "当前设备 ABI · 目录版本"
+                      else -> "当前设备 ABI · 可安装版本"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

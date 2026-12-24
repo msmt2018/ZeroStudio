@@ -95,6 +95,14 @@ object Rootfs {
                 WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT,
             )
         ) return null
+        val isDebian = workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
+        val configuredVersion = if (isDebian &&
+            !Settings.linux_distribution_version.startsWith("https://", ignoreCase = true)
+        ) {
+            Settings.debian_distribution_version
+        } else {
+            Settings.linux_distribution_version
+        }
         val resolved = if (Settings.use_custom_rootfs_url) {
             UbuntuRootfsCatalog.resolveCustom(
                 url = Settings.custom_rootfs_url,
@@ -102,7 +110,7 @@ object Rootfs {
             )
         } else {
             UbuntuRootfsCatalog.resolve(
-                version = Settings.linux_distribution_version,
+                version = configuredVersion,
                 supportedAndroidAbis = android.os.Build.SUPPORTED_ABIS,
             )
         }
@@ -173,8 +181,13 @@ object Rootfs {
 
             WorkingMode.DEBIAN,
             WorkingMode.DEBIAN_ROOT -> {
-                val artifact = debianArtifact(workingMode) ?: return false
-                isDebianInstalled(artifact)
+                val catalogArtifact = rootfsArtifact(workingMode)
+                if (catalogArtifact != null) {
+                    isRootfsInstalled(catalogArtifact)
+                } else {
+                    val legacyArtifact = debianArtifact(workingMode) ?: return false
+                    isDebianInstalled(legacyArtifact)
+                }
             }
 
             else -> reTerminal.child("alpine.tar.gz").isFile

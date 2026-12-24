@@ -60,7 +60,7 @@ fun OnboardingFlowScreen(
   val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
   val rootfsState by terminalViewModel.uiState.collectAsStateWithLifecycle()
   val rootfsDistro = terminalViewModel.distros.first { it.id == rootfsState.selectedDistroId }
-  val rootfsSummary = "${rootfsState.selectedBackendId} · ${rootfsDistro.label} ${rootfsState.selectedVersion}"
+  val rootfsSummary = "${rootfsState.selectedBackendId} · ${rootfsDistro.label} ${rootfsDistro.versionLabel(rootfsState.selectedVersion)}"
   val hazeState = rememberZeroStudioHazeState()
   val scope = rememberCoroutineScope()
   var selectedToolchainOptions by remember {

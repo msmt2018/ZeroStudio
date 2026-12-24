@@ -7,6 +7,8 @@ import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.utils.Environment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -36,6 +38,8 @@ class RootfsSessionBootstrapper(context: Context) {
         rootfsCommand: String? = null,
         extraEnvironmentOverrides: Map<String, String> = emptyMap(),
         onProgress: (Float) -> Unit = {},
+        onDownloadProgress: (UbuntuRootfsDownloadProgress) -> Unit = {},
+        onStage: (String) -> Unit = {},
         onLog: (String) -> Unit = {},
     ): RootfsSessionLaunchConfig = withContext(Dispatchers.IO) {
         require(workingMode in ROOTFS_MODES) { "Only Ubuntu and Debian RootFS modes are supported" }
@@ -43,6 +47,7 @@ class RootfsSessionBootstrapper(context: Context) {
             "Unsupported RootFS backend: $backendId"
         }
 
+        onStage("PREPARING_RUNTIME")
         TerminalRuntimeBootstrap.ensureInitialized(appContext)
         Environment.init(appContext)
         Rootfs.ensureDevelopmentEnvironment()
@@ -62,8 +67,17 @@ class RootfsSessionBootstrapper(context: Context) {
         )
         runtimeFiles.forEachIndexed { index, asset ->
             if (!asset.destination.isFile || !asset.destination.sha256().equals(asset.sha256, true)) {
+                onStage("DOWNLOADING_RUNTIME")
                 onLog("Downloading verified terminal runtime: ${asset.destination.name}")
-                downloadVerified("$RUNTIME_RELEASE_BASE_URL/${asset.assetName}", asset.destination, asset.sha256)
+                downloadVerified(
+                    "$RUNTIME_RELEASE_BASE_URL/${asset.assetName}",
+                    asset.destination,
+                    asset.sha256
+                ) { downloaded, total ->
+                    onDownloadProgress(UbuntuRootfsDownloadProgress(downloaded, total))
+                    val fraction = if (total > 0L) downloaded.toDouble() / total.toDouble() else 0.0
+                    onProgress((index * 0.12f + fraction.toFloat() * 0.12f).coerceIn(0f, 0.24f))
+                }
             } else {
                 onLog("Reusing verified terminal runtime: ${asset.destination.name}")
             }
@@ -76,7 +90,31 @@ class RootfsSessionBootstrapper(context: Context) {
         val rootfsId: String
         val distribution: String
         val archiveName: String
-        if (isDebian) {
+        val catalogArtifact = Rootfs.rootfsArtifact(workingMode)
+        if (catalogArtifact != null) {
+            rootfsId = catalogArtifact.rootfsId
+            distribution = catalogArtifact.distribution
+            archiveName = catalogArtifact.localArchiveFileName
+            val archive = File(filesDir, archiveName)
+            if (rootfsAlreadyReady) {
+                onLog("Reusing installed ${catalogArtifact.distribution} RootFS; archive download is not required")
+            } else {
+                onStage("DOWNLOADING_ROOTFS")
+                onLog("Downloading ${catalogArtifact.distribution} ${catalogArtifact.release} RootFS archive")
+                val result = RootfsDownloader.download(catalogArtifact, archive) { sample ->
+                    onDownloadProgress(sample)
+                    val fraction = if (sample.totalBytes > 0L) {
+                        sample.downloadedBytes.toDouble() / sample.totalBytes.toDouble()
+                    } else {
+                        0.0
+                    }
+                    onProgress((0.24f + fraction.toFloat() * 0.76f).coerceIn(0f, 0.98f))
+                }
+                onStage("VERIFYING_ROOTFS")
+                onLog(if (result.reusedExistingFile) "Reused verified RootFS archive" else "Downloaded and verified RootFS archive")
+            }
+        } else if (isDebian) {
+            // Compatibility path for installations created before catalog URLs were persisted.
             val artifact = Rootfs.debianArtifact(workingMode)
                 ?: error("Debian RootFS artifact is unavailable for the selected ABI")
             rootfsId = artifact.rootfsId
@@ -86,28 +124,17 @@ class RootfsSessionBootstrapper(context: Context) {
             if (rootfsAlreadyReady) {
                 onLog("Reusing installed Debian RootFS; archive download is not required")
             } else if (!archive.isFile || !archive.sha256().equals(artifact.sha256, true)) {
+                onStage("DOWNLOADING_ROOTFS")
                 onLog("Downloading Debian ${artifact.release} RootFS archive")
-                downloadVerified(artifact.downloadUrl, archive, artifact.sha256)
+                downloadVerified(artifact.downloadUrl, archive, artifact.sha256) { downloaded, total ->
+                    onDownloadProgress(UbuntuRootfsDownloadProgress(downloaded, total))
+                }
+                onStage("VERIFYING_ROOTFS")
             } else {
                 onLog("Reusing verified Debian RootFS archive")
             }
         } else {
-            val artifact = Rootfs.rootfsArtifact(workingMode)
-                ?: error("Ubuntu RootFS artifact is unavailable for the selected version or ABI")
-            rootfsId = artifact.rootfsId
-            distribution = artifact.distribution
-            archiveName = artifact.localArchiveFileName
-            val archive = File(filesDir, archiveName)
-            if (rootfsAlreadyReady) {
-                onLog("Reusing installed ${artifact.distribution} RootFS; archive download is not required")
-            } else {
-                if (!archive.isFile) onLog("Downloading ${artifact.distribution} ${artifact.release} RootFS archive")
-                val result = RootfsDownloader.download(artifact, archive) { sample ->
-                    val fraction = if (sample.totalBytes > 0L) sample.downloadedBytes.toFloat() / sample.totalBytes else 0f
-                    onProgress((0.24f + fraction * 0.76f).coerceIn(0f, 1f))
-                }
-                onLog(if (result.reusedExistingFile) "Reused verified RootFS archive" else "Downloaded and verified RootFS archive")
-            }
+            error("Ubuntu RootFS artifact is unavailable for the selected version or ABI")
         }
 
         if (backendId == RootfsRuntimeBackend.PROROOT.id) {
@@ -142,6 +169,7 @@ class RootfsSessionBootstrapper(context: Context) {
             putAll(extraEnvironmentOverrides)
         }
         onProgress(1f)
+        onStage("CREATING_PTY")
         onLog("RootFS inputs are verified; installation will run inside terminal:app PTY")
         RootfsSessionLaunchConfig(
             rootfsId = rootfsId,
@@ -152,7 +180,13 @@ class RootfsSessionBootstrapper(context: Context) {
         )
     }
 
-    private fun downloadVerified(url: String, destination: File, expectedSha256: String) {
+    private suspend fun downloadVerified(
+        url: String,
+        destination: File,
+        expectedSha256: String,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ) {
+        val coroutineContext = currentCoroutineContext()
         destination.parentFile?.let { parent ->
             check(parent.isDirectory || parent.mkdirs()) { "Unable to create archive directory: ${parent.absolutePath}" }
         }
@@ -162,8 +196,20 @@ class RootfsSessionBootstrapper(context: Context) {
             httpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 check(response.isSuccessful) { "Download failed with HTTP ${response.code}: $url" }
                 val body = response.body ?: error("Download response is empty: $url")
+                val total = body.contentLength().takeIf { it > 0L } ?: -1L
+                var downloaded = 0L
                 partial.outputStream().buffered().use { output ->
-                    body.byteStream().use { input -> input.copyTo(output) }
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            coroutineContext.ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            downloaded += count
+                            onProgress(downloaded, total)
+                        }
+                    }
                 }
             }
             val actual = partial.sha256()

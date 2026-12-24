@@ -1,6 +1,9 @@
 package com.zerostudio.idea.terminal.rootfs
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -48,6 +51,7 @@ object RootfsDownloader {
             throw IllegalStateException("Unable to create Ubuntu archive directory: ${parent.absolutePath}")
         }
 
+        val coroutineContext = currentCoroutineContext()
         val expectedSha256 = resolveExpectedSha256(artifact, parent)
         if (destination.isFile) {
             if (expectedSha256 != null &&
@@ -84,6 +88,7 @@ object RootfsDownloader {
                             body.byteStream().use { input ->
                                 val buffer = ByteArray(BUFFER_SIZE)
                                 while (true) {
+                                    coroutineContext.ensureActive()
                                     val count = input.read(buffer)
                                     if (count < 0) break
                                     output.write(buffer, 0, count)
@@ -118,6 +123,9 @@ object RootfsDownloader {
                     bytes = destination.length(),
                     reusedExistingFile = false,
                 )
+            } catch (cancelled: CancellationException) {
+                partial.delete()
+                throw cancelled
             } catch (error: Exception) {
                 lastError = error
                 partial.delete()
