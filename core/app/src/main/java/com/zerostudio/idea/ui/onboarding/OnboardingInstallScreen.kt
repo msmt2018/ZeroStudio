@@ -35,6 +35,8 @@ import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
@@ -52,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,6 +99,7 @@ fun OnboardingInstallScreen(
   val tooltipState = rememberTooltipState()
   val installState by setupViewModel.installState.collectAsStateWithLifecycle()
   val terminalSession by terminalViewModel.terminalSession.collectAsStateWithLifecycle()
+  val terminalPaused by terminalViewModel.terminalPaused.collectAsStateWithLifecycle()
   val rootfsUiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
   val sdkmanSelected by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
   val isInstalling = installState.isInstalling
@@ -226,6 +231,44 @@ fun OnboardingInstallScreen(
             client = terminalViewModel.terminalClient,
             modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp))
           )
+          var terminalCommand by rememberSaveable { mutableStateOf("") }
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+          ) {
+            OutlinedTextField(
+              value = terminalCommand,
+              onValueChange = { terminalCommand = it },
+              modifier = Modifier.weight(1f),
+              singleLine = true,
+              label = { Text("终端命令") },
+              placeholder = { Text("输入命令并发送到 PTY") }
+            )
+            IconButton(
+              onClick = {
+                if (terminalCommand.isNotBlank()) {
+                  terminalViewModel.sendTerminalInput(terminalCommand + "\n")
+                  terminalCommand = ""
+                }
+              },
+              enabled = terminalCommand.isNotBlank()
+            ) {
+              Icon(Icons.Rounded.Send, contentDescription = "发送终端命令")
+            }
+            IconButton(
+              onClick = {
+                if (terminalPaused) terminalViewModel.resumeTerminalSession()
+                else terminalViewModel.pauseTerminalSession()
+              },
+              enabled = terminalSession?.isRunning == true
+            ) {
+              Icon(
+                if (terminalPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                contentDescription = if (terminalPaused) "恢复终端会话" else "暂停终端会话"
+              )
+            }
+          }
         } else {
           Column(
             modifier = Modifier.fillMaxWidth().height(112.dp)

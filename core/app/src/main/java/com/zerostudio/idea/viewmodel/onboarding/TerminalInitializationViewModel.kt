@@ -118,7 +118,10 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   private val sessionController = TerminalSessionController(applicationContext)
   private val _terminalSession = MutableStateFlow<TerminalSession?>(null)
   val terminalSession: StateFlow<TerminalSession?> = _terminalSession.asStateFlow()
+  private val _terminalPaused = MutableStateFlow(false)
+  val terminalPaused: StateFlow<Boolean> = _terminalPaused.asStateFlow()
   val terminalClient = EmbeddedTerminalClient(applicationContext) { exitCode ->
+    _terminalPaused.value = false
     if (exitCode != 0) {
       _uiState.update { it.copy(error = "Rootfs Terminal session exited with status $exitCode") }
     }
@@ -197,6 +200,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       runInitialCommandOnHost = true
     )
     activeSessionId = sessionId
+    _terminalPaused.value = false
     _terminalSession.value = session
     _uiState.update {
       it.copy(
@@ -265,11 +269,17 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     }
   }
 
-  fun pauseTerminalSession(): Boolean =
-    activeSessionId?.let(sessionController::pauseSession) ?: false
+  fun pauseTerminalSession(): Boolean {
+    val paused = activeSessionId?.let(sessionController::pauseSession) ?: false
+    if (paused) _terminalPaused.value = true
+    return paused
+  }
 
-  fun resumeTerminalSession(): Boolean =
-    activeSessionId?.let(sessionController::resumeSession) ?: false
+  fun resumeTerminalSession(): Boolean {
+    val resumed = activeSessionId?.let(sessionController::resumeSession) ?: false
+    if (resumed) _terminalPaused.value = false
+    return resumed
+  }
 
   fun sendTerminalInput(text: String) {
     val sessionId = activeSessionId ?: return
