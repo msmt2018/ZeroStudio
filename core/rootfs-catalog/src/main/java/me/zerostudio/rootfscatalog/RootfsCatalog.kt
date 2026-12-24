@@ -5,7 +5,6 @@ import org.brotli.dec.BrotliInputStream
 import org.json.JSONArray
 import java.io.BufferedReader
 import java.io.ByteArrayInputStream
-import java.io.FilterInputStream
 import java.io.InputStreamReader
 import java.net.URI
 import java.util.zip.GZIPInputStream
@@ -108,41 +107,8 @@ object RootfsCatalog {
                 }
             }
             add { payload ->
-                val brotli = BrotliInputStream(ByteArrayInputStream(payload))
-                object : FilterInputStream(brotli) {
-                    private val singleByte = ByteArray(1)
-
-                    /**
-                     * org.brotli:dec:0.1.2 has inconsistent single-byte and bulk
-                     * read buffering. Route every caller through a one-byte bulk
-                     * read so large reads cannot lose buffered output and the
-                     * single-byte API cannot report an empty stream prematurely.
-                     */
-                    override fun read(): Int {
-                        val count = super.read(singleByte, 0, 1)
-                        return if (count < 0) -1 else singleByte[0].toInt() and 0xff
-                    }
-
-                    override fun read(target: ByteArray, offset: Int, length: Int): Int {
-                        if (offset < 0 || length < 0 || length > target.size - offset) {
-                            throw IndexOutOfBoundsException()
-                        }
-                        if (length == 0) return 0
-
-                        val first = read()
-                        if (first < 0) return -1
-                        target[offset] = first.toByte()
-                        var count = 1
-                        while (count < length) {
-                            val next = read()
-                            if (next < 0) break
-                            target[offset + count] = next.toByte()
-                            count++
-                        }
-                        return count
-                    }
-                }.use { safeBrotli ->
-                    BufferedReader(InputStreamReader(safeBrotli, Charsets.UTF_8)).readText()
+                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
+                    BufferedReader(InputStreamReader(brotli, Charsets.UTF_8)).readText()
                 }
             }
         }
