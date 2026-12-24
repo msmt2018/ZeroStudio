@@ -7,6 +7,7 @@ package com.zerostudio.idea.ui.onboarding
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -132,7 +133,13 @@ fun OnboardingHeader(
     ) {
       LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = CircleShape) {
         Row(
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+          modifier = Modifier
+            .clip(CircleShape)
+            .clickable {
+              haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              onTelemetry("TextHandleMove")
+            }
+            .padding(horizontal = 10.dp, vertical = 7.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -144,7 +151,7 @@ fun OnboardingHeader(
         IconButton(
           onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-            onTelemetry("ToggleOn")
+            onTelemetry(if (darkTheme) "ToggleOff" else "ToggleOn")
             onThemeToggle()
           },
           modifier = Modifier.size(40.dp)
