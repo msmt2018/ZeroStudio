@@ -37,7 +37,7 @@ class ViewportLayoutCoordinator(
     require(requestedRange.end.byteOffset <= snapshot.byteLength) {
       "Requested viewport range exceeds the snapshot byte length"
     }
-    val reusablePrevious = previousLayout.takeIf {
+    val reusablePrevious = previousLayout?.takeIf {
       previousDocumentId == snapshot.documentId && it.visibleRange == requestedRange
     }
     val invalidation = invalidationPlanner.plan(
