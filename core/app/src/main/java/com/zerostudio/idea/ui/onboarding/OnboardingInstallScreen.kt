@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,7 +37,6 @@ import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,7 +44,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,6 +65,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
+import com.zerostudio.idea.common.compose.theme.ZeroStudioExtendedTheme
+import com.zerostudio.idea.common.compose.theme.ZeroStudioVisualTokens
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
@@ -77,6 +79,7 @@ fun OnboardingInstallScreen(
   setupViewModel: ToolchainInstallViewModel,
   options: ToolchainInstallOptions,
   rootfsSummary: String,
+  rootfsReady: Boolean,
   onPrevious: () -> Unit,
   onFinish: () -> Unit,
   completionError: String?,
@@ -110,8 +113,12 @@ fun OnboardingInstallScreen(
 
   Column(
     modifier = Modifier.fillMaxSize().padding(vertical = 4.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp)
+    verticalArrangement = Arrangement.spacedBy(10.dp)
   ) {
+    Column(
+      modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+      verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
       verticalAlignment = Alignment.CenterVertically,
@@ -156,10 +163,10 @@ fun OnboardingInstallScreen(
         }
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-          StepStatus("Rootfs", isComplete || isInstalling, isComplete)
-          StepStatus("前置包", isComplete || isInstalling, isComplete)
-          StepStatus("JDK", isComplete || isInstalling, isComplete)
-          StepStatus("工具链", isComplete, isComplete)
+          StepStatus("Rootfs", !rootfsReady && isInstalling, rootfsReady)
+          StepStatus("前置包", isInstalling && logs.any { it.contains("[jdk]") }, progress >= 0.28f)
+          StepStatus("JDK", isInstalling && logs.any { it.contains("[jdk]") }, progress >= 0.28f)
+          StepStatus("工具链", isInstalling && logs.any { it.contains("[sdk]") }, isComplete)
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           TelemetryCell(Modifier.weight(1f), "网络", if (isInstalling) "活动" else "待命")
@@ -198,15 +205,15 @@ fun OnboardingInstallScreen(
         Column(
           modifier = Modifier.fillMaxWidth().height(112.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(androidx.compose.ui.graphics.Color(0xFF0F0D13))
+            .background(ZeroStudioExtendedTheme.colors.terminalSurface)
             .padding(10.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
           if (logs.isEmpty()) {
-            Text("$ 等待开始安装…", color = androidx.compose.ui.graphics.Color(0xFFCBC4D2), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
+            Text("$ 等待开始安装…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
           } else {
             logs.takeLast(8).forEach { line ->
-              Text(line, color = androidx.compose.ui.graphics.Color(0xFFE6E0E9), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+              Text(line, color = ZeroStudioExtendedTheme.colors.terminalText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
             }
           }
         }
@@ -224,9 +231,10 @@ fun OnboardingInstallScreen(
       }
     }
 
-    Spacer(Modifier.weight(1f))
+    }
+
     Row(
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
       horizontalArrangement = Arrangement.spacedBy(10.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
@@ -239,41 +247,59 @@ fun OnboardingInstallScreen(
           onClick = onPrevious
         )
       }
-      Button(
-        onClick = {
-          when {
-            isComplete -> {
-              onClearCompletionError()
-              onFinish()
+      if (isInstalling) {
+        Box(
+          modifier = Modifier.weight(1f),
+          contentAlignment = Alignment.Center
+        ) {
+          LiquidGlassSurface(
+            modifier = Modifier.size(56.dp),
+            level = LiquidGlassLevel.SQUIRCLE,
+            shape = CircleShape
+          ) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+              CircularProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.size(30.dp),
+                strokeWidth = 3.dp,
+                color = MaterialTheme.colorScheme.primary
+              )
             }
-            !isInstalling -> {
-              setupViewModel.installToolchain(options)
-              onTelemetry("ToggleOn")
-            }
-          }
-        },
-        enabled = !isCompleting && !isInstalling && (isComplete || sdkmanSelected?.isNotBlank() == true),
-        modifier = Modifier.weight(1f).height(56.dp).animateContentSize(),
-        shape = RoundedCornerShape(20.dp)
-      ) {
-        AnimatedContent(targetState = stateLabel, label = "install_action_state") { state ->
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (state) {
-              "READY" -> Icon(Icons.Rounded.RocketLaunch, contentDescription = null)
-              "ERROR" -> Icon(Icons.Rounded.Error, contentDescription = null)
-              "INSTALLING" -> CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-              else -> Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-            }
-            Text(
-              when (state) {
-                "READY" -> if (isCompleting) "正在校验环境…" else "进入主界面"
-                "ERROR" -> "重新安装"
-                "INSTALLING" -> "正在安装…"
-                else -> "开始安装"
-              }
-            )
           }
         }
+      } else {
+        SquircleProgressButton(
+          currentStep = 4,
+          width = 224.dp,
+          text = when {
+            isComplete -> if (isCompleting) "正在校验…" else "进入主界面"
+            installState.error != null -> "重新安装"
+            else -> "开始安装"
+          },
+          icon = when {
+            isComplete -> Icons.Rounded.RocketLaunch
+            installState.error != null -> Icons.Rounded.Error
+            else -> Icons.Rounded.PlayArrow
+          },
+          contentDescriptionText = when {
+            isComplete -> "安装完成，进入主界面"
+            installState.error != null -> "重新安装工具链"
+            else -> "开始安装与初始化"
+          },
+          enabled = !isCompleting && (isComplete || sdkmanSelected?.isNotBlank() == true),
+          onClick = {
+            when {
+              isComplete -> {
+                onClearCompletionError()
+                onFinish()
+              }
+              else -> {
+                setupViewModel.installToolchain(options)
+                onTelemetry("ToggleOn")
+              }
+            }
+          }
+        )
       }
     }
   }
@@ -287,7 +313,7 @@ private fun ManifestRow(label: String, value: String, recommended: Boolean = fal
   ) {
     Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (recommended) {
-      Box(Modifier.size(7.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Color(0xFF2E7D32))) {}
+      Box(Modifier.size(7.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen)) {}
       Spacer(Modifier.size(6.dp))
     }
     Text(value, style = MaterialTheme.typography.bodySmall, color = if (recommended) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
