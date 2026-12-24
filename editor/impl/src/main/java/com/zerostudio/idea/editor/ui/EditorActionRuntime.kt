@@ -189,10 +189,7 @@ class EditorActionRuntime internal constructor(editor: IDEEditor) : AutoCloseabl
       revision = ActionRevision(nextRevision),
       editorSessionId = sessionId,
       currentFileUri = editor.file?.toURI(),
-      selection = ActionSelectionSnapshot(
-        startOffset = cursor.left,
-        endOffset = cursor.right,
-      ),
+      selection = null,
     )
   }
 
