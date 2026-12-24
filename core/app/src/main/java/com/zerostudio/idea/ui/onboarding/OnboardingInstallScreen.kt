@@ -15,6 +15,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,7 +72,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
@@ -117,14 +121,17 @@ fun OnboardingInstallScreen(
   var isCmdInputVisible by rememberSaveable { mutableStateOf(false) }
   var customCmdInput by rememberSaveable { mutableStateOf("") }
   val haptic = LocalHapticFeedback.current
-  val canRunCustomCmd = customCmdInput.isNotBlank() && terminalSession?.isRunning == true
+  val keyboardController = LocalSoftwareKeyboardController.current
+  val canRunCustomCmd = customCmdInput.isNotBlank() && terminalSession?.isRunning == true && !terminalPaused
   val runCustomCmd = {
     val command = customCmdInput.trim()
-    if (command.isNotEmpty() && terminalSession?.isRunning == true) {
+    if (command.isNotEmpty() && terminalSession?.isRunning == true && !terminalPaused) {
       haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
       onTelemetry("ToggleOn")
-      terminalViewModel.sendTerminalInput(command + "\n")
-      customCmdInput = ""
+      if (terminalViewModel.sendTerminalInput(command + "\n")) {
+        customCmdInput = ""
+        keyboardController?.hide()
+      }
     }
   }
 
@@ -276,16 +283,20 @@ fun OnboardingInstallScreen(
                             color = ZeroStudioExtendedTheme.colors.terminalText
                           ),
                           cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                          keyboardActions = KeyboardActions(onSend = { runCustomCmd() }),
                           modifier = Modifier.weight(1f),
-                          decorationBox = { inner ->
-                            if (customCmdInput.isEmpty()) {
-                              Text(
-                                text = "输入命令，例如 uname -m",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ZeroStudioExtendedTheme.colors.terminalText.copy(alpha = 0.5f)
-                              )
+                          decorationBox = { innerTextField ->
+                            Box {
+                              if (customCmdInput.isEmpty()) {
+                                Text(
+                                  text = "输入命令，例如 uname -m",
+                                  style = MaterialTheme.typography.bodySmall,
+                                  color = ZeroStudioExtendedTheme.colors.terminalText.copy(alpha = 0.5f)
+                                )
+                              }
+                              innerTextField()
                             }
-                            inner()
                           }
                         )
                         Text(

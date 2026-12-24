@@ -281,12 +281,18 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     return resumed
   }
 
-  fun sendTerminalInput(text: String) {
-    val sessionId = activeSessionId ?: return
-    runCatching { sessionController.writeToSession(sessionId, text) }
-      .onFailure { error ->
-        _uiState.update { it.copy(error = error.message ?: "Unable to send terminal input") }
+  fun sendTerminalInput(text: String): Boolean {
+    if (text.isEmpty()) return false
+    val sessionId = activeSessionId ?: return false
+    return runCatching {
+      sessionController.writeToSession(sessionId, text)
+      true
+    }.getOrElse { error ->
+      _uiState.update {
+        it.copy(error = error.message ?: "Unable to send terminal input")
       }
+      false
+    }
   }
 
   override fun onCleared() {
