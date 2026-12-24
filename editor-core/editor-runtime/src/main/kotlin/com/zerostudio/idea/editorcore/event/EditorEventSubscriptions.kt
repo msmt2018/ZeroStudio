@@ -83,7 +83,8 @@ fun EditorEventHub.fileEventEnvelopesForWorkspace(
 
 fun EditorEventHub.fileEventsForWorkspace(
   workspaceId: String,
-): Flow<EditorFileEvent> = fileEventEnvelopesForWorkspace(workspaceId).map { it.payload }
+): Flow<EditorFileEvent> =
+  fileEventEnvelopesForWorkspace(workspaceId).map { it.payload }
 
 /** File/provider facts scoped to one opaque file identity, never a raw path or URI. */
 fun EditorEventHub.fileEventEnvelopesForFile(
@@ -100,7 +101,8 @@ fun EditorEventHub.fileEventEnvelopesForFile(
 
 fun EditorEventHub.fileEventsForFile(
   fileId: String,
-): Flow<EditorFileEvent> = fileEventEnvelopesForFile(fileId).map { it.payload }
+): Flow<EditorFileEvent> =
+  fileEventEnvelopesForFile(fileId).map { it.payload }
 
 /** Android host lifecycle facts scoped to one opaque host identity. */
 fun EditorEventHub.hostLifecycleEventEnvelopesFor(
@@ -128,32 +130,35 @@ fun EditorEventHub.subscribeTextEvents(
   documentId: DocumentId,
   options: SubscriptionOptions<EditorDomainEvent>,
   handler: suspend (EditorTextEvent.TransactionCommitted, EventMetadata) -> Unit,
-): SubscriptionHandle = subscribe(EditorEventScopes.document(documentId), options) { envelope ->
-  val event = envelope.payload
-  if (event is EditorTextEvent.TransactionCommitted) {
-    handler(event, envelope.metadata)
+): SubscriptionHandle =
+  subscribe(EditorEventScopes.document(documentId), options) { envelope ->
+    val event = envelope.payload
+    if (event is EditorTextEvent.TransactionCommitted) {
+      handler(event, envelope.metadata)
+    }
   }
-}
 
 /** Managed coarse document-commit subscription for consumers that do not need transaction deltas. */
 fun EditorEventHub.subscribeDocumentChanges(
   documentId: DocumentId,
-  options: SubscriptionOptions,
+  options: SubscriptionOptions<EditorDomainEvent>,
   handler: suspend (EditorDomainEvent.DocumentChanged, EventMetadata) -> Unit,
-): SubscriptionHandle = subscribe(EditorEventScopes.document(documentId), options) { envelope ->
-  val event = envelope.payload
-  if (event is EditorDomainEvent.DocumentChanged) handler(event, envelope.metadata)
-}
+): SubscriptionHandle =
+  subscribe(EditorEventScopes.document(documentId), options) { envelope ->
+    val event = envelope.payload
+    if (event is EditorDomainEvent.DocumentChanged) handler(event, envelope.metadata)
+  }
 
 /** Managed editor-session lifecycle subscription for one logical document. */
 fun EditorEventHub.subscribeSessionLifecycleEvents(
   documentId: DocumentId,
-  options: SubscriptionOptions,
+  options: SubscriptionOptions<EditorDomainEvent>,
   handler: suspend (EditorDomainEvent.SessionLifecycle, EventMetadata) -> Unit,
-): SubscriptionHandle = subscribe(EditorEventScopes.document(documentId), options) { envelope ->
-  val event = envelope.payload
-  if (event is EditorDomainEvent.SessionLifecycle) handler(event, envelope.metadata)
-}
+): SubscriptionHandle =
+  subscribe(EditorEventScopes.document(documentId), options) { envelope ->
+    val event = envelope.payload
+    if (event is EditorDomainEvent.SessionLifecycle) handler(event, envelope.metadata)
+  }
 
 /**
  * Managed workspace file subscription. The handler receives the original event metadata and
@@ -161,32 +166,35 @@ fun EditorEventHub.subscribeSessionLifecycleEvents(
  */
 fun EditorEventHub.subscribeWorkspaceFileEvents(
   workspaceId: String,
-  options: SubscriptionOptions,
+  options: SubscriptionOptions<EditorDomainEvent>,
   handler: suspend (EditorFileEvent, EventMetadata) -> Unit,
-): SubscriptionHandle = subscribe(EditorEventScopes.workspace(workspaceId), options) { envelope ->
-  val event = envelope.payload
-  if (event is EditorFileEvent) handler(event, envelope.metadata)
-}
+): SubscriptionHandle =
+  subscribe(EditorEventScopes.workspace(workspaceId), options) { envelope ->
+    val event = envelope.payload
+    if (event is EditorFileEvent) handler(event, envelope.metadata)
+  }
 
 /** Managed subscription for file operations/resource changes belonging to one opaque file ID. */
 fun EditorEventHub.subscribeFileEvents(
   fileId: String,
-  options: SubscriptionOptions,
+  options: SubscriptionOptions<EditorDomainEvent>,
   handler: suspend (EditorFileEvent, EventMetadata) -> Unit,
-): SubscriptionHandle = subscribe(EditorEventScopes.file(fileId), options) { envelope ->
-  val event = envelope.payload
-  if (event is EditorFileEvent) handler(event, envelope.metadata)
-}
+): SubscriptionHandle =
+  subscribe(EditorEventScopes.file(fileId), options) { envelope ->
+    val event = envelope.payload
+    if (event is EditorFileEvent) handler(event, envelope.metadata)
+  }
 
 /** Managed Android lifecycle subscription for one host ID. */
 fun EditorEventHub.subscribeHostLifecycleEvents(
   hostId: String,
-  options: SubscriptionOptions,
+  options: SubscriptionOptions<EditorDomainEvent>,
   handler: suspend (AndroidHostLifecycleChanged, EventMetadata) -> Unit,
-): SubscriptionHandle = subscribe(EditorEventScopes.host(hostId), options) { envelope ->
-  val event = envelope.payload
-  if (event is AndroidHostLifecycleChanged) handler(event, envelope.metadata)
-}
+): SubscriptionHandle =
+  subscribe(EditorEventScopes.host(hostId), options) { envelope ->
+    val event = envelope.payload
+    if (event is AndroidHostLifecycleChanged) handler(event, envelope.metadata)
+  }
 
 /** Explicit scope helper for integrations that already own a validated domain scope. */
 fun EditorEventHub.domainEventsIn(
