@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Send
@@ -217,7 +218,7 @@ fun OnboardingInstallScreen(
             state = tooltipState
           ) {
             IconButton(onClick = { scope.launch { tooltipState.show() } }) {
-              Icon(Icons.Rounded.Error, contentDescription = "安装日志说明", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+              Icon(Icons.Rounded.Info, contentDescription = "PTY 会话用途说明", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
           IconButton(onClick = {
