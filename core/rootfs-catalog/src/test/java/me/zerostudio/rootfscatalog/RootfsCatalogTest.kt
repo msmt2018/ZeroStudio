@@ -72,7 +72,8 @@ class RootfsCatalogTest {
         assertEquals(setOf("bookworm", "trixie"), cloudVersions.map { it.release }.toSet())
         assertTrue(defaultVersions.single { it.release == "bookworm" }.recommended)
         assertTrue(cloudVersions.single { it.release == "bookworm" }.recommended)
-        assertTrue(defaultVersions.none { it.release == "trixie" || it.release == "forky" && it.recommended })
+        assertTrue(defaultVersions.filter { it.release != "bookworm" }.none { it.recommended })
+        assertTrue(cloudVersions.filter { it.release != "bookworm" }.none { it.recommended })
     }
 
     @Test
