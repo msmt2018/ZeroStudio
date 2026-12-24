@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.Process as AndroidProcess
 import android.system.Os
 import android.system.OsConstants
@@ -43,6 +44,7 @@ class SessionService : Service() {
     @Volatile private var backgroundOperation: BackgroundOperation? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var backgroundOperationJob: Job? = null
+    private var deploymentWakeLock: PowerManager.WakeLock? = null
     private val diagnosticId = Integer.toHexString(System.identityHashCode(this))
     private val sessions = linkedMapOf<String, TerminalSession>()
     private var destroyed = false
@@ -126,6 +128,7 @@ class SessionService : Service() {
                 "Another ZeroStudio deployment task is already running"
             }
             backgroundOperation = BackgroundOperation(title, initialText, null)
+            acquireDeploymentWakeLock()
             updateNotification()
             backgroundOperationJob = serviceScope.launch {
                 try {
@@ -157,6 +160,7 @@ class SessionService : Service() {
                     updateNotification()
                 } finally {
                     backgroundOperationJob = null
+                    releaseDeploymentWakeLock()
                 }
             }
             return operationId
@@ -285,6 +289,7 @@ class SessionService : Service() {
 
     override fun onDestroy() {
         backgroundOperationJob?.cancel()
+        releaseDeploymentWakeLock()
         serviceScope.cancel()
         destroyed = true
         CrashHandler.event("SessionService[$diagnosticId].onDestroy sessions=${sessions.size}")
@@ -386,6 +391,26 @@ class SessionService : Service() {
             description = "Notification for Terminal Service"
         }
         notificationManager.createNotificationChannel(channel)
+    }
+
+    private fun acquireDeploymentWakeLock() {
+        if (deploymentWakeLock?.isHeld == true) return
+        val powerManager = getSystemService(PowerManager::class.java) ?: return
+        deploymentWakeLock = powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "$packageName:ZeroStudioDeployment",
+        ).apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    }
+
+    private fun releaseDeploymentWakeLock() {
+        val wakeLock = deploymentWakeLock ?: return
+        if (wakeLock.isHeld) {
+            runCatching { wakeLock.release() }
+        }
+        deploymentWakeLock = null
     }
 
     private fun updateNotification() {
