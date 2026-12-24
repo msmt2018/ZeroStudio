@@ -33,6 +33,8 @@ class RootfsSessionBootstrapper(context: Context) {
     suspend fun prepare(
         workingMode: Int,
         backendId: String,
+        rootfsCommand: String? = null,
+        extraEnvironmentOverrides: Map<String, String> = emptyMap(),
         onProgress: (Float) -> Unit = {},
         onLog: (String) -> Unit = {},
     ): RootfsSessionLaunchConfig = withContext(Dispatchers.IO) {
@@ -128,7 +130,10 @@ class RootfsSessionBootstrapper(context: Context) {
             "LD_LIBRARY_PATH" to "${filesDir.absolutePath}:${localLib.absolutePath}",
             "LINKER" to linker,
             "PATH" to "/system/bin:/system/xbin:${localBin.absolutePath}:${System.getenv("PATH").orEmpty()}",
-        )
+        ).apply {
+            rootfsCommand?.takeIf(String::isNotBlank)?.let { put("TERMIX_ROOTFS_COMMAND", it) }
+            putAll(extraEnvironmentOverrides)
+        }
         onProgress(1f)
         onLog("RootFS inputs are verified; installation will run inside terminal:app PTY")
         RootfsSessionLaunchConfig(
