@@ -118,6 +118,7 @@ class SessionService : Service() {
             context: Context,
             workingMode: Int,
             initialCommand: String? = null,
+            environmentOverrides: Map<String, String> = emptyMap(),
         ): TerminalSession {
             require(id.isNotBlank()) { "Terminal session id must not be blank" }
             require(id !in sessions) { "Terminal session already exists: $id" }
@@ -127,6 +128,7 @@ class SessionService : Service() {
                 session_id = id,
                 workingMode = workingMode,
                 initialCommand = initialCommand,
+                environmentOverrides = environmentOverrides,
             ).also {
                 sessions[id] = it
                 sessionOrder.add(id)

@@ -34,6 +34,7 @@ object MkSession {
         session_id: String,
         workingMode: Int,
         initialCommand: String? = null,
+        environmentOverrides: Map<String, String> = emptyMap(),
     ): TerminalSession {
         with(context) {
             // Make the same IDE toolchain environment available to every terminal
@@ -196,7 +197,7 @@ object MkSession {
             }
 
             pendingCommand?.rootfsCommand?.let { env["TERMIX_ROOTFS_COMMAND"] = it }
-            initialCommand?.takeIf { it.isNotBlank() }?.let { command ->
+            initialCommand?.takeIf { it.isNotBlank() && workingMode != WorkingMode.ANDROID }?.let { command ->
                 require(pendingCommand?.rootfsCommand == null) {
                     "An initial command cannot be combined with a legacy pending rootfs command"
                 }
@@ -209,6 +210,13 @@ object MkSession {
                 if (separator > 0) {
                     env[entry.substring(0, separator)] = entry.substring(separator + 1)
                 }
+            }
+
+            environmentOverrides.forEach { (name, value) ->
+                require(name.matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))) {
+                    "Invalid terminal environment variable name: $name"
+                }
+                env[name] = value
             }
 
             // Keep each session's exported environment separate: multiple tabs may
@@ -242,7 +250,10 @@ object MkSession {
 
             // A rootfsCommand is executed by the distro launcher after PRoot has mounted
             // the guest filesystem. Ordinary pending commands keep their legacy host-shell path.
-            val shell = if (pendingCommand == null || pendingCommand?.rootfsCommand != null || initialCommand != null) {
+            val shell = if (workingMode == WorkingMode.ANDROID && !initialCommand.isNullOrBlank()) {
+                args = arrayOf("-c", initialCommand)
+                "/system/bin/sh"
+            } else if (pendingCommand == null || pendingCommand?.rootfsCommand != null || initialCommand != null) {
                 val init = when (workingMode) {
                     WorkingMode.ALPINE -> initFile
                     WorkingMode.ALPINE_ROOT -> localBinDir().child("init-root")

@@ -37,6 +37,7 @@ class TerminalSessionController(context: Context) : AutoCloseable {
         workingMode: Int,
         client: TerminalSessionClient,
         initialCommand: String? = null,
+        environmentOverrides: Map<String, String> = emptyMap(),
     ): TerminalSession {
         require(sessionId.isNotBlank()) { "Terminal session id must not be blank" }
         TerminalRuntimeBootstrap.ensureInitialized(appContext)
@@ -49,12 +50,22 @@ class TerminalSessionController(context: Context) : AutoCloseable {
                     context = appContext,
                     workingMode = workingMode,
                     initialCommand = initialCommand,
+                    environmentOverrides = environmentOverrides,
                 )
         }
     }
 
     fun getSession(sessionId: String): TerminalSession? =
         binder?.getSession(sessionId)
+
+    fun writeToSession(sessionId: String, text: String) {
+        require(text.isNotEmpty()) { "Terminal input must not be empty" }
+        val session = binder?.getSession(sessionId)
+            ?: throw IllegalStateException("Terminal session is not available: $sessionId")
+        check(session.isRunning) { "Terminal session is not running: $sessionId" }
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        session.write(bytes, 0, bytes.size)
+    }
 
     suspend fun terminateSession(sessionId: String) {
         withContext(Dispatchers.Main.immediate) {
