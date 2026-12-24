@@ -41,7 +41,6 @@
 
 package io.github.rosemoe.sora.editor.ts
 
-import com.zerostudio.idea.treesitter.api.recycle
 import com.zerostudio.idea.treesitter.TSInputEdit
 import com.zerostudio.idea.treesitter.TSQueryCapture
 import com.zerostudio.idea.treesitter.TSQueryCursor
