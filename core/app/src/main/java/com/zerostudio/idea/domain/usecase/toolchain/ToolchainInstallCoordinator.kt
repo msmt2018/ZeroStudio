@@ -8,6 +8,7 @@ package com.zerostudio.idea.domain.usecase.toolchain
 import android.content.Context
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
+import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.RootfsSessionBootstrapper
 import com.zerostudio.idea.terminal.rootfs.RootfsSessionLaunchConfig
@@ -46,6 +47,7 @@ class ToolchainInstallCoordinator(context: Context) {
     require(workingMode in ROOTFS_MODES) { "Onboarding installation requires an Ubuntu or Debian Rootfs mode." }
     require(tasks.isNotEmpty()) { "SDK manifest returned no installable components." }
 
+    TerminalRuntimeBootstrap.ensureInitialized(appContext)
     Environment.init(appContext)
     Rootfs.ensureDevelopmentEnvironment()
 
@@ -74,11 +76,15 @@ class ToolchainInstallCoordinator(context: Context) {
 
       if (options.applyCmakePatch) {
         val patchArchive = File(developmentDirectory, "cmake_patches.zip")
-        appContext.assets.open("data/common/cmake_patches.zip").use { input ->
-          patchArchive.outputStream().use { output -> input.copyTo(output) }
-        }
-        check(patchArchive.isFile && patchArchive.length() > 0L) {
-          "CMake compatibility patch archive is empty."
+        val copied = runCatching {
+          appContext.assets.open("data/common/cmake_patches.zip").use { input ->
+            patchArchive.outputStream().use { output -> input.copyTo(output) }
+          }
+          patchArchive.isFile && patchArchive.length() > 0L
+        }.getOrDefault(false)
+        if (!copied) {
+          onLog("WARN: CMake patch archive is not packaged in app assets; optional CMake patches will be skipped.")
+          patchArchive.delete()
         }
       }
     }

@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ChevronLeft

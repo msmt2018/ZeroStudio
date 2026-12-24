@@ -115,8 +115,6 @@ fun OnboardingInstallScreen(
     isInstalling -> "INSTALLING"
     !rootfsReady -> "ROOTFS_PENDING"
     isComplete -> "READY"
-    isComplete -> "READY"
-    isInstalling -> "INSTALLING"
     else -> "IDLE"
   }
 
@@ -161,8 +159,7 @@ fun OnboardingInstallScreen(
       }
     }
 
-    if (!rootfsReady) {
-      LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(16.dp)) {
+    LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(16.dp)) {
         Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text(if (rootfsReady) "Rootfs 已就绪" else "Rootfs 将作为首个安装阶段", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
           Text(
@@ -173,7 +170,6 @@ fun OnboardingInstallScreen(
           )
         }
       }
-    }
 
     LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
       Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -282,7 +278,7 @@ fun OnboardingInstallScreen(
           onClick = onPrevious
         )
       }
-      if (isInstalling || rootfsUiState.isPreparingRootfs || (rootfsSessionRequested && !rootfsReady)) {
+      if (isInstalling || rootfsUiState.isPreparingRootfs) {
         Box(
           modifier = Modifier.weight(1f),
           contentAlignment = Alignment.Center
