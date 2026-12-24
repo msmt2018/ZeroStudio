@@ -88,7 +88,14 @@ object RootfsDownloader {
                 try {
                     call.execute().use { response ->
                         if (response.code == 416 && existingBytes > 0L) {
-                            onProgress(UbuntuRootfsDownloadProgress(existingBytes, existingBytes))
+                            val expectedLength = response.header("Content-Range")
+                                ?.substringAfter("*/")?.toLongOrNull()
+                            if (expectedLength == null || expectedLength != existingBytes) {
+                                throw IllegalStateException(
+                                    "Rootfs resume offset does not match the server archive length"
+                                )
+                            }
+                            onProgress(UbuntuRootfsDownloadProgress(existingBytes, expectedLength))
                         } else {
                             if (!response.isSuccessful) {
                                 throw IllegalStateException(
@@ -168,7 +175,8 @@ object RootfsDownloader {
                 if (
                     error.message?.contains("SHA-256 mismatch", ignoreCase = true) == true ||
                     error.message?.contains("Content-Range", ignoreCase = true) == true ||
-                    error.message?.contains("offset mismatch", ignoreCase = true) == true
+                    error.message?.contains("offset mismatch", ignoreCase = true) == true ||
+                    error.message?.contains("resume offset", ignoreCase = true) == true
                 ) {
                     partial.delete()
                 }

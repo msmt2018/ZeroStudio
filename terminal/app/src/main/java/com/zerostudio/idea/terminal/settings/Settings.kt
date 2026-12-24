@@ -68,12 +68,12 @@ object Settings {
         get() = Preference.getBoolean(key = "rootfs_backend_confirmed", default = false)
         set(value) = Preference.setBoolean(key = "rootfs_backend_confirmed", value)
 
-    /** Ubuntu release used to select the versioned rootfs archive. */
+    /** Selected Ubuntu or Debian Rootfs catalog release URL or legacy release key. */
     var linux_distribution_version
         get() = Preference.getString(key = "linux_distribution_version", default = "24.04")
         set(value) = Preference.setString(key = "linux_distribution_version", value)
 
-    /** Debian Bookworm release used by the Debian RootFS catalog. */
+    /** Selected Debian Rootfs catalog release URL or legacy Bookworm key. */
     var debian_distribution_version
         get() = Preference.getString(key = "debian_distribution_version", default = "bookworm")
         set(value) = Preference.setString(key = "debian_distribution_version", value)

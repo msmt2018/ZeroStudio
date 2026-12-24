@@ -207,7 +207,12 @@ class RootfsSessionBootstrapper(context: Context) {
                 try {
                     call.execute().use { response ->
                         if (response.code == 416 && existingBytes > 0L) {
-                            onProgress(existingBytes, existingBytes)
+                            val expectedLength = response.header("Content-Range")
+                                ?.substringAfter("*/")?.toLongOrNull()
+                            check(expectedLength != null && expectedLength == existingBytes) {
+                                "Resumed runtime archive length does not match the server"
+                            }
+                            onProgress(existingBytes, expectedLength)
                         } else {
                             check(response.isSuccessful) { "Download failed with HTTP ${response.code}: $url" }
                             val body = response.body ?: error("Download response is empty: $url")
@@ -265,7 +270,8 @@ class RootfsSessionBootstrapper(context: Context) {
                 if (
                     error.message?.contains("SHA-256 mismatch", ignoreCase = true) == true ||
                     error.message?.contains("Content-Range", ignoreCase = true) == true ||
-                    error.message?.contains("offset mismatch", ignoreCase = true) == true
+                    error.message?.contains("offset mismatch", ignoreCase = true) == true ||
+                    error.message?.contains("resume offset", ignoreCase = true) == true
                 ) {
                     partial.delete()
                 }
