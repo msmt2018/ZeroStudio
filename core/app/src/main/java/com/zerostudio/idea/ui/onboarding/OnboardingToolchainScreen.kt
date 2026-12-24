@@ -350,7 +350,6 @@ private fun SdkmanJdkSelectionCard(
                 )
               }
             }
-            }
           },
           state = tooltipState
         ) {
