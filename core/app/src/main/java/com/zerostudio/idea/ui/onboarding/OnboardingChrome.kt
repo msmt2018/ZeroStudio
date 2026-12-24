@@ -185,7 +185,7 @@ fun OnboardingHeader(
 ) {
   val haptic = LocalHapticFeedback.current
   Row(
-    modifier = modifier,
+    modifier = modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically
   ) {

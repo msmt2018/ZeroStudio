@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,8 +96,8 @@ fun OnboardingToolchainScreen(
   var selectedCmake by rememberSaveable { mutableStateOf("3.30.5") }
   var installGit by rememberSaveable { mutableStateOf(true) }
   var installSsh by rememberSaveable { mutableStateOf(true) }
-  var applyNdkFix by rememberSaveable { mutableStateOf(true) }
-  var applyCmakePatch by rememberSaveable { mutableStateOf(true) }
+  var applyNdkFix by rememberSaveable { mutableStateOf(false) }
+  var applyCmakePatch by rememberSaveable { mutableStateOf(false) }
   var advancedOptionsExpanded by rememberSaveable { mutableStateOf(false) }
   var expandedDropdown by rememberSaveable { mutableStateOf<String?>("ndk") }
   var sdkmanSearchQuery by rememberSaveable { mutableStateOf("") }
@@ -320,7 +321,7 @@ private fun SdkmanJdkSelectionCard(
         Column(modifier = Modifier.weight(1f)) {
           Text("SDKMAN! · Linux JDK", style = MaterialTheme.typography.titleMedium)
           Text(
-            "选择 JDK 发行版与完整版本号；实际安装将在第五页的 Rootfs PTY 会话中执行。",
+            "选择 JDK 发行版与完整版本号。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
@@ -329,14 +330,26 @@ private fun SdkmanJdkSelectionCard(
           positionProvider = TooltipDefaults.rememberRichTooltipPositionProvider(),
           tooltip = {
             RichTooltip(
-              title = { Text("SDKMAN! 安装流程") },
+              title = { Text("SDKMAN! JDK 版本") },
               action = {
                 TextButton(onClick = { scope.launch { tooltipState.dismiss() } }) { Text("知道了") }
               }
             ) {
-              Text("此页只负责选择 SDKMAN! JDK 版本。第五页会先初始化所选 Ubuntu/Debian Rootfs，再通过 terminal:app 的 SessionService PTY 执行 SDKMAN 安装命令。")
-              Spacer(Modifier.size(8.dp))
-              Text("版本列表来自内置确认目录，不调用不稳定的 sdk list java 查询。", style = MaterialTheme.typography.labelSmall)
+              Column(
+                modifier = Modifier.widthIn(max = 280.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+              ) {
+                Text(
+                  "选择要安装的 JDK 发行版和完整版本号。确认后，安装器会在所选 Linux Rootfs 的终端会话中安装该版本。",
+                  style = MaterialTheme.typography.bodySmall
+                )
+                Text(
+                  "版本列表来自内置版本目录。",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+              }
+            }
             }
           },
           state = tooltipState

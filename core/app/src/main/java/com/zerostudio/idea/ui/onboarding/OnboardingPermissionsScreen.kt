@@ -282,9 +282,11 @@ fun OnboardingPermissionsScreen(
           permission = permission,
           granted = granted,
           onClick = {
-            haptic.performHapticFeedback(if (granted) HapticFeedbackType.TextHandleMove else HapticFeedbackType.ToggleOn)
-            onTelemetry(if (granted) "TextHandleMove" else "ToggleOn")
-            requestPermission(permission.id)
+            if (!granted) {
+              haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+              onTelemetry("ToggleOn")
+              requestPermission(permission.id)
+            }
           }
         )
       }
@@ -313,7 +315,7 @@ private fun PermissionCard(
       modifier = Modifier
         .fillMaxWidth()
         .clip(RoundedCornerShape(18.dp))
-        .clickable(onClick = onClick)
+        .clickable(enabled = !granted, onClick = onClick)
         .padding(14.dp),
       horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalAlignment = Alignment.CenterVertically

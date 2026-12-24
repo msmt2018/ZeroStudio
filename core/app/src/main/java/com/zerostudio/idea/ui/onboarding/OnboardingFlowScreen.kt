@@ -68,8 +68,8 @@ fun OnboardingFlowScreen(
         cmakeRevision = "3.30.5",
         installGit = true,
         installSsh = true,
-        applyNdkFix = true,
-        applyCmakePatch = true
+        applyNdkFix = false,
+        applyCmakePatch = false
       )
     )
   }

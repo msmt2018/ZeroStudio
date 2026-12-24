@@ -1,5 +1,6 @@
 package com.zerostudio.idea.editorcore.app
 
+import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -67,7 +68,7 @@ private class IdeState {
 class EditorCoreActivity : androidx.activity.ComponentActivity() {
   override fun onCreate(savedInstanceState: android.os.Bundle?) {
     super.onCreate(savedInstanceState)
-    androidx.activity.compose.setContent {
+    setContent {
       MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { IdeEditorAdaptiveScreen() }
       }
@@ -207,15 +208,13 @@ private fun EditorCanvas(state: IdeState, expanded: Boolean, modifier: Modifier 
         Text("main · Git 未连接", Modifier.padding(horizontal = 9.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)
       }
     }
-    key(state.selected) {
-      val editorState = rememberSoraCodeEditorState()
-      SoraCodeEditor(
-        modifier = Modifier.weight(1f).fillMaxWidth(),
-        state = editorState,
-        configuration = config,
-        initialText = state.current.text,
-      )
-    }
+    val editorState = key(state.selected) { rememberSoraCodeEditorState() }
+    SoraCodeEditor(
+      modifier = Modifier.weight(1f).fillMaxWidth(),
+      state = editorState,
+      configuration = config,
+      initialText = state.current.text,
+    )
     if (!expanded) {
       Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp) {
         val symbols = listOf("←", "↑", "→", "\"", "'", ".", ",", "/", "//", ":", ";", "↓", "#", "+", "-", "*", "=", "|", "~", "(")

@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -163,18 +165,6 @@ fun OnboardingInstallScreen(
       }
     }
 
-    LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(16.dp)) {
-        Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          Text(if (rootfsReady) "Rootfs 已就绪" else "Rootfs 将作为首个安装阶段", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-          Text(
-            if (rootfsReady) "已检测到所选 Linux Rootfs。工具链安装将在同一 terminal:app PTY 会话中继续执行。"
-            else "点击开始安装后，先下载并校验 Rootfs，再通过 terminal:app SessionService 创建 PTY，执行 Rootfs 解包、APT 初始化、SDKMAN 与 Android 工具链安装。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-          )
-        }
-      }
-
     LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
       Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -207,8 +197,21 @@ fun OnboardingInstallScreen(
           TooltipBox(
             positionProvider = TooltipDefaults.rememberRichTooltipPositionProvider(),
             tooltip = {
-              RichTooltip(title = { Text("终端安装日志") }) {
-                Text("此处显示真实工具链安装任务回传的日志，不使用模拟输出。")
+              RichTooltip(title = { Text("PTY 会话用途") }) {
+                Column(
+                  modifier = Modifier.widthIn(max = 280.dp),
+                  verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                  Text(
+                    "该 PTY 会话运行在所选 proot/chroot Rootfs 中，用于执行 Rootfs 解包、APT 初始化、SDKMAN JDK 安装，以及 Android SDK、NDK 和 CMake 工具链配置。",
+                    style = MaterialTheme.typography.bodySmall
+                  )
+                  Text(
+                    "安装期间可在此查看命令输出，并向当前会话发送终端命令。",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                  )
+                }
               }
             },
             state = tooltipState
@@ -308,14 +311,14 @@ fun OnboardingInstallScreen(
 
     Row(
       modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
+      horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically
     ) {
       if (!isInstalling && !isComplete) {
         SquircleProgressButton(
           currentStep = 4,
           width = 56.dp,
-          icon = Icons.Rounded.Terminal,
+          icon = Icons.AutoMirrored.Rounded.ArrowBack,
           contentDescriptionText = "返回工具链配置",
           onClick = onPrevious
         )
