@@ -1,5 +1,6 @@
 package com.zerostudio.idea.terminal.ui.screens.terminal
 
+import android.content.Context
 import android.os.Build
 import com.zerostudio.idea.terminal.libcommons.alpineDir
 import com.zerostudio.idea.terminal.libcommons.alpineHomeDir
@@ -15,7 +16,6 @@ import com.zerostudio.idea.terminal.App
 import com.zerostudio.idea.terminal.App.getTempDir
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.terminal.core.BuildConfig
-import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.DebianRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.RootfsArtifact
@@ -30,9 +30,9 @@ import java.io.FileOutputStream
 
 object MkSession {
     fun createSession(
-        activity: MainActivity, sessionClient: TerminalSessionClient, session_id: String,workingMode:Int
+        context: Context, sessionClient: TerminalSessionClient, session_id: String,workingMode:Int
     ): TerminalSession {
-        with(activity) {
+        with(context) {
             // Make the same IDE toolchain environment available to every terminal
             // session. Rootfs-specific values are layered on top below so guest HOME,
             // PATH and loader paths remain isolated from the Android host.

@@ -1,6 +1,7 @@
 package com.zerostudio.idea.terminal.service
 
 import android.app.*
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Binder
@@ -111,8 +112,10 @@ class SessionService : Service() {
             PulseAudioServer.stop()
             updateNotification()
         }
-        fun createSession(id: String, client: TerminalSessionClient, activity: MainActivity,workingMode:Int): TerminalSession {
-            return MkSession.createSession(activity, client, id, workingMode = workingMode).also {
+        fun createSession(id: String, client: TerminalSessionClient, context: Context, workingMode: Int): TerminalSession {
+            require(id.isNotBlank()) { "Terminal session id must not be blank" }
+            require(id !in sessions) { "Terminal session already exists: $id" }
+            return MkSession.createSession(context.applicationContext, client, id, workingMode = workingMode).also {
                 sessions[id] = it
                 sessionOrder.add(id)
                 sessionList[id] = workingMode

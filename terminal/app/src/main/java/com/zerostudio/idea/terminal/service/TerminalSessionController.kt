@@ -1,0 +1,123 @@
+package com.zerostudio.idea.terminal.service
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.IBinder
+import androidx.core.content.ContextCompat
+import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
+import com.zerostudio.idea.terminal.terminal.TerminalSession
+import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+/**
+ * Activity-independent access to the authoritative terminal SessionService.
+ *
+ * TerminalSession creation runs on the main thread because the emulator creates
+ * its process/handler bridge there. Runtime filesystem preparation remains on IO.
+ */
+class TerminalSessionController(context: Context) : AutoCloseable {
+    private val appContext = context.applicationContext
+    private val connectionMutex = Mutex()
+
+    @Volatile
+    private var binder: SessionService.SessionBinder? = null
+
+    private var serviceConnection: ServiceConnection? = null
+    private var isBound = false
+
+    suspend fun createSession(
+        sessionId: String,
+        workingMode: Int,
+        client: TerminalSessionClient,
+    ): TerminalSession {
+        require(sessionId.isNotBlank()) { "Terminal session id must not be blank" }
+        TerminalRuntimeBootstrap.ensureInitialized(appContext)
+        val connectedBinder = awaitBinder()
+        return withContext(Dispatchers.Main.immediate) {
+            connectedBinder.getSession(sessionId)
+                ?: connectedBinder.createSession(
+                    id = sessionId,
+                    client = client,
+                    context = appContext,
+                    workingMode = workingMode,
+                )
+        }
+    }
+
+    fun getSession(sessionId: String): TerminalSession? =
+        binder?.getSession(sessionId)
+
+    suspend fun terminateSession(sessionId: String) {
+        withContext(Dispatchers.Main.immediate) {
+            binder?.terminateSession(sessionId)
+        }
+    }
+
+    private suspend fun awaitBinder(): SessionService.SessionBinder =
+        connectionMutex.withLock {
+            binder?.let { return@withLock it }
+
+            val deferred = withContext(Dispatchers.Main.immediate) {
+                val result = CompletableDeferred<SessionService.SessionBinder>()
+                val connection = object : ServiceConnection {
+                    override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                        val connected = service as? SessionService.SessionBinder
+                        if (connected == null) {
+                            result.completeExceptionally(
+                                IllegalStateException("Terminal SessionService returned an invalid binder")
+                            )
+                        } else {
+                            binder = connected
+                            result.complete(connected)
+                        }
+                    }
+
+                    override fun onServiceDisconnected(name: ComponentName?) {
+                        binder = null
+                    }
+                }
+
+                serviceConnection = connection
+                ContextCompat.startForegroundService(
+                    appContext,
+                    Intent(appContext, SessionService::class.java),
+                )
+                val accepted = appContext.bindService(
+                    Intent(appContext, SessionService::class.java),
+                    connection,
+                    Context.BIND_AUTO_CREATE,
+                )
+                if (!accepted) {
+                    serviceConnection = null
+                    throw IllegalStateException("Unable to bind Terminal SessionService")
+                }
+                isBound = true
+                result
+            }
+
+            withTimeout(SERVICE_BIND_TIMEOUT_MILLIS) {
+                deferred.await()
+            }
+        }
+
+    override fun close() {
+        val connection = serviceConnection
+        if (isBound && connection != null) {
+            runCatching { appContext.unbindService(connection) }
+        }
+        isBound = false
+        serviceConnection = null
+        binder = null
+    }
+
+    private companion object {
+        const val SERVICE_BIND_TIMEOUT_MILLIS = 15_000L
+    }
+}
