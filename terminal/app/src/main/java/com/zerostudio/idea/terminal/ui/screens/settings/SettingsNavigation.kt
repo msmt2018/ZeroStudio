@@ -294,7 +294,7 @@ private fun TerminalSettings() {
     val ubuntuVersionOptions = remember(rootfsCatalogEntries) {
         settingsRootfsVersionOptions(
             rootfsCatalogEntries,
-            RootfsCatalog.UBUNTU_WSL_STANDARD,
+            listOf(RootfsCatalog.UBUNTU_WSL_STANDARD, RootfsCatalog.UBUNTU_BASE_MINIMAL),
             Build.SUPPORTED_ABIS,
             TerminalEnvironmentOption.UBUNTU.versions,
         )
@@ -302,7 +302,7 @@ private fun TerminalSettings() {
     val debianVersionOptions = remember(rootfsCatalogEntries) {
         settingsRootfsVersionOptions(
             rootfsCatalogEntries,
-            RootfsCatalog.DEBIAN_LXC_DEFAULT,
+            listOf(RootfsCatalog.DEBIAN_LXC_DEFAULT, RootfsCatalog.DEBIAN_LXC_CLOUD),
             Build.SUPPORTED_ABIS,
             TerminalEnvironmentOption.DEBIAN.versions,
         )
@@ -571,12 +571,14 @@ private data class SettingsRootfsVersionOption(
 
 private fun settingsRootfsVersionOptions(
     entries: List<me.zerostudio.rootfscatalog.RootfsCatalogEntry>,
-    sourceId: String,
+    sourceIds: List<String>,
     supportedAbis: Array<String>,
     fallbackVersions: List<String>,
 ): List<SettingsRootfsVersionOption> {
     val preferredArchitecture = supportedAbis.firstNotNullOfOrNull(RootfsCatalog::archiveArchitecture)
-    val catalogOptions = RootfsCatalog.versions(entries, sourceId, supportedAbis)
+    val catalogOptions = sourceIds.flatMap { sourceId ->
+        RootfsCatalog.versions(entries, sourceId, supportedAbis)
+    }
         .filter { preferredArchitecture == null || it.architecture == preferredArchitecture }
         .map { version ->
             val profile = when (version.profile) {
@@ -594,6 +596,7 @@ private fun settingsRootfsVersionOptions(
                 recommended = version.recommended,
             )
         }
+        .distinctBy(SettingsRootfsVersionOption::url)
     if (catalogOptions.isNotEmpty()) return catalogOptions
 
     return fallbackVersions.map { version ->
