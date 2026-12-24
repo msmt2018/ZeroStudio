@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -72,52 +73,87 @@ object RootfsDownloader {
         val partial = File(parent, "${destination.name}.part")
         var lastError: Exception? = null
         for (attempt in 1..MAX_DOWNLOAD_ATTEMPTS) {
-            if (partial.exists()) partial.delete()
             try {
-                httpClient.newCall(Request.Builder().url(artifact.downloadUrl).build())
-                    .execute().use { response ->
-                        if (!response.isSuccessful) {
-                            throw IllegalStateException(
-                                "Ubuntu archive download failed: HTTP ${response.code} from ${artifact.downloadUrl}"
-                            )
-                        }
-                        val body = response.body
-                            ?: throw IllegalStateException("Ubuntu archive response has no body")
-                        val totalBytes = body.contentLength().takeIf { it > 0L } ?: -1L
-                        var downloadedBytes = 0L
-                        partial.outputStream().buffered().use { output ->
-                            body.byteStream().use { input ->
-                                val buffer = ByteArray(BUFFER_SIZE)
-                                while (true) {
-                                    coroutineContext.ensureActive()
-                                    val count = input.read(buffer)
-                                    if (count < 0) break
-                                    output.write(buffer, 0, count)
-                                    downloadedBytes += count
-                                    onProgress(
-                                        UbuntuRootfsDownloadProgress(
-                                            downloadedBytes = downloadedBytes,
-                                            totalBytes = totalBytes,
-                                        )
+                val existingBytes = partial.length().coerceAtLeast(0L)
+                val request = Request.Builder()
+                    .url(artifact.downloadUrl)
+                    .apply {
+                        if (existingBytes > 0L) header("Range", "bytes=$existingBytes-")
+                    }
+                    .build()
+                val call = httpClient.newCall(request)
+                val cancellationHandle = coroutineContext.job.invokeOnCompletion { cause ->
+                    if (cause is CancellationException) call.cancel()
+                }
+                try {
+                    call.execute().use { response ->
+                        if (response.code == 416 && existingBytes > 0L) {
+                            onProgress(UbuntuRootfsDownloadProgress(existingBytes, existingBytes))
+                        } else {
+                            if (!response.isSuccessful) {
+                                throw IllegalStateException(
+                                    "Rootfs archive download failed: HTTP ${response.code} from ${artifact.downloadUrl}"
+                                )
+                            }
+                            val body = response.body
+                                ?: throw IllegalStateException("Rootfs archive response has no body")
+                            val append = response.code == 206 && existingBytes > 0L
+                            if (append) {
+                                val range = response.header("Content-Range")
+                                    ?: throw IllegalStateException("Resumed Rootfs response has no Content-Range")
+                                val start = Regex("^bytes (\\d+)-\\d+/(?:\\d+|\\*)$")
+                                    .find(range)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                                if (start != existingBytes) {
+                                    throw IllegalStateException(
+                                        "Rootfs server resumed at an unexpected byte offset: expected $existingBytes, got $start"
                                     )
+                                }
+                            }
+                            val offset = if (append) existingBytes else 0L
+                            val contentRangeTotal = response.header("Content-Range")
+                                ?.substringAfterLast('/')?.toLongOrNull()
+                            val totalBytes = contentRangeTotal
+                                ?: body.contentLength().takeIf { it > 0L }?.let { it + offset }
+                                ?: -1L
+                            var downloadedBytes = offset
+                            FileOutputStream(partial, append).buffered().use { output ->
+                                body.byteStream().use { input ->
+                                    val buffer = ByteArray(BUFFER_SIZE)
+                                    while (true) {
+                                        coroutineContext.ensureActive()
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        output.write(buffer, 0, count)
+                                        downloadedBytes += count
+                                        onProgress(
+                                            UbuntuRootfsDownloadProgress(
+                                                downloadedBytes = downloadedBytes,
+                                                totalBytes = totalBytes,
+                                            )
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+                } finally {
+                    cancellationHandle.dispose()
+                }
 
                 if (expectedSha256 != null) {
                     val actualSha256 = partial.sha256()
                     if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
+                        partial.delete()
                         throw IllegalStateException(
                             "Rootfs archive SHA-256 mismatch: expected $expectedSha256, got $actualSha256"
                         )
                     }
                 }
                 if (destination.exists() && !destination.delete()) {
-                    throw IllegalStateException("Unable to replace Ubuntu archive: ${destination.absolutePath}")
+                    throw IllegalStateException("Unable to replace Rootfs archive: ${destination.absolutePath}")
                 }
                 if (!partial.renameTo(destination)) {
-                    throw IllegalStateException("Unable to finalize Ubuntu archive: ${destination.absolutePath}")
+                    throw IllegalStateException("Unable to finalize Rootfs archive: ${destination.absolutePath}")
                 }
                 return@withContext UbuntuRootfsDownloadResult(
                     file = destination,
@@ -125,11 +161,13 @@ object RootfsDownloader {
                     reusedExistingFile = false,
                 )
             } catch (cancelled: CancellationException) {
-                partial.delete()
+                // Keep the partial file; the next foreground deployment resumes with HTTP Range.
                 throw cancelled
             } catch (error: Exception) {
                 lastError = error
-                partial.delete()
+                if (error.message?.contains("SHA-256 mismatch", ignoreCase = true) == true) {
+                    partial.delete()
+                }
                 if (attempt == MAX_DOWNLOAD_ATTEMPTS) break
                 delay(attempt * 1_000L)
             }

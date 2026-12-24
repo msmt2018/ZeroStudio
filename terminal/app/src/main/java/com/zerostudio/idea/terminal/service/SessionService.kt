@@ -359,13 +359,17 @@ class SessionService : Service() {
                     else setProgress(100, percent, false)
                 }
             }
-            .addAction(
-                NotificationCompat.Action.Builder(
-                    null,
-                    "EXIT",
-                    exitPendingIntent
-                ).build()
-            )
+            .apply {
+                if (operation == null) {
+                    addAction(
+                        NotificationCompat.Action.Builder(
+                            null,
+                            "EXIT",
+                            exitPendingIntent
+                        ).build()
+                    )
+                }
+            }
             .setOngoing(true)
             .build()
     }

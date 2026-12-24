@@ -9,10 +9,12 @@ import com.zerostudio.idea.utils.Environment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.FileOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
@@ -191,41 +193,82 @@ class RootfsSessionBootstrapper(context: Context) {
             check(parent.isDirectory || parent.mkdirs()) { "Unable to create archive directory: ${parent.absolutePath}" }
         }
         val partial = File(destination.parentFile, "${destination.name}.part")
-        partial.delete()
-        try {
-            httpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                check(response.isSuccessful) { "Download failed with HTTP ${response.code}: $url" }
-                val body = response.body ?: error("Download response is empty: $url")
-                val total = body.contentLength().takeIf { it > 0L } ?: -1L
-                var downloaded = 0L
-                partial.outputStream().buffered().use { output ->
-                    body.byteStream().use { input ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            coroutineContext.ensureActive()
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            output.write(buffer, 0, count)
-                            downloaded += count
-                            onProgress(downloaded, total)
+        var lastError: Exception? = null
+        repeat(3) { attempt ->
+            try {
+                val existingBytes = partial.length().coerceAtLeast(0L)
+                val request = Request.Builder().url(url).apply {
+                    if (existingBytes > 0L) header("Range", "bytes=$existingBytes-")
+                }.build()
+                val call = httpClient.newCall(request)
+                val cancellationHandle = coroutineContext.job.invokeOnCompletion { cause ->
+                    if (cause is kotlinx.coroutines.CancellationException) call.cancel()
+                }
+                try {
+                    call.execute().use { response ->
+                        if (response.code == 416 && existingBytes > 0L) {
+                            onProgress(existingBytes, existingBytes)
+                        } else {
+                            check(response.isSuccessful) { "Download failed with HTTP ${response.code}: $url" }
+                            val body = response.body ?: error("Download response is empty: $url")
+                            val append = response.code == 206 && existingBytes > 0L
+                            if (append) {
+                                val range = response.header("Content-Range")
+                                    ?: error("Resumed download response has no Content-Range: $url")
+                                val start = Regex("^bytes (\\d+)-\\d+/(?:\\d+|\\*)$")
+                                    .find(range)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                                check(start == existingBytes) {
+                                    "Resumed download offset mismatch: expected $existingBytes, got $start"
+                                }
+                            }
+                            val offset = if (append) existingBytes else 0L
+                            val total = response.header("Content-Range")
+                                ?.substringAfterLast('/')?.toLongOrNull()
+                                ?: body.contentLength().takeIf { it > 0L }?.let { it + offset }
+                                ?: -1L
+                            var downloaded = offset
+                            FileOutputStream(partial, append).buffered().use { output ->
+                                body.byteStream().use { input ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    while (true) {
+                                        coroutineContext.ensureActive()
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        output.write(buffer, 0, count)
+                                        downloaded += count
+                                        onProgress(downloaded, total)
+                                    }
+                                }
+                            }
                         }
                     }
+                } finally {
+                    cancellationHandle.dispose()
                 }
+                val actual = partial.sha256()
+                if (!actual.equals(expectedSha256, true)) {
+                    partial.delete()
+                    error("SHA-256 mismatch for ${destination.name}: expected $expectedSha256, got $actual")
+                }
+                if (destination.exists()) check(destination.delete()) {
+                    "Unable to replace stale archive: ${destination.absolutePath}"
+                }
+                check(partial.renameTo(destination)) {
+                    "Unable to activate verified archive: ${destination.absolutePath}"
+                }
+                return
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                // Preserve the partial archive so a later foreground attempt can resume it.
+                throw cancelled
+            } catch (error: Exception) {
+                lastError = error
+                if (error.message?.contains("SHA-256 mismatch", ignoreCase = true) == true) {
+                    partial.delete()
+                }
+                if (attempt < 2) kotlinx.coroutines.delay((attempt + 1) * 1_000L)
             }
-            val actual = partial.sha256()
-            check(actual.equals(expectedSha256, true)) {
-                "SHA-256 mismatch for ${destination.name}: expected $expectedSha256, got $actual"
-            }
-            if (destination.exists()) check(destination.delete()) {
-                "Unable to replace stale archive: ${destination.absolutePath}"
-            }
-            check(partial.renameTo(destination)) {
-                "Unable to activate verified archive: ${destination.absolutePath}"
-            }
-        } catch (error: Exception) {
-            partial.delete()
-            throw error
         }
+        throw lastError ?: IllegalStateException("Unable to download verified archive: $url")
     }
 
     private fun File.sha256(): String {
