@@ -65,6 +65,7 @@ fun OnboardingWelcomeScreen(
   onNext: () -> Unit
 ) {
   val haptic = LocalHapticFeedback.current
+  val parallax = LocalOnboardingParallax.current
   val transition = rememberInfiniteTransition(label = "welcome_hero")
   val floatY by transition.animateFloat(
     initialValue = 0f,
@@ -105,7 +106,10 @@ fun OnboardingWelcomeScreen(
       OnboardingWelcomeArtwork(
         modifier = Modifier
           .size(288.dp)
-          .graphicsLayer { translationY = floatY }
+          .graphicsLayer {
+            translationX = parallax.x * 0.55f
+            translationY = floatY + parallax.y * 0.55f
+          }
       )
       Spacer(Modifier.height(16.dp))
       Text(
