@@ -115,18 +115,16 @@ object RootfsCatalog {
                         }
                         if (length == 0) return 0
 
+                        // Prefer the decoder's bulk-read implementation. Some
+                        // InputStream implementations may report zero without EOF;
+                        // make progress with a single-byte read only in that case.
+                        val count = super.read(target, offset, length)
+                        if (count != 0) return count
+
                         val first = super.read()
                         if (first < 0) return -1
-
                         target[offset] = first.toByte()
-                        var count = 1
-                        while (count < length) {
-                            val next = super.read()
-                            if (next < 0) break
-                            target[offset + count] = next.toByte()
-                            count++
-                        }
-                        return count
+                        return 1
                     }
                 }.use { safeBrotli ->
                     BufferedReader(InputStreamReader(safeBrotli, Charsets.UTF_8)).readText()
