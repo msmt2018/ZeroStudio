@@ -8,6 +8,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.Process as AndroidProcess
+import android.system.Os
 import android.system.OsConstants
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.mutableStateListOf
@@ -152,18 +153,23 @@ class SessionService : Service() {
             val session = sessions[id] ?: return false
             val pid = session.pid
             if (!session.isRunning || pid <= 0) return false
-            return runCatching {
-                AndroidProcess.sendSignal(pid, OsConstants.SIGSTOP)
-                true
-            }.getOrDefault(false)
+            return signalProcessTree(pid, OsConstants.SIGSTOP)
         }
 
         fun resumeSession(id: String): Boolean {
             val session = sessions[id] ?: return false
             val pid = session.pid
             if (!session.isRunning || pid <= 0) return false
+            return signalProcessTree(pid, OsConstants.SIGCONT)
+        }
+
+        private fun signalProcessTree(pid: Int, signal: Int): Boolean {
             return runCatching {
-                AndroidProcess.sendSignal(pid, OsConstants.SIGCONT)
+                // The PTY process group contains PRoot and its shell descendants.
+                Os.kill(-pid, signal)
+                true
+            }.recoverCatching {
+                AndroidProcess.sendSignal(pid, signal)
                 true
             }.getOrDefault(false)
         }

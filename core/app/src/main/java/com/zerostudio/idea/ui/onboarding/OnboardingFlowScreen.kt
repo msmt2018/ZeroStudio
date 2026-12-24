@@ -172,7 +172,6 @@ fun OnboardingFlowScreen(
                   options = selectedToolchainOptions,
                   rootfsSummary = rootfsSummary,
                   rootfsReady = rootfsState.rootfsReady,
-                  rootfsSessionRequested = rootfsState.sessionRequested,
                   terminalViewModel = terminalViewModel,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(3) } },
                   onFinish = onFinish,

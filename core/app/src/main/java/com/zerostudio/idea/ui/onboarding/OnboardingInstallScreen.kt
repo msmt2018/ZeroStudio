@@ -82,7 +82,6 @@ fun OnboardingInstallScreen(
   options: ToolchainInstallOptions,
   rootfsSummary: String,
   rootfsReady: Boolean,
-  rootfsSessionRequested: Boolean,
   terminalViewModel: TerminalInitializationViewModel,
   onPrevious: () -> Unit,
   onFinish: () -> Unit,

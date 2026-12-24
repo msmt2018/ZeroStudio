@@ -30,7 +30,8 @@ class TerminalSessionController(context: Context) : AutoCloseable {
     private var binder: SessionService.SessionBinder? = null
 
     private var serviceConnection: ServiceConnection? = null
-    private var isBound = false
+    @Volatile private var isBound = false
+    private val ownedSessionIds = linkedSetOf<String>()
 
     suspend fun createSession(
         sessionId: String,
@@ -44,16 +45,15 @@ class TerminalSessionController(context: Context) : AutoCloseable {
         TerminalRuntimeBootstrap.ensureInitialized(appContext)
         val connectedBinder = awaitBinder()
         return withContext(Dispatchers.Main.immediate) {
-            connectedBinder.getSession(sessionId)
-                ?: connectedBinder.createSession(
-                    id = sessionId,
-                    client = client,
-                    context = appContext,
-                    workingMode = workingMode,
-                    initialCommand = initialCommand,
-                    environmentOverrides = environmentOverrides,
-                    runInitialCommandOnHost = runInitialCommandOnHost,
-                )
+            connectedBinder.getSession(sessionId) ?: connectedBinder.createSession(
+                id = sessionId,
+                client = client,
+                context = appContext,
+                workingMode = workingMode,
+                initialCommand = initialCommand,
+                environmentOverrides = environmentOverrides,
+                runInitialCommandOnHost = runInitialCommandOnHost,
+            ).also { ownedSessionIds += sessionId }
         }
     }
 
@@ -77,6 +77,7 @@ class TerminalSessionController(context: Context) : AutoCloseable {
 
     suspend fun terminateSession(sessionId: String) {
         withContext(Dispatchers.Main.immediate) {
+            ownedSessionIds.remove(sessionId)
             binder?.terminateSession(sessionId)
         }
     }
@@ -123,17 +124,34 @@ class TerminalSessionController(context: Context) : AutoCloseable {
                 result
             }
 
-            withTimeout(SERVICE_BIND_TIMEOUT_MILLIS) {
-                deferred.await()
+            try {
+                withTimeout(SERVICE_BIND_TIMEOUT_MILLIS) {
+                    deferred.await()
+                }
+            } catch (error: Throwable) {
+                withContext(Dispatchers.Main.immediate) {
+                    serviceConnection?.let { connection ->
+                        if (isBound) runCatching { appContext.unbindService(connection) }
+                    }
+                    serviceConnection = null
+                    isBound = false
+                    binder = null
+                }
+                throw error
             }
         }
 
     fun terminateSessionAndClose(sessionId: String) {
+        ownedSessionIds.remove(sessionId)
         binder?.terminateSession(sessionId)
         close()
     }
 
     override fun close() {
+        ownedSessionIds.toList().forEach { sessionId ->
+            runCatching { binder?.terminateSession(sessionId) }
+        }
+        ownedSessionIds.clear()
         val connection = serviceConnection
         if (isBound && connection != null) {
             runCatching { appContext.unbindService(connection) }
