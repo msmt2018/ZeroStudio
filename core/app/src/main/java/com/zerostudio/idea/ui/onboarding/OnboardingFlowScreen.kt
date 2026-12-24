@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,6 +40,7 @@ import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 @Composable
 fun OnboardingFlowScreen(
@@ -71,6 +73,13 @@ fun OnboardingFlowScreen(
     )
   }
   var colorMode by rememberSaveable { mutableStateOf(ZeroStudioColorMode.SYSTEM) }
+  var telemetryLabel by rememberSaveable { mutableStateOf("Haptic Ready") }
+  LaunchedEffect(telemetryLabel) {
+    if (telemetryLabel != "Haptic Ready") {
+      delay(1500L)
+      telemetryLabel = "Haptic Ready"
+    }
+  }
   var capabilityCaption by rememberSaveable {
     mutableStateOf("轻触上方胶囊体验触觉反馈与环境说明")
   }
@@ -106,12 +115,12 @@ fun OnboardingFlowScreen(
           ) {
             OnboardingHeader(
               stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 05",
-              hapticLabel = "Haptic Ready",
+              hapticLabel = telemetryLabel,
               darkTheme = isDark,
               onThemeToggle = {
                 colorMode = if (isDark) ZeroStudioColorMode.LIGHT else ZeroStudioColorMode.DARK
               },
-              onTelemetry = {}
+              onTelemetry = { telemetryLabel = it }
             )
 
             hostState.warningMessage?.let { warning ->
@@ -134,13 +143,13 @@ fun OnboardingFlowScreen(
                 0 -> OnboardingWelcomeScreen(
                   activeCapabilityCaption = capabilityCaption,
                   onSelectCapability = { capabilityCaption = it },
-                  onTelemetry = {},
+                  onTelemetry = { telemetryLabel = it },
                   onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
                 )
                 1 -> OnboardingPermissionsScreen(
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
                   onNext = { scope.launch { pagerState.animateScrollToPage(2) } },
-                  onTelemetry = {}
+                  onTelemetry = { telemetryLabel = it }
                 )
                 2 -> OnboardingTerminalScreen(
                   viewModel = terminalViewModel,
@@ -154,7 +163,7 @@ fun OnboardingFlowScreen(
                     selectedToolchainOptions = options
                     scope.launch { pagerState.animateScrollToPage(4) }
                   },
-                  onTelemetry = {}
+                  onTelemetry = { telemetryLabel = it }
                 )
                 else -> OnboardingInstallScreen(
                   setupViewModel = setupViewModel,
@@ -165,7 +174,7 @@ fun OnboardingFlowScreen(
                   completionError = hostState.completionError,
                   isCompleting = hostState.isCompleting,
                   onClearCompletionError = onClearCompletionError,
-                  onTelemetry = {}
+                  onTelemetry = { telemetryLabel = it }
                 )
               }
             }
