@@ -151,6 +151,7 @@ fun OnboardingPermissionsScreen(
       }
       else -> {
         lastAutoRequestedPermission = nextMissing.id
+        delay(90L)
         requestPermission(nextMissing.id)
       }
     }
