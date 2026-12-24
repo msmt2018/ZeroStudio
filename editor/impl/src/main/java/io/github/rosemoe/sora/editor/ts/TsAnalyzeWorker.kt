@@ -17,7 +17,6 @@
 
 package io.github.rosemoe.sora.editor.ts
 
-import com.zerostudio.idea.treesitter.api.recycle
 import com.zerostudio.idea.treesitter.TSInputEdit
 import com.zerostudio.idea.treesitter.TSParser
 import com.zerostudio.idea.treesitter.TSLanguage
