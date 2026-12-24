@@ -9,20 +9,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Keeps the page action dock outside the scroll viewport so content can never
- * push the navigation controls below the visible screen.
+ * Material 3 page scaffold with an independently measured, fixed action dock.
+ * The page body scrolls without moving the navigation controls.
  */
 @Composable
 internal fun OnboardingScrollablePage(
@@ -31,19 +33,22 @@ internal fun OnboardingScrollablePage(
   footer: @Composable () -> Unit,
   content: @Composable ColumnScope.() -> Unit
 ) {
-  Column(
+  Scaffold(
     modifier = modifier.fillMaxSize(),
-    verticalArrangement = Arrangement.spacedBy(8.dp)
-  ) {
+    containerColor = Color.Transparent,
+    contentColor = MaterialTheme.colorScheme.onSurface,
+    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    bottomBar = footer
+  ) { innerPadding ->
     Column(
       modifier = Modifier
-        .weight(1f)
+        .fillMaxSize()
         .fillMaxWidth()
+        .padding(innerPadding)
         .verticalScroll(rememberScrollState())
         .padding(contentPadding),
       verticalArrangement = Arrangement.spacedBy(12.dp),
       content = content
     )
-    footer()
   }
 }

@@ -47,8 +47,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.ZeroStudioHazeProvider
@@ -100,6 +106,25 @@ fun OnboardingAmbientBackground(
 ) {
   val palette = ZeroStudioVisualTokens.onboardingPalette(pageIndex, darkTheme)
   val parallax = rememberOnboardingParallax()
+  val orbTransition = rememberInfiniteTransition(label = "onboarding_orb_breathing")
+  val primaryOrbScale by orbTransition.animateFloat(
+    initialValue = 0.94f,
+    targetValue = 1.06f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(7_200, easing = FastOutSlowInEasing),
+      repeatMode = RepeatMode.Reverse
+    ),
+    label = "primary_orb_breathing"
+  )
+  val secondaryOrbScale by orbTransition.animateFloat(
+    initialValue = 1.04f,
+    targetValue = 0.96f,
+    animationSpec = infiniteRepeatable(
+      animation = tween(9_100, easing = FastOutSlowInEasing),
+      repeatMode = RepeatMode.Reverse
+    ),
+    label = "secondary_orb_breathing"
+  )
   ZeroStudioHazeProvider(state = hazeState) {
     Box(
       modifier = Modifier
@@ -109,7 +134,8 @@ fun OnboardingAmbientBackground(
     ) {
       Canvas(modifier = Modifier.fillMaxSize()) {
         palette.orbs.forEachIndexed { index, orb ->
-          val radius = orb.diameter.toPx() / 2f
+          val breathingScale = if (index % 2 == 0) primaryOrbScale else secondaryOrbScale
+          val radius = orb.diameter.toPx() / 2f * breathingScale
           val alignedX = when (orb.alignment) {
             Alignment.TopStart, Alignment.BottomStart -> radius
             Alignment.TopEnd, Alignment.BottomEnd, Alignment.CenterEnd -> size.width - radius
@@ -120,7 +146,7 @@ fun OnboardingAmbientBackground(
             Alignment.BottomStart, Alignment.BottomEnd -> size.height - radius
             else -> size.height / 2f
           }
-          val parallaxFactor = 0.28f + index * 0.24f
+          val parallaxFactor = 0.20f + index * 0.14f
           val center = Offset(
             (orb.centerXFraction?.times(size.width) ?: alignedX) + orb.offsetX.toPx() + parallax.x * parallaxFactor,
             (orb.centerYFraction?.times(size.height) ?: alignedY) + orb.offsetY.toPx() + parallax.y * parallaxFactor

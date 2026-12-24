@@ -72,6 +72,7 @@ class RootfsSessionBootstrapper(context: Context) {
         }
 
         val isDebian = workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
+        val rootfsAlreadyReady = Rootfs.isFilesDownloaded(workingMode)
         val rootfsId: String
         val distribution: String
         val archiveName: String
@@ -82,7 +83,9 @@ class RootfsSessionBootstrapper(context: Context) {
             distribution = "debian"
             archiveName = artifact.localArchiveFileName
             val archive = File(filesDir, archiveName)
-            if (!archive.isFile || !archive.sha256().equals(artifact.sha256, true)) {
+            if (rootfsAlreadyReady) {
+                onLog("Reusing installed Debian RootFS; archive download is not required")
+            } else if (!archive.isFile || !archive.sha256().equals(artifact.sha256, true)) {
                 onLog("Downloading Debian ${artifact.release} RootFS archive")
                 downloadVerified(artifact.downloadUrl, archive, artifact.sha256)
             } else {
@@ -95,12 +98,16 @@ class RootfsSessionBootstrapper(context: Context) {
             distribution = artifact.distribution
             archiveName = artifact.localArchiveFileName
             val archive = File(filesDir, archiveName)
-            if (!archive.isFile) onLog("Downloading ${artifact.distribution} ${artifact.release} RootFS archive")
-            val result = RootfsDownloader.download(artifact, archive) { sample ->
-                val fraction = if (sample.totalBytes > 0L) sample.downloadedBytes.toFloat() / sample.totalBytes else 0f
-                onProgress((0.24f + fraction * 0.76f).coerceIn(0f, 1f))
+            if (rootfsAlreadyReady) {
+                onLog("Reusing installed ${artifact.distribution} RootFS; archive download is not required")
+            } else {
+                if (!archive.isFile) onLog("Downloading ${artifact.distribution} ${artifact.release} RootFS archive")
+                val result = RootfsDownloader.download(artifact, archive) { sample ->
+                    val fraction = if (sample.totalBytes > 0L) sample.downloadedBytes.toFloat() / sample.totalBytes else 0f
+                    onProgress((0.24f + fraction * 0.76f).coerceIn(0f, 1f))
+                }
+                onLog(if (result.reusedExistingFile) "Reused verified RootFS archive" else "Downloaded and verified RootFS archive")
             }
-            onLog(if (result.reusedExistingFile) "Reused verified RootFS archive" else "Downloaded and verified RootFS archive")
         }
 
         if (backendId == RootfsRuntimeBackend.PROROOT.id) {

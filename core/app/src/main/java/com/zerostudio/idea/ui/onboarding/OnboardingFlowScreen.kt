@@ -106,7 +106,7 @@ fun OnboardingFlowScreen(
         darkTheme = isDark,
         hazeState = hazeState
       ) {
-        ZeroStudioContentWidth(maxWidth = 760.dp) {
+        ZeroStudioContentWidth(maxWidth = 448.dp) {
           Column(
             modifier = Modifier
               .fillMaxSize()

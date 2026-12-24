@@ -71,7 +71,7 @@ fun OnboardingWelcomeScreen(
     initialValue = 0f,
     targetValue = -10f,
     animationSpec = infiniteRepeatable(
-      animation = tween(2750, easing = FastOutSlowInEasing),
+      animation = tween(5000, easing = FastOutSlowInEasing),
       repeatMode = RepeatMode.Reverse
     ),
     label = "welcome_float"
@@ -107,8 +107,8 @@ fun OnboardingWelcomeScreen(
         modifier = Modifier
           .size(288.dp)
           .graphicsLayer {
-            translationX = parallax.x * 0.55f
-            translationY = floatY + parallax.y * 0.55f
+            translationX = parallax.x * 0.35f
+            translationY = floatY + parallax.y * 0.35f
           }
       )
       Spacer(Modifier.height(16.dp))
