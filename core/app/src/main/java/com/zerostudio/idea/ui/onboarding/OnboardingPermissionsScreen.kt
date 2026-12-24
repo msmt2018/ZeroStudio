@@ -28,10 +28,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -158,12 +156,81 @@ fun OnboardingPermissionsScreen(
     }
   }
 
-  Column(
-    modifier = Modifier
-      .fillMaxSize()
-      .verticalScroll(rememberScrollState())
-      .padding(top = 8.dp, bottom = 8.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp)
+  OnboardingScrollablePage(
+    footer = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      LiquidGlassWell(
+        modifier = Modifier.fillMaxWidth(),
+        shape = CircleShape
+      ) {
+        LiquidGlassSurface(
+          modifier = Modifier.fillMaxWidth(),
+          level = LiquidGlassLevel.CTA,
+          shape = CircleShape
+        ) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(CircleShape)
+              .clickable {
+                haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                onTelemetry("ToggleOn")
+                lastAutoRequestedPermission = null
+                grantAllRequested = true
+              }
+              .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+              Icon(Icons.Rounded.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+              Column {
+                Text(if (allGranted) "已全部授权" else "一键申请", style = MaterialTheme.typography.titleMedium)
+                Text(if (allGranted) "已全部就绪" else "待授权 ${onboardingPermissions.size - grantedCount} 项 · 返回后继续", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+            }
+            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+          }
+        }
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        SquircleProgressButton(
+          currentStep = 1,
+          width = 56.dp,
+          icon = Icons.AutoMirrored.Rounded.ArrowBack,
+          contentDescriptionText = "上一页，当前第 2 页",
+          onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onTelemetry("SegmentTick")
+            onPrevious()
+          }
+        )
+        SquircleProgressButton(
+          currentStep = 1,
+          width = 176.dp,
+          text = if (allGranted) "继续配置" else "下一步",
+          icon = Icons.AutoMirrored.Rounded.ArrowForward,
+          contentDescriptionText = "下一页，第 2 页共 5 页",
+          enabled = allGranted,
+          onClick = {
+            if (allGranted) {
+              haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+              onTelemetry("ToggleOn")
+              onNext()
+            } else {
+              haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+              onTelemetry("Reject")
+            }
+          }
+        )
+      }
+      }
+    }
   ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -221,76 +288,9 @@ fun OnboardingPermissionsScreen(
       }
     }
 
-    LiquidGlassWell(
-      modifier = Modifier.fillMaxWidth(),
-      shape = CircleShape
-    ) {
-      LiquidGlassSurface(
-        modifier = Modifier.fillMaxWidth(),
-        level = LiquidGlassLevel.CTA,
-        shape = CircleShape
-      ) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .clickable {
-              haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-              onTelemetry("ToggleOn")
-              lastAutoRequestedPermission = null
-              grantAllRequested = true
-            }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Rounded.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Column {
-              Text(if (allGranted) "已全部授权" else "一键申请", style = MaterialTheme.typography.titleMedium)
-              Text(if (allGranted) "已全部就绪" else "待授权 ${onboardingPermissions.size - grantedCount} 项 · 返回后继续", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-          }
-          Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        }
-      }
-    }
 
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically
-    ) {
-      SquircleProgressButton(
-        currentStep = 1,
-        width = 56.dp,
-        icon = Icons.AutoMirrored.Rounded.ArrowBack,
-        contentDescriptionText = "上一页，当前第 2 页",
-        onClick = {
-          haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-          onTelemetry("SegmentTick")
-          onPrevious()
-        }
-      )
-      SquircleProgressButton(
-        currentStep = 1,
-        width = 176.dp,
-        text = if (allGranted) "继续配置" else "下一步",
-        icon = Icons.AutoMirrored.Rounded.ArrowForward,
-        contentDescriptionText = "下一页，第 2 页共 5 页",
-        enabled = allGranted,
-        onClick = {
-          if (allGranted) {
-            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-            onTelemetry("ToggleOn")
-            onNext()
-          } else {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            onTelemetry("Reject")
-          }
-        }
-      )
-    }
+
+
   }
 }
 
