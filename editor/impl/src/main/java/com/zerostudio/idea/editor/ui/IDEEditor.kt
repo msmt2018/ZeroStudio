@@ -317,18 +317,31 @@ constructor(
   open fun setupLanguage(file: File?) {
     if (isReleased || file == null) return
 
-    createLanguage(file) { language ->
-      if (language is TreeSitterLanguage) {
-        val scheme = SchemeAndroidIDE.newInstance(context)
-        if (scheme is IDEColorScheme) {
-          language.setupWith(scheme)
+    editorScope.launch {
+      val language: Language = withContext(Dispatchers.IO) {
+        when (file.extension.lowercase()) {
+          "c", "h", "cc", "hh", "cpp", "cxx", "hpp", "hxx" -> CppLanguage()
+          "groovy", "gradle" -> GroovyLanguage()
+          else -> TreeSitterLanguageProvider.forFile(file, context) ?: EmptyLanguage()
         }
-        if (scheme is DynamicColorScheme) {
-          scheme.apply(context)
+      }
+
+      withContext(Dispatchers.Main.immediate) {
+        if (isReleased || this@IDEEditor.file != file) {
+          language.destroy()
+          return@withContext
         }
-        colorScheme = scheme
-        setEditorLanguage(language)
-      } else {
+
+        if (language is TreeSitterLanguage) {
+          val scheme = SchemeAndroidIDE.newInstance(context)
+          if (scheme is IDEColorScheme) {
+            language.setupWith(scheme)
+          }
+          if (scheme is DynamicColorScheme) {
+            scheme.apply(context)
+          }
+          colorScheme = scheme
+        }
         setEditorLanguage(language)
       }
     }
