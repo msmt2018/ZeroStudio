@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -91,7 +92,6 @@ fun OnboardingToolchainScreen(
   val loading by setupViewModel.isLoading.collectAsStateWithLifecycle()
   val sdkmanInstalled by setupViewModel.sdkmanInstalled.collectAsStateWithLifecycle()
   val sdkmanSelectedJavaVersion by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
-  val sdkmanJavaVersions by setupViewModel.sdkmanJavaVersions.collectAsStateWithLifecycle()
   val sdkmanInstalling by setupViewModel.sdkmanInstalling.collectAsStateWithLifecycle()
   val sdkmanJavaInstallingVersion by setupViewModel.sdkmanJavaInstallingVersion.collectAsStateWithLifecycle()
   val sdkmanError by setupViewModel.sdkmanError.collectAsStateWithLifecycle()

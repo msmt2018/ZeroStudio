@@ -25,6 +25,7 @@ import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import com.zerostudio.idea.utils.Environment
+import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -126,10 +127,8 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       Rootfs.isFilesDownloaded(workingMode) &&
       SdkChecker.verifyRequired() &&
       Environment.SDKMAN_INIT_SCRIPT.isFile &&
-      Environment.SDKMAN_JAVA_VERSIONS_FILE.isFile &&
-      Environment.SDKMAN_JAVA_VERSIONS_FILE.length() > 0L &&
-      java.io.File(Environment.SDKMAN_DIR, "java-selected.txt").let {
-        it.isFile && it.readText().isNotBlank()
+      java.io.File(Environment.SDKMAN_DIR, "java-selected.txt").let { selected ->
+        selected.isFile && SdkmanJavaCatalog.contains(selected.readText().trim())
       }
   }
 

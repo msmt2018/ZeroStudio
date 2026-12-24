@@ -98,8 +98,6 @@ public final class Environment {
   /** SDKMAN installation shared by all supported Linux RootFS instances. */
   public static File SDKMAN_DIR;
   public static File SDKMAN_INIT_SCRIPT;
-  public static File SDKMAN_JAVA_LIST_FILE;
-  public static File SDKMAN_JAVA_VERSIONS_FILE;
   public static File SDKMAN_INSTALL_MARKER;
   public static File SDKMAN_INSTALL_ERROR;
   
@@ -154,8 +152,6 @@ public final class Environment {
         DEVELOPMENT_ENVIRONMENT_HOME = new File(ROOT.getParentFile(), "dev-environment");
         SDKMAN_DIR = new File(DEVELOPMENT_ENVIRONMENT_HOME, "sdkman");
         SDKMAN_INIT_SCRIPT = new File(SDKMAN_DIR, "bin/sdkman-init.sh");
-        SDKMAN_JAVA_LIST_FILE = new File(SDKMAN_DIR, "java-list.txt");
-        SDKMAN_JAVA_VERSIONS_FILE = new File(SDKMAN_DIR, "java-versions.txt");
         SDKMAN_INSTALL_MARKER = new File(SDKMAN_DIR, ".zerostudio-install.done");
         SDKMAN_INSTALL_ERROR = new File(SDKMAN_DIR, ".zerostudio-install.error");
         PREFIX = new File(ROOT, "usr");
