@@ -128,6 +128,4 @@ class SdkmanRootfsCoordinator(context: Context) {
   private fun safeVersion(version: String): String =
     version.replace(Regex("[^A-Za-z0-9._+-]"), "_")
 
-  private companion object {
-  }
 }

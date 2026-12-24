@@ -49,6 +49,10 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -65,6 +69,7 @@ import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,6 +93,14 @@ fun OnboardingInstallScreen(
   val isComplete = installState.isComplete
   val progress = installState.progress.coerceIn(0f, 1f)
   val logs = installState.logLines
+  var copied by remember { mutableStateOf(false) }
+
+  LaunchedEffect(copied) {
+    if (copied) {
+      delay(1500)
+      copied = false
+    }
+  }
   val stateLabel = when {
     installState.error != null -> "ERROR"
     isComplete -> "READY"
@@ -174,7 +187,6 @@ fun OnboardingInstallScreen(
               Icon(Icons.Rounded.Error, contentDescription = "安装日志说明", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
-          var copied by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
           IconButton(onClick = {
             val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             manager.setPrimaryClip(ClipData.newPlainText("ZeroStudio installation log", logs.joinToString("\n")))

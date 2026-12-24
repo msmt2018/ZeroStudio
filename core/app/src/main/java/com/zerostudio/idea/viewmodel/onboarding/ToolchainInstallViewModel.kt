@@ -137,8 +137,8 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
         timeoutMillis = 20 * 60 * 1000L
       )
       _sdkmanInstalling.value = false
-      if (result != null) _sdkmanError.value = result
       refreshSdkmanState()
+      if (result != null) _sdkmanError.value = result
     }
   }
 
@@ -158,8 +158,8 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
     viewModelScope.launch {
       val result = awaitSdkmanMarkers(done = done, error = error, timeoutMillis = 30 * 60 * 1000L)
       _sdkmanJavaInstallingVersion.value = null
-      if (result != null) _sdkmanError.value = result
       refreshSdkmanState()
+      if (result != null) _sdkmanError.value = result
     }
   }
 
