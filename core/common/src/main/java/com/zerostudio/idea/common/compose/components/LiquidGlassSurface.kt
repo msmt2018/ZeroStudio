@@ -14,12 +14,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.theme.ZeroStudioVisualTokens
 
@@ -33,35 +34,27 @@ fun LiquidGlassSurface(
   content: @Composable BoxScope.() -> Unit
 ) {
   val dark = MaterialTheme.colorScheme.surface.luminance() < 0.35f
-  val (stops, borderColor, blur, elevation) = when (level) {
+  val (stops, borderTop, borderBottom, blur) = when (level) {
     LiquidGlassLevel.PILL -> if (dark) {
       Quad(
         arrayOf(0f to Color(0x29CFBCFF), 1f to Color(0x8C211F24)),
-        Color(0x2EFFFFFF),
-        ZeroStudioVisualTokens.blurPill,
-        4.dp
+        Color(0x3DFFFFFF), Color(0x14FFFFFF), ZeroStudioVisualTokens.blurPill
       )
     } else {
       Quad(
         arrayOf(0f to Color(0x9EFFFFFF), 1f to Color(0x47FFFFFF)),
-        Color(0xA6FFFFFF),
-        ZeroStudioVisualTokens.blurPill,
-        4.dp
+        Color(0xCCFFFFFF), Color(0x66FFFFFF), ZeroStudioVisualTokens.blurPill
       )
     }
     LiquidGlassLevel.CARD -> if (dark) {
       Quad(
         arrayOf(0f to Color(0xBD211F24), 1f to Color(0xBD211F24)),
-        Color(0x24FFFFFF),
-        ZeroStudioVisualTokens.blurCard,
-        8.dp
+        Color(0x2EFFFFFF), Color(0x0FFFFFFF), ZeroStudioVisualTokens.blurCard
       )
     } else {
       Quad(
         arrayOf(0f to Color(0xBDFFFFFF), 1f to Color(0xBDFFFFFF)),
-        Color(0xC7FFFFFF),
-        ZeroStudioVisualTokens.blurCard,
-        8.dp
+        Color(0xE6FFFFFF), Color(0x80FFFFFF), ZeroStudioVisualTokens.blurCard
       )
     }
     LiquidGlassLevel.CTA -> if (dark) {
@@ -71,71 +64,61 @@ fun LiquidGlassSurface(
           0.52f to Color(0x0FFFFFFF),
           1f to Color(0x26FFFFFF)
         ),
-        Color(0x47FFFFFF),
-        ZeroStudioVisualTokens.blurCta,
-        12.dp
+        Color(0x4DFFFFFF), Color(0x1FFFFFFF), ZeroStudioVisualTokens.blurCta
       )
     } else {
       Quad(
         arrayOf(
-          0f to Color(0xC2FFFFFF),
-          0.52f to Color(0x4DFFFFFF),
-          1f to Color(0x8FFFFFFF)
+          0f to Color(0xD1FFFFFF),
+          0.52f to Color(0x6BFFFFFF),
+          1f to Color(0xA8FFFFFF)
         ),
-        Color(0xE0FFFFFF),
-        ZeroStudioVisualTokens.blurCta,
-        12.dp
+        Color(0xEBFFFFFF), Color(0x99FFFFFF), ZeroStudioVisualTokens.blurCta
       )
     }
     LiquidGlassLevel.SQUIRCLE -> if (dark) {
       Quad(
         arrayOf(0f to Color(0xD12D2A32), 1f to Color(0xB818161C)),
-        Color(0x5CFACC15),
-        ZeroStudioVisualTokens.blurSquircle,
-        12.dp
+        Color(0x5CFACC15), Color(0x5CFACC15), ZeroStudioVisualTokens.blurSquircle
       )
     } else {
       Quad(
         arrayOf(0f to Color(0xE0FFFFFF), 1f to Color(0x8FFFFFFF)),
-        Color(0x6BEAB308),
-        ZeroStudioVisualTokens.blurSquircle,
-        12.dp
+        Color(0x6BEAB308), Color(0x6BEAB308), ZeroStudioVisualTokens.blurSquircle
       )
     }
     LiquidGlassLevel.WELL -> if (dark) {
       Quad(
         arrayOf(0f to Color(0xA60F0D13), 1f to Color(0xA60F0D13)),
-        Color(0x1FFFFFFF),
-        ZeroStudioVisualTokens.blurCard,
-        0.dp
+        Color(0x1FFFFFFF), Color(0x1FFFFFFF), ZeroStudioVisualTokens.blurCard
       )
     } else {
       Quad(
         arrayOf(0f to Color(0x8CE6E0E9), 1f to Color(0x8CE6E0E9)),
-        Color(0xB8FFFFFF),
-        ZeroStudioVisualTokens.blurCard,
-        0.dp
+        Color(0xB8FFFFFF), Color(0xB8FFFFFF), ZeroStudioVisualTokens.blurCard
       )
     }
   }
 
   Box(
     modifier = modifier
-      .shadow(elevation, shape, clip = false)
       .clip(shape)
       .zeroStudioHazeEffect(blur, dark)
       .drawWithCache {
-        val brush = Brush.linearGradient(
+        val fillBrush = Brush.linearGradient(
           colorStops = stops,
           start = Offset.Zero,
           end = Offset(size.width * 0.82f, size.height * 0.57f)
         )
+        val borderBrush = Brush.verticalGradient(
+          colors = listOf(borderTop, borderBottom)
+        )
         val outline = shape.createOutline(size, layoutDirection, this)
         onDrawBehind {
-          drawOutline(outline, brush)
+          drawOutline(outline, fillBrush)
+          drawOutline(outline, borderBrush, style = Stroke(width = 1.dp.toPx()))
         }
-      }
-      .border(1.dp, borderColor, shape),
+      },
     content = content
   )
 }
@@ -153,11 +136,12 @@ fun LiquidGlassWell(
     modifier = modifier
       .clip(shape)
       .zeroStudioHazeEffect(ZeroStudioVisualTokens.blurCard, dark)
-      .border(1.dp, border, shape)
-      .then(Modifier)
       .drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        onDrawBehind { drawOutline(outline, background) }
+        onDrawBehind {
+          drawOutline(outline, background)
+          drawOutline(outline, border, style = Stroke(width = 1.dp.toPx()))
+        }
       },
     content = content
   )
@@ -165,10 +149,7 @@ fun LiquidGlassWell(
 
 private data class Quad(
   val stops: Array<Pair<Float, Color>>,
-  val border: Color,
-  val blur: androidx.compose.ui.unit.Dp,
-  val elevation: androidx.compose.ui.unit.Dp
+  val borderTop: Color,
+  val borderBottom: Color,
+  val blur: androidx.compose.ui.unit.Dp
 )
-
-private fun Color.luminance(): Float =
-  0.2126f * red + 0.7152f * green + 0.0722f * blue
