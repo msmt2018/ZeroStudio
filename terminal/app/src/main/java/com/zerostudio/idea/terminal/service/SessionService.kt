@@ -1,6 +1,7 @@
 package com.zerostudio.idea.terminal.service
 
 import android.app.*
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -393,6 +394,7 @@ class SessionService : Service() {
         notificationManager.createNotificationChannel(channel)
     }
 
+    @SuppressLint("WakelockTimeout")
     private fun acquireDeploymentWakeLock() {
         if (deploymentWakeLock?.isHeld == true) return
         val powerManager = getSystemService(PowerManager::class.java) ?: return
