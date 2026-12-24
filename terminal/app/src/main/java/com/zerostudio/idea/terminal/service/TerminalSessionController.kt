@@ -58,6 +58,12 @@ class TerminalSessionController(context: Context) : AutoCloseable {
     fun getSession(sessionId: String): TerminalSession? =
         binder?.getSession(sessionId)
 
+    fun pauseSession(sessionId: String): Boolean =
+        binder?.pauseSession(sessionId) ?: false
+
+    fun resumeSession(sessionId: String): Boolean =
+        binder?.resumeSession(sessionId) ?: false
+
     fun writeToSession(sessionId: String, text: String) {
         require(text.isNotEmpty()) { "Terminal input must not be empty" }
         val session = binder?.getSession(sessionId)

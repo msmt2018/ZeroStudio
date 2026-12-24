@@ -7,6 +7,8 @@ import android.content.pm.ServiceInfo
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
+import android.os.Process as AndroidProcess
+import android.system.OsConstants
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -143,6 +145,25 @@ class SessionService : Service() {
         }
         fun getSession(id: String): TerminalSession? {
             return sessions[id]
+        }
+        fun pauseSession(id: String): Boolean {
+            val session = sessions[id] ?: return false
+            val pid = session.pid
+            if (!session.isRunning || pid <= 0) return false
+            return runCatching {
+                AndroidProcess.sendSignal(pid, OsConstants.SIGSTOP)
+                true
+            }.getOrDefault(false)
+        }
+
+        fun resumeSession(id: String): Boolean {
+            val session = sessions[id] ?: return false
+            val pid = session.pid
+            if (!session.isRunning || pid <= 0) return false
+            return runCatching {
+                AndroidProcess.sendSignal(pid, OsConstants.SIGCONT)
+                true
+            }.getOrDefault(false)
         }
         fun terminateSession(id: String) {
             runCatching {
