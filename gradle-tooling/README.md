@@ -20,7 +20,7 @@ The platform integrates with Gradle through the official Tooling API. It separat
 
 Runtime, Workspace and TestKit are package-level business areas inside the single `:tooling-runtime` Gradle project. They are not separate Gradle modules or subprojects. All three areas' business implementation resides under `tooling-runtime/src/main/kotlin/`, separated by packages. The adapter SPI and all technology integrations likewise live in one `:tooling-adapter` Gradle project; they are package-level components, not independent Gradle projects. Script and normalized model functionality share `:tooling-model`.
 
-These projects are introduced in staged implementation batches. Do not add empty Gradle projects. Each project must be included with its contract, build configuration, tests and dependency constraints. Existing `:tooling:*` modules remain the legacy implementation during migration and are not aliases for the new modules.
+The platform and Gradle-specialist projects are now included in the root multi-project build. Their `build.gradle.kts` files centralize plugins, project dependencies and SDK scopes. Implementation is staged by capability; module inclusion and dependency wiring do not claim that the corresponding IDE features are already implemented. Existing `:tooling:*` modules remain the legacy implementation during migration and are not aliases for the new modules.
 
 ## Runtime boundary
 
