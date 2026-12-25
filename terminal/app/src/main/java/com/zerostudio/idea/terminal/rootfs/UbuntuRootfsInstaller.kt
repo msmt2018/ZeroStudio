@@ -49,10 +49,15 @@ object RootfsInstaller {
 
         val localLib = File(prefix, "local/lib")
         val tempDir = File(prefix, "tmp/rootfs-install").apply { mkdirs() }
-        val prootLoader = File(context.applicationInfo.nativeLibraryDir, "libloader.so")
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+        val prootBinary = File(nativeLibDir, "libproot.so")
+        val prootLoader = File(nativeLibDir, "libloader.so")
         if (runtimeBackend == "proot") {
-            check(prootLoader.isFile && prootLoader.canExecute()) {
-                "PRoot exec loader is missing or not executable: ${prootLoader.absolutePath}"
+            check(prootBinary.isFile && prootBinary.canRead()) {
+                "terminal:proot executable is missing: ${prootBinary.absolutePath}"
+            }
+            check(prootLoader.isFile && prootLoader.canRead()) {
+                "terminal:proot loader is missing: ${prootLoader.absolutePath}"
             }
         }
         val downloadedArchive = File(filesDir, artifact.localArchiveFileName)
@@ -103,6 +108,7 @@ object RootfsInstaller {
             put("TERMIX_BOOTSTRAP_APT", "1")
             put("TERMIX_INSTALL_ONLY", "1")
             put("LINKER", linker)
+            put("NATIVE_LIB_DIR", nativeLibDir.absolutePath)
             if (runtimeBackend == "proot") {
                 put("PROOT_LOADER", prootLoader.absolutePath)
                 val prootLoader32 = File(context.applicationInfo.nativeLibraryDir, "libloader32.so")
