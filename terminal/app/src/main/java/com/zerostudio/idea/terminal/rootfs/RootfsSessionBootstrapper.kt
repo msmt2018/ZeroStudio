@@ -22,7 +22,6 @@ data class RootfsSessionLaunchConfig(
     val rootfsId: String,
     val distribution: String,
     val archiveFileName: String,
-    val hostCommand: String,
     val environmentOverrides: Map<String, String>,
 )
 
@@ -115,6 +114,17 @@ class RootfsSessionBootstrapper(context: Context) {
                 onStage("VERIFYING_ROOTFS")
                 onLog(if (result.reusedExistingFile) "Reused verified RootFS archive" else "Downloaded and verified RootFS archive")
             }
+            if (!rootfsAlreadyReady) {
+                onStage("INSTALLING_ROOTFS")
+                onLog("Extracting verified RootFS into ${catalogArtifact.rootfsRelativePath}")
+                RootfsInstaller.install(
+                    context = appContext,
+                    artifact = catalogArtifact,
+                    onLog = onLog,
+                    runtimeBackend = backendId
+                )
+                onLog("RootFS extraction and filesystem validation completed")
+            }
         } else if (isDebian) {
             // Compatibility path for installations created before catalog URLs were persisted.
             val artifact = Rootfs.debianArtifact(workingMode)
@@ -135,6 +145,17 @@ class RootfsSessionBootstrapper(context: Context) {
             } else {
                 onLog("Reusing verified Debian RootFS archive")
             }
+            if (!rootfsAlreadyReady) {
+                onStage("INSTALLING_ROOTFS")
+                onLog("Extracting verified Debian RootFS into ${artifact.rootfsRelativePath}")
+                DebianRootfsInstaller.install(
+                    context = appContext,
+                    artifact = artifact,
+                    archive = archive,
+                    onLog = onLog
+                )
+                onLog("Debian RootFS extraction and filesystem validation completed")
+            }
         } else {
             error("Ubuntu RootFS artifact is unavailable for the selected version or ABI")
         }
@@ -143,23 +164,6 @@ class RootfsSessionBootstrapper(context: Context) {
             onLog("Verifying and installing ProRoot runtime")
             ProRootRuntime.installFromPackage(appContext)
         }
-
-        // Keep the one-shot host bootstrap entrypoint inside filesDir. The
-        // terminal module's legacy localBinDir() can be backed by its attached
-        // Application reference, while this coordinator is initialized from the
-        // IDE Application. filesDir is the canonical app-private path.
-        val launcher = File(filesDir, "init-glibc-host.sh")
-        appContext.assets.open("init-glibc-host.sh").use { input ->
-            launcher.outputStream().use { output -> input.copyTo(output) }
-        }
-        check(
-            launcher.isFile &&
-                launcher.length() > 0L &&
-                (launcher.setExecutable(true, false) || launcher.canExecute())
-        ) {
-            "Unable to prepare the shared glibc RootFS bootstrap script at ${launcher.absolutePath}"
-        }
-        onLog("Prepared glibc RootFS bootstrap script: ${launcher.absolutePath}")
 
         val linker = if (File("/system/bin/linker64").isFile) "/system/bin/linker64" else "/system/bin/linker"
         val rootMode = workingMode in ROOT_MODE_MODES
@@ -186,7 +190,6 @@ class RootfsSessionBootstrapper(context: Context) {
             rootfsId = rootfsId,
             distribution = distribution,
             archiveFileName = archiveName,
-            hostCommand = "/system/bin/sh '${launcher.absolutePath}'",
             environmentOverrides = overrides,
         )
     }
