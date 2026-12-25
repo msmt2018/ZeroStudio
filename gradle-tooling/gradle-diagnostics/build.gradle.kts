@@ -4,8 +4,8 @@ plugins {
 }
 
 dependencies {
-  api(project(":tooling-api"))
-  implementation(project(":gradle-tooling-api"))
+  api(project(":gradle-tooling:tooling-api"))
+  implementation(project(":gradle-tooling:gradle-tooling-api"))
   // Build Operations is an internal Gradle integration surface.
   compileOnly(libs.gradle.build.operations)
   compileOnly(gradleApi())
