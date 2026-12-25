@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -177,11 +178,21 @@ fun OnboardingInstallScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Rounded.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
           Text("安装清单", modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-          Text("4 项已选", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+          LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = CircleShape) {
+            Text(
+              "4 项已选",
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.primary
+            )
+          }
         }
         ManifestRow("容器与系统", rootfsSummary)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         ManifestRow("SDK & Build", "API ${options.sdkApi} · ${options.buildTools}")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         ManifestRow("原生编译链", "NDK ${options.ndkRevision} · CMake ${options.cmakeRevision}")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         ManifestRow("SDKMAN! JDK", sdkmanSelected ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER, recommended = true)
       }
     }
