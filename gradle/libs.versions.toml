@@ -474,7 +474,6 @@ gradle-declarative-dsl-api = { module = "org.gradle:gradle-declarative-dsl-api",
 gradle-declarative-dsl-core = { module = "org.gradle:gradle-declarative-dsl-core", version.ref = "gradle-tooling" }
 gradle-declarative-dsl-evaluator = { module = "org.gradle:gradle-declarative-dsl-evaluator", version.ref = "gradle-tooling" }
 gradle-declarative-dsl-tooling-models = { module = "org.gradle:gradle-declarative-dsl-tooling-models", version.ref = "gradle-tooling" }
-gradle-dependency-management = { module = "org.gradle:gradle-dependency-management", version.ref = "gradle-tooling" }
 gradle-build-cache-spi = { module = "org.gradle:gradle-build-cache-spi", version.ref = "gradle-tooling" }
 gradle-build-operations = { module = "org.gradle:gradle-build-operations", version.ref = "gradle-tooling" }
 gradle-files = { module = "org.gradle:gradle-files", version.ref = "gradle-tooling" }
