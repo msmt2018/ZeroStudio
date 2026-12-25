@@ -236,7 +236,7 @@ object MkSession {
                     }
                 }
                 appendLine("# Restore Linux guest defaults after importing every core variable.")
-                appendLine("export HOME=/root")
+                appendLine("export HOME='${TERMIX_ROOTFS_HOME:-/root}'")
                 appendLine("export TMPDIR=/tmp")
                 appendLine("unset LD_LIBRARY_PATH")
                 appendLine("PATH=\${ANDROIDIDE_GUEST_SYSTEM_PATH}:\${ANDROIDIDE_TOOLCHAIN_PATH}")
