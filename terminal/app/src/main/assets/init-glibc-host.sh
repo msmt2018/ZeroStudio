@@ -222,6 +222,7 @@ missing=""
 add_missing() {
   command -v "$1" >/dev/null 2>&1 || missing="$missing $2"
 }
+add_missing bash bash
 add_missing curl curl
 add_missing unzip unzip
 add_missing zip zip
