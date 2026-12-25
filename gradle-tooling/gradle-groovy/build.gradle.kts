@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-  api(project(":gradle-dsl"))
+  api(project(":gradle-tooling:gradle-dsl"))
   // Gradle embeds the Groovy runtime used by its Groovy DSL; consume it only
   // from the Gradle-side runtime instead of shipping another Groovy runtime.
   compileOnly(gradleApi())
