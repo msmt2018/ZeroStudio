@@ -330,8 +330,8 @@ fun ZeroStudioTheme(
   } else base
 
   val extended = ZeroStudioExtendedColors(
-    terminalSurface = Color(0xFF0F0D13),
-    terminalText = Color(0xFFE6E0E9),
+    terminalSurface = if (dark) Color(0xFF0F0D13) else colorScheme.surfaceContainerLowest,
+    terminalText = if (dark) Color(0xFFE6E0E9) else colorScheme.onSurface,
     glassHighlight = if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.72f),
     progressActive = Color(0xFFEAB308),
     progressDone = Color(0x57EAB308),
