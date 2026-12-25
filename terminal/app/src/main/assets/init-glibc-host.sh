@@ -20,7 +20,6 @@ run_rootfs_runtime() {
       echo "Selected proroot runtime is not installed: $PROROOT_BIN" >&2
       return 127
     fi
-    if [ "${1:-}" = "-E" ]; then shift 2; fi
     PROROOT_TMP_DIR="${PROROOT_TMP_DIR:-$TERMIX_PREFIX/tmp}" "$PROROOT_BIN" "$@"
   else
     if [ ! -r "$PROOT_BIN" ]; then
@@ -39,6 +38,9 @@ if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proot" ]; then
     echo "NATIVE_LIB_DIR is required by terminal:proot" >&2
     exit 1
   }
+  # The in-tree terminal:proot statically links talloc and uses Android's
+  # system linker. It must not inherit the obsolete downloaded-runtime path.
+  unset LD_LIBRARY_PATH
 fi
 
 for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
@@ -217,7 +219,7 @@ BOOTSTRAP
   else
     run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
       -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
-      -E LD_LIBRARY_PATH= "$GUEST_SH" /tmp/.zerostudio-bootstrap.sh
+      "$GUEST_SH" /tmp/.zerostudio-bootstrap.sh
   fi
   rm -f "$ROOTFS_DIR/tmp/.zerostudio-bootstrap.sh"
   : > "$BOOTSTRAP_MARKER"
@@ -266,7 +268,7 @@ PREREQUISITES
       "$PREREQUISITE_GUEST_SH" -c 'unset LD_LIBRARY_PATH; exec /bin/sh /tmp/.zerostudio-toolchain-prerequisites.sh'
   else
     run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
-      -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" -E LD_LIBRARY_PATH= \
+      -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
       "$PREREQUISITE_GUEST_SH" /tmp/.zerostudio-toolchain-prerequisites.sh
   fi
   rm -f "$ROOTFS_DIR/tmp/.zerostudio-toolchain-prerequisites.sh"
@@ -337,7 +339,7 @@ extract_ubuntu_rootfs() {
   # handles hardlink conversion while tar writes into the staging Rootfs.
   run_rootfs_runtime -0 --link2symlink -r / -w / \
     -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
-    -E LD_LIBRARY_PATH= /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
+    /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
   normalize_l2s_hardlinks
   repair_usrmerge_links
 }
@@ -463,8 +465,6 @@ if [ "${TERMIX_INSTALL_ONLY:-0}" = "1" ]; then
 fi
 
 ARGS="--kill-on-exit"
-# Keep the Android host's native-library search path out of the guest glibc environment.
-ARGS="$ARGS -E LD_LIBRARY_PATH="
 ARGS="$ARGS -w ${TERMIX_ROOTFS_HOME:-/root}"
 
 for system_mnt in /apex /odm /product /system /system_ext /vendor \
@@ -504,7 +504,6 @@ ARGS="$ARGS --link2symlink"
 ARGS="$ARGS --sysvipc"
 ARGS="$ARGS -L"
 
-export LD_LIBRARY_PATH="$LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export HOME=/root
 export TERM=${TERM:-xterm-256color}
 export LANG=C.UTF-8
