@@ -39,13 +39,19 @@ object DebianRootfsInstaller {
         val rootfsDir = File(filesDir, artifact.rootfsRelativePath)
         val stagingDir = File(filesDir, "${artifact.rootfsId}.installing")
         val backupDir = File(filesDir, "${artifact.rootfsId}.previous")
-        val proot = File(filesDir, "proot")
-        require(proot.isFile) { "Missing PRoot runtime: ${proot.absolutePath}" }
-        val prootLoader = File(context.applicationInfo.nativeLibraryDir, "libloader.so")
-        if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
-            check(prootLoader.isFile && prootLoader.canExecute()) {
-                "PRoot exec loader is missing or not executable: ${prootLoader.absolutePath}"
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+        val proot = File(nativeLibDir, "libproot.so")
+        val prootLoader = File(nativeLibDir, "libloader.so")
+        val runtimeExecutable = if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
+            ProRootRuntime.installFromPackage(context)
+        } else {
+            check(proot.isFile && proot.canRead()) {
+                "terminal:proot executable is missing: ${proot.absolutePath}"
             }
+            check(prootLoader.isFile && prootLoader.canRead()) {
+                "terminal:proot static loader is missing: ${prootLoader.absolutePath}"
+            }
+            proot
         }
 
         val tempDir = File(prefix, "tmp/debian-install").apply {
@@ -67,31 +73,46 @@ object DebianRootfsInstaller {
         val command = "mkdir -p ${shellQuote(stagingDir.absolutePath)} && " +
             "cd ${shellQuote(stagingDir.absolutePath)} && " +
             "tar -xpf - --strip-components=1 && chmod 1777 ${shellQuote(File(stagingDir, "tmp").absolutePath)}"
-        val processBuilder = ProcessBuilder(
-            linker,
-            proot.absolutePath,
-            "--kill-on-exit",
-            "-0",
-            "--link2symlink",
-            "-r", "/",
-            "-w", "/",
-            "-b", "/proc",
-            "-b", "/sys",
-            "-b", "/dev",
-            "-b", "/data",
-            "-b", "/storage",
-            "-b", "/sdcard",
-            "-b", prefix.absolutePath,
-            "/system/bin/sh",
-            "-c",
-            command,
-        ).directory(prefix).redirectErrorStream(true)
+        val runtimeCommand = buildList {
+            if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
+                add(linker)
+                add(runtimeExecutable.absolutePath)
+                add("--kill-on-exit")
+            } else {
+                add(runtimeExecutable.absolutePath)
+            }
+            addAll(
+                listOf(
+                    "-0",
+                    "--link2symlink",
+                    "-r", "/",
+                    "-w", "/",
+                    "-b", "/proc",
+                    "-b", "/sys",
+                    "-b", "/dev",
+                    "-b", "/data",
+                    "-b", "/storage",
+                    "-b", "/sdcard",
+                    "-b", prefix.absolutePath,
+                    "/system/bin/sh",
+                    "-c",
+                    command,
+                )
+            )
+        }
+        val processBuilder = ProcessBuilder(runtimeCommand)
+            .directory(prefix)
+            .redirectErrorStream(true)
 
         processBuilder.environment().putAll(runtimeEnvironment)
         processBuilder.environment().apply {
             put("PREFIX", prefix.absolutePath)
             put("PROOT_TMP_DIR", tempDir.absolutePath)
             put("TMPDIR", tempDir.absolutePath)
+            put("NATIVE_LIB_DIR", nativeLibDir.absolutePath)
+            if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
+                put("PROROOT_TMP_DIR", tempDir.absolutePath)
+            }
             put("LD_LIBRARY_PATH", requireNotNull(runtimeEnvironment["ANDROIDIDE_TERMINAL_INSTALLER_LD_LIBRARY_PATH"]))
             if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
                 put("PROOT_LOADER", prootLoader.absolutePath)
