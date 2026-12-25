@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-  api(project(":tooling-api"))
-  api(project(":tooling-event"))
+  api(project(":gradle-tooling:tooling-api"))
+  api(project(":gradle-tooling:tooling-event"))
   testImplementation(libs.tests.junit)
 }
