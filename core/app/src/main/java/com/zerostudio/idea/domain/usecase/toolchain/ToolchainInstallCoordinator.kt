@@ -110,7 +110,7 @@ class ToolchainInstallCoordinator(context: Context) {
     }
 
     onPhase(ToolchainDeploymentPhase.PREPARING_RUNTIME)
-    onLog("[rootfs] Preparing verified PRoot runtime and Rootfs archive")
+    onLog("[rootfs] Preparing the selected terminal runtime and Rootfs archive")
     val launch = RootfsSessionBootstrapper(appContext).prepare(
       workingMode = workingMode,
       backendId = backendId,
