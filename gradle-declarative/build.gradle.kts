@@ -6,7 +6,7 @@ plugins {
 dependencies {
   api(project(":gradle-dsl"))
   implementation(libs.gradle.declarative.dsl.api)
-  implementation(libs.gradle.declarative.dsl.core)
+  compileOnly(libs.gradle.declarative.dsl.core)
   implementation(libs.gradle.declarative.dsl.tooling.models)
   // Evaluator is isolated from the Android Host and is loaded only by the
   // dedicated Gradle-side integration when that capability is enabled.
