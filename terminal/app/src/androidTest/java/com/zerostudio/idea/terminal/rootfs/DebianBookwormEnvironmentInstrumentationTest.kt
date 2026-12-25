@@ -120,6 +120,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
             context = context,
             prefix = prefix,
             proot = proot,
+            prootLoader = prootLoader,
             rootfsDir = rootfsDir,
             devEnvironment = devEnvironment,
             baseEnvironment = environment,
