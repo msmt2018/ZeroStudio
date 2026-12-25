@@ -6,6 +6,7 @@ plugins {
 dependencies {
   api(libs.tooling.gradleApi)
   implementation(libs.tooling.slf4j)
+  runtimeOnly(project(":logging:logger"))
   testImplementation(libs.tests.junit)
 }
 
