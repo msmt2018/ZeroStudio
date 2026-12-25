@@ -95,6 +95,10 @@ object DebianRootfsInstaller {
             put("LD_LIBRARY_PATH", requireNotNull(runtimeEnvironment["ANDROIDIDE_TERMINAL_INSTALLER_LD_LIBRARY_PATH"]))
             if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
                 put("PROOT_LOADER", prootLoader.absolutePath)
+                val prootLoader32 = File(context.applicationInfo.nativeLibraryDir, "libloader32.so")
+                if (prootLoader32.isFile && prootLoader32.canExecute()) {
+                    put("PROOT_LOADER_32", prootLoader32.absolutePath)
+                }
             }
         }
 
@@ -238,6 +242,10 @@ object DebianRootfsInstaller {
             put("LINKER", linker)
             if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
                 put("PROOT_LOADER", prootLoader.absolutePath)
+                val prootLoader32 = File(context.applicationInfo.nativeLibraryDir, "libloader32.so")
+                if (prootLoader32.isFile && prootLoader32.canExecute()) {
+                    put("PROOT_LOADER_32", prootLoader32.absolutePath)
+                }
             }
             put("PROOT_TMP_DIR", tempDir.absolutePath)
             if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
