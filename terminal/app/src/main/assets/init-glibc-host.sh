@@ -43,7 +43,7 @@ done
 ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
 
 report_stage() {
-  printf '[stage] %s\\n' "$1"
+  printf '[stage] %s\n' "$1"
 }
 
 
