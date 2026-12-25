@@ -61,9 +61,9 @@ object RootfsInstaller {
         } else {
             downloadedArchive
         }
-        // The selected backend must also be used for the install-time bootstrap,
-        // not only for the interactive terminal session. The initializer reads
-        // TERMIX_ROOTFS_RUNTIME and dispatches extraction/APT bootstrap accordingly.
+        // Use the selected backend for archive extraction. Base RootFS installation
+        // deliberately skips APT/package provisioning; that belongs to explicit
+        // development-toolchain setup after the guest shell is available.
         if (runtimeBackend == "proroot") {
             ProRootRuntime.installFromPackage(context)
         }
