@@ -40,13 +40,11 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -100,7 +98,6 @@ fun OnboardingInstallScreen(
   val context = LocalContext.current
   val installState by setupViewModel.installState.collectAsStateWithLifecycle()
   val terminalSession by terminalViewModel.terminalSession.collectAsStateWithLifecycle()
-  val terminalPaused by terminalViewModel.terminalPaused.collectAsStateWithLifecycle()
   val rootfsUiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
   val sdkmanSelected by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
   val isInstalling = installState.isInstalling
@@ -113,10 +110,10 @@ fun OnboardingInstallScreen(
   var commandExecuted by rememberSaveable { mutableStateOf(false) }
   val haptic = LocalHapticFeedback.current
   val keyboardController = LocalSoftwareKeyboardController.current
-  val canRunCustomCmd = customCmdInput.isNotBlank() && terminalSession?.isRunning == true && !terminalPaused
+  val canRunCustomCmd = customCmdInput.isNotBlank() && terminalSession?.isRunning == true
   val runCustomCmd = {
     val command = customCmdInput.trim()
-    if (command.isNotEmpty() && terminalSession?.isRunning == true && !terminalPaused) {
+    if (command.isNotEmpty() && terminalSession?.isRunning == true) {
       haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
       onTelemetry("ToggleOn")
       if (terminalViewModel.sendTerminalInput(command + "\n")) {
@@ -303,7 +300,7 @@ fun OnboardingInstallScreen(
           EmbeddedTerminalView(
             session = terminalSession!!,
             client = terminalViewModel.terminalClient,
-            modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp))
+            modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(12.dp))
           )
           AnimatedVisibility(visible = isCmdInputVisible) {
             Row(
@@ -375,24 +372,6 @@ fun OnboardingInstallScreen(
                   modifier = Modifier.size(18.dp)
                 )
               }
-            }
-          }
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            IconButton(
-              onClick = {
-                if (terminalPaused) terminalViewModel.resumeTerminalSession()
-                else terminalViewModel.pauseTerminalSession()
-              },
-              enabled = terminalSession?.isRunning == true
-            ) {
-              Icon(
-                if (terminalPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                contentDescription = if (terminalPaused) "恢复终端会话" else "暂停终端会话"
-              )
             }
           }
         } else {
