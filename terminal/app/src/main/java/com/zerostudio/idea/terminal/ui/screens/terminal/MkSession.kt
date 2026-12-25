@@ -172,9 +172,8 @@ object MkSession {
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
             }
 
-            // Do NOT set PROOT_LOADER/PROOT_LOADER32 — let proot use its embedded loader.
-            // External loaders from jniLibs conflict with proot's ashmem_memfd extension
-            // and fail on Android 10+ due to W^X (Write XOR Execute) policy.
+            // The PRoot binary is built with PROOT_UNBUNDLE_LOADER. MkSession
+            // supplies the matching static loader from Android's extracted JNI directory.
 
             val shellPath = when (Settings.default_shell) {
                 ShellType.BASH -> "/bin/bash"
