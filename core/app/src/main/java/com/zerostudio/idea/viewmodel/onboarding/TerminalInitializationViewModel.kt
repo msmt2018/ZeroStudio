@@ -293,8 +293,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       sessionId = sessionId,
       workingMode = workingMode,
       client = terminalClient,
-      // Let terminal:app select its normal Ubuntu/Debian launcher and keep
-      // the guest shell alive after any one-shot Rootfs command has completed.
+      // Use terminal:app's unified PRoot/ProRoot launcher and keep the
+      // guest shell alive after any one-shot Rootfs command has completed.
       initialCommand = null,
       environmentOverrides = launch.environmentOverrides,
       runInitialCommandOnHost = false,
