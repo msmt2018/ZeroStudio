@@ -294,6 +294,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       it.copy(
         isPreparingRootfs = false,
         preparationProgress = 1f,
+        rootfsReady = true,
         sessionRequested = true,
         error = null
       )
