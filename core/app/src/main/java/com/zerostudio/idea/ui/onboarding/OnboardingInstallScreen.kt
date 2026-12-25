@@ -244,7 +244,7 @@ fun OnboardingInstallScreen(
             )
           )
           StepStatus(
-            "前置包",
+            "解压",
             isInstalling && installState.phase == ToolchainDeploymentPhase.INITIALIZING_ROOTFS,
             installState.phase in setOf(
               ToolchainDeploymentPhase.INSTALLING_JDK,
@@ -472,8 +472,8 @@ fun OnboardingInstallScreen(
           },
           contentDescriptionText = when {
             isComplete -> "安装完成，进入主界面"
-            installState.error != null || rootfsUiState.error != null -> "通过 terminal:app PTY 重新安装 Rootfs 与工具链"
-            else -> "通过 terminal:app PTY 安装 Rootfs、SDKMAN JDK 与 Android 工具链"
+            installState.error != null || rootfsUiState.error != null -> "重新下载或校验 Rootfs，并通过 terminal:app PTY 安装开发工具链"
+            else -> "先安装并校验 Rootfs，再通过 terminal:app PTY 安装 SDKMAN JDK 与 Android 工具链"
           },
           enabled = !isCompleting && (isComplete || sdkmanSelected?.isNotBlank() == true),
           onClick = {
