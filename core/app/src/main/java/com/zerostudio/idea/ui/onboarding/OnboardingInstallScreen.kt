@@ -126,6 +126,15 @@ fun OnboardingInstallScreen(
   var isCmdInputVisible by rememberSaveable { mutableStateOf(false) }
   var customCmdInput by rememberSaveable { mutableStateOf("") }
   var commandExecuted by rememberSaveable { mutableStateOf(false) }
+  var toastMessage by remember { mutableStateOf<String?>(null) }
+  val feedbackMessage = installState.error
+    ?: rootfsUiState.error
+    ?: completionError
+    ?: if (isComplete) "开发环境安装成功" else null
+  val feedbackIsError = installState.error != null ||
+    rootfsUiState.error != null ||
+    completionError != null
+
   val haptic = LocalHapticFeedback.current
   val keyboardController = LocalSoftwareKeyboardController.current
   val canRunCustomCmd = customCmdInput.isNotBlank() &&
@@ -160,6 +169,15 @@ fun OnboardingInstallScreen(
     if (commandExecuted) {
       delay(1200)
       commandExecuted = false
+    }
+  }
+  LaunchedEffect(feedbackMessage) {
+    if (feedbackMessage.isNullOrBlank()) {
+      toastMessage = null
+    } else {
+      toastMessage = feedbackMessage
+      delay(2500)
+      if (toastMessage == feedbackMessage) toastMessage = null
     }
   }
   val stateLabel = when {
@@ -322,6 +340,8 @@ fun OnboardingInstallScreen(
       }
     }
 
+    }
+
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -383,6 +403,8 @@ fun OnboardingInstallScreen(
           client = terminalViewModel.terminalClient,
           modifier = Modifier.fillMaxWidth().height(112.dp)
         )
+
+      }
         AnimatedVisibility(visible = isCmdInputVisible) {
           Column {
             HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
@@ -452,8 +474,7 @@ fun OnboardingInstallScreen(
               }
             }
           }
-        }
-      } else {
+        } else {
         Column(
           modifier = Modifier.fillMaxWidth().height(112.dp).padding(10.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -490,17 +511,40 @@ fun OnboardingInstallScreen(
       }
     }
 
-    if (installState.error != null || completionError != null) {
-      LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(14.dp)) {
-        Text(
-          installState.error ?: rootfsUiState.error ?: completionError.orEmpty(),
-          modifier = Modifier.fillMaxWidth().padding(12.dp),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.error
-        )
-      }
-    }
 
+
+    AnimatedVisibility(
+      visible = !toastMessage.isNullOrBlank(),
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center
+      ) {
+        LiquidGlassSurface(
+          level = LiquidGlassLevel.WELL,
+          shape = RoundedCornerShape(14.dp)
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            Icon(
+              imageVector = if (feedbackIsError) Icons.Rounded.Error else Icons.Rounded.CheckCircle,
+              contentDescription = null,
+              tint = if (feedbackIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(18.dp)
+            )
+            Text(
+              toastMessage.orEmpty(),
+              style = MaterialTheme.typography.bodySmall,
+              color = if (feedbackIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+              maxLines = 3
+            )
+          }
+        }
+      }
     }
 
     Row(
