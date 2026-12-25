@@ -194,7 +194,6 @@ export RUSTUP_HOME="${RUSTUP_HOME:-/opt/zerostudio/rustup}"
 [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ] && PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 [ -d "$ANDROID_HOME/platform-tools" ] && PATH="$ANDROID_HOME/platform-tools:$PATH"
 [ -d "$CARGO_HOME/bin" ] && PATH="$CARGO_HOME/bin:$PATH"
-[ -s "$SDKMAN_DIR/bin/sdkman-init.sh" ] && . "$SDKMAN_DIR/bin/sdkman-init.sh"
 [ -d /opt/zerostudio/bin ] && PATH="/opt/zerostudio/bin:$PATH"
 export PATH
 if [ -d /opt/zerostudio/env.d ]; then

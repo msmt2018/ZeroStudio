@@ -134,6 +134,7 @@ class ToolchainInstallCoordinator(context: Context) {
             "DOWNLOADING_ROOTFS" -> ToolchainDeploymentPhase.DOWNLOADING_ROOTFS
             "VERIFYING_ROOTFS" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS
             "INSTALLING_ROOTFS" -> ToolchainDeploymentPhase.EXTRACTING_ROOTFS
+            "INITIALIZING_ROOTFS" -> ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             "EXTRACTING_ROOTFS" -> ToolchainDeploymentPhase.EXTRACTING_ROOTFS
             "ACTIVATING_ROOTFS" -> ToolchainDeploymentPhase.ACTIVATING_ROOTFS
             "CONFIGURING_APT" -> ToolchainDeploymentPhase.CONFIGURING_APT
