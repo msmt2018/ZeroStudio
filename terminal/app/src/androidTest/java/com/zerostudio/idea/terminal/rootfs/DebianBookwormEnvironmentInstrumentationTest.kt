@@ -202,8 +202,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
             .redirectErrorStream(true)
             .apply {
                 environment().clear()
-                environment()["LD_LIBRARY_PATH"] =
-                    "${context.filesDir.absolutePath}:${File(prefix, "local/lib").absolutePath}"
+                environment().remove("LD_LIBRARY_PATH")
                 environment()["PROOT_TMP_DIR"] = sessionTmp.absolutePath
                 environment()["PROOT_LOADER"] = prootLoader.absolutePath
                 environment()["TERMIX_ENV_FILE"] = guestEnvironmentPath
