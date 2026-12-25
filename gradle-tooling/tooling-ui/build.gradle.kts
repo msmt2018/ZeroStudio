@@ -17,7 +17,7 @@ dependencies {
   api(project(":gradle-tooling:tooling-api"))
   implementation(project(":gradle-tooling:tooling-event"))
   implementation(project(":gradle-tooling:tooling-model"))
-  implementation(project(":gradle-tooling:gradle-tooling"))
+  implementation(project(":gradle-tooling"))
 
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.compose.ui)
