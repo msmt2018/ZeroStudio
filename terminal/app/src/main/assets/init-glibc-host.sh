@@ -332,12 +332,9 @@ extract_ubuntu_rootfs() {
   mkdir -p "$ROOTFS_DIR"
 
   echo "Extracting Ubuntu rootfs into $ROOTFS_DIR"
-  # Run tar under proot --link2symlink. Ubuntu rootfs archives contain many
-  # hardlinks (for example coreutils applets); Android app-private storage can
-  # reject hardlink creation with EACCES, so proot converts link(2) calls into
-  # symlinks during extraction. -p preserves executable bits where tar supports it.
-  EXTRACT_ARGS="--kill-on-exit -0 --link2symlink -r / -w /"
-  EXTRACT_ARGS="$EXTRACT_ARGS -b /dev -b /proc -b /sys -b /data -b $TERMIX_PREFIX"
+  # Start the selected terminal backend first, then execute Android's host tar
+  # through that backend with the host root bound as the active rootfs. PRoot
+  # handles hardlink conversion while tar writes into the staging Rootfs.
   run_rootfs_runtime -0 --link2symlink -r / -w / \
     -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
     -E LD_LIBRARY_PATH= /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
