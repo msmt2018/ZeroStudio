@@ -120,11 +120,12 @@ class RootfsSessionBootstrapper(context: Context) {
                     } else {
                         0.0
                     }
-                    onProgress((0.24f + fraction.toFloat() * 0.76f).coerceIn(0f, 0.98f))
+                    onProgress((0.24f + fraction.toFloat() * 0.56f).coerceIn(0f, 0.80f))
                 }
                 onStage("VERIFYING_ROOTFS")
                 onLog(if (result.reusedExistingFile) "Reused verified RootFS archive" else "Downloaded and verified RootFS archive")
             }
+            onProgress(0.82f)
             if (!rootfsAlreadyReady) {
                 onStage("INSTALLING_ROOTFS")
                 onLog("Extracting verified RootFS into ${catalogArtifact.rootfsRelativePath}")
@@ -135,7 +136,10 @@ class RootfsSessionBootstrapper(context: Context) {
                     runtimeBackend = backendId
                 )
                 onLog("RootFS extraction and filesystem validation completed")
+            } else {
+                onLog("RootFS filesystem validation passed; extraction skipped")
             }
+            onProgress(0.96f)
         } else if (isDebian) {
             // Compatibility path for installations created before catalog URLs were persisted.
             val artifact = legacyDebianArtifact
@@ -156,6 +160,7 @@ class RootfsSessionBootstrapper(context: Context) {
             } else {
                 onLog("Reusing verified Debian RootFS archive")
             }
+            onProgress(0.82f)
             if (!rootfsAlreadyReady) {
                 onStage("INSTALLING_ROOTFS")
                 onLog("Extracting verified Debian RootFS into ${artifact.rootfsRelativePath}")
@@ -166,7 +171,10 @@ class RootfsSessionBootstrapper(context: Context) {
                     onLog = onLog
                 )
                 onLog("Debian RootFS extraction and filesystem validation completed")
+            } else {
+                onLog("Debian RootFS filesystem validation passed; extraction skipped")
             }
+            onProgress(0.96f)
         } else {
             error("Ubuntu RootFS artifact is unavailable for the selected version or ABI")
         }
