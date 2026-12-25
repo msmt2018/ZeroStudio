@@ -173,7 +173,7 @@ mkdir -p /etc/default
 printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
 printf '%s\n' 'ZeroStudio' > /etc/hostname
 
-echo "[stage] VERIFYING_ROOTFS"
+echo "[stage] VERIFYING_ROOTFS_RUNTIME"
 command -v ldconfig >/dev/null 2>&1 || { echo "glibc ldconfig is missing"; exit 3; }
 ldconfig
 ldconfig -p >/dev/null
@@ -446,12 +446,6 @@ if [ -d /opt/zerostudio/env.d ]; then
 fi
 DEVENV
 fi
-_apt_rootfs
-fi
-if [ "${TERMIX_ENSURE_TOOLCHAIN_PREREQUISITES:-0}" = "1" ]; then
-  ensure_toolchain_prerequisites
-fi
-
 # The installer invokes this script in install-only mode after extraction.
 # Do not start a foreground interactive shell while preparing the RootFS.
 if [ "${TERMIX_INSTALL_ONLY:-0}" = "1" ]; then
