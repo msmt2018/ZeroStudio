@@ -6,7 +6,7 @@ plugins {
 dependencies {
   api(project(":gradle-tooling:gradle-dsl"))
   api(libs.tooling.gradleApi)
-  compileOnly(libs.gradle.kotlin.dsl)
+  compileOnly(gradleApi())
   testImplementation(libs.tests.junit)
 }
 
