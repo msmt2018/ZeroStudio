@@ -1,6 +1,6 @@
 # Gradle 通用 IDE 文档索引
 
-本目录定义 ZeroStudio Gradle 通用 IDE 的产品目标、架构、模块边界、SDK 选型和实施路线。平台层与 Gradle 专项层的 Gradle project 已纳入根构建并配置初始依赖；这不代表所有 IDE 功能已经实现或通过构建验证。
+本目录定义 ZeroStudio Gradle 通用 IDE 的产品目标、架构、模块边界、SDK 选型和实施路线。所有平台层与 Gradle 专项 Gradle project 均由根 settings 纳管，物理目录统一位于 `gradle-tooling/` 下，Gradle project path 使用 `:gradle-tooling:<module>`；这不代表所有 IDE 功能已经实现或通过构建验证。
 
 ## 文档导航
 
