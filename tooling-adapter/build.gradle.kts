@@ -11,6 +11,7 @@ dependencies {
   implementation(project(":gradle-dependency"))
   implementation(project(":gradle-plugin"))
   implementation(project(":gradle-script"))
+  implementation(project(":gradle-declarative"))
   implementation(project(":gradle-compatibility"))
 
   testImplementation(libs.tests.junit)
