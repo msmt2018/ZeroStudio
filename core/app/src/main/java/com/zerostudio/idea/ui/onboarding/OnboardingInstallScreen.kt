@@ -13,6 +13,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -279,54 +280,81 @@ fun OnboardingInstallScreen(
       }
     }
 
-    LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
-      Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-          Text("root@ZeroStudio:~$ bootstrap-all", modifier = Modifier.weight(1f).padding(start = 7.dp), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
-          TerminalSquareActionButton(
-            icon = Icons.Rounded.Keyboard,
-            contentDescription = if (isCmdInputVisible) "收起命令输入" else "输入自定义命令",
-            selected = isCmdInputVisible,
-            onClick = {
-              haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-              onTelemetry("SegmentTick")
-              isCmdInputVisible = !isCmdInputVisible
-            }
-          )
-          TerminalSquareActionButton(
-            icon = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-            contentDescription = if (copied) "已复制日志" else "复制日志",
-            selected = copied,
-            onClick = {
-              val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-              manager.setPrimaryClip(
-                ClipData.newPlainText("ZeroStudio installation log", logs.joinToString("\n"))
-              )
-              copied = true
-            }
-          )
-        }
-        if (terminalSession != null) {
-          EmbeddedTerminalView(
-            session = terminalSession!!,
-            client = terminalViewModel.terminalClient,
-            modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(12.dp))
-          )
-          AnimatedVisibility(visible = isCmdInputVisible) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .background(ZeroStudioExtendedTheme.colors.terminalSurface)
+        .border(
+          1.dp,
+          ZeroStudioExtendedTheme.colors.terminalDivider,
+          RoundedCornerShape(12.dp)
+        )
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+      ) {
+        Icon(
+          Icons.Rounded.Terminal,
+          contentDescription = null,
+          tint = ZeroStudioExtendedTheme.colors.terminalAccent
+        )
+        Text(
+          "root@ZeroStudio:~$ bootstrap-all",
+          modifier = Modifier.weight(1f),
+          style = MaterialTheme.typography.labelSmall,
+          color = ZeroStudioExtendedTheme.colors.terminalAccent,
+          fontFamily = FontFamily.Monospace,
+          maxLines = 1
+        )
+        TerminalSquareActionButton(
+          icon = Icons.Rounded.Keyboard,
+          label = "命令",
+          contentDescription = if (isCmdInputVisible) "收起命令输入" else "输入自定义命令",
+          selected = isCmdInputVisible,
+          onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onTelemetry("SegmentTick")
+            isCmdInputVisible = !isCmdInputVisible
+          }
+        )
+        TerminalSquareActionButton(
+          icon = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+          label = if (copied) "已复制" else "复制",
+          contentDescription = if (copied) "已复制日志" else "复制日志",
+          selected = copied,
+          onClick = {
+            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            manager.setPrimaryClip(
+              ClipData.newPlainText("ZeroStudio installation log", logs.joinToString("\n"))
+            )
+            copied = true
+          }
+        )
+      }
+      HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
+      if (terminalSession != null) {
+        EmbeddedTerminalView(
+          session = terminalSession!!,
+          client = terminalViewModel.terminalClient,
+          modifier = Modifier.fillMaxWidth().height(112.dp)
+        )
+        AnimatedVisibility(visible = isCmdInputVisible) {
+          Column {
+            HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
             Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(ZeroStudioExtendedTheme.colors.terminalSurface)
-                .padding(horizontal = 10.dp, vertical = 7.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
               Text(
                 "$",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
+                color = ZeroStudioExtendedTheme.colors.terminalAccent,
                 fontFamily = FontFamily.Monospace
               )
               BasicTextField(
@@ -340,7 +368,7 @@ fun OnboardingInstallScreen(
                   color = ZeroStudioExtendedTheme.colors.terminalText,
                   fontFamily = FontFamily.Monospace
                 ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                cursorBrush = SolidColor(ZeroStudioExtendedTheme.colors.terminalAccent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { runCustomCmd() }),
                 modifier = Modifier.weight(1f),
@@ -360,49 +388,60 @@ fun OnboardingInstallScreen(
               )
               Box(
                 modifier = Modifier
-                  .size(36.dp)
-                  .clip(RoundedCornerShape(10.dp))
+                  .clip(CircleShape)
                   .background(
-                    when {
-                      commandExecuted -> MaterialTheme.colorScheme.tertiary
-                      canRunCustomCmd -> MaterialTheme.colorScheme.primary
-                      else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    }
+                    if (canRunCustomCmd) ZeroStudioExtendedTheme.colors.terminalAccent
+                    else ZeroStudioExtendedTheme.colors.terminalControlSurface
                   )
-                  .clickable(enabled = canRunCustomCmd) { runCustomCmd() },
+                  .clickable(enabled = canRunCustomCmd) { runCustomCmd() }
+                  .padding(horizontal = 12.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center
               ) {
-                Icon(
-                  if (commandExecuted) Icons.Rounded.Check else Icons.Rounded.PlayArrow,
-                  contentDescription = "执行自定义命令",
-                  tint = when {
-                    commandExecuted -> MaterialTheme.colorScheme.onTertiary
-                    canRunCustomCmd -> MaterialTheme.colorScheme.onPrimary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                Text(
+                  if (commandExecuted) "已发送" else "执行",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = if (canRunCustomCmd) {
+                    ZeroStudioExtendedTheme.colors.terminalOnAccent
+                  } else {
+                    ZeroStudioExtendedTheme.colors.terminalText
                   },
-                  modifier = Modifier.size(18.dp)
+                  fontFamily = FontFamily.Monospace
                 )
               }
             }
           }
-        } else {
-          Column(
-            modifier = Modifier.fillMaxWidth().height(112.dp)
-              .clip(RoundedCornerShape(12.dp))
-              .background(ZeroStudioExtendedTheme.colors.terminalSurface)
-              .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-          ) {
-            if (rootfsUiState.preparationLogs.isNotEmpty()) {
-              rootfsUiState.preparationLogs.takeLast(6).forEach { line ->
-                Text(line, color = ZeroStudioExtendedTheme.colors.terminalText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-              }
-            } else if (logs.isEmpty()) {
-              Text("$ 等待开始安装…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-            } else {
-              logs.takeLast(8).forEach { line ->
-                Text(line, color = ZeroStudioExtendedTheme.colors.terminalText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-              }
+        }
+      } else {
+        Column(
+          modifier = Modifier.fillMaxWidth().height(112.dp).padding(10.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+          if (rootfsUiState.preparationLogs.isNotEmpty()) {
+            rootfsUiState.preparationLogs.takeLast(6).forEach { line ->
+              Text(
+                line,
+                color = ZeroStudioExtendedTheme.colors.terminalText,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2
+              )
+            }
+          } else if (logs.isEmpty()) {
+            Text(
+              "$ 等待开始安装…",
+              color = ZeroStudioExtendedTheme.colors.terminalText,
+              fontFamily = FontFamily.Monospace,
+              style = MaterialTheme.typography.labelSmall
+            )
+          } else {
+            logs.takeLast(8).forEach { line ->
+              Text(
+                line,
+                color = ZeroStudioExtendedTheme.colors.terminalText,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2
+              )
             }
           }
         }
@@ -508,27 +547,38 @@ private fun formatInstallBytes(bytes: Long): String {
 @Composable
 private fun TerminalSquareActionButton(
   icon: ImageVector,
+  label: String,
   contentDescription: String,
   selected: Boolean,
   onClick: () -> Unit
 ) {
-  Box(
+  Row(
     modifier = Modifier
-      .size(36.dp)
-      .clip(RoundedCornerShape(10.dp))
+      .clip(CircleShape)
       .background(
-        if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerHigh
+        if (selected) {
+          ZeroStudioExtendedTheme.colors.terminalAccent.copy(alpha = 0.18f)
+        } else {
+          ZeroStudioExtendedTheme.colors.terminalControlSurface
+        }
       )
-      .clickable(onClick = onClick),
-    contentAlignment = Alignment.Center
+      .clickable(onClick = onClick)
+      .padding(horizontal = 9.dp, vertical = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp)
   ) {
     Icon(
       imageVector = icon,
       contentDescription = contentDescription,
-      tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-      else MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.size(18.dp)
+      tint = if (selected) ZeroStudioExtendedTheme.colors.terminalAccent
+      else ZeroStudioExtendedTheme.colors.terminalText,
+      modifier = Modifier.size(15.dp)
+    )
+    Text(
+      label,
+      style = MaterialTheme.typography.labelSmall,
+      color = if (selected) ZeroStudioExtendedTheme.colors.terminalAccent
+      else ZeroStudioExtendedTheme.colors.terminalText
     )
   }
 }
