@@ -861,7 +861,7 @@ Gradle 官方 Daemon 文档说明：Gradle Client 与 Gradle Daemon 是不同进
 
 ## 14. Next-generation Gradle platform module
 
-The target implementation is being established as the root Gradle subproject `:gradle-tooling` in `gradle/`. Its architecture, subsystem boundaries, Tooling API integration plan, Android ART feasibility PoC, Workspace model, technology adapters, migration stages, and acceptance criteria are defined in [`gradle-tooling/ARCHITECTURE.md`](../gradle/ARCHITECTURE.md).
+The target implementation is being established as the root Gradle subproject `:gradle-tooling` in `gradle-tooling/`. Its architecture, subsystem boundaries, Tooling API integration plan, Android ART feasibility PoC, Workspace model, technology adapters, migration stages, and acceptance criteria are defined in [`gradle-tooling/ARCHITECTURE.md`](../gradle-tooling/ARCHITECTURE.md).
 
 This document remains the **current implementation/source map** for the legacy `tooling/*` modules and their Android Service integration. It must not be read as proof that the new platform has already replaced those paths. During migration:
 
