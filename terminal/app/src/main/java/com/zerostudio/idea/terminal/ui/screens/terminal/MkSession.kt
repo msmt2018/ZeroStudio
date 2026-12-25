@@ -197,6 +197,10 @@ object MkSession {
                     "PRoot exec loader is missing or not executable: ${prootLoader.absolutePath}"
                 }
                 env["PROOT_LOADER"] = prootLoader.absolutePath
+                val prootLoader32 = File(applicationInfo.nativeLibraryDir, "libloader32.so")
+                if (prootLoader32.isFile && prootLoader32.canExecute()) {
+                    env["PROOT_LOADER_32"] = prootLoader32.absolutePath
+                }
             }
 
             localDir().child("stat").apply {
