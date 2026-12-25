@@ -182,23 +182,21 @@ This is a logical package map, not a mandate to create empty packages or dozens 
 
 ## 4.1 Physical Gradle module map
 
-The platform uses a compact Gradle project graph. Technology adapters are one Gradle module with internal package-level contributors. Runtime, Workspace and TestKit form one module group with three cooperating modules. Gradle model and script intelligence are one module.
+The platform uses a compact Gradle project graph. Technology adapters are one Gradle module with internal package-level contributors. Runtime, Workspace and TestKit are all business areas implemented inside the single `:tooling-runtime` module. Gradle model and script intelligence are one module.
 
 | Gradle project path | Project directory | Primary responsibility |
 |---|---|---|
 | `:gradle-tooling` | `gradle-tooling/` | Public integration facade, configuration/composition root, service orchestration and backend selection |
 | `:tooling-api` | `tooling-api/` | Stable Kotlin/JVM contracts: requests, results, handles, capabilities, error taxonomy and lifecycle interfaces |
 | `:tooling-event` | `tooling-event/` | Typed build/output/progress/task/test/diagnostic/lifecycle events and stream contracts |
-| `:tooling-runtime` | `tooling-runtime/` | Tooling API connector, ProjectConnection ownership, build/test/task launchers, cancellation, client runtime and execution lifecycle |
-| `:tooling-runtime:workspace` | `tooling-runtime/workspace/` | Local Workspace identity, relations, generations, persistence, import/sync, normalized project state and invalidation |
-| `:tooling-runtime:testkit` | `tooling-runtime/testkit/` | Fake backends, fixtures, compatibility matrix, architecture tests and integration-test support for the Runtime/Workspace group |
+| `:tooling-runtime` | `tooling-runtime/` | Tooling API connector, ProjectConnection ownership, build/test/task launchers, cancellation, client runtime, execution lifecycle, Workspace business logic and TestKit business logic |
 | `:tooling-model` | `tooling-model/` | Immutable normalized Build/Project/Task/Configuration/Dependency/Artifact/Toolchain models plus Groovy/Kotlin DSL discovery, classpath, symbols, accessors and diagnostics |
 | `:tooling-adapter` | `tooling-adapter/` | All technology adaptation: SPI, capability descriptors, version negotiation, generic Gradle contribution and Java/Kotlin/KMP/Android/Groovy/Scala/Spring/Native/third-party contributors |
 | `:tooling-ui` | `tooling-ui/` | Compose build window, task tree, progress, output, diagnostics, project sync and execution controls |
 
 ### Module-internal package boundaries
 
-These are source/package boundaries, not additional Gradle projects:
+These are source/package boundaries inside their owning Gradle projects, not additional Gradle projects:
 
 ```text
 tooling-adapter/src/main/kotlin/com/zerostudio/idea/tooling/adapter/
@@ -228,22 +226,20 @@ tooling-model/src/main/kotlin/com/zerostudio/idea/tooling/model/
     diagnostics/          Script diagnostics and resolution failures
 
 tooling-runtime/src/main/kotlin/com/zerostudio/idea/tooling/runtime/
-  connection/             Connector factory and ProjectConnection lifecycle
-  execution/              Build/test/task coordinator and operation sessions
+  connection/              Connector factory and ProjectConnection lifecycle
+  execution/               Build/test/task coordinator and operation sessions
   environment/             Effective settings, JVM and distribution selection
   events/                  Runtime event publication and operation correlation
   diagnostics/             Structured execution failures and recovery hints
-
-tooling-runtime/workspace/src/main/kotlin/com/zerostudio/idea/tooling/workspace/
-  entity/                  Local entity identities and records
-  relation/                Typed relationships
-  sync/                    Import, refresh and incremental synchronization
-  storage/                 Persistence and cache boundaries
-
-tooling-runtime/testkit/src/test/
-  fixtures/                Temporary Gradle builds and reusable fixtures
-  compatibility/           Gradle/AGP/JDK compatibility coverage
-  architecture/            Module-boundary and dependency-direction tests
+  workspace/
+    entity/                Local entity identities and records
+    relation/              Typed relationships
+    sync/                  Import, refresh and incremental synchronization
+    storage/               Persistence and cache boundaries
+  testkit/
+    fixtures/              Fake backends and reusable Gradle build fixtures
+    compatibility/         Gradle/AGP/JDK compatibility support
+    architecture/          Architecture and dependency-direction test support
 ```
 
 The exact package root may be aligned with the repository's final namespace conventions during Phase 0; the ownership boundaries above are normative.
@@ -257,8 +253,7 @@ flowchart TD
   MODEL[tooling-model + script]
   ADAPTER[tooling-adapter: SPI + generic + technology contributors]
   RUNTIME[tooling-runtime]
-  WORKSPACE[tooling-runtime:workspace]
-  TEST[tooling-runtime:testkit]
+  RUNTIME[tooling-runtime: execution + workspace + testkit]
   UI[tooling-ui]
   FACADE[gradle-tooling]
 
@@ -268,10 +263,8 @@ flowchart TD
   ADAPTER --> MODEL
   RUNTIME --> API
   RUNTIME --> EVT
-  WORKSPACE --> API
-  WORKSPACE --> EVT
-  WORKSPACE --> MODEL
-  ADAPTER --> WORKSPACE
+  RUNTIME --> MODEL
+  ADAPTER --> RUNTIME
   UI --> API
   UI --> EVT
   UI --> MODEL
@@ -281,17 +274,14 @@ flowchart TD
   FACADE --> WORKSPACE
   FACADE --> ADAPTER
   FACADE --> MODEL
-  TEST -. tests .-> RUNTIME
-  TEST -. tests .-> WORKSPACE
-  TEST -. tests .-> FACADE
 ```
 
 The graph is a dependency policy, not permission to create cyclic convenience dependencies.
 
 1. `:tooling-ui` consumes immutable state and event contracts; it never creates `ProjectConnection` or invokes Tooling API builders directly.
 2. `:tooling-runtime` owns execution and Tooling API connection lifecycles. It must not depend on Workspace implementation, Compose or technology-specific UI.
-3. `:tooling-runtime:workspace` consumes normalized model snapshots and adapter contributions; it never retains live Tooling API objects.
-4. `:tooling-runtime:testkit` provides test support for both Runtime and Workspace. Production modules must not depend on TestKit.
+3. Workspace business logic is implemented in `:tooling-runtime` under the `workspace/` package. It consumes normalized model snapshots and adapter contributions and never retains live Tooling API objects.
+4. TestKit business logic is implemented in `:tooling-runtime` under the `testkit/` package. Keep test fixtures and test-support APIs isolated from production runtime entry points; production code must not depend on test-only fixtures.
 5. `:tooling-adapter` is the only technology-adapter Gradle project. SPI, generic Gradle and each technology contributor are internal packages; no per-technology Gradle subprojects are created.
 6. `:tooling-model` owns both normalized Gradle models and script intelligence. Script parsing/classpath/symbol failures remain independently diagnosable and must not become Gradle execution failures.
 7. AGP implementation dependencies must remain isolated inside the Android contributor package/source set and must not leak into API, model, runtime or UI public contracts.
@@ -302,10 +292,10 @@ The graph is a dependency policy, not permission to create cyclic convenience de
 
 - **Stage A:** establish `:tooling-api`, `:tooling-event`, `:tooling-runtime` and the `:gradle-tooling` facade after the Phase 0 call-site audit.
 - **Stage B:** add `:tooling-model` with both normalized Gradle models and script intelligence.
-- **Stage C:** add `:tooling-runtime:workspace` and `:tooling-runtime:testkit` as the Workspace/TestKit members of the Runtime module group.
+- **Stage C:** implement Workspace and TestKit business areas as package groups inside `:tooling-runtime`; do not create separate Gradle projects or project directories for them.
 - **Stage D:** add the single `:tooling-adapter` project, first SPI and generic contributor, then technology contributors in isolated packages.
 - **Stage E:** add `:tooling-ui` after API/event/model/workspace presentation contracts stabilize.
-- **Stage F:** expand group-level compatibility, performance and architecture tests in `:tooling-runtime:testkit`.
+- **Stage F:** expand group-level compatibility, performance and architecture tests in the Runtime module's `testkit/` package and its Gradle test source sets.
 
 Each Gradle project is added only with its complete `build.gradle.kts`, production/test source, dependency constraints and architecture checks. Do not create per-technology adapter projects or separate script project. The root Version Catalog and Wrapper remain under `gradle/`; that directory is build infrastructure only and is not a project module.
 
