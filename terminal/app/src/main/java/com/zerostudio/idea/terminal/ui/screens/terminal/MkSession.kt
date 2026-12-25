@@ -36,8 +36,10 @@ object MkSession {
         initialCommand: String? = null,
         environmentOverrides: Map<String, String> = emptyMap(),
         runInitialCommandOnHost: Boolean = false,
+        forceRootfsLauncher: Boolean = false,
     ): TerminalSession {
         with(context) {
+            val sessionPendingCommand = if (forceRootfsLauncher) null else sessionPendingCommand
             // Make the same IDE toolchain environment available to every terminal
             // session. Rootfs-specific values are layered on top below so guest HOME,
             // PATH and loader paths remain isolated from the Android host.
@@ -70,7 +72,7 @@ object MkSession {
                 WorkingMode.DEBIAN_ROOT -> filesDir.path
                 else -> alpineHomeDir().path
             }
-            val workingDir = pendingCommand?.workingDir ?: defaultWorkingDir
+            val workingDir = sessionPendingCommand?.workingDir ?: defaultWorkingDir
 
             val initFile: File = localBinDir().child("init-host")
 
@@ -191,16 +193,16 @@ object MkSession {
                 }
             }
 
-            pendingCommand?.rootfsCommand?.let { env["TERMIX_ROOTFS_COMMAND"] = it }
+            sessionPendingCommand?.rootfsCommand?.let { env["TERMIX_ROOTFS_COMMAND"] = it }
             initialCommand?.takeIf { it.isNotBlank() && !runInitialCommandOnHost }?.let { command ->
-                require(pendingCommand?.rootfsCommand == null) {
+                require(sessionPendingCommand?.rootfsCommand == null) {
                     "An initial command cannot be combined with a legacy pending rootfs command"
                 }
                 env["TERMIX_ROOTFS_COMMAND"] = command
             }
-            pendingCommand?.env?.let { Environment.putAssignments(env, it.asList()) }
+            sessionPendingCommand?.env?.let { Environment.putAssignments(env, it.asList()) }
 
-            pendingCommand?.env?.forEach { entry ->
+            sessionPendingCommand?.env?.forEach { entry ->
                 val separator = entry.indexOf('=')
                 if (separator > 0) {
                     env[entry.substring(0, separator)] = entry.substring(separator + 1)
@@ -248,7 +250,7 @@ object MkSession {
             val shell = if (runInitialCommandOnHost && !initialCommand.isNullOrBlank()) {
                 args = arrayOf("-c", initialCommand)
                 "/system/bin/sh"
-            } else if (pendingCommand == null || pendingCommand?.rootfsCommand != null || initialCommand != null) {
+            } else if (sessionPendingCommand == null || sessionPendingCommand?.rootfsCommand != null || initialCommand != null) {
                 val init = when (workingMode) {
                     WorkingMode.ALPINE -> initFile
                     WorkingMode.ALPINE_ROOT -> localBinDir().child("init-root")
@@ -261,7 +263,7 @@ object MkSession {
                     else -> null
                 }
                 val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")
-                val pulseServer = if (pendingCommand?.rootfsCommand == null && initialCommand == null && PulseAudioServer.supportsMode(workingMode)) {
+                val pulseServer = if (sessionPendingCommand?.rootfsCommand == null && initialCommand == null && PulseAudioServer.supportsMode(workingMode)) {
                     PulseAudioServer.start(context, readyFile)
                 } else {
                     null
@@ -288,8 +290,8 @@ object MkSession {
                 }
                 "/system/bin/sh"
             } else{
-                args = pendingCommand!!.args
-                pendingCommand!!.shell
+                args = sessionPendingCommand!!.args
+                sessionPendingCommand!!.shell
             }
 
             pendingCommand = null
