@@ -21,6 +21,8 @@ object DebianRootfsInstaller {
         context: Context,
         artifact: DebianRootfsArtifact,
         archive: File,
+        runtimeBackend: String = RootfsRuntimeBackend.PROOT.id,
+        onStage: (String) -> Unit = {},
         onLog: (String) -> Unit = {},
     ) {
         require(archive.isFile) { "Debian rootfs archive not found: ${archive.absolutePath}" }
@@ -163,13 +165,125 @@ object DebianRootfsInstaller {
             }
             File(rootfsDir, artifact.readyMarkerName).writeText("installed\n")
             if (backupDir.exists()) backupDir.deleteRecursively()
-            onLog("Debian ${artifact.release} rootfs installed and validated")
+            onLog("Debian ${artifact.release} archive extracted and filesystem activated")
+            initialize(context, artifact, runtimeBackend, onStage, onLog)
         } catch (error: Exception) {
             if (stagingDir.exists()) stagingDir.deleteRecursively()
             throw error
         } finally {
             if (tempDir.exists()) tempDir.deleteRecursively()
         }
+    }
+
+    fun initialize(
+        context: Context,
+        artifact: DebianRootfsArtifact,
+        runtimeBackend: String = RootfsRuntimeBackend.PROOT.id,
+        onStage: (String) -> Unit = {},
+        onLog: (String) -> Unit = {},
+    ) {
+        require(isInstalled(context, artifact)) {
+            "Cannot initialize Debian before its verified extraction is complete"
+        }
+        Environment.init(context.applicationContext)
+        val filesDir = context.filesDir
+        val prefix = filesDir.parentFile
+            ?: throw IllegalStateException("Unable to resolve terminal PREFIX directory")
+        val localBin = File(prefix, "local/bin").apply { mkdirs() }
+        val localLib = File(prefix, "local/lib").apply { mkdirs() }
+        val tempDir = File(prefix, "tmp/debian-rootfs-init").apply { mkdirs() }
+        if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
+            ProRootRuntime.installFromPackage(context)
+        }
+        val script = File(localBin, "init-glibc-host")
+        context.assets.open("init-glibc-host.sh").use { input ->
+            script.outputStream().use { output -> input.copyTo(output) }
+        }
+        check(script.setExecutable(true, false) || script.canExecute()) {
+            "Unable to make shared Rootfs initializer executable"
+        }
+        val linker = if (File("/system/bin/linker64").isFile) {
+            "/system/bin/linker64"
+        } else {
+            "/system/bin/linker"
+        }
+        val processBuilder = ProcessBuilder("/system/bin/sh", script.absolutePath)
+            .directory(prefix)
+            .redirectErrorStream(true)
+        processBuilder.environment().apply {
+            clear()
+            Environment.putEnvironment(this, false)
+            put("TERMIX_PREFIX", prefix.absolutePath)
+            put("TERMIX_ROOTFS_ID", artifact.rootfsId)
+            put("TERMIX_ROOTFS_DISTRIBUTION", "debian")
+            put("TERMIX_ROOTFS_ARCHIVE", artifact.localArchiveFileName)
+            put("TERMIX_ROOTFS_RUNTIME", runtimeBackend)
+            put("TERMIX_BOOTSTRAP_APT", "1")
+            put("TERMIX_INSTALL_ONLY", "1")
+            put("LINKER", linker)
+            put("PROOT_TMP_DIR", tempDir.absolutePath)
+            if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
+                put("PROROOT_TMP_DIR", tempDir.absolutePath)
+            }
+            put("LD_LIBRARY_PATH", "${filesDir.absolutePath}:${localLib.absolutePath}")
+            put(
+                "PATH",
+                Environment.buildPath(
+                    "/system/bin",
+                    "/system/xbin",
+                    localBin.absolutePath,
+                    get("PATH"),
+                ),
+            )
+            put("TERM", "xterm-256color")
+            put("LANG", "C.UTF-8")
+        }
+        onStage("ACTIVATING_ROOTFS")
+        try {
+            val process = processBuilder.start()
+            val output = StringBuilder()
+            val reader = Thread({
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(output) { output.appendLine(line) }
+                        if (line.startsWith("[stage] ")) {
+                            onStage(line.removePrefix("[stage] ").trim())
+                        }
+                        onLog(line)
+                    }
+                }
+            }, "DebianRootfsInitializer-output").apply {
+                isDaemon = true
+                start()
+            }
+            val finished = process.waitFor(INSTALL_TIMEOUT_MINUTES, TimeUnit.MINUTES)
+            if (!finished) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(1_000)
+                throw IllegalStateException("Debian Rootfs initialization timed out")
+            }
+            reader.join(2_000)
+            if (process.exitValue() != 0) {
+                val detail = synchronized(output) { output.toString().trim() }
+                throw IllegalStateException(
+                    "Debian Rootfs initialization failed (exit ${process.exitValue()})" +
+                        if (detail.isBlank()) "" else ":\\n$detail"
+                )
+            }
+            check(isInitialized(context, artifact)) {
+                "Debian Rootfs initialization exited successfully without its APT readiness marker"
+            }
+            onLog("Debian ${artifact.release} Rootfs APT and runtime initialization completed")
+        } finally {
+            if (tempDir.exists()) tempDir.deleteRecursively()
+        }
+    }
+
+    fun isInitialized(context: Context, artifact: DebianRootfsArtifact): Boolean {
+        return isInstalled(context, artifact) &&
+            File(context.filesDir, artifact.rootfsRelativePath)
+                .resolve(".zerostudio-apt-bootstrap-ready").isFile
     }
 
     fun isInstalled(context: Context, artifact: DebianRootfsArtifact): Boolean {

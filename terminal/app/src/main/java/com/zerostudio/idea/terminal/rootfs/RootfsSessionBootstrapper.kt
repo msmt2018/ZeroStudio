@@ -184,11 +184,26 @@ class RootfsSessionBootstrapper(context: Context) {
                     context = appContext,
                     artifact = artifact,
                     archive = archive,
+                    runtimeBackend = backendId,
+                    onStage = onStage,
                     onLog = onLog
                 )
-                onLog("Debian RootFS extraction and filesystem validation completed")
+                onLog("Debian Rootfs extraction, activation, APT update and base package installation completed")
+            } else if (!DebianRootfsInstaller.isInitialized(appContext, artifact)) {
+                onStage("INITIALIZING_ROOTFS")
+                onLog("Resuming Debian Rootfs APT and runtime initialization")
+                DebianRootfsInstaller.initialize(
+                    context = appContext,
+                    artifact = artifact,
+                    runtimeBackend = backendId,
+                    onStage = onStage,
+                    onLog = onLog
+                )
             } else {
-                onLog("Debian RootFS filesystem validation passed; extraction skipped")
+                onLog("Reusing fully initialized Debian Rootfs; extraction and APT bootstrap skipped")
+            }
+            check(DebianRootfsInstaller.isInitialized(appContext, artifact)) {
+                "Debian Rootfs initialization marker is missing after installation"
             }
             onProgress(0.96f)
         } else {
