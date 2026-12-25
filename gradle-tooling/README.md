@@ -37,3 +37,7 @@ The repository's `gradle/` directory remains reserved for:
 - Other root Gradle infrastructure and shared build metadata.
 
 The new project implementation lives in `gradle-tooling/`. Do not move or replace the Version Catalog or Wrapper files.
+
+## Documentation
+
+The complete Gradle IDE product, architecture, SDK inventory, development roadmap, dependency policy and per-module responsibility documents are maintained in [`docs/README.md`](docs/README.md).
