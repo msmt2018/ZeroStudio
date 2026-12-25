@@ -252,7 +252,6 @@ flowchart TD
   EVT[tooling-event]
   MODEL[tooling-model + script]
   ADAPTER[tooling-adapter: SPI + generic + technology contributors]
-  RUNTIME[tooling-runtime]
   RUNTIME[tooling-runtime: execution + workspace + testkit]
   UI[tooling-ui]
   FACADE[gradle-tooling]
@@ -264,14 +263,13 @@ flowchart TD
   RUNTIME --> API
   RUNTIME --> EVT
   RUNTIME --> MODEL
-  ADAPTER --> RUNTIME
   UI --> API
   UI --> EVT
   UI --> MODEL
-  UI --> WORKSPACE
+  UI --> MODEL
   FACADE --> API
   FACADE --> RUNTIME
-  FACADE --> WORKSPACE
+  FACADE --> RUNTIME
   FACADE --> ADAPTER
   FACADE --> MODEL
 ```
@@ -279,9 +277,9 @@ flowchart TD
 The graph is a dependency policy, not permission to create cyclic convenience dependencies.
 
 1. `:tooling-ui` consumes immutable state and event contracts; it never creates `ProjectConnection` or invokes Tooling API builders directly.
-2. `:tooling-runtime` owns execution and Tooling API connection lifecycles. It must not depend on Workspace implementation, Compose or technology-specific UI.
+2. `:tooling-runtime` owns execution, Workspace and TestKit business logic in separate package areas. Execution/connection code must not couple to Workspace persistence internals, Compose or technology-specific UI.
 3. Workspace business logic is implemented in `:tooling-runtime` under the `workspace/` package. It consumes normalized model snapshots and adapter contributions and never retains live Tooling API objects.
-4. TestKit business logic is implemented in `:tooling-runtime` under the `testkit/` package. Keep test fixtures and test-support APIs isolated from production runtime entry points; production code must not depend on test-only fixtures.
+4. TestKit-related business and support logic is implemented in `:tooling-runtime` under the `testkit/` package. Keep test fixtures and test-support APIs isolated from production runtime entry points; production code must not depend on test-only fixtures.
 5. `:tooling-adapter` is the only technology-adapter Gradle project. SPI, generic Gradle and each technology contributor are internal packages; no per-technology Gradle subprojects are created.
 6. `:tooling-model` owns both normalized Gradle models and script intelligence. Script parsing/classpath/symbol failures remain independently diagnosable and must not become Gradle execution failures.
 7. AGP implementation dependencies must remain isolated inside the Android contributor package/source set and must not leak into API, model, runtime or UI public contracts.
