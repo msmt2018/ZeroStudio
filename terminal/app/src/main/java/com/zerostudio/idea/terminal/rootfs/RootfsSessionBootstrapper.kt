@@ -87,11 +87,22 @@ class RootfsSessionBootstrapper(context: Context) {
         }
 
         val isDebian = workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
-        val rootfsAlreadyReady = Rootfs.isFilesDownloaded(workingMode)
+        val catalogArtifact = Rootfs.rootfsArtifact(workingMode)
+        val legacyDebianArtifact = if (catalogArtifact == null && isDebian) {
+            Rootfs.debianArtifact(workingMode)
+        } else {
+            null
+        }
+        // Rootfs readiness is independent of the PRoot runtime. A missing runtime
+        // must not force a second download of an already-installed distribution.
+        val rootfsAlreadyReady = when {
+            catalogArtifact != null -> RootfsInstaller.isInstalled(appContext, catalogArtifact)
+            legacyDebianArtifact != null -> DebianRootfsInstaller.isInstalled(appContext, legacyDebianArtifact)
+            else -> false
+        }
         val rootfsId: String
         val distribution: String
         val archiveName: String
-        val catalogArtifact = Rootfs.rootfsArtifact(workingMode)
         if (catalogArtifact != null) {
             rootfsId = catalogArtifact.rootfsId
             distribution = catalogArtifact.distribution
@@ -127,7 +138,7 @@ class RootfsSessionBootstrapper(context: Context) {
             }
         } else if (isDebian) {
             // Compatibility path for installations created before catalog URLs were persisted.
-            val artifact = Rootfs.debianArtifact(workingMode)
+            val artifact = legacyDebianArtifact
                 ?: error("Debian RootFS artifact is unavailable for the selected ABI")
             rootfsId = artifact.rootfsId
             distribution = "debian"
@@ -185,7 +196,7 @@ class RootfsSessionBootstrapper(context: Context) {
         }
         onProgress(1f)
         onStage("CREATING_PTY")
-        onLog("RootFS inputs are verified; installation will run inside terminal:app PTY")
+        onLog("RootFS is installed and validated; opening an interactive terminal:app session")
         RootfsSessionLaunchConfig(
             rootfsId = rootfsId,
             distribution = distribution,
