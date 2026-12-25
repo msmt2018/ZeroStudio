@@ -259,6 +259,12 @@ fun OnboardingInstallScreen(
               ToolchainDeploymentPhase.DOWNLOADING_RUNTIME,
               ToolchainDeploymentPhase.DOWNLOADING_ROOTFS,
               ToolchainDeploymentPhase.VERIFYING_ROOTFS,
+              ToolchainDeploymentPhase.EXTRACTING_ROOTFS,
+              ToolchainDeploymentPhase.ACTIVATING_ROOTFS,
+              ToolchainDeploymentPhase.CONFIGURING_APT,
+              ToolchainDeploymentPhase.INSTALLING_BASE_PACKAGES,
+              ToolchainDeploymentPhase.VERIFYING_ROOTFS_RUNTIME,
+              ToolchainDeploymentPhase.REGISTERING_ENVIRONMENT,
               ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             ),
             rootfsReady || installState.phase in setOf(
@@ -270,7 +276,15 @@ fun OnboardingInstallScreen(
           )
           StepStatus(
             "初始化",
-            isInstalling && installState.phase == ToolchainDeploymentPhase.INITIALIZING_ROOTFS,
+            isInstalling && installState.phase in setOf(
+              ToolchainDeploymentPhase.EXTRACTING_ROOTFS,
+              ToolchainDeploymentPhase.ACTIVATING_ROOTFS,
+              ToolchainDeploymentPhase.CONFIGURING_APT,
+              ToolchainDeploymentPhase.INSTALLING_BASE_PACKAGES,
+              ToolchainDeploymentPhase.VERIFYING_ROOTFS_RUNTIME,
+              ToolchainDeploymentPhase.REGISTERING_ENVIRONMENT,
+              ToolchainDeploymentPhase.INITIALIZING_ROOTFS
+            ),
             installState.phase in setOf(
               ToolchainDeploymentPhase.INSTALLING_JDK,
               ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK,

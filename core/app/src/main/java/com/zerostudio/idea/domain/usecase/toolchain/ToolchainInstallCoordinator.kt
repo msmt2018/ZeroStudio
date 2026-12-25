@@ -30,7 +30,7 @@ enum class ToolchainDeploymentPhase(val label: String) {
   ACTIVATING_ROOTFS("激活 Rootfs 目录与软链接"),
   CONFIGURING_APT("配置 apt 并更新索引"),
   INSTALLING_BASE_PACKAGES("安装 Rootfs 基础软件包"),
-  VERIFYING_ROOTFS("验证 glibc 与系统运行时"),
+  VERIFYING_ROOTFS_RUNTIME("验证 glibc 与系统运行时"),
   REGISTERING_ENVIRONMENT("注册共享开发环境"),
   CREATING_PTY("创建终端会话"),
   INITIALIZING_ROOTFS("初始化 Rootfs"),
@@ -138,7 +138,7 @@ class ToolchainInstallCoordinator(context: Context) {
             "ACTIVATING_ROOTFS" -> ToolchainDeploymentPhase.ACTIVATING_ROOTFS
             "CONFIGURING_APT" -> ToolchainDeploymentPhase.CONFIGURING_APT
             "INSTALLING_BASE_PACKAGES" -> ToolchainDeploymentPhase.INSTALLING_BASE_PACKAGES
-            "VERIFYING_ROOTFS" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS
+            "VERIFYING_ROOTFS_RUNTIME" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS_RUNTIME
             "REGISTERING_ENVIRONMENT" -> ToolchainDeploymentPhase.REGISTERING_ENVIRONMENT
             "CREATING_PTY" -> ToolchainDeploymentPhase.CREATING_PTY
             else -> ToolchainDeploymentPhase.PREPARING_RUNTIME

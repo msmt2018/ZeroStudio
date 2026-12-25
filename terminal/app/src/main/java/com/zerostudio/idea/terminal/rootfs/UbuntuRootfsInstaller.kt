@@ -8,9 +8,9 @@ import com.zerostudio.idea.utils.Environment
 import org.tukaani.xz.XZInputStream
 
 /**
- * Executes the same Linux Rootfs bootstrap script used by terminal sessions, but in
- * install-only mode. This keeps first-run extraction out of the interactive
- * shell startup path and gives the downloader a reliable installation result.
+ * Installs and initializes a verified Linux Rootfs before the interactive PTY
+ * is opened. Extraction, APT configuration, base packages and runtime validation
+ * are performed by the shared host bootstrap script.
  */
 object RootfsInstaller {
     private const val INSTALL_TIMEOUT_MINUTES = 45L
