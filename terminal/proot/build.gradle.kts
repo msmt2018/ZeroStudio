@@ -9,7 +9,7 @@ val generatedProotJniLibs = layout.buildDirectory.dir("generated/proot-jniLibs")
 extensions.configure<LibraryExtension> {
     namespace = "com.zerostudio.idea"
 
-    sourceSets.getByName("main").jniLibs.srcDir(generatedProotJniLibs)
+    sourceSets.getByName("main").jniLibs.directories.add(generatedProotJniLibs.get().asFile.absolutePath)
 
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
