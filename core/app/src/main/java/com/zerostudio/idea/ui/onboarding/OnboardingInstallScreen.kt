@@ -29,7 +29,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,25 +37,20 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Inventory2
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -64,8 +58,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Alignment
@@ -91,7 +85,6 @@ import com.zerostudio.idea.terminal.ui.components.EmbeddedTerminalView
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingInstallScreen(
   setupViewModel: ToolchainInstallViewModel,
@@ -107,8 +100,6 @@ fun OnboardingInstallScreen(
   onTelemetry: (String) -> Unit
 ) {
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
-  val tooltipState = rememberTooltipState()
   val installState by setupViewModel.installState.collectAsStateWithLifecycle()
   val terminalSession by terminalViewModel.terminalSession.collectAsStateWithLifecycle()
   val terminalPaused by terminalViewModel.terminalPaused.collectAsStateWithLifecycle()
@@ -121,6 +112,7 @@ fun OnboardingInstallScreen(
   var copied by remember { mutableStateOf(false) }
   var isCmdInputVisible by rememberSaveable { mutableStateOf(false) }
   var customCmdInput by rememberSaveable { mutableStateOf("") }
+  var commandExecuted by rememberSaveable { mutableStateOf(false) }
   val haptic = LocalHapticFeedback.current
   val keyboardController = LocalSoftwareKeyboardController.current
   val canRunCustomCmd = customCmdInput.isNotBlank() && terminalSession?.isRunning == true && !terminalPaused
@@ -131,6 +123,7 @@ fun OnboardingInstallScreen(
       onTelemetry("ToggleOn")
       if (terminalViewModel.sendTerminalInput(command + "\n")) {
         customCmdInput = ""
+        commandExecuted = true
         keyboardController?.hide()
       }
     }
@@ -140,6 +133,12 @@ fun OnboardingInstallScreen(
     if (copied) {
       delay(1500)
       copied = false
+    }
+  }
+  LaunchedEffect(commandExecuted) {
+    if (commandExecuted) {
+      delay(1200)
+      commandExecuted = false
     }
   }
   val stateLabel = when {
@@ -279,129 +278,28 @@ fun OnboardingInstallScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
           Text("root@ZeroStudio:~$ bootstrap-all", modifier = Modifier.weight(1f).padding(start = 7.dp), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
-          TooltipBox(
-            positionProvider = TooltipDefaults.rememberRichTooltipPositionProvider(),
-            tooltip = {
-              RichTooltip(title = { Text("PTY 会话用途") }) {
-                Column(
-                  modifier = Modifier.widthIn(max = 300.dp),
-                  verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                  Text(
-                    "该 PTY 会话运行在所选 proot/chroot Rootfs 中，用于执行 Rootfs 解包、APT 初始化、SDKMAN JDK 安装，以及 Android SDK、NDK 和 CMake 工具链配置。",
-                    style = MaterialTheme.typography.bodySmall
-                  )
-                  Text(
-                    "安装期间可查看当前会话输出，也可以直接向同一个 PTY 会话发送自定义命令。",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                  )
-                  HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                  Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                  ) {
-                    Text(
-                      "自定义命令",
-                      style = MaterialTheme.typography.labelMedium,
-                      color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                      if (isCmdInputVisible) "收起" else "输入命令",
-                      modifier = Modifier
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable {
-                          haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                          onTelemetry("SegmentTick")
-                          isCmdInputVisible = !isCmdInputVisible
-                        }
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                      style = MaterialTheme.typography.labelSmall,
-                      color = MaterialTheme.colorScheme.primary
-                    )
-                  }
-                  AnimatedVisibility(visible = isCmdInputVisible) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                      HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                      Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                      ) {
-                        Text(
-                          "$",
-                          style = MaterialTheme.typography.bodySmall,
-                          color = MaterialTheme.colorScheme.primary
-                        )
-                        BasicTextField(
-                          value = customCmdInput,
-                          onValueChange = { customCmdInput = it },
-                          singleLine = true,
-                          textStyle = MaterialTheme.typography.bodySmall.copy(
-                            color = ZeroStudioExtendedTheme.colors.terminalText
-                          ),
-                          cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                          keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                          keyboardActions = KeyboardActions(onSend = { runCustomCmd() }),
-                          modifier = Modifier.weight(1f),
-                          decorationBox = { innerTextField ->
-                            Box {
-                              if (customCmdInput.isEmpty()) {
-                                Text(
-                                  text = "输入命令，例如 uname -m",
-                                  style = MaterialTheme.typography.bodySmall,
-                                  color = ZeroStudioExtendedTheme.colors.terminalText.copy(alpha = 0.5f)
-                                )
-                              }
-                              innerTextField()
-                            }
-                          }
-                        )
-                        Text(
-                          text = "执行",
-                          style = MaterialTheme.typography.bodySmall,
-                          color = if (canRunCustomCmd) {
-                            MaterialTheme.colorScheme.onPrimary
-                          } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                          },
-                          modifier = Modifier
-                            .clip(CircleShape)
-                            .background(
-                              if (canRunCustomCmd) MaterialTheme.colorScheme.primary
-                              else MaterialTheme.colorScheme.surfaceContainerHigh
-                            )
-                            .clickable(enabled = canRunCustomCmd) { runCustomCmd() }
-                            .padding(horizontal = 10.dp, vertical = 3.dp)
-                        )
-                      }
-                    }
-                  }
-                  if (terminalSession?.isRunning != true) {
-                    Text(
-                      "PTY 会话启动后即可执行自定义命令。",
-                      style = MaterialTheme.typography.labelSmall,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                  }
-                }
-              }
-            },
-            state = tooltipState
-          ) {
-            IconButton(onClick = { scope.launch { tooltipState.show() } }) {
-              Icon(Icons.Rounded.Info, contentDescription = "PTY 会话用途说明", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+          TerminalSquareActionButton(
+            icon = Icons.Rounded.Keyboard,
+            contentDescription = if (isCmdInputVisible) "收起命令输入" else "输入自定义命令",
+            selected = isCmdInputVisible,
+            onClick = {
+              haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+              onTelemetry("SegmentTick")
+              isCmdInputVisible = !isCmdInputVisible
             }
-          }
-          IconButton(onClick = {
-            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            manager.setPrimaryClip(ClipData.newPlainText("ZeroStudio installation log", logs.joinToString("\n")))
-            copied = true
-          }) {
-            Icon(if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy, contentDescription = if (copied) "已复制日志" else "复制日志")
-          }
+          )
+          TerminalSquareActionButton(
+            icon = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+            contentDescription = if (copied) "已复制日志" else "复制日志",
+            selected = copied,
+            onClick = {
+              val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+              manager.setPrimaryClip(
+                ClipData.newPlainText("ZeroStudio installation log", logs.joinToString("\n"))
+              )
+              copied = true
+            }
+          )
         }
         if (terminalSession != null) {
           EmbeddedTerminalView(
@@ -409,6 +307,78 @@ fun OnboardingInstallScreen(
             client = terminalViewModel.terminalClient,
             modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp))
           )
+          AnimatedVisibility(visible = isCmdInputVisible) {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(ZeroStudioExtendedTheme.colors.terminalSurface)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+              Text(
+                "$",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontFamily = FontFamily.Monospace
+              )
+              BasicTextField(
+                value = customCmdInput,
+                onValueChange = {
+                  customCmdInput = it
+                  commandExecuted = false
+                },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall.copy(
+                  color = ZeroStudioExtendedTheme.colors.terminalText,
+                  fontFamily = FontFamily.Monospace
+                ),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { runCustomCmd() }),
+                modifier = Modifier.weight(1f),
+                decorationBox = { innerTextField ->
+                  Box {
+                    if (customCmdInput.isEmpty()) {
+                      Text(
+                        "输入命令，例如 uname -m",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ZeroStudioExtendedTheme.colors.terminalText.copy(alpha = 0.55f),
+                        fontFamily = FontFamily.Monospace
+                      )
+                    }
+                    innerTextField()
+                  }
+                }
+              )
+              Box(
+                modifier = Modifier
+                  .size(36.dp)
+                  .clip(RoundedCornerShape(10.dp))
+                  .background(
+                    when {
+                      commandExecuted -> MaterialTheme.colorScheme.tertiary
+                      canRunCustomCmd -> MaterialTheme.colorScheme.primary
+                      else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    }
+                  )
+                  .clickable(enabled = canRunCustomCmd) { runCustomCmd() },
+                contentAlignment = Alignment.Center
+              ) {
+                Icon(
+                  if (commandExecuted) Icons.Rounded.Check else Icons.Rounded.PlayArrow,
+                  contentDescription = "执行自定义命令",
+                  tint = when {
+                    commandExecuted -> MaterialTheme.colorScheme.onTertiary
+                    canRunCustomCmd -> MaterialTheme.colorScheme.onPrimary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                  },
+                  modifier = Modifier.size(18.dp)
+                )
+              }
+            }
+          }
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
@@ -545,6 +515,34 @@ private fun formatInstallBytes(bytes: Long): String {
     unit++
   }
   return String.format(java.util.Locale.ROOT, "%.1f %s", value, units[unit])
+}
+
+@Composable
+private fun TerminalSquareActionButton(
+  icon: ImageVector,
+  contentDescription: String,
+  selected: Boolean,
+  onClick: () -> Unit
+) {
+  Box(
+    modifier = Modifier
+      .size(36.dp)
+      .clip(RoundedCornerShape(10.dp))
+      .background(
+        if (selected) MaterialTheme.colorScheme.primaryContainer
+        else MaterialTheme.colorScheme.surfaceContainerHigh
+      )
+      .clickable(onClick = onClick),
+    contentAlignment = Alignment.Center
+  ) {
+    Icon(
+      imageVector = icon,
+      contentDescription = contentDescription,
+      tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+      else MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.size(18.dp)
+    )
+  }
 }
 
 @Composable
