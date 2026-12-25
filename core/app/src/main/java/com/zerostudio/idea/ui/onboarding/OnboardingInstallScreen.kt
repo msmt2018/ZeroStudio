@@ -261,7 +261,7 @@ fun OnboardingInstallScreen(
             )
           )
           StepStatus(
-            "解压",
+            "初始化",
             isInstalling && installState.phase == ToolchainDeploymentPhase.INITIALIZING_ROOTFS,
             installState.phase in setOf(
               ToolchainDeploymentPhase.INSTALLING_JDK,
