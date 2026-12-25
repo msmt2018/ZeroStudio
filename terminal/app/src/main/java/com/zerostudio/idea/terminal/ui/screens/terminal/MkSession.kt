@@ -172,6 +172,13 @@ object MkSession {
             rootfsArtifact?.let { artifact ->
                 env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
+                if (artifact.release.contains("minimal", ignoreCase = true)) {
+                    // Ubuntu Base minimal needs one-time package-index/tool bootstrap.
+                    // Standard WSL and Debian images are usable immediately.
+                    env["TERMIX_BOOTSTRAP_APT"] = "1"
+                } else {
+                    env.remove("TERMIX_BOOTSTRAP_APT")
+                }
             }
 
             debianArtifact?.let { artifact ->
