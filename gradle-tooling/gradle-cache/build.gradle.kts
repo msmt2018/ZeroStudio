@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-  api(project(":tooling-api"))
+  api(project(":gradle-tooling:tooling-api"))
   api(libs.gradle.build.cache.spi)
   // These implementation artifacts are isolated from the public cache API.
   compileOnly(libs.gradle.hashing)
