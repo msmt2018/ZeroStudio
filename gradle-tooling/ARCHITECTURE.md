@@ -123,7 +123,7 @@ Contributors may enrich Workspace entities or expose feature-specific queries. T
 Start as one Gradle subproject and enforce package/API boundaries. Split into additional Gradle subprojects only when dependency direction, release cadence, runtime isolation, or test isolation justifies it.
 
 ```text
-gradle/src/main/kotlin/com/zerostudio/idea/gradle/
+gradle-tooling/src/main/kotlin/com/zerostudio/idea/gradle/
   api/                 Stable facade, request/result contracts, opaque handles
   connection/          Connector factory and ProjectConnection lifecycle
   execution/            Build/test/task coordinator and operation sessions
@@ -267,7 +267,7 @@ The graph is a dependency policy, not permission to create cyclic convenience de
 - **Stage E:** create `:tooling-ui` after state/event contracts stabilize; migrate Compose presentation without importing runtime implementation.
 - **Stage F:** consolidate `:tooling-testkit` and compatibility/architecture tests across the new module graph.
 
-Each stage must add its module directory, complete `build.gradle.kts`, tests and dependency constraints together. Do not add empty Gradle projects or include paths before the corresponding source/API is ready. The root Version Catalog and Wrapper remain under `gradle/`; that directory is build infrastructure only and is not a project module.
+Each stage must add its module directory, complete `build.gradle.kts`, tests and dependency constraints together. Do not add empty Gradle projects or include paths before the corresponding source/API is ready. The root Version Catalog and Wrapper remain under `gradle-tooling/`; that directory is build infrastructure only and is not a project module.
 
 ---
 
@@ -330,7 +330,7 @@ Groovy DSL and Kotlin DSL are first-class but independent from Android DTOs.
 
 ## 9. Existing repository migration boundary
 
-The current production implementation remains under `tooling/` and `core/app`. The new `:gradle` module must not depend on those modules as its core contract.
+The current production implementation remains under `tooling/` and `core/app`. The new `:gradle-tooling` module must not depend on those modules as its core contract.
 
 | Existing implementation | New platform destination |
 |---|---|
