@@ -14,10 +14,10 @@ extensions.configure<LibraryExtension> {
 }
 
 dependencies {
-  api(project(":tooling-api"))
-  implementation(project(":tooling-event"))
-  implementation(project(":tooling-model"))
-  implementation(project(":gradle-tooling"))
+  api(project(":gradle-tooling:tooling-api"))
+  implementation(project(":gradle-tooling:tooling-event"))
+  implementation(project(":gradle-tooling:tooling-model"))
+  implementation(project(":gradle-tooling:gradle-tooling"))
 
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.compose.ui)
