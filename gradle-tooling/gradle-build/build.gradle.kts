@@ -4,9 +4,9 @@ plugins {
 }
 
 dependencies {
-  api(project(":tooling-api"))
-  implementation(project(":gradle-core"))
-  implementation(project(":gradle-tooling-api"))
-  implementation(project(":gradle-model"))
+  api(project(":gradle-tooling:tooling-api"))
+  implementation(project(":gradle-tooling:gradle-core"))
+  implementation(project(":gradle-tooling:gradle-tooling-api"))
+  implementation(project(":gradle-tooling:gradle-model"))
   testImplementation(libs.tests.junit)
 }
