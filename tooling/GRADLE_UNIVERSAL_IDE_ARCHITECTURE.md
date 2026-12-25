@@ -1708,7 +1708,7 @@ ZeroStudio 应演进为：
 
 ## Implementation module and architecture authority
 
-The executable implementation is being staged in the root Gradle subproject `:gradle` (`gradle/`). The complete module architecture and delivery gates are maintained in [`gradle/ARCHITECTURE.md`](../gradle/ARCHITECTURE.md).
+The executable implementation is being staged in the root Gradle subproject `:gradle-tooling` (`gradle/`). The complete module architecture and delivery gates are maintained in [`gradle-tooling/ARCHITECTURE.md`](../gradle/ARCHITECTURE.md).
 
 The module begins as one Kotlin/JVM library with strict package boundaries. Logical subsystems are not automatically split into dozens of Gradle projects; physical module boundaries will be introduced only when runtime isolation, dependency direction, testing, or release lifecycle requires them.
 
