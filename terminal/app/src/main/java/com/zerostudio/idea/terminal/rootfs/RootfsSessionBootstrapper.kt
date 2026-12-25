@@ -111,6 +111,9 @@ class RootfsSessionBootstrapper(context: Context) {
             if (rootfsAlreadyReady) {
                 onLog("Reusing installed ${catalogArtifact.distribution} RootFS; archive download is not required")
             } else {
+                check(catalogArtifact.checksumRequired) {
+                    "Rootfs installation is blocked because this archive has no mandatory SHA-256 checksum metadata"
+                }
                 onStage("DOWNLOADING_ROOTFS")
                 onLog("Downloading ${catalogArtifact.distribution} ${catalogArtifact.release} RootFS archive")
                 val result = RootfsDownloader.download(catalogArtifact, archive) { sample ->
