@@ -199,7 +199,10 @@ class RootfsSessionBootstrapper(context: Context) {
             "LINKER" to linker,
             "PATH" to "/system/bin:/system/xbin:${localBin.absolutePath}:${System.getenv("PATH").orEmpty()}",
         ).apply {
-            rootfsCommand?.takeIf(String::isNotBlank)?.let { put("TERMIX_ROOTFS_COMMAND", it) }
+            rootfsCommand?.takeIf(String::isNotBlank)?.let {
+                put("TERMIX_ROOTFS_COMMAND", it)
+                put("TERMIX_ENSURE_TOOLCHAIN_PREREQUISITES", "1")
+            }
             putAll(extraEnvironmentOverrides)
         }
         onProgress(1f)
