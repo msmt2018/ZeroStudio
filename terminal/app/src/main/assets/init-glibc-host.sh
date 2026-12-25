@@ -384,12 +384,16 @@ cat > "$ROOTFS_DIR/etc/hosts" <<HOSTS
 ::1 localhost.localdomain localhost ip6-localhost ip6-loopback
 HOSTS
 
-# Minimal Ubuntu Base and Debian rootfs archives are not usable development
-# environments until their package indexes, tools and guest glibc are ready.
-bootstrap_apt_rootfs
+# Installing a standard RootFS must only extract and validate the archive.
+# Package provisioning is opt-in and belongs to the toolchain/development setup,
+# never to the base RootFS installation path.
+if [ "${TERMIX_ROOTFS_EXTRACT_ONLY:-0}" != "1" ] &&
+   [ "${TERMIX_BOOTSTRAP_APT:-0}" = "1" ]; then
+  bootstrap_apt_rootfs
+fi
 
-# The downloader invokes this script in install-only mode. Do not start a
-# foreground interactive shell while preparing the environment.
+# The installer invokes this script in install-only mode after extraction.
+# Do not start a foreground interactive shell while preparing the RootFS.
 if [ "${TERMIX_INSTALL_ONLY:-0}" = "1" ]; then
   echo "Ubuntu rootfs is installed and ready: $ROOTFS_DIR"
   exit 0
