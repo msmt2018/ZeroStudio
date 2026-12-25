@@ -480,8 +480,6 @@ gradle-classloaders = { module = "org.gradle:gradle-classloaders", version.ref =
 gradle-functional = { module = "org.gradle:gradle-functional", version.ref = "gradle-tooling" }
 gradle-concurrent = { module = "org.gradle:gradle-concurrent", version.ref = "gradle-tooling" }
 gradle-stdlib-java-extensions = { module = "org.gradle:gradle-stdlib-java-extensions", version.ref = "gradle-tooling" }
-gradle-base-annotations = { module = "org.gradle:gradle-base-annotations", version.ref = "gradle-tooling" }
-gradle-java-language-extensions = { module = "org.gradle:gradle-java-language-extensions", version.ref = "gradle-tooling" }
 gradle-snapshots = { module = "org.gradle:gradle-snapshots", version.ref = "gradle-tooling" }
 gradle-io = { module = "org.gradle:gradle-io", version.ref = "gradle-tooling" }
 gradle-build-cache-base = { module = "org.gradle:gradle-build-cache-base", version.ref = "gradle-tooling" }
