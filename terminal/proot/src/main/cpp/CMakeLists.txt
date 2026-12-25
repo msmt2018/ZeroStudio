@@ -288,6 +288,7 @@ target_link_libraries(proot dl)
 
 # Rename the output to libproot.so for Android packaging
 set_target_properties(proot PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${PROOT_JNI_LIBS_DIR}/${ANDROID_ABI}"
     OUTPUT_NAME "proot"
     PREFIX "lib"
     SUFFIX ".so"
