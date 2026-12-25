@@ -9,6 +9,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -52,6 +53,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -106,6 +108,20 @@ fun OnboardingInstallScreen(
   val isComplete = installState.isComplete
   val progress = installState.progress.coerceIn(0f, 1f)
   val logs = installState.logLines
+  var downloadRateBytesPerSecond by remember { mutableLongStateOf(0L) }
+  var lastDownloadSample by remember { mutableStateOf(0L to 0L) }
+  LaunchedEffect(installState.downloadedBytes, isInstalling) {
+    val now = SystemClock.elapsedRealtime()
+    val currentBytes = installState.downloadedBytes
+    val previous = lastDownloadSample
+    if (!isInstalling || previous.first <= 0L || now <= previous.first || currentBytes < previous.second) {
+      downloadRateBytesPerSecond = 0L
+    } else {
+      val elapsed = now - previous.first
+      downloadRateBytesPerSecond = ((currentBytes - previous.second) * 1_000L / elapsed).coerceAtLeast(0L)
+    }
+    lastDownloadSample = now to currentBytes
+  }
   var copied by remember { mutableStateOf(false) }
   var isCmdInputVisible by rememberSaveable { mutableStateOf(false) }
   var customCmdInput by rememberSaveable { mutableStateOf("") }
@@ -275,7 +291,11 @@ fun OnboardingInstallScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           TelemetryCell(Modifier.weight(1f), "网络", if (isInstalling) "活动" else "待命")
           TelemetryCell(Modifier.weight(1f), "ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown")
-          TelemetryCell(Modifier.weight(1f), "任务", if (isComplete) "完成" else if (isInstalling) "执行中" else "待开始")
+          TelemetryCell(
+            Modifier.weight(1f),
+            "速率",
+            if (downloadRateBytesPerSecond > 0L) "${formatInstallBytes(downloadRateBytesPerSecond)}/s" else "—"
+          )
         }
       }
     }
