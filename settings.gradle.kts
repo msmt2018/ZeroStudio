@@ -150,6 +150,7 @@ rootProject.name = "ZeroStudio"
 
 // keep this sorted alphabetically
 include(
+    ":gradle",
     ":decompile:api",
     ":decompile:engine-cfr",
     ":decompile:engine-fernflower",
