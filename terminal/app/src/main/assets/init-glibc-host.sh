@@ -42,6 +42,11 @@ done
 
 ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
 
+report_stage() {
+  printf '[stage] %s\\n' "$1"
+}
+
+
 ensure_usrmerge_link() {
   link_path=$1
   target_path=$2
@@ -90,6 +95,7 @@ ID=${ID:-unknown}
 CODENAME=${VERSION_CODENAME:-}
 ARCH=$(dpkg --print-architecture 2>/dev/null || true)
 
+echo "[stage] CONFIGURING_APT"
 mkdir -p /root /tmp /var/tmp /run /var/run /var/lock /var/lib/apt/lists/partial
 chmod 1777 /tmp /var/tmp
 umask 022
@@ -149,6 +155,7 @@ fi
 if [ "${TERMIX_INSTALL_SSH:-0}" = "1" ]; then
   ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES openssh-client"
 fi
+echo "[stage] INSTALLING_BASE_PACKAGES"
 apt-get install -y --no-install-recommends \
   apt-utils ca-certificates locales tzdata dialog \
   bash bash-completion sudo passwd \
@@ -166,6 +173,7 @@ mkdir -p /etc/default
 printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
 printf '%s\n' 'ZeroStudio' > /etc/hostname
 
+echo "[stage] VERIFYING_ROOTFS"
 command -v ldconfig >/dev/null 2>&1 || { echo "glibc ldconfig is missing"; exit 3; }
 ldconfig
 ldconfig -p >/dev/null
@@ -334,6 +342,7 @@ extract_ubuntu_rootfs() {
 }
 
 if [ ! -f "$ROOTFS_READY_MARKER" ] || ! rootfs_is_complete; then
+  report_stage EXTRACTING_ROOTFS
   ROOTFS_FINAL_DIR=$ROOTFS_DIR
   ROOTFS_STAGING_DIR="${ROOTFS_DIR}.installing"
   mkdir -p "$(dirname "$ROOTFS_FINAL_DIR")"
@@ -369,6 +378,7 @@ if [ ! -f "$ROOTFS_READY_MARKER" ] || ! rootfs_is_complete; then
 
   ROOTFS_DIR=$ROOTFS_FINAL_DIR
   ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
+  report_stage ACTIVATING_ROOTFS
   if ! : > "$ROOTFS_READY_MARKER"; then
     echo "Ubuntu rootfs installation failed: cannot write readiness marker."
     rm -rf "$ROOTFS_FINAL_DIR"
@@ -385,6 +395,30 @@ else
 fi
 
 mkdir -p "$ROOTFS_DIR/tmp" "$ROOTFS_DIR/root" "$ROOTFS_DIR/home/zerostudio" "$ROOTFS_DIR/proc" "$ROOTFS_DIR/sys" "$ROOTFS_DIR/dev" "$TERMIX_PREFIX/tmp" 2>/dev/null || true
+DEV_ENV_DIR="$TERMIX_PREFIX/dev-environment"
+
+chmod 1777 "$ROOTFS_DIR/tmp" 2>/dev/null || true
+
+# Replace resolver/hosts symlinks before writing so host absolute paths are never followed.
+[ -L "$ROOTFS_DIR/etc/resolv.conf" ] && rm -f "$ROOTFS_DIR/etc/resolv.conf"
+[ -L "$ROOTFS_DIR/etc/hosts" ] && rm -f "$ROOTFS_DIR/etc/hosts"
+cat > "$ROOTFS_DIR/etc/resolv.conf" <<DNS
+nameserver 1.1.1.1
+nameserver 8.8.8.8
+DNS
+printf '%s\n' "ZeroStudio" > "$ROOTFS_DIR/etc/hostname" 2>/dev/null || true
+cat > "$ROOTFS_DIR/etc/hosts" <<HOSTS
+127.0.# Rootfs activation and APT preparation are part of installation, not an optional
+# post-install toolchain step. The marker is written only after apt and runtime
+# validation complete successfully, so an interrupted run can safely resume.
+if [ "${TERMIX_BOOTSTRAP_APT:-0}" = "1" ]; then
+  bootstrap_apt_rootfs
+fi
+report_stage REGISTERING_ENVIRONMENT
+if [ "${TERMIX_ENSURE_TOOLCHAIN_PREREQUISITES:-0}" = "1" ]; then
+  ensure_toolchain_prerequisites
+fi
+
 # Shared ZeroStudio development toolchain; kept outside individual distro rootfs.
 DEV_ENV_DIR="$TERMIX_PREFIX/dev-environment"
 mkdir -p "$DEV_ENV_DIR/bin" "$DEV_ENV_DIR/android-sdk" "$DEV_ENV_DIR/sdkman" "$DEV_ENV_DIR/rustup" "$DEV_ENV_DIR/cargo" "$DEV_ENV_DIR/env.d"
@@ -412,26 +446,7 @@ if [ -d /opt/zerostudio/env.d ]; then
 fi
 DEVENV
 fi
-chmod 1777 "$ROOTFS_DIR/tmp" 2>/dev/null || true
-
-# Replace resolver/hosts symlinks before writing so host absolute paths are never followed.
-[ -L "$ROOTFS_DIR/etc/resolv.conf" ] && rm -f "$ROOTFS_DIR/etc/resolv.conf"
-[ -L "$ROOTFS_DIR/etc/hosts" ] && rm -f "$ROOTFS_DIR/etc/hosts"
-cat > "$ROOTFS_DIR/etc/resolv.conf" <<DNS
-nameserver 1.1.1.1
-nameserver 8.8.8.8
-DNS
-printf '%s\n' "ZeroStudio" > "$ROOTFS_DIR/etc/hostname" 2>/dev/null || true
-cat > "$ROOTFS_DIR/etc/hosts" <<HOSTS
-127.0.0.1 localhost.localdomain localhost ZeroStudio
-::1 localhost.localdomain localhost ip6-localhost ip6-loopback
-HOSTS
-
-# Rootfs activation and APT preparation are part of installation, not an optional
-# post-install toolchain step. The marker is written only after apt and runtime
-# validation complete successfully, so an interrupted run can safely resume.
-if [ "${TERMIX_BOOTSTRAP_APT:-0}" = "1" ]; then
-  bootstrap_apt_rootfs
+_apt_rootfs
 fi
 if [ "${TERMIX_ENSURE_TOOLCHAIN_PREREQUISITES:-0}" = "1" ]; then
   ensure_toolchain_prerequisites

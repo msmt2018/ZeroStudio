@@ -133,7 +133,8 @@ class RootfsSessionBootstrapper(context: Context) {
                     context = appContext,
                     artifact = catalogArtifact,
                     onLog = onLog,
-                    runtimeBackend = backendId
+                    runtimeBackend = backendId,
+                    onStage = onStage
                 )
                 onLog("RootFS extraction, activation, APT update and base package installation completed")
             } else if (!RootfsInstaller.isInitialized(appContext, catalogArtifact)) {
@@ -144,7 +145,8 @@ class RootfsSessionBootstrapper(context: Context) {
                     artifact = catalogArtifact,
                     runtimeBackend = backendId,
                     onLog = onLog,
-                    initializeOnly = true
+                    initializeOnly = true,
+                    onStage = onStage
                 )
                 onLog("Existing RootFS system initialization completed")
             } else {

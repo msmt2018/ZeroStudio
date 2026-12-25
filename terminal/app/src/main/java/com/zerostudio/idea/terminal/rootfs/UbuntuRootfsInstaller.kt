@@ -19,8 +19,9 @@ object RootfsInstaller {
         context: Context,
         artifact: RootfsArtifact,
         runtimeBackend: String = Settings.rootfs_execution_backend,
-        onLog: (String) -> Unit = {},
         initializeOnly: Boolean = false,
+        onStage: (String) -> Unit = {},
+        onLog: (String) -> Unit = {},
     ) {
         Environment.init(context.applicationContext)
         if (initializeOnly) {
@@ -127,6 +128,9 @@ object RootfsInstaller {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
                         synchronized(output) { output.appendLine(line) }
+                        if (line.startsWith("[stage] ")) {
+                            onStage(line.removePrefix("[stage] ").trim())
+                        }
                         onLog(line)
                     }
                 }
