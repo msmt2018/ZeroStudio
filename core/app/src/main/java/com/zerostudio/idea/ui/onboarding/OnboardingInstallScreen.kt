@@ -128,10 +128,18 @@ fun OnboardingInstallScreen(
   var commandExecuted by rememberSaveable { mutableStateOf(false) }
   val haptic = LocalHapticFeedback.current
   val keyboardController = LocalSoftwareKeyboardController.current
-  val canRunCustomCmd = customCmdInput.isNotBlank() && terminalSession?.isRunning == true
+  val canRunCustomCmd = customCmdInput.isNotBlank() &&
+    terminalSession?.isRunning == true &&
+    !isInstalling &&
+    !rootfsUiState.isPreparingRootfs
   val runCustomCmd = {
     val command = customCmdInput.trim()
-    if (command.isNotEmpty() && terminalSession?.isRunning == true) {
+    if (
+      command.isNotEmpty() &&
+      terminalSession?.isRunning == true &&
+      !isInstalling &&
+      !rootfsUiState.isPreparingRootfs
+    ) {
       haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
       onTelemetry("ToggleOn")
       if (terminalViewModel.sendTerminalInput(command + "\n")) {
