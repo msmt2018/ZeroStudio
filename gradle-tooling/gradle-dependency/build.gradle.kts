@@ -6,9 +6,8 @@ plugins {
 dependencies {
   api(project(":gradle-tooling:tooling-api"))
   implementation(project(":gradle-tooling:gradle-model"))
-  // Gradle's dependency-management implementation is internal. Keep it
-  // compile-only and behind normalized models; never expose its types.
-  compileOnly(libs.gradle.dependency.management)
+  // Depend only on Gradle's supported API surface. The internal
+  // dependency-management implementation is not a published SDK artifact.
   compileOnly(gradleApi())
   testImplementation(libs.tests.junit)
 }
