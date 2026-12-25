@@ -39,7 +39,7 @@ object MkSession {
         forceRootfsLauncher: Boolean = false,
     ): TerminalSession {
         with(context) {
-            val sessionPendingCommand = if (forceRootfsLauncher) null else sessionPendingCommand
+            val sessionPendingCommand = if (forceRootfsLauncher) null else pendingCommand
             // Make the same IDE toolchain environment available to every terminal
             // session. Rootfs-specific values are layered on top below so guest HOME,
             // PATH and loader paths remain isolated from the Android host.
