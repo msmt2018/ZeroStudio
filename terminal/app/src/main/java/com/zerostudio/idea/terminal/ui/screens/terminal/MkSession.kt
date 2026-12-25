@@ -140,6 +140,10 @@ object MkSession {
                 // SDKMAN lives outside each distro RootFS and is mounted at this stable guest path.
                 put("TERMIX_PREFIX", requireNotNull(this["ANDROIDIDE_TERMINAL_PREFIX"]))
                 put("TERMIX_ROOTFS_RUNTIME", Settings.rootfs_execution_backend)
+                val rootMode = workingMode == WorkingMode.UBUNTU_ROOT ||
+                    workingMode == WorkingMode.DEBIAN_ROOT
+                put("TERMIX_ROOTFS_ROOT", if (rootMode) "1" else "0")
+                put("TERMIX_ROOTFS_HOME", if (rootMode) "/root" else "/home/zerostudio")
                 put("SDKMAN_DIR", "/opt/zerostudio/sdkman")
                 put("SDKMAN_INIT_SCRIPT", "/opt/zerostudio/sdkman/bin/sdkman-init.sh")
 
@@ -260,9 +264,9 @@ object MkSession {
                     WorkingMode.ARCH -> localBinDir().child("init-arch-host")
                     WorkingMode.ARCH_ROOT -> localBinDir().child("init-arch-root")
                     WorkingMode.UBUNTU,
-                    WorkingMode.UBUNTU_ROOT -> localBinDir().child("init-ubuntu-host")
-                    WorkingMode.DEBIAN -> localBinDir().child("init-debian-host")
-                    WorkingMode.DEBIAN_ROOT -> localBinDir().child("init-debian-root")
+                    WorkingMode.UBUNTU_ROOT,
+                    WorkingMode.DEBIAN,
+                    WorkingMode.DEBIAN_ROOT -> localBinDir().child("init-glibc-host")
                     else -> null
                 }
                 val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")
