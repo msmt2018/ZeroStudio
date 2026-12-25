@@ -41,6 +41,12 @@ object DebianRootfsInstaller {
         val backupDir = File(filesDir, "${artifact.rootfsId}.previous")
         val proot = File(filesDir, "proot")
         require(proot.isFile) { "Missing PRoot runtime: ${proot.absolutePath}" }
+        val prootLoader = File(context.applicationInfo.nativeLibraryDir, "libloader.so")
+        if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
+            check(prootLoader.isFile && prootLoader.canExecute()) {
+                "PRoot exec loader is missing or not executable: ${prootLoader.absolutePath}"
+            }
+        }
 
         val tempDir = File(prefix, "tmp/debian-install").apply {
             if (!exists() && !mkdirs()) {
@@ -87,6 +93,9 @@ object DebianRootfsInstaller {
             put("PROOT_TMP_DIR", tempDir.absolutePath)
             put("TMPDIR", tempDir.absolutePath)
             put("LD_LIBRARY_PATH", requireNotNull(runtimeEnvironment["ANDROIDIDE_TERMINAL_INSTALLER_LD_LIBRARY_PATH"]))
+            if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
+                put("PROOT_LOADER", prootLoader.absolutePath)
+            }
         }
 
         onLog("Installing Debian ${artifact.release} (${artifact.architecture.upstreamArch})")
@@ -192,6 +201,12 @@ object DebianRootfsInstaller {
         val localBin = File(prefix, "local/bin").apply { mkdirs() }
         val localLib = File(prefix, "local/lib").apply { mkdirs() }
         val tempDir = File(prefix, "tmp/debian-rootfs-init").apply { mkdirs() }
+        val prootLoader = File(context.applicationInfo.nativeLibraryDir, "libloader.so")
+        if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
+            check(prootLoader.isFile && prootLoader.canExecute()) {
+                "PRoot exec loader is missing or not executable: ${prootLoader.absolutePath}"
+            }
+        }
         if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
             ProRootRuntime.installFromPackage(context)
         }
@@ -221,6 +236,9 @@ object DebianRootfsInstaller {
             put("TERMIX_BOOTSTRAP_APT", "1")
             put("TERMIX_INSTALL_ONLY", "1")
             put("LINKER", linker)
+            if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
+                put("PROOT_LOADER", prootLoader.absolutePath)
+            }
             put("PROOT_TMP_DIR", tempDir.absolutePath)
             if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
                 put("PROROOT_TMP_DIR", tempDir.absolutePath)
