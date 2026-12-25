@@ -4,7 +4,8 @@ set -e
 ROOTFS_ID=${TERMIX_ROOTFS_ID:-ubuntu-24.04-arm64}
 ROOTFS_DIR=$TERMIX_PREFIX/files/LinuxSystem/$ROOTFS_ID
 ROOTFS_ARCHIVE=$TERMIX_PREFIX/files/${TERMIX_ROOTFS_ARCHIVE:-$ROOTFS_ID.tar.gz}
-PROOT_BIN=$TERMIX_PREFIX/local/bin/proot
+NATIVE_LIB_DIR=${NATIVE_LIB_DIR:-}
+PROOT_BIN=$NATIVE_LIB_DIR/libproot.so
 PROROOT_BIN=$TERMIX_PREFIX/files/runtime/proroot/v1.2.8/libproroot.so
 LIB_DIR=$TERMIX_PREFIX/local/lib
 LINKER=${LINKER:-/system/bin/linker}
@@ -22,17 +23,23 @@ run_rootfs_runtime() {
     if [ "${1:-}" = "-E" ]; then shift 2; fi
     PROROOT_TMP_DIR="${PROROOT_TMP_DIR:-$TERMIX_PREFIX/tmp}" "$PROROOT_BIN" "$@"
   else
+    if [ ! -r "$PROOT_BIN" ]; then
+      echo "terminal:proot native executable is missing: $PROOT_BIN" >&2
+      return 127
+    fi
+    if [ ! -r "${PROOT_LOADER:-}" ]; then
+      echo "terminal:proot static loader is missing: ${PROOT_LOADER:-unset}" >&2
+      return 127
+    fi
     "$LINKER" "$PROOT_BIN" --kill-on-exit "$@"
   fi
 }
-if [ -f "$TERMIX_PREFIX/files/proot" ]; then
-  cp -f "$TERMIX_PREFIX/files/proot" "$PROOT_BIN"
+if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proot" ]; then
+  [ -n "$NATIVE_LIB_DIR" ] || {
+    echo "NATIVE_LIB_DIR is required by terminal:proot" >&2
+    exit 1
+  }
 fi
-if [ ! -f "$PROOT_BIN" ]; then
-  echo "Missing PRoot runtime binary: $PROOT_BIN"
-  exit 1
-fi
-chmod +x "$PROOT_BIN" 2>/dev/null || true
 
 for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
   [ -e "$sofile" ] || continue
@@ -331,12 +338,9 @@ extract_ubuntu_rootfs() {
   # symlinks during extraction. -p preserves executable bits where tar supports it.
   EXTRACT_ARGS="--kill-on-exit -0 --link2symlink -r / -w /"
   EXTRACT_ARGS="$EXTRACT_ARGS -b /dev -b /proc -b /sys -b /data -b $TERMIX_PREFIX"
-  if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
-    run_rootfs_runtime -r / -w / -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
-      /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
-  else
-    "$LINKER" "$PROOT_BIN" $EXTRACT_ARGS /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
-  fi
+  run_rootfs_runtime -0 --link2symlink -r / -w / \
+    -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
+    -E LD_LIBRARY_PATH= /system/bin/sh -c "cd '$ROOTFS_DIR" && tar -xpf "$ROOTFS_ARCHIVE"
   normalize_l2s_hardlinks
   repair_usrmerge_links
 }
