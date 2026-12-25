@@ -450,7 +450,7 @@ fi
 if [ -f "$DEV_ENV_DIR/activate.sh" ]; then
   sed -i '/JAVA_HOME/d; /GRADLE_USER_HOME/d; /\/gradle\/current\/bin/d' "$DEV_ENV_DIR/activate.sh"
   grep -q '^export SDKMAN_DIR=' "$DEV_ENV_DIR/activate.sh" ||
-    printf '%s\\n' 'export SDKMAN_DIR="${SDKMAN_DIR:-/opt/zerostudio/sdkman}"' >> "$DEV_ENV_DIR/activate.sh"
+    printf '%s\n' 'export SDKMAN_DIR="${SDKMAN_DIR:-/opt/zerostudio/sdkman}"' >> "$DEV_ENV_DIR/activate.sh"
   rmdir "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/gradle" 2>/dev/null || true
 fi
 
