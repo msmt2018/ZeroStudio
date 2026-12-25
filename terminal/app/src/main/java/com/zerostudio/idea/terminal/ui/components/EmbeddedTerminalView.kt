@@ -152,9 +152,8 @@ fun EmbeddedTerminalView(
     val textSizePx = with(LocalDensity.current) { 12.sp.roundToPx() }
     val appDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     SideEffect {
-        ColorSchemeManager.syncDefaultSchemeWithAppTheme(appDarkTheme)
+        ColorSchemeManager.applyOnboardingPreviewScheme()
     }
-    val colorScheme = ColorSchemeManager.currentScheme.value
 
     AndroidView(
         modifier = modifier,
@@ -163,25 +162,27 @@ fun EmbeddedTerminalView(
                 setTextSize(textSizePx)
                 isFocusable = true
                 isFocusableInTouchMode = true
-                ColorSchemeManager.applyCurrentSchemeToTerminal()
-                setBackgroundColor(colorScheme.background)
+                ColorSchemeManager.applyOnboardingPreviewScheme()
+                setBackgroundColor(ColorSchemeManager.currentScheme.value.background)
                 client.attach(this, session)
                 mEmulator?.mColors?.reset()
                 onScreenUpdated()
             }
         },
         update = { view ->
-            ColorSchemeManager.applyCurrentSchemeToTerminal()
-            view.setBackgroundColor(colorScheme.background)
+            ColorSchemeManager.applyOnboardingPreviewScheme()
+            view.setBackgroundColor(ColorSchemeManager.currentScheme.value.background)
             client.attach(view, session)
             view.mEmulator?.mColors?.reset()
             view.onScreenUpdated()
         },
     )
 
-    DisposableEffect(client) {
+    DisposableEffect(client, appDarkTheme) {
         onDispose {
             client.terminalView?.let(client::detach)
+            ColorSchemeManager.syncDefaultSchemeWithAppTheme(appDarkTheme)
+            ColorSchemeManager.applyCurrentSchemeToTerminal()
         }
     }
 }
