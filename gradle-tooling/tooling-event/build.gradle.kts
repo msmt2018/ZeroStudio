@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-  api(project(":tooling-api"))
+  api(project(":gradle-tooling:tooling-api"))
   api(libs.kotlinx.coroutines.core)
   testImplementation(libs.tests.junit)
   testImplementation(libs.tests.kotlinx.coroutines.test)
