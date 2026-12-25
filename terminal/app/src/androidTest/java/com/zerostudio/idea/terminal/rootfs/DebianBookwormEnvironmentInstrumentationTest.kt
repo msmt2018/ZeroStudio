@@ -175,7 +175,6 @@ class DebianBookwormEnvironmentInstrumentationTest {
             if (rootMode) add("-0")
             addAll(listOf("-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/data"))
             addAll(listOf("-b", "${devEnvironment.absolutePath}:/opt/zerostudio"))
-            addAll(listOf("-E", "LD_LIBRARY_PATH="))
             add("/bin/sh")
             add("-c")
             add(
