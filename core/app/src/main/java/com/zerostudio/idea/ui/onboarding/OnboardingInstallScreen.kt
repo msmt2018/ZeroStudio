@@ -404,8 +404,29 @@ fun OnboardingInstallScreen(
           modifier = Modifier.fillMaxWidth().height(112.dp)
         )
 
-      }
- else {
+      } else {
+        Column(
+          modifier = Modifier.fillMaxWidth().height(112.dp).padding(10.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+          if (rootfsUiState.preparationLogs.isNotEmpty()) {
+            rootfsUiState.preparationLogs.takeLast(6).forEach { line ->
+              Text(
+                line,
+                color = ZeroStudioExtendedTheme.colors.terminalText,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2
+              )
+            }
+          } else if (logs.isEmpty()) {
+            Text(
+              "$ 等待开始安装…",
+              color = ZeroStudioExtendedTheme.colors.terminalText,
+              fontFamily = FontFamily.Monospace,
+              style = MaterialTheme.typography.labelSmall
+            )
+          } else {
             logs.takeLast(8).forEach { line ->
               Text(
                 line,
@@ -416,6 +437,8 @@ fun OnboardingInstallScreen(
               )
             }
           }
+        }
+      }
         AnimatedVisibility(visible = isCmdInputVisible) {
           Column {
             HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
@@ -485,31 +508,7 @@ fun OnboardingInstallScreen(
               }
             }
           }
-        } else {
-        Column(
-          modifier = Modifier.fillMaxWidth().height(112.dp).padding(10.dp),
-          verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-          if (rootfsUiState.preparationLogs.isNotEmpty()) {
-            rootfsUiState.preparationLogs.takeLast(6).forEach { line ->
-              Text(
-                line,
-                color = ZeroStudioExtendedTheme.colors.terminalText,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 2
-              )
-            }
-          } else if (logs.isEmpty()) {
-            Text(
-              "$ 等待开始安装…",
-              color = ZeroStudioExtendedTheme.colors.terminalText,
-              fontFamily = FontFamily.Monospace,
-              style = MaterialTheme.typography.labelSmall
-            )
-          
         }
-      }
     }
 
 
