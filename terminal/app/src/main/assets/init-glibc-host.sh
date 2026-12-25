@@ -340,7 +340,7 @@ extract_ubuntu_rootfs() {
   EXTRACT_ARGS="$EXTRACT_ARGS -b /dev -b /proc -b /sys -b /data -b $TERMIX_PREFIX"
   run_rootfs_runtime -0 --link2symlink -r / -w / \
     -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
-    -E LD_LIBRARY_PATH= /system/bin/sh -c "cd '$ROOTFS_DIR" && tar -xpf "$ROOTFS_ARCHIVE"
+    -E LD_LIBRARY_PATH= /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
   normalize_l2s_hardlinks
   repair_usrmerge_links
 }
