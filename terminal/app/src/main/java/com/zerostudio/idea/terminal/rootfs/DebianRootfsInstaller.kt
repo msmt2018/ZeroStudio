@@ -226,10 +226,15 @@ object DebianRootfsInstaller {
         val localBin = File(prefix, "local/bin").apply { mkdirs() }
         val localLib = File(prefix, "local/lib").apply { mkdirs() }
         val tempDir = File(prefix, "tmp/debian-rootfs-init").apply { mkdirs() }
-        val prootLoader = File(context.applicationInfo.nativeLibraryDir, "libloader.so")
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+        val prootBinary = File(nativeLibDir, "libproot.so")
+        val prootLoader = File(nativeLibDir, "libloader.so")
         if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
-            check(prootLoader.isFile && prootLoader.canExecute()) {
-                "PRoot exec loader is missing or not executable: ${prootLoader.absolutePath}"
+            check(prootBinary.isFile && prootBinary.canRead()) {
+                "terminal:proot executable is missing: ${prootBinary.absolutePath}"
+            }
+            check(prootLoader.isFile && prootLoader.canRead()) {
+                "terminal:proot static loader is missing: ${prootLoader.absolutePath}"
             }
         }
         if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
@@ -261,6 +266,7 @@ object DebianRootfsInstaller {
             put("TERMIX_BOOTSTRAP_APT", "1")
             put("TERMIX_INSTALL_ONLY", "1")
             put("LINKER", linker)
+            put("NATIVE_LIB_DIR", nativeLibDir.absolutePath)
             if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
                 put("PROOT_LOADER", prootLoader.absolutePath)
                 val prootLoader32 = File(context.applicationInfo.nativeLibraryDir, "libloader32.so")
