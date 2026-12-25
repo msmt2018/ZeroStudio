@@ -19,6 +19,7 @@ import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
 import com.zerostudio.idea.terminal.view.TerminalView
 import com.zerostudio.idea.terminal.view.TerminalViewClient
+import com.zerostudio.idea.terminal.ui.theme.colorscheme.ColorSchemeManager
 
 /**
  * Terminal client shared by embedded terminal surfaces.
@@ -146,6 +147,7 @@ fun EmbeddedTerminalView(
     modifier: Modifier = Modifier,
 ) {
     val textSizePx = with(LocalDensity.current) { 12.sp.roundToPx() }
+    val colorScheme = ColorSchemeManager.currentScheme.value
 
     AndroidView(
         modifier = modifier,
@@ -154,11 +156,19 @@ fun EmbeddedTerminalView(
                 setTextSize(textSizePx)
                 isFocusable = true
                 isFocusableInTouchMode = true
+                ColorSchemeManager.applyCurrentSchemeToTerminal()
+                setBackgroundColor(colorScheme.background)
                 client.attach(this, session)
+                mEmulator?.mColors?.reset()
+                onScreenUpdated()
             }
         },
         update = { view ->
+            ColorSchemeManager.applyCurrentSchemeToTerminal()
+            view.setBackgroundColor(colorScheme.background)
             client.attach(view, session)
+            view.mEmulator?.mColors?.reset()
+            view.onScreenUpdated()
         },
     )
 
