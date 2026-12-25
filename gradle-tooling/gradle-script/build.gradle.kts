@@ -4,9 +4,9 @@ plugins {
 }
 
 dependencies {
-  api(project(":gradle-dsl"))
-  implementation(project(":gradle-kotlin"))
-  implementation(project(":gradle-groovy"))
+  api(project(":gradle-tooling:gradle-dsl"))
+  implementation(project(":gradle-tooling:gradle-kotlin"))
+  implementation(project(":gradle-tooling:gradle-groovy"))
   compileOnly(libs.gradle.files)
   compileOnly(libs.gradle.classloaders)
   testImplementation(libs.tests.junit)
