@@ -4,6 +4,8 @@ agp = "9.5.0"
 #构建系统  >  可以从此获得com.android.tools.build版本信息和source.jar 和javadoc.jar :https://maven.google.com/web/m_index.html?q=aapt#com.android.tools.build
 agp-tooling = "9.3.0-alpha06"
 gradle-tooling = "9.9.4"  #统一 Gradle SDK 版本基线
+gradle-base-annotations = "8.8"
+gradle-java-language-extensions = "8.9"
 # aapt2
 aapt2-proto = "8.3.0-10880808"
 aaptCompiler = "8.13.0"
@@ -197,6 +199,8 @@ junit-jupiter = "6.1.3"
 
 
 [libraries]
+gradle-base-annotations = { module = "org.gradle:gradle-base-annotations", version.ref = "gradle-base-annotations" }
+gradle-java-language-extensions = { module = "org.gradle:gradle-java-language-extensions", version.ref = "gradle-java-language-extensions" }
 # Dependencies in composite build
 composite-appintro = { module = "com.zerostudio.idea.build:appintro" }
 composite-fuzzysearch = { module = "com.zerostudio.idea.build:fuzzysearch" }
@@ -480,8 +484,6 @@ gradle-classloaders = { module = "org.gradle:gradle-classloaders", version.ref =
 gradle-functional = { module = "org.gradle:gradle-functional", version.ref = "gradle-tooling" }
 gradle-concurrent = { module = "org.gradle:gradle-concurrent", version.ref = "gradle-tooling" }
 gradle-stdlib-java-extensions = { module = "org.gradle:gradle-stdlib-java-extensions", version.ref = "gradle-tooling" }
-gradle-base-annotations = { module = "org.gradle:gradle-base-annotations", version.ref = "gradle-tooling" }
-gradle-java-language-extensions = { module = "org.gradle:gradle-java-language-extensions", version.ref = "gradle-tooling" }
 gradle-snapshots = { module = "org.gradle:gradle-snapshots", version.ref = "gradle-tooling" }
 gradle-io = { module = "org.gradle:gradle-io", version.ref = "gradle-tooling" }
 gradle-build-cache-base = { module = "org.gradle:gradle-build-cache-base", version.ref = "gradle-tooling" }
