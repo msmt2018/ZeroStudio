@@ -126,6 +126,7 @@ class ToolchainInstallCoordinator(context: Context) {
             "DOWNLOADING_RUNTIME" -> ToolchainDeploymentPhase.DOWNLOADING_RUNTIME
             "DOWNLOADING_ROOTFS" -> ToolchainDeploymentPhase.DOWNLOADING_ROOTFS
             "VERIFYING_ROOTFS" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS
+            "INSTALLING_ROOTFS" -> ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             "CREATING_PTY" -> ToolchainDeploymentPhase.CREATING_PTY
             else -> ToolchainDeploymentPhase.PREPARING_RUNTIME
           }
@@ -140,7 +141,7 @@ class ToolchainInstallCoordinator(context: Context) {
     onPhase(ToolchainDeploymentPhase.CREATING_PTY)
     onLog("[terminal] Creating terminal:app SessionService PTY session")
     val session = createSession(launch)
-    onPhase(ToolchainDeploymentPhase.INITIALIZING_ROOTFS)
+    onPhase(ToolchainDeploymentPhase.INSTALLING_JDK)
     val deadline = System.currentTimeMillis() + INSTALL_TIMEOUT_MILLIS
     var observedRunning = false
     var stoppedAt: Long? = null
