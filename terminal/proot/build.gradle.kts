@@ -7,7 +7,9 @@ plugins {
 val generatedProotJniLibs = layout.buildDirectory.dir("generated/proot-jniLibs")
 
 extensions.configure<LibraryExtension> {
-    namespace = "com.zerostudio.idea"
+    // Keep the library resource namespace distinct from the host application.
+    // Kotlin/Java package names remain unchanged.
+    namespace = "com.zerostudio.idea.terminal.proot"
 
     sourceSets.getByName("main").jniLibs.directories.add(generatedProotJniLibs.get().asFile.absolutePath)
 
