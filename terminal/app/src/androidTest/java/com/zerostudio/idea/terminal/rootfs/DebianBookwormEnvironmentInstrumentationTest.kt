@@ -60,8 +60,11 @@ class DebianBookwormEnvironmentInstrumentationTest {
 
         val prefix = context.filesDir.parentFile
             ?: throw AssertionError("Unable to resolve Terminal app data prefix")
-        val proot = File(prefix, "local/bin/proot")
-        assertTrue("Missing PRoot binary: ${proot.absolutePath}", proot.isFile)
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+        val proot = File(nativeLibDir, "libproot.so")
+        val prootLoader = File(nativeLibDir, "libloader.so")
+        assertTrue("Missing terminal:proot executable: ${proot.absolutePath}", proot.isFile)
+        assertTrue("Missing terminal:proot loader: ${prootLoader.absolutePath}", prootLoader.isFile)
 
         val devEnvironment = File(prefix, "dev-environment")
         assertTrue(
@@ -200,6 +203,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
                 environment()["LD_LIBRARY_PATH"] =
                     "${context.filesDir.absolutePath}:${File(prefix, "local/lib").absolutePath}"
                 environment()["PROOT_TMP_DIR"] = sessionTmp.absolutePath
+                environment()["PROOT_LOADER"] = prootLoader.absolutePath
                 environment()["TERMIX_ENV_FILE"] = guestEnvironmentPath
                 environment()["TERM"] = "xterm-256color"
                 environment()["LANG"] = "C.UTF-8"
