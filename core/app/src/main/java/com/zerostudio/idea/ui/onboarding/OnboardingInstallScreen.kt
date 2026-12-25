@@ -405,6 +405,17 @@ fun OnboardingInstallScreen(
         )
 
       }
+ else {
+            logs.takeLast(8).forEach { line ->
+              Text(
+                line,
+                color = ZeroStudioExtendedTheme.colors.terminalText,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2
+              )
+            }
+          }
         AnimatedVisibility(visible = isCmdInputVisible) {
           Column {
             HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
@@ -496,17 +507,7 @@ fun OnboardingInstallScreen(
               fontFamily = FontFamily.Monospace,
               style = MaterialTheme.typography.labelSmall
             )
-          } else {
-            logs.takeLast(8).forEach { line ->
-              Text(
-                line,
-                color = ZeroStudioExtendedTheme.colors.terminalText,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 2
-              )
-            }
-          }
+          
         }
       }
     }
