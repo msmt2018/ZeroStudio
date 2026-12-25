@@ -140,12 +140,8 @@ if apt-cache show libgcc-s1 >/dev/null 2>&1; then
 else
   RUNTIME_PACKAGES="$RUNTIME_PACKAGES libgcc1"
 fi
-OPTIONAL_PACKAGES=""
-for package in python3-pip python3-venv cmake ninja-build clang lld gdb strace libssl-dev zlib1g-dev libffi-dev libxml2-dev libncurses-dev sqlite3 libsqlite3-dev; do
-  if apt-cache show "$package" >/dev/null 2>&1; then
-    OPTIONAL_PACKAGES="$OPTIONAL_PACKAGES $package"
-  fi
-done
+# Keep the base image focused on Rootfs operation. SDKMAN and the Android
+# toolchain installer own language runtimes, build systems, NDK and CMake.
 ONBOARDING_OPTIONAL_PACKAGES=""
 if [ "${TERMIX_INSTALL_GIT:-0}" = "1" ]; then
   ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES git"
@@ -160,7 +156,7 @@ apt-get install -y --no-install-recommends \
   unzip zip file tree less nano vim-tiny \
   curl wget rsync \
   procps psmisc iproute2 iputils-ping dnsutils net-tools \
-  build-essential pkg-config python3 $RUNTIME_PACKAGES $OPTIONAL_PACKAGES $ONBOARDING_OPTIONAL_PACKAGES
+  python3 $RUNTIME_PACKAGES $ONBOARDING_OPTIONAL_PACKAGES
 
 if [ -f /etc/locale.gen ]; then
   sed -i 's/^[# ]*en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen || true
@@ -391,24 +387,21 @@ fi
 mkdir -p "$ROOTFS_DIR/tmp" "$ROOTFS_DIR/root" "$ROOTFS_DIR/home/zerostudio" "$ROOTFS_DIR/proc" "$ROOTFS_DIR/sys" "$ROOTFS_DIR/dev" "$TERMIX_PREFIX/tmp" 2>/dev/null || true
 # Shared ZeroStudio development toolchain; kept outside individual distro rootfs.
 DEV_ENV_DIR="$TERMIX_PREFIX/dev-environment"
-mkdir -p "$DEV_ENV_DIR/bin" "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/android-sdk" "$DEV_ENV_DIR/rustup" "$DEV_ENV_DIR/cargo" "$DEV_ENV_DIR/gradle" "$DEV_ENV_DIR/env.d"
+mkdir -p "$DEV_ENV_DIR/bin" "$DEV_ENV_DIR/android-sdk" "$DEV_ENV_DIR/sdkman" "$DEV_ENV_DIR/rustup" "$DEV_ENV_DIR/cargo" "$DEV_ENV_DIR/env.d"
 
 # Do not overwrite the user-managed activation file on subsequent launches.
 if [ ! -f "$DEV_ENV_DIR/activate.sh" ]; then
   cat > "$DEV_ENV_DIR/activate.sh" <<'DEVENV'
 # Shared development environment mounted by ZeroStudio at /opt/zerostudio.
 export ZEROSTUDIO_DEV_HOME=/opt/zerostudio
-export JAVA_HOME="${JAVA_HOME:-/opt/zerostudio/jdk/current}"
 export ANDROID_HOME="${ANDROID_HOME:-/opt/zerostudio/android-sdk}"
 export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+export SDKMAN_DIR="${SDKMAN_DIR:-/opt/zerostudio/sdkman}"
 export CARGO_HOME="${CARGO_HOME:-/opt/zerostudio/cargo}"
 export RUSTUP_HOME="${RUSTUP_HOME:-/opt/zerostudio/rustup}"
-export GRADLE_USER_HOME="${GRADLE_USER_HOME:-/opt/zerostudio/gradle}"
-[ -d "$JAVA_HOME/bin" ] && PATH="$JAVA_HOME/bin:$PATH"
 [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ] && PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 [ -d "$ANDROID_HOME/platform-tools" ] && PATH="$ANDROID_HOME/platform-tools:$PATH"
 [ -d "$CARGO_HOME/bin" ] && PATH="$CARGO_HOME/bin:$PATH"
-[ -d /opt/zerostudio/gradle/current/bin ] && PATH="/opt/zerostudio/gradle/current/bin:$PATH"
 [ -d /opt/zerostudio/bin ] && PATH="/opt/zerostudio/bin:$PATH"
 export PATH
 if [ -d /opt/zerostudio/env.d ]; then
@@ -433,15 +426,13 @@ cat > "$ROOTFS_DIR/etc/hosts" <<HOSTS
 ::1 localhost.localdomain localhost ip6-localhost ip6-loopback
 HOSTS
 
-# Installing a standard RootFS must only extract and validate the archive.
-# Package provisioning is opt-in and belongs to the toolchain/development setup,
-# never to the base RootFS installation path.
-if [ "${TERMIX_ROOTFS_EXTRACT_ONLY:-0}" != "1" ] &&
-   [ "${TERMIX_BOOTSTRAP_APT:-0}" = "1" ]; then
+# Rootfs activation and APT preparation are part of installation, not an optional
+# post-install toolchain step. The marker is written only after apt and runtime
+# validation complete successfully, so an interrupted run can safely resume.
+if [ "${TERMIX_BOOTSTRAP_APT:-0}" = "1" ]; then
   bootstrap_apt_rootfs
 fi
-if [ "${TERMIX_ROOTFS_EXTRACT_ONLY:-0}" != "1" ] &&
-   [ "${TERMIX_ENSURE_TOOLCHAIN_PREREQUISITES:-0}" = "1" ]; then
+if [ "${TERMIX_ENSURE_TOOLCHAIN_PREREQUISITES:-0}" = "1" ]; then
   ensure_toolchain_prerequisites
 fi
 

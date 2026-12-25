@@ -20,8 +20,14 @@ object RootfsInstaller {
         artifact: RootfsArtifact,
         runtimeBackend: String = Settings.rootfs_execution_backend,
         onLog: (String) -> Unit = {},
+        initializeOnly: Boolean = false,
     ) {
         Environment.init(context.applicationContext)
+        if (initializeOnly) {
+            check(isInstalled(context, artifact)) {
+                "Cannot initialize Rootfs before its verified extraction is complete"
+            }
+        }
         val filesDir = context.filesDir
         val prefix = filesDir.parentFile
             ?: throw IllegalStateException("Unable to resolve terminal PREFIX directory")
@@ -43,7 +49,9 @@ object RootfsInstaller {
         val localLib = File(prefix, "local/lib")
         val tempDir = File(prefix, "tmp/rootfs-install").apply { mkdirs() }
         val downloadedArchive = File(filesDir, artifact.localArchiveFileName)
-        val installArchive = if (
+        val installArchive = if (initializeOnly) {
+            downloadedArchive
+        } else if (
             downloadedArchive.name.endsWith(".tar.xz", ignoreCase = true) ||
             downloadedArchive.name.endsWith(".txz", ignoreCase = true)
         ) {
@@ -85,7 +93,7 @@ object RootfsInstaller {
             put("TERMIX_ROOTFS_DISTRIBUTION", artifact.distribution)
             put("TERMIX_ROOTFS_ARCHIVE", installArchive.name)
             put("TERMIX_ROOTFS_RUNTIME", runtimeBackend)
-            put("TERMIX_ROOTFS_EXTRACT_ONLY", "1")
+            put("TERMIX_BOOTSTRAP_APT", "1")
             put("TERMIX_INSTALL_ONLY", "1")
             put("LINKER", linker)
             put("PROOT_TMP_DIR", tempDir.absolutePath)
@@ -151,7 +159,7 @@ object RootfsInstaller {
             }
             onLog("${artifact.distribution.replaceFirstChar(Char::uppercase)} Rootfs ${artifact.release} installed and validated")
         } finally {
-            if (installArchive != downloadedArchive) installArchive.delete()
+            if (!initializeOnly && installArchive != downloadedArchive) installArchive.delete()
             if (tempDir.exists()) tempDir.deleteRecursively()
         }
     }
@@ -164,6 +172,12 @@ object RootfsInstaller {
         val hasShell = File(rootfsDir, "bin/sh").canExecute() ||
             File(rootfsDir, "usr/bin/sh").canExecute()
         return marker.isFile && hasEtc && hasUsrBin && hasShell
+    }
+
+    fun isInitialized(context: Context, artifact: RootfsArtifact): Boolean {
+        val rootfsDir = File(context.filesDir, artifact.rootfsRelativePath)
+        return isInstalled(context, artifact) &&
+            File(rootfsDir, ".zerostudio-apt-bootstrap-ready").isFile
     }
 }
 

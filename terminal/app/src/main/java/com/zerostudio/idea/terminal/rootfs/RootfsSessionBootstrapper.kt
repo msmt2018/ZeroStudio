@@ -135,9 +135,23 @@ class RootfsSessionBootstrapper(context: Context) {
                     onLog = onLog,
                     runtimeBackend = backendId
                 )
-                onLog("RootFS extraction and filesystem validation completed")
+                onLog("RootFS extraction, activation, APT update and base package installation completed")
+            } else if (!RootfsInstaller.isInitialized(appContext, catalogArtifact)) {
+                onStage("INITIALIZING_ROOTFS")
+                onLog("RootFS was extracted previously; resuming directory activation, APT update and base package installation")
+                RootfsInstaller.install(
+                    context = appContext,
+                    artifact = catalogArtifact,
+                    runtimeBackend = backendId,
+                    onLog = onLog,
+                    initializeOnly = true
+                )
+                onLog("Existing RootFS system initialization completed")
             } else {
-                onLog("RootFS filesystem validation passed; extraction skipped")
+                onLog("Reusing fully initialized RootFS; extraction and APT bootstrap skipped")
+            }
+            check(RootfsInstaller.isInitialized(appContext, catalogArtifact)) {
+                "RootFS initialization marker is missing after installation"
             }
             onProgress(0.96f)
         } else if (isDebian) {
