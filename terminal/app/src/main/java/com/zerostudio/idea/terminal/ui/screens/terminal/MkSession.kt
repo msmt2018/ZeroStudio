@@ -110,22 +110,6 @@ object MkSession {
                 writeText(assets.open("init-glibc-host.sh").bufferedReader().use { it.readText() })
                 setExecutable(true)
             }
-            localBinDir().child("init-ubuntu-host").apply {
-                writeText(assets.open("init-ubuntu-host.sh").bufferedReader().use { it.readText() })
-                setExecutable(true)
-            }
-
-            localBinDir().child("init-debian-host").apply {
-                writeText(assets.open("init-debian-host.sh").bufferedReader().use { it.readText() })
-                setExecutable(true)
-            }
-
-            localBinDir().child("init-debian-root").apply {
-                writeText(assets.open("init-debian-root.sh").bufferedReader().use { it.readText() })
-                setExecutable(true)
-            }
-
-
             val sessionTmpDir = getTempDir().child(session_id).also {
                 if (it.exists()) {
                     it.deleteRecursively()
