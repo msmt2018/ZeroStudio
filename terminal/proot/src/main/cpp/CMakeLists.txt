@@ -231,6 +231,13 @@ set(PROOT_SOURCES
 add_library(cli_obj OBJECT cli/cli.c)
 set_target_properties(cli_obj PROPERTIES COMPILE_FLAGS "-I${CMAKE_CURRENT_BINARY_DIR}")
 
+# Stage the architecture-matched static exec loader in a deterministic JNI
+# directory. PRoot is built with PROOT_UNBUNDLE_LOADER, so runtime launchers
+# must point PROOT_LOADER at this APK-extracted executable.
+if(NOT DEFINED PROOT_JNI_LIBS_DIR OR PROOT_JNI_LIBS_DIR STREQUAL "")
+    set(PROOT_JNI_LIBS_DIR "${CMAKE_CURRENT_BINARY_DIR}/proot-jniLibs")
+endif()
+
 # Build loaders
 function(build_loader SUFFIX EXTRA_CFLAGS LOADER_ADDR)
     set(LOADER_TARGET loader_${SUFFIX})
@@ -244,7 +251,7 @@ function(build_loader SUFFIX EXTRA_CFLAGS LOADER_ADDR)
     set_target_properties(${LOADER_TARGET} PROPERTIES 
         COMPILE_FLAGS "-fPIC -ffreestanding -g0 -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=. -ffile-prefix-map=${CMAKE_CURRENT_BINARY_DIR}=. ${EXTRA_CFLAGS}"
         LINK_FLAGS "-static -nostdlib ${EXTRA_CFLAGS} -Wl,-Ttext=${LOADER_ADDR},--rosegment,-z,noexecstack"
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/loader
+        RUNTIME_OUTPUT_DIRECTORY "${PROOT_JNI_LIBS_DIR}/${ANDROID_ABI}"
         OUTPUT_NAME ${LOADER_NAME}
         PREFIX "lib"
         SUFFIX ".so"
