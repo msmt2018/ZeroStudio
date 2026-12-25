@@ -1,66 +1,59 @@
 # ZeroStudio Gradle Tooling Platform
 
-This root-level Gradle subproject is the integration facade and composition root for ZeroStudio's next-generation Gradle platform.
+The Gradle IDE platform is managed as one directory group under `gradle-tooling/`. The root Android build remains the only Gradle settings/build root; this directory is not an included build and does not introduce a second wrapper or Version Catalog.
 
-- Gradle project path: `:gradle-tooling`
-- Project directory: `gradle-tooling/`
-- Architecture authority: [ARCHITECTURE.md](ARCHITECTURE.md)
+## Gradle project layout
 
-The platform integrates with Gradle through the official Tooling API. It separates build execution, typed events, normalized models, local Workspace synchronization, technology contributors and Compose presentation.
+- Parent facade project: `:gradle-tooling`
+- Child projects: `:gradle-tooling:<module>`
+- Physical project directory: `gradle-tooling/<module>/`
+- Shared architecture and module documentation: `gradle-tooling/docs/`
 
-## Physical module layout
+### Platform projects
 
-- `:tooling-api` — stable contracts and error taxonomy.
-- `:tooling-event` — typed event and progress streams.
-- `:tooling-runtime` — Tooling API execution and connection lifecycle, plus all Workspace and TestKit business logic under `tooling-runtime/src/main/kotlin/`.
-- `:tooling-model` — normalized Gradle models and Groovy/Kotlin DSL script intelligence.
-- `:tooling-adapter` — one adapter project containing the SPI, generic Gradle contributor and all technology-specific contributors in separate packages.
-- `:tooling-ui` — Compose presentation and build interaction.
-- `:gradle-tooling` — platform facade and composition root.
+| Gradle project path | Directory | Responsibility |
+|---|---|---|
+| `:gradle-tooling` | `gradle-tooling/` | Facade and composition root |
+| `:gradle-tooling:tooling-api` | `gradle-tooling/tooling-api/` | Stable ZeroStudio contracts |
+| `:gradle-tooling:tooling-event` | `gradle-tooling/tooling-event/` | Typed events and progress streams |
+| `:gradle-tooling:tooling-runtime` | `gradle-tooling/tooling-runtime/` | Tooling API lifecycle, execution, Workspace and TestKit |
+| `:gradle-tooling:tooling-model` | `gradle-tooling/tooling-model/` | Normalized IDE models |
+| `:gradle-tooling:tooling-adapter` | `gradle-tooling/tooling-adapter/` | Adapter SPI and technology contributors |
+| `:gradle-tooling:tooling-ui` | `gradle-tooling/tooling-ui/` | Compose presentation |
 
-Runtime, Workspace and TestKit are package-level business areas inside the single `:tooling-runtime` Gradle project. They are not separate Gradle modules or subprojects. All three areas' business implementation resides under `tooling-runtime/src/main/kotlin/`, separated by packages. The adapter SPI and all technology integrations likewise live in one `:tooling-adapter` Gradle project; they are package-level components, not independent Gradle projects. Script and normalized model functionality share `:tooling-model`.
+### Gradle specialist projects
 
-The platform and Gradle-specialist projects are now included in the root multi-project build. Their `build.gradle.kts` files centralize plugins, project dependencies and SDK scopes. Implementation is staged by capability; module inclusion and dependency wiring do not claim that the corresponding IDE features are already implemented. Existing `:tooling:*` modules remain the legacy implementation during migration and are not aliases for the new modules.
+| Gradle project path | Directory | Responsibility |
+|---|---|---|
+| `:gradle-tooling:gradle-core` | `gradle-tooling/gradle-core/` | Gradle API boundary |
+| `:gradle-tooling:gradle-tooling-api` | `gradle-tooling/gradle-tooling-api/` | Official Tooling API SDK wrapper |
+| `:gradle-tooling:gradle-build` | `gradle-tooling/gradle-build/` | Build and settings models |
+| `:gradle-tooling:gradle-model` | `gradle-tooling/gradle-model/` | Gradle model mapping |
+| `:gradle-tooling:gradle-task` | `gradle-tooling/gradle-task/` | Task metadata and execution views |
+| `:gradle-tooling:gradle-dsl` | `gradle-tooling/gradle-dsl/` | DSL-neutral contracts |
+| `:gradle-tooling:gradle-kotlin` | `gradle-tooling/gradle-kotlin/` | Kotlin DSL integration |
+| `:gradle-tooling:gradle-groovy` | `gradle-tooling/gradle-groovy/` | Groovy DSL integration |
+| `:gradle-tooling:gradle-declarative` | `gradle-tooling/gradle-declarative/` | Declarative DSL integration |
+| `:gradle-tooling:gradle-script` | `gradle-tooling/gradle-script/` | Script classpath, indexing and symbols |
+| `:gradle-tooling:gradle-dependency` | `gradle-tooling/gradle-dependency/` | Dependency models and analysis |
+| `:gradle-tooling:gradle-plugin` | `gradle-tooling/gradle-plugin/` | Plugin metadata and development |
+| `:gradle-tooling:gradle-diagnostics` | `gradle-tooling/gradle-diagnostics/` | Problems and build diagnostics |
+| `:gradle-tooling:gradle-cache` | `gradle-tooling/gradle-cache/` | Build Cache integration |
+| `:gradle-tooling:gradle-extension` | `gradle-tooling/gradle-extension/` | Extension discovery and registration |
+| `:gradle-tooling:gradle-compatibility` | `gradle-tooling/gradle-compatibility/` | Gradle/plugin/JDK compatibility |
 
-## Gradle specialist projects
+Every child project has its own `build.gradle.kts`. Project dependencies use the nested Gradle paths shown above. The root `settings.gradle.kts` includes the parent and all children.
 
-The following Gradle-specific projects are separate Gradle subprojects, each with its own `build.gradle.kts`:
+## Runtime and dependency boundaries
 
-- `:gradle-core`
-- `:gradle-tooling-api`
-- `:gradle-build`
-- `:gradle-model`
-- `:gradle-task`
-- `:gradle-dsl`
-- `:gradle-kotlin`
-- `:gradle-groovy`
-- `:gradle-declarative`
-- `:gradle-script`
-- `:gradle-dependency`
-- `:gradle-plugin`
-- `:gradle-diagnostics`
-- `:gradle-cache`
-- `:gradle-extension`
-- `:gradle-compatibility`
+Workspace and TestKit business logic remain package-level areas under `tooling-runtime/src/main/kotlin/`; they are not separate Gradle projects. `gradleTestKit()` is test scope only. All technology contributors remain inside the single `:gradle-tooling:tooling-adapter` project, partitioned by packages.
 
-All Gradle SDK artifacts use the shared `gradle-tooling = 9.9.4` Version Catalog key. The root Gradle Wrapper is also aligned to 9.9.4. AGP and KGP keep their independent version keys.
+The platform facade is not an Android UI module. It must not depend on Activity/Service APIs, Compose, AGP implementation classes, or legacy JSON-RPC/Gson transport contracts. UI is isolated in `:gradle-tooling:tooling-ui`; Tooling API connection ownership and execution are isolated in `:gradle-tooling:tooling-runtime`.
 
-## Runtime boundary
+The Gradle SDK baseline and root wrapper are 9.9.4. AGP and KGP retain independent version keys. The root `gradle/` directory continues to own the shared Version Catalog and Wrapper configuration; neither is duplicated under `gradle-tooling/`.
 
-The platform facade is not an Android UI module. It must not depend on Activity/Service APIs, Compose, AGP implementation classes, or legacy JSON-RPC/Gson transport contracts. UI is isolated in `:tooling-ui`; Tooling API connection ownership and execution are isolated in `:tooling-runtime`.
-
-The Tooling API client runtime remains subject to the documented Android ART feasibility PoC. The Gradle Daemon JVM and project task toolchains are separate runtime selections.
-
-## Existing Gradle infrastructure
-
-The repository's `gradle/` directory remains reserved for:
-
-- `gradle/libs.versions.toml` — root Version Catalog.
-- `gradle/wrapper/` — root Gradle Wrapper configuration.
-- Other root Gradle infrastructure and shared build metadata.
-
-The new project implementation lives in `gradle-tooling/`. Do not move or replace the Version Catalog or Wrapper files.
+Module inclusion and dependency wiring do not claim that all IDE capabilities are implemented or build-verified. The Tooling API client runtime remains subject to the documented Android ART feasibility PoC.
 
 ## Documentation
 
-The complete Gradle IDE product, architecture, SDK inventory, development roadmap, dependency policy and per-module responsibility documents are maintained in [`docs/README.md`](docs/README.md).
+See [docs/README.md](docs/README.md) for product goals, architecture, SDK inventory, development roadmap, dependency policy and per-module responsibilities.
