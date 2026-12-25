@@ -281,9 +281,11 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       sessionId = sessionId,
       workingMode = workingMode,
       client = terminalClient,
-      initialCommand = launch.hostCommand,
+      // Let terminal:app select its normal Ubuntu/Debian launcher and keep
+      // the guest shell alive after any one-shot Rootfs command has completed.
+      initialCommand = null,
       environmentOverrides = launch.environmentOverrides,
-      runInitialCommandOnHost = true
+      runInitialCommandOnHost = false
     )
     activeSessionId = sessionId
     _terminalPaused.value = false
