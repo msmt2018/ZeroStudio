@@ -1,7 +1,6 @@
 package com.zerostudio.idea.terminal.rootfs
 
 import android.content.Context
-import android.os.Build
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
@@ -59,32 +58,25 @@ class RootfsSessionBootstrapper(context: Context) {
         val localLib = File(prefix, "local/lib").apply { mkdirs() }
         val tempDir = File(prefix, "tmp/onboarding-rootfs").apply { mkdirs() }
 
-        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in runtimeAssets }
-            ?: error("No verified PRoot runtime is available for ABI: ${Build.SUPPORTED_ABIS.joinToString()}")
-        val runtime = runtimeAssets.getValue(abi)
-        val runtimeFiles = listOf(
-            RuntimeFile(runtime.tallocName, runtime.tallocSha256, File(filesDir, "libtalloc.so.2")),
-            RuntimeFile(runtime.prootName, runtime.prootSha256, File(filesDir, "proot")),
-        )
-        runtimeFiles.forEachIndexed { index, asset ->
-            if (!asset.destination.isFile || !asset.destination.sha256().equals(asset.sha256, true)) {
-                onStage("DOWNLOADING_RUNTIME")
-                onLog("Downloading verified terminal runtime: ${asset.destination.name}")
-                downloadVerified(
-                    "$RUNTIME_RELEASE_BASE_URL/${asset.assetName}",
-                    asset.destination,
-                    asset.sha256
-                ) { downloaded, total ->
-                    onDownloadProgress(UbuntuRootfsDownloadProgress(downloaded, total))
-                    val fraction = if (total > 0L) downloaded.toDouble() / total.toDouble() else 0.0
-                    onProgress((index * 0.12f + fraction.toFloat() * 0.12f).coerceIn(0f, 0.24f))
+        when (backendId) {
+            RootfsRuntimeBackend.PROOT.id -> {
+                val nativeLibDir = File(appContext.applicationInfo.nativeLibraryDir)
+                val prootBinary = File(nativeLibDir, "libproot.so")
+                val prootLoader = File(nativeLibDir, "libloader.so")
+                check(prootBinary.isFile && prootBinary.canRead()) {
+                    "terminal:proot native executable is missing: ${prootBinary.absolutePath}"
                 }
-            } else {
-                onLog("Reusing verified terminal runtime: ${asset.destination.name}")
+                check(prootLoader.isFile && prootLoader.canRead()) {
+                    "terminal:proot static loader is missing: ${prootLoader.absolutePath}"
+                }
+                onLog("Using bundled terminal:proot backend: ${prootBinary.absolutePath}")
             }
-            asset.destination.setExecutable(asset.destination.name == "proot", false)
-            onProgress((index + 1) * 0.12f)
+            RootfsRuntimeBackend.PROROOT.id -> {
+                onLog("Preparing the selected ProRoot backend")
+                ProRootRuntime.installFromPackage(appContext)
+            }
         }
+        onProgress(0.24f)
 
         val isDebian = workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
         val catalogArtifact = Rootfs.rootfsArtifact(workingMode)
@@ -362,34 +354,11 @@ class RootfsSessionBootstrapper(context: Context) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private data class RuntimeFile(val assetName: String, val sha256: String, val destination: File)
-    private data class RuntimeAssets(
-        val tallocName: String,
-        val tallocSha256: String,
-        val prootName: String,
-        val prootSha256: String,
-    )
-
     private companion object {
-        const val RUNTIME_RELEASE_BASE_URL =
-            "https://github.com/jeffusion/termix-runtime-binaries/releases/download/runtime-v1.0.0"
         val ROOTFS_MODES = setOf(
             WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT
         )
         val ROOT_MODE_MODES = setOf(WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN_ROOT)
-        val runtimeAssets = mapOf(
-            "x86_64" to RuntimeAssets(
-                "libtalloc.so.2-x86_64", "cfa05bd07fb7e7fe2adda4a0309275d4e03e0102be368b02b800bba4b0cad4ae",
-                "proot-x86_64", "eca2f07a87bd0ae4acb0547de867e43d08c176daa09ff9f59573e0a53c92011e"
-            ),
-            "arm64-v8a" to RuntimeAssets(
-                "libtalloc.so.2-aarch64", "368262b345120a4e09ae961f4bda92e0cdfc18004145317f923abe403df6facf",
-                "proot-aarch64", "f25ac0a0258e18671c699154cdc88001fbd1cbe09df75c960a1ee8dad29d88ae"
-            ),
-            "armeabi-v7a" to RuntimeAssets(
-                "libtalloc.so.2-arm", "f7e46ad757494f73e1b2bfe4bab51b28176741e23c92be8924e4dc4a5ca6921e",
-                "proot-arm", "2c1e1a6008aabedeb8f9404091e39624bdc21b0640ed846e12b141966a43dc72"
-            ),
-        )
+
     }
 }
