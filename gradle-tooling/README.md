@@ -12,15 +12,13 @@ The platform integrates with Gradle through the official Tooling API. It separat
 
 - `:tooling-api` — stable contracts and error taxonomy.
 - `:tooling-event` — typed event and progress streams.
-- `:tooling-runtime` — Tooling API execution and connection lifecycle.
-- `:tooling-runtime:workspace` — local Workspace, import, persistence and incremental synchronization.
-- `:tooling-runtime:testkit` — fixtures, fake backends, compatibility and architecture tests for the Runtime/Workspace group.
+- `:tooling-runtime` — Tooling API execution and connection lifecycle, plus all Workspace and TestKit business logic under `tooling-runtime/src/main/kotlin/`.
 - `:tooling-model` — normalized Gradle models and Groovy/Kotlin DSL script intelligence.
 - `:tooling-adapter` — one adapter project containing the SPI, generic Gradle contributor and all technology-specific contributors in separate packages.
 - `:tooling-ui` — Compose presentation and build interaction.
 - `:gradle-tooling` — platform facade and composition root.
 
-The Runtime, Workspace and TestKit projects form one module group under `tooling-runtime/`. The adapter SPI and all technology integrations live in one `:tooling-adapter` Gradle project; they are package-level components, not independent Gradle projects. Script and normalized model functionality share `:tooling-model`.
+Runtime, Workspace and TestKit are package-level business areas inside the single `:tooling-runtime` Gradle project. They are not separate Gradle modules or subprojects. All three areas' business implementation resides under `tooling-runtime/src/main/kotlin/`, separated by packages. The adapter SPI and all technology integrations likewise live in one `:tooling-adapter` Gradle project; they are package-level components, not independent Gradle projects. Script and normalized model functionality share `:tooling-model`.
 
 These projects are introduced in staged implementation batches. Do not add empty Gradle projects. Each project must be included with its contract, build configuration, tests and dependency constraints. Existing `:tooling:*` modules remain the legacy implementation during migration and are not aliases for the new modules.
 
