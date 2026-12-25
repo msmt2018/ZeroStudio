@@ -117,7 +117,8 @@ class ToolchainInstallCoordinator(context: Context) {
       rootfsCommand = "/bin/bash /opt/zerostudio/onboarding-install.sh",
       extraEnvironmentOverrides = mapOf(
         "TERMIX_INSTALL_GIT" to if (options.installGit) "1" else "0",
-        "TERMIX_INSTALL_SSH" to if (options.installSsh) "1" else "0"
+        "TERMIX_INSTALL_SSH" to if (options.installSsh) "1" else "0",
+        "TERMIX_APPLY_CMAKE_PATCH" to if (options.applyCmakePatch) "1" else "0"
       ),
       onProgress = { progress -> onProgress((progress * 0.22f).coerceIn(0f, 0.22f)) },
       onStage = { stage ->
