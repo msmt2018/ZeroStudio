@@ -9,10 +9,13 @@ import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zerostudio.idea.terminal.terminal.TerminalEmulator
 import com.zerostudio.idea.terminal.terminal.TerminalSession
@@ -147,6 +150,10 @@ fun EmbeddedTerminalView(
     modifier: Modifier = Modifier,
 ) {
     val textSizePx = with(LocalDensity.current) { 12.sp.roundToPx() }
+    val appDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    SideEffect {
+        ColorSchemeManager.syncDefaultSchemeWithAppTheme(appDarkTheme)
+    }
     val colorScheme = ColorSchemeManager.currentScheme.value
 
     AndroidView(
