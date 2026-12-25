@@ -18,8 +18,8 @@ object RootfsInstaller {
     fun install(
         context: Context,
         artifact: RootfsArtifact,
-        onLog: (String) -> Unit = {},
         runtimeBackend: String = Settings.rootfs_execution_backend,
+        onLog: (String) -> Unit = {},
     ) {
         Environment.init(context.applicationContext)
         val filesDir = context.filesDir
@@ -174,7 +174,7 @@ object UbuntuRootfsInstaller {
         context: Context,
         artifact: RootfsArtifact,
         onLog: (String) -> Unit = {},
-    ) = RootfsInstaller.install(context, artifact, onLog)
+    ) = RootfsInstaller.install(context, artifact, onLog = onLog)
 
     fun isInstalled(context: Context, artifact: RootfsArtifact): Boolean =
         RootfsInstaller.isInstalled(context, artifact)
