@@ -3,7 +3,7 @@ agp = "9.5.0"
 
 #构建系统  >  可以从此获得com.android.tools.build版本信息和source.jar 和javadoc.jar :https://maven.google.com/web/m_index.html?q=aapt#com.android.tools.build
 agp-tooling = "9.3.0-alpha06"
-gradle-tooling = "9.6.0"  #从这里获得最新版本资讯：https://repo.gradle.org/ui/native/libs-releases/org/gradle/gradle-tooling-api/
+gradle-tooling = "9.9.4"  #统一 Gradle SDK 版本基线
 # aapt2
 aapt2-proto = "8.3.0-10880808"
 aaptCompiler = "8.13.0"
@@ -463,6 +463,29 @@ tooling-builder = { module = "com.android.tools.build:builder", version.ref = "a
 tooling-builderModel = { module = "com.android.tools.build:builder-model", version.ref = "agp-tooling" }
 tooling-builderTestApi = { module = "com.android.tools.build:builder-test-api", version.ref = "agp-tooling" }
 tooling-gradleApi = { module = "org.gradle:gradle-tooling-api", version.ref = "gradle-tooling" }
+gradle-kotlin-dsl = { module = "org.gradle:gradle-kotlin-dsl", version.ref = "gradle-tooling" }
+gradle-kotlin-dsl-tooling-models = { module = "org.gradle:gradle-kotlin-dsl-tooling-models", version.ref = "gradle-tooling" }
+gradle-kotlin-dsl-tooling-builders = { module = "org.gradle:gradle-kotlin-dsl-tooling-builders", version.ref = "gradle-tooling" }
+gradle-declarative-dsl-api = { module = "org.gradle:gradle-declarative-dsl-api", version.ref = "gradle-tooling" }
+gradle-declarative-dsl-core = { module = "org.gradle:gradle-declarative-dsl-core", version.ref = "gradle-tooling" }
+gradle-declarative-dsl-evaluator = { module = "org.gradle:gradle-declarative-dsl-evaluator", version.ref = "gradle-tooling" }
+gradle-declarative-dsl-tooling-models = { module = "org.gradle:gradle-declarative-dsl-tooling-models", version.ref = "gradle-tooling" }
+gradle-dependency-management = { module = "org.gradle:gradle-dependency-management", version.ref = "gradle-tooling" }
+gradle-build-cache-spi = { module = "org.gradle:gradle-build-cache-spi", version.ref = "gradle-tooling" }
+gradle-build-operations = { module = "org.gradle:gradle-build-operations", version.ref = "gradle-tooling" }
+gradle-files = { module = "org.gradle:gradle-files", version.ref = "gradle-tooling" }
+gradle-hashing = { module = "org.gradle:gradle-hashing", version.ref = "gradle-tooling" }
+gradle-persistent-cache = { module = "org.gradle:gradle-persistent-cache", version.ref = "gradle-tooling" }
+gradle-classloaders = { module = "org.gradle:gradle-classloaders", version.ref = "gradle-tooling" }
+gradle-functional = { module = "org.gradle:gradle-functional", version.ref = "gradle-tooling" }
+gradle-concurrent = { module = "org.gradle:gradle-concurrent", version.ref = "gradle-tooling" }
+gradle-stdlib-java-extensions = { module = "org.gradle:gradle-stdlib-java-extensions", version.ref = "gradle-tooling" }
+gradle-base-annotations = { module = "org.gradle:gradle-base-annotations", version.ref = "gradle-tooling" }
+gradle-java-language-extensions = { module = "org.gradle:gradle-java-language-extensions", version.ref = "gradle-tooling" }
+gradle-snapshots = { module = "org.gradle:gradle-snapshots", version.ref = "gradle-tooling" }
+gradle-io = { module = "org.gradle:gradle-io", version.ref = "gradle-tooling" }
+gradle-build-cache-base = { module = "org.gradle:gradle-build-cache-base", version.ref = "gradle-tooling" }
+gradle-time = { module = "org.gradle:gradle-time", version.ref = "gradle-tooling" }
 tooling-slf4j = { module = "org.slf4j:slf4j-api", version.ref = "slf4j-api" }
 
 # use logback-core from logback-android instead

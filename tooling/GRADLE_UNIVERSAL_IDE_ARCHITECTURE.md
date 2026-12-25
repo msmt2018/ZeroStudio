@@ -1704,3 +1704,22 @@ ZeroStudio 应演进为：
 6. **Gradle Daemon 保留独立运行环境。**
 
 这份文档定义目标架构。后续源码改造必须以此为约束，先建立统一执行 Facade 和 ART PoC，再迁移 Workspace、AGP 与 Script Integration；不能先删除旧实现导致构建链路中断，也不能在新代码中继续扩大旧代理架构。
+
+
+## Implementation module and architecture authority
+
+The executable implementation is being staged in the root Gradle subproject `:gradle-tooling` (`gradle-tooling/`). The complete module architecture and delivery gates are maintained in [`gradle-tooling/ARCHITECTURE.md`](../gradle-tooling/ARCHITECTURE.md).
+
+The module begins as one Kotlin/JVM library with strict package boundaries. Logical subsystems are not automatically split into dozens of Gradle projects; physical module boundaries will be introduced only when runtime isolation, dependency direction, testing, or release lifecycle requires them.
+
+The following rules are binding for implementation:
+
+1. Generic Gradle execution is independent of Workspace and technology adapters.
+2. The official Tooling API is the primary integration interface; ZeroStudio must not reimplement Gradle's build engine.
+3. Tooling API client JVM, Gradle Daemon JVM, and project task toolchains are distinct runtime selections.
+4. Android ART hosting is a hypothesis until the documented device PoC passes.
+5. The Gradle Daemon remains Gradle-managed and separate from the Android Activity/Service lifecycle.
+6. Workspace data is local IDE state, not a remote proxy object graph.
+7. Android/AGP and all language/framework integrations are optional capabilities.
+8. Legacy `tooling/*` paths are migrated incrementally and removed only after behavior and lifecycle regression tests pass.
+

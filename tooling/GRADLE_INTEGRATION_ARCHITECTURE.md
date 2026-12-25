@@ -580,3 +580,13 @@ JDK 测试矩阵应按具体 Gradle 与 AGP 版本组合动态生成，不把 JD
 ---
 
 **文档维护说明：**当开始实现 Phase 1 时，应同步更新本文件中的状态、实际源码路径、接口定义和测试结果；未实现内容继续标注为设计建议，不得写成已经具备的功能。
+
+
+## Next-generation implementation module
+
+The implementation home for the new Gradle Integration Platform is the root subproject `:gradle-tooling` at `gradle-tooling/`. The module is intentionally introduced independently from the existing `tooling/api`, `tooling/model`, and `tooling/impl` modules so that new execution and workspace contracts do not inherit the legacy JSON-RPC/Gson transport design.
+
+The normative implementation plan is [`gradle-tooling/ARCHITECTURE.md`](../gradle-tooling/ARCHITECTURE.md). It defines the Execution Plane, Workspace Plane, Technology Plane, settings scopes, Wrapper/distribution and Gradle User Home management, JVM selection, Tooling API lifecycle, script integration, runtime PoC, security, migration and acceptance criteria.
+
+The existing architecture in this document is retained as historical/current-state context until the replacement has passed the staged migration gates. Do not claim that old RPC, remote project proxies, the independent Tooling JAR, or the duplicate direct-Wrapper task path have already been removed.
+
