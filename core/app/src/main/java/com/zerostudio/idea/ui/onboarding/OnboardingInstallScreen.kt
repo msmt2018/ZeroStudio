@@ -439,76 +439,76 @@ fun OnboardingInstallScreen(
           }
         }
       }
-        AnimatedVisibility(visible = isCmdInputVisible) {
-          Column {
-            HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
-            Row(
+      AnimatedVisibility(visible = isCmdInputVisible) {
+        Column {
+          HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            Text(
+              "$",
+              style = MaterialTheme.typography.bodySmall,
+              color = ZeroStudioExtendedTheme.colors.terminalAccent,
+              fontFamily = FontFamily.Monospace
+            )
+            BasicTextField(
+              value = customCmdInput,
+              onValueChange = {
+                customCmdInput = it
+                commandExecuted = false
+              },
+              singleLine = true,
+              textStyle = MaterialTheme.typography.bodySmall.copy(
+                color = ZeroStudioExtendedTheme.colors.terminalText,
+                fontFamily = FontFamily.Monospace
+              ),
+              cursorBrush = SolidColor(ZeroStudioExtendedTheme.colors.terminalAccent),
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+              keyboardActions = KeyboardActions(onSend = { runCustomCmd() }),
+              modifier = Modifier.weight(1f),
+              decorationBox = { innerTextField ->
+                Box {
+                  if (customCmdInput.isEmpty()) {
+                    Text(
+                      "输入命令，例如 uname -m",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = ZeroStudioExtendedTheme.colors.terminalText.copy(alpha = 0.55f),
+                      fontFamily = FontFamily.Monospace
+                    )
+                  }
+                  innerTextField()
+                }
+              }
+            )
+            Box(
               modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .clip(CircleShape)
+                .background(
+                  if (canRunCustomCmd) ZeroStudioExtendedTheme.colors.terminalAccent
+                  else ZeroStudioExtendedTheme.colors.terminalControlSurface
+                )
+                .clickable(enabled = canRunCustomCmd) { runCustomCmd() }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+              contentAlignment = Alignment.Center
             ) {
               Text(
-                "$",
-                style = MaterialTheme.typography.bodySmall,
-                color = ZeroStudioExtendedTheme.colors.terminalAccent,
+                if (commandExecuted) "已发送" else "执行",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (canRunCustomCmd) {
+                  ZeroStudioExtendedTheme.colors.terminalOnAccent
+                } else {
+                  ZeroStudioExtendedTheme.colors.terminalText
+                },
                 fontFamily = FontFamily.Monospace
               )
-              BasicTextField(
-                value = customCmdInput,
-                onValueChange = {
-                  customCmdInput = it
-                  commandExecuted = false
-                },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodySmall.copy(
-                  color = ZeroStudioExtendedTheme.colors.terminalText,
-                  fontFamily = FontFamily.Monospace
-                ),
-                cursorBrush = SolidColor(ZeroStudioExtendedTheme.colors.terminalAccent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { runCustomCmd() }),
-                modifier = Modifier.weight(1f),
-                decorationBox = { innerTextField ->
-                  Box {
-                    if (customCmdInput.isEmpty()) {
-                      Text(
-                        "输入命令，例如 uname -m",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ZeroStudioExtendedTheme.colors.terminalText.copy(alpha = 0.55f),
-                        fontFamily = FontFamily.Monospace
-                      )
-                    }
-                    innerTextField()
-                  }
-                }
-              )
-              Box(
-                modifier = Modifier
-                  .clip(CircleShape)
-                  .background(
-                    if (canRunCustomCmd) ZeroStudioExtendedTheme.colors.terminalAccent
-                    else ZeroStudioExtendedTheme.colors.terminalControlSurface
-                  )
-                  .clickable(enabled = canRunCustomCmd) { runCustomCmd() }
-                  .padding(horizontal = 12.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center
-              ) {
-                Text(
-                  if (commandExecuted) "已发送" else "执行",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = if (canRunCustomCmd) {
-                    ZeroStudioExtendedTheme.colors.terminalOnAccent
-                  } else {
-                    ZeroStudioExtendedTheme.colors.terminalText
-                  },
-                  fontFamily = FontFamily.Monospace
-                )
-              }
             }
           }
         }
+      }
     }
 
 
