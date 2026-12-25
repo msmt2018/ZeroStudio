@@ -80,6 +80,22 @@ object ColorSchemeManager {
             }
         }
     }
+
+    /**
+     * Applies the fixed dark palette used by the onboarding terminal preview.
+     * This is transient and never changes the user's persisted terminal theme.
+     */
+    fun applyOnboardingPreviewScheme() {
+        val scheme = ColorSchemes.resolveDefaultForAppTheme(isDark = true).copy(
+            id = "zerostudio_onboarding",
+            name = "ZeroStudio Onboarding",
+            foreground = TerminalColorScheme.hex("#E6E0E9"),
+            background = TerminalColorScheme.hex("#0F0D13"),
+            cursor = TerminalColorScheme.hex("#CFBCFF")
+        )
+        currentScheme.value = scheme
+        applyToTerminal(scheme)
+    }
     
     /**
      * Sets the terminal view reference for color updates.

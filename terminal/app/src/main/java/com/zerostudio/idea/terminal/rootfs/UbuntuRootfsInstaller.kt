@@ -8,9 +8,9 @@ import com.zerostudio.idea.utils.Environment
 import org.tukaani.xz.XZInputStream
 
 /**
- * Executes the same Linux Rootfs bootstrap script used by terminal sessions, but in
- * install-only mode. This keeps first-run extraction out of the interactive
- * shell startup path and gives the downloader a reliable installation result.
+ * Installs and initializes a verified Linux Rootfs before the interactive PTY
+ * is opened. Extraction, APT configuration, base packages and runtime validation
+ * are performed by the shared host bootstrap script.
  */
 object RootfsInstaller {
     private const val INSTALL_TIMEOUT_MINUTES = 45L
@@ -18,9 +18,17 @@ object RootfsInstaller {
     fun install(
         context: Context,
         artifact: RootfsArtifact,
+        runtimeBackend: String = Settings.rootfs_execution_backend,
+        initializeOnly: Boolean = false,
+        onStage: (String) -> Unit = {},
         onLog: (String) -> Unit = {},
     ) {
         Environment.init(context.applicationContext)
+        if (initializeOnly) {
+            check(isInstalled(context, artifact)) {
+                "Cannot initialize Rootfs before its verified extraction is complete"
+            }
+        }
         val filesDir = context.filesDir
         val prefix = filesDir.parentFile
             ?: throw IllegalStateException("Unable to resolve terminal PREFIX directory")
@@ -29,35 +37,33 @@ object RootfsInstaller {
                 throw IllegalStateException("Unable to create local binary directory: $absolutePath")
             }
         }
-        val glibcScript = File(localBin, "init-glibc-host")
+        // One installer owns both Ubuntu and Debian archive extraction. The
+        // interactive distro launchers are reserved for opening an installed RootFS.
+        val script = File(localBin, "init-glibc-host")
         context.assets.open("init-glibc-host.sh").use { input ->
-            glibcScript.outputStream().use { output -> input.copyTo(output) }
+            script.outputStream().use { output -> input.copyTo(output) }
         }
-        check(glibcScript.setExecutable(true, false) || glibcScript.canExecute()) {
-            "Unable to make shared glibc RootFS engine executable"
+        check(script.setExecutable(true, false) || script.canExecute()) {
+            "Unable to make shared RootFS extraction engine executable"
         }
-
-        val ubuntuScript = File(localBin, "init-ubuntu-host")
-        context.assets.open("init-ubuntu-host.sh").use { input ->
-            ubuntuScript.outputStream().use { output -> input.copyTo(output) }
-        }
-        check(ubuntuScript.setExecutable(true, false) || ubuntuScript.canExecute()) {
-            "Unable to make Ubuntu RootFS entrypoint executable"
-        }
-
-        val debianScript = File(localBin, "init-debian-host")
-        context.assets.open("init-debian-host.sh").use { input ->
-            debianScript.outputStream().use { output -> input.copyTo(output) }
-        }
-        check(debianScript.setExecutable(true, false) || debianScript.canExecute()) {
-            "Unable to make Debian RootFS entrypoint executable"
-        }
-        val script = if (artifact.isDebian) debianScript else ubuntuScript
 
         val localLib = File(prefix, "local/lib")
         val tempDir = File(prefix, "tmp/rootfs-install").apply { mkdirs() }
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+        val prootBinary = File(nativeLibDir, "libproot.so")
+        val prootLoader = File(nativeLibDir, "libloader.so")
+        if (runtimeBackend == "proot") {
+            check(prootBinary.isFile && prootBinary.canRead()) {
+                "terminal:proot executable is missing: ${prootBinary.absolutePath}"
+            }
+            check(prootLoader.isFile && prootLoader.canRead()) {
+                "terminal:proot loader is missing: ${prootLoader.absolutePath}"
+            }
+        }
         val downloadedArchive = File(filesDir, artifact.localArchiveFileName)
-        val installArchive = if (
+        val installArchive = if (initializeOnly) {
+            downloadedArchive
+        } else if (
             downloadedArchive.name.endsWith(".tar.xz", ignoreCase = true) ||
             downloadedArchive.name.endsWith(".txz", ignoreCase = true)
         ) {
@@ -75,10 +81,9 @@ object RootfsInstaller {
         } else {
             downloadedArchive
         }
-        // The selected backend must also be used for the install-time bootstrap,
-        // not only for the interactive terminal session. The initializer reads
-        // TERMIX_ROOTFS_RUNTIME and dispatches extraction/APT bootstrap accordingly.
-        val runtimeBackend = Settings.rootfs_execution_backend
+        // Use the selected backend for archive extraction. Base RootFS installation
+        // deliberately skips APT/package provisioning; that belongs to explicit
+        // development-toolchain setup after the guest shell is available.
         if (runtimeBackend == "proroot") {
             ProRootRuntime.installFromPackage(context)
         }
@@ -100,8 +105,17 @@ object RootfsInstaller {
             put("TERMIX_ROOTFS_DISTRIBUTION", artifact.distribution)
             put("TERMIX_ROOTFS_ARCHIVE", installArchive.name)
             put("TERMIX_ROOTFS_RUNTIME", runtimeBackend)
+            put("TERMIX_BOOTSTRAP_APT", "1")
             put("TERMIX_INSTALL_ONLY", "1")
             put("LINKER", linker)
+            put("NATIVE_LIB_DIR", nativeLibDir.absolutePath)
+            if (runtimeBackend == "proot") {
+                put("PROOT_LOADER", prootLoader.absolutePath)
+                val prootLoader32 = File(context.applicationInfo.nativeLibraryDir, "libloader32.so")
+                if (prootLoader32.isFile && prootLoader32.canExecute()) {
+                    put("PROOT_LOADER_32", prootLoader32.absolutePath)
+                }
+            }
             put("PROOT_TMP_DIR", tempDir.absolutePath)
             if (runtimeBackend == "proroot") {
                 put("PROROOT_TMP_DIR", tempDir.absolutePath)
@@ -133,6 +147,9 @@ object RootfsInstaller {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line ->
                         synchronized(output) { output.appendLine(line) }
+                        if (line.startsWith("[stage] ")) {
+                            onStage(line.removePrefix("[stage] ").trim())
+                        }
                         onLog(line)
                     }
                 }
@@ -165,7 +182,7 @@ object RootfsInstaller {
             }
             onLog("${artifact.distribution.replaceFirstChar(Char::uppercase)} Rootfs ${artifact.release} installed and validated")
         } finally {
-            if (installArchive != downloadedArchive) installArchive.delete()
+            if (!initializeOnly && installArchive != downloadedArchive) installArchive.delete()
             if (tempDir.exists()) tempDir.deleteRecursively()
         }
     }
@@ -173,12 +190,17 @@ object RootfsInstaller {
     fun isInstalled(context: Context, artifact: RootfsArtifact): Boolean {
         val rootfsDir = File(context.filesDir, artifact.rootfsRelativePath)
         val marker = File(rootfsDir, artifact.readyMarkerName)
-        val bootstrapMarker = File(rootfsDir, ".zerostudio-apt-bootstrap-ready")
         val hasEtc = File(rootfsDir, "etc").isDirectory
         val hasUsrBin = File(rootfsDir, "usr/bin").isDirectory
         val hasShell = File(rootfsDir, "bin/sh").canExecute() ||
             File(rootfsDir, "usr/bin/sh").canExecute()
-        return marker.isFile && bootstrapMarker.isFile && hasEtc && hasUsrBin && hasShell
+        return marker.isFile && hasEtc && hasUsrBin && hasShell
+    }
+
+    fun isInitialized(context: Context, artifact: RootfsArtifact): Boolean {
+        val rootfsDir = File(context.filesDir, artifact.rootfsRelativePath)
+        return isInstalled(context, artifact) &&
+            File(rootfsDir, ".zerostudio-apt-bootstrap-ready").isFile
     }
 }
 
@@ -189,7 +211,7 @@ object UbuntuRootfsInstaller {
         context: Context,
         artifact: RootfsArtifact,
         onLog: (String) -> Unit = {},
-    ) = RootfsInstaller.install(context, artifact, onLog)
+    ) = RootfsInstaller.install(context, artifact, onLog = onLog)
 
     fun isInstalled(context: Context, artifact: RootfsArtifact): Boolean =
         RootfsInstaller.isInstalled(context, artifact)

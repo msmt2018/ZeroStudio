@@ -60,8 +60,11 @@ class DebianBookwormEnvironmentInstrumentationTest {
 
         val prefix = context.filesDir.parentFile
             ?: throw AssertionError("Unable to resolve Terminal app data prefix")
-        val proot = File(prefix, "local/bin/proot")
-        assertTrue("Missing PRoot binary: ${proot.absolutePath}", proot.isFile)
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+        val proot = File(nativeLibDir, "libproot.so")
+        val prootLoader = File(nativeLibDir, "libloader.so")
+        assertTrue("Missing terminal:proot executable: ${proot.absolutePath}", proot.isFile)
+        assertTrue("Missing terminal:proot loader: ${prootLoader.absolutePath}", prootLoader.isFile)
 
         val devEnvironment = File(prefix, "dev-environment")
         assertTrue(
@@ -105,6 +108,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
             context = context,
             prefix = prefix,
             proot = proot,
+            prootLoader = prootLoader,
             rootfsDir = rootfsDir,
             devEnvironment = devEnvironment,
             baseEnvironment = environment,
@@ -116,6 +120,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
             context = context,
             prefix = prefix,
             proot = proot,
+            prootLoader = prootLoader,
             rootfsDir = rootfsDir,
             devEnvironment = devEnvironment,
             baseEnvironment = environment,
@@ -134,6 +139,7 @@ class DebianBookwormEnvironmentInstrumentationTest {
         context: android.content.Context,
         prefix: File,
         proot: File,
+        prootLoader: File,
         rootfsDir: File,
         devEnvironment: File,
         baseEnvironment: Map<String, String>,
@@ -170,7 +176,6 @@ class DebianBookwormEnvironmentInstrumentationTest {
             if (rootMode) add("-0")
             addAll(listOf("-b", "/dev", "-b", "/proc", "-b", "/sys", "-b", "/data"))
             addAll(listOf("-b", "${devEnvironment.absolutePath}:/opt/zerostudio"))
-            addAll(listOf("-E", "LD_LIBRARY_PATH="))
             add("/bin/sh")
             add("-c")
             add(
@@ -197,9 +202,9 @@ class DebianBookwormEnvironmentInstrumentationTest {
             .redirectErrorStream(true)
             .apply {
                 environment().clear()
-                environment()["LD_LIBRARY_PATH"] =
-                    "${context.filesDir.absolutePath}:${File(prefix, "local/lib").absolutePath}"
+                environment().remove("LD_LIBRARY_PATH")
                 environment()["PROOT_TMP_DIR"] = sessionTmp.absolutePath
+                environment()["PROOT_LOADER"] = prootLoader.absolutePath
                 environment()["TERMIX_ENV_FILE"] = guestEnvironmentPath
                 environment()["TERM"] = "xterm-256color"
                 environment()["LANG"] = "C.UTF-8"

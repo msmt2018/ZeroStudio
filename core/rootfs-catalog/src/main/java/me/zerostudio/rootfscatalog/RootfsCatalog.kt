@@ -107,27 +107,12 @@ object RootfsCatalog {
                 }
             }
             add { payload ->
-                val brotli = BrotliInputStream(ByteArrayInputStream(payload))
-                object : java.io.FilterInputStream(brotli) {
-                    override fun read(target: ByteArray, offset: Int, length: Int): Int {
-                        if (offset < 0 || length < 0 || length > target.size - offset) {
-                            throw IndexOutOfBoundsException()
-                        }
-                        if (length == 0) return 0
-
-                        // Prefer the decoder's bulk-read implementation. Some
-                        // InputStream implementations may report zero without EOF;
-                        // make progress with a single-byte read only in that case.
-                        val count = super.read(target, offset, length)
-                        if (count != 0) return count
-
-                        val first = super.read()
-                        if (first < 0) return -1
-                        target[offset] = first.toByte()
-                        return 1
-                    }
-                }.use { safeBrotli ->
-                    BufferedReader(InputStreamReader(safeBrotli, Charsets.UTF_8)).readText()
+                // The source URL index is stored as a Brotli stream. Read it
+                // directly from the decoder rather than interposing a
+                // FilterInputStream: the wrapper's bulk-read fallback can
+                // desynchronize some Brotli decoder implementations.
+                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
+                    brotli.readBytes().toString(Charsets.UTF_8)
                 }
             }
         }

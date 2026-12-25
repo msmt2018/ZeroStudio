@@ -74,6 +74,10 @@ enum class ZeroStudioMonetTheme(
 data class ZeroStudioExtendedColors(
   val terminalSurface: Color,
   val terminalText: Color,
+  val terminalAccent: Color,
+  val terminalOnAccent: Color,
+  val terminalControlSurface: Color,
+  val terminalDivider: Color,
   val glassHighlight: Color,
   val progressActive: Color,
   val progressDone: Color,
@@ -84,6 +88,10 @@ private val LocalZeroStudioExtendedColors = staticCompositionLocalOf {
   ZeroStudioExtendedColors(
     terminalSurface = Color(0xFF0F0D13),
     terminalText = Color(0xFFE6E0E9),
+    terminalAccent = Color(0xFFCFBCFF),
+    terminalOnAccent = Color(0xFF381E72),
+    terminalControlSurface = Color(0xFF2B292F),
+    terminalDivider = Color(0xFF494551),
     glassHighlight = Color.White.copy(alpha = 0.62f),
     progressActive = Color(0xFFEAB308),
     progressDone = Color(0x57EAB308),
@@ -329,9 +337,15 @@ fun ZeroStudioTheme(
     )
   } else base
 
+  // The onboarding terminal is a fixed dark instrument panel in both app themes.
+  // Its background and text must not inherit the light/dark surface palette.
   val extended = ZeroStudioExtendedColors(
-    terminalSurface = if (dark) Color(0xFF0F0D13) else colorScheme.surfaceContainerLowest,
-    terminalText = if (dark) Color(0xFFE6E0E9) else colorScheme.onSurface,
+    terminalSurface = Color(0xFF0F0D13),
+    terminalText = Color(0xFFE6E0E9),
+    terminalAccent = Color(0xFFCFBCFF),
+    terminalOnAccent = Color(0xFF381E72),
+    terminalControlSurface = Color(0xFF2B292F),
+    terminalDivider = Color(0xFF494551),
     glassHighlight = if (dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.72f),
     progressActive = Color(0xFFEAB308),
     progressDone = Color(0x57EAB308),

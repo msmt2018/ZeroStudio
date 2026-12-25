@@ -4,7 +4,8 @@ set -e
 ROOTFS_ID=${TERMIX_ROOTFS_ID:-ubuntu-24.04-arm64}
 ROOTFS_DIR=$TERMIX_PREFIX/files/LinuxSystem/$ROOTFS_ID
 ROOTFS_ARCHIVE=$TERMIX_PREFIX/files/${TERMIX_ROOTFS_ARCHIVE:-$ROOTFS_ID.tar.gz}
-PROOT_BIN=$TERMIX_PREFIX/local/bin/proot
+NATIVE_LIB_DIR=${NATIVE_LIB_DIR:-}
+PROOT_BIN=$NATIVE_LIB_DIR/libproot.so
 PROROOT_BIN=$TERMIX_PREFIX/files/runtime/proroot/v1.2.8/libproroot.so
 LIB_DIR=$TERMIX_PREFIX/local/lib
 LINKER=${LINKER:-/system/bin/linker}
@@ -19,20 +20,28 @@ run_rootfs_runtime() {
       echo "Selected proroot runtime is not installed: $PROROOT_BIN" >&2
       return 127
     fi
-    if [ "${1:-}" = "-E" ]; then shift 2; fi
     PROROOT_TMP_DIR="${PROROOT_TMP_DIR:-$TERMIX_PREFIX/tmp}" "$PROROOT_BIN" "$@"
   else
+    if [ ! -r "$PROOT_BIN" ]; then
+      echo "terminal:proot native executable is missing: $PROOT_BIN" >&2
+      return 127
+    fi
+    if [ ! -r "${PROOT_LOADER:-}" ]; then
+      echo "terminal:proot static loader is missing: ${PROOT_LOADER:-unset}" >&2
+      return 127
+    fi
     "$LINKER" "$PROOT_BIN" --kill-on-exit "$@"
   fi
 }
-if [ -f "$TERMIX_PREFIX/files/proot" ]; then
-  cp -f "$TERMIX_PREFIX/files/proot" "$PROOT_BIN"
+if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proot" ]; then
+  [ -n "$NATIVE_LIB_DIR" ] || {
+    echo "NATIVE_LIB_DIR is required by terminal:proot" >&2
+    exit 1
+  }
+  # The in-tree terminal:proot statically links talloc and uses Android's
+  # system linker. It must not inherit the obsolete downloaded-runtime path.
+  unset LD_LIBRARY_PATH
 fi
-if [ ! -f "$PROOT_BIN" ]; then
-  echo "Missing PRoot runtime binary: $PROOT_BIN"
-  exit 1
-fi
-chmod +x "$PROOT_BIN" 2>/dev/null || true
 
 for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
   [ -e "$sofile" ] || continue
@@ -41,6 +50,11 @@ for sofile in "$TERMIX_PREFIX/files/"*.so.2; do
 done
 
 ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
+
+report_stage() {
+  printf '[stage] %s\n' "$1"
+}
+
 
 ensure_usrmerge_link() {
   link_path=$1
@@ -90,6 +104,7 @@ ID=${ID:-unknown}
 CODENAME=${VERSION_CODENAME:-}
 ARCH=$(dpkg --print-architecture 2>/dev/null || true)
 
+echo "[stage] CONFIGURING_APT"
 mkdir -p /root /tmp /var/tmp /run /var/run /var/lock /var/lib/apt/lists/partial
 chmod 1777 /tmp /var/tmp
 umask 022
@@ -140,12 +155,8 @@ if apt-cache show libgcc-s1 >/dev/null 2>&1; then
 else
   RUNTIME_PACKAGES="$RUNTIME_PACKAGES libgcc1"
 fi
-OPTIONAL_PACKAGES=""
-for package in python3-pip python3-venv cmake ninja-build clang lld gdb strace libssl-dev zlib1g-dev libffi-dev libxml2-dev libncurses-dev sqlite3 libsqlite3-dev; do
-  if apt-cache show "$package" >/dev/null 2>&1; then
-    OPTIONAL_PACKAGES="$OPTIONAL_PACKAGES $package"
-  fi
-done
+# Keep the base image focused on Rootfs operation. SDKMAN and the Android
+# toolchain installer own language runtimes, build systems, NDK and CMake.
 ONBOARDING_OPTIONAL_PACKAGES=""
 if [ "${TERMIX_INSTALL_GIT:-0}" = "1" ]; then
   ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES git"
@@ -153,6 +164,7 @@ fi
 if [ "${TERMIX_INSTALL_SSH:-0}" = "1" ]; then
   ONBOARDING_OPTIONAL_PACKAGES="$ONBOARDING_OPTIONAL_PACKAGES openssh-client"
 fi
+echo "[stage] INSTALLING_BASE_PACKAGES"
 apt-get install -y --no-install-recommends \
   apt-utils ca-certificates locales tzdata dialog \
   bash bash-completion sudo passwd \
@@ -160,7 +172,7 @@ apt-get install -y --no-install-recommends \
   unzip zip file tree less nano vim-tiny \
   curl wget rsync \
   procps psmisc iproute2 iputils-ping dnsutils net-tools \
-  build-essential pkg-config python3 $RUNTIME_PACKAGES $OPTIONAL_PACKAGES $ONBOARDING_OPTIONAL_PACKAGES
+  python3 $RUNTIME_PACKAGES $ONBOARDING_OPTIONAL_PACKAGES
 
 if [ -f /etc/locale.gen ]; then
   sed -i 's/^[# ]*en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen || true
@@ -170,6 +182,7 @@ mkdir -p /etc/default
 printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
 printf '%s\n' 'ZeroStudio' > /etc/hostname
 
+echo "[stage] VERIFYING_ROOTFS_RUNTIME"
 command -v ldconfig >/dev/null 2>&1 || { echo "glibc ldconfig is missing"; exit 3; }
 ldconfig
 ldconfig -p >/dev/null
@@ -206,10 +219,59 @@ BOOTSTRAP
   else
     run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
       -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
-      -E LD_LIBRARY_PATH= "$GUEST_SH" /tmp/.zerostudio-bootstrap.sh
+      "$GUEST_SH" /tmp/.zerostudio-bootstrap.sh
   fi
   rm -f "$ROOTFS_DIR/tmp/.zerostudio-bootstrap.sh"
   : > "$BOOTSTRAP_MARKER"
+}
+
+ensure_toolchain_prerequisites() {
+  mkdir -p "$ROOTFS_DIR/tmp"
+  cat > "$ROOTFS_DIR/tmp/.zerostudio-toolchain-prerequisites.sh" <<'PREREQUISITES'
+#!/bin/sh
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+missing=""
+add_missing() {
+  command -v "$1" >/dev/null 2>&1 || missing="$missing $2"
+}
+add_missing bash bash
+add_missing curl curl
+add_missing unzip unzip
+add_missing zip zip
+add_missing tar tar
+[ -f /etc/ssl/certs/ca-certificates.crt ] || missing="$missing ca-certificates"
+if [ "${TERMIX_INSTALL_GIT:-0}" = "1" ]; then add_missing git git; fi
+if [ "${TERMIX_INSTALL_SSH:-0}" = "1" ]; then add_missing ssh openssh-client; fi
+if [ "${TERMIX_APPLY_CMAKE_PATCH:-0}" = "1" ]; then add_missing patch patch; fi
+if [ -n "$missing" ]; then
+  command -v apt-get >/dev/null 2>&1 || {
+    echo "apt-get is unavailable; cannot install required toolchain prerequisites" >&2
+    exit 127
+  }
+  apt-get update -o Acquire::Retries=3
+  apt-get install -y --no-install-recommends $missing
+fi
+PREREQUISITES
+
+  PREREQUISITE_GUEST_SH=/bin/sh
+  [ -x "$ROOTFS_DIR$PREREQUISITE_GUEST_SH" ] || PREREQUISITE_GUEST_SH=/usr/bin/sh
+  [ -x "$ROOTFS_DIR$PREREQUISITE_GUEST_SH" ] || {
+    echo "Cannot prepare toolchain prerequisites: guest /bin/sh is missing" >&2
+    return 1
+  }
+
+  echo "Checking only the packages required by the selected toolchain"
+  if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
+    run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
+      -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
+      "$PREREQUISITE_GUEST_SH" -c 'unset LD_LIBRARY_PATH; exec /bin/sh /tmp/.zerostudio-toolchain-prerequisites.sh'
+  else
+    run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
+      -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
+      "$PREREQUISITE_GUEST_SH" /tmp/.zerostudio-toolchain-prerequisites.sh
+  fi
+  rm -f "$ROOTFS_DIR/tmp/.zerostudio-toolchain-prerequisites.sh"
 }
 
 
@@ -272,23 +334,18 @@ extract_ubuntu_rootfs() {
   mkdir -p "$ROOTFS_DIR"
 
   echo "Extracting Ubuntu rootfs into $ROOTFS_DIR"
-  # Run tar under proot --link2symlink. Ubuntu rootfs archives contain many
-  # hardlinks (for example coreutils applets); Android app-private storage can
-  # reject hardlink creation with EACCES, so proot converts link(2) calls into
-  # symlinks during extraction. -p preserves executable bits where tar supports it.
-  EXTRACT_ARGS="--kill-on-exit -0 --link2symlink -r / -w /"
-  EXTRACT_ARGS="$EXTRACT_ARGS -b /dev -b /proc -b /sys -b /data -b $TERMIX_PREFIX"
-  if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
-    run_rootfs_runtime -r / -w / -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
-      /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
-  else
-    "$LINKER" "$PROOT_BIN" $EXTRACT_ARGS /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
-  fi
+  # Start the selected terminal backend first, then execute Android's host tar
+  # through that backend with the host root bound as the active rootfs. PRoot
+  # handles hardlink conversion while tar writes into the staging Rootfs.
+  run_rootfs_runtime -0 --link2symlink -r / -w / \
+    -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
+    /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
   normalize_l2s_hardlinks
   repair_usrmerge_links
 }
 
 if [ ! -f "$ROOTFS_READY_MARKER" ] || ! rootfs_is_complete; then
+  report_stage EXTRACTING_ROOTFS
   ROOTFS_FINAL_DIR=$ROOTFS_DIR
   ROOTFS_STAGING_DIR="${ROOTFS_DIR}.installing"
   mkdir -p "$(dirname "$ROOTFS_FINAL_DIR")"
@@ -324,6 +381,7 @@ if [ ! -f "$ROOTFS_READY_MARKER" ] || ! rootfs_is_complete; then
 
   ROOTFS_DIR=$ROOTFS_FINAL_DIR
   ROOTFS_READY_MARKER=$ROOTFS_DIR/.zerostudio-rootfs-ready
+  report_stage ACTIVATING_ROOTFS
   if ! : > "$ROOTFS_READY_MARKER"; then
     echo "Ubuntu rootfs installation failed: cannot write readiness marker."
     rm -rf "$ROOTFS_FINAL_DIR"
@@ -340,35 +398,8 @@ else
 fi
 
 mkdir -p "$ROOTFS_DIR/tmp" "$ROOTFS_DIR/root" "$ROOTFS_DIR/home/zerostudio" "$ROOTFS_DIR/proc" "$ROOTFS_DIR/sys" "$ROOTFS_DIR/dev" "$TERMIX_PREFIX/tmp" 2>/dev/null || true
-# Shared ZeroStudio development toolchain; kept outside individual distro rootfs.
 DEV_ENV_DIR="$TERMIX_PREFIX/dev-environment"
-mkdir -p "$DEV_ENV_DIR/bin" "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/android-sdk" "$DEV_ENV_DIR/rustup" "$DEV_ENV_DIR/cargo" "$DEV_ENV_DIR/gradle" "$DEV_ENV_DIR/env.d"
 
-# Do not overwrite the user-managed activation file on subsequent launches.
-if [ ! -f "$DEV_ENV_DIR/activate.sh" ]; then
-  cat > "$DEV_ENV_DIR/activate.sh" <<'DEVENV'
-# Shared development environment mounted by ZeroStudio at /opt/zerostudio.
-export ZEROSTUDIO_DEV_HOME=/opt/zerostudio
-export JAVA_HOME="${JAVA_HOME:-/opt/zerostudio/jdk/current}"
-export ANDROID_HOME="${ANDROID_HOME:-/opt/zerostudio/android-sdk}"
-export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-export CARGO_HOME="${CARGO_HOME:-/opt/zerostudio/cargo}"
-export RUSTUP_HOME="${RUSTUP_HOME:-/opt/zerostudio/rustup}"
-export GRADLE_USER_HOME="${GRADLE_USER_HOME:-/opt/zerostudio/gradle}"
-[ -d "$JAVA_HOME/bin" ] && PATH="$JAVA_HOME/bin:$PATH"
-[ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ] && PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
-[ -d "$ANDROID_HOME/platform-tools" ] && PATH="$ANDROID_HOME/platform-tools:$PATH"
-[ -d "$CARGO_HOME/bin" ] && PATH="$CARGO_HOME/bin:$PATH"
-[ -d /opt/zerostudio/gradle/current/bin ] && PATH="/opt/zerostudio/gradle/current/bin:$PATH"
-[ -d /opt/zerostudio/bin ] && PATH="/opt/zerostudio/bin:$PATH"
-export PATH
-if [ -d /opt/zerostudio/env.d ]; then
-  for env_file in /opt/zerostudio/env.d/*.sh; do
-    [ -f "$env_file" ] && . "$env_file"
-  done
-fi
-DEVENV
-fi
 chmod 1777 "$ROOTFS_DIR/tmp" 2>/dev/null || true
 
 # Replace resolver/hosts symlinks before writing so host absolute paths are never followed.
@@ -380,24 +411,60 @@ nameserver 8.8.8.8
 DNS
 printf '%s\n' "ZeroStudio" > "$ROOTFS_DIR/etc/hostname" 2>/dev/null || true
 cat > "$ROOTFS_DIR/etc/hosts" <<HOSTS
-127.0.0.1 localhost.localdomain localhost ZeroStudio
-::1 localhost.localdomain localhost ip6-localhost ip6-loopback
-HOSTS
+127.0.# Rootfs activation and APT preparation are part of installation, not an optional
+# post-install toolchain step. The marker is written only after apt and runtime
+# validation complete successfully, so an interrupted run can safely resume.
+if [ "${TERMIX_BOOTSTRAP_APT:-0}" = "1" ]; then
+  bootstrap_apt_rootfs
+fi
+report_stage REGISTERING_ENVIRONMENT
+if [ "${TERMIX_ENSURE_TOOLCHAIN_PREREQUISITES:-0}" = "1" ]; then
+  ensure_toolchain_prerequisites
+fi
 
-# Minimal Ubuntu Base and Debian rootfs archives are not usable development
-# environments until their package indexes, tools and guest glibc are ready.
-bootstrap_apt_rootfs
+# Shared ZeroStudio development toolchain; kept outside individual distro rootfs.
+DEV_ENV_DIR="$TERMIX_PREFIX/dev-environment"
+mkdir -p "$DEV_ENV_DIR/bin" "$DEV_ENV_DIR/android-sdk" "$DEV_ENV_DIR/sdkman" "$DEV_ENV_DIR/rustup" "$DEV_ENV_DIR/cargo" "$DEV_ENV_DIR/env.d"
 
-# The downloader invokes this script in install-only mode. Do not start a
-# foreground interactive shell while preparing the environment.
+# Do not overwrite the user-managed activation file on subsequent launches.
+if [ ! -f "$DEV_ENV_DIR/activate.sh" ]; then
+  cat > "$DEV_ENV_DIR/activate.sh" <<'DEVENV'
+# Shared development environment mounted by ZeroStudio at /opt/zerostudio.
+export ZEROSTUDIO_DEV_HOME=/opt/zerostudio
+export ANDROID_HOME="${ANDROID_HOME:-/opt/zerostudio/android-sdk}"
+export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+export SDKMAN_DIR="${SDKMAN_DIR:-/opt/zerostudio/sdkman}"
+export CARGO_HOME="${CARGO_HOME:-/opt/zerostudio/cargo}"
+export RUSTUP_HOME="${RUSTUP_HOME:-/opt/zerostudio/rustup}"
+[ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ] && PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
+[ -d "$ANDROID_HOME/platform-tools" ] && PATH="$ANDROID_HOME/platform-tools:$PATH"
+[ -d "$CARGO_HOME/bin" ] && PATH="$CARGO_HOME/bin:$PATH"
+[ -d /opt/zerostudio/bin ] && PATH="/opt/zerostudio/bin:$PATH"
+export PATH
+if [ -d /opt/zerostudio/env.d ]; then
+  for env_file in /opt/zerostudio/env.d/*.sh; do
+    [ -f "$env_file" ] && . "$env_file"
+  done
+fi
+DEVENV
+fi
+# Migrate only the generated activation file's legacy JDK/Gradle defaults.
+# SDKMAN is now the sole owner of Java/Kotlin/Maven/Gradle installations.
+if [ -f "$DEV_ENV_DIR/activate.sh" ]; then
+  sed -i '/JAVA_HOME/d; /GRADLE_USER_HOME/d; /\/gradle\/current\/bin/d' "$DEV_ENV_DIR/activate.sh"
+  grep -q '^export SDKMAN_DIR=' "$DEV_ENV_DIR/activate.sh" ||
+    printf '%s\n' 'export SDKMAN_DIR="${SDKMAN_DIR:-/opt/zerostudio/sdkman}"' >> "$DEV_ENV_DIR/activate.sh"
+  rmdir "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/gradle" 2>/dev/null || true
+fi
+
+# The installer invokes this script in install-only mode after extraction.
+# Do not start a foreground interactive shell while preparing the RootFS.
 if [ "${TERMIX_INSTALL_ONLY:-0}" = "1" ]; then
   echo "Ubuntu rootfs is installed and ready: $ROOTFS_DIR"
   exit 0
 fi
 
 ARGS="--kill-on-exit"
-# Keep the Android host's native-library search path out of the guest glibc environment.
-ARGS="$ARGS -E LD_LIBRARY_PATH="
 ARGS="$ARGS -w ${TERMIX_ROOTFS_HOME:-/root}"
 
 for system_mnt in /apex /odm /product /system /system_ext /vendor \
@@ -437,7 +504,6 @@ ARGS="$ARGS --link2symlink"
 ARGS="$ARGS --sysvipc"
 ARGS="$ARGS -L"
 
-export LD_LIBRARY_PATH="$LIB_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export HOME=/root
 export TERM=${TERM:-xterm-256color}
 export LANG=C.UTF-8

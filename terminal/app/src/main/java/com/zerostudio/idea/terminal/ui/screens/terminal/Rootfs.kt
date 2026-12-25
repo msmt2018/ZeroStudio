@@ -12,6 +12,7 @@ import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.RootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.RootfsInstaller
+import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.settings.Settings
 import java.io.File
 
@@ -158,9 +159,23 @@ object Rootfs {
     fun isFilesDownloaded(workingMode: Int = Settings.working_Mode): Boolean {
         if (!requiresRootfs(workingMode)) return true
 
-        val baseReady = reTerminal.exists() &&
+        val usesBundledTerminalProot = workingMode in setOf(
+            WorkingMode.UBUNTU,
+            WorkingMode.UBUNTU_ROOT,
+            WorkingMode.DEBIAN,
+            WorkingMode.DEBIAN_ROOT,
+        )
+        val nativeLibDir = File(application!!.applicationInfo.nativeLibraryDir)
+        val baseReady = if (usesBundledTerminalProot) {
+            when (RootfsRuntimeBackend.resolve(Settings.rootfs_execution_backend)) {
+                RootfsRuntimeBackend.PROOT -> File(nativeLibDir, "libproot.so").isFile &&
+                    File(nativeLibDir, "libloader.so").isFile
+                RootfsRuntimeBackend.PROROOT -> File(nativeLibDir, "libproroot.so").isFile
+            }
+        } else {
             reTerminal.child("proot").isFile &&
-            reTerminal.child("libtalloc.so.2").isFile
+                reTerminal.child("libtalloc.so.2").isFile
+        }
         if (!baseReady) return false
 
         return when (workingMode) {

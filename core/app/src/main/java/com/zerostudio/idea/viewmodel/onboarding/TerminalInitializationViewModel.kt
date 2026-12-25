@@ -277,24 +277,34 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       runCatching { sessionController.terminateSession(previousId) }
     }
     val sessionId = "onboarding-install-${UUID.randomUUID()}"
+    // prepare() has already extracted and validated the Rootfs. Publish that
+    // durable state before the PTY bind so a service-start failure does not
+    // incorrectly mark an installed Rootfs as missing.
+    _uiState.update {
+      it.copy(
+        isPreparingRootfs = false,
+        preparationProgress = 1f,
+        rootfsReady = true,
+        sessionRequested = false,
+        error = null
+      )
+    }
     val session = sessionController.createSession(
       sessionId = sessionId,
       workingMode = workingMode,
       client = terminalClient,
-      initialCommand = launch.hostCommand,
+      // Use terminal:app's unified PRoot/ProRoot launcher and keep the
+      // guest shell alive after any one-shot Rootfs command has completed.
+      initialCommand = null,
       environmentOverrides = launch.environmentOverrides,
-      runInitialCommandOnHost = true
+      runInitialCommandOnHost = false,
+      forceRootfsLauncher = true
     )
     activeSessionId = sessionId
     _terminalPaused.value = false
     _terminalSession.value = session
     _uiState.update {
-      it.copy(
-        isPreparingRootfs = false,
-        preparationProgress = 1f,
-        sessionRequested = true,
-        error = null
-      )
+      it.copy(sessionRequested = true, error = null)
     }
     return session
   }
