@@ -9,6 +9,22 @@
 | 坐标 | 目标模块 | 用途 | 初始接入策略 |
 |---|---|---|---|
 | org.gradle:gradle-tooling-api:9.9.4 | gradle-tooling-api | Tooling API client | 正式候选，核心连接能力 |
+| org.gradle:gradle-kotlin-dsl:9.9.4 | gradle-kotlin | Kotlin DSL runtime/model integration | Daemon-side compileOnly boundary |
+| org.gradle:gradle-kotlin-dsl-tooling-models:9.9.4 | gradle-kotlin | Kotlin DSL IDE models | Client model contract; normalize before platform exposure |
+| org.gradle:gradle-kotlin-dsl-tooling-builders:9.9.4 | gradle-kotlin | Kotlin DSL model builders | Daemon-side compileOnly |
+| org.gradle:gradle-declarative-dsl-api:9.9.4 | gradle-declarative | Declarative DSL API | Module implementation dependency |
+| org.gradle:gradle-declarative-dsl-core:9.9.4 | gradle-declarative | Declarative DSL core | Module implementation dependency |
+| org.gradle:gradle-declarative-dsl-evaluator:9.9.4 | gradle-declarative | Declarative DSL evaluator | Daemon-side compileOnly |
+| org.gradle:gradle-declarative-dsl-tooling-models:9.9.4 | gradle-declarative | Declarative DSL Tooling Models | Module implementation dependency |
+| org.gradle:gradle-stdlib-java-extensions:9.9.4 | gradle-core | Gradle Java utility extensions | Isolated compileOnly |
+| org.gradle:gradle-base-annotations:9.9.4 | gradle-core | Gradle API annotations | Isolated compileOnly |
+| org.gradle:gradle-java-language-extensions:9.9.4 | gradle-core | Java language integration extensions | Isolated compileOnly |
+| org.gradle:gradle-concurrent:9.9.4 | gradle-core | Concurrency primitives | Isolated compileOnly |
+| org.gradle:gradle-functional:9.9.4 | gradle-core | Functional utility infrastructure | Isolated compileOnly |
+| org.gradle:gradle-io:9.9.4 | gradle-core/gradle-cache | I/O infrastructure | Isolated compileOnly |
+| org.gradle:gradle-time:9.9.4 | gradle-core/gradle-cache | Time utilities | Isolated compileOnly |
+| org.gradle:gradle-build-cache-base:9.9.4 | gradle-cache | Build Cache implementation base | Isolated compileOnly |
+| org.gradle:gradle-snapshots:9.9.4 | gradle-cache | Snapshot infrastructure | Isolated compileOnly |
 | org.gradle:gradle-declarative-dsl-api:9.9.4 | gradle-declarative | Declarative DSL 公共 API | 核验后接入 |
 | org.gradle:gradle-declarative-dsl-core:9.9.4 | gradle-declarative | Declarative DSL 核心 | 核验 API 稳定性和运行位置 |
 | org.gradle:gradle-declarative-dsl-tooling-models:9.9.4 | gradle-declarative | IDE Tooling Models | 核验后接入 |
