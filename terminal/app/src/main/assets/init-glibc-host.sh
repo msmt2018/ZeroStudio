@@ -249,9 +249,15 @@ PREREQUISITES
   }
 
   echo "Checking only the packages required by the selected toolchain"
-  run_rootfs_runtime -E LD_LIBRARY_PATH= -0 --link2symlink -r "$ROOTFS_DIR" -w / \
-    -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
-    "$PREREQUISITE_GUEST_SH" /tmp/.zerostudio-toolchain-prerequisites.sh
+  if [ "${TERMIX_ROOTFS_RUNTIME:-proot}" = "proroot" ]; then
+    run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
+      -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
+      "$PREREQUISITE_GUEST_SH" -c 'unset LD_LIBRARY_PATH; exec /bin/sh /tmp/.zerostudio-toolchain-prerequisites.sh'
+  else
+    run_rootfs_runtime -0 --link2symlink -r "$ROOTFS_DIR" -w / \
+      -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" -E LD_LIBRARY_PATH= \
+      "$PREREQUISITE_GUEST_SH" /tmp/.zerostudio-toolchain-prerequisites.sh
+  fi
   rm -f "$ROOTFS_DIR/tmp/.zerostudio-toolchain-prerequisites.sh"
 }
 
