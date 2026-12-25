@@ -144,13 +144,22 @@ class RootfsSessionBootstrapper(context: Context) {
             ProRootRuntime.installFromPackage(appContext)
         }
 
-        val launcher = File(localBin, "init-glibc-host")
+        // Keep the one-shot host bootstrap entrypoint inside filesDir. The
+        // terminal module's legacy localBinDir() can be backed by its attached
+        // Application reference, while this coordinator is initialized from the
+        // IDE Application. filesDir is the canonical app-private path.
+        val launcher = File(filesDir, "init-glibc-host.sh")
         appContext.assets.open("init-glibc-host.sh").use { input ->
             launcher.outputStream().use { output -> input.copyTo(output) }
         }
-        check(launcher.setExecutable(true, false) || launcher.canExecute()) {
-            "Unable to prepare the shared glibc RootFS bootstrap script"
+        check(
+            launcher.isFile &&
+                launcher.length() > 0L &&
+                (launcher.setExecutable(true, false) || launcher.canExecute())
+        ) {
+            "Unable to prepare the shared glibc RootFS bootstrap script at ${launcher.absolutePath}"
         }
+        onLog("Prepared glibc RootFS bootstrap script: ${launcher.absolutePath}")
 
         val linker = if (File("/system/bin/linker64").isFile) "/system/bin/linker64" else "/system/bin/linker"
         val rootMode = workingMode in ROOT_MODE_MODES
