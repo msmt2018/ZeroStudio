@@ -105,6 +105,10 @@ object RootfsInstaller {
             put("LINKER", linker)
             if (runtimeBackend == "proot") {
                 put("PROOT_LOADER", prootLoader.absolutePath)
+                val prootLoader32 = File(context.applicationInfo.nativeLibraryDir, "libloader32.so")
+                if (prootLoader32.isFile && prootLoader32.canExecute()) {
+                    put("PROOT_LOADER_32", prootLoader32.absolutePath)
+                }
             }
             put("PROOT_TMP_DIR", tempDir.absolutePath)
             if (runtimeBackend == "proroot") {
