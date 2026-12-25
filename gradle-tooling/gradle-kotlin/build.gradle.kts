@@ -5,8 +5,11 @@ plugins {
 
 dependencies {
   api(project(":gradle-tooling:gradle-dsl"))
-  api(libs.gradle.kotlin.dsl.tooling.models)
+  api(libs.tooling.gradleApi)
   compileOnly(libs.gradle.kotlin.dsl)
-  compileOnly(libs.gradle.kotlin.dsl.tooling.builders)
   testImplementation(libs.tests.junit)
+}
+
+tasks.test {
+  useJUnit()
 }
