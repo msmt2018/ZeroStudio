@@ -285,7 +285,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       // the guest shell alive after any one-shot Rootfs command has completed.
       initialCommand = null,
       environmentOverrides = launch.environmentOverrides,
-      runInitialCommandOnHost = false
+      runInitialCommandOnHost = false,
+      forceRootfsLauncher = true
     )
     activeSessionId = sessionId
     _terminalPaused.value = false
