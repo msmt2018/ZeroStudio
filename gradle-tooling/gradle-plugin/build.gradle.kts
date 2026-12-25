@@ -4,8 +4,8 @@ plugins {
 }
 
 dependencies {
-  api(project(":gradle-core"))
-  implementation(project(":gradle-extension"))
+  api(project(":gradle-tooling:gradle-core"))
+  implementation(project(":gradle-tooling:gradle-extension"))
   compileOnly(gradleApi())
   testImplementation(libs.tests.junit)
   testImplementation(gradleTestKit())
