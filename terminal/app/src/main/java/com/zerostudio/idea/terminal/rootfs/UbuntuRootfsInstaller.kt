@@ -19,6 +19,7 @@ object RootfsInstaller {
         context: Context,
         artifact: RootfsArtifact,
         onLog: (String) -> Unit = {},
+        runtimeBackend: String = Settings.rootfs_execution_backend,
     ) {
         Environment.init(context.applicationContext)
         val filesDir = context.filesDir
@@ -63,7 +64,6 @@ object RootfsInstaller {
         // The selected backend must also be used for the install-time bootstrap,
         // not only for the interactive terminal session. The initializer reads
         // TERMIX_ROOTFS_RUNTIME and dispatches extraction/APT bootstrap accordingly.
-        val runtimeBackend = Settings.rootfs_execution_backend
         if (runtimeBackend == "proroot") {
             ProRootRuntime.installFromPackage(context)
         }
