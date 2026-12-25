@@ -4,11 +4,20 @@ plugins {
     alias(libs.plugins.android.library)
 }
 
+val generatedProotJniLibs = layout.buildDirectory.dir("generated/proot-jniLibs")
+
 extensions.configure<LibraryExtension> {
     namespace = "com.zerostudio.idea"
 
+    sourceSets.getByName("main").jniLibs.srcDir(generatedProotJniLibs)
+
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
+        externalNativeBuild {
+            cmake {
+                arguments += "-DPROOT_JNI_LIBS_DIR=${generatedProotJniLibs.get().asFile.absolutePath}"
+            }
+        }
     }
 
     buildTypes {
