@@ -3,6 +3,6 @@ plugins {
   alias(libs.plugins.kotlin.jvm)
 }
 dependencies {
-  api(project(":tooling-api"))
+  api(project(":gradle-tooling:tooling-api"))
   testImplementation(libs.tests.junit)
 }
