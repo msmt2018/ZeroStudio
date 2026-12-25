@@ -277,6 +277,18 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       runCatching { sessionController.terminateSession(previousId) }
     }
     val sessionId = "onboarding-install-${UUID.randomUUID()}"
+    // prepare() has already extracted and validated the Rootfs. Publish that
+    // durable state before the PTY bind so a service-start failure does not
+    // incorrectly mark an installed Rootfs as missing.
+    _uiState.update {
+      it.copy(
+        isPreparingRootfs = false,
+        preparationProgress = 1f,
+        rootfsReady = true,
+        sessionRequested = false,
+        error = null
+      )
+    }
     val session = sessionController.createSession(
       sessionId = sessionId,
       workingMode = workingMode,
@@ -292,13 +304,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     _terminalPaused.value = false
     _terminalSession.value = session
     _uiState.update {
-      it.copy(
-        isPreparingRootfs = false,
-        preparationProgress = 1f,
-        rootfsReady = true,
-        sessionRequested = true,
-        error = null
-      )
+      it.copy(sessionRequested = true, error = null)
     }
     return session
   }
