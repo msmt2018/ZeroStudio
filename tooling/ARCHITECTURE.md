@@ -857,3 +857,17 @@ Gradle 官方 Daemon 文档说明：Gradle Client 与 Gradle Daemon 是不同进
 - https://docs.gradle.org/current/userguide/compatibility.html
 - https://developer.android.com/build
 
+
+
+## 14. Next-generation Gradle platform module
+
+The target implementation is being established as the root Gradle subproject `:gradle` in `gradle/`. Its architecture, subsystem boundaries, Tooling API integration plan, Android ART feasibility PoC, Workspace model, technology adapters, migration stages, and acceptance criteria are defined in [`gradle/ARCHITECTURE.md`](../gradle/ARCHITECTURE.md).
+
+This document remains the **current implementation/source map** for the legacy `tooling/*` modules and their Android Service integration. It must not be read as proof that the new platform has already replaced those paths. During migration:
+
+- `tooling/*` remains the current production implementation until each feature is migrated and regression-tested.
+- `:gradle` is the target architecture and must not add dependencies on the legacy RPC/DTO contracts.
+- ART hosting of the Tooling API client remains unverified until the device PoC passes.
+- The Gradle Daemon remains a separate Gradle-managed JVM runtime.
+- Any divergence between current source and target architecture must be labelled explicitly.
+
