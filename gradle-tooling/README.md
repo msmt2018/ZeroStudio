@@ -22,6 +22,29 @@ Runtime, Workspace and TestKit are package-level business areas inside the singl
 
 The platform and Gradle-specialist projects are now included in the root multi-project build. Their `build.gradle.kts` files centralize plugins, project dependencies and SDK scopes. Implementation is staged by capability; module inclusion and dependency wiring do not claim that the corresponding IDE features are already implemented. Existing `:tooling:*` modules remain the legacy implementation during migration and are not aliases for the new modules.
 
+## Gradle specialist projects
+
+The following Gradle-specific projects are separate Gradle subprojects, each with its own `build.gradle.kts`:
+
+- `:gradle-core`
+- `:gradle-tooling-api`
+- `:gradle-build`
+- `:gradle-model`
+- `:gradle-task`
+- `:gradle-dsl`
+- `:gradle-kotlin`
+- `:gradle-groovy`
+- `:gradle-declarative`
+- `:gradle-script`
+- `:gradle-dependency`
+- `:gradle-plugin`
+- `:gradle-diagnostics`
+- `:gradle-cache`
+- `:gradle-extension`
+- `:gradle-compatibility`
+
+All Gradle SDK artifacts use the shared `gradle-tooling = 9.9.4` Version Catalog key. The root Gradle Wrapper is also aligned to 9.9.4. AGP and KGP keep their independent version keys.
+
 ## Runtime boundary
 
 The platform facade is not an Android UI module. It must not depend on Activity/Service APIs, Compose, AGP implementation classes, or legacy JSON-RPC/Gson transport contracts. UI is isolated in `:tooling-ui`; Tooling API connection ownership and execution are isolated in `:tooling-runtime`.
