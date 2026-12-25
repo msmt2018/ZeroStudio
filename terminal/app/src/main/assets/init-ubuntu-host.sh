@@ -212,6 +212,15 @@ PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 export PATH
 DEVENV
 fi
+# Migrate only the generated activation file's legacy JDK/Gradle defaults.
+# SDKMAN is now the sole owner of Java/Kotlin/Maven/Gradle installations.
+if [ -f "$DEV_ENV_DIR/activate.sh" ]; then
+  sed -i '/JAVA_HOME/d; /GRADLE_USER_HOME/d; /\/gradle\/current\/bin/d' "$DEV_ENV_DIR/activate.sh"
+  grep -q '^export SDKMAN_DIR=' "$DEV_ENV_DIR/activate.sh" ||
+    printf '%s\\n' 'export SDKMAN_DIR="${SDKMAN_DIR:-/opt/zerostudio/sdkman}"' >> "$DEV_ENV_DIR/activate.sh"
+  rmdir "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/gradle" 2>/dev/null || true
+fi
+
 chmod 1777 "$ROOTFS_DIR/tmp" 2>/dev/null || true
 
 cat > "$ROOTFS_DIR/etc/resolv.conf" <<DNS

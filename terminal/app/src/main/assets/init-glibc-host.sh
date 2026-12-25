@@ -445,6 +445,15 @@ if [ -d /opt/zerostudio/env.d ]; then
 fi
 DEVENV
 fi
+# Migrate only the generated activation file's legacy JDK/Gradle defaults.
+# SDKMAN is now the sole owner of Java/Kotlin/Maven/Gradle installations.
+if [ -f "$DEV_ENV_DIR/activate.sh" ]; then
+  sed -i '/JAVA_HOME/d; /GRADLE_USER_HOME/d; /\/gradle\/current\/bin/d' "$DEV_ENV_DIR/activate.sh"
+  grep -q '^export SDKMAN_DIR=' "$DEV_ENV_DIR/activate.sh" ||
+    printf '%s\\n' 'export SDKMAN_DIR="${SDKMAN_DIR:-/opt/zerostudio/sdkman}"' >> "$DEV_ENV_DIR/activate.sh"
+  rmdir "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/gradle" 2>/dev/null || true
+fi
+
 # The installer invokes this script in install-only mode after extraction.
 # Do not start a foreground interactive shell while preparing the RootFS.
 if [ "${TERMIX_INSTALL_ONLY:-0}" = "1" ]; then
