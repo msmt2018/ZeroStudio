@@ -4,7 +4,7 @@ plugins {
 }
 
 dependencies {
-  api(project(":gradle-dsl"))
+  api(project(":gradle-tooling:gradle-dsl"))
   implementation(libs.gradle.declarative.dsl.api)
   compileOnly(libs.gradle.declarative.dsl.core)
   implementation(libs.gradle.declarative.dsl.tooling.models)
