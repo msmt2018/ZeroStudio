@@ -9,10 +9,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -40,18 +42,18 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -100,23 +102,53 @@ fun OnboardingInstallScreen(
   val context = LocalContext.current
   val installState by setupViewModel.installState.collectAsStateWithLifecycle()
   val terminalSession by terminalViewModel.terminalSession.collectAsStateWithLifecycle()
-  val terminalPaused by terminalViewModel.terminalPaused.collectAsStateWithLifecycle()
   val rootfsUiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
   val sdkmanSelected by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
   val isInstalling = installState.isInstalling
   val isComplete = installState.isComplete
   val progress = installState.progress.coerceIn(0f, 1f)
   val logs = installState.logLines
+  var downloadRateBytesPerSecond by remember { mutableLongStateOf(0L) }
+  var lastDownloadSample by remember { mutableStateOf(0L to 0L) }
+  LaunchedEffect(installState.downloadedBytes, isInstalling) {
+    val now = SystemClock.elapsedRealtime()
+    val currentBytes = installState.downloadedBytes
+    val previous = lastDownloadSample
+    if (!isInstalling || previous.first <= 0L || now <= previous.first || currentBytes < previous.second) {
+      downloadRateBytesPerSecond = 0L
+    } else {
+      val elapsed = now - previous.first
+      downloadRateBytesPerSecond = ((currentBytes - previous.second) * 1_000L / elapsed).coerceAtLeast(0L)
+    }
+    lastDownloadSample = now to currentBytes
+  }
   var copied by remember { mutableStateOf(false) }
   var isCmdInputVisible by rememberSaveable { mutableStateOf(false) }
   var customCmdInput by rememberSaveable { mutableStateOf("") }
   var commandExecuted by rememberSaveable { mutableStateOf(false) }
+  var toastMessage by remember { mutableStateOf<String?>(null) }
+  val feedbackMessage = installState.error
+    ?: rootfsUiState.error
+    ?: completionError
+    ?: if (isComplete) "开发环境安装成功" else null
+  val feedbackIsError = installState.error != null ||
+    rootfsUiState.error != null ||
+    completionError != null
+
   val haptic = LocalHapticFeedback.current
   val keyboardController = LocalSoftwareKeyboardController.current
-  val canRunCustomCmd = customCmdInput.isNotBlank() && terminalSession?.isRunning == true && !terminalPaused
+  val canRunCustomCmd = customCmdInput.isNotBlank() &&
+    terminalSession?.isRunning == true &&
+    !isInstalling &&
+    !rootfsUiState.isPreparingRootfs
   val runCustomCmd = {
     val command = customCmdInput.trim()
-    if (command.isNotEmpty() && terminalSession?.isRunning == true && !terminalPaused) {
+    if (
+      command.isNotEmpty() &&
+      terminalSession?.isRunning == true &&
+      !isInstalling &&
+      !rootfsUiState.isPreparingRootfs
+    ) {
       haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
       onTelemetry("ToggleOn")
       if (terminalViewModel.sendTerminalInput(command + "\n")) {
@@ -137,6 +169,15 @@ fun OnboardingInstallScreen(
     if (commandExecuted) {
       delay(1200)
       commandExecuted = false
+    }
+  }
+  LaunchedEffect(feedbackMessage) {
+    if (feedbackMessage.isNullOrBlank()) {
+      toastMessage = null
+    } else {
+      toastMessage = feedbackMessage
+      delay(2500)
+      if (toastMessage == feedbackMessage) toastMessage = null
     }
   }
   val stateLabel = when {
@@ -180,11 +221,21 @@ fun OnboardingInstallScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Icon(Icons.Rounded.Inventory2, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
           Text("安装清单", modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
-          Text("4 项已选", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+          LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = CircleShape) {
+            Text(
+              "4 项已选",
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.primary
+            )
+          }
         }
         ManifestRow("容器与系统", rootfsSummary)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         ManifestRow("SDK & Build", "API ${options.sdkApi} · ${options.buildTools}")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         ManifestRow("原生编译链", "NDK ${options.ndkRevision} · CMake ${options.cmakeRevision}")
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
         ManifestRow("SDKMAN! JDK", sdkmanSelected ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER, recommended = true)
       }
     }
@@ -226,6 +277,12 @@ fun OnboardingInstallScreen(
               ToolchainDeploymentPhase.DOWNLOADING_RUNTIME,
               ToolchainDeploymentPhase.DOWNLOADING_ROOTFS,
               ToolchainDeploymentPhase.VERIFYING_ROOTFS,
+              ToolchainDeploymentPhase.EXTRACTING_ROOTFS,
+              ToolchainDeploymentPhase.ACTIVATING_ROOTFS,
+              ToolchainDeploymentPhase.CONFIGURING_APT,
+              ToolchainDeploymentPhase.INSTALLING_BASE_PACKAGES,
+              ToolchainDeploymentPhase.VERIFYING_ROOTFS_RUNTIME,
+              ToolchainDeploymentPhase.REGISTERING_ENVIRONMENT,
               ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             ),
             rootfsReady || installState.phase in setOf(
@@ -236,8 +293,16 @@ fun OnboardingInstallScreen(
             )
           )
           StepStatus(
-            "前置包",
-            isInstalling && installState.phase == ToolchainDeploymentPhase.INITIALIZING_ROOTFS,
+            "初始化",
+            isInstalling && installState.phase in setOf(
+              ToolchainDeploymentPhase.EXTRACTING_ROOTFS,
+              ToolchainDeploymentPhase.ACTIVATING_ROOTFS,
+              ToolchainDeploymentPhase.CONFIGURING_APT,
+              ToolchainDeploymentPhase.INSTALLING_BASE_PACKAGES,
+              ToolchainDeploymentPhase.VERIFYING_ROOTFS_RUNTIME,
+              ToolchainDeploymentPhase.REGISTERING_ENVIRONMENT,
+              ToolchainDeploymentPhase.INITIALIZING_ROOTFS
+            ),
             installState.phase in setOf(
               ToolchainDeploymentPhase.INSTALLING_JDK,
               ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK,
@@ -266,170 +331,220 @@ fun OnboardingInstallScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           TelemetryCell(Modifier.weight(1f), "网络", if (isInstalling) "活动" else "待命")
           TelemetryCell(Modifier.weight(1f), "ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown")
-          TelemetryCell(Modifier.weight(1f), "任务", if (isComplete) "完成" else if (isInstalling) "执行中" else "待开始")
+          TelemetryCell(
+            Modifier.weight(1f),
+            "速率",
+            if (downloadRateBytesPerSecond > 0L) "${formatInstallBytes(downloadRateBytesPerSecond)}/s" else "—"
+          )
         }
       }
     }
 
-    LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
-      Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Rounded.Terminal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-          Text("root@ZeroStudio:~$ bootstrap-all", modifier = Modifier.weight(1f).padding(start = 7.dp), style = MaterialTheme.typography.labelMedium, fontFamily = FontFamily.Monospace)
-          TerminalSquareActionButton(
-            icon = Icons.Rounded.Keyboard,
-            contentDescription = if (isCmdInputVisible) "收起命令输入" else "输入自定义命令",
-            selected = isCmdInputVisible,
-            onClick = {
-              haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-              onTelemetry("SegmentTick")
-              isCmdInputVisible = !isCmdInputVisible
-            }
-          )
-          TerminalSquareActionButton(
-            icon = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
-            contentDescription = if (copied) "已复制日志" else "复制日志",
-            selected = copied,
-            onClick = {
-              val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-              manager.setPrimaryClip(
-                ClipData.newPlainText("ZeroStudio installation log", logs.joinToString("\n"))
-              )
-              copied = true
-            }
-          )
-        }
-        if (terminalSession != null) {
-          EmbeddedTerminalView(
-            session = terminalSession!!,
-            client = terminalViewModel.terminalClient,
-            modifier = Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(12.dp))
-          )
-          AnimatedVisibility(visible = isCmdInputVisible) {
-            Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(ZeroStudioExtendedTheme.colors.terminalSurface)
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-              Text(
-                "$",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontFamily = FontFamily.Monospace
-              )
-              BasicTextField(
-                value = customCmdInput,
-                onValueChange = {
-                  customCmdInput = it
-                  commandExecuted = false
-                },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodySmall.copy(
-                  color = ZeroStudioExtendedTheme.colors.terminalText,
-                  fontFamily = FontFamily.Monospace
-                ),
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { runCustomCmd() }),
-                modifier = Modifier.weight(1f),
-                decorationBox = { innerTextField ->
-                  Box {
-                    if (customCmdInput.isEmpty()) {
-                      Text(
-                        "输入命令，例如 uname -m",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ZeroStudioExtendedTheme.colors.terminalText.copy(alpha = 0.55f),
-                        fontFamily = FontFamily.Monospace
-                      )
-                    }
-                    innerTextField()
-                  }
-                }
-              )
-              Box(
-                modifier = Modifier
-                  .size(36.dp)
-                  .clip(RoundedCornerShape(10.dp))
-                  .background(
-                    when {
-                      commandExecuted -> MaterialTheme.colorScheme.tertiary
-                      canRunCustomCmd -> MaterialTheme.colorScheme.primary
-                      else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    }
-                  )
-                  .clickable(enabled = canRunCustomCmd) { runCustomCmd() },
-                contentAlignment = Alignment.Center
-              ) {
-                Icon(
-                  if (commandExecuted) Icons.Rounded.Check else Icons.Rounded.PlayArrow,
-                  contentDescription = "执行自定义命令",
-                  tint = when {
-                    commandExecuted -> MaterialTheme.colorScheme.onTertiary
-                    canRunCustomCmd -> MaterialTheme.colorScheme.onPrimary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                  },
-                  modifier = Modifier.size(18.dp)
-                )
-              }
-            }
-          }
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            IconButton(
-              onClick = {
-                if (terminalPaused) terminalViewModel.resumeTerminalSession()
-                else terminalViewModel.pauseTerminalSession()
-              },
-              enabled = terminalSession?.isRunning == true
-            ) {
-              Icon(
-                if (terminalPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                contentDescription = if (terminalPaused) "恢复终端会话" else "暂停终端会话"
-              )
-            }
-          }
-        } else {
-          Column(
-            modifier = Modifier.fillMaxWidth().height(112.dp)
-              .clip(RoundedCornerShape(12.dp))
-              .background(ZeroStudioExtendedTheme.colors.terminalSurface)
-              .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-          ) {
-            if (rootfsUiState.preparationLogs.isNotEmpty()) {
-              rootfsUiState.preparationLogs.takeLast(6).forEach { line ->
-                Text(line, color = ZeroStudioExtendedTheme.colors.terminalText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-              }
-            } else if (logs.isEmpty()) {
-              Text("$ 等待开始安装…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall)
-            } else {
-              logs.takeLast(8).forEach { line ->
-                Text(line, color = ZeroStudioExtendedTheme.colors.terminalText, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, maxLines = 2)
-              }
-            }
-          }
-        }
-      }
     }
 
-    if (installState.error != null || completionError != null) {
-      LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(14.dp)) {
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .background(ZeroStudioExtendedTheme.colors.terminalSurface)
+        .border(
+          1.dp,
+          ZeroStudioExtendedTheme.colors.terminalDivider,
+          RoundedCornerShape(12.dp)
+        )
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+      ) {
+        Icon(
+          Icons.Rounded.Terminal,
+          contentDescription = null,
+          tint = ZeroStudioExtendedTheme.colors.terminalAccent
+        )
         Text(
-          installState.error ?: rootfsUiState.error ?: completionError.orEmpty(),
-          modifier = Modifier.fillMaxWidth().padding(12.dp),
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.error
+          "root@ZeroStudio:~$ bootstrap-all",
+          modifier = Modifier.weight(1f),
+          style = MaterialTheme.typography.labelSmall,
+          color = ZeroStudioExtendedTheme.colors.terminalAccent,
+          fontFamily = FontFamily.Monospace,
+          maxLines = 1
+        )
+        TerminalSquareActionButton(
+          icon = Icons.Rounded.Keyboard,
+          label = "命令",
+          contentDescription = if (isCmdInputVisible) "收起命令输入" else "输入自定义命令",
+          selected = isCmdInputVisible,
+          onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            onTelemetry("SegmentTick")
+            isCmdInputVisible = !isCmdInputVisible
+          }
+        )
+        TerminalSquareActionButton(
+          icon = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+          label = if (copied) "已复制" else "复制",
+          contentDescription = if (copied) "已复制日志" else "复制日志",
+          selected = copied,
+          onClick = {
+            val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            manager.setPrimaryClip(
+              ClipData.newPlainText("ZeroStudio installation log", logs.joinToString("\n"))
+            )
+            copied = true
+          }
         )
       }
+      HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
+      if (terminalSession != null) {
+        EmbeddedTerminalView(
+          session = terminalSession!!,
+          client = terminalViewModel.terminalClient,
+          modifier = Modifier.fillMaxWidth().height(112.dp)
+        )
+
+      } else {
+        Column(
+          modifier = Modifier.fillMaxWidth().height(112.dp).padding(10.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+          if (rootfsUiState.preparationLogs.isNotEmpty()) {
+            rootfsUiState.preparationLogs.takeLast(6).forEach { line ->
+              Text(
+                line,
+                color = ZeroStudioExtendedTheme.colors.terminalText,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2
+              )
+            }
+          } else if (logs.isEmpty()) {
+            Text(
+              "$ 等待开始安装…",
+              color = ZeroStudioExtendedTheme.colors.terminalText,
+              fontFamily = FontFamily.Monospace,
+              style = MaterialTheme.typography.labelSmall
+            )
+          } else {
+            logs.takeLast(8).forEach { line ->
+              Text(
+                line,
+                color = ZeroStudioExtendedTheme.colors.terminalText,
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 2
+              )
+            }
+          }
+        }
+      }
+      AnimatedVisibility(visible = isCmdInputVisible) {
+        Column {
+          HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            Text(
+              "$",
+              style = MaterialTheme.typography.bodySmall,
+              color = ZeroStudioExtendedTheme.colors.terminalAccent,
+              fontFamily = FontFamily.Monospace
+            )
+            BasicTextField(
+              value = customCmdInput,
+              onValueChange = {
+                customCmdInput = it
+                commandExecuted = false
+              },
+              singleLine = true,
+              textStyle = MaterialTheme.typography.bodySmall.copy(
+                color = ZeroStudioExtendedTheme.colors.terminalText,
+                fontFamily = FontFamily.Monospace
+              ),
+              cursorBrush = SolidColor(ZeroStudioExtendedTheme.colors.terminalAccent),
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+              keyboardActions = KeyboardActions(onSend = { runCustomCmd() }),
+              modifier = Modifier.weight(1f),
+              decorationBox = { innerTextField ->
+                Box {
+                  if (customCmdInput.isEmpty()) {
+                    Text(
+                      "输入命令，例如 uname -m",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = ZeroStudioExtendedTheme.colors.terminalText.copy(alpha = 0.55f),
+                      fontFamily = FontFamily.Monospace
+                    )
+                  }
+                  innerTextField()
+                }
+              }
+            )
+            Box(
+              modifier = Modifier
+                .clip(CircleShape)
+                .background(
+                  if (canRunCustomCmd) ZeroStudioExtendedTheme.colors.terminalAccent
+                  else ZeroStudioExtendedTheme.colors.terminalControlSurface
+                )
+                .clickable(enabled = canRunCustomCmd) { runCustomCmd() }
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+              contentAlignment = Alignment.Center
+            ) {
+              Text(
+                if (commandExecuted) "已发送" else "执行",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (canRunCustomCmd) {
+                  ZeroStudioExtendedTheme.colors.terminalOnAccent
+                } else {
+                  ZeroStudioExtendedTheme.colors.terminalText
+                },
+                fontFamily = FontFamily.Monospace
+              )
+            }
+          }
+        }
+      }
     }
 
+
+
+    AnimatedVisibility(
+      visible = !toastMessage.isNullOrBlank(),
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center
+      ) {
+        LiquidGlassSurface(
+          level = LiquidGlassLevel.WELL,
+          shape = RoundedCornerShape(14.dp)
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+          ) {
+            Icon(
+              imageVector = if (feedbackIsError) Icons.Rounded.Error else Icons.Rounded.CheckCircle,
+              contentDescription = null,
+              tint = if (feedbackIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(18.dp)
+            )
+            Text(
+              toastMessage.orEmpty(),
+              style = MaterialTheme.typography.bodySmall,
+              color = if (feedbackIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+              maxLines = 3
+            )
+          }
+        }
+      }
     }
 
     Row(
@@ -482,8 +597,8 @@ fun OnboardingInstallScreen(
           },
           contentDescriptionText = when {
             isComplete -> "安装完成，进入主界面"
-            installState.error != null || rootfsUiState.error != null -> "通过 terminal:app PTY 重新安装 Rootfs 与工具链"
-            else -> "通过 terminal:app PTY 安装 Rootfs、SDKMAN JDK 与 Android 工具链"
+            installState.error != null || rootfsUiState.error != null -> "重新下载或校验 Rootfs，并通过 terminal:app PTY 安装开发工具链"
+            else -> "先安装并校验 Rootfs，再通过 terminal:app PTY 安装 SDKMAN JDK 与 Android 工具链"
           },
           enabled = !isCompleting && (isComplete || sdkmanSelected?.isNotBlank() == true),
           onClick = {
@@ -518,27 +633,38 @@ private fun formatInstallBytes(bytes: Long): String {
 @Composable
 private fun TerminalSquareActionButton(
   icon: ImageVector,
+  label: String,
   contentDescription: String,
   selected: Boolean,
   onClick: () -> Unit
 ) {
-  Box(
+  Row(
     modifier = Modifier
-      .size(36.dp)
-      .clip(RoundedCornerShape(10.dp))
+      .clip(CircleShape)
       .background(
-        if (selected) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceContainerHigh
+        if (selected) {
+          ZeroStudioExtendedTheme.colors.terminalAccent.copy(alpha = 0.18f)
+        } else {
+          ZeroStudioExtendedTheme.colors.terminalControlSurface
+        }
       )
-      .clickable(onClick = onClick),
-    contentAlignment = Alignment.Center
+      .clickable(onClick = onClick)
+      .padding(horizontal = 9.dp, vertical = 6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp)
   ) {
     Icon(
       imageVector = icon,
       contentDescription = contentDescription,
-      tint = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-      else MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.size(18.dp)
+      tint = if (selected) ZeroStudioExtendedTheme.colors.terminalAccent
+      else ZeroStudioExtendedTheme.colors.terminalText,
+      modifier = Modifier.size(15.dp)
+    )
+    Text(
+      label,
+      style = MaterialTheme.typography.labelSmall,
+      color = if (selected) ZeroStudioExtendedTheme.colors.terminalAccent
+      else ZeroStudioExtendedTheme.colors.terminalText
     )
   }
 }

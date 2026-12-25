@@ -1,7 +1,6 @@
 package com.zerostudio.idea.terminal.rootfs
 
 import android.content.Context
-import android.os.Build
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
@@ -22,7 +21,6 @@ data class RootfsSessionLaunchConfig(
     val rootfsId: String,
     val distribution: String,
     val archiveFileName: String,
-    val hostCommand: String,
     val environmentOverrides: Map<String, String>,
 )
 
@@ -60,39 +58,43 @@ class RootfsSessionBootstrapper(context: Context) {
         val localLib = File(prefix, "local/lib").apply { mkdirs() }
         val tempDir = File(prefix, "tmp/onboarding-rootfs").apply { mkdirs() }
 
-        val abi = Build.SUPPORTED_ABIS.firstOrNull { it in runtimeAssets }
-            ?: error("No verified PRoot runtime is available for ABI: ${Build.SUPPORTED_ABIS.joinToString()}")
-        val runtime = runtimeAssets.getValue(abi)
-        val runtimeFiles = listOf(
-            RuntimeFile(runtime.tallocName, runtime.tallocSha256, File(filesDir, "libtalloc.so.2")),
-            RuntimeFile(runtime.prootName, runtime.prootSha256, File(filesDir, "proot")),
-        )
-        runtimeFiles.forEachIndexed { index, asset ->
-            if (!asset.destination.isFile || !asset.destination.sha256().equals(asset.sha256, true)) {
-                onStage("DOWNLOADING_RUNTIME")
-                onLog("Downloading verified terminal runtime: ${asset.destination.name}")
-                downloadVerified(
-                    "$RUNTIME_RELEASE_BASE_URL/${asset.assetName}",
-                    asset.destination,
-                    asset.sha256
-                ) { downloaded, total ->
-                    onDownloadProgress(UbuntuRootfsDownloadProgress(downloaded, total))
-                    val fraction = if (total > 0L) downloaded.toDouble() / total.toDouble() else 0.0
-                    onProgress((index * 0.12f + fraction.toFloat() * 0.12f).coerceIn(0f, 0.24f))
+        when (backendId) {
+            RootfsRuntimeBackend.PROOT.id -> {
+                val nativeLibDir = File(appContext.applicationInfo.nativeLibraryDir)
+                val prootBinary = File(nativeLibDir, "libproot.so")
+                val prootLoader = File(nativeLibDir, "libloader.so")
+                check(prootBinary.isFile && prootBinary.canRead()) {
+                    "terminal:proot native executable is missing: ${prootBinary.absolutePath}"
                 }
-            } else {
-                onLog("Reusing verified terminal runtime: ${asset.destination.name}")
+                check(prootLoader.isFile && prootLoader.canRead()) {
+                    "terminal:proot static loader is missing: ${prootLoader.absolutePath}"
+                }
+                onLog("Using bundled terminal:proot backend: ${prootBinary.absolutePath}")
             }
-            asset.destination.setExecutable(asset.destination.name == "proot", false)
-            onProgress((index + 1) * 0.12f)
+            RootfsRuntimeBackend.PROROOT.id -> {
+                onLog("Preparing the selected ProRoot backend")
+                ProRootRuntime.installFromPackage(appContext)
+            }
         }
+        onProgress(0.24f)
 
         val isDebian = workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
-        val rootfsAlreadyReady = Rootfs.isFilesDownloaded(workingMode)
+        val catalogArtifact = Rootfs.rootfsArtifact(workingMode)
+        val legacyDebianArtifact = if (catalogArtifact == null && isDebian) {
+            Rootfs.debianArtifact(workingMode)
+        } else {
+            null
+        }
+        // Rootfs readiness is independent of the PRoot runtime. A missing runtime
+        // must not force a second download of an already-installed distribution.
+        val rootfsAlreadyReady = when {
+            catalogArtifact != null -> RootfsInstaller.isInstalled(appContext, catalogArtifact)
+            legacyDebianArtifact != null -> DebianRootfsInstaller.isInstalled(appContext, legacyDebianArtifact)
+            else -> false
+        }
         val rootfsId: String
         val distribution: String
         val archiveName: String
-        val catalogArtifact = Rootfs.rootfsArtifact(workingMode)
         if (catalogArtifact != null) {
             rootfsId = catalogArtifact.rootfsId
             distribution = catalogArtifact.distribution
@@ -101,6 +103,9 @@ class RootfsSessionBootstrapper(context: Context) {
             if (rootfsAlreadyReady) {
                 onLog("Reusing installed ${catalogArtifact.distribution} RootFS; archive download is not required")
             } else {
+                check(catalogArtifact.checksumRequired) {
+                    "Rootfs installation is blocked because this archive has no mandatory SHA-256 checksum metadata"
+                }
                 onStage("DOWNLOADING_ROOTFS")
                 onLog("Downloading ${catalogArtifact.distribution} ${catalogArtifact.release} RootFS archive")
                 val result = RootfsDownloader.download(catalogArtifact, archive) { sample ->
@@ -110,14 +115,45 @@ class RootfsSessionBootstrapper(context: Context) {
                     } else {
                         0.0
                     }
-                    onProgress((0.24f + fraction.toFloat() * 0.76f).coerceIn(0f, 0.98f))
+                    onProgress((0.24f + fraction.toFloat() * 0.56f).coerceIn(0f, 0.80f))
                 }
                 onStage("VERIFYING_ROOTFS")
                 onLog(if (result.reusedExistingFile) "Reused verified RootFS archive" else "Downloaded and verified RootFS archive")
             }
+            onProgress(0.82f)
+            if (!rootfsAlreadyReady) {
+                onStage("INSTALLING_ROOTFS")
+                onLog("Extracting verified RootFS into ${catalogArtifact.rootfsRelativePath}")
+                RootfsInstaller.install(
+                    context = appContext,
+                    artifact = catalogArtifact,
+                    onLog = onLog,
+                    runtimeBackend = backendId,
+                    onStage = onStage
+                )
+                onLog("RootFS extraction, activation, APT update and base package installation completed")
+            } else if (!RootfsInstaller.isInitialized(appContext, catalogArtifact)) {
+                onStage("INITIALIZING_ROOTFS")
+                onLog("RootFS was extracted previously; resuming directory activation, APT update and base package installation")
+                RootfsInstaller.install(
+                    context = appContext,
+                    artifact = catalogArtifact,
+                    runtimeBackend = backendId,
+                    onLog = onLog,
+                    initializeOnly = true,
+                    onStage = onStage
+                )
+                onLog("Existing RootFS system initialization completed")
+            } else {
+                onLog("Reusing fully initialized RootFS; extraction and APT bootstrap skipped")
+            }
+            check(RootfsInstaller.isInitialized(appContext, catalogArtifact)) {
+                "RootFS initialization marker is missing after installation"
+            }
+            onProgress(0.96f)
         } else if (isDebian) {
             // Compatibility path for installations created before catalog URLs were persisted.
-            val artifact = Rootfs.debianArtifact(workingMode)
+            val artifact = legacyDebianArtifact
                 ?: error("Debian RootFS artifact is unavailable for the selected ABI")
             rootfsId = artifact.rootfsId
             distribution = "debian"
@@ -135,6 +171,36 @@ class RootfsSessionBootstrapper(context: Context) {
             } else {
                 onLog("Reusing verified Debian RootFS archive")
             }
+            onProgress(0.82f)
+            if (!rootfsAlreadyReady) {
+                onStage("INSTALLING_ROOTFS")
+                onLog("Extracting verified Debian RootFS into ${artifact.rootfsRelativePath}")
+                DebianRootfsInstaller.install(
+                    context = appContext,
+                    artifact = artifact,
+                    archive = archive,
+                    runtimeBackend = backendId,
+                    onStage = onStage,
+                    onLog = onLog
+                )
+                onLog("Debian Rootfs extraction, activation, APT update and base package installation completed")
+            } else if (!DebianRootfsInstaller.isInitialized(appContext, artifact)) {
+                onStage("INITIALIZING_ROOTFS")
+                onLog("Resuming Debian Rootfs APT and runtime initialization")
+                DebianRootfsInstaller.initialize(
+                    context = appContext,
+                    artifact = artifact,
+                    runtimeBackend = backendId,
+                    onStage = onStage,
+                    onLog = onLog
+                )
+            } else {
+                onLog("Reusing fully initialized Debian Rootfs; extraction and APT bootstrap skipped")
+            }
+            check(DebianRootfsInstaller.isInitialized(appContext, artifact)) {
+                "Debian Rootfs initialization marker is missing after installation"
+            }
+            onProgress(0.96f)
         } else {
             error("Ubuntu RootFS artifact is unavailable for the selected version or ABI")
         }
@@ -143,23 +209,6 @@ class RootfsSessionBootstrapper(context: Context) {
             onLog("Verifying and installing ProRoot runtime")
             ProRootRuntime.installFromPackage(appContext)
         }
-
-        // Keep the one-shot host bootstrap entrypoint inside filesDir. The
-        // terminal module's legacy localBinDir() can be backed by its attached
-        // Application reference, while this coordinator is initialized from the
-        // IDE Application. filesDir is the canonical app-private path.
-        val launcher = File(filesDir, "init-glibc-host.sh")
-        appContext.assets.open("init-glibc-host.sh").use { input ->
-            launcher.outputStream().use { output -> input.copyTo(output) }
-        }
-        check(
-            launcher.isFile &&
-                launcher.length() > 0L &&
-                (launcher.setExecutable(true, false) || launcher.canExecute())
-        ) {
-            "Unable to prepare the shared glibc RootFS bootstrap script at ${launcher.absolutePath}"
-        }
-        onLog("Prepared glibc RootFS bootstrap script: ${launcher.absolutePath}")
 
         val linker = if (File("/system/bin/linker64").isFile) "/system/bin/linker64" else "/system/bin/linker"
         val rootMode = workingMode in ROOT_MODE_MODES
@@ -176,17 +225,19 @@ class RootfsSessionBootstrapper(context: Context) {
             "LINKER" to linker,
             "PATH" to "/system/bin:/system/xbin:${localBin.absolutePath}:${System.getenv("PATH").orEmpty()}",
         ).apply {
-            rootfsCommand?.takeIf(String::isNotBlank)?.let { put("TERMIX_ROOTFS_COMMAND", it) }
+            rootfsCommand?.takeIf(String::isNotBlank)?.let {
+                put("TERMIX_ROOTFS_COMMAND", it)
+                put("TERMIX_ENSURE_TOOLCHAIN_PREREQUISITES", "1")
+            }
             putAll(extraEnvironmentOverrides)
         }
         onProgress(1f)
         onStage("CREATING_PTY")
-        onLog("RootFS inputs are verified; installation will run inside terminal:app PTY")
+        onLog("RootFS is installed and validated; opening an interactive terminal:app session")
         RootfsSessionLaunchConfig(
             rootfsId = rootfsId,
             distribution = distribution,
             archiveFileName = archiveName,
-            hostCommand = "/system/bin/sh '${launcher.absolutePath}'",
             environmentOverrides = overrides,
         )
     }
@@ -303,34 +354,11 @@ class RootfsSessionBootstrapper(context: Context) {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private data class RuntimeFile(val assetName: String, val sha256: String, val destination: File)
-    private data class RuntimeAssets(
-        val tallocName: String,
-        val tallocSha256: String,
-        val prootName: String,
-        val prootSha256: String,
-    )
-
     private companion object {
-        const val RUNTIME_RELEASE_BASE_URL =
-            "https://github.com/jeffusion/termix-runtime-binaries/releases/download/runtime-v1.0.0"
         val ROOTFS_MODES = setOf(
             WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT
         )
         val ROOT_MODE_MODES = setOf(WorkingMode.UBUNTU_ROOT, WorkingMode.DEBIAN_ROOT)
-        val runtimeAssets = mapOf(
-            "x86_64" to RuntimeAssets(
-                "libtalloc.so.2-x86_64", "cfa05bd07fb7e7fe2adda4a0309275d4e03e0102be368b02b800bba4b0cad4ae",
-                "proot-x86_64", "eca2f07a87bd0ae4acb0547de867e43d08c176daa09ff9f59573e0a53c92011e"
-            ),
-            "arm64-v8a" to RuntimeAssets(
-                "libtalloc.so.2-aarch64", "368262b345120a4e09ae961f4bda92e0cdfc18004145317f923abe403df6facf",
-                "proot-aarch64", "f25ac0a0258e18671c699154cdc88001fbd1cbe09df75c960a1ee8dad29d88ae"
-            ),
-            "armeabi-v7a" to RuntimeAssets(
-                "libtalloc.so.2-arm", "f7e46ad757494f73e1b2bfe4bab51b28176741e23c92be8924e4dc4a5ca6921e",
-                "proot-arm", "2c1e1a6008aabedeb8f9404091e39624bdc21b0640ed846e12b141966a43dc72"
-            ),
-        )
+
     }
 }

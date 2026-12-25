@@ -57,8 +57,6 @@ object OnboardingToolchainScriptBuilder {
       appendLine("if [ ! -d \"" + d + "SDKMAN_DIR/candidates/java/" + options.jdkVersion + "\" ]; then sdk install java " + shellQuote(options.jdkVersion) + "; fi")
       appendLine("sdk default java " + shellQuote(options.jdkVersion))
       appendLine("printf '%s\\n' " + shellQuote(options.jdkVersion) + " > \"" + d + "SDKMAN_DIR/java-selected.txt\"")
-      appendLine("export JAVA_HOME=" + d + "SDKMAN_DIR/candidates/java/current")
-      appendLine("export PATH=" + d + "JAVA_HOME/bin:" + d + "PATH")
       appendLine("java -version")
       appendLine("printf '0.20\\n' > \"" + d + "PROGRESS_MARKER\"")
 

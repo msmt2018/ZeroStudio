@@ -179,24 +179,21 @@ fi
 mkdir -p "$ROOTFS_DIR/tmp" "$ROOTFS_DIR/root" "$ROOTFS_DIR/proc" "$ROOTFS_DIR/sys" "$ROOTFS_DIR/dev" "$PREFIX/tmp" 2>/dev/null || true
 # Shared ZeroStudio development toolchain; kept outside individual distro rootfs.
 DEV_ENV_DIR="$PREFIX/dev-environment"
-mkdir -p "$DEV_ENV_DIR/bin" "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/android-sdk" "$DEV_ENV_DIR/rustup" "$DEV_ENV_DIR/cargo" "$DEV_ENV_DIR/gradle" "$DEV_ENV_DIR/env.d"
+mkdir -p "$DEV_ENV_DIR/bin" "$DEV_ENV_DIR/android-sdk" "$DEV_ENV_DIR/sdkman" "$DEV_ENV_DIR/rustup" "$DEV_ENV_DIR/cargo" "$DEV_ENV_DIR/env.d"
 
 # Do not overwrite the user-managed activation file on subsequent launches.
 if [ ! -f "$DEV_ENV_DIR/activate.sh" ]; then
   cat > "$DEV_ENV_DIR/activate.sh" <<'DEVENV'
 # Shared development environment mounted by ZeroStudio at /opt/zerostudio.
 export ZEROSTUDIO_DEV_HOME=/opt/zerostudio
-export JAVA_HOME="${JAVA_HOME:-/opt/zerostudio/jdk/current}"
 export ANDROID_HOME="${ANDROID_HOME:-/opt/zerostudio/android-sdk}"
 export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+export SDKMAN_DIR="${SDKMAN_DIR:-/opt/zerostudio/sdkman}"
 export CARGO_HOME="${CARGO_HOME:-/opt/zerostudio/cargo}"
 export RUSTUP_HOME="${RUSTUP_HOME:-/opt/zerostudio/rustup}"
-export GRADLE_USER_HOME="${GRADLE_USER_HOME:-/opt/zerostudio/gradle}"
-[ -d "$JAVA_HOME/bin" ] && PATH="$JAVA_HOME/bin:$PATH"
 [ -d "$ANDROID_HOME/cmdline-tools/latest/bin" ] && PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 [ -d "$ANDROID_HOME/platform-tools" ] && PATH="$ANDROID_HOME/platform-tools:$PATH"
 [ -d "$CARGO_HOME/bin" ] && PATH="$CARGO_HOME/bin:$PATH"
-[ -d /opt/zerostudio/gradle/current/bin ] && PATH="/opt/zerostudio/gradle/current/bin:$PATH"
 [ -d /opt/zerostudio/bin ] && PATH="/opt/zerostudio/bin:$PATH"
 export PATH
 if [ -d /opt/zerostudio/env.d ]; then
@@ -210,14 +207,20 @@ export HOME=/root
 export TMPDIR=/tmp
 unset LD_LIBRARY_PATH
 PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-[ -n "${JAVA_HOME:-}" ] && PATH="$JAVA_HOME/bin:$PATH"
 [ -n "${ANDROID_HOME:-}" ] && PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 [ -n "${ANDROID_HOME:-}" ] && PATH="$ANDROID_HOME/platform-tools:$PATH"
-[ -n "${CMAKE_HOME:-}" ] && PATH="$CMAKE_HOME/bin:$PATH"
-[ -n "${PROTOC_HOME:-}" ] && PATH="$PROTOC_HOME:$PATH"
 export PATH
 DEVENV
 fi
+# Migrate only the generated activation file's legacy JDK/Gradle defaults.
+# SDKMAN is now the sole owner of Java/Kotlin/Maven/Gradle installations.
+if [ -f "$DEV_ENV_DIR/activate.sh" ]; then
+  sed -i '/JAVA_HOME/d; /GRADLE_USER_HOME/d; /\/gradle\/current\/bin/d' "$DEV_ENV_DIR/activate.sh"
+  grep -q '^export SDKMAN_DIR=' "$DEV_ENV_DIR/activate.sh" ||
+    printf '%s\n' 'export SDKMAN_DIR="${SDKMAN_DIR:-/opt/zerostudio/sdkman}"' >> "$DEV_ENV_DIR/activate.sh"
+  rmdir "$DEV_ENV_DIR/jdk" "$DEV_ENV_DIR/gradle" 2>/dev/null || true
+fi
+
 chmod 1777 "$ROOTFS_DIR/tmp" 2>/dev/null || true
 
 cat > "$ROOTFS_DIR/etc/resolv.conf" <<DNS

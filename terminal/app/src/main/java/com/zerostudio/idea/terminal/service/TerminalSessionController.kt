@@ -40,6 +40,7 @@ class TerminalSessionController(context: Context) : AutoCloseable {
         initialCommand: String? = null,
         environmentOverrides: Map<String, String> = emptyMap(),
         runInitialCommandOnHost: Boolean = false,
+        forceRootfsLauncher: Boolean = false,
     ): TerminalSession {
         require(sessionId.isNotBlank()) { "Terminal session id must not be blank" }
         TerminalRuntimeBootstrap.ensureInitialized(appContext)
@@ -53,6 +54,7 @@ class TerminalSessionController(context: Context) : AutoCloseable {
                 initialCommand = initialCommand,
                 environmentOverrides = environmentOverrides,
                 runInitialCommandOnHost = runInitialCommandOnHost,
+                forceRootfsLauncher = forceRootfsLauncher,
             ).also { ownedSessionIds += sessionId }
         }
     }

@@ -36,8 +36,10 @@ object MkSession {
         initialCommand: String? = null,
         environmentOverrides: Map<String, String> = emptyMap(),
         runInitialCommandOnHost: Boolean = false,
+        forceRootfsLauncher: Boolean = false,
     ): TerminalSession {
         with(context) {
+            val sessionPendingCommand = if (forceRootfsLauncher) null else pendingCommand
             // Make the same IDE toolchain environment available to every terminal
             // session. Rootfs-specific values are layered on top below so guest HOME,
             // PATH and loader paths remain isolated from the Android host.
@@ -70,7 +72,7 @@ object MkSession {
                 WorkingMode.DEBIAN_ROOT -> filesDir.path
                 else -> alpineHomeDir().path
             }
-            val workingDir = pendingCommand?.workingDir ?: defaultWorkingDir
+            val workingDir = sessionPendingCommand?.workingDir ?: defaultWorkingDir
 
             val initFile: File = localBinDir().child("init-host")
 
@@ -110,22 +112,6 @@ object MkSession {
                 writeText(assets.open("init-glibc-host.sh").bufferedReader().use { it.readText() })
                 setExecutable(true)
             }
-            localBinDir().child("init-ubuntu-host").apply {
-                writeText(assets.open("init-ubuntu-host.sh").bufferedReader().use { it.readText() })
-                setExecutable(true)
-            }
-
-            localBinDir().child("init-debian-host").apply {
-                writeText(assets.open("init-debian-host.sh").bufferedReader().use { it.readText() })
-                setExecutable(true)
-            }
-
-            localBinDir().child("init-debian-root").apply {
-                writeText(assets.open("init-debian-root.sh").bufferedReader().use { it.readText() })
-                setExecutable(true)
-            }
-
-
             val sessionTmpDir = getTempDir().child(session_id).also {
                 if (it.exists()) {
                     it.deleteRecursively()
@@ -140,6 +126,10 @@ object MkSession {
                 // SDKMAN lives outside each distro RootFS and is mounted at this stable guest path.
                 put("TERMIX_PREFIX", requireNotNull(this["ANDROIDIDE_TERMINAL_PREFIX"]))
                 put("TERMIX_ROOTFS_RUNTIME", Settings.rootfs_execution_backend)
+                val rootMode = workingMode == WorkingMode.UBUNTU_ROOT ||
+                    workingMode == WorkingMode.DEBIAN_ROOT
+                put("TERMIX_ROOTFS_ROOT", if (rootMode) "1" else "0")
+                put("TERMIX_ROOTFS_HOME", if (rootMode) "/root" else "/home/zerostudio")
                 put("SDKMAN_DIR", "/opt/zerostudio/sdkman")
                 put("SDKMAN_INIT_SCRIPT", "/opt/zerostudio/sdkman/bin/sdkman-init.sh")
 
@@ -168,6 +158,13 @@ object MkSession {
             rootfsArtifact?.let { artifact ->
                 env["TERMIX_ROOTFS_ID"] = artifact.rootfsId
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
+                if (artifact.rootfsId.contains("minimal", ignoreCase = true)) {
+                    // Ubuntu Base minimal needs one-time package-index/tool bootstrap.
+                    // Standard WSL and Debian images are usable immediately.
+                    env["TERMIX_BOOTSTRAP_APT"] = "1"
+                } else {
+                    env.remove("TERMIX_BOOTSTRAP_APT")
+                }
             }
 
             debianArtifact?.let { artifact ->
@@ -175,9 +172,8 @@ object MkSession {
                 env["TERMIX_ROOTFS_ARCHIVE"] = artifact.localArchiveFileName
             }
 
-            // Do NOT set PROOT_LOADER/PROOT_LOADER32 — let proot use its embedded loader.
-            // External loaders from jniLibs conflict with proot's ashmem_memfd extension
-            // and fail on Android 10+ due to W^X (Write XOR Execute) policy.
+            // The PRoot binary is built with PROOT_UNBUNDLE_LOADER. MkSession
+            // supplies the matching static loader from Android's extracted JNI directory.
 
             val shellPath = when (Settings.default_shell) {
                 ShellType.BASH -> "/bin/bash"
@@ -190,22 +186,39 @@ object MkSession {
             // Preserve only Android variables that actually exist on this device.
             System.getenv().forEach { (name, value) -> env[name] = value }
 
+            // PRoot is compiled with PROOT_UNBUNDLE_LOADER. The static loader is
+            // packaged as libloader.so and extracted by Android into nativeLibraryDir.
+            // Ubuntu/Debian may use ProRoot, while all other distro launchers still use PRoot.
+            val usesProotRuntime = (!isUbuntuMode && !isDebianMode) ||
+                Settings.rootfs_execution_backend == "proot"
+            if (usesProotRuntime) {
+                val prootLoader = File(applicationInfo.nativeLibraryDir, "libloader.so")
+                check(prootLoader.isFile && prootLoader.canExecute()) {
+                    "PRoot exec loader is missing or not executable: ${prootLoader.absolutePath}"
+                }
+                env["PROOT_LOADER"] = prootLoader.absolutePath
+                val prootLoader32 = File(applicationInfo.nativeLibraryDir, "libloader32.so")
+                if (prootLoader32.isFile && prootLoader32.canExecute()) {
+                    env["PROOT_LOADER_32"] = prootLoader32.absolutePath
+                }
+            }
+
             localDir().child("stat").apply {
                 if (exists().not()){
                     writeText(stat)
                 }
             }
 
-            pendingCommand?.rootfsCommand?.let { env["TERMIX_ROOTFS_COMMAND"] = it }
+            sessionPendingCommand?.rootfsCommand?.let { env["TERMIX_ROOTFS_COMMAND"] = it }
             initialCommand?.takeIf { it.isNotBlank() && !runInitialCommandOnHost }?.let { command ->
-                require(pendingCommand?.rootfsCommand == null) {
+                require(sessionPendingCommand?.rootfsCommand == null) {
                     "An initial command cannot be combined with a legacy pending rootfs command"
                 }
                 env["TERMIX_ROOTFS_COMMAND"] = command
             }
-            pendingCommand?.env?.let { Environment.putAssignments(env, it.asList()) }
+            sessionPendingCommand?.env?.let { Environment.putAssignments(env, it.asList()) }
 
-            pendingCommand?.env?.forEach { entry ->
+            sessionPendingCommand?.env?.forEach { entry ->
                 val separator = entry.indexOf('=')
                 if (separator > 0) {
                     env[entry.substring(0, separator)] = entry.substring(separator + 1)
@@ -239,7 +252,7 @@ object MkSession {
                     }
                 }
                 appendLine("# Restore Linux guest defaults after importing every core variable.")
-                appendLine("export HOME=/root")
+                appendLine("export HOME='\${TERMIX_ROOTFS_HOME:-/root}'")
                 appendLine("export TMPDIR=/tmp")
                 appendLine("unset LD_LIBRARY_PATH")
                 appendLine("PATH=\${ANDROIDIDE_GUEST_SYSTEM_PATH}:\${ANDROIDIDE_TOOLCHAIN_PATH}")
@@ -253,20 +266,20 @@ object MkSession {
             val shell = if (runInitialCommandOnHost && !initialCommand.isNullOrBlank()) {
                 args = arrayOf("-c", initialCommand)
                 "/system/bin/sh"
-            } else if (pendingCommand == null || pendingCommand?.rootfsCommand != null || initialCommand != null) {
+            } else if (sessionPendingCommand == null || sessionPendingCommand?.rootfsCommand != null || initialCommand != null) {
                 val init = when (workingMode) {
                     WorkingMode.ALPINE -> initFile
                     WorkingMode.ALPINE_ROOT -> localBinDir().child("init-root")
                     WorkingMode.ARCH -> localBinDir().child("init-arch-host")
                     WorkingMode.ARCH_ROOT -> localBinDir().child("init-arch-root")
                     WorkingMode.UBUNTU,
-                    WorkingMode.UBUNTU_ROOT -> localBinDir().child("init-ubuntu-host")
-                    WorkingMode.DEBIAN -> localBinDir().child("init-debian-host")
-                    WorkingMode.DEBIAN_ROOT -> localBinDir().child("init-debian-root")
+                    WorkingMode.UBUNTU_ROOT,
+                    WorkingMode.DEBIAN,
+                    WorkingMode.DEBIAN_ROOT -> localBinDir().child("init-glibc-host")
                     else -> null
                 }
                 val readyFile = sessionTmpDir.resolve("pulse-ready-${System.nanoTime()}")
-                val pulseServer = if (pendingCommand?.rootfsCommand == null && initialCommand == null && PulseAudioServer.supportsMode(workingMode)) {
+                val pulseServer = if (sessionPendingCommand?.rootfsCommand == null && initialCommand == null && PulseAudioServer.supportsMode(workingMode)) {
                     PulseAudioServer.start(context, readyFile)
                 } else {
                     null
@@ -293,8 +306,8 @@ object MkSession {
                 }
                 "/system/bin/sh"
             } else{
-                args = pendingCommand!!.args
-                pendingCommand!!.shell
+                args = sessionPendingCommand!!.args
+                sessionPendingCommand!!.shell
             }
 
             pendingCommand = null

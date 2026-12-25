@@ -21,6 +21,8 @@ object DebianRootfsInstaller {
         context: Context,
         artifact: DebianRootfsArtifact,
         archive: File,
+        runtimeBackend: String = RootfsRuntimeBackend.PROOT.id,
+        onStage: (String) -> Unit = {},
         onLog: (String) -> Unit = {},
     ) {
         require(archive.isFile) { "Debian rootfs archive not found: ${archive.absolutePath}" }
@@ -37,8 +39,20 @@ object DebianRootfsInstaller {
         val rootfsDir = File(filesDir, artifact.rootfsRelativePath)
         val stagingDir = File(filesDir, "${artifact.rootfsId}.installing")
         val backupDir = File(filesDir, "${artifact.rootfsId}.previous")
-        val proot = File(filesDir, "proot")
-        require(proot.isFile) { "Missing PRoot runtime: ${proot.absolutePath}" }
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+        val proot = File(nativeLibDir, "libproot.so")
+        val prootLoader = File(nativeLibDir, "libloader.so")
+        val runtimeExecutable = if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
+            ProRootRuntime.installFromPackage(context)
+        } else {
+            check(proot.isFile && proot.canRead()) {
+                "terminal:proot executable is missing: ${proot.absolutePath}"
+            }
+            check(prootLoader.isFile && prootLoader.canRead()) {
+                "terminal:proot static loader is missing: ${prootLoader.absolutePath}"
+            }
+            proot
+        }
 
         val tempDir = File(prefix, "tmp/debian-install").apply {
             if (!exists() && !mkdirs()) {
@@ -59,32 +73,55 @@ object DebianRootfsInstaller {
         val command = "mkdir -p ${shellQuote(stagingDir.absolutePath)} && " +
             "cd ${shellQuote(stagingDir.absolutePath)} && " +
             "tar -xpf - --strip-components=1 && chmod 1777 ${shellQuote(File(stagingDir, "tmp").absolutePath)}"
-        val processBuilder = ProcessBuilder(
-            linker,
-            proot.absolutePath,
-            "--kill-on-exit",
-            "-0",
-            "--link2symlink",
-            "-r", "/",
-            "-w", "/",
-            "-b", "/proc",
-            "-b", "/sys",
-            "-b", "/dev",
-            "-b", "/data",
-            "-b", "/storage",
-            "-b", "/sdcard",
-            "-b", prefix.absolutePath,
-            "/system/bin/sh",
-            "-c",
-            command,
-        ).directory(prefix).redirectErrorStream(true)
+        val runtimeCommand = buildList {
+            if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
+                add(linker)
+                add(runtimeExecutable.absolutePath)
+                add("--kill-on-exit")
+            } else {
+                add(runtimeExecutable.absolutePath)
+            }
+            addAll(
+                listOf(
+                    "-0",
+                    "--link2symlink",
+                    "-r", "/",
+                    "-w", "/",
+                    "-b", "/proc",
+                    "-b", "/sys",
+                    "-b", "/dev",
+                    "-b", "/data",
+                    "-b", "/storage",
+                    "-b", "/sdcard",
+                    "-b", prefix.absolutePath,
+                    "/system/bin/sh",
+                    "-c",
+                    command,
+                )
+            )
+        }
+        val processBuilder = ProcessBuilder(runtimeCommand)
+            .directory(prefix)
+            .redirectErrorStream(true)
 
         processBuilder.environment().putAll(runtimeEnvironment)
         processBuilder.environment().apply {
             put("PREFIX", prefix.absolutePath)
             put("PROOT_TMP_DIR", tempDir.absolutePath)
             put("TMPDIR", tempDir.absolutePath)
+            put("NATIVE_LIB_DIR", nativeLibDir.absolutePath)
+            if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
+                put("PROROOT_TMP_DIR", tempDir.absolutePath)
+            }
             put("LD_LIBRARY_PATH", requireNotNull(runtimeEnvironment["ANDROIDIDE_TERMINAL_INSTALLER_LD_LIBRARY_PATH"]))
+            if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
+                remove("LD_LIBRARY_PATH")
+                put("PROOT_LOADER", prootLoader.absolutePath)
+                val prootLoader32 = File(context.applicationInfo.nativeLibraryDir, "libloader32.so")
+                if (prootLoader32.isFile && prootLoader32.canExecute()) {
+                    put("PROOT_LOADER_32", prootLoader32.absolutePath)
+                }
+            }
         }
 
         onLog("Installing Debian ${artifact.release} (${artifact.architecture.upstreamArch})")
@@ -163,13 +200,144 @@ object DebianRootfsInstaller {
             }
             File(rootfsDir, artifact.readyMarkerName).writeText("installed\n")
             if (backupDir.exists()) backupDir.deleteRecursively()
-            onLog("Debian ${artifact.release} rootfs installed and validated")
+            onLog("Debian ${artifact.release} archive extracted and filesystem activated")
+            initialize(context, artifact, runtimeBackend, onStage, onLog)
         } catch (error: Exception) {
             if (stagingDir.exists()) stagingDir.deleteRecursively()
             throw error
         } finally {
             if (tempDir.exists()) tempDir.deleteRecursively()
         }
+    }
+
+    fun initialize(
+        context: Context,
+        artifact: DebianRootfsArtifact,
+        runtimeBackend: String = RootfsRuntimeBackend.PROOT.id,
+        onStage: (String) -> Unit = {},
+        onLog: (String) -> Unit = {},
+    ) {
+        require(isInstalled(context, artifact)) {
+            "Cannot initialize Debian before its verified extraction is complete"
+        }
+        Environment.init(context.applicationContext)
+        val filesDir = context.filesDir
+        val prefix = filesDir.parentFile
+            ?: throw IllegalStateException("Unable to resolve terminal PREFIX directory")
+        val localBin = File(prefix, "local/bin").apply { mkdirs() }
+        val localLib = File(prefix, "local/lib").apply { mkdirs() }
+        val tempDir = File(prefix, "tmp/debian-rootfs-init").apply { mkdirs() }
+        val nativeLibDir = File(context.applicationInfo.nativeLibraryDir)
+        val prootBinary = File(nativeLibDir, "libproot.so")
+        val prootLoader = File(nativeLibDir, "libloader.so")
+        if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
+            check(prootBinary.isFile && prootBinary.canRead()) {
+                "terminal:proot executable is missing: ${prootBinary.absolutePath}"
+            }
+            check(prootLoader.isFile && prootLoader.canRead()) {
+                "terminal:proot static loader is missing: ${prootLoader.absolutePath}"
+            }
+        }
+        if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
+            ProRootRuntime.installFromPackage(context)
+        }
+        val script = File(localBin, "init-glibc-host")
+        context.assets.open("init-glibc-host.sh").use { input ->
+            script.outputStream().use { output -> input.copyTo(output) }
+        }
+        check(script.setExecutable(true, false) || script.canExecute()) {
+            "Unable to make shared Rootfs initializer executable"
+        }
+        val linker = if (File("/system/bin/linker64").isFile) {
+            "/system/bin/linker64"
+        } else {
+            "/system/bin/linker"
+        }
+        val processBuilder = ProcessBuilder("/system/bin/sh", script.absolutePath)
+            .directory(prefix)
+            .redirectErrorStream(true)
+        processBuilder.environment().apply {
+            clear()
+            Environment.putEnvironment(this, false)
+            put("TERMIX_PREFIX", prefix.absolutePath)
+            put("TERMIX_ROOTFS_ID", artifact.rootfsId)
+            put("TERMIX_ROOTFS_DISTRIBUTION", "debian")
+            put("TERMIX_ROOTFS_ARCHIVE", artifact.localArchiveFileName)
+            put("TERMIX_ROOTFS_RUNTIME", runtimeBackend)
+            put("TERMIX_BOOTSTRAP_APT", "1")
+            put("TERMIX_INSTALL_ONLY", "1")
+            put("LINKER", linker)
+            put("NATIVE_LIB_DIR", nativeLibDir.absolutePath)
+            if (runtimeBackend == RootfsRuntimeBackend.PROOT.id) {
+                put("PROOT_LOADER", prootLoader.absolutePath)
+                val prootLoader32 = File(context.applicationInfo.nativeLibraryDir, "libloader32.so")
+                if (prootLoader32.isFile && prootLoader32.canExecute()) {
+                    put("PROOT_LOADER_32", prootLoader32.absolutePath)
+                }
+            }
+            put("PROOT_TMP_DIR", tempDir.absolutePath)
+            if (runtimeBackend == RootfsRuntimeBackend.PROROOT.id) {
+                put("PROROOT_TMP_DIR", tempDir.absolutePath)
+            }
+            put("LD_LIBRARY_PATH", "${filesDir.absolutePath}:${localLib.absolutePath}")
+            put(
+                "PATH",
+                Environment.buildPath(
+                    "/system/bin",
+                    "/system/xbin",
+                    localBin.absolutePath,
+                    get("PATH"),
+                ),
+            )
+            put("TERM", "xterm-256color")
+            put("LANG", "C.UTF-8")
+        }
+        onStage("ACTIVATING_ROOTFS")
+        try {
+            val process = processBuilder.start()
+            val output = StringBuilder()
+            val reader = Thread({
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(output) { output.appendLine(line) }
+                        if (line.startsWith("[stage] ")) {
+                            onStage(line.removePrefix("[stage] ").trim())
+                        }
+                        onLog(line)
+                    }
+                }
+            }, "DebianRootfsInitializer-output").apply {
+                isDaemon = true
+                start()
+            }
+            val finished = process.waitFor(INSTALL_TIMEOUT_MINUTES, TimeUnit.MINUTES)
+            if (!finished) {
+                process.destroy()
+                if (process.isAlive) process.destroyForcibly()
+                reader.join(1_000)
+                throw IllegalStateException("Debian Rootfs initialization timed out")
+            }
+            reader.join(2_000)
+            if (process.exitValue() != 0) {
+                val detail = synchronized(output) { output.toString().trim() }
+                throw IllegalStateException(
+                    "Debian Rootfs initialization failed (exit ${process.exitValue()})" +
+                        if (detail.isBlank()) "" else ":\\n$detail"
+                )
+            }
+            check(isInitialized(context, artifact)) {
+                "Debian Rootfs initialization exited successfully without its APT readiness marker"
+            }
+            onLog("Debian ${artifact.release} Rootfs APT and runtime initialization completed")
+        } finally {
+            if (tempDir.exists()) tempDir.deleteRecursively()
+        }
+    }
+
+    fun isInitialized(context: Context, artifact: DebianRootfsArtifact): Boolean {
+        return isInstalled(context, artifact) &&
+            File(context.filesDir, artifact.rootfsRelativePath)
+                .resolve(".zerostudio-apt-bootstrap-ready").isFile
     }
 
     fun isInstalled(context: Context, artifact: DebianRootfsArtifact): Boolean {
