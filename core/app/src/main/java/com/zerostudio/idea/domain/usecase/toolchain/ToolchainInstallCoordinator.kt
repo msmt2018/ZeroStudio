@@ -142,7 +142,7 @@ class ToolchainInstallCoordinator(context: Context) {
     onPhase(ToolchainDeploymentPhase.CREATING_PTY)
     onLog("[terminal] Creating terminal:app SessionService PTY session")
     val session = createSession(launch)
-    onPhase(ToolchainDeploymentPhase.INSTALLING_JDK)
+    onPhase(ToolchainDeploymentPhase.INITIALIZING_ROOTFS)
     val deadline = System.currentTimeMillis() + INSTALL_TIMEOUT_MILLIS
     var observedRunning = false
     var stoppedAt: Long? = null
