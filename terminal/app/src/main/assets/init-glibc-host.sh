@@ -212,6 +212,48 @@ BOOTSTRAP
   : > "$BOOTSTRAP_MARKER"
 }
 
+ensure_toolchain_prerequisites() {
+  mkdir -p "$ROOTFS_DIR/tmp"
+  cat > "$ROOTFS_DIR/tmp/.zerostudio-toolchain-prerequisites.sh" <<'PREREQUISITES'
+#!/bin/sh
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+missing=""
+add_missing() {
+  command -v "$1" >/dev/null 2>&1 || missing="$missing $2"
+}
+add_missing curl curl
+add_missing unzip unzip
+add_missing zip zip
+add_missing tar tar
+[ -f /etc/ssl/certs/ca-certificates.crt ] || missing="$missing ca-certificates"
+if [ "${TERMIX_INSTALL_GIT:-0}" = "1" ]; then add_missing git git; fi
+if [ "${TERMIX_INSTALL_SSH:-0}" = "1" ]; then add_missing ssh openssh-client; fi
+if [ "${TERMIX_APPLY_CMAKE_PATCH:-0}" = "1" ]; then add_missing patch patch; fi
+if [ -n "$missing" ]; then
+  command -v apt-get >/dev/null 2>&1 || {
+    echo "apt-get is unavailable; cannot install required toolchain prerequisites" >&2
+    exit 127
+  }
+  apt-get update -o Acquire::Retries=3
+  apt-get install -y --no-install-recommends $missing
+fi
+PREREQUISITES
+
+  PREREQUISITE_GUEST_SH=/bin/sh
+  [ -x "$ROOTFS_DIR$PREREQUISITE_GUEST_SH" ] || PREREQUISITE_GUEST_SH=/usr/bin/sh
+  [ -x "$ROOTFS_DIR$PREREQUISITE_GUEST_SH" ] || {
+    echo "Cannot prepare toolchain prerequisites: guest /bin/sh is missing" >&2
+    return 1
+  }
+
+  echo "Checking only the packages required by the selected toolchain"
+  run_rootfs_runtime -E LD_LIBRARY_PATH= -0 --link2symlink -r "$ROOTFS_DIR" -w / \
+    -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
+    "$PREREQUISITE_GUEST_SH" /tmp/.zerostudio-toolchain-prerequisites.sh
+  rm -f "$ROOTFS_DIR/tmp/.zerostudio-toolchain-prerequisites.sh"
+}
+
 
 normalize_l2s_hardlinks() {
   # proot --link2symlink converts hardlinks into .l2s.* symlinks. New Ubuntu
@@ -390,6 +432,10 @@ HOSTS
 if [ "${TERMIX_ROOTFS_EXTRACT_ONLY:-0}" != "1" ] &&
    [ "${TERMIX_BOOTSTRAP_APT:-0}" = "1" ]; then
   bootstrap_apt_rootfs
+fi
+if [ "${TERMIX_ROOTFS_EXTRACT_ONLY:-0}" != "1" ] &&
+   [ "${TERMIX_ENSURE_TOOLCHAIN_PREREQUISITES:-0}" = "1" ]; then
+  ensure_toolchain_prerequisites
 fi
 
 # The installer invokes this script in install-only mode after extraction.
