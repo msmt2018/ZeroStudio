@@ -187,6 +187,19 @@ object MkSession {
             // Preserve only Android variables that actually exist on this device.
             System.getenv().forEach { (name, value) -> env[name] = value }
 
+            // PRoot is compiled with PROOT_UNBUNDLE_LOADER. The static loader is
+            // packaged as libloader.so and extracted by Android into nativeLibraryDir.
+            // Ubuntu/Debian may use ProRoot, while all other distro launchers still use PRoot.
+            val usesProotRuntime = (!isUbuntuMode && !isDebianMode) ||
+                Settings.rootfs_execution_backend == "proot"
+            if (usesProotRuntime) {
+                val prootLoader = File(applicationInfo.nativeLibraryDir, "libloader.so")
+                check(prootLoader.isFile && prootLoader.canExecute()) {
+                    "PRoot exec loader is missing or not executable: ${prootLoader.absolutePath}"
+                }
+                env["PROOT_LOADER"] = prootLoader.absolutePath
+            }
+
             localDir().child("stat").apply {
                 if (exists().not()){
                     writeText(stat)
