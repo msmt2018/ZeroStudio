@@ -21,6 +21,8 @@ class ChrootBackend(
         android.os.Build.SUPPORTED_ABIS.toList()
     }.getOrElse { listOf(System.getProperty("os.arch").orEmpty()) },
 ) : RootfsExecutionBackend {
+    private val activeNamespaceMarkers = ConcurrentHashMap.newKeySet<String>()
+
     override val id = TerminalBackendId.CHROOT
     override val capabilities = TerminalBackendCapabilities(
         requiresRoot = true,
@@ -51,7 +53,6 @@ class ChrootBackend(
         }
         val su = rootGrant.suExecutable
             ?: throw TerminalBackendException.PermissionRequired("Root manager did not provide a su executable")
-        recoverOrphanedNamespaces(su, namespaceDirectory)
 
         val helperDirectory = File(request.appFilesDirectory, "runtime/chroot/helpers").apply {
             if (!exists() && !mkdirs()) {
@@ -63,6 +64,7 @@ class ChrootBackend(
                 throw TerminalBackendException.RuntimeUnavailable("Unable to create Chroot namespace marker directory")
             }
         }.canonicalFile
+        recoverOrphanedNamespaces(su, namespaceDirectory)
         val sessionId = request.sessionId
         if (!sessionId.matches(SESSION_ID_PATTERN)) {
             throw TerminalBackendException.InvalidArguments("Invalid session ID for Chroot helper")
@@ -90,6 +92,7 @@ class ChrootBackend(
             )
         }
 
+        val launchWorkingDirectory = canonicalWorkingDirectory(request.workingDirectory)
         activeNamespaceMarkers.add(namespaceMarker.absolutePath)
         val command = "exec ${shellQuote(helper.absolutePath)}"
         return BackendLaunchPlan(
@@ -97,7 +100,7 @@ class ChrootBackend(
             executable = su,
             arguments = listOf("-c", command),
             environment = emptyList(),
-            workingDirectory = canonicalWorkingDirectory(request.workingDirectory),
+            workingDirectory = launchWorkingDirectory,
             cleanupAction = {
                 try {
                     if (namespaceMarker.isFile) cleanupOrphanedNamespace(su, namespaceMarker)
