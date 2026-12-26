@@ -38,7 +38,7 @@ class RootAccessCoordinator(
 ) : RootAccessRequester {
     override fun requestRootAccess(
         userConfirmed: Boolean,
-        timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+        timeoutMillis: Long,
     ): RootAccessResult {
         if (!userConfirmed) {
             return RootAccessResult(
