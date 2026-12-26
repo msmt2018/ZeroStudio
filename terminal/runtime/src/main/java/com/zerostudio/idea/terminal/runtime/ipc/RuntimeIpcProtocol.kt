@@ -16,7 +16,6 @@ object RuntimeIpcProtocol {
     const val MSG_SIGNAL_SESSION = 15
     const val MSG_SUBSCRIBE_SESSION = 16
     const val MSG_UNSUBSCRIBE_SESSION = 17
-    const val MSG_ACK_SESSION_OUTPUT = 18
 
     const val MSG_STATUS = 100
     const val MSG_RESULT = 101
@@ -25,6 +24,7 @@ object RuntimeIpcProtocol {
     const val MSG_SESSION_OUTPUT = 111
     const val MSG_SESSION_EXITED = 112
     const val MSG_SESSION_TITLE = 113
+    const val MSG_SESSION_OUTPUT_GAP = 114
 
     const val KEY_REQUEST_ID = "request_id"
     const val KEY_ACCEPTED = "accepted"
@@ -60,6 +60,8 @@ object RuntimeIpcProtocol {
     const val KEY_INPUT_BYTES = "input_bytes"
     const val KEY_OUTPUT_BYTES = "output_bytes"
     const val KEY_OUTPUT_SEQUENCE = "output_sequence"
+    const val KEY_LAST_OUTPUT_SEQUENCE = "last_output_sequence"
+    const val KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE = "output_first_available_sequence"
     const val KEY_SIGNAL = "signal"
     const val KEY_PROCESS_ID = "process_id"
     const val KEY_PROCESS_GROUP_ID = "process_group_id"
