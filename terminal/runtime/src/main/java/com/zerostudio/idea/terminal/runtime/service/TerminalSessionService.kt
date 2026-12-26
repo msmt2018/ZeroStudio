@@ -158,15 +158,14 @@ class TerminalSessionService : Service() {
             sendError(replyTo, request, RuntimeIpcProtocol.ERROR_ROOTFS_NOT_FOUND, "No verified Rootfs matches $rootfsId")
             return
         }
-        val backendId = TerminalBackendId.fromPersistedValue(rootfs.backendId)
-        if (backendId == null) {
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Unsupported installed Rootfs backend: ${rootfs.backendId}")
-            return
+        val requestedBackendValue = request.getString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID)
+        val backendId = if (requestedBackendValue.isNullOrBlank()) {
+            TerminalBackendId.fromPersistedValue(rootfs.backendId)
+        } else {
+            TerminalBackendId.fromPersistedValue(requestedBackendValue)
         }
-        val requestedBackendId = request.getString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID)
-            ?.let(TerminalBackendId::fromPersistedValue)
-        if (requestedBackendId != null && requestedBackendId != backendId) {
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "Requested backend does not match the installed Rootfs backend")
+        if (backendId == null) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Unsupported terminal backend: ${requestedBackendValue ?: rootfs.backendId}")
             return
         }
         val args = request.getStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS)?.toList().orEmpty()
