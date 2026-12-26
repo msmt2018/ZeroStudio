@@ -10,8 +10,10 @@ import com.zerostudio.idea.terminal.runtime.deployment.DeploymentProgress
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentRequest
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -201,7 +203,9 @@ class RootfsInstallationEngine(
                 }
                 worker.await()
             } catch (error: Throwable) {
-                worker.cancel()
+                withContext(NonCancellable) {
+                    worker.cancelAndJoin()
+                }
                 throw error
             }
 
