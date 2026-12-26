@@ -404,20 +404,31 @@ class TerminalSessionService : Service() {
 
     private fun publishOutput(record: RuntimeSession, data: ByteArray, length: Int) {
         if (length <= 0 || length > RuntimeIpcProtocol.MAX_IPC_OUTPUT_CHUNK_BYTES) return
-        val sequence = record.outputSequence.incrementAndGet()
-        record.subscribers.forEach { subscriber ->
-            val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT)
-            message.data = Bundle().apply {
-                putString(RuntimeIpcProtocol.KEY_SESSION_ID, record.sessionId)
-                putLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, sequence)
-                putByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES, data.copyOf(length))
+        synchronized(record.outputLock) {
+            val frame = OutputFrame(record.outputSequence.incrementAndGet(), data.copyOf(length))
+            record.outputFrames.addLast(frame)
+            record.bufferedOutputBytes += frame.bytes.size
+            while (record.bufferedOutputBytes > MAX_RECONNECT_BUFFER_BYTES && record.outputFrames.isNotEmpty()) {
+                record.bufferedOutputBytes -= record.outputFrames.removeFirst().bytes.size
             }
-            try {
-                subscriber.send(message)
-            } catch (_: android.os.RemoteException) {
-                record.subscribers.remove(subscriber)
+            record.subscribers.forEach { subscriber ->
+                try {
+                    sendOutput(subscriber, record.sessionId, frame)
+                } catch (_: android.os.RemoteException) {
+                    record.subscribers.remove(subscriber)
+                }
             }
         }
+    }
+
+    private fun sendOutput(target: Messenger, sessionId: String, frame: OutputFrame) {
+        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT)
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+            putLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, frame.sequence)
+            putByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES, frame.bytes)
+        }
+        target.send(message)
     }
 
     private fun publishState(record: RuntimeSession) {
