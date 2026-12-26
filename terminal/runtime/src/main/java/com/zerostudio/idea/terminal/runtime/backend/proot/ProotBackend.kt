@@ -15,7 +15,11 @@ import java.io.File
  * Android's linker. Android sh is only the private bootstrap interpreter; it
  * is never exposed as a Linux execution backend.
  */
-class ProotBackend : RootfsExecutionBackend {
+class ProotBackend(
+    private val linker64: File = File(LINKER_64),
+    private val linker32: File = File(LINKER_32),
+    private val androidShell: File = File(ANDROID_SHELL),
+) : RootfsExecutionBackend {
     override val id = TerminalBackendId.PROOT
     override val capabilities = TerminalBackendCapabilities(
         requiresRoot = false,
@@ -40,7 +44,7 @@ class ProotBackend : RootfsExecutionBackend {
         }
 
         val launcher = requireLauncher(request.launcherScript, filesDirectory)
-        val linker = if (File(LINKER_64).isFile) File(LINKER_64) else File(LINKER_32)
+        val linker = if (linker64.isFile) linker64 else linker32
         if (!linker.isFile || !linker.canExecute()) {
             throw TerminalBackendException.RuntimeUnavailable("Android system linker is unavailable")
         }
@@ -65,9 +69,12 @@ class ProotBackend : RootfsExecutionBackend {
                 add("PROOT_TMP_DIR=${temporaryDirectory.canonicalPath}")
             }
 
+        if (!androidShell.isFile || !androidShell.canExecute()) {
+            throw TerminalBackendException.RuntimeUnavailable("Android host bootstrap interpreter is unavailable")
+        }
         return BackendLaunchPlan(
             backendId = id,
-            executable = File(ANDROID_SHELL),
+            executable = androidShell,
             arguments = listOf("-c", "exec ${shellQuote(launcher.absolutePath)}"),
             environment = environment,
             workingDirectory = canonicalWorkingDirectory(request.workingDirectory),
