@@ -1,6 +1,7 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
 import android.content.Context
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendPaths
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentEngine
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentEngineEvent
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentEngineResult
@@ -62,6 +63,14 @@ class RootfsInstallationEngine(
         emit: suspend (DeploymentEngineEvent) -> Unit,
     ): DeploymentEngineResult = coroutineScope {
         validateRequest(request)
+
+        val orphanedChrootMarkers = File(applicationContext.filesDir, TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS)
+            .listFiles()
+            .orEmpty()
+            .filter { it.isFile && it.name.endsWith(".mntns") }
+        check(orphanedChrootMarkers.isEmpty()) {
+            "Rootfs installation is blocked by an orphaned Chroot mount namespace. Start Chroot and confirm root access to recover it first."
+        }
 
         val rootfsDirectory = workspaceManager.linuxDir(request.rootfsId).canonicalFile
         val requestedDirectory = request.installationDirectory.canonicalFile
