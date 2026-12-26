@@ -94,8 +94,12 @@ class TerminalBackendRegistry(backends: Collection<RootfsExecutionBackend>) {
 }
 
 internal fun RootfsBackendLaunchRequest.validateBase() {
-    if (sessionId.isBlank()) throw TerminalBackendException.InvalidArguments("sessionId must not be blank")
-    if (rootfsId.isBlank()) throw TerminalBackendException.InvalidArguments("rootfsId must not be blank")
+    if (!sessionId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) {
+        throw TerminalBackendException.InvalidArguments("sessionId contains unsupported characters")
+    }
+    if (!rootfsId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}") || rootfsId == "." || rootfsId == "..") {
+        throw TerminalBackendException.InvalidArguments("rootfsId contains unsupported path characters")
+    }
     val rootfs = runCatching { rootfsDirectory.canonicalFile }.getOrElse {
         throw TerminalBackendException.InvalidRootfs("Unable to resolve Rootfs directory: ${it.message}")
     }
