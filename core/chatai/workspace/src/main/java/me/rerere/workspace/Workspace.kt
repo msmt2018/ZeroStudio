@@ -42,22 +42,7 @@ data class WorkspaceConfig(
     val maxWriteBytes: Long = 2 * 1024 * 1024,
     val maxListEntries: Int = 500,
     val maxSearchResults: Int = 100,
-    /**
-     * Rootfs directory relative to the workspace. Use "." when the workspace
-     * root itself is the guest filesystem; the default preserves the historical
-     * workspace/files + workspace/linux + workspace/tmp layout.
-     */
-    val linuxDirectoryName: String = "linux",
-) {
-    init {
-        require(
-            linuxDirectoryName == "." ||
-                (linuxDirectoryName != ".." && linuxDirectoryName.matches(Regex("[A-Za-z0-9._-]+")))
-        ) {
-            "Invalid Linux directory name: $linuxDirectoryName"
-        }
-    }
-}
+)
 
 data class WorkspaceFileEntry(
     val path: String,
