@@ -164,6 +164,7 @@ class ChrootBackend(
         }
         listOf(
             "tmp",
+            "run",
             "proc",
             "sys",
             "dev/pts",
@@ -295,7 +296,7 @@ class ChrootBackend(
             appendLine("  rm -f \"\$NAMESPACE_MARKER\"")
             listOf(
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
-                "dev/tty", "sdcard", "storage", "opt/zerostudio", "dev/shm", "dev/pts", "sys", "proc",
+                "dev/tty", "sdcard", "storage", "opt/zerostudio", "dev/shm", "run", "tmp", "dev/pts", "sys", "proc",
             ).forEach { relative ->
                 appendLine("  \"\$UMOUNT_BIN\" \"\$ROOTFS/$relative\" 2>/dev/null || true")
             }
@@ -304,11 +305,14 @@ class ChrootBackend(
             appendLine("trap 'exit 129' HUP")
             appendLine("trap 'exit 130' INT")
             appendLine("trap 'exit 143' TERM")
-            appendLine("mkdir -p \"\$ROOTFS/tmp\" \"\$ROOTFS/proc\" \"\$ROOTFS/sys\" \"\$ROOTFS/dev/pts\" \"\$ROOTFS/dev/shm\" \"\$ROOTFS/opt/zerostudio\"")
+            appendLine("mkdir -p \"\$ROOTFS/tmp\" \"\$ROOTFS/run\" \"\$ROOTFS/proc\" \"\$ROOTFS/sys\" \"\$ROOTFS/dev/pts\" \"\$ROOTFS/dev/shm\" \"\$ROOTFS/opt/zerostudio\"")
             appendLine("\"\$MOUNT_BIN\" -t proc -o nosuid,nodev,noexec proc \"\$ROOTFS/proc\"")
-            appendLine("\"\$MOUNT_BIN\" -t sysfs -o nosuid,nodev,noexec sysfs \"\$ROOTFS/sys\"")
+            appendLine("\"\$MOUNT_BIN\" -t sysfs -o ro,nosuid,nodev,noexec sysfs \"\$ROOTFS/sys\"")
+            appendLine("\"\$MOUNT_BIN\" -t tmpfs -o nosuid,nodev,mode=0755,size=32m tmpfs \"\$ROOTFS/run\"")
+            appendLine("mkdir -p \"\$ROOTFS/run/lock\" \"\$ROOTFS/run/user/0\" \"\$ROOTFS/run/zerostudio\"")
+            appendLine("\"\$MOUNT_BIN\" -t tmpfs -o nosuid,nodev,mode=1777,size=128m tmpfs \"\$ROOTFS/tmp\"")
             appendLine("\"\$MOUNT_BIN\" -o bind,nosuid,noexec /dev/pts \"\$ROOTFS/dev/pts\"")
-            appendLine("\"\$MOUNT_BIN\" --bind \"\$ROOTFS/tmp\" \"\$ROOTFS/dev/shm\"")
+            appendLine("\"\$MOUNT_BIN\" -t tmpfs -o nosuid,nodev,mode=1777,size=64m tmpfs \"\$ROOTFS/dev/shm\"")
             appendLine("DEV_ENV_DIR=${shellQuote(File(rootfs.parentFile?.parentFile?.parentFile, "dev-environment").absolutePath)}")
             appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || \"\$MOUNT_BIN\" --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
             appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /sdcard \"\$ROOTFS/sdcard\"; }")
