@@ -67,7 +67,9 @@ public final class PtyProcess implements Closeable {
             } finally {
                 JNI.close(masterFileDescriptor);
             }
-            throw callbackFailure;
+            if (callbackFailure instanceof RuntimeException) throw (RuntimeException) callbackFailure;
+            if (callbackFailure instanceof Error) throw (Error) callbackFailure;
+            throw new IllegalStateException("PTY start callback failed", callbackFailure);
         }
 
         readerThread = new Thread(this::readLoop, "ZeroStudio-PTY-Reader-" + processId);
@@ -163,14 +165,16 @@ public final class PtyProcess implements Closeable {
         if (rows <= 0 || columns <= 0) {
             throw new IllegalArgumentException("PTY dimensions must be positive");
         }
-        if (descriptorClosed.get()) return;
-        JNI.setPtyWindowSize(
-                masterFileDescriptor,
-                rows,
-                columns,
-                Math.max(0, cellWidthPixels),
-                Math.max(0, cellHeightPixels)
-        );
+        synchronized (writeLock) {
+            if (descriptorClosed.get()) return;
+            JNI.setPtyWindowSize(
+                    masterFileDescriptor,
+                    rows,
+                    columns,
+                    Math.max(0, cellWidthPixels),
+                    Math.max(0, cellHeightPixels)
+            );
+        }
     }
 
     public boolean signal(int signal) {
@@ -228,8 +232,10 @@ public final class PtyProcess implements Closeable {
     }
 
     private void closeDescriptor() {
-        if (descriptorClosed.compareAndSet(false, true)) {
-            JNI.close(masterFileDescriptor);
+        synchronized (writeLock) {
+            if (descriptorClosed.compareAndSet(false, true)) {
+                JNI.close(masterFileDescriptor);
+            }
         }
     }
 
