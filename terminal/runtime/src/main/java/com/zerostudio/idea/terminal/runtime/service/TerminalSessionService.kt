@@ -12,10 +12,6 @@ import android.os.Message
 import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 
 /**
  * Dedicated process boundary for PRoot and interactive Linux sessions.
@@ -25,7 +21,6 @@ import kotlinx.coroutines.cancel
  * that adapter is installed.
  */
 class TerminalSessionService : Service() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val registry by lazy { RootfsRegistry(applicationContext) }
     private val messenger = Messenger(IncomingHandler())
 
@@ -48,7 +43,6 @@ class TerminalSessionService : Service() {
     }
 
     override fun onDestroy() {
-        serviceScope.cancel()
         super.onDestroy()
     }
 
