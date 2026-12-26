@@ -77,6 +77,7 @@ class ProrootBackend(
             arguments = listOf("-c", "exec ${shellQuote(launcher.absolutePath)}"),
             environment = environment,
             workingDirectory = canonicalWorkingDirectory(request.workingDirectory),
+            cleanupAction = { temporaryDirectory.deleteRecursively() },
         )
     }
 
