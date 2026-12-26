@@ -78,6 +78,25 @@ class TerminalSessionStateMachineTest {
     }
 
     @Test
+    fun failedSessionRetainsFailureAndRecordsFinalProcessExit() {
+        val machine = TerminalSessionStateMachine()
+        machine.begin("session-failed", "ubuntu-noble")
+        machine.transition("session-failed", TerminalSessionPhase.ACQUIRING_ROOTFS, "Acquire Rootfs")
+        machine.transition("session-failed", TerminalSessionPhase.PREPARING_RUNTIME, "Prepare runtime")
+        machine.transition("session-failed", TerminalSessionPhase.STARTING_PTY, "Create PTY")
+        machine.attachProcess("session-failed", 654, 654)
+        machine.fail("session-failed", "PTY_IO_ERROR", "PTY reader failed")
+
+        val failed = machine.markTerminated("session-failed", -9, "PTY process exited after failure")
+
+        assertEquals(TerminalSessionPhase.FAILED, failed.phase)
+        assertEquals(-9, failed.exitCode)
+        assertEquals("PTY_IO_ERROR", failed.errorCode)
+        assertEquals("PTY reader failed", failed.errorMessage)
+        assertTrue(failed.isTerminal)
+    }
+
+    @Test
     fun aNewSessionCanStartAfterThePreviousOneTerminates() {
         val machine = TerminalSessionStateMachine()
         machine.begin("session-5", "ubuntu-noble")
