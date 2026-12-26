@@ -14,7 +14,7 @@ The deployment service and IPC protocol are connected. The new runtime `Terminal
 
 ## Persistent Rootfs handoff
 
-Installed Rootfs data lives below the app-private `files/LinuxSystem` directory and outlives both services. `RootfsRegistry` serializes catalog updates with a cross-process file lock and `AtomicFile` writes. Only verified `INSTALLED` records are returned to session clients. Registry paths must resolve to directories inside the managed LinuxSystem directory.
+Installed Rootfs data uses the existing terminal catalog path `files/LinuxSystem/{rootfsId}`; this is the exact path resolved by `Rootfs.rootfsArtifact()` and consumed by `MkSession`. Deployment scratch files live separately below `files/LinuxSystem/.deployment-workspaces/{rootfsId}`, so archive staging and rollback never occur inside the guest Rootfs. The Workspace adapter resolves its Linux root through the injected `linuxRootProvider`. The installer uses the terminal app's packaged `libproot.so` and `libloader.so` names for distro bootstrap. `RootfsRegistry` serializes catalog updates with a cross-process file lock and `AtomicFile` writes. Only verified `INSTALLED` records are returned to session clients. Registry paths must resolve to directories inside the managed LinuxSystem directory.
 
 ## Rootfs lease contract
 
