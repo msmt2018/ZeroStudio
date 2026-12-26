@@ -97,7 +97,7 @@ internal fun RootfsBackendLaunchRequest.validateBase() {
     if (!sessionId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) {
         throw TerminalBackendException.InvalidArguments("sessionId contains unsupported characters")
     }
-    if (!rootfsId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}") || rootfsId == "." || rootfsId == "..") {
+    if (!rootfsId.matches(Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}")) || rootfsId == "." || rootfsId == "..") {
         throw TerminalBackendException.InvalidArguments("rootfsId contains unsupported path characters")
     }
     val rootfs = runCatching { rootfsDirectory.canonicalFile }.getOrElse {
