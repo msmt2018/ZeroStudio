@@ -387,17 +387,9 @@ class SessionService : Service() {
             "ACTION_EXIT" -> {
                 backgroundOperationJob?.cancel()
                 backgroundOperation = null
-                sessions.keys.toList().forEach { cleanupSessionTemp(it) }
-                sessions.forEach { (_, session) ->
-                    val pid = session.pid
-                    if (pid > 0) signalProcessTreeForTeardown(pid)
-                    runCatching { session.finishIfRunning() }
-                }
-                rootfsLeases.values.forEach { lease -> runCatching { lease.close() } }
-                rootfsLeases.clear()
-                PulseAudioServer.stop()
-                CrashHandler.event("SessionService[$diagnosticId].stopSelf reason=notification_exit startId=$startId")
-                stopSelf()
+                CrashHandler.event("SessionService[$diagnosticId].terminateAll reason=notification_exit startId=$startId")
+                terminateAllSessions()
+                if (sessions.isEmpty()) stopSelf()
             }
             else -> promoteToForeground()
         }
