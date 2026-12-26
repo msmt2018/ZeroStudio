@@ -1,5 +1,6 @@
 package com.zerostudio.idea.terminal.runtime.backend
 
+import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
@@ -30,6 +31,43 @@ class TerminalBackendTest {
         } catch (expected: TerminalBackendException.UnsupportedBackend) {
             assertEquals("UNSUPPORTED_BACKEND", expected.code)
         }
+    }
+
+    @Test
+    fun backendCleanupCanBeRetriedAfterFailure() {
+        var attempts = 0
+        val plan = BackendLaunchPlan(
+            backendId = TerminalBackendId.PROOT,
+            executable = File("/system/bin/linker64"),
+            arguments = emptyList(),
+            environment = emptyList(),
+            workingDirectory = File("/"),
+            cleanupAction = {
+                attempts += 1
+                if (attempts == 1) error("transient cleanup failure")
+            },
+        )
+        try {
+            plan.cleanupResources()
+            fail("First cleanup attempt should fail")
+        } catch (_: IllegalStateException) {
+            assertEquals(1, attempts)
+        }
+        plan.cleanupResources()
+        plan.cleanupResources()
+        assertEquals(2, attempts)
+    }
+
+    @Test
+    fun chrootDetectsUnrecoveredNamespaceMarkers() {
+        val fixture = Fixture()
+        val backend = ChrootBackend(
+            RootAccessRequester { _, _ -> RootAccessResult(RootAccessStatus.DENIED) },
+            deviceArchitectures = listOf("aarch64"),
+        )
+        val directory = File(fixture.appFiles, "runtime/chroot/namespaces").apply { mkdirs() }
+        File(directory, "previous-session.mntns").writeText("mnt:[4026534000]")
+        assertTrue(backend.hasOrphanedNamespaces(fixture.appFiles))
     }
 
     @Test
