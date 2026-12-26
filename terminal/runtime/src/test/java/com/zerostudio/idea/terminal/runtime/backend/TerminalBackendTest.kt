@@ -50,7 +50,10 @@ class TerminalBackendTest {
         assertEquals(listOf("-c", "exec '${launcher.absolutePath}'"), plan.arguments)
         assertTrue(plan.environment.any { it == "TERMIX_ROOTFS_RUNTIME=proot" })
         assertTrue(plan.environment.any { it == "PROOT_LOADER=${File(native, "libloader.so").canonicalPath}" })
-        assertFalse(plan.environment.any { it.startsWith("PROOT_TMP_DIR=") && it.endsWith("shared") })
+        val temporaryPath = plan.environment.first { it.startsWith("PROOT_TMP_DIR=") }.substringAfter('=')
+        assertTrue(File(temporaryPath).isDirectory)
+        plan.cleanupResources()
+        assertFalse(File(temporaryPath).exists())
     }
 
     @Test
@@ -68,6 +71,10 @@ class TerminalBackendTest {
         assertTrue(plan.environment.any { it.startsWith("PROROOT_TMP_DIR=") })
         assertTrue(runtime.isFile)
         assertFalse(plan.arguments.any { it.contains("libproot.so") })
+        val temporaryPath = plan.environment.first { it.startsWith("PROROOT_TMP_DIR=") }.substringAfter('=')
+        assertTrue(File(temporaryPath).isDirectory)
+        plan.cleanupResources()
+        assertFalse(File(temporaryPath).exists())
     }
 
     @Test
@@ -113,7 +120,10 @@ class TerminalBackendTest {
         assertTrue(script.contains("mount -t sysfs"))
         assertTrue(script.contains("chroot \"\$ROOTFS\""))
         assertTrue(script.contains("trap cleanup EXIT"))
+        assertTrue(script.contains("mount --make-rprivate /"))
         assertTrue(script.contains("umount"))
+        plan.cleanupResources()
+        assertFalse(helper.exists())
         assertFalse(script.contains("mount --bind /data "))
     }
 
