@@ -1,0 +1,402 @@
+package com.zerostudio.idea.terminal.runtime.client
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.RemoteException
+import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import com.zerostudio.idea.terminal.runtime.service.TerminalSessionService
+import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
+import com.zerostudio.idea.terminal.runtime.session.TerminalSessionSnapshot
+import java.io.Closeable
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+
+data class TerminalSessionStartRequest(
+    val sessionId: String,
+    val rootfsId: String,
+    /** PRoot arguments excluding argv[0]; must include "-r", rootfs absolute path. */
+    val arguments: List<String>,
+    val environment: List<String>,
+    val workingDirectory: String,
+    val rows: Int = 24,
+    val columns: Int = 80,
+)
+
+data class TerminalSessionStartResult(
+    val sessionId: String,
+    val processId: Int,
+    val processGroupId: Int,
+)
+
+sealed interface TerminalRuntimeEvent {
+    data class StateChanged(val snapshot: TerminalSessionSnapshot) : TerminalRuntimeEvent
+    data class Output(val sessionId: String, val sequence: Long, val bytes: ByteArray) : TerminalRuntimeEvent
+    data class OutputGap(val sessionId: String, val firstAvailableSequence: Long) : TerminalRuntimeEvent
+    data class Exited(val sessionId: String, val exitCode: Int) : TerminalRuntimeEvent
+    data class Disconnected(val message: String) : TerminalRuntimeEvent
+}
+
+/** An IPC error returned by TerminalSessionService. */
+class TerminalRuntimeException(
+    val errorCode: String,
+    message: String,
+) : IOException(errorCode + ": " + message)
+
+/**
+ * Messenger client for the isolated terminal-session service.
+ *
+ * PTY descriptors and process handles never enter the UI process. Incoming
+ * output uses a bounded suspending channel. If the consumer is slower than the
+ * PTY reader, the IPC handler applies backpressure instead of silently dropping
+ * terminal bytes.
+ */
+class TerminalRuntimeClient(context: Context) : Closeable {
+    private val appContext = context.applicationContext
+    private val connectionMutex = Mutex()
+    private val incomingThread = HandlerThread("terminal-runtime-client-ipc").apply { start() }
+    private val incomingHandler = Handler(incomingThread.looper)
+    private val incomingMessenger = Messenger(IncomingHandler(incomingThread.looper))
+    private val pendingRequests = ConcurrentHashMap<String, CompletableDeferred<Bundle>>()
+    private val subscriptions = ConcurrentHashMap<String, Long>()
+    private val eventChannel = Channel<TerminalRuntimeEvent>(capacity = EVENT_BUFFER_CAPACITY)
+    private val mutableSessionStates = MutableStateFlow<Map<String, TerminalSessionSnapshot>>(emptyMap())
+
+    val events: Flow<TerminalRuntimeEvent> = eventChannel.receiveAsFlow()
+    val sessionStates = mutableSessionStates.asStateFlow()
+
+    @Volatile private var remoteMessenger: Messenger? = null
+    @Volatile private var isBound = false
+    @Volatile private var isClosed = false
+    @Volatile private var connectionReady: CompletableDeferred<Unit>? = null
+
+    private val serviceConnection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            if (isClosed || binder == null) {
+                connectionReady?.completeExceptionally(IOException("Terminal runtime returned an empty Binder"))
+                return
+            }
+            remoteMessenger = Messenger(binder)
+            connectionReady?.complete(Unit)
+            subscriptions.forEach { (sessionId, lastSequence) ->
+                sendSubscription(sessionId, lastSequence)
+            }
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            remoteMessenger = null
+            connectionReady = CompletableDeferred()
+            emitEvent(TerminalRuntimeEvent.Disconnected("Terminal runtime service disconnected"))
+        }
+
+        override fun onBindingDied(name: ComponentName?) {
+            remoteMessenger = null
+            isBound = false
+            connectionReady?.completeExceptionally(IOException("Terminal runtime binding died"))
+            runCatching { appContext.unbindService(this) }
+            emitEvent(TerminalRuntimeEvent.Disconnected("Terminal runtime binding died"))
+        }
+
+        override fun onNullBinding(name: ComponentName?) {
+            remoteMessenger = null
+            connectionReady?.completeExceptionally(IOException("Terminal runtime returned a null binding"))
+        }
+    }
+
+    suspend fun connect() {
+        check(!isClosed) { "TerminalRuntimeClient is closed" }
+        connectionMutex.withLock {
+            if (remoteMessenger != null) return
+            val ready = connectionReady?.takeUnless { it.isCompleted }
+                ?: CompletableDeferred<Unit>().also { connectionReady = it }
+            withContext(Dispatchers.Main.immediate) {
+                if (!isBound) {
+                    val intent = Intent(appContext, TerminalSessionService::class.java)
+                        .setAction(TerminalSessionService.ACTION_START)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        appContext.startForegroundService(intent)
+                    } else {
+                        appContext.startService(intent)
+                    }
+                    val bound = appContext.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+                    if (!bound) {
+                        connectionReady?.completeExceptionally(IOException("Unable to bind terminal runtime service"))
+                        throw IOException("Unable to bind terminal runtime service")
+                    }
+                    isBound = true
+                }
+            }
+            try {
+                withTimeout(CONNECT_TIMEOUT_MILLIS) { ready.await() }
+            } catch (timeout: TimeoutCancellationException) {
+                throw IOException("Timed out waiting for terminal runtime service", timeout)
+            }
+        }
+    }
+
+    suspend fun listInstalledRootfs(): List<String> {
+        val response = request(RuntimeIpcProtocol.MSG_LIST_ROOTFS)
+        return response.getStringArrayList(RuntimeIpcProtocol.KEY_ROOTFS_IDS)?.toList().orEmpty()
+    }
+
+    suspend fun startSession(sessionRequest: TerminalSessionStartRequest): TerminalSessionStartResult {
+        require(sessionRequest.sessionId.isNotBlank())
+        require(sessionRequest.rootfsId.isNotBlank())
+        require(sessionRequest.arguments.size <= MAX_ARGUMENT_COUNT)
+        require(sessionRequest.environment.size <= MAX_ENVIRONMENT_COUNT)
+        require(sessionRequest.arguments.windowed(2).any { it[0] == "-r" && it[1].isNotBlank() }) {
+            "PRoot arguments must include -r and the registered Rootfs path"
+        }
+        val response = request(RuntimeIpcProtocol.MSG_START_SESSION) {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionRequest.sessionId)
+            putString(RuntimeIpcProtocol.KEY_ROOTFS_ID, sessionRequest.rootfsId)
+            putStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS, ArrayList(sessionRequest.arguments))
+            putStringArrayList(RuntimeIpcProtocol.KEY_ENVIRONMENT, ArrayList(sessionRequest.environment))
+            putString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY, sessionRequest.workingDirectory)
+            putInt(RuntimeIpcProtocol.KEY_ROWS, sessionRequest.rows)
+            putInt(RuntimeIpcProtocol.KEY_COLUMNS, sessionRequest.columns)
+        }
+        subscriptions.putIfAbsent(sessionRequest.sessionId, 0L)
+        return TerminalSessionStartResult(
+            sessionId = response.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: sessionRequest.sessionId,
+            processId = response.getInt(RuntimeIpcProtocol.KEY_PROCESS_ID),
+            processGroupId = response.getInt(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID),
+        )
+    }
+
+    suspend fun subscribe(sessionId: String, lastOutputSequence: Long = subscriptions[sessionId] ?: 0L) {
+        require(sessionId.isNotBlank())
+        val sequence = lastOutputSequence.coerceAtLeast(0L)
+        subscriptions[sessionId] = sequence
+        request(RuntimeIpcProtocol.MSG_SUBSCRIBE_SESSION) {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+            putLong(RuntimeIpcProtocol.KEY_LAST_OUTPUT_SEQUENCE, sequence)
+        }
+    }
+
+    suspend fun unsubscribe(sessionId: String) {
+        request(RuntimeIpcProtocol.MSG_UNSUBSCRIBE_SESSION) {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+        }
+        subscriptions.remove(sessionId)
+    }
+
+    suspend fun writeInput(sessionId: String, bytes: ByteArray) {
+        require(sessionId.isNotBlank())
+        require(bytes.size <= RuntimeIpcProtocol.MAX_IPC_INPUT_CHUNK_BYTES) {
+            "PTY input chunk exceeds " + RuntimeIpcProtocol.MAX_IPC_INPUT_CHUNK_BYTES + " bytes"
+        }
+        request(RuntimeIpcProtocol.MSG_WRITE_SESSION) {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+            putByteArray(RuntimeIpcProtocol.KEY_INPUT_BYTES, bytes)
+        }
+    }
+
+    suspend fun resize(
+        sessionId: String,
+        rows: Int,
+        columns: Int,
+        cellWidthPixels: Int = 0,
+        cellHeightPixels: Int = 0,
+    ) {
+        request(RuntimeIpcProtocol.MSG_RESIZE_SESSION) {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+            putInt(RuntimeIpcProtocol.KEY_ROWS, rows)
+            putInt(RuntimeIpcProtocol.KEY_COLUMNS, columns)
+            putInt(RuntimeIpcProtocol.KEY_CELL_WIDTH, cellWidthPixels)
+            putInt(RuntimeIpcProtocol.KEY_CELL_HEIGHT, cellHeightPixels)
+        }
+    }
+
+    suspend fun signal(sessionId: String, signal: Int) {
+        request(RuntimeIpcProtocol.MSG_SIGNAL_SESSION) {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+            putInt(RuntimeIpcProtocol.KEY_SIGNAL, signal)
+        }
+    }
+
+    suspend fun stopSession(sessionId: String) {
+        request(RuntimeIpcProtocol.MSG_STOP_SESSION) {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+        }
+        subscriptions.remove(sessionId)
+    }
+
+    private suspend fun request(
+        what: Int,
+        fill: Bundle.() -> Unit = {},
+    ): Bundle {
+        connect()
+        val requestId = UUID.randomUUID().toString()
+        val response = CompletableDeferred<Bundle>()
+        pendingRequests[requestId] = response
+        val message = Message.obtain(null, what)
+        message.replyTo = incomingMessenger
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_REQUEST_ID, requestId)
+            fill()
+        }
+        try {
+            val remote = remoteMessenger ?: throw IOException("Terminal runtime is disconnected")
+            remote.send(message)
+            val result = withTimeout(REQUEST_TIMEOUT_MILLIS) { response.await() }
+            if (result.getBoolean(KEY_RESPONSE_ERROR)) {
+                throw TerminalRuntimeException(
+                    result.getString(RuntimeIpcProtocol.KEY_ERROR_CODE) ?: "UNKNOWN",
+                    result.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE) ?: "Terminal runtime request failed",
+                )
+            }
+            return result
+        } catch (timeout: TimeoutCancellationException) {
+            throw IOException("Terminal runtime request timed out: " + what, timeout)
+        } catch (remoteError: RemoteException) {
+            remoteMessenger = null
+            throw IOException("Unable to send terminal runtime request: " + what, remoteError)
+        } finally {
+            pendingRequests.remove(requestId)
+        }
+    }
+
+    private fun sendSubscription(sessionId: String, lastSequence: Long) {
+        val remote = remoteMessenger ?: return
+        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SUBSCRIBE_SESSION)
+        message.replyTo = incomingMessenger
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_REQUEST_ID, UUID.randomUUID().toString())
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+            putLong(RuntimeIpcProtocol.KEY_LAST_OUTPUT_SEQUENCE, lastSequence)
+        }
+        runCatching { remote.send(message) }
+    }
+
+    private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
+        override fun handleMessage(message: Message) {
+            val data = message.data ?: Bundle()
+            when (message.what) {
+                RuntimeIpcProtocol.MSG_RESULT,
+                RuntimeIpcProtocol.MSG_ERROR -> {
+                    val requestId = data.getString(RuntimeIpcProtocol.KEY_REQUEST_ID) ?: return
+                    val response = Bundle(data).apply {
+                        putBoolean(KEY_RESPONSE_ERROR, message.what == RuntimeIpcProtocol.MSG_ERROR)
+                    }
+                    pendingRequests[requestId]?.complete(response)
+                }
+                RuntimeIpcProtocol.MSG_SESSION_STATE -> {
+                    val snapshot = parseSnapshot(data) ?: return
+                    val sessionId = snapshot.sessionId ?: return
+                    mutableSessionStates.update { current ->
+                        val previous = current[sessionId]
+                        if (previous == null || snapshot.revision >= previous.revision) {
+                            current + (sessionId to snapshot)
+                        } else {
+                            current
+                        }
+                    }
+                    emitEvent(TerminalRuntimeEvent.StateChanged(snapshot))
+                }
+                RuntimeIpcProtocol.MSG_SESSION_OUTPUT -> {
+                    val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
+                    val sequence = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, 0L)
+                    val bytes = data.getByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES) ?: return
+                    subscriptions.compute(sessionId) { _, previous -> maxOf(previous ?: 0L, sequence) }
+                    emitEvent(TerminalRuntimeEvent.Output(sessionId, sequence, bytes))
+                }
+                RuntimeIpcProtocol.MSG_SESSION_OUTPUT_GAP -> {
+                    val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
+                    val first = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, 0L)
+                    emitEvent(TerminalRuntimeEvent.OutputGap(sessionId, first))
+                }
+                RuntimeIpcProtocol.MSG_SESSION_EXITED -> {
+                    val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
+                    emitEvent(TerminalRuntimeEvent.Exited(sessionId, data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)))
+                }
+            }
+        }
+    }
+
+    private fun parseSnapshot(data: Bundle): TerminalSessionSnapshot? {
+        val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return null
+        val phaseName = data.getString(RuntimeIpcProtocol.KEY_PHASE) ?: return null
+        val phase = runCatching { TerminalSessionPhase.valueOf(phaseName) }.getOrNull() ?: return null
+        return TerminalSessionSnapshot(
+            sessionId = sessionId,
+            rootfsId = data.getString(RuntimeIpcProtocol.KEY_ROOTFS_ID),
+            revision = data.getLong(RuntimeIpcProtocol.KEY_REVISION),
+            phase = phase,
+            processId = data.getIntOrNull(RuntimeIpcProtocol.KEY_PROCESS_ID),
+            processGroupId = data.getIntOrNull(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID),
+            exitCode = data.getIntOrNull(RuntimeIpcProtocol.KEY_EXIT_CODE),
+            message = data.getString(RuntimeIpcProtocol.KEY_MESSAGE).orEmpty(),
+            errorCode = data.getString(RuntimeIpcProtocol.KEY_ERROR_CODE),
+            errorMessage = data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE),
+            createdAtEpochMillis = null,
+            updatedAtEpochMillis = System.currentTimeMillis(),
+        )
+    }
+
+    private fun emitEvent(event: TerminalRuntimeEvent) {
+        if (isClosed) return
+        val send = {
+            try {
+                runBlocking { eventChannel.send(event) }
+            } catch (_: Throwable) {
+                Unit
+            }
+        }
+        if (Looper.myLooper() == incomingThread.looper) {
+            send()
+        } else {
+            incomingHandler.post { send() }
+        }
+    }
+
+    override fun close() {
+        if (isClosed) return
+        isClosed = true
+        pendingRequests.values.forEach { it.cancel() }
+        pendingRequests.clear()
+        eventChannel.close()
+        remoteMessenger = null
+        if (isBound) {
+            runCatching { appContext.unbindService(serviceConnection) }
+            isBound = false
+        }
+        incomingThread.quitSafely()
+    }
+
+    private fun Bundle.getIntOrNull(key: String): Int? =
+        if (containsKey(key)) getInt(key) else null
+
+    private companion object {
+        const val KEY_RESPONSE_ERROR = "_runtime_response_error"
+        const val CONNECT_TIMEOUT_MILLIS = 15_000L
+        const val REQUEST_TIMEOUT_MILLIS = 15_000L
+        const val EVENT_BUFFER_CAPACITY = 64
+        const val MAX_ARGUMENT_COUNT = 256
+        const val MAX_ENVIRONMENT_COUNT = 256
+    }
+}

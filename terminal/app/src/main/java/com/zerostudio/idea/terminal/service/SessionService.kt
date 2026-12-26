@@ -23,9 +23,12 @@ import com.zerostudio.idea.terminal.crashhandler.CrashHandler
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.ui.screens.settings.Settings
 import com.zerostudio.idea.terminal.ui.screens.terminal.MkSession
+import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.RootfsLeaseManager
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +36,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class SessionService : Service() {
     private data class BackgroundOperation(
@@ -48,6 +54,9 @@ class SessionService : Service() {
     private var deploymentWakeLock: PowerManager.WakeLock? = null
     private val diagnosticId = Integer.toHexString(System.identityHashCode(this))
     private val sessions = linkedMapOf<String, TerminalSession>()
+    private val rootfsLeaseManager by lazy { RootfsLeaseManager(File(filesDir, "LinuxSystem")) }
+    private val rootfsLeases = linkedMapOf<String, RootfsLeaseManager.Lease>()
+    private val terminatingSessionIds = mutableSetOf<String>()
     private var destroyed = false
     // Ordered list of session IDs for UI display
     val sessionOrder = mutableStateListOf<String>()
@@ -170,18 +179,14 @@ class SessionService : Service() {
         fun getService():SessionService{
             return this@SessionService
         }
-        fun terminateAllSessions(){
-            sessions.values.forEach{
-                it.finishIfRunning()
+        fun terminateAllSessions() {
+            val activeIds = sessions.keys.toList()
+            if (activeIds.isEmpty()) {
+                PulseAudioServer.stop()
+                updateNotification()
+                return
             }
-            sessions.keys.toList().forEach { cleanupSessionTemp(it) }
-            sessions.clear()
-            sessionOrder.clear()
-            sessionList.clear()
-            sessionTitles.clear()
-            sessionCustomNames.clear()
-            PulseAudioServer.stop()
-            updateNotification()
+            activeIds.forEach(::terminateSession)
         }
         fun createSession(
             id: String,
@@ -195,25 +200,38 @@ class SessionService : Service() {
         ): TerminalSession {
             require(id.isNotBlank()) { "Terminal session id must not be blank" }
             require(id !in sessions) { "Terminal session already exists: $id" }
-            return MkSession.createSession(
-                context = context.applicationContext,
-                sessionClient = client,
-                session_id = id,
-                workingMode = workingMode,
-                initialCommand = initialCommand,
-                environmentOverrides = environmentOverrides,
-                runInitialCommandOnHost = runInitialCommandOnHost,
-                forceRootfsLauncher = forceRootfsLauncher,
-            ).also {
-                sessions[id] = it
-                sessionOrder.add(id)
-                sessionList[id] = workingMode
-                sessionTitles[id] = ""
-                // Restore persisted custom name if exists
-                com.zerostudio.idea.terminal.settings.Settings.getCustomSessionName(id)?.let { name ->
-                    sessionCustomNames[id] = name
+            val rootfsId = environmentOverrides["TERMIX_ROOTFS_ID"]
+                ?: Rootfs.rootfsArtifact(workingMode)?.rootfsId
+                ?: if (workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT) {
+                    Rootfs.debianArtifact(workingMode)?.rootfsId
+                } else {
+                    null
                 }
-                updateNotification()
+            val rootfsLease = rootfsId?.let(rootfsLeaseManager::acquireShared)
+            return try {
+                MkSession.createSession(
+                    context = context.applicationContext,
+                    sessionClient = client,
+                    session_id = id,
+                    workingMode = workingMode,
+                    initialCommand = initialCommand,
+                    environmentOverrides = environmentOverrides,
+                    runInitialCommandOnHost = runInitialCommandOnHost,
+                    forceRootfsLauncher = forceRootfsLauncher,
+                ).also { session ->
+                    sessions[id] = session
+                    rootfsLease?.let { lease -> rootfsLeases[id] = lease }
+                    sessionOrder.add(id)
+                    sessionList[id] = workingMode
+                    sessionTitles[id] = ""
+                    com.zerostudio.idea.terminal.settings.Settings.getCustomSessionName(id)?.let { name ->
+                        sessionCustomNames[id] = name
+                    }
+                    updateNotification()
+                }
+            } catch (failure: Throwable) {
+                rootfsLease?.close()
+                throw failure
             }
         }
         fun getSession(id: String): TerminalSession? {
@@ -235,7 +253,6 @@ class SessionService : Service() {
 
         private fun signalProcessTree(pid: Int, signal: Int): Boolean {
             return runCatching {
-                // The PTY process group contains PRoot and its shell descendants.
                 Os.kill(-pid, signal)
                 true
             }.recoverCatching {
@@ -243,31 +260,65 @@ class SessionService : Service() {
                 true
             }.getOrDefault(false)
         }
+
+        private fun isProcessGroupAlive(pid: Int): Boolean {
+            return try {
+                Os.kill(-pid, 0)
+                true
+            } catch (error: android.system.ErrnoException) {
+                error.errno != OsConstants.ESRCH
+            }
+        }
+
         fun terminateSession(id: String) {
-            runCatching {
-                //crash is here
-                sessions[id]?.apply {
-                    if (emulator != null){
-                        sessions[id]?.finishIfRunning()
+            val session = sessions[id] ?: run {
+                rootfsLeases.remove(id)?.close()
+                return
+            }
+            if (!terminatingSessionIds.add(id)) return
+
+            serviceScope.launch(Dispatchers.IO) {
+                val pid = session.pid
+                val processTreeStopped = if (pid <= 0) {
+                    true
+                } else {
+                    signalProcessTree(pid, OsConstants.SIGKILL)
+                    session.finishIfRunning()
+                    withTimeoutOrNull(SESSION_TERMINATION_TIMEOUT_MILLIS) {
+                        while (isProcessGroupAlive(pid)) {
+                            delay(25L)
+                        }
+                        true
+                    } ?: false
+                }
+
+                withContext(Dispatchers.Main.immediate) {
+                    terminatingSessionIds.remove(id)
+                    if (!processTreeStopped) {
+                        CrashHandler.event(
+                            "SessionService[$diagnosticId].terminateSession timeout id=$id; Rootfs lease retained",
+                        )
+                        updateNotification()
+                        return@withContext
+                    }
+
+                    if (sessions[id] === session) sessions.remove(id)
+                    rootfsLeases.remove(id)?.close()
+                    sessionOrder.remove(id)
+                    sessionList.remove(id)
+                    stopAudioWhenUnused()
+                    sessionTitles.remove(id)
+                    sessionCustomNames.remove(id)
+                    com.zerostudio.idea.terminal.settings.Settings.removeCustomSessionName(id)
+                    cleanupSessionTemp(id)
+                    if (sessions.isEmpty()) {
+                        CrashHandler.event("SessionService[$diagnosticId].stopSelf reason=last_session_closed")
+                        stopSelf()
+                    } else {
+                        updateNotification()
                     }
                 }
-
-                sessions.remove(id)
-                sessionOrder.remove(id)
-                sessionList.remove(id)
-                stopAudioWhenUnused()
-                sessionTitles.remove(id)
-                sessionCustomNames.remove(id)
-                com.zerostudio.idea.terminal.settings.Settings.removeCustomSessionName(id)
-                cleanupSessionTemp(id)
-                if (sessions.isEmpty()) {
-                    CrashHandler.event("SessionService[$diagnosticId].stopSelf reason=last_session_closed")
-                    stopSelf()
-                } else {
-                    updateNotification()
-                }
-            }.onFailure { it.printStackTrace() }
-
+            }
         }
 
         fun getSessionId(session: TerminalSession): String? {
@@ -297,7 +348,13 @@ class SessionService : Service() {
         destroyed = true
         CrashHandler.event("SessionService[$diagnosticId].onDestroy sessions=${sessions.size}")
         sessions.keys.toList().forEach { cleanupSessionTemp(it) }
-        sessions.forEach { s -> s.value.finishIfRunning() }
+        sessions.forEach { (_, session) ->
+            val pid = session.pid
+            if (pid > 0) signalProcessTreeForTeardown(pid)
+            runCatching { session.finishIfRunning() }
+        }
+        rootfsLeases.values.forEach { lease -> runCatching { lease.close() } }
+        rootfsLeases.clear()
         PulseAudioServer.stop()
         super.onDestroy()
     }
@@ -330,11 +387,9 @@ class SessionService : Service() {
             "ACTION_EXIT" -> {
                 backgroundOperationJob?.cancel()
                 backgroundOperation = null
-                sessions.keys.toList().forEach { cleanupSessionTemp(it) }
-                sessions.forEach { s -> s.value.finishIfRunning() }
-                PulseAudioServer.stop()
-                CrashHandler.event("SessionService[$diagnosticId].stopSelf reason=notification_exit startId=$startId")
-                stopSelf()
+                CrashHandler.event("SessionService[$diagnosticId].terminateAll reason=notification_exit startId=$startId")
+                terminateAllSessions()
+                if (sessions.isEmpty()) stopSelf()
             }
             else -> promoteToForeground()
         }
@@ -383,6 +438,7 @@ class SessionService : Service() {
     }
 
     private val CHANNEL_ID = "session_service_channel"
+    private val SESSION_TERMINATION_TIMEOUT_MILLIS = 5_000L
 
     @RequiresApi(Build.VERSION_CODES.O)
     private fun createNotificationChannel() {
@@ -415,6 +471,11 @@ class SessionService : Service() {
             runCatching { wakeLock.release() }
         }
         deploymentWakeLock = null
+    }
+
+    private fun signalProcessTreeForTeardown(pid: Int) {
+        runCatching { Os.kill(-pid, OsConstants.SIGKILL) }
+            .recoverCatching { AndroidProcess.sendSignal(pid, OsConstants.SIGKILL) }
     }
 
     private fun updateNotification() {

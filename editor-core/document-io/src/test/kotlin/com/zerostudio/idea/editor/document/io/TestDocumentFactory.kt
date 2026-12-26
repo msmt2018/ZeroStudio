@@ -14,7 +14,7 @@ internal object TestDocumentFactory {
     text: String = "",
     metadata: DocumentMetadata = DocumentMetadata(),
   ): EditorDocument {
-    val builder = PieceTreeDocumentBuffer.Builder(Charsets.UTF_8)
+    val builder = PieceTreeDocumentBuffer.Companion.Builder(Charsets.UTF_8)
     builder.appendChunk(text)
     return PieceTreeEditorDocument(
       id = DocumentId(id),

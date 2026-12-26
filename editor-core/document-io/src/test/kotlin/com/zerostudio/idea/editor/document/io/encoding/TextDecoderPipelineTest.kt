@@ -23,7 +23,7 @@ class TextDecoderPipelineTest {
     assertEquals(text.toByteArray(StandardCharsets.UTF_8).size.toLong(), result.bytesRead)
   }
 
-  @Test fun rejectsMalformedUtf8() = runBlocking {
+  @Test fun rejectsMalformedUtf8(): Unit = runBlocking {
     org.junit.Assert.assertThrows(java.nio.charset.MalformedInputException::class.java) {
       kotlinx.coroutines.runBlocking {
         TextDecoderPipeline().decode(
@@ -34,5 +34,6 @@ class TextDecoderPipelineTest {
         ) { }
       }
     }
+    Unit
   }
 }
