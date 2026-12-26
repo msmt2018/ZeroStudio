@@ -35,7 +35,7 @@ class RootfsInstallationEngine(
     private val linuxSystemDirectory = File(applicationContext.filesDir, "LinuxSystem")
     private val workspaceManager = WorkspaceManager(
         baseDir = linuxSystemDirectory,
-        shellRunner = ProotShellRunner(applicationContext.applicationInfo.nativeLibraryDir.let(::File)),
+        shellRunner = ProotShellRunner(File(applicationContext.applicationInfo.nativeLibraryDir)),
     )
     private val installer = RootfsInstaller(workspaceManager)
 
@@ -67,6 +67,14 @@ class RootfsInstallationEngine(
                         url = request.archiveUrl,
                         expectedSha256 = request.expectedSha256,
                     ) { progress ->
+                        if (progress.stage == RootfsInstallStage.INITIALIZING) {
+                            progressEvents.trySend(
+                                DeploymentEngineEvent.PhaseChanged(
+                                    DeploymentPhase.INSTALLING_ROOTFS,
+                                    "Activating and preparing Rootfs filesystem",
+                                ),
+                            )
+                        }
                         val phase = when (progress.stage) {
                             RootfsInstallStage.DOWNLOADING -> DeploymentPhase.DOWNLOADING_ROOTFS
                             RootfsInstallStage.EXTRACTING -> DeploymentPhase.EXTRACTING_ROOTFS
