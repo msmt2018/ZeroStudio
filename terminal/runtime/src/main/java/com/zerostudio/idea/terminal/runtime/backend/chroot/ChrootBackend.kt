@@ -406,9 +406,10 @@ class ChrootBackend(
             appendLine("rm -f \"\$MARKER\"")
         }
         val process = try {
-            ProcessBuilder(su.absolutePath, "-c", command)
+            val builder = ProcessBuilder(su.absolutePath, "-c", command)
                 .redirectErrorStream(true)
-                .start()
+            builder.environment()["PATH"] = "/system/bin:/system/xbin:/vendor/bin"
+            builder.start()
         } catch (error: Throwable) {
             throw TerminalBackendException.RuntimeUnavailable(
                 "Unable to start privileged Chroot namespace cleanup: " + (error.message ?: error.javaClass.simpleName),
