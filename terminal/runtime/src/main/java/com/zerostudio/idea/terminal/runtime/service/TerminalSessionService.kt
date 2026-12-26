@@ -225,6 +225,7 @@ class TerminalSessionService : Service() {
                     environment = environment,
                     rows = rows,
                     columns = columns,
+                    architecture = rootfs.architecture,
                     rootAccessConfirmed = request.getBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, false),
                     guestCommand = guestCommand,
                     launcherScript = launcherScript,
