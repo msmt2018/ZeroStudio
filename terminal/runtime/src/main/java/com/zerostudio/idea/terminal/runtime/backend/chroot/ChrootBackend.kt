@@ -1,0 +1,222 @@
+package com.zerostudio.idea.terminal.runtime.backend.chroot
+
+import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
+import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
+import com.zerostudio.idea.terminal.runtime.backend.api.RootfsExecutionBackend
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendCapabilities
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import com.zerostudio.idea.terminal.runtime.backend.api.validateBase
+import java.io.File
+import java.util.Locale
+
+/**
+ * Privileged chroot backend. It does not execute Android's shell as a guest:
+ * the root manager starts a fixed app-private helper, which creates a private
+ * mount namespace and then enters the selected Rootfs with chroot.
+ */
+class ChrootBackend(
+    private val rootAccessCoordinator: RootAccessCoordinator = RootAccessCoordinator(),
+) : RootfsExecutionBackend {
+    override val id = TerminalBackendId.CHROOT
+    override val capabilities = TerminalBackendCapabilities(
+        requiresRoot = true,
+        supportsInteractiveSessions = true,
+        supportsRootfsMounts = true,
+    )
+
+    override fun createLaunchPlan(request: RootfsBackendLaunchRequest): BackendLaunchPlan {
+        request.validateBase()
+        if (!request.rootAccessConfirmed) {
+            throw TerminalBackendException.PermissionRequired(
+                "Chroot requires an explicit user confirmation before requesting root access",
+            )
+        }
+        if (request.arguments.isNotEmpty()) {
+            throw TerminalBackendException.InvalidArguments(
+                "Chroot does not accept PRoot arguments; use guestCommand for the guest executable",
+            )
+        }
+
+        val rootfs = canonicalRootfs(request.rootfsDirectory, request.appFilesDirectory)
+        val rootGrant = rootAccessCoordinator.requestRootAccess(userConfirmed = true)
+        if (!rootGrant.isGranted) {
+            throw TerminalBackendException.PermissionRequired(
+                "Root authorization failed: ${rootGrant.status}: ${rootGrant.diagnostic}",
+            )
+        }
+        val su = rootGrant.suExecutable
+            ?: throw TerminalBackendException.PermissionRequired("Root manager did not provide a su executable")
+
+        val helperDirectory = File(request.appFilesDirectory, "runtime/chroot/helpers").apply {
+            if (!exists() && !mkdirs()) {
+                throw TerminalBackendException.RuntimeUnavailable("Unable to create Chroot helper directory")
+            }
+        }.canonicalFile
+        val sessionId = request.sessionId
+        if (!sessionId.matches(SESSION_ID_PATTERN)) {
+            throw TerminalBackendException.InvalidArguments("Invalid session ID for Chroot helper")
+        }
+        val helper = File(helperDirectory, "$sessionId.sh").canonicalFile
+        if (!helper.path.startsWith(helperDirectory.path + File.separator)) {
+            throw TerminalBackendException.InvalidArguments("Chroot helper path escaped its private directory")
+        }
+
+        val guestCommand = resolveGuestCommand(rootfs, request.guestCommand)
+        val script = createHelperScript(rootfs, guestCommand, request.environment)
+        try {
+            helper.writeText(script, Charsets.UTF_8)
+            if (!helper.setReadable(true, true) || !helper.setExecutable(true, true)) {
+                throw TerminalBackendException.RuntimeUnavailable("Unable to set Chroot helper permissions")
+            }
+        } catch (error: TerminalBackendException) {
+            throw error
+        } catch (error: Throwable) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "Unable to create Chroot helper: ${error.message ?: error.javaClass.simpleName}",
+            )
+        }
+
+        val command = "exec ${shellQuote(helper.absolutePath)}"
+        return BackendLaunchPlan(
+            backendId = id,
+            executable = su,
+            arguments = listOf("-c", command),
+            environment = emptyList(),
+            workingDirectory = canonicalWorkingDirectory(request.workingDirectory),
+        )
+    }
+
+    private fun canonicalRootfs(rootfsDirectory: File, appFilesDirectory: File): File {
+        val rootfs = runCatching { rootfsDirectory.canonicalFile }.getOrElse {
+            throw TerminalBackendException.InvalidRootfs("Unable to canonicalize Chroot Rootfs")
+        }
+        val files = runCatching { appFilesDirectory.canonicalFile }.getOrElse {
+            throw TerminalBackendException.InvalidRootfs("Unable to canonicalize application files directory")
+        }
+        val managedRootfs = File(files, "LinuxSystem").canonicalFile
+        if (!rootfs.isDirectory || !rootfs.canRead() ||
+            !rootfs.path.startsWith(managedRootfs.path + File.separator)
+        ) {
+            throw TerminalBackendException.InvalidRootfs("Chroot Rootfs must be an installed directory managed by this application")
+        }
+        if (!File(rootfs, "etc/os-release").isFile) {
+            throw TerminalBackendException.InvalidRootfs("Chroot Rootfs is missing etc/os-release")
+        }
+        if (!File(rootfs, "dev").exists() && !File(rootfs, "dev").mkdirs()) {
+            throw TerminalBackendException.InvalidRootfs("Unable to prepare Rootfs /dev mount point")
+        }
+        listOf("proc", "sys", "dev/pts").forEach { relative ->
+            val mountPoint = File(rootfs, relative)
+            if (!mountPoint.exists() && !mountPoint.mkdirs()) {
+                throw TerminalBackendException.InvalidRootfs("Unable to prepare Rootfs mount point: /$relative")
+            }
+            if (mountPoint.isSymbolicLink()) {
+                throw TerminalBackendException.InvalidRootfs("Rootfs mount point must not be a symbolic link: /$relative")
+            }
+        }
+        return rootfs
+    }
+
+    private fun resolveGuestCommand(rootfs: File, supplied: List<String>): List<String> {
+        val command = if (supplied.isEmpty()) {
+            when {
+                File(rootfs, "bin/bash").canExecute() -> listOf("/bin/bash", "-l")
+                File(rootfs, "usr/bin/bash").canExecute() -> listOf("/usr/bin/bash", "-l")
+                File(rootfs, "bin/sh").canExecute() -> listOf("/bin/sh", "-l")
+                File(rootfs, "usr/bin/sh").canExecute() -> listOf("/usr/bin/sh", "-l")
+                else -> throw TerminalBackendException.InvalidRootfs("Rootfs has no executable guest shell")
+            }
+        } else {
+            supplied
+        }
+        val executable = command.firstOrNull()
+            ?: throw TerminalBackendException.InvalidArguments("Guest command must not be empty")
+        if (!executable.startsWith("/") ||
+            executable.split('/').any { it == ".." } ||
+            !File(rootfs, executable.removePrefix("/")).canExecute()
+        ) {
+            throw TerminalBackendException.InvalidArguments("Guest executable must be an executable absolute path inside Rootfs")
+        }
+        if (command.any { '\u0000' in it }) {
+            throw TerminalBackendException.InvalidArguments("Guest command contains a NUL character")
+        }
+        return command
+    }
+
+    private fun createHelperScript(
+        rootfs: File,
+        guestCommand: List<String>,
+        environment: List<String>,
+    ): String {
+        val rootfsPath = shellQuote(rootfs.absolutePath)
+        val commandLine = guestCommand.joinToString(" ", transform = ::shellQuote)
+        val exports = environment.map { entry ->
+            val key = entry.substringBefore('=')
+            val value = entry.substringAfter('=')
+            if (!key.matches(ENVIRONMENT_NAME)) {
+                throw TerminalBackendException.InvalidArguments("Invalid guest environment variable: $key")
+            }
+            "export $key=${shellQuote(value)}"
+        }
+        return buildString {
+            appendLine("#!/system/bin/sh")
+            appendLine("set -eu")
+            appendLine("ROOTFS=$rootfsPath")
+            appendLine("if [ \"${1:-}\" != \"__zerostudio_private_mount_namespace\" ]; then")
+            appendLine("  UNSHARE_BIN=\$(command -v unshare 2>/dev/null || true)")
+            appendLine("  [ -n \"\$UNSHARE_BIN\" ] || { echo 'Chroot requires mount-namespace support (unshare)' >&2; exit 126; }")
+            appendLine("  exec \"\$UNSHARE_BIN\" -m \"\$0\" __zerostudio_private_mount_namespace")
+            appendLine("fi")
+            appendLine("mount --make-rprivate / || { echo 'Unable to make mount namespace private' >&2; exit 126; }")
+            appendLine("cleanup() {")
+            listOf(
+                "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
+                "dev/tty", "dev/ptmx", "dev/pts", "sys", "proc",
+            ).forEach { relative ->
+                appendLine("  umount \"\$ROOTFS/$relative\" 2>/dev/null || true")
+            }
+            appendLine("}")
+            appendLine("trap cleanup EXIT")
+            appendLine("trap 'exit 129' HUP")
+            appendLine("trap 'exit 130' INT")
+            appendLine("trap 'exit 143' TERM")
+            appendLine("mkdir -p \"\$ROOTFS/proc\" \"\$ROOTFS/sys\" \"\$ROOTFS/dev/pts\"")
+            appendLine("mount -t proc -o nosuid,nodev,noexec proc \"\$ROOTFS/proc\"")
+            appendLine("mount -t sysfs -o nosuid,nodev,noexec sysfs \"\$ROOTFS/sys\"")
+            appendLine("mount --bind /dev/pts \"\$ROOTFS/dev/pts\"")
+            listOf("null", "zero", "full", "random", "urandom", "tty", "ptmx").forEach { device ->
+                appendLine("[ -e /dev/$device ] || { echo 'Required host device /dev/$device is missing' >&2; exit 126; }")
+                appendLine("mount --bind /dev/$device \"\$ROOTFS/dev/$device\"")
+            }
+            exports.forEach(::appendLine)
+            appendLine("export HOME=\${HOME:-/root}")
+            appendLine("export PATH=\${PATH:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}")
+            appendLine("cd /")
+            appendLine("chroot \"\$ROOTFS\" $commandLine")
+            appendLine("exit \$?")
+        }
+    }
+
+    private fun canonicalWorkingDirectory(directory: File): File {
+        val canonical = runCatching { directory.canonicalFile }.getOrElse {
+            throw TerminalBackendException.InvalidArguments("Working directory cannot be resolved")
+        }
+        if (!canonical.isDirectory) throw TerminalBackendException.InvalidArguments("Working directory does not exist: $canonical")
+        return canonical
+    }
+
+    private fun shellQuote(value: String): String {
+        if ('\u0000' in value) throw TerminalBackendException.InvalidArguments("Shell argument contains a NUL character")
+        return "'" + value.replace("'", "'\\''") + "'"
+    }
+
+    private fun File.isSymbolicLink(): Boolean = runCatching {
+        java.nio.file.Files.isSymbolicLink(toPath())
+    }.getOrDefault(false)
+
+    private companion object {
+        val SESSION_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")
+        val ENVIRONMENT_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
+    }
+}
