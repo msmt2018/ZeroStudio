@@ -3,10 +3,13 @@ package com.zerostudio.idea.terminal.runtime.backend.api
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
-enum class TerminalBackendId(val persistedValue: String) {
-    PROOT("proot"),
-    PROROOT("proroot"),
-    CHROOT("chroot");
+enum class TerminalBackendId(
+    val persistedValue: String,
+    val requiresRoot: Boolean,
+) {
+    PROOT("proot", requiresRoot = false),
+    PROROOT("proroot", requiresRoot = false),
+    CHROOT("chroot", requiresRoot = true);
 
     companion object {
         fun fromPersistedValue(value: String): TerminalBackendId? =
@@ -100,6 +103,17 @@ class TerminalBackendRegistry(backends: Collection<RootfsExecutionBackend>) {
     }
 
     fun supportedBackends(): Set<TerminalBackendId> = backendsById.keys
+
+    fun descriptors(): List<TerminalBackendDescriptor> = backendsById.values
+        .map { backend ->
+            TerminalBackendDescriptor(
+                id = backend.id,
+                requiresRoot = backend.capabilities.requiresRoot,
+                supportsInteractiveSessions = backend.capabilities.supportsInteractiveSessions,
+                supportsRootfsMounts = backend.capabilities.supportsRootfsMounts,
+            )
+        }
+        .sortedBy { it.id.persistedValue }
 }
 
 internal fun RootfsBackendLaunchRequest.validateBase() {
