@@ -24,6 +24,9 @@ This module must not depend on `terminal:app`, Compose UI, Activity classes, Dow
 - Implemented: separate Android service declarations and process names.
 - Implemented: Messenger request/response protocol.
 - Implemented: persistent Rootfs metadata registry and installed-state invariants.
-- Not yet wired: existing Downloader download/extract/install engine, PRoot/PTY process adapter, durable deployment recovery, Rootfs leases, session process-tree cleanup and UI migration.
+- Implemented: durable deployment snapshot storage with cross-process locking and atomic writes.
+- Implemented: typed DeploymentEngine request, progress/log event and result contracts.
+- Implemented: service-start recovery that marks an active persisted task as interrupted instead of pretending it is still running.
+- Not yet wired: existing Downloader download/extract/install engine, PRoot/PTY process adapter, Rootfs leases, session process-tree cleanup and UI migration.
 
 The services deliberately reject deployment/session start requests until their real engine adapters are connected. This prevents a scaffold from reporting fake progress or success.
