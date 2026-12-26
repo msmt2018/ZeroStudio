@@ -333,8 +333,11 @@ class ChrootBackend(
         }
     }
 
-    fun drainRecoveredSessionIds(): Set<String> =
-        recoveredSessionIds.toSet().also(recoveredSessionIds::removeAll)
+    fun drainRecoveredSessionIds(): Set<String> {
+        val recovered = recoveredSessionIds.toSet()
+        recoveredSessionIds.removeAll(recovered)
+        return recovered
+    }
 
     private fun recoverOrphanedNamespaces(su: File, directory: File) {
         directory.listFiles().orEmpty()
