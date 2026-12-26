@@ -122,6 +122,7 @@ class RootAccessCoordinator(
                 }
             }
         } catch (error: Throwable) {
+            if (error is InterruptedException) Thread.currentThread().interrupt()
             process.destroyForcibly()
             RootAccessResult(
                 status = RootAccessStatus.EXECUTION_FAILED,
