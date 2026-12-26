@@ -64,7 +64,7 @@ Before chroot launch:
 6. Prepare only the required mounts: proc, sysfs, dev, devpts, and explicitly selected bind mounts. Never mount all host storage by default.
 7. Apply restrictive mount flags where supported (for example, nosuid/nodev/noexec where compatible with the specific mount).
 8. Execute the guest entry point through `chroot`; do not treat Android's shell as the guest.
-9. On normal exit, cancellation, service death or error, terminate processes still sharing the private mount namespace and unmount in reverse order inside that namespace. Keep the Rootfs shared lease until process and mount cleanup are confirmed. The guest has root privileges and can potentially create processes in other namespaces; chroot is not a security sandbox.
+9. On controlled exit, cancellation or error, terminate processes still sharing the private mount namespace and unmount in reverse order. A private namespace marker survives forced process/service death; later Chroot startup performs consented root cleanup before any backend or Rootfs replacement is allowed. Keep the in-process Rootfs shared lease until cleanup is confirmed. The guest has root privileges and can potentially create processes in other namespaces; chroot is not a security sandbox.
 
 The root backend must expose capability/preflight results so the UI can explain unsupported devices. A successful `su` prompt alone is not proof that mount namespaces, required filesystems or the guest architecture are usable.
 
@@ -80,34 +80,34 @@ The root backend must expose capability/preflight results so the UI can explain 
 
 ## Development phases and acceptance criteria
 
-### Phase 0 — Contract and documentation
+### Phase 0 — Contract and documentation (implemented)
 - Define backend IDs, launch request/plan, capability and error contracts.
 - Document backend isolation, root authorization, security model and test matrix.
 - Acceptance: no backend imports another backend implementation; unknown backend IDs fail closed.
 
-### Phase 1 — Non-root backends
-- Implement independent PRoot and PRORoot adapters.
-- Validate executable paths, architecture, Rootfs argument and backend-specific environment.
-- Add unit tests for valid and invalid paths, wrong Rootfs, missing binaries, unsupported IDs and environment validation.
+### Phase 1 — Non-root backends (implementation added; CI pending)
+- Implement independent PRoot and PRORoot adapters and separate launcher assets.
+- Validate executable paths, Rootfs path, backend-specific environment and per-session temporary storage.
+- Add unit tests for valid/invalid paths, wrong Rootfs, missing binaries, unsupported IDs, cleanup and environment validation.
 - Acceptance: each backend produces only its own launch plan and never falls back to another backend.
 
-### Phase 2 — Chroot authorization and preflight
-- Implement explicit consent gate and standard-su probe.
-- Verify UID 0, required commands, namespace isolation and filesystem support.
+### Phase 2 — Chroot authorization and preflight (implementation added; device matrix pending)
+- Implement explicit consent gate and standard-su probe for Magisk, KernelSU, APatch and compatible generic su managers.
+- Verify UID 0, supported device ABI, required commands, namespace isolation and filesystem support.
 - Add tests with a fake su runner; never require a rooted CI device for unit tests.
 - Acceptance: no su process starts without explicit consent; denial, timeout and unsupported su are typed failures.
 
-### Phase 3 — Chroot execution
-- Implement isolated mount namespace, minimal mount plan, guest chroot execution and reverse-order teardown.
-- Add failure rollback for every mount step.
-- Acceptance: no host-global mount changes; no untracked mount survives cancellation or process exit.
+### Phase 3 — Chroot execution (implementation added; rooted-device validation pending)
+- Implement isolated mount namespace, minimal proc/sys/run/tmp/dev/devpts/dev-shm and selected shared mounts, guest shell bootstrap and reverse-order teardown.
+- Persist namespace markers, terminate residual namespace processes and recover orphaned namespaces after forced process/service death.
+- Acceptance: no host-global mount changes; no Rootfs lease is released while backend cleanup remains unconfirmed.
 
-### Phase 4 — Session service integration
+### Phase 4 — Session service integration (implementation added; CI pending)
 - Resolve the backend by RootfsRegistry metadata or an explicit per-session backend override.
 - Replace PRoot-only service checks with registry lookup and backend launch-plan delegation.
-- Extend IPC with backend-specific safe configuration fields; do not accept arbitrary executable paths or shell commands.
-- Run backend startup on a bounded service-owned worker, allow cancellation during root authorization, and retain the Rootfs lease until backend cleanup is confirmed.
-- Acceptance: service contains no backend-specific command assembly.
+- Extend IPC with backend catalog and safe launch fields; do not accept arbitrary executable paths or shell commands.
+- Run backend startup on a service-owned single worker, allow cancellation during root authorization, and retain the Rootfs lease until backend cleanup is confirmed.
+- Block Rootfs replacement and non-Chroot launches while orphaned Chroot namespace markers remain.
 
 ### Phase 5 — UI and onboarding (pending)
 - Migrate MkSession, TerminalScreen and onboarding from legacy SessionService/TerminalSession ownership to TerminalRuntimeClient.
@@ -122,6 +122,14 @@ The root backend must expose capability/preflight results so the UI can explain 
 - Rooted-device matrix for Magisk, KernelSU, APatch and generic standard-su environments.
 - Rootfs matrix for Ubuntu/Debian and supported architectures.
 - Acceptance: CI reports, rooted-device evidence and mount/process/FD checks are recorded separately. A passing unit test is not evidence of real chroot support.
+
+## Current implementation boundary
+
+The backend API, registry, PRoot and PRORoot launchers, Chroot root authorization/helper, IPC backend catalog, asynchronous service startup, cancellation and cleanup/lease gates are present in this branch. The Rootfs installer accepts all three session backend IDs; its bundled PRoot shell runner remains an installation-only helper.
+
+The app-facing settings selector, MkSession migration, TerminalScreen migration, onboarding migration, and actual root-consent dialog are not yet wired. The legacy terminal path remains active; therefore Chroot is not yet exposed as a selectable UI option. Do not enable it in the legacy Settings enum until the UI is routed through TerminalRuntimeClient.
+
+JVM tests have been added, including generated Chroot helper shell syntax validation. CI compilation, instrumentation, and rooted-device validation are still required before declaring these backends production-ready.
 
 ## Security invariants
 
