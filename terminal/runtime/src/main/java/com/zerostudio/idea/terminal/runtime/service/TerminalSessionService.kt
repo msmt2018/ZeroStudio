@@ -20,6 +20,7 @@ import com.zerostudio.idea.terminal.runtime.session.TerminalSessionStateMachine
 import com.zerostudio.idea.terminal.terminal.PtyProcess
 import com.zerostudio.idea.terminal.terminal.PtyProcessListener
 import java.io.File
+import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicLong
@@ -112,7 +113,6 @@ class TerminalSessionService : Service() {
                 RuntimeIpcProtocol.MSG_SIGNAL_SESSION -> signalSession(replyTo, request)
                 RuntimeIpcProtocol.MSG_SUBSCRIBE_SESSION -> subscribe(replyTo, request)
                 RuntimeIpcProtocol.MSG_UNSUBSCRIBE_SESSION -> unsubscribe(replyTo, request)
-                RuntimeIpcProtocol.MSG_ACK_SESSION_OUTPUT -> acknowledgeOutput(replyTo, request)
                 else -> sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "Unknown terminal runtime request")
             }
         }
@@ -241,7 +241,13 @@ class TerminalSessionService : Service() {
                             runCatching { machine.fail(sessionId, "PTY_IO_ERROR", message) }
                         }
                         publishState(record)
-                        record.process?.signal(OsConstants.SIGKILL)
+                        val process = record.process
+                        if (process != null) {
+                            process.signal(OsConstants.SIGKILL)
+                        } else {
+                            runCatching { android.system.Os.kill(-processId, OsConstants.SIGKILL) }
+                                .recoverCatching { android.system.Os.kill(processId, OsConstants.SIGKILL) }
+                        }
                     }
                 },
             )
@@ -286,8 +292,8 @@ class TerminalSessionService : Service() {
             return
         }
         process.close()
-        if (process.isAlive) {
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_RUNNING, "PTY process did not terminate; Rootfs lease is retained")
+        if (process.isAlive || !process.areResourcesClosed()) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_RUNNING, "PTY process or output reader did not terminate; Rootfs lease is retained")
         } else {
             sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
         }
@@ -365,8 +371,24 @@ class TerminalSessionService : Service() {
             sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_FOUND, "Session does not exist")
             return
         }
-        record.subscribers.add(replyTo)
-        sendSnapshot(replyTo, record.machine.snapshot.value)
+        synchronized(record.outputLock) {
+            record.subscribers.add(replyTo)
+            sendSnapshot(replyTo, record.machine.snapshot.value)
+            val lastSeen = request.getLong(RuntimeIpcProtocol.KEY_LAST_OUTPUT_SEQUENCE, 0L).coerceAtLeast(0L)
+            val firstAvailable = record.outputFrames.firstOrNull()?.sequence
+                ?: (record.outputSequence.get() + 1L)
+            if (lastSeen + 1L < firstAvailable) {
+                val gap = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT_GAP)
+                gap.data = Bundle().apply {
+                    putString(RuntimeIpcProtocol.KEY_SESSION_ID, record.sessionId)
+                    putLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, firstAvailable)
+                }
+                runCatching { replyTo.send(gap) }
+            }
+            record.outputFrames.filter { it.sequence > lastSeen }.forEach { frame ->
+                sendOutput(replyTo, record.sessionId, frame)
+            }
+        }
     }
 
     private fun unsubscribe(replyTo: Messenger?, request: Bundle) {
@@ -482,8 +504,16 @@ class TerminalSessionService : Service() {
         @Volatile
         var process: PtyProcess? = null
         val outputSequence = AtomicLong(0L)
+        val outputLock = Any()
+        val outputFrames = ArrayDeque<OutputFrame>()
+        var bufferedOutputBytes: Int = 0
         val subscribers = CopyOnWriteArraySet<Messenger>()
     }
+
+    private data class OutputFrame(
+        val sequence: Long,
+        val bytes: ByteArray,
+    )
 
     companion object {
         const val ACTION_START = "com.zerostudio.idea.terminal.runtime.action.START_TERMINAL_SESSION_SERVICE"
@@ -493,6 +523,7 @@ class TerminalSessionService : Service() {
         private const val MAX_ROWS = 512
         private const val MAX_COLUMNS = 512
         private const val SHUTDOWN_WAIT_MILLIS = 4_500L
+        private const val MAX_RECONNECT_BUFFER_BYTES = 256 * 1024
         private val ENVIRONMENT_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
     }
 }
