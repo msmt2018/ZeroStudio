@@ -668,6 +668,5 @@ private fun ToolchainDropdownRow(
         }
       }
     }
-    }
   }
 }
