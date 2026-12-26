@@ -13,6 +13,8 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendDescriptor
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.service.TerminalSessionService
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
@@ -164,6 +166,21 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     suspend fun listInstalledRootfs(): List<String> {
         val response = request(RuntimeIpcProtocol.MSG_LIST_ROOTFS)
         return response.getStringArrayList(RuntimeIpcProtocol.KEY_ROOTFS_IDS)?.toList().orEmpty()
+    }
+
+    suspend fun listBackends(): List<TerminalBackendDescriptor> {
+        val response = request(RuntimeIpcProtocol.MSG_LIST_BACKENDS)
+        val ids = response.getStringArrayList(RuntimeIpcProtocol.KEY_BACKEND_IDS).orEmpty()
+        val rootIds = response.getStringArrayList(RuntimeIpcProtocol.KEY_BACKEND_ROOT_IDS).orEmpty().toSet()
+        return ids.mapNotNull { value ->
+            val id = TerminalBackendId.fromPersistedValue(value) ?: return@mapNotNull null
+            TerminalBackendDescriptor(
+                id = id,
+                requiresRoot = value in rootIds,
+                supportsInteractiveSessions = true,
+                supportsRootfsMounts = true,
+            )
+        }
     }
 
     suspend fun startSession(sessionRequest: TerminalSessionStartRequest): TerminalSessionStartResult {
