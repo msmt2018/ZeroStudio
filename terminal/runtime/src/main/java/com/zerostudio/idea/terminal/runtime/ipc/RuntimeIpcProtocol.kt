@@ -49,6 +49,9 @@ object RuntimeIpcProtocol {
     const val KEY_PROGRESS_TOTAL_STEPS = "progress_total_steps"
 
     const val KEY_SESSION_ID = "session_id"
+    const val KEY_SESSION_BACKEND_ID = "session_backend_id"
+    const val KEY_ROOT_ACCESS_CONFIRMED = "root_access_confirmed"
+    const val KEY_GUEST_COMMAND = "guest_command"
     const val KEY_EXECUTABLE = "executable"
     const val KEY_WORKING_DIRECTORY = "working_directory"
     const val KEY_ARGUMENTS = "arguments"
