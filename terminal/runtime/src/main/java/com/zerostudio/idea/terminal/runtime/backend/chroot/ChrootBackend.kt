@@ -195,6 +195,7 @@ class ChrootBackend(
             appendLine("  exec \"\$UNSHARE_BIN\" -m \"\$0\" __zerostudio_private_mount_namespace")
             appendLine("fi")
             appendLine("MOUNT_BIN=\$(command -v mount 2>/dev/null || true)")
+            appendLine("[ -n \"\$MOUNT_BIN\" ] || { echo 'Chroot requires mount utility' >&2; exit 126; }")
             appendLine("\"\$MOUNT_BIN\" --make-rprivate / || { echo 'Unable to make mount namespace private' >&2; exit 126; }")
             appendLine("UMOUNT_BIN=\$(command -v umount 2>/dev/null || true)")
             appendLine("CHROOT_BIN=\$(command -v chroot 2>/dev/null || true)")
