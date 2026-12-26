@@ -467,7 +467,6 @@ tooling-builder = { module = "com.android.tools.build:builder", version.ref = "a
 tooling-builderModel = { module = "com.android.tools.build:builder-model", version.ref = "agp-tooling" }
 tooling-builderTestApi = { module = "com.android.tools.build:builder-test-api", version.ref = "agp-tooling" }
 tooling-gradleApi = { module = "org.gradle:gradle-tooling-api", version.ref = "gradle-tooling" }
-gradle-kotlin-dsl = { module = "org.gradle:gradle-kotlin-dsl", version.ref = "gradle-tooling" }
 gradle-kotlin-dsl-tooling-models = { module = "org.gradle:gradle-kotlin-dsl-tooling-models", version.ref = "gradle-tooling" }
 gradle-kotlin-dsl-tooling-builders = { module = "org.gradle:gradle-kotlin-dsl-tooling-builders", version.ref = "gradle-tooling" }
 gradle-declarative-dsl-api = { module = "org.gradle:gradle-declarative-dsl-api", version.ref = "gradle-tooling" }
