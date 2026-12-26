@@ -370,7 +370,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         if (Looper.myLooper() == incomingThread.looper) {
             send()
         } else {
-            incomingHandler.post(send)
+            incomingHandler.post { send() }
         }
     }
 
