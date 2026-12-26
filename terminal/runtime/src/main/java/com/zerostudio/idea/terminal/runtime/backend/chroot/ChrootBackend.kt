@@ -46,6 +46,8 @@ class ChrootBackend(
 
         validateArchitecture(request.architecture, deviceArchitectures)
         val rootfs = canonicalRootfs(request.rootfsDirectory, request.appFilesDirectory)
+        val guestCommand = resolveGuestCommand(rootfs, request.guestCommand)
+        val launchWorkingDirectory = canonicalWorkingDirectory(request.workingDirectory)
         val rootGrant = rootAccessCoordinator.requestRootAccess(userConfirmed = true)
         if (!rootGrant.isGranted) {
             throw TerminalBackendException.PermissionRequired(
@@ -78,7 +80,6 @@ class ChrootBackend(
             throw TerminalBackendException.InvalidArguments("Chroot helper path escaped its private directory")
         }
 
-        val guestCommand = resolveGuestCommand(rootfs, request.guestCommand)
         val script = createHelperScript(rootfs, guestCommand, request.environment, namespaceMarker)
         try {
             helper.writeText(script, Charsets.UTF_8)
@@ -93,7 +94,6 @@ class ChrootBackend(
             )
         }
 
-        val launchWorkingDirectory = canonicalWorkingDirectory(request.workingDirectory)
         activeNamespaceMarkers.add(namespaceMarker.absolutePath)
         val command = "exec ${shellQuote(helper.absolutePath)}"
         return BackendLaunchPlan(
