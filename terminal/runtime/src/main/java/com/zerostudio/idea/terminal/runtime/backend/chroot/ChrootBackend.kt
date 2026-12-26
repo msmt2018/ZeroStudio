@@ -242,7 +242,7 @@ class ChrootBackend(
             appendLine("  terminate_namespace_processes")
             listOf(
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
-                "dev/tty", "dev/ptmx", "sdcard", "storage", "opt/zerostudio", "dev/shm", "dev/pts", "sys", "proc",
+                "dev/tty", "sdcard", "storage", "opt/zerostudio", "dev/shm", "dev/pts", "sys", "proc",
             ).forEach { relative ->
                 appendLine("  \"\$UMOUNT_BIN\" \"\$ROOTFS/$relative\" 2>/dev/null || true")
             }
@@ -260,10 +260,16 @@ class ChrootBackend(
             appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || \"\$MOUNT_BIN\" --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
             appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /sdcard \"\$ROOTFS/sdcard\"; }")
             appendLine("[ ! -d /storage ] || { mkdir -p \"\$ROOTFS/storage\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /storage \"\$ROOTFS/storage\"; }")
-            listOf("null", "zero", "full", "random", "urandom", "tty", "ptmx").forEach { device ->
+            listOf("null", "zero", "full", "random", "urandom", "tty").forEach { device ->
                 appendLine("[ -e /dev/$device ] || { echo 'Required host device /dev/$device is missing' >&2; exit 126; }")
+                appendLine("[ -L \"\$ROOTFS/dev/$device\" ] && { echo 'Rootfs device mount point is a symbolic link: /dev/$device' >&2; exit 126; }")
+                appendLine("[ -e \"\$ROOTFS/dev/$device\" ] || : > \"\$ROOTFS/dev/$device\"")
                 appendLine("\"\$MOUNT_BIN\" -o bind,nosuid,noexec /dev/$device \"\$ROOTFS/dev/$device\"")
             }
+            appendLine("if [ -L \"\$ROOTFS/dev/ptmx\" ]; then")
+            appendLine("  PTMX_TARGET=\$(\"\$READLINK_BIN\" \"\$ROOTFS/dev/ptmx\")")
+            appendLine("  case \"\$PTMX_TARGET\" in pts/ptmx|/dev/pts/ptmx) ;; *) echo 'Unexpected Rootfs /dev/ptmx symlink' >&2; exit 126 ;; esac")
+            appendLine("elif [ ! -e \"\$ROOTFS/dev/ptmx\" ]; then ln -s pts/ptmx \"\$ROOTFS/dev/ptmx\"; fi")
             appendLine("mkdir -p \"\$ROOTFS/etc/profile.d\"")
             appendLine("cat > \"\$ROOTFS/etc/profile.d/zerostudio-environment.sh\" <<'ZEROSTUDIO_PROFILE'")
             appendLine("if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi")
