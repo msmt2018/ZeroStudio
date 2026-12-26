@@ -155,16 +155,33 @@ class TerminalSessionService : Service() {
             return
         }
 
-        val executable = File(applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
+        val prootExecutable = File(applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
         val nativeDirectory = File(applicationInfo.nativeLibraryDir).canonicalFile
-        if (!executable.isFile || !executable.canExecute() ||
-            !executable.path.startsWith(nativeDirectory.path + File.separator)
+        if (!prootExecutable.isFile || !prootExecutable.canRead() ||
+            !prootExecutable.path.startsWith(nativeDirectory.path + File.separator)
         ) {
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Bundled PRoot executable is missing or not executable")
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Bundled terminal:proot executable is missing or unreadable")
             return
         }
 
-        val args = request.getStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS)?.toTypedArray() ?: emptyArray()
+        // terminal:proot is an Android-side ELF executable that must be loaded
+        // through Android's system linker. Executing libproot.so directly makes
+        // the PTY child bypass the same launch contract used by init-glibc-host.sh.
+        val linkerCandidate = File(
+            if (File("/system/bin/linker64").isFile) "/system/bin/linker64" else "/system/bin/linker",
+        )
+        val executable = runCatching { linkerCandidate.canonicalFile }.getOrNull()
+        if (executable == null ||
+            !executable.isFile ||
+            !executable.canExecute() ||
+            (executable.path != "/system/bin/linker64" && executable.path != "/system/bin/linker")
+        ) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Android system linker is unavailable")
+            return
+        }
+
+        val requestedArguments = request.getStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS)?.toTypedArray() ?: emptyArray()
+        val args = arrayOf(prootExecutable.absolutePath, "--kill-on-exit", *requestedArguments)
         if (!containsRootfsArgument(args, rootfs.absolutePath)) {
             sendError(
                 replyTo,
