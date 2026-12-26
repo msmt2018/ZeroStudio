@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileNotFoundException
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
 import java.nio.charset.StandardCharsets
@@ -84,9 +85,12 @@ class RootfsRegistry(context: Context) {
     }
 
     private fun readAll(): Map<String, InstalledRootfs> {
-        if (!registryFile.baseFile.exists()) return emptyMap()
-        val json = registryFile.openRead().use { input ->
-            input.readBytes().toString(StandardCharsets.UTF_8)
+        val json = try {
+            registryFile.openRead().use { input ->
+                input.readBytes().toString(StandardCharsets.UTF_8)
+            }
+        } catch (_: FileNotFoundException) {
+            return emptyMap()
         }
         val array = JSONObject(json).optJSONArray("rootfs") ?: JSONArray()
         return buildMap {
