@@ -207,6 +207,11 @@ class TerminalSessionService : Service() {
 
         try {
             machine.transition(sessionId, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing ${backendId.persistedValue} runtime")
+            val launcherScript = if (backendId == TerminalBackendId.CHROOT) {
+                null
+            } else {
+                BackendLauncherAssets.ensureInstalled(this, backendId)
+            }
             val launchPlan = backendRegistry.require(backendId).createLaunchPlan(
                 RootfsBackendLaunchRequest(
                     sessionId = sessionId,
@@ -221,6 +226,7 @@ class TerminalSessionService : Service() {
                     columns = columns,
                     rootAccessConfirmed = request.getBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, false),
                     guestCommand = guestCommand,
+                    launcherScript = launcherScript,
                 ),
             )
             machine.transition(sessionId, TerminalSessionPhase.STARTING_PTY, "Creating PTY and starting ${backendId.persistedValue}")
