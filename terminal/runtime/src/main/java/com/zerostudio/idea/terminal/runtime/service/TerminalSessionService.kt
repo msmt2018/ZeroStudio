@@ -12,6 +12,7 @@ import android.os.Message
 import android.os.Messenger
 import android.system.OsConstants
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
@@ -204,6 +205,7 @@ class TerminalSessionService : Service() {
             return
         }
         record.subscribers.add(replyTo)
+        var launchPlan: BackendLaunchPlan? = null
 
         try {
             machine.transition(sessionId, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing ${backendId.persistedValue} runtime")
@@ -212,7 +214,7 @@ class TerminalSessionService : Service() {
             } else {
                 BackendLauncherAssets.ensureInstalled(this, backendId)
             }
-            val launchPlan = backendRegistry.require(backendId).createLaunchPlan(
+            val preparedLaunchPlan = backendRegistry.require(backendId).createLaunchPlan(
                 RootfsBackendLaunchRequest(
                     sessionId = sessionId,
                     rootfsId = rootfsId,
@@ -229,12 +231,13 @@ class TerminalSessionService : Service() {
                     launcherScript = launcherScript,
                 ),
             )
+            launchPlan = preparedLaunchPlan
             machine.transition(sessionId, TerminalSessionPhase.STARTING_PTY, "Creating PTY and starting ${backendId.persistedValue}")
             val process = PtyProcess.start(
-                launchPlan.executable.absolutePath,
-                launchPlan.workingDirectory.absolutePath,
-                launchPlan.arguments.toTypedArray(),
-                launchPlan.environment.toTypedArray(),
+                preparedLaunchPlan.executable.absolutePath,
+                preparedLaunchPlan.workingDirectory.absolutePath,
+                preparedLaunchPlan.arguments.toTypedArray(),
+                preparedLaunchPlan.environment.toTypedArray(),
                 rows,
                 columns,
                 object : PtyProcessListener {
@@ -254,6 +257,7 @@ class TerminalSessionService : Service() {
                                 machine.markTerminated(sessionId, exitCode, "PRoot process exited")
                             }
                         }
+                        runCatching { launchPlan?.cleanupResources() }
                         record.lease.close()
                         publishState(record)
                         publishExit(record, exitCode)
@@ -287,9 +291,12 @@ class TerminalSessionService : Service() {
             if (machine.snapshot.value.isActive) {
                 runCatching { machine.fail(sessionId, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, error.message ?: "PTY start failed") }
             }
+            runCatching { launchPlan?.cleanupResources() }
             record.lease.close()
             sessions.remove(sessionId, record)
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, error.message ?: error.javaClass.simpleName)
+            val errorCode = (error as? com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException)?.code
+                ?: RuntimeIpcProtocol.ERROR_PTY_START_FAILED
+            sendError(replyTo, request, errorCode, error.message ?: error.javaClass.simpleName)
         }
     }
 
