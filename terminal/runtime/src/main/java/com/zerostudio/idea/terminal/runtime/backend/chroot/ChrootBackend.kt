@@ -215,10 +215,18 @@ class ChrootBackend(
             }
         }
 
-        val guestCommand = if (supplied.isNotEmpty()) {
+        val guestEntry = if (supplied.isNotEmpty()) {
             "exec " + supplied.joinToString(" ", transform = ::shellQuote)
         } else {
             """
+            if [ -n "${'$'}{TERMIX_SHELL:-}" ] && [ -x "${'$'}TERMIX_SHELL" ]; then exec "${'$'}TERMIX_SHELL" -l
+            elif [ -x /bin/bash ]; then exec /bin/bash -l
+            elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l
+            else exec /bin/sh -l
+            fi
+            """.trimIndent()
+        }
+        val bootstrap = """
             set -eu
             export HOME="${'$'}{TERMIX_ROOTFS_HOME:-/root}"
             export TERM="${'$'}{TERM:-xterm-256color}" LANG="${'$'}{LANG:-C.UTF-8}"
@@ -232,14 +240,9 @@ class ChrootBackend(
             fi
             mkdir -p "${'$'}HOME" 2>/dev/null || true
             cd "${'$'}HOME" 2>/dev/null || cd /
-            if [ -n "${'$'}{TERMIX_SHELL:-}" ] && [ -x "${'$'}TERMIX_SHELL" ]; then exec "${'$'}TERMIX_SHELL" -l
-            elif [ -x /bin/bash ]; then exec /bin/bash -l
-            elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l
-            else exec /bin/sh -l
-            fi
-            """.trimIndent()
-        }
-        return listOf(shell, if (shell.endsWith("bash")) "-lc" else "-c", guestCommand)
+            $guestEntry
+        """.trimIndent()
+        return listOf(shell, if (shell.endsWith("bash")) "-lc" else "-c", bootstrap)
     }
 
     private fun createHelperScript(
