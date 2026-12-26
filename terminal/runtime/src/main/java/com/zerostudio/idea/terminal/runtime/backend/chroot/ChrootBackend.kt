@@ -155,13 +155,13 @@ class ChrootBackend(
     ): String {
         val rootfsPath = shellQuote(rootfs.absolutePath)
         val commandLine = guestCommand.joinToString(" ", transform = ::shellQuote)
-        val exports = environment.map { entry ->
+        val exports = environment.mapNotNull { entry ->
             val key = entry.substringBefore('=')
             val value = entry.substringAfter('=')
             if (!key.matches(ENVIRONMENT_NAME)) {
                 throw TerminalBackendException.InvalidArguments("Invalid guest environment variable: $key")
             }
-            "export $key=${shellQuote(value)}"
+            if (key in HOST_ONLY_ENVIRONMENT_KEYS) null else "export $key=${shellQuote(value)}"
         }
         return buildString {
             appendLine("#!/system/bin/sh")
@@ -175,6 +175,7 @@ class ChrootBackend(
             appendLine("mount --make-rprivate / || { echo 'Unable to make mount namespace private' >&2; exit 126; }")
             appendLine("cleanup() {")
             listOf(
+                "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
                 "dev/tty", "dev/ptmx", "sdcard", "storage", "opt/zerostudio", "dev/shm", "dev/pts", "sys", "proc",
             ).forEach { relative ->
@@ -228,5 +229,10 @@ class ChrootBackend(
     private companion object {
         val SESSION_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")
         val ENVIRONMENT_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
+        val HOST_ONLY_ENVIRONMENT_KEYS = setOf(
+            "HOME", "PATH", "LD_LIBRARY_PATH", "TMPDIR", "PREFIX", "BIN",
+            "TERMIX_PREFIX", "NATIVE_LIB_DIR", "LINKER", "PROOT_LOADER",
+            "PROOT_LOADER_32", "PROOT_TMP_DIR", "PROROOT_TMP_DIR",
+        )
     }
 }
