@@ -19,10 +19,12 @@ import java.nio.charset.StandardCharsets
  * Rootfs directory contents are not copied or owned by this registry.
  */
 class RootfsRegistry(context: Context) {
-    private val directory = File(context.applicationContext.filesDir, "LinuxSystem/rootfs-registry")
+    private val applicationContext = context.applicationContext
+    private val directory = File(applicationContext.filesDir, "LinuxSystem/rootfs-registry")
     private val registryFile = AtomicFile(File(directory, "installed-rootfs.json"))
     private val lockFile = File(directory, "registry.lock")
-    private val managedRootfsDirectory = File(context.applicationContext.filesDir, "LinuxSystem")
+    private val managedRootfsDirectory = File(applicationContext.filesDir, "LinuxSystem")
+    private val leaseManager = RootfsLeaseManager(managedRootfsDirectory)
 
     init {
         check(directory.exists() || directory.mkdirs()) {
@@ -77,12 +79,19 @@ class RootfsRegistry(context: Context) {
         writeAll(records)
     }
 
-    fun remove(rootfsId: String): Boolean = withRegistryLock {
-        val records = readAll().toMutableMap()
-        val removed = records.remove(rootfsId) != null
-        if (removed) writeAll(records)
-        removed
-    }
+    /**
+     * Removes the catalog entry only while holding exclusive Rootfs ownership.
+     * Physical deletion must use the same exclusive lease around the delete.
+     */
+    fun remove(rootfsId: String): Boolean =
+        leaseManager.acquireExclusive(rootfsId).use {
+            withRegistryLock {
+                val records = readAll().toMutableMap()
+                val removed = records.remove(rootfsId) != null
+                if (removed) writeAll(records)
+                removed
+            }
+        }
 
     private fun readAll(): Map<String, InstalledRootfs> {
         val json = try {
