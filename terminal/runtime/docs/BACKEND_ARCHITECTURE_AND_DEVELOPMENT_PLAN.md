@@ -1,0 +1,131 @@
+# Terminal Linux Backend Architecture and Development Plan
+
+## Goals
+
+The terminal runtime supports independent Linux execution backends. Backend selection, preparation, launch, monitoring, and teardown are owned by the backend implementation selected for the installed Rootfs. The session service owns only the PTY transport, session state, IPC, and shared Rootfs lease. It must not embed backend-specific command construction.
+
+Supported backend identifiers:
+
+- `proot`: the in-tree `:terminal:proot` executable, loaded through the Android system linker.
+- `proroot`: the separately installed PRORoot runtime, with its own executable, validation, environment and lifecycle.
+- `chroot`: a privileged Linux rootfs execution backend. It is available only after explicit user consent and successful root-manager authorization.
+
+Android's `sh` or shell is not a selectable Linux backend. A root helper may use the command protocol required by `su -c`; that is a narrowly scoped privileged bootstrap mechanism, not a guest runtime and not a fallback backend.
+
+## Module and package boundaries
+
+All implementations live below `:terminal:runtime` and use separate packages:
+
+- `backend/api`: stable backend IDs, immutable launch request/plan contracts, capability declarations, backend interface, registry and typed failures.
+- `backend/proot`: only PRoot binary validation, Android linker invocation, PRoot argument policy, temporary directory and environment.
+- `backend/proroot`: only PRORoot installation validation, binary invocation, temporary directory and environment.
+- `backend/chroot`: root consent gate, standard-su authorization, root capability checks, mount namespace setup, bind mounts, chroot command construction, and reverse-order teardown.
+- `service`: backend-neutral session/PTY lifecycle and IPC. It resolves a backend from the persisted Rootfs backend ID and delegates launch-plan creation.
+- `rootfs`: Rootfs catalog, integrity validation, installation, leases and persistent metadata. The metadata backend ID is authoritative; no silent backend fallback is allowed.
+
+Each backend must have independent source files and tests. Backend code must not import another backend implementation. Shared code is restricted to the API contracts and carefully reviewed low-level utilities.
+
+## Backend contract
+
+A backend receives a validated Rootfs ID and canonical Rootfs directory, app-private files directory, native library directory, working directory, environment entries, requested backend arguments and terminal dimensions. It returns a launch plan containing the exact executable, argv (excluding argv[0]), environment and working directory. The service starts the PTY from that plan and does not reinterpret backend arguments.
+
+Backend IDs are persisted values. Unknown IDs fail closed. A Rootfs installed for one backend cannot be started by another backend unless a separate explicit migration/re-registration operation validates compatibility.
+
+## PRoot
+
+- Use only the packaged `libproot.so` from the app native library directory.
+- Load it through the Android system linker (`linker64` on 64-bit devices, otherwise `linker`).
+- Preserve the existing `init-glibc-host.sh` behavior: Rootfs selection, usr-merge repair, runtime library preparation, Android/guest mounts, distribution bootstrap, environment files, guest working directory and interactive shell startup.
+- Do not download a second PRoot implementation from terminal:app.
+- Validate that the arguments select the registered Rootfs and reject caller-controlled executable paths.
+- Use PRoot-specific temporary storage and `--kill-on-exit` semantics.
+
+## PRORoot
+
+- Resolve only the PRORoot installation under the app-private runtime directory.
+- Validate its executable, version metadata and architecture independently from PRoot.
+- Use its own environment variables and temporary directory.
+- Keep PRORoot-specific argument and mount behavior in its package. Do not prepend Android linker or PRoot-only flags unless the PRORoot contract explicitly requires them.
+- No automatic fallback to PRoot if PRORoot is missing or invalid.
+
+## Chroot and root-manager compatibility
+
+The app must display a clear explanation before any root request: Chroot grants a root manager the ability to execute a privileged Linux environment, mount guest filesystems and expose selected host devices. The user must explicitly confirm. Only then may the runtime invoke the standard `su -c` authorization protocol.
+
+Compatibility is protocol-based rather than vendor-app-based. Probe known `su` executable locations and use the common `su -c <command>` interface. This covers Magisk, KernelSU, APatch and other managers that expose a compatible su binary. Do not claim support for a manager that does not expose a compatible interface. Do not silently install, patch, or change the device's root configuration.
+
+Before chroot launch:
+
+1. Confirm the explicit consent state for this launch.
+2. Request root through `su` and verify the returned effective UID is exactly 0.
+3. Verify required commands and kernel facilities.
+4. Establish a private mount namespace (or an equivalent verified isolated namespace). If unavailable, refuse to mount; never modify the device's global mount tree as a fallback.
+5. Validate the Rootfs path, architecture, executable guest init/shell and required directories.
+6. Prepare only the required mounts: proc, sysfs, dev, devpts, and explicitly selected bind mounts. Never mount all host storage by default.
+7. Apply restrictive mount flags where supported (for example, nosuid/nodev/noexec where compatible with the specific mount).
+8. Execute the guest entry point through `chroot`; do not treat Android's shell as the guest.
+9. On normal exit, cancellation, service death or error, terminate the root process group and unmount in reverse order inside the private namespace. Keep the Rootfs shared lease until process and mount cleanup are confirmed.
+
+The root backend must expose capability/preflight results so the UI can explain unsupported devices. A successful `su` prompt alone is not proof that mount namespaces, required filesystems or the guest architecture are usable.
+
+## Shared lifecycle and isolation
+
+- `:terminal:runtime`'s isolated session process owns PTY descriptors, backend process handles, mount namespace handles, output readers and Rootfs shared leases.
+- MainActivity and Compose UI own only a Runtime Client and presentation state.
+- Deployment and session services remain separate processes.
+- Session exit must signal the process group, wait for child/helper termination, close PTY descriptors and reader/waiter threads, run backend teardown, then release the Rootfs lease.
+- If cleanup cannot be confirmed, retain an explicit failed/orphaned state and do not report resources as released.
+- A service restart cannot resurrect an old shell whose process was terminated. Persist metadata and report ORPHANED; create a new session only after explicit user action.
+- Output buffering is currently in-memory; persistence of session metadata does not imply terminal scrollback persistence.
+
+## Development phases and acceptance criteria
+
+### Phase 0 — Contract and documentation
+- Define backend IDs, launch request/plan, capability and error contracts.
+- Document backend isolation, root authorization, security model and test matrix.
+- Acceptance: no backend imports another backend implementation; unknown backend IDs fail closed.
+
+### Phase 1 — Non-root backends
+- Implement independent PRoot and PRORoot adapters.
+- Validate executable paths, architecture, Rootfs argument and backend-specific environment.
+- Add unit tests for valid and invalid paths, wrong Rootfs, missing binaries, unsupported IDs and environment validation.
+- Acceptance: each backend produces only its own launch plan and never falls back to another backend.
+
+### Phase 2 — Chroot authorization and preflight
+- Implement explicit consent gate and standard-su probe.
+- Verify UID 0, required commands, namespace isolation and filesystem support.
+- Add tests with a fake su runner; never require a rooted CI device for unit tests.
+- Acceptance: no su process starts without explicit consent; denial, timeout and unsupported su are typed failures.
+
+### Phase 3 — Chroot execution
+- Implement isolated mount namespace, minimal mount plan, guest chroot execution and reverse-order teardown.
+- Add failure rollback for every mount step.
+- Acceptance: no host-global mount changes; no untracked mount survives cancellation or process exit.
+
+### Phase 4 — Session service integration
+- Resolve the backend by RootfsRegistry metadata.
+- Replace PRoot-only service checks with registry lookup and backend launch-plan delegation.
+- Extend IPC with backend-specific safe configuration fields; do not accept arbitrary executable paths or shell commands.
+- Acceptance: service contains no backend-specific command assembly.
+
+### Phase 5 — UI and onboarding
+- Add backend selector based on installed/compatible backend metadata.
+- Chroot selection opens the consent explanation before root authorization.
+- Display preflight, authorization, mount, start, running and cleanup states.
+- Acceptance: Android shell/sh is not shown as an execution backend.
+
+### Phase 6 — Runtime verification
+- JVM tests for every backend contract and failure path.
+- Android instrumentation for PTY, Binder, process-group cleanup and FD/thread closure.
+- Rooted-device matrix for Magisk, KernelSU, APatch and generic standard-su environments.
+- Rootfs matrix for Ubuntu/Debian and supported architectures.
+- Acceptance: CI reports, rooted-device evidence and mount/process/FD checks are recorded separately. A passing unit test is not evidence of real chroot support.
+
+## Security invariants
+
+- Never interpolate untrusted input into a privileged shell command without a dedicated, tested POSIX quoting function; prefer fixed helper arguments and validated canonical paths.
+- Never accept arbitrary executable paths over IPC.
+- Never use global mount operations as a fallback when namespace isolation fails.
+- Never run chroot automatically on app startup.
+- Never retain root authority in MainActivity or UI objects.
+- Never claim root access, chroot, mount cleanup or backend support without runtime evidence.
