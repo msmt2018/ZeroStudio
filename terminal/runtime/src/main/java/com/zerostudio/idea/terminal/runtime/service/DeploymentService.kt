@@ -6,8 +6,8 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
@@ -24,7 +24,8 @@ class DeploymentService : Service() {
     private val snapshotLock = Any()
     private var snapshot = DeploymentSnapshot()
 
-    private val messenger = Messenger(IncomingHandler())
+    private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
+    private val messenger = Messenger(IncomingHandler(ipcThread.looper))
 
     override fun onCreate() {
         super.onCreate()
@@ -45,6 +46,7 @@ class DeploymentService : Service() {
     }
 
     override fun onDestroy() {
+        ipcThread.quitSafely()
         super.onDestroy()
     }
 
@@ -67,7 +69,7 @@ class DeploymentService : Service() {
         }
     }
 
-    private inner class IncomingHandler : Handler(Looper.getMainLooper()) {
+    private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
         override fun handleMessage(message: Message) {
             val replyTo = message.replyTo ?: return
             val request = message.data ?: Bundle()
