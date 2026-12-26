@@ -176,7 +176,6 @@ class ChrootBackend(
             appendLine("cleanup() {")
             listOf(
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
-                "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
                 "dev/tty", "dev/ptmx", "sdcard", "storage", "opt/zerostudio", "dev/shm", "dev/pts", "sys", "proc",
             ).forEach { relative ->
                 appendLine("  umount \"\$ROOTFS/$relative\" 2>/dev/null || true")
@@ -199,9 +198,18 @@ class ChrootBackend(
                 appendLine("[ -e /dev/$device ] || { echo 'Required host device /dev/$device is missing' >&2; exit 126; }")
                 appendLine("mount --bind /dev/$device \"\$ROOTFS/dev/$device\"")
             }
+            appendLine("mkdir -p \"\$ROOTFS/etc/profile.d\"")
+            appendLine("cat > \"\$ROOTFS/etc/profile.d/zerostudio-environment.sh\" <<'ZEROSTUDIO_PROFILE'")
+            appendLine("if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi")
+            appendLine("if [ -n \"\${TERMIX_ENV_FILE:-}\" ] && [ -f \"\$TERMIX_ENV_FILE\" ]; then . \"\$TERMIX_ENV_FILE\"; fi")
+            appendLine("if [ -n \"\${TERMIX_ROOTFS_COMMAND:-}\" ]; then /bin/bash -lc \"\$TERMIX_ROOTFS_COMMAND\"; unset TERMIX_ROOTFS_COMMAND; fi")
+            appendLine("ZEROSTUDIO_PROFILE")
             exports.forEach(::appendLine)
-            appendLine("export HOME=\${HOME:-/root}")
-            appendLine("export PATH=\${PATH:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}")
+            appendLine("export HOME=\"\${TERMIX_ROOTFS_HOME:-/root}\"")
+            appendLine("export TERM=\"\${TERM:-xterm-256color}\" LANG=\"\${LANG:-C.UTF-8}\"")
+            appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp")
+            appendLine("unset LD_LIBRARY_PATH")
+            appendLine("cd /")
             appendLine("cd /")
             appendLine("chroot \"\$ROOTFS\" $commandLine")
             appendLine("exit \$?")
