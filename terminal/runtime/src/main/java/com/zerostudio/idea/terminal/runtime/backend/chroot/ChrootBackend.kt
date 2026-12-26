@@ -214,7 +214,19 @@ class ChrootBackend(
         } else {
             """
             set -eu
-            export HOME="${'
+            export HOME="${'$'}{TERMIX_ROOTFS_HOME:-/root}"
+            export TERM="${'$'}{TERM:-xterm-256color}" LANG="${'$'}{LANG:-C.UTF-8}"
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp
+            if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi
+            if [ -n "${'$'}{TERMIX_ENV_FILE:-}" ] && [ -f "${'$'}TERMIX_ENV_FILE" ]; then . "${'$'}TERMIX_ENV_FILE"; fi
+            if [ -n "${'$'}{TERMIX_ROOTFS_COMMAND:-}" ]; then
+              if [ -x /bin/bash ]; then /bin/bash -lc "${'$'}TERMIX_ROOTFS_COMMAND"
+              else /bin/sh -c "${'$'}TERMIX_ROOTFS_COMMAND"; fi
+              unset TERMIX_ROOTFS_COMMAND
+            fi
+            mkdir -p "${'$'}HOME" 2>/dev/null || true
+            cd "${'$'}HOME" 2>/dev/null || cd /
+            if [ -n "${'$'}{TERMIX_SHELL:-}" ] && [ -x "${'$'}TERMIX_SHELL" ]; then exec "${'$'}TERMIX_SHELL" -l
             elif [ -x /bin/bash ]; then exec /bin/bash -l
             elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l
             else exec /bin/sh -l
