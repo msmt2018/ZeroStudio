@@ -45,7 +45,8 @@ import java.util.concurrent.atomic.AtomicLong
 class TerminalSessionService : Service() {
     private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
     private val registry by lazy { RootfsRegistry(applicationContext) }
-    private val backendRegistry by lazy { TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend(), ChrootBackend())) }
+    private val chrootBackend by lazy { ChrootBackend() }
+    private val backendRegistry by lazy { TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend(), chrootBackend)) }
     private val leaseManager by lazy { RootfsLeaseManager(File(filesDir, "LinuxSystem")) }
     private val sessions = ConcurrentHashMap<String, RuntimeSession>()
     private val startupExecutor = Executors.newSingleThreadExecutor { runnable ->
@@ -203,6 +204,15 @@ class TerminalSessionService : Service() {
         }
         if (backendId == null) {
             sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Unsupported terminal backend: ${requestedBackendValue ?: rootfs.backendId}")
+            return
+        }
+        if (backendId != TerminalBackendId.CHROOT && chrootBackend.hasOrphanedNamespaces(filesDir)) {
+            sendError(
+                replyTo,
+                request,
+                "CHROOT_NAMESPACE_ORPHANED",
+                "A previous Chroot session left an isolated mount namespace. Select Chroot and confirm root access to recover it before starting another backend.",
+            )
             return
         }
         val args = request.getStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS)?.toList().orEmpty()
