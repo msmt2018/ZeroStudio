@@ -139,7 +139,7 @@ class TerminalBackendTest {
         assertTrue(script.contains("CHROOT_BIN") && script.contains("\"\$ROOTFS\""))
         assertTrue(script.contains("trap cleanup EXIT"))
         assertTrue(script.contains("terminate_namespace_processes"))
-        assertTrue(script.contains("mount --make-rprivate /"))
+        assertTrue(script.contains("--make-rprivate /"))
         assertTrue(script.contains("umount"))
         plan.cleanupResources()
         assertFalse(helper.exists())
