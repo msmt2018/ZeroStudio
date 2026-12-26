@@ -343,7 +343,7 @@ class ChrootBackend(
         return directory.listFiles().orEmpty().any { marker ->
             marker.isFile &&
                 marker.name.endsWith(".mntns") &&
-                marker.absolutePath !in activeNamespaceMarkers
+                runCatching { marker.canonicalPath }.getOrNull() !in activeNamespaceMarkers
         }
     }
 
@@ -355,7 +355,11 @@ class ChrootBackend(
 
     private fun recoverOrphanedNamespaces(su: File, directory: File) {
         directory.listFiles().orEmpty()
-            .filter { it.isFile && it.name.endsWith(".mntns") && it.absolutePath !in activeNamespaceMarkers }
+            .filter {
+                it.isFile &&
+                    it.name.endsWith(".mntns") &&
+                    runCatching { it.canonicalPath }.getOrNull() !in activeNamespaceMarkers
+            }
             .forEach { marker ->
                 cleanupOrphanedNamespace(su, marker)
                 recoveredSessionIds.add(marker.name.removeSuffix(".mntns"))
