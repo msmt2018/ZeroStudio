@@ -14,6 +14,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
 import me.rerere.workspace.ProotShellRunner
 import me.rerere.workspace.RootfsInstallStage
 import me.rerere.workspace.RootfsInstaller
@@ -26,6 +27,10 @@ import me.rerere.workspace.WorkspaceManager
  * tar extraction, staging/rollback and distribution bootstrap behavior. Its
  * Workspace is rooted below files/LinuxSystem so the installed guest survives
  * the deployment process and can be reopened by TerminalSessionService.
+ *
+ * An exclusive Rootfs lease covers installation, activation and final integrity
+ * verification. Session processes use shared leases for the lifetime of their
+ * PRoot process trees, preventing replacement while a guest is running.
  */
 class RootfsInstallationEngine(
     context: Context,
@@ -33,6 +38,7 @@ class RootfsInstallationEngine(
 ) : DeploymentEngine {
     private val applicationContext = context.applicationContext
     private val linuxSystemDirectory = File(applicationContext.filesDir, "LinuxSystem")
+    private val leaseManager = RootfsLeaseManager(linuxSystemDirectory)
     private val workspaceManager = WorkspaceManager(
         baseDir = linuxSystemDirectory,
         shellRunner = ProotShellRunner(File(applicationContext.applicationInfo.nativeLibraryDir)),
@@ -53,122 +59,135 @@ class RootfsInstallationEngine(
             "Only the verified PRoot deployment backend is currently supported"
         }
 
-        emit(DeploymentEngineEvent.PhaseChanged(
-            DeploymentPhase.PREPARING,
-            "Preparing ${request.distribution} ${request.release} Rootfs",
-        ))
+        val writeLease = withContext(Dispatchers.IO) {
+            runInterruptible {
+                leaseManager.acquireExclusive(request.rootfsId)
+            }
+        }
+        try {
+            emit(
+                DeploymentEngineEvent.PhaseChanged(
+                    DeploymentPhase.PREPARING,
+                    "Preparing ${request.distribution} ${request.release} Rootfs",
+                ),
+            )
 
-        val progressEvents = Channel<DeploymentEngineEvent>(Channel.UNLIMITED)
-        var previousStage: RootfsInstallStage? = null
-        val worker = async(Dispatchers.IO) {
-            try {
-                runInterruptible {
-                    installer.install(
-                        root = request.rootfsId,
-                        url = request.archiveUrl,
-                        expectedSha256 = request.expectedSha256,
-                    ) { progress ->
-                        val stageChanged = previousStage != progress.stage
-                        if (stageChanged && progress.stage == RootfsInstallStage.EXTRACTING &&
-                            previousStage == RootfsInstallStage.DOWNLOADING
-                        ) {
-                            progressEvents.trySend(
-                                DeploymentEngineEvent.PhaseChanged(
-                                    DeploymentPhase.VERIFYING_ARCHIVE,
-                                    "Verifying Rootfs archive checksum",
-                                ),
-                            )
-                        }
-                        if (stageChanged && progress.stage == RootfsInstallStage.INITIALIZING) {
-                            progressEvents.trySend(
-                                DeploymentEngineEvent.PhaseChanged(
-                                    DeploymentPhase.INSTALLING_ROOTFS,
-                                    "Activating and preparing Rootfs filesystem",
-                                ),
-                            )
-                        }
-                        if (stageChanged) {
-                            val phase = when (progress.stage) {
-                                RootfsInstallStage.DOWNLOADING -> DeploymentPhase.DOWNLOADING_ROOTFS
-                                RootfsInstallStage.EXTRACTING -> DeploymentPhase.EXTRACTING_ROOTFS
-                                RootfsInstallStage.INITIALIZING -> DeploymentPhase.INITIALIZING_ENVIRONMENT
-                                RootfsInstallStage.INSTALLED -> DeploymentPhase.VERIFYING_ROOTFS
+            val progressEvents = Channel<DeploymentEngineEvent>(Channel.UNLIMITED)
+            var previousStage: RootfsInstallStage? = null
+            val worker = async(Dispatchers.IO) {
+                try {
+                    runInterruptible {
+                        installer.install(
+                            root = request.rootfsId,
+                            url = request.archiveUrl,
+                            expectedSha256 = request.expectedSha256,
+                        ) { progress ->
+                            val stageChanged = previousStage != progress.stage
+                            if (stageChanged && progress.stage == RootfsInstallStage.EXTRACTING &&
+                                previousStage == RootfsInstallStage.DOWNLOADING
+                            ) {
+                                progressEvents.trySend(
+                                    DeploymentEngineEvent.PhaseChanged(
+                                        DeploymentPhase.VERIFYING_ARCHIVE,
+                                        "Verifying Rootfs archive checksum",
+                                    ),
+                                )
                             }
-                            val message = when (progress.stage) {
-                                RootfsInstallStage.DOWNLOADING -> "Downloading Rootfs archive"
-                                RootfsInstallStage.EXTRACTING -> "Extracting Rootfs archive"
-                                RootfsInstallStage.INITIALIZING -> progress.currentEntry
-                                    ?: "Initializing Linux environment"
-                                RootfsInstallStage.INSTALLED -> "Rootfs installation completed; verifying guest layout"
+                            if (stageChanged && progress.stage == RootfsInstallStage.INITIALIZING) {
+                                progressEvents.trySend(
+                                    DeploymentEngineEvent.PhaseChanged(
+                                        DeploymentPhase.INSTALLING_ROOTFS,
+                                        "Activating and preparing Rootfs filesystem",
+                                    ),
+                                )
                             }
-                            progressEvents.trySend(
-                                DeploymentEngineEvent.PhaseChanged(phase, message),
-                            )
-                            previousStage = progress.stage
-                        }
+                            if (stageChanged) {
+                                val phase = when (progress.stage) {
+                                    RootfsInstallStage.DOWNLOADING -> DeploymentPhase.DOWNLOADING_ROOTFS
+                                    RootfsInstallStage.EXTRACTING -> DeploymentPhase.EXTRACTING_ROOTFS
+                                    RootfsInstallStage.INITIALIZING -> DeploymentPhase.INITIALIZING_ENVIRONMENT
+                                    RootfsInstallStage.INSTALLED -> DeploymentPhase.VERIFYING_ROOTFS
+                                }
+                                val message = when (progress.stage) {
+                                    RootfsInstallStage.DOWNLOADING -> "Downloading Rootfs archive"
+                                    RootfsInstallStage.EXTRACTING -> "Extracting Rootfs archive"
+                                    RootfsInstallStage.INITIALIZING -> progress.currentEntry
+                                        ?: "Initializing Linux environment"
+                                    RootfsInstallStage.INSTALLED -> "Rootfs installation completed; verifying guest layout"
+                                }
+                                progressEvents.trySend(
+                                    DeploymentEngineEvent.PhaseChanged(phase, message),
+                                )
+                                previousStage = progress.stage
+                            }
 
-                        val shouldPublishProgress = progress.stage != RootfsInstallStage.EXTRACTING ||
-                            progress.entriesExtracted == 1 || progress.entriesExtracted % 32 == 0
-                        if (shouldPublishProgress) {
-                            val deploymentProgress = when (progress.stage) {
-                                RootfsInstallStage.DOWNLOADING -> DeploymentProgress(
-                                    completedBytes = progress.bytesRead,
-                                    totalBytes = progress.totalBytes,
-                                )
-                                RootfsInstallStage.EXTRACTING -> DeploymentProgress(
-                                    completedSteps = progress.entriesExtracted,
-                                )
-                                RootfsInstallStage.INITIALIZING -> DeploymentProgress(
-                                    completedSteps = progress.entriesExtracted,
-                                )
-                                RootfsInstallStage.INSTALLED -> DeploymentProgress(
-                                    completedSteps = 1,
-                                    totalSteps = 1,
+                            val shouldPublishProgress = progress.stage != RootfsInstallStage.EXTRACTING ||
+                                progress.entriesExtracted == 1 || progress.entriesExtracted % 32 == 0
+                            if (shouldPublishProgress) {
+                                val deploymentProgress = when (progress.stage) {
+                                    RootfsInstallStage.DOWNLOADING -> DeploymentProgress(
+                                        completedBytes = progress.bytesRead,
+                                        totalBytes = progress.totalBytes,
+                                    )
+                                    RootfsInstallStage.EXTRACTING -> DeploymentProgress(
+                                        completedSteps = progress.entriesExtracted,
+                                    )
+                                    RootfsInstallStage.INITIALIZING -> DeploymentProgress(
+                                        completedSteps = progress.entriesExtracted,
+                                    )
+                                    RootfsInstallStage.INSTALLED -> DeploymentProgress(
+                                        completedSteps = 1,
+                                        totalSteps = 1,
+                                    )
+                                }
+                                progressEvents.trySend(
+                                    DeploymentEngineEvent.ProgressChanged(
+                                        progress = deploymentProgress,
+                                        message = when (progress.stage) {
+                                            RootfsInstallStage.DOWNLOADING -> {
+                                                val total = progress.totalBytes?.let { " / $it bytes" }.orEmpty()
+                                                "Downloaded ${progress.bytesRead}$total"
+                                            }
+                                            RootfsInstallStage.EXTRACTING -> progress.currentEntry
+                                                ?: "Extracted ${progress.entriesExtracted} entries"
+                                            RootfsInstallStage.INITIALIZING -> "Initializing Linux environment"
+                                            RootfsInstallStage.INSTALLED -> "Rootfs installation ready for final verification"
+                                        },
+                                    ),
                                 )
                             }
-                            progressEvents.trySend(
-                                DeploymentEngineEvent.ProgressChanged(
-                                    progress = deploymentProgress,
-                                    message = when (progress.stage) {
-                                        RootfsInstallStage.DOWNLOADING -> {
-                                            val total = progress.totalBytes?.let { " / $it bytes" }.orEmpty()
-                                            "Downloaded ${progress.bytesRead}$total"
-                                        }
-                                        RootfsInstallStage.EXTRACTING -> progress.currentEntry
-                                            ?: "Extracted ${progress.entriesExtracted} entries"
-                                        RootfsInstallStage.INITIALIZING -> "Initializing Linux environment"
-                                        RootfsInstallStage.INSTALLED -> "Rootfs installation ready for final verification"
-                                    },
-                                ),
-                            )
                         }
                     }
+                } finally {
+                    progressEvents.close()
                 }
-            } finally {
-                progressEvents.close()
             }
-        }
 
-        try {
-            for (event in progressEvents) {
-                emit(event)
+            try {
+                for (event in progressEvents) {
+                    emit(event)
+                }
+                worker.await()
+            } catch (error: Throwable) {
+                worker.cancel()
+                throw error
             }
-            worker.await()
-        } catch (error: Throwable) {
-            worker.cancel()
-            throw error
-        }
 
-        val installedDirectory = workspaceManager.linuxDir(request.rootfsId).canonicalFile
-        integrityVerifier.verify(installedDirectory, request)
-        emit(DeploymentEngineEvent.Log(
-            DeploymentLogLevel.INFO,
-            "Verified ${request.distribution} ${request.release} (${request.architecture}) Rootfs",
-        ))
-        DeploymentEngineResult.Installed(
-            rootfsPath = installedDirectory.absolutePath,
-            verified = true,
-        )
+            val installedDirectory = workspaceManager.linuxDir(request.rootfsId).canonicalFile
+            integrityVerifier.verify(installedDirectory, request)
+            emit(
+                DeploymentEngineEvent.Log(
+                    DeploymentLogLevel.INFO,
+                    "Verified ${request.distribution} ${request.release} (${request.architecture}) Rootfs",
+                ),
+            )
+            DeploymentEngineResult.Installed(
+                rootfsPath = installedDirectory.absolutePath,
+                verified = true,
+            )
+        } finally {
+            writeLease.close()
+        }
     }
 
     private fun validateRequest(request: DeploymentRequest) {
