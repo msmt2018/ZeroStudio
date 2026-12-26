@@ -30,7 +30,7 @@ data class RootAccessResult(
  * The probe command is a constant and contains no caller-controlled input.
  */
 fun interface RootAccessRequester {
-    fun requestRootAccess(userConfirmed: Boolean, timeoutMillis: Long = 30_000L): RootAccessResult
+    fun requestRootAccess(userConfirmed: Boolean, timeoutMillis: Long = 60_000L): RootAccessResult
 }
 
 class RootAccessCoordinator(
@@ -136,7 +136,7 @@ class RootAccessCoordinator(
     }
 
     private companion object {
-        const val DEFAULT_TIMEOUT_MILLIS = 30_000L
+        const val DEFAULT_TIMEOUT_MILLIS = 60_000L
         const val MAX_DIAGNOSTIC_CHARS = 512
         val DEFAULT_SU_CANDIDATES = listOf(
             "/system/bin/su",
