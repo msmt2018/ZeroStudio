@@ -22,6 +22,7 @@ class RootfsRegistry(context: Context) {
     private val directory = File(context.applicationContext.filesDir, "LinuxSystem/rootfs-registry")
     private val registryFile = AtomicFile(File(directory, "installed-rootfs.json"))
     private val lockFile = File(directory, "registry.lock")
+    private val managedRootfsDirectory = File(context.applicationContext.filesDir, "LinuxSystem")
 
     init {
         check(directory.exists() || directory.mkdirs()) {
@@ -50,7 +51,12 @@ class RootfsRegistry(context: Context) {
 
     fun registerInstalled(rootfs: InstalledRootfs) = withRegistryLock {
         require(rootfs.status == RootfsInstallStatus.INSTALLED && rootfs.verified)
-        require(File(rootfs.absolutePath).isDirectory) {
+        val rootfsDirectory = File(rootfs.absolutePath).canonicalFile
+        val managedDirectory = managedRootfsDirectory.canonicalFile
+        require(rootfsDirectory.path.startsWith(managedDirectory.path + File.separator)) {
+            "Rootfs path must be inside the managed LinuxSystem directory"
+        }
+        require(rootfsDirectory.isDirectory) {
             "Rootfs directory does not exist: ${rootfs.absolutePath}"
         }
         val records = readAll().toMutableMap()
@@ -124,15 +130,19 @@ class RootfsRegistry(context: Context) {
         }
     }
 
-    private inline fun <T> withRegistryLock(block: () -> T): T {
+    private fun <T> withRegistryLock(block: () -> T): T = synchronized(processLock) {
         FileOutputStream(lockFile, true).use { lockStream ->
             val channel: FileChannel = lockStream.channel
             val lock: FileLock = channel.lock()
             try {
-                return block()
+                block()
             } finally {
                 lock.release()
             }
         }
+    }
+
+    private companion object {
+        val processLock = Any()
     }
 }
