@@ -345,7 +345,7 @@ extract_ubuntu_rootfs() {
   # meaningful for an unprivileged Android app-private installation.
   run_rootfs_runtime -0 --link2symlink -r / -w / \
     -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
-    /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpfom '$ROOTFS_ARCHIVE' --exclude=dev --exclude=./dev && mkdir -p dev/pts dev/shm"
+    /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -x -p -o -m -f '$ROOTFS_ARCHIVE' --exclude=dev --exclude=./dev && mkdir -p dev/pts dev/shm"
   normalize_l2s_hardlinks
   repair_usrmerge_links
 }
