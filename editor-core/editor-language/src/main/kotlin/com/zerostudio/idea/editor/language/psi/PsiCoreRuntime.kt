@@ -406,12 +406,7 @@ class PsiAstElement private constructor(
 
   fun findElementAt(offset: Int): PsiElement? {
     val target = tree.findDeepestNodeAt(offset) ?: return null
-    var cursor: PsiAstNode? = target
-    while (cursor != null) {
-      wrappers[cursor]?.let { return it }
-      cursor = tree.findParentOf(cursor)
-    }
-    return wrapPath(target)
+    return wrapperFor(target)
   }
 
   override fun replaceText(range: PsiTextRange, newText: String): PsiElement {
