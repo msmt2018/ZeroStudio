@@ -8,6 +8,32 @@ import org.junit.Test
 
 class WorkspaceRuntimeTest {
     @Test
+    fun workspaceCanUseItsRootDirectoryAsTheGuestRootfs() {
+        val base = Files.createTempDirectory("workspace-rootfs").toFile()
+        val manager = WorkspaceManager(
+            baseDir = base,
+            config = WorkspaceConfig(linuxDirectoryName = "."),
+        )
+
+        val rootfs = manager.linuxDir("ubuntu-noble-arm64")
+
+        assertEquals(File(base, "ubuntu-noble-arm64").canonicalFile, rootfs.canonicalFile)
+        manager.ensureWorkspace("ubuntu-noble-arm64")
+        assertTrue(rootfs.isDirectory)
+    }
+
+    @Test
+    fun defaultWorkspaceKeepsTheNestedLinuxDirectory() {
+        val base = Files.createTempDirectory("workspace-default").toFile()
+        val manager = WorkspaceManager(baseDir = base)
+
+        assertEquals(
+            File(base, "ubuntu-noble-arm64/linux").canonicalFile,
+            manager.linuxDir("ubuntu-noble-arm64").canonicalFile,
+        )
+    }
+
+    @Test
     fun chrootLaunchContainsSharedMountsEnvironmentAndCleanup() {
         val temp = Files.createTempDirectory("workspace-runtime").toFile()
         try {
