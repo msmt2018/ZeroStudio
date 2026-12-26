@@ -10,20 +10,34 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Message
 import android.os.Messenger
+import android.system.OsConstants
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsLeaseManager
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
+import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
+import com.zerostudio.idea.terminal.runtime.session.TerminalSessionSnapshot
+import com.zerostudio.idea.terminal.runtime.session.TerminalSessionStateMachine
+import com.zerostudio.idea.terminal.terminal.PtyProcess
+import com.zerostudio.idea.terminal.terminal.PtyProcessListener
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Dedicated process boundary for PRoot and interactive Linux sessions.
+ * Owns interactive Linux processes in the isolated :terminal_sessions process.
  *
- * This service reads only committed Rootfs registry records. The actual PTY
- * process adapter is migrated in a later slice; requests are rejected until
- * that adapter is installed.
+ * UI clients only exchange primitive Messenger messages. No TerminalSession,
+ * PTY descriptor, process handle, StateFlow or Rootfs lease crosses the process
+ * boundary. The Rootfs shared lease remains held until the PTY descriptor and
+ * output reader have both been closed.
  */
 class TerminalSessionService : Service() {
-    private val registry by lazy { RootfsRegistry(applicationContext) }
     private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
-    private val messenger = Messenger(IncomingHandler(ipcThread.looper))
+    private val registry by lazy { RootfsRegistry(applicationContext) }
+    private val leaseManager by lazy { RootfsLeaseManager(File(filesDir, "LinuxSystem")) }
+    private val sessions = ConcurrentHashMap<String, RuntimeSession>()
+    private val messenger by lazy { Messenger(IncomingHandler(ipcThread.looper)) }
 
     override fun onCreate() {
         super.onCreate()
@@ -44,6 +58,24 @@ class TerminalSessionService : Service() {
     }
 
     override fun onDestroy() {
+        val active = sessions.values.toList()
+        val cleanup = Thread({
+            active.forEach { session ->
+                runCatching { session.process?.close() }
+                if (!session.machine.snapshot.value.isTerminal) {
+                    runCatching {
+                        if (session.machine.snapshot.value.phase == TerminalSessionPhase.RUNNING) {
+                            session.machine.transition(session.sessionId, TerminalSessionPhase.STOPPING, "Service is shutting down")
+                        }
+                    }
+                }
+                if (session.process?.isAlive != true) {
+                    runCatching { session.lease.close() }
+                }
+            }
+        }, "terminal-runtime-shutdown")
+        cleanup.start()
+        runCatching { cleanup.join(SHUTDOWN_WAIT_MILLIS) }
         ipcThread.quitSafely()
         super.onDestroy()
     }
@@ -69,53 +101,398 @@ class TerminalSessionService : Service() {
 
     private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
         override fun handleMessage(message: Message) {
-            val replyTo = message.replyTo ?: return
+            val replyTo = message.replyTo
             val request = message.data ?: Bundle()
-            val response = Message.obtain(null, RuntimeIpcProtocol.MSG_RESULT)
-            response.data = Bundle().apply {
-                putString(RuntimeIpcProtocol.KEY_REQUEST_ID, request.getString(RuntimeIpcProtocol.KEY_REQUEST_ID))
-            }
-
             when (message.what) {
-                RuntimeIpcProtocol.MSG_LIST_ROOTFS -> {
-                    val ids = runCatching { registry.listInstalled().map { it.rootfsId } }
-                    if (ids.isSuccess) {
-                        response.data.putStringArrayList(RuntimeIpcProtocol.KEY_ROOTFS_IDS, ArrayList(ids.getOrThrow()))
-                        response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
-                    } else {
-                        response.what = RuntimeIpcProtocol.MSG_ERROR
-                        response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, "ROOTFS_REGISTRY_READ_FAILED")
-                        response.data.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, ids.exceptionOrNull()?.message)
-                    }
-                }
-                RuntimeIpcProtocol.MSG_START_SESSION -> {
-                    val rootfsId = request.getString(RuntimeIpcProtocol.KEY_ROOTFS_ID)
-                    val rootfs = rootfsId?.let { runCatching { registry.findInstalled(it) }.getOrNull() }
-                    if (rootfs == null) {
-                        response.what = RuntimeIpcProtocol.MSG_ERROR
-                        response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, RuntimeIpcProtocol.ERROR_ROOTFS_NOT_FOUND)
-                        response.data.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, "No verified installed Rootfs matches the requested id")
-                    } else {
-                        response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, false)
-                        response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, RuntimeIpcProtocol.ERROR_ENGINE_NOT_CONFIGURED)
-                        response.data.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, "PRoot/PTY session adapter has not been migrated yet")
-                    }
-                }
-                RuntimeIpcProtocol.MSG_STOP_SESSION -> {
-                    response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
-                }
-                else -> {
-                    response.what = RuntimeIpcProtocol.MSG_ERROR
-                    response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, RuntimeIpcProtocol.ERROR_INVALID_REQUEST)
+                RuntimeIpcProtocol.MSG_LIST_ROOTFS -> listRootfs(replyTo, request)
+                RuntimeIpcProtocol.MSG_START_SESSION -> startSession(replyTo, request)
+                RuntimeIpcProtocol.MSG_STOP_SESSION -> stopSession(replyTo, request)
+                RuntimeIpcProtocol.MSG_WRITE_SESSION -> writeSession(replyTo, request)
+                RuntimeIpcProtocol.MSG_RESIZE_SESSION -> resizeSession(replyTo, request)
+                RuntimeIpcProtocol.MSG_SIGNAL_SESSION -> signalSession(replyTo, request)
+                RuntimeIpcProtocol.MSG_SUBSCRIBE_SESSION -> subscribe(replyTo, request)
+                RuntimeIpcProtocol.MSG_UNSUBSCRIBE_SESSION -> unsubscribe(replyTo, request)
+                RuntimeIpcProtocol.MSG_ACK_SESSION_OUTPUT -> acknowledgeOutput(replyTo, request)
+                else -> sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "Unknown terminal runtime request")
+            }
+        }
+    }
+
+    private fun listRootfs(replyTo: Messenger?, request: Bundle) {
+        if (replyTo == null) return
+        runCatching { registry.listInstalled().map { it.rootfsId } }
+            .onSuccess { ids ->
+                sendResult(replyTo, request) {
+                    putStringArrayList(RuntimeIpcProtocol.KEY_ROOTFS_IDS, ArrayList(ids))
+                    putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
                 }
             }
+            .onFailure { error ->
+                sendError(replyTo, request, "ROOTFS_REGISTRY_READ_FAILED", error.message ?: "Unable to read Rootfs registry")
+            }
+    }
 
-            runCatching { replyTo.send(response) }
+    private fun startSession(replyTo: Messenger?, request: Bundle) {
+        if (replyTo == null) return
+        val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)?.takeIf(String::isNotBlank)
+        val rootfsId = request.getString(RuntimeIpcProtocol.KEY_ROOTFS_ID)?.takeIf(String::isNotBlank)
+        if (sessionId == null || rootfsId == null) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "session_id and rootfs_id are required")
+            return
         }
+        if (sessions.containsKey(sessionId)) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_EXISTS, "Session already exists: $sessionId")
+            return
+        }
+
+        val rootfs = runCatching { registry.findInstalled(rootfsId) }.getOrNull()
+        if (rootfs == null) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_ROOTFS_NOT_FOUND, "No verified Rootfs matches $rootfsId")
+            return
+        }
+        if (!rootfs.backendId.equals("proot", ignoreCase = true)) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Unsupported terminal backend: \${rootfs.backendId}")
+            return
+        }
+
+        val executable = File(applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
+        val nativeDirectory = File(applicationInfo.nativeLibraryDir).canonicalFile
+        if (!executable.isFile || !executable.canExecute() ||
+            !executable.path.startsWith(nativeDirectory.path + File.separator)
+        ) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Bundled PRoot executable is missing or not executable")
+            return
+        }
+
+        val args = request.getStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS)?.toTypedArray() ?: emptyArray()
+        if (!containsRootfsArgument(args, rootfs.absolutePath)) {
+            sendError(
+                replyTo,
+                request,
+                RuntimeIpcProtocol.ERROR_INVALID_REQUEST,
+                "PRoot arguments must explicitly select the registered Rootfs path",
+            )
+            return
+        }
+        val workingDirectory = request.getString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY)
+            ?.takeIf(String::isNotBlank)
+            ?: filesDir.absolutePath
+        val environment = request.getStringArrayList(RuntimeIpcProtocol.KEY_ENVIRONMENT)?.toTypedArray() ?: emptyArray()
+        if (environment.any { !it.substringBefore('=', "").matches(ENVIRONMENT_NAME) || '=' !in it }) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "Environment entries must use KEY=value syntax")
+            return
+        }
+        val rows = request.getInt(RuntimeIpcProtocol.KEY_ROWS, DEFAULT_ROWS).coerceIn(2, MAX_ROWS)
+        val columns = request.getInt(RuntimeIpcProtocol.KEY_COLUMNS, DEFAULT_COLUMNS).coerceIn(2, MAX_COLUMNS)
+
+        val machine = TerminalSessionStateMachine()
+        val lease = try {
+            machine.begin(sessionId, rootfsId)
+            machine.transition(sessionId, TerminalSessionPhase.ACQUIRING_ROOTFS, "Acquiring Rootfs shared lease")
+            leaseManager.acquireShared(rootfsId)
+        } catch (error: Throwable) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_ROOTFS_BUSY, error.message ?: "Unable to acquire Rootfs lease")
+            return
+        }
+
+        val record = RuntimeSession(sessionId, rootfsId, machine, lease)
+        if (sessions.putIfAbsent(sessionId, record) != null) {
+            lease.close()
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_EXISTS, "Session already exists: $sessionId")
+            return
+        }
+        record.subscribers.add(replyTo)
+
+        try {
+            machine.transition(sessionId, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing PRoot runtime")
+            machine.transition(sessionId, TerminalSessionPhase.STARTING_PTY, "Creating PTY and starting PRoot")
+            val process = PtyProcess.start(
+                executable.absolutePath,
+                workingDirectory,
+                args,
+                environment,
+                rows,
+                columns,
+                object : PtyProcessListener {
+                    override fun onProcessStarted(processId: Int, processGroupId: Int) {
+                        machine.attachProcess(sessionId, processId, processGroupId)
+                        publishState(record)
+                    }
+
+                    override fun onOutput(data: ByteArray, length: Int) {
+                        publishOutput(record, data, length)
+                    }
+
+                    override fun onProcessExited(processId: Int, exitCode: Int) {
+                        val snapshot = machine.snapshot.value
+                        if (snapshot.isActive) {
+                            runCatching {
+                                machine.markTerminated(sessionId, exitCode, "PRoot process exited")
+                            }
+                        }
+                        record.lease.close()
+                        publishState(record)
+                        publishExit(record, exitCode)
+                    }
+
+                    override fun onProcessError(processId: Int, message: String, cause: Throwable?) {
+                        val snapshot = machine.snapshot.value
+                        if (snapshot.isActive) {
+                            runCatching { machine.fail(sessionId, "PTY_IO_ERROR", message) }
+                        }
+                        publishState(record)
+                        record.process?.signal(OsConstants.SIGKILL)
+                    }
+                },
+            )
+            record.process = process
+            publishState(record)
+            sendResult(replyTo, request) {
+                putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+                putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+                putInt(RuntimeIpcProtocol.KEY_PROCESS_ID, process.processId)
+                putInt(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID, process.processGroupId)
+            }
+        } catch (error: Throwable) {
+            if (machine.snapshot.value.isActive) {
+                runCatching { machine.fail(sessionId, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, error.message ?: "PTY start failed") }
+            }
+            record.lease.close()
+            sessions.remove(sessionId, record)
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, error.message ?: error.javaClass.simpleName)
+        }
+    }
+
+    private fun stopSession(replyTo: Messenger?, request: Bundle) {
+        val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)
+        val record = sessionId?.let(sessions::get)
+        if (record == null) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_FOUND, "Session does not exist")
+            return
+        }
+        val current = record.machine.snapshot.value
+        if (current.isActive && current.phase != TerminalSessionPhase.STOPPING) {
+            runCatching {
+                record.machine.transition(sessionId, TerminalSessionPhase.STOPPING, "Stopping PTY process group")
+            }.onFailure {
+                sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_RUNNING, it.message ?: "Session cannot be stopped")
+                return
+            }
+        }
+        val process = record.process
+        if (process == null) {
+            record.lease.close()
+            sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+            return
+        }
+        process.close()
+        if (process.isAlive) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_RUNNING, "PTY process did not terminate; Rootfs lease is retained")
+        } else {
+            sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+        }
+    }
+
+    private fun writeSession(replyTo: Messenger?, request: Bundle) {
+        val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)
+        val record = sessionId?.let(sessions::get)
+        val bytes = request.getByteArray(RuntimeIpcProtocol.KEY_INPUT_BYTES)
+        if (record == null || record.process?.isAlive != true) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_RUNNING, "Session is not running")
+            return
+        }
+        if (bytes == null) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "input_bytes is required")
+            return
+        }
+        runCatching { record.process?.write(bytes, 0, bytes.size) }
+            .onSuccess { sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) } }
+            .onFailure { sendError(replyTo, request, "PTY_WRITE_FAILED", it.message ?: "Unable to write PTY input") }
+    }
+
+    private fun resizeSession(replyTo: Messenger?, request: Bundle) {
+        val record = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)?.let(sessions::get)
+        val process = record?.process
+        if (process == null || !process.isAlive) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_RUNNING, "Session is not running")
+            return
+        }
+        runCatching {
+            process.resize(
+                request.getInt(RuntimeIpcProtocol.KEY_ROWS, DEFAULT_ROWS).coerceIn(2, MAX_ROWS),
+                request.getInt(RuntimeIpcProtocol.KEY_COLUMNS, DEFAULT_COLUMNS).coerceIn(2, MAX_COLUMNS),
+                request.getInt(RuntimeIpcProtocol.KEY_CELL_WIDTH, 0).coerceAtLeast(0),
+                request.getInt(RuntimeIpcProtocol.KEY_CELL_HEIGHT, 0).coerceAtLeast(0),
+            )
+        }.onSuccess {
+            sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+        }.onFailure {
+            sendError(replyTo, request, "PTY_RESIZE_FAILED", it.message ?: "Unable to resize PTY")
+        }
+    }
+
+    private fun signalSession(replyTo: Messenger?, request: Bundle) {
+        val record = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)?.let(sessions::get)
+        val process = record?.process
+        val signal = request.getInt(RuntimeIpcProtocol.KEY_SIGNAL, -1)
+        val allowedSignals = setOf(
+            OsConstants.SIGINT,
+            OsConstants.SIGTERM,
+            OsConstants.SIGKILL,
+            OsConstants.SIGSTOP,
+            OsConstants.SIGCONT,
+            OsConstants.SIGHUP,
+        )
+        if (process == null || !process.isAlive) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_RUNNING, "Session is not running")
+            return
+        }
+        if (signal !in allowedSignals) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "Signal is not allowed")
+            return
+        }
+        if (process.signal(signal)) {
+            sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+        } else {
+            sendError(replyTo, request, "PTY_SIGNAL_FAILED", "Unable to signal PTY process group")
+        }
+    }
+
+    private fun subscribe(replyTo: Messenger?, request: Bundle) {
+        val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)
+        val record = sessionId?.let(sessions::get)
+        if (replyTo == null || record == null) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_FOUND, "Session does not exist")
+            return
+        }
+        record.subscribers.add(replyTo)
+        sendSnapshot(replyTo, record.machine.snapshot.value)
+    }
+
+    private fun unsubscribe(replyTo: Messenger?, request: Bundle) {
+        val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)
+        val record = sessionId?.let(sessions::get)
+        if (record != null && replyTo != null) record.subscribers.remove(replyTo)
+        sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+    }
+
+    private fun acknowledgeOutput(replyTo: Messenger?, request: Bundle) {
+        sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+    }
+
+    private fun publishOutput(record: RuntimeSession, data: ByteArray, length: Int) {
+        if (length <= 0 || length > RuntimeIpcProtocol.MAX_IPC_OUTPUT_CHUNK_BYTES) return
+        val sequence = record.outputSequence.incrementAndGet()
+        record.subscribers.forEach { subscriber ->
+            val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT)
+            message.data = Bundle().apply {
+                putString(RuntimeIpcProtocol.KEY_SESSION_ID, record.sessionId)
+                putLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, sequence)
+                putByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES, data.copyOf(length))
+            }
+            try {
+                subscriber.send(message)
+            } catch (_: android.os.RemoteException) {
+                record.subscribers.remove(subscriber)
+            }
+        }
+    }
+
+    private fun publishState(record: RuntimeSession) {
+        val snapshot = record.machine.snapshot.value
+        record.subscribers.forEach { subscriber -> sendSnapshot(subscriber, snapshot) }
+    }
+
+    private fun sendSnapshot(target: Messenger, snapshot: TerminalSessionSnapshot) {
+        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_STATE)
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, snapshot.sessionId)
+            putString(RuntimeIpcProtocol.KEY_ROOTFS_ID, snapshot.rootfsId)
+            putString(RuntimeIpcProtocol.KEY_PHASE, snapshot.phase.name)
+            putLong(RuntimeIpcProtocol.KEY_REVISION, snapshot.revision)
+            putString(RuntimeIpcProtocol.KEY_MESSAGE, snapshot.message)
+            snapshot.processId?.let { putInt(RuntimeIpcProtocol.KEY_PROCESS_ID, it) }
+            snapshot.processGroupId?.let { putInt(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID, it) }
+            snapshot.exitCode?.let { putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, it) }
+            snapshot.errorCode?.let { putString(RuntimeIpcProtocol.KEY_ERROR_CODE, it) }
+            snapshot.errorMessage?.let { putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, it) }
+        }
+        try {
+            target.send(message)
+        } catch (_: android.os.RemoteException) {
+            sessions[snapshot.sessionId]?.subscribers?.remove(target)
+        }
+    }
+
+    private fun publishExit(record: RuntimeSession, exitCode: Int) {
+        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_EXITED)
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, record.sessionId)
+            putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, exitCode)
+        }
+        record.subscribers.forEach { subscriber ->
+            try {
+                subscriber.send(message)
+            } catch (_: android.os.RemoteException) {
+                record.subscribers.remove(subscriber)
+            }
+        }
+    }
+
+    private fun sendResult(target: Messenger?, request: Bundle, fill: Bundle.() -> Unit = {}) {
+        if (target == null) return
+        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_RESULT)
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_REQUEST_ID, request.getString(RuntimeIpcProtocol.KEY_REQUEST_ID))
+            fill()
+        }
+        try {
+            target.send(message)
+        } catch (_: android.os.RemoteException) {
+            Unit
+        }
+    }
+
+    private fun sendError(target: Messenger?, request: Bundle, code: String, description: String) {
+        if (target == null) return
+        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_ERROR)
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_REQUEST_ID, request.getString(RuntimeIpcProtocol.KEY_REQUEST_ID))
+            putString(RuntimeIpcProtocol.KEY_ERROR_CODE, code)
+            putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, description)
+        }
+        try {
+            target.send(message)
+        } catch (_: android.os.RemoteException) {
+            Unit
+        }
+    }
+
+    private fun containsRootfsArgument(arguments: Array<String>, rootfsPath: String): Boolean =
+        arguments.indices.any { index ->
+            arguments[index] == "-r" && arguments.getOrNull(index + 1) == rootfsPath
+        }
+
+    private class RuntimeSession(
+        val sessionId: String,
+        val rootfsId: String,
+        val machine: TerminalSessionStateMachine,
+        val lease: RootfsLeaseManager.Lease,
+    ) {
+        @Volatile
+        var process: PtyProcess? = null
+        val outputSequence = AtomicLong(0L)
+        val subscribers = CopyOnWriteArraySet<Messenger>()
     }
 
     companion object {
         const val ACTION_START = "com.zerostudio.idea.terminal.runtime.action.START_TERMINAL_SESSION_SERVICE"
         private const val NOTIFICATION_ID = 7311
+        private const val DEFAULT_ROWS = 24
+        private const val DEFAULT_COLUMNS = 80
+        private const val MAX_ROWS = 512
+        private const val MAX_COLUMNS = 512
+        private const val SHUTDOWN_WAIT_MILLIS = 4_500L
+        private val ENVIRONMENT_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
     }
 }
