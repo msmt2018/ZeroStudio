@@ -105,8 +105,12 @@ class ChrootBackend(
             cleanupAction = {
                 try {
                     if (namespaceMarker.isFile) cleanupOrphanedNamespace(su, namespaceMarker)
-                    helper.delete()
-                    namespaceMarker.delete()
+                    if (helper.exists() && !helper.delete()) {
+                        throw TerminalBackendException.RuntimeUnavailable("Unable to remove Chroot helper file")
+                    }
+                    if (namespaceMarker.exists() && !namespaceMarker.delete()) {
+                        throw TerminalBackendException.RuntimeUnavailable("Unable to remove Chroot namespace marker")
+                    }
                 } finally {
                     activeNamespaceMarkers.remove(namespaceMarker.absolutePath)
                 }
@@ -214,7 +218,13 @@ class ChrootBackend(
             export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp
             if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi
             if [ -n "\${TERMIX_ENV_FILE:-}" ] && [ -f "\$TERMIX_ENV_FILE" ]; then . "\$TERMIX_ENV_FILE"; fi
-            if [ -n "\${TERMIX_ROOTFS_COMMAND:-}" ]; then /bin/bash -lc "\$TERMIX_ROOTFS_COMMAND"; unset TERMIX_ROOTFS_COMMAND; fi
+            if [ -n "\${TERMIX_ROOTFS_COMMAND:-}" ]; then
+              if [ -x /bin/bash ]; then /bin/bash -lc "\$TERMIX_ROOTFS_COMMAND"
+              else /bin/sh -c "\$TERMIX_ROOTFS_COMMAND"; fi
+              unset TERMIX_ROOTFS_COMMAND
+            fi
+            mkdir -p "\$HOME" 2>/dev/null || true
+            cd "\$HOME" 2>/dev/null || cd /
             if [ -n "\${TERMIX_SHELL:-}" ] && [ -x "\$TERMIX_SHELL" ]; then exec "\$TERMIX_SHELL" -l
             elif [ -x /bin/bash ]; then exec /bin/bash -l
             elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l
@@ -222,7 +232,7 @@ class ChrootBackend(
             fi
             """.trimIndent()
         }
-        return listOf(shell, "-lc", guestCommand)
+        return listOf(shell, if (shell.endsWith("bash")) "-lc" else "-c", guestCommand)
     }
 
     private fun createHelperScript(
