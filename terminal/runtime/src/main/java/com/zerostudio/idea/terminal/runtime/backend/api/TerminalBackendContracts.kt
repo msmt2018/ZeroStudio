@@ -25,6 +25,7 @@ data class RootfsBackendLaunchRequest(
     val environment: List<String>,
     val rows: Int,
     val columns: Int,
+    val architecture: String = "unknown",
     val rootAccessConfirmed: Boolean = false,
     val guestCommand: List<String> = emptyList(),
     val launcherScript: File? = null,
