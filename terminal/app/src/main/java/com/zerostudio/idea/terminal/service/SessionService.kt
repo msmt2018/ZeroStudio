@@ -210,25 +210,24 @@ class SessionService : Service() {
             val rootfsLease = rootfsId?.let(rootfsLeaseManager::acquireShared)
             return try {
                 MkSession.createSession(
-                context = context.applicationContext,
-                sessionClient = client,
-                session_id = id,
-                workingMode = workingMode,
-                initialCommand = initialCommand,
-                environmentOverrides = environmentOverrides,
-                runInitialCommandOnHost = runInitialCommandOnHost,
-                forceRootfsLauncher = forceRootfsLauncher,
-            ).also {
-                sessions[id] = it
-                rootfsLease?.let { lease -> rootfsLeases[id] = lease }
-                sessionOrder.add(id)
-                sessionList[id] = workingMode
-                sessionTitles[id] = ""
-                // Restore persisted custom name if exists
-                com.zerostudio.idea.terminal.settings.Settings.getCustomSessionName(id)?.let { name ->
-                    sessionCustomNames[id] = name
-                }
-                updateNotification()
+                    context = context.applicationContext,
+                    sessionClient = client,
+                    session_id = id,
+                    workingMode = workingMode,
+                    initialCommand = initialCommand,
+                    environmentOverrides = environmentOverrides,
+                    runInitialCommandOnHost = runInitialCommandOnHost,
+                    forceRootfsLauncher = forceRootfsLauncher,
+                ).also { session ->
+                    sessions[id] = session
+                    rootfsLease?.let { lease -> rootfsLeases[id] = lease }
+                    sessionOrder.add(id)
+                    sessionList[id] = workingMode
+                    sessionTitles[id] = ""
+                    com.zerostudio.idea.terminal.settings.Settings.getCustomSessionName(id)?.let { name ->
+                        sessionCustomNames[id] = name
+                    }
+                    updateNotification()
                 }
             } catch (failure: Throwable) {
                 rootfsLease?.close()
