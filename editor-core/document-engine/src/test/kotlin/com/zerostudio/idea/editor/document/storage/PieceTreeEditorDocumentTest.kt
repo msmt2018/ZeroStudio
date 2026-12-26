@@ -38,6 +38,10 @@ class PieceTreeEditorDocumentTest {
         ),
       )
       assertTrue(applied is EditApplyResult.Applied)
+      assertEquals(
+        DocumentVersion(initialVersion.value + 1L),
+        document.version,
+      )
       assertEquals(1, notifications)
       assertEquals("AXé", document.snapshot().use { snapshot ->
         runBlocking { snapshot.read(TextRange(TextOffset(0), TextOffset(4))).text }
@@ -78,6 +82,7 @@ class PieceTreeEditorDocumentTest {
       group.commit()
       group.commit()
 
+      assertEquals(DocumentVersion(base.value + 1L), document.version)
       assertEquals(1, document.history.state.undoStepCount)
       assertEquals("AbcD", document.snapshot().use { snapshot ->
         runBlocking { snapshot.read(TextRange(TextOffset(0), TextOffset(4))).text }
