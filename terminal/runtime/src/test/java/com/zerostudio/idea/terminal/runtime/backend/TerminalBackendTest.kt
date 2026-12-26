@@ -21,7 +21,7 @@ import org.junit.Test
 class TerminalBackendTest {
     @Test
     fun registryResolvesOnlyExplicitBackendIds() {
-        val registry = TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend()))
+        val registry = TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend(), ChrootBackend()))
         assertEquals(TerminalBackendId.PROOT, registry.require("proot").id)
         assertEquals(TerminalBackendId.PROROOT, registry.require("proroot").id)
         try {
@@ -94,6 +94,24 @@ class TerminalBackendTest {
             backend.createLaunchPlan(fixture.request(native = fixture.directory("native"), rootConfirmed = false))
             fail("Chroot must require explicit consent")
         } catch (expected: TerminalBackendException.PermissionRequired) {
+            assertFalse(requested)
+        }
+    }
+
+    @Test
+    fun chrootRejectsUnsupportedArchitectureBeforeRootPrompt() {
+        val fixture = Fixture()
+        var requested = false
+        val requester = RootAccessRequester { _, _ ->
+            requested = true
+            RootAccessResult(RootAccessStatus.GRANTED, File("/system/bin/su"), 0)
+        }
+        try {
+            ChrootBackend(requester, deviceArchitectures = listOf("x86_64")).createLaunchPlan(
+                fixture.request(native = fixture.directory("native"), rootConfirmed = true),
+            )
+            fail("Chroot must reject an incompatible Rootfs architecture")
+        } catch (expected: TerminalBackendException.InvalidRootfs) {
             assertFalse(requested)
         }
     }
