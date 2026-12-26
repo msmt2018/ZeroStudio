@@ -77,5 +77,6 @@ object RuntimeIpcProtocol {
     const val ERROR_PTY_START_FAILED = "PTY_START_FAILED"
     const val ERROR_ROOTFS_BUSY = "ROOTFS_BUSY"
 
+    const val MAX_IPC_INPUT_CHUNK_BYTES = 16 * 1024
     const val MAX_IPC_OUTPUT_CHUNK_BYTES = 16 * 1024
 }
