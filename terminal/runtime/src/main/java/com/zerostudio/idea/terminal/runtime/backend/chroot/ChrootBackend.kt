@@ -15,7 +15,7 @@ import java.io.File
  * mount namespace and then enters the selected Rootfs with chroot.
  */
 class ChrootBackend(
-    private val rootAccessCoordinator: RootAccessCoordinator = RootAccessCoordinator(),
+    private val rootAccessCoordinator: RootAccessRequester = RootAccessCoordinator(),
 ) : RootfsExecutionBackend {
     override val id = TerminalBackendId.CHROOT
     override val capabilities = TerminalBackendCapabilities(
