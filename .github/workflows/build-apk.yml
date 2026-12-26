@@ -480,9 +480,11 @@ jobs:
               echo "::endgroup::"
               if [ "$result" -ne 0 ]; then status=1; fi
             }
-            # Instrumentation tests belong to the main Android application build.
-            # build-deps is a dependency composite build, not a second app test target.
-            run_gradle ./gradlew --max-workers=2 connectedCheck
+            # Rootfs catalog asset loading is an Android platform integration test:
+            # run its module task explicitly so the packaged AssetManager/Brotli path
+            # is verified even if aggregate task wiring changes.
+            # connectedCheck then runs the remaining application/library instrumentation suite.
+            run_gradle ./gradlew --max-workers=2 :core:rootfs-catalog:connectedDebugAndroidTest connectedCheck
             exit "$status"
 
 
