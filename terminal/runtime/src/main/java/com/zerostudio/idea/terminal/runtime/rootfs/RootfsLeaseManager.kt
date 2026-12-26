@@ -6,18 +6,20 @@ import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
 import java.nio.file.StandardOpenOption
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Coordinates Rootfs readers and writers across Android processes.
  *
  * Session processes hold a shared lease for the lifetime of every process that
- * can access the guest filesystem. Deployment and destructive registry
- * operations hold an exclusive lease. Kernel locks are released automatically
- * after process death, so stale PID records are not required.
+ * can access the guest filesystem. Deployment holds an exclusive lease.
+ * Kernel locks are released automatically after process death, so stale PID
+ * records and heartbeat cleanup are not required.
  *
  * Java rejects overlapping locks within one process, including shared locks.
- * All local readers therefore share one OS shared lock and a local reference
- * count. Exclusive ownership is also tracked locally before attempting a lock.
+ * Local readers therefore share one OS shared lock and a reference count.
+ * Lock acquisition is serialized per Rootfs, not globally, so a blocked writer
+ * for one distribution cannot stall unrelated sessions.
  */
 class RootfsLeaseManager(linuxSystemDirectory: File) {
     private val lockDirectory = File(linuxSystemDirectory.canonicalFile, ".runtime-locks")
@@ -28,11 +30,28 @@ class RootfsLeaseManager(linuxSystemDirectory: File) {
         }
     }
 
-    fun acquireShared(rootfsId: String): Lease = acquire(rootfsId, shared = true)
+    /**
+     * Acquires a shared session lease without blocking the calling thread.
+     * A Rootfs currently being installed is rejected so this can be called from
+     * the terminal service's session-creation path without risking an ANR.
+     */
+    fun acquireShared(rootfsId: String): Lease = acquire(rootfsId, shared = true, wait = false)
 
-    fun acquireExclusive(rootfsId: String): Lease = acquire(rootfsId, shared = false)
+    /** Acquires exclusive ownership; callers must invoke this from an IO thread. */
+    fun acquireExclusive(rootfsId: String): Lease = acquire(rootfsId, shared = false, wait = true)
 
-    private fun acquire(rootfsId: String, shared: Boolean): Lease {
+    /**
+     * Attempts exclusive ownership without waiting. Useful for UI-facing
+     * catalog removal paths where blocking the caller would be unsafe.
+     */
+    fun tryAcquireExclusive(rootfsId: String): Lease? =
+        acquireOrNull(rootfsId, shared = false, wait = false)
+
+    private fun acquire(rootfsId: String, shared: Boolean, wait: Boolean): Lease =
+        acquireOrNull(rootfsId, shared, wait)
+            ?: throw IllegalStateException("Rootfs is currently in use or being modified: $rootfsId")
+
+    private fun acquireOrNull(rootfsId: String, shared: Boolean, wait: Boolean): Lease? {
         require(rootfsId.matches(ROOTFS_ID_PATTERN)) {
             "Rootfs id contains unsupported characters"
         }
@@ -41,24 +60,18 @@ class RootfsLeaseManager(linuxSystemDirectory: File) {
             "Rootfs lock path escaped its managed directory"
         }
 
-        synchronized(processMonitor) {
-            val key = lockFile.absolutePath
+        val key = lockFile.absolutePath
+        val monitor = lockMonitors.computeIfAbsent(key) { Any() }
+        synchronized(monitor) {
             if (shared) {
-                check(key !in localExclusiveLocks) {
-                    "Rootfs is currently being modified in this process"
-                }
+                if (key in localExclusiveLocks) return null
                 val current = localSharedLocks[key]
                 if (current != null) {
                     current.references += 1
                     return Lease(this, key, shared = true, channel = null, fileLock = null)
                 }
             } else {
-                check(localSharedLocks[key] == null) {
-                    "Rootfs is currently leased by a session in this process"
-                }
-                check(key !in localExclusiveLocks) {
-                    "Rootfs already has an exclusive lease in this process"
-                }
+                if (localSharedLocks[key] != null || key in localExclusiveLocks) return null
             }
 
             val channel = FileChannel.open(
@@ -68,7 +81,14 @@ class RootfsLeaseManager(linuxSystemDirectory: File) {
                 StandardOpenOption.WRITE,
             )
             try {
-                val fileLock = channel.lock(0L, Long.MAX_VALUE, shared)
+                val fileLock = if (wait) {
+                    channel.lock(0L, Long.MAX_VALUE, shared)
+                } else {
+                    channel.tryLock(0L, Long.MAX_VALUE, shared) ?: run {
+                        channel.close()
+                        return null
+                    }
+                }
                 if (shared) {
                     localSharedLocks[key] = SharedLockState(channel, fileLock, references = 1)
                     return Lease(this, key, shared = true, channel = null, fileLock = null)
@@ -83,7 +103,8 @@ class RootfsLeaseManager(linuxSystemDirectory: File) {
     }
 
     private fun release(lease: Lease) {
-        synchronized(processMonitor) {
+        val monitor = lockMonitors.computeIfAbsent(lease.key) { Any() }
+        synchronized(monitor) {
             if (lease.shared) {
                 val state = localSharedLocks[lease.key] ?: return
                 state.references -= 1
@@ -126,9 +147,9 @@ class RootfsLeaseManager(linuxSystemDirectory: File) {
     )
 
     private companion object {
-        val processMonitor = Any()
-        val localSharedLocks = mutableMapOf<String, SharedLockState>()
-        val localExclusiveLocks = mutableSetOf<String>()
+        val lockMonitors = ConcurrentHashMap<String, Any>()
+        val localSharedLocks = ConcurrentHashMap<String, SharedLockState>()
+        val localExclusiveLocks = ConcurrentHashMap.newKeySet<String>()
         val ROOTFS_ID_PATTERN = Regex("[A-Za-z0-9._-]{1,128}")
     }
 }
