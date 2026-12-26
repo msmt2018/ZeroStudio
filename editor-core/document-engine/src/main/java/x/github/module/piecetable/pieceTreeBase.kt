@@ -295,6 +295,35 @@ internal class PieceTreeBase {
     // Bumped by every change of the content (insert, delete, setEOL). Not reset by create(), so
     // compact() and setEOL() keep counting up; snapshots record it.
     private var _versionId: Int = 0
+    /** Nested content mutations are committed as one externally visible document version. */
+    private var _versionChangeBatchDepth: Int = 0
+    private var _versionChangePending: Boolean = false
+
+    private fun markVersionChanged() {
+        if (_versionChangeBatchDepth > 0) {
+            _versionChangePending = true
+        } else {
+            _versionId++
+        }
+    }
+
+    /**
+     * Groups primitive tree mutations (for example delete + insert) into one logical version
+     * transition. The version is advanced once even if a mutation throws after changing content.
+     */
+    internal fun <T> withSingleVersionChange(action: () -> T): T {
+        val isOuterBatch = _versionChangeBatchDepth == 0
+        _versionChangeBatchDepth++
+        try {
+            return action()
+        } finally {
+            _versionChangeBatchDepth--
+            if (isOuterBatch && _versionChangePending) {
+                _versionChangePending = false
+                _versionId++
+            }
+        }
+    }
     private var _EOLLength: Int = 0
     // True when every line break in the document is _EOL. Several read paths take a shortcut
     // based on it (cut _EOLLength chars instead of scanning for \r / \n), so it must only be
@@ -482,7 +511,7 @@ internal class PieceTreeBase {
     }
 
     fun setEOL(newEOL: String) {
-        this._versionId++
+        this.markVersionChanged()
         this._EOL = newEOL
         this._EOLLength = this._EOL.length
         this.normalizeEOL(newEOL)
@@ -710,7 +739,7 @@ internal class PieceTreeBase {
             throw IndexOutOfBoundsException("offset: $offset, length: ${this._length}")
         }
 
-        this._versionId++
+        this.markVersionChanged()
         this._EOLNormalized = this._EOLNormalized && eolNormalized
         this._lastVisitedLine = VisitedLine(0, "")
 
@@ -1466,7 +1495,7 @@ internal class PieceTreeBase {
             throw IndexOutOfBoundsException("offset: $offset, length: ${this._length}")
         }
 
-        this._versionId++
+        this.markVersionChanged()
         this._EOLNormalized = this._EOLNormalized && eolNormalized
         this._lastVisitedLine = VisitedLine(0, "")
         var value = text
@@ -1595,7 +1624,7 @@ internal class PieceTreeBase {
             )
         }
 
-        this._versionId++
+        this.markVersionChanged()
         this._lastVisitedLine = VisitedLine(0, "")
 
         // validated above and the tree is not empty, so both offsets are always found
