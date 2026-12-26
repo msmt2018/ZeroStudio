@@ -300,16 +300,24 @@ class ChrootBackend(
             appendLine("    [ \"\$namespace_id\" = \"\$NAMESPACE_ID\" ] || continue")
             appendLine("    kill -KILL \"\$pid\" 2>/dev/null || true")
             appendLine("  done")
+            appendLine("  for proc_entry in /proc/[0-9]*; do")
+            appendLine("    [ -d \"\$proc_entry\" ] || continue")
+            appendLine("    pid=\${proc_entry##*/}")
+            appendLine("    [ \"\$pid\" = \"\$\$\" ] && continue")
+            appendLine("    namespace_id=\$(\"\$READLINK_BIN\" \"\$proc_entry/ns/mnt\" 2>/dev/null || true)")
+            appendLine("    [ \"\$namespace_id\" = \"\$NAMESPACE_ID\" ] && return 1")
+            appendLine("  done")
+            appendLine("  return 0")
             appendLine("}")
             appendLine("cleanup() {")
-            appendLine("  terminate_namespace_processes")
-            appendLine("  rm -f \"\$NAMESPACE_MARKER\"")
+            appendLine("  terminate_namespace_processes || { echo 'Unable to terminate every process in Chroot mount namespace' >&2; return 1; }")
             listOf(
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
                 "dev/tty", "sdcard", "storage", "opt/zerostudio", "dev/shm", "run", "tmp", "dev/pts", "sys", "proc",
             ).forEach { relative ->
                 appendLine("  \"\$UMOUNT_BIN\" \"\$ROOTFS/$relative\" 2>/dev/null || true")
             }
+            appendLine("  rm -f \"\$NAMESPACE_MARKER\"")
             appendLine("}")
             appendLine("trap cleanup EXIT")
             appendLine("trap 'exit 129' HUP")
