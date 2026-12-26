@@ -17,6 +17,7 @@ object ChrootConsentDisclosure {
         "Root access is requested from the installed su-compatible manager (including compatible Magisk, KernelSU and APatch installations).",
         "If root authorization, mount namespace isolation or required chroot utilities are unavailable, the session will not start. A later Chroot launch may request root again to terminate a namespace left by an interrupted previous session.",
         "Chroot is not a virtual machine or a security sandbox. A root process can potentially escape chroot or create processes in other namespaces; run only trusted guest software and commands.",
+        "Chroot enters the guest filesystem and starts its shell; it does not boot a separate kernel or start systemd as PID 1. Services that require a full system boot must be started explicitly and may not work.",
     )
 
     const val confirmLabel = "Request root access"
