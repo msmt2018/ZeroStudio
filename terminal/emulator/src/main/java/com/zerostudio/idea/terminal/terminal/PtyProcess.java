@@ -187,7 +187,9 @@ public final class PtyProcess implements Closeable {
                 Os.kill(processId, signal);
                 return true;
             } catch (ErrnoException processError) {
-                listener.onProcessError(processId, "Unable to signal PTY process", processError);
+                if (processError.errno != OsConstants.ESRCH) {
+                    listener.onProcessError(processId, "Unable to signal PTY process", processError);
+                }
                 return false;
             }
         }
