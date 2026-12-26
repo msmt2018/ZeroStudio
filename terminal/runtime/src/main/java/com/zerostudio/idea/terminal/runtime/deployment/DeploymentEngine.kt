@@ -25,7 +25,6 @@ data class DeploymentRequest(
     val architecture: String,
     val archiveUrl: String,
     val expectedSha256: String?,
-    val archiveFile: File,
     val installationDirectory: File,
     val backendId: String,
 ) {
@@ -38,7 +37,6 @@ data class DeploymentRequest(
             "Rootfs archive URL must use HTTPS or an explicitly local file URL"
         }
         require(expectedSha256 == null || expectedSha256.matches(Regex("^[a-fA-F0-9]{64}$")))
-        require(archiveFile.isAbsolute)
         require(installationDirectory.isAbsolute)
         require(backendId.isNotBlank())
     }
