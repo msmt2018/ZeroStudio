@@ -26,6 +26,7 @@ data class RootfsBackendLaunchRequest(
     val columns: Int,
     val rootAccessConfirmed: Boolean = false,
     val guestCommand: List<String> = emptyList(),
+    val launcherScript: File? = null,
 )
 
 data class BackendLaunchPlan(
