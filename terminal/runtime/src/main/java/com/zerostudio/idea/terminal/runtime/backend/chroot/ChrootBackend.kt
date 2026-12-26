@@ -175,7 +175,7 @@ class ChrootBackend(
             appendLine("cleanup() {")
             listOf(
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
-                "dev/tty", "dev/ptmx", "dev/pts", "dev/shm", "opt/zerostudio", "sdcard", "storage", "sys", "proc",
+                "dev/tty", "dev/ptmx", "sdcard", "storage", "opt/zerostudio", "dev/shm", "dev/pts", "sys", "proc",
             ).forEach { relative ->
                 appendLine("  umount \"\$ROOTFS/$relative\" 2>/dev/null || true")
             }
@@ -184,12 +184,12 @@ class ChrootBackend(
             appendLine("trap 'exit 129' HUP")
             appendLine("trap 'exit 130' INT")
             appendLine("trap 'exit 143' TERM")
-            appendLine("mkdir -p \"\$ROOTFS/proc\" \"\$ROOTFS/sys\" \"\$ROOTFS/dev/pts\" \"\$ROOTFS/dev/shm\" \"\$ROOTFS/opt/zerostudio\"")
+            appendLine("mkdir -p \"\$ROOTFS/tmp\" \"\$ROOTFS/proc\" \"\$ROOTFS/sys\" \"\$ROOTFS/dev/pts\" \"\$ROOTFS/dev/shm\" \"\$ROOTFS/opt/zerostudio\"")
             appendLine("mount -t proc -o nosuid,nodev,noexec proc \"\$ROOTFS/proc\"")
             appendLine("mount -t sysfs -o nosuid,nodev,noexec sysfs \"\$ROOTFS/sys\"")
             appendLine("mount --bind /dev/pts \"\$ROOTFS/dev/pts\"")
             appendLine("mount --bind \"\$ROOTFS/tmp\" \"\$ROOTFS/dev/shm\"")
-            appendLine("DEV_ENV_DIR=${shellQuote(File(rootfs.parentFile?.parentFile, "dev-environment").absolutePath)}")
+            appendLine("DEV_ENV_DIR=${shellQuote(File(rootfs.parentFile?.parentFile?.parentFile, "dev-environment").absolutePath)}")
             appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || mount --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
             appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; mount --bind /sdcard \"\$ROOTFS/sdcard\"; }")
             appendLine("[ ! -d /storage ] || { mkdir -p \"\$ROOTFS/storage\"; mount --bind /storage \"\$ROOTFS/storage\"; }")
