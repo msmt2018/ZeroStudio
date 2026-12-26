@@ -8,7 +8,6 @@ import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.backend.api.validateBase
 import java.io.File
-import java.util.Locale
 
 /**
  * Privileged chroot backend. It does not execute Android's shell as a guest:
@@ -103,7 +102,11 @@ class ChrootBackend(
         if (!File(rootfs, "etc/os-release").isFile) {
             throw TerminalBackendException.InvalidRootfs("Chroot Rootfs is missing etc/os-release")
         }
-        if (!File(rootfs, "dev").exists() && !File(rootfs, "dev").mkdirs()) {
+        val devDirectory = File(rootfs, "dev")
+        if (devDirectory.isSymbolicLink()) {
+            throw TerminalBackendException.InvalidRootfs("Rootfs /dev must not be a symbolic link")
+        }
+        if (!devDirectory.exists() && !devDirectory.mkdirs()) {
             throw TerminalBackendException.InvalidRootfs("Unable to prepare Rootfs /dev mount point")
         }
         listOf("proc", "sys", "dev/pts").forEach { relative ->
@@ -172,7 +175,7 @@ class ChrootBackend(
             appendLine("cleanup() {")
             listOf(
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
-                "dev/tty", "dev/ptmx", "dev/pts", "sys", "proc",
+                "dev/tty", "dev/ptmx", "dev/pts", "dev/shm", "opt/zerostudio", "sdcard", "storage", "sys", "proc",
             ).forEach { relative ->
                 appendLine("  umount \"\$ROOTFS/$relative\" 2>/dev/null || true")
             }
@@ -181,10 +184,15 @@ class ChrootBackend(
             appendLine("trap 'exit 129' HUP")
             appendLine("trap 'exit 130' INT")
             appendLine("trap 'exit 143' TERM")
-            appendLine("mkdir -p \"\$ROOTFS/proc\" \"\$ROOTFS/sys\" \"\$ROOTFS/dev/pts\"")
+            appendLine("mkdir -p \"\$ROOTFS/proc\" \"\$ROOTFS/sys\" \"\$ROOTFS/dev/pts\" \"\$ROOTFS/dev/shm\" \"\$ROOTFS/opt/zerostudio\"")
             appendLine("mount -t proc -o nosuid,nodev,noexec proc \"\$ROOTFS/proc\"")
             appendLine("mount -t sysfs -o nosuid,nodev,noexec sysfs \"\$ROOTFS/sys\"")
             appendLine("mount --bind /dev/pts \"\$ROOTFS/dev/pts\"")
+            appendLine("mount --bind \"\$ROOTFS/tmp\" \"\$ROOTFS/dev/shm\"")
+            appendLine("DEV_ENV_DIR=${shellQuote(File(rootfs.parentFile?.parentFile, "dev-environment").absolutePath)}")
+            appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || mount --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
+            appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; mount --bind /sdcard \"\$ROOTFS/sdcard\"; }")
+            appendLine("[ ! -d /storage ] || { mkdir -p \"\$ROOTFS/storage\"; mount --bind /storage \"\$ROOTFS/storage\"; }")
             listOf("null", "zero", "full", "random", "urandom", "tty", "ptmx").forEach { device ->
                 appendLine("[ -e /dev/$device ] || { echo 'Required host device /dev/$device is missing' >&2; exit 126; }")
                 appendLine("mount --bind /dev/$device \"\$ROOTFS/dev/$device\"")
@@ -212,7 +220,8 @@ class ChrootBackend(
     }
 
     private fun File.isSymbolicLink(): Boolean = runCatching {
-        java.nio.file.Files.isSymbolicLink(toPath())
+        val stat = android.system.Os.lstat(absolutePath)
+        (stat.st_mode and android.system.OsConstants.S_IFMT) == android.system.OsConstants.S_IFLNK
     }.getOrDefault(false)
 
     private companion object {
