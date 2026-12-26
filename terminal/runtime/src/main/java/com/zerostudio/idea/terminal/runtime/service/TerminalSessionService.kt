@@ -281,6 +281,15 @@ class TerminalSessionService : Service() {
                 ),
             )
             launchPlan = preparedLaunchPlan
+            if (backendId == TerminalBackendId.CHROOT) {
+                chrootBackend.drainRecoveredSessionIds().forEach { recoveredSessionId ->
+                    sessions[recoveredSessionId]?.let { recovered ->
+                        recovered.cleanupConfirmed.set(true)
+                        recovered.lease.close()
+                        publishState(recovered)
+                    }
+                }
+            }
             check(!record.startupCancelled.get()) { "Session startup was cancelled" }
             machine.transition(sessionId, TerminalSessionPhase.STARTING_PTY, "Creating PTY and starting ${backendId.persistedValue}")
             val process = PtyProcess.start(
