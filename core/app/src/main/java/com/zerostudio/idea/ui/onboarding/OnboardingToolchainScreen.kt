@@ -19,14 +19,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Coffee
@@ -52,6 +51,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
@@ -101,6 +102,7 @@ fun OnboardingToolchainScreen(
   var advancedOptionsExpanded by rememberSaveable { mutableStateOf(false) }
   var expandedDropdown by rememberSaveable { mutableStateOf<String?>("ndk") }
   var sdkmanSearchQuery by rememberSaveable { mutableStateOf("") }
+  var sdkmanExpanded by rememberSaveable { mutableStateOf(false) }
   val buildToolsGroup = nodes.firstOrNull { it.componentType == "build-tools" || it.name == "Build-Tools" }
   val ndkGroup = nodes.firstOrNull { it.componentType == "ndk" || it.name.startsWith("NDK") }
   val cmakeGroup = nodes.firstOrNull { it.componentType == "cmake" || it.name == "CMake" }
@@ -131,38 +133,32 @@ fun OnboardingToolchainScreen(
       modifier = Modifier
         .weight(1f)
         .fillMaxWidth()
-        .verticalScroll(rememberScrollState())
-        .padding(top = 8.dp, bottom = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp)
+        .padding(top = 4.dp, bottom = 4.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
     LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
       Column(
-        modifier = Modifier.fillMaxWidth().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        modifier = Modifier.fillMaxWidth().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
       ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
           LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = RoundedCornerShape(18.dp)) {
             Icon(
               Icons.Rounded.Build,
               contentDescription = null,
-              modifier = Modifier.padding(18.dp).size(44.dp),
+              modifier = Modifier.padding(12.dp).size(32.dp),
               tint = MaterialTheme.colorScheme.primary
             )
           }
           Column(modifier = Modifier.weight(1f)) {
-            Text("SDK 与工具链", style = MaterialTheme.typography.headlineMedium)
+            Text("SDK 与工具链", style = MaterialTheme.typography.titleLarge)
             Text("为每个构建工具选择目标版本与附加环境。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
         }
         Row(
           modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable {
-              applyNdkFix = !applyNdkFix
-              applyCmakePatch = applyNdkFix
-              setupViewModel.resetInstallState()
-            }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -170,14 +166,34 @@ fun OnboardingToolchainScreen(
             Text("修复 NDK / CMake", style = MaterialTheme.typography.titleSmall)
             Text("自动校验并修复原生编译链", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
-          Switch(
-            checked = applyNdkFix && applyCmakePatch,
-            onCheckedChange = { enabled ->
+          LiquidGlassSurface(
+            level = LiquidGlassLevel.PILL,
+            shape = CircleShape,
+            modifier = Modifier.clip(CircleShape).clickable {
+              val enabled = !(applyNdkFix && applyCmakePatch)
               applyNdkFix = enabled
               applyCmakePatch = enabled
               setupViewModel.resetInstallState()
             }
-          )
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+              Icon(
+                if (applyNdkFix && applyCmakePatch) Icons.Rounded.Check else Icons.Rounded.Build,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.primary
+              )
+              Text(
+                if (applyNdkFix && applyCmakePatch) "已开启" else "未开启",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+              )
+            }
+          }
         }
       }
     }
@@ -242,6 +258,9 @@ fun OnboardingToolchainScreen(
     }
 
     SdkmanJdkSelectionCard(
+      modifier = if (sdkmanExpanded) Modifier.weight(1f) else Modifier,
+      expanded = sdkmanExpanded,
+      onToggleExpanded = { sdkmanExpanded = !sdkmanExpanded },
       selectedVersion = sdkmanSelectedJavaVersion ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER,
       searchQuery = sdkmanSearchQuery,
       onSearchQueryChange = { sdkmanSearchQuery = it },
@@ -302,6 +321,9 @@ fun OnboardingToolchainScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SdkmanJdkSelectionCard(
+  modifier: Modifier = Modifier,
+  expanded: Boolean,
+  onToggleExpanded: () -> Unit,
   selectedVersion: String,
   searchQuery: String,
   onSearchQueryChange: (String) -> Unit,
@@ -311,12 +333,20 @@ private fun SdkmanJdkSelectionCard(
   val tooltipState = rememberTooltipState()
   val vendors = SdkmanJavaCatalog.search(searchQuery)
 
-  LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
+  LiquidGlassSurface(
+    modifier = modifier.fillMaxWidth().then(if (expanded) Modifier.fillMaxHeight() else Modifier),
+    level = LiquidGlassLevel.CARD,
+    shape = RoundedCornerShape(20.dp)
+  ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp)
+      modifier = Modifier.fillMaxSize().padding(12.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onToggleExpanded),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
         Icon(Icons.Rounded.Coffee, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Column(modifier = Modifier.weight(1f)) {
           Text("SDKMAN! · Linux JDK", style = MaterialTheme.typography.titleMedium)
@@ -359,8 +389,18 @@ private fun SdkmanJdkSelectionCard(
         }
       }
 
-      Text(
-        "sdk install java $selectedVersion",
+      AnimatedVisibility(
+        visible = expanded,
+        modifier = Modifier.weight(1f),
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut()
+      ) {
+        Column(
+          modifier = Modifier.fillMaxSize(),
+          verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+          Text(
+            "sdk install java $selectedVersion",
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
           .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 10.dp),
         fontFamily = FontFamily.Monospace,
@@ -368,51 +408,62 @@ private fun SdkmanJdkSelectionCard(
         color = MaterialTheme.colorScheme.primary
       )
 
-      OutlinedTextField(
-        value = searchQuery,
-        onValueChange = onSearchQueryChange,
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "搜索") },
-        label = { Text("搜索 Java 版本或厂商") },
-        placeholder = { Text("例如 21.0.13、zulu、tem") }
-      )
+          OutlinedTextField(
+            value = searchQuery,
+            onValueChange = onSearchQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "搜索") },
+            label = { Text("搜索 Java 版本或厂商") },
+            placeholder = { Text("例如 21.0.13、zulu、tem") }
+          )
 
-      if (vendors.isEmpty()) {
-        Text("没有匹配的 Java 版本。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      } else {
-        vendors.forEach { vendor ->
-          Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 5.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-          ) {
-            if (vendor.recommended) Box(Modifier.size(8.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen))
-            else Spacer(Modifier.size(8.dp))
-            Text(
-              if (vendor.recommended) vendor.name + " · 推荐" else vendor.name,
-              style = MaterialTheme.typography.labelLarge,
-              color = if (vendor.recommended) ZeroStudioVisualTokens.recommendedGreen else MaterialTheme.colorScheme.onSurface
-            )
-          }
-          vendor.releases.forEach { release ->
-            val selected = selectedVersion == release.identifier
-            Row(
-              modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
-                .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
-                .clickable { onSelectJava(release.identifier) }
-                .padding(horizontal = 9.dp, vertical = 9.dp),
-              verticalAlignment = Alignment.CenterVertically
+          if (vendors.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+              Text("没有匹配的 Java 版本。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          } else {
+            LazyColumn(
+              modifier = Modifier.weight(1f).fillMaxWidth(),
+              verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-              if (release.recommended) Box(Modifier.size(7.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen))
-              else Spacer(Modifier.size(7.dp))
-              Text(release.version, modifier = Modifier.weight(1f), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-              Spacer(Modifier.width(1.dp).size(width = 1.dp, height = 20.dp).background(MaterialTheme.colorScheme.outlineVariant))
-              Text(release.vendorCode, modifier = Modifier.width(68.dp).padding(start = 9.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              if (selected) {
-                Icon(Icons.Rounded.Check, contentDescription = "当前选择", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(17.dp))
-              } else {
-                Spacer(Modifier.size(17.dp))
+              items(vendors, key = { it.name }) { vendor ->
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                  ) {
+                    if (vendor.recommended) Box(Modifier.size(7.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen))
+                    else Spacer(Modifier.size(7.dp))
+                    Text(
+                      if (vendor.recommended) vendor.name + " · 推荐" else vendor.name,
+                      style = MaterialTheme.typography.labelSmall,
+                      color = if (vendor.recommended) ZeroStudioVisualTokens.recommendedGreen else MaterialTheme.colorScheme.onSurface
+                    )
+                  }
+                  vendor.releases.forEach { release ->
+                    val selected = selectedVersion == release.identifier
+                    Row(
+                      modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+                        .clickable { onSelectJava(release.identifier) }
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                      verticalAlignment = Alignment.CenterVertically
+                    ) {
+                      if (release.recommended) Box(Modifier.size(6.dp).clip(CircleShape).background(ZeroStudioVisualTokens.recommendedGreen))
+                      else Spacer(Modifier.size(6.dp))
+                      Text(release.version, modifier = Modifier.weight(1f), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                      Spacer(Modifier.width(1.dp).size(width = 1.dp, height = 18.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                      Text(release.vendorCode, modifier = Modifier.width(64.dp).padding(start = 8.dp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                      if (selected) {
+                        Icon(Icons.Rounded.Check, contentDescription = "当前选择", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                      } else {
+                        Spacer(Modifier.size(16.dp))
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -516,22 +567,23 @@ private fun ToolchainDropdownRow(
       }
     }
     AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-      Column(
+      LazyColumn(
         modifier = Modifier
           .fillMaxWidth()
+          .heightIn(max = 132.dp)
           .clip(RoundedCornerShape(14.dp))
           .background(MaterialTheme.colorScheme.surfaceContainerLow)
           .padding(5.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
       ) {
-        options.forEach { option ->
+        items(options) { option ->
           Row(
             modifier = Modifier
               .fillMaxWidth()
               .clip(RoundedCornerShape(9.dp))
               .clickable { onSelect(option) }
-              .background(if (option == currentValue || currentValue.endsWith(option)) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
-              .padding(horizontal = 12.dp, vertical = 8.dp),
+              .background(if (option == currentValue || currentValue.endsWith(option)) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+              .padding(horizontal = 12.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
@@ -542,6 +594,7 @@ private fun ToolchainDropdownRow(
           }
         }
       }
+    }
     }
   }
 }
