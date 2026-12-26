@@ -241,9 +241,9 @@ public final class PtyProcess implements Closeable {
 
     @Override
     public void close() {
-        if (!closing.compareAndSet(false, true)) return;
+        boolean firstClose = closing.compareAndSet(false, true);
         if (isAlive()) {
-            signal(OsConstants.SIGTERM);
+            signal(firstClose ? OsConstants.SIGTERM : OsConstants.SIGKILL);
             try {
                 if (!exited.await(TERM_GRACE_MILLIS, TimeUnit.MILLISECONDS)) {
                     signal(OsConstants.SIGKILL);
