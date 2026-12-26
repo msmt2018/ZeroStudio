@@ -84,11 +84,16 @@ class TerminalSessionStateMachine(
         val current = requireSession(sessionId)
         require(
             current.phase == TerminalSessionPhase.RUNNING ||
-                current.phase == TerminalSessionPhase.STOPPING
-        ) { "Cannot terminate a session from ${current.phase}" }
+                current.phase == TerminalSessionPhase.STOPPING ||
+                current.phase == TerminalSessionPhase.FAILED
+        ) { "Cannot record process exit from ${current.phase}" }
         current.copy(
             revision = current.revision + 1L,
-            phase = TerminalSessionPhase.TERMINATED,
+            phase = if (current.phase == TerminalSessionPhase.FAILED) {
+                TerminalSessionPhase.FAILED
+            } else {
+                TerminalSessionPhase.TERMINATED
+            },
             exitCode = exitCode,
             message = message,
             updatedAtEpochMillis = clock(),
