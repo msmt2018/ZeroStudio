@@ -73,7 +73,7 @@ The root backend must expose capability/preflight results so the UI can explain 
 - `:terminal:runtime`'s isolated session process owns PTY descriptors, backend process handles, mount namespace handles, output readers and Rootfs shared leases.
 - MainActivity and Compose UI own only a Runtime Client and presentation state.
 - Deployment and session services remain separate processes.
-- Session exit must signal the process group, wait for child/helper termination, close PTY descriptors and reader/waiter threads, run backend teardown, then release the Rootfs lease.
+- Session exit must signal the process group, wait for child/helper termination, close PTY descriptors and reader/waiter threads, run backend teardown, then release the Rootfs lease. Chroot writes a private namespace marker; failed cleanup retains the lease and blocks other backend launches until a later consented Chroot recovery terminates the stale namespace.
 - If cleanup cannot be confirmed, retain an explicit failed/orphaned state and do not report resources as released.
 - A service restart cannot resurrect an old shell whose process was terminated. Persist metadata and report ORPHANED; create a new session only after explicit user action.
 - Output buffering is currently in-memory; persistence of session metadata does not imply terminal scrollback persistence.
@@ -103,16 +103,18 @@ The root backend must expose capability/preflight results so the UI can explain 
 - Acceptance: no host-global mount changes; no untracked mount survives cancellation or process exit.
 
 ### Phase 4 — Session service integration
-- Resolve the backend by RootfsRegistry metadata.
+- Resolve the backend by RootfsRegistry metadata or an explicit per-session backend override.
 - Replace PRoot-only service checks with registry lookup and backend launch-plan delegation.
 - Extend IPC with backend-specific safe configuration fields; do not accept arbitrary executable paths or shell commands.
+- Run backend startup on a bounded service-owned worker, allow cancellation during root authorization, and retain the Rootfs lease until backend cleanup is confirmed.
 - Acceptance: service contains no backend-specific command assembly.
 
-### Phase 5 — UI and onboarding
+### Phase 5 — UI and onboarding (pending)
+- Migrate MkSession, TerminalScreen and onboarding from legacy SessionService/TerminalSession ownership to TerminalRuntimeClient.
 - Add backend selector based on installed/compatible backend metadata.
-- Chroot selection opens the consent explanation before root authorization.
-- Display preflight, authorization, mount, start, running and cleanup states.
-- Acceptance: Android shell/sh is not shown as an execution backend.
+- Chroot selection opens ChrootConsentDisclosure before setting rootAccessConfirmed and requesting root.
+- Display preflight, authorization, mount, start, running, cleanup and orphan-recovery states.
+- Acceptance: Android shell/sh is not shown as an execution backend and no Chroot request reaches the legacy PRoot launcher.
 
 ### Phase 6 — Runtime verification
 - JVM tests for every backend contract and failure path.
