@@ -138,6 +138,7 @@ class RootAccessCoordinator(
 
     private companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 60_000L
+        const val HOST_PATH = "/system/bin:/system/xbin:/vendor/bin"
         const val MAX_DIAGNOSTIC_CHARS = 512
         val DEFAULT_SU_CANDIDATES = listOf(
             "/system/bin/su",
@@ -148,6 +149,8 @@ class RootAccessCoordinator(
             "/sbin/.magisk/busybox/su",
             "/data/adb/ksu/bin/su",
             "/data/adb/ap/bin/su",
+            "/data/adb/magisk/busybox/su",
+            "/data/adb/ksu/bin/su",
         )
     }
 }
