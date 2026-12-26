@@ -94,8 +94,7 @@ class RootfsInstallationEngine(
                         installer.install(
                             root = request.rootfsId,
                             url = request.archiveUrl,
-                            expectedSha256 = request.expectedSha256,
-                        ) { progress ->
+                            onProgress = { progress ->
                             val stageChanged = previousStage != progress.stage
                             if (stageChanged) {
                                 when (progress.stage) {
@@ -180,8 +179,9 @@ class RootfsInstallationEngine(
                                         message = message,
                                     ),
                                 )
-                            }
-                        }
+                            },
+                            expectedSha256 = request.expectedSha256,
+                        )
                     }
                 } catch (interrupted: InterruptedException) {
                     // The Workspace installer checks the worker interrupt flag in
