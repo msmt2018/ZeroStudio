@@ -210,7 +210,6 @@ class ChrootBackend(
             appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp")
             appendLine("unset LD_LIBRARY_PATH")
             appendLine("cd /")
-            appendLine("cd /")
             appendLine("chroot \"\$ROOTFS\" $commandLine")
             appendLine("exit \$?")
         }
