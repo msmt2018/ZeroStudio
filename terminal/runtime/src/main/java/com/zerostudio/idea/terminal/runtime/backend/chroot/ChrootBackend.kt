@@ -83,6 +83,7 @@ class ChrootBackend(
             arguments = listOf("-c", command),
             environment = emptyList(),
             workingDirectory = canonicalWorkingDirectory(request.workingDirectory),
+            cleanupAction = { helper.delete() },
         )
     }
 
