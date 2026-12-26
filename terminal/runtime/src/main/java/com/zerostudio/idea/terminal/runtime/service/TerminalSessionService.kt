@@ -232,7 +232,9 @@ class TerminalSessionService : Service() {
             return
         }
 
-        val record = RuntimeSession(sessionId, rootfsId, machine, lease)
+        val record = RuntimeSession(sessionId, rootfsId, machine, lease).apply {
+            startupThread = Thread.currentThread()
+        }
         if (sessions.putIfAbsent(sessionId, record) != null) {
             lease.close()
             sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_EXISTS, "Session already exists: $sessionId")
@@ -316,6 +318,7 @@ class TerminalSessionService : Service() {
                 },
             )
             record.process = process
+            record.startupThread = null
             if (record.startupCancelled.get()) {
                 runCatching { process.close() }
             }
@@ -330,6 +333,7 @@ class TerminalSessionService : Service() {
             if (machine.snapshot.value.isActive) {
                 runCatching { machine.fail(sessionId, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, error.message ?: "PTY start failed") }
             }
+            record.startupThread = null
             runCatching { launchPlan?.cleanupResources() }
             record.lease.close()
             sessions.remove(sessionId, record)
@@ -358,6 +362,7 @@ class TerminalSessionService : Service() {
         val process = record.process
         if (process == null) {
             record.startupCancelled.set(true)
+            record.startupThread?.interrupt()
             sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
             return
         }
@@ -590,6 +595,7 @@ class TerminalSessionService : Service() {
         var bufferedOutputBytes: Int = 0
         val subscribers = CopyOnWriteArraySet<Messenger>()
         val startupCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        @Volatile var startupThread: Thread? = null
     }
 
     private data class OutputFrame(
