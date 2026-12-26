@@ -13,9 +13,10 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class DeploymentStateMachine(
     private val clock: () -> Long = System::currentTimeMillis,
+    initialSnapshot: DeploymentSnapshot = DeploymentSnapshot(),
 ) {
     private val lock = Any()
-    private val mutableSnapshot = MutableStateFlow(DeploymentSnapshot())
+    private val mutableSnapshot = MutableStateFlow(initialSnapshot)
     val snapshot: StateFlow<DeploymentSnapshot> = mutableSnapshot.asStateFlow()
 
     fun begin(taskId: String = newDeploymentTaskId()): DeploymentStartResult =
