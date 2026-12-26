@@ -49,15 +49,20 @@ class ProotBackend(
             throw TerminalBackendException.RuntimeUnavailable("Android system linker is unavailable")
         }
 
-        val temporaryDirectory = File(filesDirectory, "runtime/tmp/proot/${request.sessionId}").apply { mkdirs() }
-        if (!temporaryDirectory.isDirectory || !temporaryDirectory.canWrite()) {
-            throw TerminalBackendException.RuntimeUnavailable("Unable to prepare PRoot temporary directory")
-        }
         val prefix = filesDirectory.parentFile?.canonicalFile
             ?: throw TerminalBackendException.RuntimeUnavailable("Application prefix directory is unavailable")
         val expectedRootfs = File(prefix, "files/LinuxSystem/${request.rootfsId}").canonicalFile
         if (expectedRootfs != request.rootfsDirectory.canonicalFile) {
             throw TerminalBackendException.InvalidRootfs("PRoot launcher path does not match the registered Rootfs")
+        }
+
+        val launchWorkingDirectory = canonicalWorkingDirectory(request.workingDirectory)
+        val temporaryDirectory = File(filesDirectory, "runtime/tmp/proot/${request.sessionId}").apply {
+            if (exists()) deleteRecursively()
+            mkdirs()
+        }
+        if (!temporaryDirectory.isDirectory || !temporaryDirectory.canWrite()) {
+            throw TerminalBackendException.RuntimeUnavailable("Unable to prepare PRoot temporary directory")
         }
 
         val environment = request.environment
@@ -81,7 +86,7 @@ class ProotBackend(
             executable = androidShell,
             arguments = listOf("-c", "exec ${shellQuote(launcher.absolutePath)}"),
             environment = environment,
-            workingDirectory = canonicalWorkingDirectory(request.workingDirectory),
+            workingDirectory = launchWorkingDirectory,
             cleanupAction = { temporaryDirectory.deleteRecursively() },
         )
     }
