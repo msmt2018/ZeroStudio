@@ -60,6 +60,10 @@ class ProrootBackend(
         }
         val prefix = filesDirectory.parentFile?.canonicalFile
             ?: throw TerminalBackendException.RuntimeUnavailable("Application prefix directory is unavailable")
+        val expectedRootfs = File(prefix, "files/LinuxSystem/${request.rootfsId}").canonicalFile
+        if (expectedRootfs != request.rootfsDirectory.canonicalFile) {
+            throw TerminalBackendException.InvalidRootfs("PRORoot launcher path does not match the registered Rootfs")
+        }
 
         val environment = request.environment
             .filterNot { it.substringBefore('=') in RESERVED_ENVIRONMENT_KEYS }
