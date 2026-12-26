@@ -6,6 +6,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.RootfsExecutionBackend
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendCapabilities
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendPaths
 import com.zerostudio.idea.terminal.runtime.backend.api.validateBase
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -62,7 +63,7 @@ class ChrootBackend(
                 throw TerminalBackendException.RuntimeUnavailable("Unable to create Chroot helper directory")
             }
         }.canonicalFile
-        val namespaceDirectory = File(request.appFilesDirectory, "runtime/chroot/namespaces").apply {
+        val namespaceDirectory = File(request.appFilesDirectory, TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS).apply {
             if (!exists() && !mkdirs()) {
                 throw TerminalBackendException.RuntimeUnavailable("Unable to create Chroot namespace marker directory")
             }
@@ -357,7 +358,7 @@ class ChrootBackend(
     }
 
     fun hasOrphanedNamespaces(appFilesDirectory: File): Boolean {
-        val directory = File(appFilesDirectory, "runtime/chroot/namespaces")
+        val directory = File(appFilesDirectory, TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS)
         return directory.listFiles().orEmpty().any { marker ->
             marker.isFile &&
                 marker.name.endsWith(".mntns") &&
