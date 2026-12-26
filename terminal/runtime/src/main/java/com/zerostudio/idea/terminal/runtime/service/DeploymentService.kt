@@ -10,13 +10,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
-import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 
 /**
  * Dedicated process boundary for one-shot Rootfs deployment.
@@ -26,10 +21,8 @@ import kotlinx.coroutines.cancel
  * requests fail explicitly instead of reporting false progress or success.
  */
 class DeploymentService : Service() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val snapshotLock = Any()
     private var snapshot = DeploymentSnapshot()
-    private var destroyed = false
 
     private val messenger = Messenger(IncomingHandler())
 
@@ -52,8 +45,6 @@ class DeploymentService : Service() {
     }
 
     override fun onDestroy() {
-        destroyed = true
-        serviceScope.cancel()
         super.onDestroy()
     }
 
