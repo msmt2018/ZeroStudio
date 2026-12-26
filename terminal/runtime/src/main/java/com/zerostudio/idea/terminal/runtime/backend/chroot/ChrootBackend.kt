@@ -22,6 +22,7 @@ class ChrootBackend(
     }.getOrElse { listOf(System.getProperty("os.arch").orEmpty()) },
 ) : RootfsExecutionBackend {
     private val activeNamespaceMarkers = ConcurrentHashMap.newKeySet<String>()
+    private val recoveredSessionIds = ConcurrentHashMap.newKeySet<String>()
 
     override val id = TerminalBackendId.CHROOT
     override val capabilities = TerminalBackendCapabilities(
@@ -332,10 +333,16 @@ class ChrootBackend(
         }
     }
 
+    fun drainRecoveredSessionIds(): Set<String> =
+        recoveredSessionIds.toSet().also(recoveredSessionIds::removeAll)
+
     private fun recoverOrphanedNamespaces(su: File, directory: File) {
         directory.listFiles().orEmpty()
             .filter { it.isFile && it.name.endsWith(".mntns") && it.absolutePath !in activeNamespaceMarkers }
-            .forEach { marker -> cleanupOrphanedNamespace(su, marker) }
+            .forEach { marker ->
+                cleanupOrphanedNamespace(su, marker)
+                recoveredSessionIds.add(marker.name.removeSuffix(".mntns"))
+            }
     }
 
     private fun cleanupOrphanedNamespace(su: File, marker: File) {
