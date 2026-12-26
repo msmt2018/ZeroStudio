@@ -40,6 +40,9 @@ class DeploymentCoordinator(
                 val result = engine.execute(request) { event ->
                     when (event) {
                         is DeploymentEngineEvent.PhaseChanged -> {
+                            require(event.phase in DeploymentSnapshot.ACTIVE_PHASES) {
+                                "DeploymentEngine must not emit IDLE or terminal phases"
+                            }
                             val updated = stateMachine.transition(
                                 taskId = request.taskId,
                                 phase = event.phase,
