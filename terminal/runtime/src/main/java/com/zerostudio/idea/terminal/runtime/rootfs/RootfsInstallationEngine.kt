@@ -129,7 +129,16 @@ class RootfsInstallationEngine(
                             progressEvents.trySend(
                                 DeploymentEngineEvent.ProgressChanged(
                                     progress = deploymentProgress,
-                                    message = progress.currentEntry,
+                                    message = when (progress.stage) {
+                                        RootfsInstallStage.DOWNLOADING -> {
+                                            val total = progress.totalBytes?.let { " / $it bytes" }.orEmpty()
+                                            "Downloaded ${progress.bytesRead}$total"
+                                        }
+                                        RootfsInstallStage.EXTRACTING -> progress.currentEntry
+                                            ?: "Extracted ${progress.entriesExtracted} entries"
+                                        RootfsInstallStage.INITIALIZING -> "Initializing Linux environment"
+                                        RootfsInstallStage.INSTALLED -> "Rootfs installation ready for final verification"
+                                    },
                                 ),
                             )
                         }
