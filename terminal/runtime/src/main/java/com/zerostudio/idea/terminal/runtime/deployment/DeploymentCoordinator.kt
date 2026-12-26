@@ -4,7 +4,6 @@ import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
@@ -20,18 +19,21 @@ class DeploymentCoordinator(
     private val registerInstalledRootfs: (InstalledRootfs) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
     private val onLog: (DeploymentLogEvent) -> Unit = {},
+    initialSnapshot: DeploymentSnapshot = taskStore.read(),
 ) {
     private val executionMutex = Mutex()
-    private val stateMachine = DeploymentStateMachine(clock)
+    private val stateMachine = DeploymentStateMachine(clock, initialSnapshot)
     private var logSequence = 0L
 
-    suspend fun execute(request: DeploymentRequest): DeploymentSnapshot =
-        executionMutex.withLock {
+    suspend fun execute(request: DeploymentRequest): DeploymentSnapshot {
+        if (!executionMutex.tryLock()) {
+            return stateMachine.snapshot.value
+        }
+        try {
             val started = stateMachine.begin(request.taskId)
             val initial = when (started) {
                 is DeploymentStartResult.Started -> started.snapshot
-                is DeploymentStartResult.AlreadyRunning ->
-                    return@withLock started.snapshot
+                is DeploymentStartResult.AlreadyRunning -> return started.snapshot
             }
             taskStore.write(initial)
             emitLog(initial, DeploymentLogLevel.INFO, "Deployment task accepted")
@@ -63,11 +65,7 @@ class DeploymentCoordinator(
                         }
 
                         is DeploymentEngineEvent.Log -> {
-                            emitLog(
-                                stateMachine.snapshot.value,
-                                event.level,
-                                event.message,
-                            )
+                            emitLog(stateMachine.snapshot.value, event.level, event.message)
                         }
                     }
                 }
@@ -80,6 +78,15 @@ class DeploymentCoordinator(
                         val rootfsDirectory = File(result.rootfsPath).canonicalFile
                         check(rootfsDirectory.isDirectory) {
                             "Deployment engine returned a missing Rootfs directory"
+                        }
+                        val current = stateMachine.snapshot.value
+                        if (current.phase.ordinal < DeploymentPhase.REGISTERING_ROOTFS.ordinal) {
+                            val registering = stateMachine.transition(
+                                request.taskId,
+                                DeploymentPhase.REGISTERING_ROOTFS,
+                                "Registering verified Rootfs",
+                            )
+                            taskStore.write(registering)
                         }
                         registerInstalledRootfs(
                             InstalledRootfs(
@@ -94,15 +101,6 @@ class DeploymentCoordinator(
                                 installedAtEpochMillis = clock(),
                             ),
                         )
-                        val current = stateMachine.snapshot.value
-                        if (current.phase.ordinal < DeploymentPhase.REGISTERING_ROOTFS.ordinal) {
-                            val registering = stateMachine.transition(
-                                request.taskId,
-                                DeploymentPhase.REGISTERING_ROOTFS,
-                                "Registering verified Rootfs",
-                            )
-                            taskStore.write(registering)
-                        }
                         stateMachine.complete(request.taskId).also {
                             taskStore.write(it)
                             emitLog(it, DeploymentLogLevel.INFO, it.message)
@@ -120,12 +118,11 @@ class DeploymentCoordinator(
                         }
                     }
                 }
+                return stateMachine.snapshot.value
             } catch (cancelled: CancellationException) {
                 val current = stateMachine.snapshot.value
                 if (current.isActive && current.taskId == request.taskId) {
-                    runCatching {
-                        stateMachine.cancel(request.taskId).also(taskStore::write)
-                    }
+                    stateMachine.cancel(request.taskId).also(taskStore::write)
                 }
                 throw cancelled
             } catch (error: Throwable) {
@@ -141,7 +138,10 @@ class DeploymentCoordinator(
                 }
                 throw error
             }
+        } finally {
+            executionMutex.unlock()
         }
+    }
 
     fun snapshot(): DeploymentSnapshot = stateMachine.snapshot.value
 
