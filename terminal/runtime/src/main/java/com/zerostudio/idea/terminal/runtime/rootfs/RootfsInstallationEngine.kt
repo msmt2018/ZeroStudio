@@ -18,7 +18,6 @@ import kotlinx.coroutines.withContext
 import me.rerere.workspace.ProotShellRunner
 import me.rerere.workspace.RootfsInstallStage
 import me.rerere.workspace.RootfsInstaller
-import me.rerere.workspace.WorkspaceConfig
 import me.rerere.workspace.WorkspaceManager
 
 /**
@@ -40,10 +39,11 @@ class RootfsInstallationEngine(
     private val applicationContext = context.applicationContext
     private val linuxSystemDirectory = File(applicationContext.filesDir, "LinuxSystem")
     private val leaseManager = RootfsLeaseManager(linuxSystemDirectory)
+    private val deploymentWorkspaceDirectory = File(linuxSystemDirectory, ".deployment-workspaces")
     private val workspaceManager = WorkspaceManager(
-        baseDir = linuxSystemDirectory,
-        config = WorkspaceConfig(linuxDirectoryName = "."),
+        baseDir = deploymentWorkspaceDirectory,
         shellRunner = ProotShellRunner(File(applicationContext.applicationInfo.nativeLibraryDir)),
+        linuxRootProvider = { rootfsId, _ -> File(linuxSystemDirectory, rootfsId) },
     )
     private val installer = RootfsInstaller(workspaceManager)
 
