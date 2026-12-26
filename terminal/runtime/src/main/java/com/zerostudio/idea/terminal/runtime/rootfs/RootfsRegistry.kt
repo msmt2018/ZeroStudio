@@ -5,7 +5,6 @@ import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.channels.FileChannel
 import java.nio.channels.FileLock
@@ -32,18 +31,21 @@ class RootfsRegistry(context: Context) {
 
     fun listInstalled(): List<InstalledRootfs> = withRegistryLock {
         readAll().values
-            .filter { it.status == RootfsInstallStatus.INSTALLED && it.verified }
+            .filter { it.status == RootfsInstallStatus.INSTALLED && it.verified && isManagedDirectory(it.absolutePath) }
             .sortedBy { it.distribution + it.release + it.architecture }
     }
 
     fun findInstalled(rootfsId: String): InstalledRootfs? = withRegistryLock {
         readAll()[rootfsId]?.takeIf {
-            it.status == RootfsInstallStatus.INSTALLED && it.verified && File(it.absolutePath).isDirectory
+            it.status == RootfsInstallStatus.INSTALLED && it.verified && isManagedDirectory(it.absolutePath)
         }
     }
 
     fun registerInstalling(rootfs: InstalledRootfs) = withRegistryLock {
         require(rootfs.status == RootfsInstallStatus.INSTALLING)
+        require(isManagedDirectory(rootfs.absolutePath)) {
+            "Rootfs staging path must be inside the managed LinuxSystem directory"
+        }
         val records = readAll().toMutableMap()
         records[rootfs.rootfsId] = rootfs
         writeAll(records)
@@ -66,6 +68,9 @@ class RootfsRegistry(context: Context) {
 
     fun registerFailed(rootfs: InstalledRootfs) = withRegistryLock {
         require(rootfs.status == RootfsInstallStatus.FAILED)
+        require(isManagedDirectory(rootfs.absolutePath)) {
+            "Rootfs path must be inside the managed LinuxSystem directory"
+        }
         val records = readAll().toMutableMap()
         records[rootfs.rootfsId] = rootfs
         writeAll(records)
@@ -80,7 +85,7 @@ class RootfsRegistry(context: Context) {
 
     private fun readAll(): Map<String, InstalledRootfs> {
         if (!registryFile.baseFile.exists()) return emptyMap()
-        val json = FileInputStream(registryFile.baseFile).use { input ->
+        val json = registryFile.openRead().use { input ->
             input.readBytes().toString(StandardCharsets.UTF_8)
         }
         val array = JSONObject(json).optJSONArray("rootfs") ?: JSONArray()
@@ -102,6 +107,13 @@ class RootfsRegistry(context: Context) {
             }
         }
     }
+
+    private fun isManagedDirectory(path: String): Boolean = runCatching {
+        val rootfsDirectory = File(path).canonicalFile
+        val managedDirectory = managedRootfsDirectory.canonicalFile
+        rootfsDirectory.path.startsWith(managedDirectory.path + File.separator) &&
+            rootfsDirectory.isDirectory
+    }.getOrDefault(false)
 
     private fun writeAll(records: Map<String, InstalledRootfs>) {
         val array = JSONArray()
