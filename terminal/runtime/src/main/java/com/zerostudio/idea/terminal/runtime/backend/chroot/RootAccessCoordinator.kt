@@ -63,7 +63,7 @@ class RootAccessCoordinator(
         for (su in candidates) {
             val result = probe(su, timeoutMillis)
             if (result.isGranted) return result
-            if (result.status == RootAccessStatus.TIMED_OUT) return result
+            if (result.status == RootAccessStatus.TIMED_OUT || result.status == RootAccessStatus.DENIED) return result
             lastDiagnostic = result.diagnostic
         }
         return RootAccessResult(
