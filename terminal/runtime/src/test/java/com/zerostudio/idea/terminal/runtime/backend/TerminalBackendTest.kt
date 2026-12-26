@@ -138,6 +138,7 @@ class TerminalBackendTest {
         assertTrue(script.contains("mount -t sysfs"))
         assertTrue(script.contains("chroot \"\$ROOTFS\""))
         assertTrue(script.contains("trap cleanup EXIT"))
+        assertTrue(script.contains("terminate_namespace_processes"))
         assertTrue(script.contains("mount --make-rprivate /"))
         assertTrue(script.contains("umount"))
         plan.cleanupResources()
