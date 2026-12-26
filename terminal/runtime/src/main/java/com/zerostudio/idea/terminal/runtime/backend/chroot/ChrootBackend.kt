@@ -166,7 +166,7 @@ class ChrootBackend(
             appendLine("#!/system/bin/sh")
             appendLine("set -eu")
             appendLine("ROOTFS=$rootfsPath")
-            appendLine("if [ \"${1:-}\" != \"__zerostudio_private_mount_namespace\" ]; then")
+            appendLine("if [ \"\${1:-}\" != \"__zerostudio_private_mount_namespace\" ]; then")
             appendLine("  UNSHARE_BIN=\$(command -v unshare 2>/dev/null || true)")
             appendLine("  [ -n \"\$UNSHARE_BIN\" ] || { echo 'Chroot requires mount-namespace support (unshare)' >&2; exit 126; }")
             appendLine("  exec \"\$UNSHARE_BIN\" -m \"\$0\" __zerostudio_private_mount_namespace")
