@@ -29,6 +29,8 @@ import com.zerostudio.idea.terminal.terminal.PtyProcessListener
 import java.io.File
 import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicLong
 
@@ -46,6 +48,9 @@ class TerminalSessionService : Service() {
     private val backendRegistry by lazy { TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend(), ChrootBackend())) }
     private val leaseManager by lazy { RootfsLeaseManager(File(filesDir, "LinuxSystem")) }
     private val sessions = ConcurrentHashMap<String, RuntimeSession>()
+    private val startupExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "terminal-runtime-session-startup").apply { isDaemon = true }
+    }
     private val messenger by lazy { Messenger(IncomingHandler(ipcThread.looper)) }
 
     override fun onCreate() {
@@ -67,6 +72,8 @@ class TerminalSessionService : Service() {
     }
 
     override fun onDestroy() {
+        sessions.values.forEach { it.startupCancelled.set(true) }
+        startupExecutor.shutdownNow()
         val active = sessions.values.toList()
         val cleanup = Thread({
             active.forEach { session ->
@@ -85,6 +92,7 @@ class TerminalSessionService : Service() {
         }, "terminal-runtime-shutdown")
         cleanup.start()
         runCatching { cleanup.join(SHUTDOWN_WAIT_MILLIS) }
+        runCatching { startupExecutor.awaitTermination(SHUTDOWN_WAIT_MILLIS, TimeUnit.MILLISECONDS) }
         ipcThread.quitSafely()
         super.onDestroy()
     }
@@ -115,7 +123,7 @@ class TerminalSessionService : Service() {
             when (message.what) {
                 RuntimeIpcProtocol.MSG_LIST_ROOTFS -> listRootfs(replyTo, request)
                 RuntimeIpcProtocol.MSG_LIST_BACKENDS -> listBackends(replyTo, request)
-                RuntimeIpcProtocol.MSG_START_SESSION -> startSession(replyTo, request)
+                RuntimeIpcProtocol.MSG_START_SESSION -> enqueueSessionStart(replyTo, request)
                 RuntimeIpcProtocol.MSG_STOP_SESSION -> stopSession(replyTo, request)
                 RuntimeIpcProtocol.MSG_WRITE_SESSION -> writeSession(replyTo, request)
                 RuntimeIpcProtocol.MSG_RESIZE_SESSION -> resizeSession(replyTo, request)
@@ -154,6 +162,16 @@ class TerminalSessionService : Service() {
                 ArrayList(descriptors.filter { it.requiresRoot }.map { it.id.persistedValue }),
             )
             putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+        }
+    }
+
+    private fun enqueueSessionStart(replyTo: Messenger?, request: Bundle) {
+        if (replyTo == null) return
+        val requestCopy = Bundle(request)
+        runCatching {
+            startupExecutor.execute { startSession(replyTo, requestCopy) }
+        }.onFailure { error ->
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SERVICE_STOPPING, error.message ?: "Terminal runtime is stopping")
         }
     }
 
@@ -249,6 +267,7 @@ class TerminalSessionService : Service() {
                 ),
             )
             launchPlan = preparedLaunchPlan
+            check(!record.startupCancelled.get()) { "Session startup was cancelled" }
             machine.transition(sessionId, TerminalSessionPhase.STARTING_PTY, "Creating PTY and starting ${backendId.persistedValue}")
             val process = PtyProcess.start(
                 preparedLaunchPlan.executable.absolutePath,
@@ -297,6 +316,9 @@ class TerminalSessionService : Service() {
                 },
             )
             record.process = process
+            if (record.startupCancelled.get()) {
+                runCatching { process.close() }
+            }
             publishState(record)
             sendResult(replyTo, request) {
                 putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
@@ -335,7 +357,7 @@ class TerminalSessionService : Service() {
         }
         val process = record.process
         if (process == null) {
-            record.lease.close()
+            record.startupCancelled.set(true)
             sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
             return
         }
@@ -567,6 +589,7 @@ class TerminalSessionService : Service() {
         val outputFrames = ArrayDeque<OutputFrame>()
         var bufferedOutputBytes: Int = 0
         val subscribers = CopyOnWriteArraySet<Messenger>()
+        val startupCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
     }
 
     private data class OutputFrame(
