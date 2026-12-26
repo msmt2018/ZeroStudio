@@ -310,6 +310,9 @@ class TerminalSessionService : Service() {
                     }
 
                     override fun onProcessExited(processId: Int, exitCode: Int) {
+                        // A PTY leader may exit while a child remains in its process group.
+                        // Reap the group before backend teardown and Rootfs lease release.
+                        runCatching { android.system.Os.kill(-processId, OsConstants.SIGKILL) }
                         val cleanupResult = runCatching { launchPlan?.cleanupResources() }
                         if (cleanupResult.isSuccess) {
                             record.cleanupConfirmed.set(true)
