@@ -41,7 +41,7 @@ import kotlinx.coroutines.withTimeout
 data class TerminalSessionStartRequest(
     val sessionId: String,
     val rootfsId: String,
-    /** PRoot arguments excluding argv[0]; must include "-r", rootfs absolute path. */
+    /** Reserved for backend-owned arguments; callers currently must pass an empty list. */
     val arguments: List<String>,
     val environment: List<String>,
     val workingDirectory: String,
