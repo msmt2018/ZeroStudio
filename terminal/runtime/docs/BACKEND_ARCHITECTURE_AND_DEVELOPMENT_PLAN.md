@@ -127,6 +127,8 @@ The root backend must expose capability/preflight results so the UI can explain 
 
 The backend API, registry, PRoot and PRORoot launchers, Chroot root authorization/helper, IPC backend catalog, asynchronous service startup, cancellation and cleanup/lease gates are present in this branch. The Rootfs installer accepts all three session backend IDs; its bundled PRoot shell runner remains an installation-only helper.
 
+The archive download, checksum verification and extraction pipeline is shared. Its current Workspace bootstrap adapter still uses the bundled PRoot shell runner as an installation-only host/guest preparation tool; it is not used to launch PRoot sessions when PRORoot or Chroot is selected. Backend-specific initialization parity and a fully backend-neutral native archive/bootstrap executor remain follow-up work.
+
 The app-facing settings selector, MkSession migration, TerminalScreen migration, onboarding migration, and actual root-consent dialog are not yet wired. The legacy terminal path remains active; therefore Chroot is not yet exposed as a selectable UI option. Do not enable it in the legacy Settings enum until the UI is routed through TerminalRuntimeClient.
 
 JVM tests have been added, including generated Chroot helper shell syntax validation. CI compilation, instrumentation, and rooted-device validation are still required before declaring these backends production-ready.
