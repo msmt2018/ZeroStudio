@@ -361,7 +361,9 @@ private fun SdkmanJdkSelectionCard(
     shape = RoundedCornerShape(20.dp)
   ) {
     Column(
-      modifier = Modifier.fillMaxSize().padding(12.dp),
+      modifier = Modifier.fillMaxWidth()
+        .then(if (expanded) Modifier.fillMaxHeight() else Modifier)
+        .padding(12.dp),
       verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
       Row(
