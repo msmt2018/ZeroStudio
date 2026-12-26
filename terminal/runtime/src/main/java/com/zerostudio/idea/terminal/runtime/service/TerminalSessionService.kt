@@ -85,7 +85,9 @@ class TerminalSessionService : Service() {
                         }
                     }
                 }
-                if (session.process?.areResourcesClosed() == true || session.process == null) {
+                if ((session.process?.areResourcesClosed() == true || session.process == null) &&
+                    session.cleanupConfirmed.get()
+                ) {
                     runCatching { session.lease.close() }
                 }
             }
@@ -289,14 +291,28 @@ class TerminalSessionService : Service() {
                     }
 
                     override fun onProcessExited(processId: Int, exitCode: Int) {
-                        val snapshot = machine.snapshot.value
-                        if (snapshot.isActive || snapshot.phase == TerminalSessionPhase.FAILED) {
-                            runCatching {
-                                machine.markTerminated(sessionId, exitCode, "PRoot process exited")
+                        val cleanupResult = runCatching { launchPlan?.cleanupResources() }
+                        if (cleanupResult.isSuccess) {
+                            record.cleanupConfirmed.set(true)
+                            val snapshot = machine.snapshot.value
+                            if (snapshot.isActive || snapshot.phase == TerminalSessionPhase.FAILED) {
+                                runCatching {
+                                    machine.markTerminated(sessionId, exitCode, "${backendId.persistedValue} process exited and backend resources were released")
+                                }
+                            }
+                            record.lease.close()
+                        } else {
+                            record.cleanupConfirmed.set(false)
+                            val snapshot = machine.snapshot.value
+                            if (snapshot.isActive) {
+                                runCatching {
+                                    machine.markOrphaned(
+                                        sessionId,
+                                        "Backend cleanup could not be confirmed: ${cleanupResult.exceptionOrNull()?.message}",
+                                    )
+                                }
                             }
                         }
-                        runCatching { launchPlan?.cleanupResources() }
-                        record.lease.close()
                         publishState(record)
                         publishExit(record, exitCode)
                     }
@@ -330,13 +346,25 @@ class TerminalSessionService : Service() {
                 putInt(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID, process.processGroupId)
             }
         } catch (error: Throwable) {
-            if (machine.snapshot.value.isActive) {
-                runCatching { machine.fail(sessionId, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, error.message ?: "PTY start failed") }
-            }
             record.startupThread = null
-            runCatching { launchPlan?.cleanupResources() }
-            record.lease.close()
-            sessions.remove(sessionId, record)
+            val cleanupResult = runCatching { launchPlan?.cleanupResources() }
+            if (cleanupResult.isSuccess) {
+                record.cleanupConfirmed.set(true)
+                if (machine.snapshot.value.isActive) {
+                    runCatching { machine.fail(sessionId, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, error.message ?: "PTY start failed") }
+                }
+                record.lease.close()
+                sessions.remove(sessionId, record)
+            } else {
+                if (machine.snapshot.value.isActive) {
+                    runCatching {
+                        machine.markOrphaned(
+                            sessionId,
+                            "Startup failed and backend cleanup could not be confirmed: ${cleanupResult.exceptionOrNull()?.message}",
+                        )
+                    }
+                }
+            }
             val errorCode = (error as? com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException)?.code
                 ?: RuntimeIpcProtocol.ERROR_PTY_START_FAILED
             sendError(replyTo, request, errorCode, error.message ?: error.javaClass.simpleName)
@@ -595,6 +623,7 @@ class TerminalSessionService : Service() {
         var bufferedOutputBytes: Int = 0
         val subscribers = CopyOnWriteArraySet<Messenger>()
         val startupCancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val cleanupConfirmed = java.util.concurrent.atomic.AtomicBoolean(false)
         @Volatile var startupThread: Thread? = null
     }
 
