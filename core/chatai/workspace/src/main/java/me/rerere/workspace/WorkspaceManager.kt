@@ -10,6 +10,7 @@ class WorkspaceManager(
     private val baseDir: File,
     private val config: WorkspaceConfig = WorkspaceConfig(),
     private val shellRunner: WorkspaceShellRunner = HostShellRunner(),
+    private val linuxRootProvider: ((String, File) -> File)? = null,
 ) {
     private val fileSystem = WorkspaceFileSystem(config)
 
@@ -34,11 +35,7 @@ class WorkspaceManager(
 
     fun linuxDir(root: String): File {
         val workspace = workspaceDir(root)
-        return if (config.linuxDirectoryName == ".") {
-            workspace
-        } else {
-            File(workspace, config.linuxDirectoryName)
-        }
+        return linuxRootProvider?.invoke(root, workspace) ?: File(workspace, LINUX_DIR)
     }
 
     fun tempDir(root: String): File = File(workspaceDir(root), TEMP_DIR)
