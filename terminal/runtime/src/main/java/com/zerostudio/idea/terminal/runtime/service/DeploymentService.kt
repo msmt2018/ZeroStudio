@@ -11,6 +11,8 @@ import android.os.IBinder
 import android.os.Message
 import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentTaskStore
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 
 /**
@@ -22,6 +24,7 @@ import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
  */
 class DeploymentService : Service() {
     private val snapshotLock = Any()
+    private val taskStore by lazy { DeploymentTaskStore(applicationContext) }
     private var snapshot = DeploymentSnapshot()
 
     private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
@@ -29,6 +32,19 @@ class DeploymentService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        val persisted = runCatching { taskStore.read() }.getOrElse { DeploymentSnapshot() }
+        snapshot = if (persisted.isActive) {
+            persisted.copy(
+                revision = persisted.revision + 1L,
+                phase = DeploymentPhase.FAILED,
+                message = "Deployment interrupted because the deployment process was restarted",
+                errorCode = "DEPLOYMENT_PROCESS_RESTARTED",
+                errorMessage = "The previous deployment process ended before committing a terminal state",
+                updatedAtEpochMillis = System.currentTimeMillis(),
+            ).also { recovered -> runCatching { taskStore.write(recovered) } }
+        } else {
+            persisted
+        }
         RuntimeNotificationFactory.ensureChannel(
             this,
             RuntimeNotificationFactory.DEPLOYMENT_CHANNEL_ID,
@@ -84,6 +100,8 @@ class DeploymentService : Service() {
                     response.data.putString(RuntimeIpcProtocol.KEY_PHASE, current.phase.name)
                     response.data.putString(RuntimeIpcProtocol.KEY_TASK_ID, current.taskId)
                     response.data.putLong(RuntimeIpcProtocol.KEY_REVISION, current.revision)
+                    response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, current.errorCode)
+                    response.data.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, current.errorMessage)
                     response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
                 }
                 RuntimeIpcProtocol.MSG_START_DEPLOYMENT -> {
