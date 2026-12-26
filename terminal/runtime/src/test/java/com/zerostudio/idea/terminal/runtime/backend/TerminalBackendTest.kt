@@ -89,7 +89,7 @@ class TerminalBackendTest {
                 effectiveUid = if (confirmed) 0 else null,
             )
         }
-        val backend = ChrootBackend(requester, hostArchitecture = "aarch64")
+        val backend = ChrootBackend(requester, deviceArchitectures = listOf("aarch64"))
         try {
             backend.createLaunchPlan(fixture.request(native = fixture.directory("native"), rootConfirmed = false))
             fail("Chroot must require explicit consent")
@@ -106,7 +106,7 @@ class TerminalBackendTest {
             assertTrue(confirmed)
             RootAccessResult(RootAccessStatus.GRANTED, su, 0, "uid=0")
         }
-        val plan = ChrootBackend(requester, hostArchitecture = "aarch64").createLaunchPlan(
+        val plan = ChrootBackend(requester, deviceArchitectures = listOf("aarch64")).createLaunchPlan(
             fixture.request(native = fixture.directory("native"), rootConfirmed = true),
         )
         val helperPath = plan.arguments[1].removePrefix("exec '").removeSuffix("'")
