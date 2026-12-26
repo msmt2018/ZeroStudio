@@ -45,7 +45,13 @@ data class BackendLaunchPlan(
     private val cleanupInvoked = AtomicBoolean(false)
 
     fun cleanupResources() {
-        if (cleanupInvoked.compareAndSet(false, true)) cleanupAction()
+        if (!cleanupInvoked.compareAndSet(false, true)) return
+        try {
+            cleanupAction()
+        } catch (error: Throwable) {
+            cleanupInvoked.set(false)
+            throw error
+        }
     }
 }
 
