@@ -168,6 +168,7 @@ class TerminalBackendTest {
         val helperPath = plan.arguments[1].removePrefix("exec '").removeSuffix("'")
         val helper = File(helperPath)
         val script = helper.readText()
+        assertShellSyntax(helper)
 
         assertEquals(su.canonicalFile, plan.executable.canonicalFile)
         assertTrue(script.contains("unshare"))
@@ -185,6 +186,14 @@ class TerminalBackendTest {
         plan.cleanupResources()
         assertFalse(helper.exists())
         assertFalse(script.contains("mount --bind /data "))
+    }
+
+    private fun assertShellSyntax(scriptFile: File) {
+        val process = ProcessBuilder("/bin/sh", "-n", scriptFile.absolutePath)
+            .redirectErrorStream(true)
+            .start()
+        val output = process.inputStream.bufferedReader().use { it.readText() }
+        assertTrue("Generated chroot helper has invalid shell syntax: $output", process.waitFor() == 0)
     }
 
     private class Fixture {
