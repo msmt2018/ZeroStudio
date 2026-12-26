@@ -42,9 +42,9 @@ data class DeploymentProgress(
     val percentage: Int?
         get() = when {
             totalBytes != null && totalBytes > 0L && completedBytes != null ->
-                ((completedBytes * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                ((completedBytes.toDouble() / totalBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100)
             totalSteps != null && totalSteps > 0 && completedSteps != null ->
-                (completedSteps * 100 / totalSteps).coerceIn(0, 100)
+                ((completedSteps.toLong() * 100L) / totalSteps.toLong()).toInt().coerceIn(0, 100)
             else -> null
         }
 }
