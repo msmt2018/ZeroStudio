@@ -32,7 +32,14 @@ class WorkspaceManager(
 
     fun filesDir(root: String): File = File(workspaceDir(root), FILES_DIR)
 
-    fun linuxDir(root: String): File = File(workspaceDir(root), LINUX_DIR)
+    fun linuxDir(root: String): File {
+        val workspace = workspaceDir(root)
+        return if (config.linuxDirectoryName == ".") {
+            workspace
+        } else {
+            File(workspace, config.linuxDirectoryName)
+        }
+    }
 
     fun tempDir(root: String): File = File(workspaceDir(root), TEMP_DIR)
 
