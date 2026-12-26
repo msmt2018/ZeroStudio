@@ -1,6 +1,7 @@
 package com.zerostudio.idea.terminal.runtime.backend.api
 
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 enum class TerminalBackendId(val persistedValue: String) {
     PROOT("proot"),
@@ -35,7 +36,14 @@ data class BackendLaunchPlan(
     val arguments: List<String>,
     val environment: List<String>,
     val workingDirectory: File,
-)
+    private val cleanupAction: () -> Unit = {},
+) {
+    private val cleanupInvoked = AtomicBoolean(false)
+
+    fun cleanupResources() {
+        if (cleanupInvoked.compareAndSet(false, true)) cleanupAction()
+    }
+}
 
 data class TerminalBackendCapabilities(
     val requiresRoot: Boolean,
