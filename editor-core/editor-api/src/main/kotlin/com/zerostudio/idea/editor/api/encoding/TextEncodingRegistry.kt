@@ -146,12 +146,20 @@ class CompositeTextEncodingRegistry(
       }
     }
 
-    val descriptors = charsets.mapValues { (id, charset) ->
+    val descriptors = charsets.mapNotNull { (id, charset) ->
+      // Some platform charset providers advertise names whose encoder is deliberately
+      // unavailable (for example ISO-2022-CN on the JDK runtime used by CI). Such a
+      // charset cannot participate in a loss-aware save pipeline, so omit it from the
+      // immutable registry snapshot rather than failing construction of every encoding.
+      val encoder = try {
+        charset.newEncoder()
+      } catch (_: UnsupportedOperationException) {
+        return@mapNotNull null
+      }
       val aliases = charset.aliases().toSortedSet(String.CASE_INSENSITIVE_ORDER)
       val canonical = id.canonicalName.uppercase()
       val unicode = canonical.startsWith("UTF-") || canonical.startsWith("UTF")
       val stateful = canonical.contains("2022") || canonical.contains("HZ-")
-      val encoder = charset.newEncoder()
       val averageBytesPerCharacter = encoder.averageBytesPerChar()
       val maximumBytesPerCharacter = encoder.maxBytesPerChar()
       val family = when {
@@ -160,7 +168,7 @@ class CompositeTextEncodingRegistry(
         maximumBytesPerCharacter <= 1f -> TextEncodingFamily.LEGACY_SINGLE_BYTE
         else -> TextEncodingFamily.LEGACY_MULTIBYTE
       }
-      TextEncodingDescriptor(
+      id to TextEncodingDescriptor(
         id = id,
         displayName = id.canonicalName,
         aliases = aliases,
@@ -170,7 +178,7 @@ class CompositeTextEncodingRegistry(
         isUnicode = unicode,
         isStateful = stateful,
       )
-    }
+    }.toMap()
 
     charsetById = charsets.toMap()
     descriptorById = descriptors
