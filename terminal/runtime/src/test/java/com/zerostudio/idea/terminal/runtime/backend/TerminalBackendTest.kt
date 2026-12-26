@@ -1,0 +1,165 @@
+package com.zerostudio.idea.terminal.runtime.backend
+
+import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
+import com.zerostudio.idea.terminal.runtime.backend.chroot.ChrootBackend
+import com.zerostudio.idea.terminal.runtime.backend.chroot.RootAccessRequester
+import com.zerostudio.idea.terminal.runtime.backend.chroot.RootAccessResult
+import com.zerostudio.idea.terminal.runtime.backend.chroot.RootAccessStatus
+import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
+import com.zerostudio.idea.terminal.runtime.backend.proot.ProotBackend
+import java.io.File
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class TerminalBackendTest {
+    @Test
+    fun registryResolvesOnlyExplicitBackendIds() {
+        val registry = TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend()))
+        assertEquals(TerminalBackendId.PROOT, registry.require("proot").id)
+        assertEquals(TerminalBackendId.PROROOT, registry.require("proroot").id)
+        try {
+            registry.require("android-shell")
+            fail("Unknown backends must fail closed")
+        } catch (expected: TerminalBackendException.UnsupportedBackend) {
+            assertEquals("UNSUPPORTED_BACKEND", expected.code)
+        }
+    }
+
+    @Test
+    fun prootUsesOnlyItsBundledRuntimeAndTrustedLauncher() {
+        val fixture = Fixture()
+        val native = fixture.directory("native")
+        fixture.executable(File(native, "libproot.so"))
+        fixture.executable(File(native, "libloader.so"))
+        val shell = fixture.executable(File(fixture.root, "system/sh"))
+        val linker = fixture.executable(File(fixture.root, "system/linker64"))
+        val launcher = fixture.executable(File(fixture.directory("files/runtime/backend/proot"), "start-rootfs.sh"))
+
+        val plan = ProotBackend(linker64 = linker, linker32 = linker, androidShell = shell)
+            .createLaunchPlan(fixture.request(native = native, launcher = launcher))
+
+        assertEquals(TerminalBackendId.PROOT, plan.backendId)
+        assertEquals(shell.canonicalFile, plan.executable.canonicalFile)
+        assertEquals(listOf("-c", "exec '${launcher.absolutePath}'"), plan.arguments)
+        assertTrue(plan.environment.any { it == "TERMIX_ROOTFS_RUNTIME=proot" })
+        assertTrue(plan.environment.any { it == "PROOT_LOADER=${File(native, "libloader.so").canonicalPath}" })
+        assertFalse(plan.environment.any { it.startsWith("PROOT_TMP_DIR=") && it.endsWith("shared") })
+    }
+
+    @Test
+    fun prorootUsesItsOwnRuntimeAndLauncherWithoutProotFallback() {
+        val fixture = Fixture()
+        val runtime = fixture.executable(File(fixture.directory("files/runtime/proroot/v1.2.8"), "libproroot.so"))
+        val launcher = fixture.executable(File(fixture.directory("files/runtime/backend/proroot"), "start-rootfs.sh"))
+
+        val plan = ProrootBackend().createLaunchPlan(
+            fixture.request(native = fixture.directory("native"), launcher = launcher),
+        )
+
+        assertEquals(TerminalBackendId.PROROOT, plan.backendId)
+        assertTrue(plan.environment.any { it == "TERMIX_ROOTFS_RUNTIME=proroot" })
+        assertTrue(plan.environment.any { it.startsWith("PROROOT_TMP_DIR=") })
+        assertTrue(runtime.isFile)
+        assertFalse(plan.arguments.any { it.contains("libproot.so") })
+    }
+
+    @Test
+    fun chrootRequiresConsentBeforeInvokingRootManager() {
+        val fixture = Fixture()
+        var requested = false
+        val requester = RootAccessRequester { confirmed, _ ->
+            requested = true
+            RootAccessResult(
+                status = if (confirmed) RootAccessStatus.GRANTED else RootAccessStatus.CONSENT_REQUIRED,
+                suExecutable = File("/system/bin/su"),
+                effectiveUid = if (confirmed) 0 else null,
+            )
+        }
+        val backend = ChrootBackend(requester)
+        try {
+            backend.createLaunchPlan(fixture.request(native = fixture.directory("native"), rootConfirmed = false))
+            fail("Chroot must require explicit consent")
+        } catch (expected: TerminalBackendException.PermissionRequired) {
+            assertFalse(requested)
+        }
+    }
+
+    @Test
+    fun chrootCreatesPrivateNamespaceAndReverseMountCleanupHelper() {
+        val fixture = Fixture()
+        val su = fixture.executable(File(fixture.root, "system/su"))
+        val requester = RootAccessRequester { confirmed, _ ->
+            assertTrue(confirmed)
+            RootAccessResult(RootAccessStatus.GRANTED, su, 0, "uid=0")
+        }
+        val plan = ChrootBackend(requester).createLaunchPlan(
+            fixture.request(native = fixture.directory("native"), rootConfirmed = true),
+        )
+        val helperPath = plan.arguments[1].removePrefix("exec '").removeSuffix("'")
+        val helper = File(helperPath)
+        val script = helper.readText()
+
+        assertEquals(su.canonicalFile, plan.executable.canonicalFile)
+        assertTrue(script.contains("unshare"))
+        assertTrue(script.contains("mount --make-rprivate /"))
+        assertTrue(script.contains("mount -t proc"))
+        assertTrue(script.contains("mount -t sysfs"))
+        assertTrue(script.contains("chroot \"\$ROOTFS\""))
+        assertTrue(script.contains("trap cleanup EXIT"))
+        assertTrue(script.contains("umount"))
+        assertFalse(script.contains("mount --bind /data "))
+    }
+
+    private class Fixture {
+        val root: File = Files.createTempDirectory("zerostudio-backend-test").toFile()
+        val appFiles: File = directory("files")
+        val rootfs: File = directory("files/LinuxSystem/ubuntu-noble-arm64")
+        val workingDirectory: File = directory("work")
+
+        init {
+            directory("files/LinuxSystem/ubuntu-noble-arm64/etc")
+            directory("files/LinuxSystem/ubuntu-noble-arm64/bin")
+            directory("files/LinuxSystem/ubuntu-noble-arm64/tmp")
+            directory("files/LinuxSystem/ubuntu-noble-arm64/dev")
+            File(rootfs, "etc/os-release").writeText("ID=ubuntu\n")
+            executable(File(rootfs, "bin/bash"))
+        }
+
+        fun directory(relative: String): File =
+            File(root, relative).apply { mkdirs() }
+
+        fun executable(file: File): File {
+            file.parentFile?.mkdirs()
+            if (!file.exists()) file.writeText("#!/system/bin/sh\n")
+            file.setReadable(true, true)
+            file.setExecutable(true, true)
+            return file
+        }
+
+        fun request(
+            native: File,
+            launcher: File? = null,
+            rootConfirmed: Boolean = false,
+        ) = RootfsBackendLaunchRequest(
+            sessionId = "test-session",
+            rootfsId = "ubuntu-noble-arm64",
+            rootfsDirectory = rootfs,
+            appFilesDirectory = appFiles,
+            nativeLibraryDirectory = native,
+            workingDirectory = workingDirectory,
+            arguments = emptyList(),
+            environment = listOf("TERM=xterm-256color", "LANG=C.UTF-8"),
+            rows = 24,
+            columns = 80,
+            rootAccessConfirmed = rootConfirmed,
+            launcherScript = launcher,
+        )
+    }
+}
