@@ -16,7 +16,6 @@ class DeploymentRequestTest {
             architecture = "arm64",
             archiveUrl = "https://example.invalid/rootfs.tar.zst",
             expectedSha256 = "a".repeat(64),
-            archiveFile = File("/data/user/0/example/files/rootfs.tar.zst"),
             installationDirectory = File("/data/user/0/example/files/LinuxSystem/ubuntu"),
             backendId = "proot",
         )
@@ -35,7 +34,6 @@ class DeploymentRequestTest {
                 architecture = "arm64",
                 archiveUrl = "http://example.invalid/rootfs.tar.zst",
                 expectedSha256 = null,
-                archiveFile = File("/tmp/rootfs.tar.zst"),
                 installationDirectory = File("/tmp/rootfs"),
                 backendId = "proot",
             )
@@ -53,7 +51,6 @@ class DeploymentRequestTest {
                 architecture = "arm64",
                 archiveUrl = "https://example.invalid/rootfs.tar.zst",
                 expectedSha256 = "not-a-sha256",
-                archiveFile = File("/tmp/rootfs.tar.zst"),
                 installationDirectory = File("/tmp/rootfs"),
                 backendId = "proot",
             )
