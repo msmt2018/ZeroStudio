@@ -1,10 +1,8 @@
 package com.zerostudio.idea.terminal.runtime.ipc
 
 /**
- * Messenger protocol shared by the deployment and terminal runtime processes.
- *
- * Bundle payloads intentionally use primitive values so the protocol does not
- * depend on app/UI classes or process-local Kotlin objects.
+ * Primitive-only Messenger protocol shared by deployment, terminal runtime and UI processes.
+ * PTY payloads are raw bytes; callers must not decode them as UTF-8 before terminal emulation.
  */
 object RuntimeIpcProtocol {
     const val MSG_GET_STATUS = 1
@@ -13,10 +11,20 @@ object RuntimeIpcProtocol {
     const val MSG_LIST_ROOTFS = 10
     const val MSG_START_SESSION = 11
     const val MSG_STOP_SESSION = 12
+    const val MSG_WRITE_SESSION = 13
+    const val MSG_RESIZE_SESSION = 14
+    const val MSG_SIGNAL_SESSION = 15
+    const val MSG_SUBSCRIBE_SESSION = 16
+    const val MSG_UNSUBSCRIBE_SESSION = 17
+    const val MSG_ACK_SESSION_OUTPUT = 18
 
     const val MSG_STATUS = 100
     const val MSG_RESULT = 101
     const val MSG_ERROR = 102
+    const val MSG_SESSION_STATE = 110
+    const val MSG_SESSION_OUTPUT = 111
+    const val MSG_SESSION_EXITED = 112
+    const val MSG_SESSION_TITLE = 113
 
     const val KEY_REQUEST_ID = "request_id"
     const val KEY_ACCEPTED = "accepted"
@@ -40,8 +48,32 @@ object RuntimeIpcProtocol {
     const val KEY_PROGRESS_COMPLETED_STEPS = "progress_completed_steps"
     const val KEY_PROGRESS_TOTAL_STEPS = "progress_total_steps"
 
+    const val KEY_SESSION_ID = "session_id"
+    const val KEY_EXECUTABLE = "executable"
+    const val KEY_WORKING_DIRECTORY = "working_directory"
+    const val KEY_ARGUMENTS = "arguments"
+    const val KEY_ENVIRONMENT = "environment"
+    const val KEY_COLUMNS = "columns"
+    const val KEY_ROWS = "rows"
+    const val KEY_CELL_WIDTH = "cell_width"
+    const val KEY_CELL_HEIGHT = "cell_height"
+    const val KEY_INPUT_BYTES = "input_bytes"
+    const val KEY_OUTPUT_BYTES = "output_bytes"
+    const val KEY_OUTPUT_SEQUENCE = "output_sequence"
+    const val KEY_SIGNAL = "signal"
+    const val KEY_PROCESS_ID = "process_id"
+    const val KEY_PROCESS_GROUP_ID = "process_group_id"
+    const val KEY_EXIT_CODE = "exit_code"
+
     const val ERROR_ENGINE_NOT_CONFIGURED = "ENGINE_NOT_CONFIGURED"
     const val ERROR_INVALID_REQUEST = "INVALID_REQUEST"
     const val ERROR_ROOTFS_NOT_FOUND = "ROOTFS_NOT_FOUND"
     const val ERROR_SERVICE_STOPPING = "SERVICE_STOPPING"
+    const val ERROR_SESSION_EXISTS = "SESSION_EXISTS"
+    const val ERROR_SESSION_NOT_FOUND = "SESSION_NOT_FOUND"
+    const val ERROR_SESSION_NOT_RUNNING = "SESSION_NOT_RUNNING"
+    const val ERROR_PTY_START_FAILED = "PTY_START_FAILED"
+    const val ERROR_ROOTFS_BUSY = "ROOTFS_BUSY"
+
+    const val MAX_IPC_OUTPUT_CHUNK_BYTES = 16 * 1024
 }
