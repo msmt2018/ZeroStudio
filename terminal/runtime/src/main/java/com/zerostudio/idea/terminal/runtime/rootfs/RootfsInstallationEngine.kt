@@ -29,9 +29,10 @@ import me.rerere.workspace.WorkspaceManager
  * Adapts the existing Workspace Rootfs installer to the runtime deployment port.
  *
  * The installer retains its resumable download, SHA256SUMS verification, safe
- * tar extraction, staging/rollback and distribution bootstrap behavior. Its
- * Workspace is rooted below files/LinuxSystem so the installed guest survives
- * the deployment process and can be reopened by TerminalSessionService.
+ * tar extraction, staging/rollback and distribution bootstrap behavior. The
+ * bundled PRoot shell runner is an installation-only helper, not the selected
+ * interactive session backend. Registered sessions remain independently
+ * selectable as PRoot, PRORoot or Chroot.
  *
  * An exclusive Rootfs lease covers installation, activation and final integrity
  * verification. Session processes use shared leases for the lifetime of their
@@ -237,11 +238,15 @@ class RootfsInstallationEngine(
         ) {
             "Rootfs SHA-256 digest is malformed"
         }
-        require(request.backendId.equals("proot", ignoreCase = true)) {
-            "Only the verified PRoot deployment backend is currently supported"
+        require(request.backendId.lowercase() in SUPPORTED_SESSION_BACKENDS) {
+            "Unsupported Rootfs session backend: ${request.backendId}"
         }
         check(linuxSystemDirectory.isDirectory || linuxSystemDirectory.mkdirs()) {
             "Unable to create managed LinuxSystem directory"
         }
+    }
+    
+    private companion object {
+        val SUPPORTED_SESSION_BACKENDS = setOf("proot", "proroot", "chroot")
     }
 }
