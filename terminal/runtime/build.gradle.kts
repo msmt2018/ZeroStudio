@@ -30,6 +30,7 @@ tasks.withType<KotlinCompile>().configureEach {
 }
 
 dependencies {
+    implementation(project(":core:chatai:workspace"))
     api(libs.kotlinx.coroutines.core)
     implementation(libs.common.kotlin.coroutines.android)
     implementation(libs.androidx.annotation)
