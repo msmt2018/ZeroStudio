@@ -16,6 +16,7 @@ object RuntimeIpcProtocol {
     const val MSG_SIGNAL_SESSION = 15
     const val MSG_SUBSCRIBE_SESSION = 16
     const val MSG_UNSUBSCRIBE_SESSION = 17
+    const val MSG_LIST_BACKENDS = 18
 
     const val MSG_STATUS = 100
     const val MSG_RESULT = 101
@@ -42,6 +43,8 @@ object RuntimeIpcProtocol {
     const val KEY_EXPECTED_SHA256 = "expected_sha256"
     const val KEY_INSTALLATION_PATH = "installation_path"
     const val KEY_BACKEND_ID = "backend_id"
+    const val KEY_BACKEND_IDS = "backend_ids"
+    const val KEY_BACKEND_ROOT_IDS = "backend_root_ids"
     const val KEY_MESSAGE = "message"
     const val KEY_PROGRESS_COMPLETED_BYTES = "progress_completed_bytes"
     const val KEY_PROGRESS_TOTAL_BYTES = "progress_total_bytes"
