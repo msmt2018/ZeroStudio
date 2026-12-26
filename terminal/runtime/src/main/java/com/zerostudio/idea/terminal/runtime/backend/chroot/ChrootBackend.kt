@@ -269,7 +269,7 @@ class ChrootBackend(
             appendLine("if [ -L \"\$ROOTFS/dev/ptmx\" ]; then")
             appendLine("  PTMX_TARGET=\$(\"\$READLINK_BIN\" \"\$ROOTFS/dev/ptmx\")")
             appendLine("  case \"\$PTMX_TARGET\" in pts/ptmx|/dev/pts/ptmx) ;; *) echo 'Unexpected Rootfs /dev/ptmx symlink' >&2; exit 126 ;; esac")
-            appendLine("elif [ ! -e \"\$ROOTFS/dev/ptmx\" ]; then ln -s pts/ptmx \"\$ROOTFS/dev/ptmx\"; fi")
+            appendLine("else rm -f \"\$ROOTFS/dev/ptmx\"; ln -s pts/ptmx \"\$ROOTFS/dev/ptmx\"; fi")
             appendLine("mkdir -p \"\$ROOTFS/etc/profile.d\"")
             appendLine("cat > \"\$ROOTFS/etc/profile.d/zerostudio-environment.sh\" <<'ZEROSTUDIO_PROFILE'")
             appendLine("if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi")
