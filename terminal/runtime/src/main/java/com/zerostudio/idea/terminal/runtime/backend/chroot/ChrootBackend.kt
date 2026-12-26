@@ -100,7 +100,12 @@ class ChrootBackend(
             backendId = id,
             executable = su,
             arguments = listOf("-c", command),
-            environment = emptyList(),
+            environment = listOf(
+                "PATH=/system/bin:/system/xbin:/vendor/bin",
+                "HOME=/data/local/tmp",
+                "TERM=xterm-256color",
+                "LANG=C.UTF-8",
+            ),
             workingDirectory = launchWorkingDirectory,
             cleanupAction = {
                 try {
@@ -258,8 +263,13 @@ class ChrootBackend(
             appendLine("ROOTFS=$rootfsPath")
             appendLine("if [ \"\${1:-}\" != \"__zerostudio_private_mount_namespace\" ]; then")
             appendLine("  UNSHARE_BIN=\$(command -v unshare 2>/dev/null || true)")
-            appendLine("  [ -n \"\$UNSHARE_BIN\" ] || { echo 'Chroot requires mount-namespace support (unshare)' >&2; exit 126; }")
-            appendLine("  exec \"\$UNSHARE_BIN\" -m \"\$0\" __zerostudio_private_mount_namespace")
+            appendLine("  if [ -n \"\$UNSHARE_BIN\" ]; then exec \"\$UNSHARE_BIN\" -m \"\$0\" __zerostudio_private_mount_namespace; fi")
+            appendLine("  TOYBOX_BIN=\$(command -v toybox 2>/dev/null || true)")
+            appendLine("  if [ -n \"\$TOYBOX_BIN\" ] && \"\$TOYBOX_BIN\" unshare -m true >/dev/null 2>&1; then exec \"\$TOYBOX_BIN\" unshare -m \"\$0\" __zerostudio_private_mount_namespace; fi")
+            appendLine("  BUSYBOX_BIN=\$(command -v busybox 2>/dev/null || true)")
+            appendLine("  if [ -n \"\$BUSYBOX_BIN\" ] && \"\$BUSYBOX_BIN\" unshare -m true >/dev/null 2>&1; then exec \"\$BUSYBOX_BIN\" unshare -m \"\$0\" __zerostudio_private_mount_namespace; fi")
+            appendLine("  echo 'Chroot requires mount-namespace support (unshare)' >&2")
+            appendLine("  exit 126")
             appendLine("fi")
             appendLine("READLINK_BIN=\$(command -v readlink 2>/dev/null || true)")
             appendLine("[ -n \"\$READLINK_BIN\" ] || { echo 'Chroot requires readlink for mount-namespace cleanup' >&2; exit 126; }")
