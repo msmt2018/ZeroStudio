@@ -82,10 +82,14 @@ public final class PtyProcess implements Closeable {
             throw new IllegalArgumentException("PTY listener must not be null");
         }
         int[] pid = new int[1];
+        String[] suppliedArguments = arguments == null ? new String[0] : arguments;
+        String[] argv = new String[suppliedArguments.length + 1];
+        argv[0] = executable;
+        System.arraycopy(suppliedArguments, 0, argv, 1, suppliedArguments.length);
         int fd = JNI.createSubprocess(
                 executable,
                 workingDirectory,
-                arguments == null ? new String[0] : arguments,
+                argv,
                 environment == null ? new String[0] : environment,
                 pid,
                 rows,
@@ -182,12 +186,13 @@ public final class PtyProcess implements Closeable {
         try {
             int status = JNI.waitFor(processId);
             exitCode = status;
-            listener.onProcessExited(processId, status);
         } catch (Throwable error) {
             listener.onProcessError(processId, "PTY process waiter failed", error);
         } finally {
-            exited.countDown();
             closeDescriptor();
+            exited.countDown();
+            joinReader();
+            listener.onProcessExited(processId, exitCode);
         }
     }
 
