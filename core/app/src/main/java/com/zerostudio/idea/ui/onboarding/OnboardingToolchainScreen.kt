@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -221,7 +222,10 @@ fun OnboardingToolchainScreen(
           currentValue = "API $selectedSdk",
           expanded = expandedDropdown == "sdk",
           options = listOf("35", "34", "33"),
-          onToggle = { expandedDropdown = if (expandedDropdown == "sdk") null else "sdk" },
+          onToggle = {
+            sdkmanExpanded = false
+            expandedDropdown = if (expandedDropdown == "sdk") null else "sdk"
+          },
           onSelect = { selectedSdk = it; setupViewModel.resetInstallState(); expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -231,7 +235,10 @@ fun OnboardingToolchainScreen(
           currentValue = selectedBuildTools,
           expanded = expandedDropdown == "build-tools",
           options = buildToolsOptions,
-          onToggle = { expandedDropdown = if (expandedDropdown == "build-tools") null else "build-tools" },
+          onToggle = {
+            sdkmanExpanded = false
+            expandedDropdown = if (expandedDropdown == "build-tools") null else "build-tools"
+          },
           onSelect = { selectedBuildTools = it; setupViewModel.resetInstallState(); expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -241,7 +248,10 @@ fun OnboardingToolchainScreen(
           currentValue = selectedNdk.let { if (it.startsWith("29.")) "r29" else if (it.startsWith("27.2")) "r27c" else it },
           expanded = expandedDropdown == "ndk",
           options = ndkOptions,
-          onToggle = { expandedDropdown = if (expandedDropdown == "ndk") null else "ndk" },
+          onToggle = {
+            sdkmanExpanded = false
+            expandedDropdown = if (expandedDropdown == "ndk") null else "ndk"
+          },
           onSelect = { selectedNdk = it; setupViewModel.resetInstallState(); expandedDropdown = null }
         )
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -251,7 +261,10 @@ fun OnboardingToolchainScreen(
           currentValue = selectedCmake,
           expanded = expandedDropdown == "cmake",
           options = cmakeOptions,
-          onToggle = { expandedDropdown = if (expandedDropdown == "cmake") null else "cmake" },
+          onToggle = {
+            sdkmanExpanded = false
+            expandedDropdown = if (expandedDropdown == "cmake") null else "cmake"
+          },
           onSelect = { selectedCmake = it; setupViewModel.resetInstallState(); expandedDropdown = null }
         )
       }
@@ -260,7 +273,10 @@ fun OnboardingToolchainScreen(
     SdkmanJdkSelectionCard(
       modifier = if (sdkmanExpanded) Modifier.weight(1f) else Modifier,
       expanded = sdkmanExpanded,
-      onToggleExpanded = { sdkmanExpanded = !sdkmanExpanded },
+      onToggleExpanded = {
+        sdkmanExpanded = !sdkmanExpanded
+        if (sdkmanExpanded) expandedDropdown = null
+      },
       selectedVersion = sdkmanSelectedJavaVersion ?: SdkmanJavaCatalog.DEFAULT_IDENTIFIER,
       searchQuery = sdkmanSearchQuery,
       onSearchQueryChange = { sdkmanSearchQuery = it },
@@ -355,6 +371,13 @@ private fun SdkmanJdkSelectionCard(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
+          Text(
+            "sdk i $selectedVersion",
+            fontFamily = FontFamily.Monospace,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+          )
         }
         TooltipBox(
           positionProvider = TooltipDefaults.rememberRichTooltipPositionProvider(),
@@ -383,8 +406,29 @@ private fun SdkmanJdkSelectionCard(
           },
           state = tooltipState
         ) {
-          IconButton(onClick = { scope.launch { tooltipState.show() } }, modifier = Modifier.size(40.dp)) {
-            Icon(Icons.Rounded.Info, contentDescription = "查看 SDKMAN 安装说明", tint = MaterialTheme.colorScheme.primary)
+          IconButton(onClick = { scope.launch { tooltipState.show() } }, modifier = Modifier.size(32.dp)) {
+            Icon(Icons.Rounded.Info, contentDescription = "查看 SDKMAN 安装说明", modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+          }
+        }
+        LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = RoundedCornerShape(10.dp)) {
+          Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+          ) {
+            Text(
+              selectedVersion,
+              fontFamily = FontFamily.Monospace,
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.primary,
+              maxLines = 1
+            )
+            Icon(
+              if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+              contentDescription = null,
+              modifier = Modifier.size(16.dp),
+              tint = MaterialTheme.colorScheme.primary
+            )
           }
         }
       }
@@ -399,15 +443,6 @@ private fun SdkmanJdkSelectionCard(
           modifier = Modifier.fillMaxSize(),
           verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-          Text(
-            "sdk install java $selectedVersion",
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-          .background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 10.dp),
-        fontFamily = FontFamily.Monospace,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.primary
-      )
-
           OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
