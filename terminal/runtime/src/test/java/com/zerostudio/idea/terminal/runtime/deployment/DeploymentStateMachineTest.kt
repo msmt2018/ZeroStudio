@@ -61,6 +61,42 @@ class DeploymentStateMachineTest {
     }
 
     @Test
+    fun transitionCannotSkipRequiredDeploymentStages() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            machine.transition("task-1", DeploymentPhase.EXTRACTING_ROOTFS, "Skip download")
+        }
+    }
+
+    @Test
+    fun completedPhaseCannotBeEnteredThroughGenericTransition() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            machine.transition("task-1", DeploymentPhase.COMPLETED, "Premature completion")
+        }
+    }
+
+    @Test
+    fun completeDeploymentFollowsTheFullLegalPhaseGraph() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+        machine.transition("task-1", DeploymentPhase.PREPARING, "Prepared")
+        machine.transition("task-1", DeploymentPhase.DOWNLOADING_ROOTFS, "Downloaded")
+        machine.transition("task-1", DeploymentPhase.VERIFYING_ARCHIVE, "Verified archive")
+        machine.transition("task-1", DeploymentPhase.EXTRACTING_ROOTFS, "Extracted")
+        machine.transition("task-1", DeploymentPhase.INSTALLING_ROOTFS, "Installing")
+        machine.transition("task-1", DeploymentPhase.INITIALIZING_ENVIRONMENT, "Initialized")
+        machine.transition("task-1", DeploymentPhase.VERIFYING_ROOTFS, "Verified rootfs")
+        machine.transition("task-1", DeploymentPhase.REGISTERING_ROOTFS, "Registering")
+
+        assertEquals(DeploymentPhase.COMPLETED, machine.complete("task-1").phase)
+    }
+
+    @Test
     fun cancelledTaskIsTerminal() {
         val machine = DeploymentStateMachine()
         machine.begin("task-1")
