@@ -7,9 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Process-local deployment state authority.
  *
- * Android service ownership and durable recovery are layered above this class.
- * All transitions are synchronized and duplicate starts return the active task
- * instead of creating a second deployment.
+ * Every externally visible transition is validated against the deployment
+ * graph. The service and durable store are layered above this class.
  */
 class DeploymentStateMachine(
     private val clock: () -> Long = System::currentTimeMillis,
@@ -21,6 +20,7 @@ class DeploymentStateMachine(
 
     fun begin(taskId: String = newDeploymentTaskId()): DeploymentStartResult =
         synchronized(lock) {
+            require(taskId.isNotBlank()) { "Deployment task id must not be blank" }
             val current = mutableSnapshot.value
             if (current.isActive) {
                 return@synchronized DeploymentStartResult.AlreadyRunning(current)
@@ -47,14 +47,11 @@ class DeploymentStateMachine(
     ): DeploymentSnapshot = synchronized(lock) {
         val current = requireCurrentTask(taskId)
         require(current.isActive) { "Cannot transition a terminal deployment: ${current.phase}" }
-        require(phase in DeploymentSnapshot.ACTIVE_PHASES || phase in DeploymentSnapshot.TERMINAL_PHASES) {
-            "IDLE is not a valid deployment transition"
+        require(phase in DeploymentSnapshot.ACTIVE_PHASES) {
+            "Terminal phases must be entered through complete(), fail() or cancel()"
         }
-        require(phase != DeploymentPhase.FAILED && phase != DeploymentPhase.CANCELLED) {
-            "Use fail() or cancel() to enter terminal failure states"
-        }
-        require(phase.ordinal >= current.phase.ordinal) {
-            "Deployment phase cannot move backwards: ${current.phase} -> $phase"
+        require(phase in ALLOWED_TRANSITIONS.getValue(current.phase)) {
+            "Illegal deployment phase transition: ${current.phase} -> $phase"
         }
 
         current.copy(
@@ -90,13 +87,16 @@ class DeploymentStateMachine(
         taskId: String,
         errorCode: String,
         errorMessage: String,
-    ): DeploymentSnapshot = finish(
-        taskId = taskId,
-        phase = DeploymentPhase.FAILED,
-        message = errorMessage,
-        errorCode = errorCode,
-        errorMessage = errorMessage,
-    )
+    ): DeploymentSnapshot {
+        require(errorCode.isNotBlank()) { "Deployment error code must not be blank" }
+        return finish(
+            taskId = taskId,
+            phase = DeploymentPhase.FAILED,
+            message = errorMessage,
+            errorCode = errorCode,
+            errorMessage = errorMessage,
+        )
+    }
 
     fun cancel(taskId: String, message: String = "Deployment cancelled"): DeploymentSnapshot =
         finish(taskId, DeploymentPhase.CANCELLED, message, null, null)
@@ -141,5 +141,43 @@ class DeploymentStateMachine(
             "Deployment task mismatch: expected ${current.taskId}, received $taskId"
         }
         return current
+    }
+
+    private companion object {
+        val ALLOWED_TRANSITIONS = mapOf(
+            DeploymentPhase.IDLE to emptySet(),
+            DeploymentPhase.PREPARING to setOf(
+                DeploymentPhase.PREPARING,
+                DeploymentPhase.DOWNLOADING_ROOTFS,
+            ),
+            DeploymentPhase.DOWNLOADING_ROOTFS to setOf(
+                DeploymentPhase.DOWNLOADING_ROOTFS,
+                DeploymentPhase.VERIFYING_ARCHIVE,
+            ),
+            DeploymentPhase.VERIFYING_ARCHIVE to setOf(
+                DeploymentPhase.VERIFYING_ARCHIVE,
+                DeploymentPhase.EXTRACTING_ROOTFS,
+            ),
+            DeploymentPhase.EXTRACTING_ROOTFS to setOf(
+                DeploymentPhase.EXTRACTING_ROOTFS,
+                DeploymentPhase.INSTALLING_ROOTFS,
+            ),
+            DeploymentPhase.INSTALLING_ROOTFS to setOf(
+                DeploymentPhase.INSTALLING_ROOTFS,
+                DeploymentPhase.INITIALIZING_ENVIRONMENT,
+            ),
+            DeploymentPhase.INITIALIZING_ENVIRONMENT to setOf(
+                DeploymentPhase.INITIALIZING_ENVIRONMENT,
+                DeploymentPhase.VERIFYING_ROOTFS,
+            ),
+            DeploymentPhase.VERIFYING_ROOTFS to setOf(
+                DeploymentPhase.VERIFYING_ROOTFS,
+                DeploymentPhase.REGISTERING_ROOTFS,
+            ),
+            DeploymentPhase.REGISTERING_ROOTFS to setOf(DeploymentPhase.REGISTERING_ROOTFS),
+            DeploymentPhase.COMPLETED to emptySet(),
+            DeploymentPhase.FAILED to emptySet(),
+            DeploymentPhase.CANCELLED to emptySet(),
+        )
     }
 }
