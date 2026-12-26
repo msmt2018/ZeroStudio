@@ -22,7 +22,7 @@ This module must not depend on `terminal:app`, Compose UI, Activity classes, Dow
 
 `DeploymentCoordinator` is the process-local execution authority intended to be owned by `DeploymentService`. It serializes tasks, persists each state transition and progress update, forwards ordered log events, requires a verified existing Rootfs directory before registry publication, and records cancellation/failure states. The engine, persistent store and registry publication callback are explicit constructor dependencies.
 
-The coordinator is implemented as a reusable runtime component. It is not yet injected into `DeploymentService`; the IPC start/cancel messages still reject requests until the app-owned download/extract/initialize pipeline has been migrated behind a concrete `DeploymentEngine`.
+The coordinator is owned by `DeploymentService`. Messenger start, cancel and status requests are connected to the coordinator. Start requests carry primitive Rootfs metadata and are validated before execution.
 
 ## Current implementation status
 
