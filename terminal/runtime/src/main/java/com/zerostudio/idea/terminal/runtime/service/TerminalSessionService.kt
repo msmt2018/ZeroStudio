@@ -70,7 +70,7 @@ class TerminalSessionService : Service() {
                         }
                     }
                 }
-                if (session.process?.isAlive != true) {
+                if (session.process?.areResourcesClosed() == true || session.process == null) {
                     runCatching { session.lease.close() }
                 }
             }
@@ -151,7 +151,7 @@ class TerminalSessionService : Service() {
             return
         }
         if (!rootfs.backendId.equals("proot", ignoreCase = true)) {
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Unsupported terminal backend: \${rootfs.backendId}")
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Unsupported terminal backend: ${rootfs.backendId}")
             return
         }
 
@@ -395,10 +395,6 @@ class TerminalSessionService : Service() {
         val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)
         val record = sessionId?.let(sessions::get)
         if (record != null && replyTo != null) record.subscribers.remove(replyTo)
-        sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
-    }
-
-    private fun acknowledgeOutput(replyTo: Messenger?, request: Bundle) {
         sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
     }
 
