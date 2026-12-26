@@ -15,7 +15,7 @@ object ChrootConsentDisclosure {
         "ZeroStudio creates a private mount namespace and mounts only the guest filesystems and selected shared paths required by the session.",
         "The guest Linux system shares the Android device kernel; this is not a virtual machine or a security boundary.",
         "Root access is requested from the installed su-compatible manager (including compatible Magisk, KernelSU and APatch installations).",
-        "If root authorization, mount namespace isolation or required chroot utilities are unavailable, the session will not start.",
+        "If root authorization, mount namespace isolation or required chroot utilities are unavailable, the session will not start. A later Chroot launch may request root again to terminate a namespace left by an interrupted previous session.",
         "Chroot is not a virtual machine or a security sandbox. A root process can potentially escape chroot or create processes in other namespaces; run only trusted guest software and commands.",
     )
 
