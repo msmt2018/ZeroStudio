@@ -42,7 +42,11 @@ class RootfsInstallationEngine(
     private val deploymentWorkspaceDirectory = File(linuxSystemDirectory, ".deployment-workspaces")
     private val workspaceManager = WorkspaceManager(
         baseDir = deploymentWorkspaceDirectory,
-        shellRunner = ProotShellRunner(File(applicationContext.applicationInfo.nativeLibraryDir)),
+        shellRunner = ProotShellRunner(
+            nativeLibraryDir = File(applicationContext.applicationInfo.nativeLibraryDir),
+            prootExecutableName = "libproot.so",
+            loaderName = "libloader.so",
+        ),
         linuxRootProvider = { rootfsId, _ -> File(linuxSystemDirectory, rootfsId) },
     )
     private val installer = RootfsInstaller(workspaceManager)
