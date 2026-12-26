@@ -29,10 +29,14 @@ data class RootAccessResult(
  *
  * The probe command is a constant and contains no caller-controlled input.
  */
+fun interface RootAccessRequester {
+    fun requestRootAccess(userConfirmed: Boolean, timeoutMillis: Long = 30_000L): RootAccessResult
+}
+
 class RootAccessCoordinator(
     private val suCandidates: List<File> = DEFAULT_SU_CANDIDATES.map(::File),
-) {
-    fun requestRootAccess(
+) : RootAccessRequester {
+    override fun requestRootAccess(
         userConfirmed: Boolean,
         timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
     ): RootAccessResult {
@@ -140,6 +144,9 @@ class RootAccessCoordinator(
             "/sbin/su",
             "/su/bin/su",
             "/debug_ramdisk/su",
+            "/sbin/.magisk/busybox/su",
+            "/data/adb/ksu/bin/su",
+            "/data/adb/ap/bin/su",
         )
     }
 }
