@@ -54,15 +54,24 @@ class ProrootBackend(
             throw TerminalBackendException.RuntimeUnavailable("Trusted PRORoot launcher is invalid: $launcher")
         }
 
-        val temporaryDirectory = File(filesDirectory, "runtime/tmp/proroot/${request.sessionId}").apply { mkdirs() }
-        if (!temporaryDirectory.isDirectory || !temporaryDirectory.canWrite()) {
-            throw TerminalBackendException.RuntimeUnavailable("Unable to prepare PRORoot temporary directory")
-        }
         val prefix = filesDirectory.parentFile?.canonicalFile
             ?: throw TerminalBackendException.RuntimeUnavailable("Application prefix directory is unavailable")
         val expectedRootfs = File(prefix, "files/LinuxSystem/${request.rootfsId}").canonicalFile
         if (expectedRootfs != request.rootfsDirectory.canonicalFile) {
             throw TerminalBackendException.InvalidRootfs("PRORoot launcher path does not match the registered Rootfs")
+        }
+
+        val launchWorkingDirectory = canonicalWorkingDirectory(request.workingDirectory)
+        val androidShell = File(ANDROID_SHELL)
+        if (!androidShell.isFile || !androidShell.canExecute()) {
+            throw TerminalBackendException.RuntimeUnavailable("Android host bootstrap interpreter is unavailable")
+        }
+        val temporaryDirectory = File(filesDirectory, "runtime/tmp/proroot/${request.sessionId}").apply {
+            if (exists()) deleteRecursively()
+            mkdirs()
+        }
+        if (!temporaryDirectory.isDirectory || !temporaryDirectory.canWrite()) {
+            throw TerminalBackendException.RuntimeUnavailable("Unable to prepare PRORoot temporary directory")
         }
 
         val environment = request.environment
@@ -77,10 +86,10 @@ class ProrootBackend(
 
         return BackendLaunchPlan(
             backendId = id,
-            executable = File(ANDROID_SHELL),
+            executable = androidShell,
             arguments = listOf("-c", "exec ${shellQuote(launcher.absolutePath)}"),
             environment = environment,
-            workingDirectory = canonicalWorkingDirectory(request.workingDirectory),
+            workingDirectory = launchWorkingDirectory,
             cleanupAction = { temporaryDirectory.deleteRecursively() },
         )
     }
