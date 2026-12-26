@@ -307,8 +307,8 @@ class TerminalSessionService : Service() {
             sendError(replyTo, request, RuntimeIpcProtocol.ERROR_SESSION_NOT_RUNNING, "Session is not running")
             return
         }
-        if (bytes == null) {
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "input_bytes is required")
+        if (bytes == null || bytes.size > RuntimeIpcProtocol.MAX_IPC_INPUT_CHUNK_BYTES) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "input_bytes is required and must not exceed the PTY frame limit")
             return
         }
         runCatching { record.process?.write(bytes, 0, bytes.size) }
