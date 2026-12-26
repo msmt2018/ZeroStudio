@@ -50,7 +50,25 @@ public final class PtyProcess implements Closeable {
         this.masterFileDescriptor = masterFileDescriptor;
         this.processId = processId;
         this.listener = listener;
-        listener.onProcessStarted(processId, processId);
+        try {
+            listener.onProcessStarted(processId, processId);
+        } catch (Throwable callbackFailure) {
+            try {
+                Os.kill(-processId, OsConstants.SIGKILL);
+            } catch (ErrnoException ignored) {
+                try {
+                    Os.kill(processId, OsConstants.SIGKILL);
+                } catch (ErrnoException ignoredAgain) {
+                    // The child may already have exited.
+                }
+            }
+            try {
+                JNI.waitFor(processId);
+            } finally {
+                JNI.close(masterFileDescriptor);
+            }
+            throw callbackFailure;
+        }
 
         readerThread = new Thread(this::readLoop, "ZeroStudio-PTY-Reader-" + processId);
         readerThread.setDaemon(true);
@@ -110,6 +128,11 @@ public final class PtyProcess implements Closeable {
 
     public boolean isAlive() {
         return exited.getCount() != 0;
+    }
+
+    /** True only after the native descriptor is closed and the output reader has exited. */
+    public boolean areResourcesClosed() {
+        return descriptorClosed.get() && exited.getCount() == 0 && !readerThread.isAlive();
     }
 
     public int getExitCode() {
