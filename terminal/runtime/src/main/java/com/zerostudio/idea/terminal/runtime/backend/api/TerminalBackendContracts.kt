@@ -147,4 +147,8 @@ internal fun RootfsBackendLaunchRequest.validateBase() {
     ) {
         throw TerminalBackendException.InvalidArguments("Environment entries must use valid KEY=value syntax")
     }
+    val environmentKeys = environment.map { it.substringBefore('=') }
+    if (environmentKeys.size != environmentKeys.toSet().size) {
+        throw TerminalBackendException.InvalidArguments("Environment contains duplicate variable names")
+    }
 }
