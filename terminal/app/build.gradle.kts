@@ -92,6 +92,7 @@ tasks.withType<KotlinCompile>().configureEach {
 
 dependencies {
     implementation(projects.terminal.proot)
+    implementation(projects.terminal.runtime)
     implementation(project(":core:rootfs-catalog"))
     api(projects.core.resources)
     implementation(projects.core.common)
