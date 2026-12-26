@@ -386,7 +386,11 @@ class TerminalSessionService : Service() {
                 runCatching { replyTo.send(gap) }
             }
             record.outputFrames.filter { it.sequence > lastSeen }.forEach { frame ->
-                sendOutput(replyTo, record.sessionId, frame)
+                try {
+                    sendOutput(replyTo, record.sessionId, frame)
+                } catch (_: android.os.RemoteException) {
+                    record.subscribers.remove(replyTo)
+                }
             }
         }
     }
@@ -438,7 +442,7 @@ class TerminalSessionService : Service() {
         try {
             target.send(message)
         } catch (_: android.os.RemoteException) {
-            sessions[snapshot.sessionId]?.subscribers?.remove(target)
+            snapshot.sessionId?.let { sessions[it]?.subscribers?.remove(target) }
         }
     }
 
