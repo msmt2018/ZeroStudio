@@ -45,6 +45,9 @@ data class TerminalSessionStartRequest(
     val workingDirectory: String,
     val rows: Int = 24,
     val columns: Int = 80,
+    val backendId: String = "proot",
+    val rootAccessConfirmed: Boolean = false,
+    val guestCommand: List<String> = emptyList(),
 )
 
 data class TerminalSessionStartResult(
@@ -168,12 +171,28 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         require(sessionRequest.rootfsId.isNotBlank())
         require(sessionRequest.arguments.size <= MAX_ARGUMENT_COUNT)
         require(sessionRequest.environment.size <= MAX_ENVIRONMENT_COUNT)
-        require(sessionRequest.arguments.windowed(2).any { it[0] == "-r" && it[1].isNotBlank() }) {
-            "PRoot arguments must include -r and the registered Rootfs path"
+        require(sessionRequest.guestCommand.size <= MAX_ARGUMENT_COUNT)
+        require(sessionRequest.backendId in setOf("proot", "proroot", "chroot")) {
+            "Unsupported terminal backend: ${sessionRequest.backendId}"
+        }
+        if (sessionRequest.backendId == "chroot") {
+            require(sessionRequest.arguments.isEmpty()) {
+                "Chroot does not accept PRoot arguments"
+            }
+            require(sessionRequest.rootAccessConfirmed) {
+                "Chroot requires explicit root-access confirmation"
+            }
+        } else {
+            require(sessionRequest.arguments.windowed(2).any { it[0] == "-r" && it[1].isNotBlank() }) {
+                "PRoot/PRORoot arguments must include -r and the registered Rootfs path"
+            }
         }
         val response = request(RuntimeIpcProtocol.MSG_START_SESSION) {
             putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionRequest.sessionId)
             putString(RuntimeIpcProtocol.KEY_ROOTFS_ID, sessionRequest.rootfsId)
+            putString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID, sessionRequest.backendId)
+            putBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, sessionRequest.rootAccessConfirmed)
+            putStringArrayList(RuntimeIpcProtocol.KEY_GUEST_COMMAND, ArrayList(sessionRequest.guestCommand))
             putStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS, ArrayList(sessionRequest.arguments))
             putStringArrayList(RuntimeIpcProtocol.KEY_ENVIRONMENT, ArrayList(sessionRequest.environment))
             putString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY, sessionRequest.workingDirectory)
