@@ -194,11 +194,11 @@ class ChrootBackend(
             appendLine("  [ -n \"\$UNSHARE_BIN\" ] || { echo 'Chroot requires mount-namespace support (unshare)' >&2; exit 126; }")
             appendLine("  exec \"\$UNSHARE_BIN\" -m \"\$0\" __zerostudio_private_mount_namespace")
             appendLine("fi")
-            appendLine("mount --make-rprivate / || { echo 'Unable to make mount namespace private' >&2; exit 126; }")
             appendLine("MOUNT_BIN=\$(command -v mount 2>/dev/null || true)")
+            appendLine("\"\$MOUNT_BIN\" --make-rprivate / || { echo 'Unable to make mount namespace private' >&2; exit 126; }")
             appendLine("UMOUNT_BIN=\$(command -v umount 2>/dev/null || true)")
             appendLine("CHROOT_BIN=\$(command -v chroot 2>/dev/null || true)")
-            appendLine("[ -n \"\$MOUNT_BIN\" ] && [ -n \"\$UMOUNT_BIN\" ] && [ -n \"\$CHROOT_BIN\" ] || { echo 'Chroot requires mount, umount and chroot utilities' >&2; exit 126; }"
+            appendLine("[ -n \"\$MOUNT_BIN\" ] && [ -n \"\$UMOUNT_BIN\" ] && [ -n \"\$CHROOT_BIN\" ] || { echo 'Chroot requires mount, umount and chroot utilities' >&2; exit 126; }")
             appendLine("cleanup() {")
             listOf(
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
@@ -215,9 +215,9 @@ class ChrootBackend(
             appendLine("\"\$MOUNT_BIN\" -t proc -o nosuid,nodev,noexec proc \"\$ROOTFS/proc\"")
             appendLine("\"\$MOUNT_BIN\" -t sysfs -o nosuid,nodev,noexec sysfs \"\$ROOTFS/sys\"")
             appendLine("\"\$MOUNT_BIN\" -o bind,nosuid,noexec /dev/pts \"\$ROOTFS/dev/pts\"")
-            appendLine("mount --bind \"\$ROOTFS/tmp\" \"\$ROOTFS/dev/shm\"")
+            appendLine("\"\$MOUNT_BIN\" --bind \"\$ROOTFS/tmp\" \"\$ROOTFS/dev/shm\"")
             appendLine("DEV_ENV_DIR=${shellQuote(File(rootfs.parentFile?.parentFile?.parentFile, "dev-environment").absolutePath)}")
-            appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || mount --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
+            appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || \"\$MOUNT_BIN\" --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
             appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /sdcard \"\$ROOTFS/sdcard\"; }")
             appendLine("[ ! -d /storage ] || { mkdir -p \"\$ROOTFS/storage\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /storage \"\$ROOTFS/storage\"; }")
             listOf("null", "zero", "full", "random", "urandom", "tty", "ptmx").forEach { device ->
