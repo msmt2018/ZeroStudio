@@ -114,6 +114,7 @@ class TerminalSessionService : Service() {
             val request = message.data ?: Bundle()
             when (message.what) {
                 RuntimeIpcProtocol.MSG_LIST_ROOTFS -> listRootfs(replyTo, request)
+                RuntimeIpcProtocol.MSG_LIST_BACKENDS -> listBackends(replyTo, request)
                 RuntimeIpcProtocol.MSG_START_SESSION -> startSession(replyTo, request)
                 RuntimeIpcProtocol.MSG_STOP_SESSION -> stopSession(replyTo, request)
                 RuntimeIpcProtocol.MSG_WRITE_SESSION -> writeSession(replyTo, request)
@@ -138,6 +139,22 @@ class TerminalSessionService : Service() {
             .onFailure { error ->
                 sendError(replyTo, request, "ROOTFS_REGISTRY_READ_FAILED", error.message ?: "Unable to read Rootfs registry")
             }
+    }
+
+    private fun listBackends(replyTo: Messenger?, request: Bundle) {
+        if (replyTo == null) return
+        val descriptors = backendRegistry.descriptors()
+        sendResult(replyTo, request) {
+            putStringArrayList(
+                RuntimeIpcProtocol.KEY_BACKEND_IDS,
+                ArrayList(descriptors.map { it.id.persistedValue }),
+            )
+            putStringArrayList(
+                RuntimeIpcProtocol.KEY_BACKEND_ROOT_IDS,
+                ArrayList(descriptors.filter { it.requiresRoot }.map { it.id.persistedValue }),
+            )
+            putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+        }
     }
 
     private fun startSession(replyTo: Messenger?, request: Bundle) {
