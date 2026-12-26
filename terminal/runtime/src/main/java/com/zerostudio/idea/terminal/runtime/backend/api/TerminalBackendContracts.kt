@@ -1,0 +1,126 @@
+package com.zerostudio.idea.terminal.runtime.backend.api
+
+import java.io.File
+
+enum class TerminalBackendId(val persistedValue: String) {
+    PROOT("proot"),
+    PROROOT("proroot"),
+    CHROOT("chroot");
+
+    companion object {
+        fun fromPersistedValue(value: String): TerminalBackendId? =
+            entries.firstOrNull { it.persistedValue.equals(value.trim(), ignoreCase = true) }
+    }
+}
+
+data class RootfsBackendLaunchRequest(
+    val sessionId: String,
+    val rootfsId: String,
+    val rootfsDirectory: File,
+    val appFilesDirectory: File,
+    val nativeLibraryDirectory: File,
+    val workingDirectory: File,
+    val arguments: List<String>,
+    val environment: List<String>,
+    val rows: Int,
+    val columns: Int,
+)
+
+data class BackendLaunchPlan(
+    val backendId: TerminalBackendId,
+    val executable: File,
+    val arguments: List<String>,
+    val environment: List<String>,
+    val workingDirectory: File,
+)
+
+data class TerminalBackendCapabilities(
+    val requiresRoot: Boolean,
+    val supportsInteractiveSessions: Boolean,
+    val supportsRootfsMounts: Boolean,
+)
+
+sealed class TerminalBackendException(
+    val code: String,
+    message: String,
+    cause: Throwable? = null,
+) : Exception(message, cause) {
+    class UnsupportedBackend(value: String) :
+        TerminalBackendException("UNSUPPORTED_BACKEND", "Unsupported terminal backend: $value")
+
+    class InvalidRootfs(message: String) :
+        TerminalBackendException("INVALID_ROOTFS", message)
+
+    class RuntimeUnavailable(message: String) :
+        TerminalBackendException("RUNTIME_UNAVAILABLE", message)
+
+    class InvalidArguments(message: String) :
+        TerminalBackendException("INVALID_BACKEND_ARGUMENTS", message)
+
+    class PermissionRequired(message: String) :
+        TerminalBackendException("ROOT_PERMISSION_REQUIRED", message)
+}
+
+interface RootfsExecutionBackend {
+    val id: TerminalBackendId
+    val capabilities: TerminalBackendCapabilities
+
+    @Throws(TerminalBackendException::class)
+    fun createLaunchPlan(request: RootfsBackendLaunchRequest): BackendLaunchPlan
+}
+
+class TerminalBackendRegistry(backends: Collection<RootfsExecutionBackend>) {
+    private val backendsById = backends.associateBy(RootfsExecutionBackend::id)
+
+    init {
+        require(backendsById.size == backends.size) { "Duplicate terminal backend registration" }
+    }
+
+    fun find(id: TerminalBackendId): RootfsExecutionBackend? = backendsById[id]
+
+    fun require(id: TerminalBackendId): RootfsExecutionBackend =
+        find(id) ?: throw TerminalBackendException.UnsupportedBackend(id.persistedValue)
+
+    fun require(persistedId: String): RootfsExecutionBackend {
+        val id = TerminalBackendId.fromPersistedValue(persistedId)
+            ?: throw TerminalBackendException.UnsupportedBackend(persistedId)
+        return require(id)
+    }
+
+    fun supportedBackends(): Set<TerminalBackendId> = backendsById.keys
+}
+
+internal fun RootfsBackendLaunchRequest.validateBase() {
+    if (sessionId.isBlank()) throw TerminalBackendException.InvalidArguments("sessionId must not be blank")
+    if (rootfsId.isBlank()) throw TerminalBackendException.InvalidArguments("rootfsId must not be blank")
+    val rootfs = runCatching { rootfsDirectory.canonicalFile }.getOrElse {
+        throw TerminalBackendException.InvalidRootfs("Unable to resolve Rootfs directory: ${it.message}")
+    }
+    if (!rootfs.isDirectory || !rootfs.canRead()) {
+        throw TerminalBackendException.InvalidRootfs("Registered Rootfs is missing or unreadable: $rootfs")
+    }
+    if (rows !in 2..300 || columns !in 2..500) {
+        throw TerminalBackendException.InvalidArguments("Terminal dimensions are outside the supported range")
+    }
+    if (environment.any { entry ->
+            '=' !in entry ||
+                entry.substringBefore('=').isBlank() ||
+                !entry.substringBefore('=').matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))
+        }
+    ) {
+        throw TerminalBackendException.InvalidArguments("Environment entries must use valid KEY=value syntax")
+    }
+}
+
+internal fun RootfsBackendLaunchRequest.requireRootfsArgument() {
+    val rootfs = runCatching { rootfsDirectory.canonicalPath }.getOrElse {
+        throw TerminalBackendException.InvalidRootfs("Unable to canonicalize Rootfs directory")
+    }
+    val rootfsIndex = arguments.indexOf("-r")
+    if (rootfsIndex < 0 || arguments.getOrNull(rootfsIndex + 1) != rootfs) {
+        throw TerminalBackendException.InvalidArguments("Backend arguments must select the registered Rootfs using -r")
+    }
+    if (arguments.drop(rootfsIndex + 2).contains("-r")) {
+        throw TerminalBackendException.InvalidArguments("Multiple Rootfs selectors are not allowed")
+    }
+}
