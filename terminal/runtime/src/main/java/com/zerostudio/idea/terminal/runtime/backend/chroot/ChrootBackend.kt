@@ -229,7 +229,6 @@ class ChrootBackend(
             appendLine("    [ \"\$namespace_id\" = \"\$NAMESPACE_ID\" ] || continue")
             appendLine("    kill -TERM \"\$pid\" 2>/dev/null || true")
             appendLine("  done")
-            appendLine("  sleep 1")
             appendLine("  for proc_entry in /proc/[0-9]*; do")
             appendLine("    [ -d \"\$proc_entry\" ] || continue")
             appendLine("    pid=\${proc_entry##*/}")
