@@ -34,7 +34,6 @@ GUEST_SH="${TERMIX_SHELL:-/bin/bash}"
 [ -x "$ROOTFS_DIR$GUEST_SH" ] || GUEST_SH=/usr/bin/sh
 [ -x "$ROOTFS_DIR$GUEST_SH" ] || { echo "No executable guest shell exists in Rootfs" >&2; exit 124; }
 
-printf '%s\n' 'if [ -n "${TERMIX_ENV_FILE:-}" ] && [ -f "$TERMIX_ENV_FILE" ]; then' '  . "$TERMIX_ENV_FILE"' 'fi' > "$ROOTFS_DIR/etc/profile.d/zerostudio-environment.sh"
 
 set -- --kill-on-exit -w "${TERMIX_ROOTFS_HOME:-/root}"
 
