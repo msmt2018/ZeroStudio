@@ -153,9 +153,7 @@ class CompositeTextEncodingRegistry(
       // deliberately unavailable (for example ISO-2022-CN on the JDK runtime used by
       // CI). Such a charset is not usable by a bidirectional document I/O pipeline.
       val encoder = try {
-        charset.newEncoder()
-        charset.newDecoder()
-        charset.newEncoder()
+        charset.newEncoder().also { charset.newDecoder() }
       } catch (_: UnsupportedOperationException) {
         return@forEach
       }
