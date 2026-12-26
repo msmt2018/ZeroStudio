@@ -225,7 +225,7 @@ class TerminalSessionService : Service() {
 
                     override fun onProcessExited(processId: Int, exitCode: Int) {
                         val snapshot = machine.snapshot.value
-                        if (snapshot.isActive) {
+                        if (snapshot.isActive || snapshot.phase == TerminalSessionPhase.FAILED) {
                             runCatching {
                                 machine.markTerminated(sessionId, exitCode, "PRoot process exited")
                             }
