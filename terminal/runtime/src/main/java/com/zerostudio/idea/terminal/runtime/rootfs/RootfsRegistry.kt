@@ -83,8 +83,10 @@ class RootfsRegistry(context: Context) {
      * Removes the catalog entry only while holding exclusive Rootfs ownership.
      * Physical deletion must use the same exclusive lease around the delete.
      */
-    fun remove(rootfsId: String): Boolean =
-        leaseManager.acquireExclusive(rootfsId).use {
+    fun remove(rootfsId: String): Boolean {
+        val lease = leaseManager.tryAcquireExclusive(rootfsId)
+            ?: throw IllegalStateException("Rootfs is in use by an active session: $rootfsId")
+        return lease.use {
             withRegistryLock {
                 val records = readAll().toMutableMap()
                 val removed = records.remove(rootfsId) != null
@@ -92,6 +94,7 @@ class RootfsRegistry(context: Context) {
                 removed
             }
         }
+    }
 
     private fun readAll(): Map<String, InstalledRootfs> {
         val json = try {
