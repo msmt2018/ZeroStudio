@@ -141,7 +141,8 @@ internal fun RootfsBackendLaunchRequest.validateBase() {
     if (environment.any { entry ->
             '=' !in entry ||
                 entry.substringBefore('=').isBlank() ||
-                !entry.substringBefore('=').matches(Regex("[A-Za-z_][A-Za-z0-9_]*"))
+                !entry.substringBefore('=').matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) ||
+                '\u0000' in entry
         }
     ) {
         throw TerminalBackendException.InvalidArguments("Environment entries must use valid KEY=value syntax")
