@@ -23,9 +23,12 @@ import com.zerostudio.idea.terminal.crashhandler.CrashHandler
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity
 import com.zerostudio.idea.terminal.ui.screens.settings.Settings
 import com.zerostudio.idea.terminal.ui.screens.terminal.MkSession
+import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.model.WorkingMode
+import com.zerostudio.idea.terminal.rootfs.RootfsLeaseManager
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +51,8 @@ class SessionService : Service() {
     private var deploymentWakeLock: PowerManager.WakeLock? = null
     private val diagnosticId = Integer.toHexString(System.identityHashCode(this))
     private val sessions = linkedMapOf<String, TerminalSession>()
+    private val rootfsLeaseManager by lazy { RootfsLeaseManager(File(filesDir, "LinuxSystem")) }
+    private val rootfsLeases = linkedMapOf<String, RootfsLeaseManager.Lease>()
     private var destroyed = false
     // Ordered list of session IDs for UI display
     val sessionOrder = mutableStateListOf<String>()
@@ -171,9 +176,9 @@ class SessionService : Service() {
             return this@SessionService
         }
         fun terminateAllSessions(){
-            sessions.values.forEach{
-                it.finishIfRunning()
-            }
+            sessions.values.forEach { session -> runCatching { session.finishIfRunning() } }
+            rootfsLeases.values.forEach { lease -> runCatching { lease.close() } }
+            rootfsLeases.clear()
             sessions.keys.toList().forEach { cleanupSessionTemp(it) }
             sessions.clear()
             sessionOrder.clear()
@@ -195,7 +200,16 @@ class SessionService : Service() {
         ): TerminalSession {
             require(id.isNotBlank()) { "Terminal session id must not be blank" }
             require(id !in sessions) { "Terminal session already exists: $id" }
-            return MkSession.createSession(
+            val rootfsId = environmentOverrides["TERMIX_ROOTFS_ID"]
+                ?: Rootfs.rootfsArtifact(workingMode)?.rootfsId
+                ?: if (workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT) {
+                    Rootfs.debianArtifact(workingMode)?.rootfsId
+                } else {
+                    null
+                }
+            val rootfsLease = rootfsId?.let(rootfsLeaseManager::acquireShared)
+            return try {
+                MkSession.createSession(
                 context = context.applicationContext,
                 sessionClient = client,
                 session_id = id,
@@ -206,6 +220,7 @@ class SessionService : Service() {
                 forceRootfsLauncher = forceRootfsLauncher,
             ).also {
                 sessions[id] = it
+                rootfsLease?.let { lease -> rootfsLeases[id] = lease }
                 sessionOrder.add(id)
                 sessionList[id] = workingMode
                 sessionTitles[id] = ""
@@ -214,6 +229,10 @@ class SessionService : Service() {
                     sessionCustomNames[id] = name
                 }
                 updateNotification()
+                }
+            } catch (failure: Throwable) {
+                rootfsLease?.close()
+                throw failure
             }
         }
         fun getSession(id: String): TerminalSession? {
@@ -246,13 +265,12 @@ class SessionService : Service() {
         fun terminateSession(id: String) {
             runCatching {
                 //crash is here
-                sessions[id]?.apply {
-                    if (emulator != null){
-                        sessions[id]?.finishIfRunning()
-                    }
+                val session = sessions.remove(id)
+                try {
+                    if (session?.emulator != null) session.finishIfRunning()
+                } finally {
+                    rootfsLeases.remove(id)?.close()
                 }
-
-                sessions.remove(id)
                 sessionOrder.remove(id)
                 sessionList.remove(id)
                 stopAudioWhenUnused()
@@ -297,7 +315,9 @@ class SessionService : Service() {
         destroyed = true
         CrashHandler.event("SessionService[$diagnosticId].onDestroy sessions=${sessions.size}")
         sessions.keys.toList().forEach { cleanupSessionTemp(it) }
-        sessions.forEach { s -> s.value.finishIfRunning() }
+        sessions.forEach { s -> runCatching { s.value.finishIfRunning() } }
+        rootfsLeases.values.forEach { lease -> runCatching { lease.close() } }
+        rootfsLeases.clear()
         PulseAudioServer.stop()
         super.onDestroy()
     }
@@ -331,7 +351,9 @@ class SessionService : Service() {
                 backgroundOperationJob?.cancel()
                 backgroundOperation = null
                 sessions.keys.toList().forEach { cleanupSessionTemp(it) }
-                sessions.forEach { s -> s.value.finishIfRunning() }
+                sessions.forEach { s -> runCatching { s.value.finishIfRunning() } }
+                rootfsLeases.values.forEach { lease -> runCatching { lease.close() } }
+                rootfsLeases.clear()
                 PulseAudioServer.stop()
                 CrashHandler.event("SessionService[$diagnosticId].stopSelf reason=notification_exit startId=$startId")
                 stopSelf()
