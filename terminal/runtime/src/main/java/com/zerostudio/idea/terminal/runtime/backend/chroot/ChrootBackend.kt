@@ -56,17 +56,25 @@ class ChrootBackend(
                 throw TerminalBackendException.RuntimeUnavailable("Unable to create Chroot helper directory")
             }
         }.canonicalFile
+        val namespaceDirectory = File(request.appFilesDirectory, "runtime/chroot/namespaces").apply {
+            if (!exists() && !mkdirs()) {
+                throw TerminalBackendException.RuntimeUnavailable("Unable to create Chroot namespace marker directory")
+            }
+        }.canonicalFile
         val sessionId = request.sessionId
         if (!sessionId.matches(SESSION_ID_PATTERN)) {
             throw TerminalBackendException.InvalidArguments("Invalid session ID for Chroot helper")
         }
         val helper = File(helperDirectory, "$sessionId.sh").canonicalFile
-        if (!helper.path.startsWith(helperDirectory.path + File.separator)) {
+        val namespaceMarker = File(namespaceDirectory, "$sessionId.mntns").canonicalFile
+        if (!helper.path.startsWith(helperDirectory.path + File.separator) ||
+            !namespaceMarker.path.startsWith(namespaceDirectory.path + File.separator)
+        ) {
             throw TerminalBackendException.InvalidArguments("Chroot helper path escaped its private directory")
         }
 
         val guestCommand = resolveGuestCommand(rootfs, request.guestCommand)
-        val script = createHelperScript(rootfs, guestCommand, request.environment)
+        val script = createHelperScript(rootfs, guestCommand, request.environment, namespaceMarker)
         try {
             helper.writeText(script, Charsets.UTF_8)
             if (!helper.setReadable(true, true) || !helper.setExecutable(true, true)) {
@@ -87,7 +95,11 @@ class ChrootBackend(
             arguments = listOf("-c", command),
             environment = emptyList(),
             workingDirectory = canonicalWorkingDirectory(request.workingDirectory),
-            cleanupAction = { helper.delete() },
+            cleanupAction = {
+                if (namespaceMarker.isFile) cleanupOrphanedNamespace(su, namespaceMarker)
+                helper.delete()
+                namespaceMarker.delete()
+            },
         )
     }
 
@@ -206,6 +218,7 @@ class ChrootBackend(
         rootfs: File,
         guestCommand: List<String>,
         environment: List<String>,
+        namespaceMarker: File,
     ): String {
         val rootfsPath = shellQuote(rootfs.absolutePath)
         val commandLine = guestCommand.joinToString(" ", transform = ::shellQuote)
@@ -230,6 +243,8 @@ class ChrootBackend(
             appendLine("[ -n \"\$READLINK_BIN\" ] || { echo 'Chroot requires readlink for mount-namespace cleanup' >&2; exit 126; }")
             appendLine("NAMESPACE_ID=\$(\"\$READLINK_BIN\" /proc/self/ns/mnt 2>/dev/null || true)")
             appendLine("[ -n \"\$NAMESPACE_ID\" ] || { echo 'Unable to identify private mount namespace' >&2; exit 126; }")
+            appendLine("NAMESPACE_MARKER=" + shellQuote(namespaceMarker.absolutePath))
+            appendLine("printf '%s\\n' \"\$NAMESPACE_ID\" > \"\$NAMESPACE_MARKER\"")
             appendLine("MOUNT_BIN=\$(command -v mount 2>/dev/null || true)")
             appendLine("[ -n \"\$MOUNT_BIN\" ] || { echo 'Chroot requires mount utility' >&2; exit 126; }")
             appendLine("\"\$MOUNT_BIN\" --make-rprivate / || { echo 'Unable to make mount namespace private' >&2; exit 126; }")
@@ -256,6 +271,7 @@ class ChrootBackend(
             appendLine("}")
             appendLine("cleanup() {")
             appendLine("  terminate_namespace_processes")
+            appendLine("  rm -f \"\$NAMESPACE_MARKER\"")
             listOf(
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
                 "dev/tty", "sdcard", "storage", "opt/zerostudio", "dev/shm", "dev/pts", "sys", "proc",
@@ -297,6 +313,57 @@ class ChrootBackend(
         }
     }
 
+    private fun cleanupOrphanedNamespace(su: File, marker: File) {
+        val markerPath = shellQuote(marker.absolutePath)
+        val command = buildString {
+            appendLine("MARKER=$markerPath")
+            appendLine("NAMESPACE_ID=\$(cat \"\$MARKER\" 2>/dev/null || true)")
+            appendLine("if [ -z \"\$NAMESPACE_ID\" ]; then rm -f \"\$MARKER\"; exit 0; fi")
+            appendLine("for proc_entry in /proc/[0-9]*; do")
+            appendLine("  [ -d \"\$proc_entry\" ] || continue")
+            appendLine("  pid=\${proc_entry##*/}")
+            appendLine("  namespace_id=\$(readlink \"\$proc_entry/ns/mnt\" 2>/dev/null || true)")
+            appendLine("  [ \"\$namespace_id\" = \"\$NAMESPACE_ID\" ] || continue")
+            appendLine("  kill -KILL \"\$pid\" 2>/dev/null || true")
+            appendLine("done")
+            appendLine("for proc_entry in /proc/[0-9]*; do")
+            appendLine("  [ -d \"\$proc_entry\" ] || continue")
+            appendLine("  namespace_id=\$(readlink \"\$proc_entry/ns/mnt\" 2>/dev/null || true)")
+            appendLine("  [ \"\$namespace_id\" = \"\$NAMESPACE_ID\" ] && exit 2")
+            appendLine("done")
+            appendLine("rm -f \"\$MARKER\"")
+        }
+        val process = try {
+            ProcessBuilder(su.absolutePath, "-c", command)
+                .redirectErrorStream(true)
+                .start()
+        } catch (error: Throwable) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "Unable to start privileged Chroot namespace cleanup: " + (error.message ?: error.javaClass.simpleName),
+            )
+        }
+        try {
+            if (!process.waitFor(NAMESPACE_CLEANUP_TIMEOUT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                throw TerminalBackendException.RuntimeUnavailable("Timed out cleaning orphaned Chroot mount namespace")
+            }
+            val output = process.inputStream.bufferedReader().use { it.readText().take(MAX_CLEANUP_DIAGNOSTIC_CHARS) }.trim()
+            if (process.exitValue() != 0 || marker.exists()) {
+                throw TerminalBackendException.RuntimeUnavailable(
+                    "Unable to confirm Chroot namespace cleanup: " + output.ifBlank { "namespace processes remain" },
+                )
+            }
+        } catch (error: InterruptedException) {
+            process.destroyForcibly()
+            Thread.currentThread().interrupt()
+            throw TerminalBackendException.RuntimeUnavailable("Chroot namespace cleanup was interrupted", error)
+        } finally {
+            runCatching { process.inputStream.close() }
+            runCatching { process.outputStream.close() }
+            runCatching { process.errorStream.close() }
+        }
+    }
+
     private fun canonicalWorkingDirectory(directory: File): File {
         val canonical = runCatching { directory.canonicalFile }.getOrElse {
             throw TerminalBackendException.InvalidArguments("Working directory cannot be resolved")
@@ -318,6 +385,8 @@ class ChrootBackend(
     private companion object {
         val SESSION_ID_PATTERN = Regex("[A-Za-z0-9_-]{1,80}")
         val ENVIRONMENT_NAME = Regex("[A-Za-z_][A-Za-z0-9_]*")
+        const val NAMESPACE_CLEANUP_TIMEOUT_MILLIS = 15_000L
+        const val MAX_CLEANUP_DIAGNOSTIC_CHARS = 512
         val HOST_ONLY_ENVIRONMENT_KEYS = setOf(
             "HOME", "PATH", "LD_LIBRARY_PATH", "TMPDIR", "PREFIX", "BIN",
             "TERMIX_PREFIX", "NATIVE_LIB_DIR", "LINKER", "PROOT_LOADER",
