@@ -334,12 +334,18 @@ extract_ubuntu_rootfs() {
   mkdir -p "$ROOTFS_DIR"
 
   echo "Extracting Ubuntu rootfs into $ROOTFS_DIR"
-  # Start the selected terminal backend first, then execute Android's host tar
-  # through that backend with the host root bound as the active rootfs. PRoot
-  # handles hardlink conversion while tar writes into the staging Rootfs.
+  # Android app sandboxes cannot create the character devices shipped in
+  # Ubuntu WSL rootfs archives (console, null, ptmx, random, tty, ...).
+  # Extracting those entries makes Toybox tar report follow-up chown/settime
+  # failures and return non-zero. /dev is supplied by the host bind mount when
+  # a guest session starts, so omit the archive's entire /dev tree and recreate
+  # only the mount-point directories required by PRoot and Linux userspace.
+  #
+  # -o skips ownership restoration and -m skips archive timestamps: neither is
+  # meaningful for an unprivileged Android app-private installation.
   run_rootfs_runtime -0 --link2symlink -r / -w / \
     -b /dev -b /proc -b /sys -b /data -b "$TERMIX_PREFIX" \
-    /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpf '$ROOTFS_ARCHIVE'"
+    /system/bin/sh -c "cd '$ROOTFS_DIR' && tar -xpfom '$ROOTFS_ARCHIVE' --exclude=dev --exclude=./dev && mkdir -p dev/pts dev/shm"
   normalize_l2s_hardlinks
   repair_usrmerge_links
 }
