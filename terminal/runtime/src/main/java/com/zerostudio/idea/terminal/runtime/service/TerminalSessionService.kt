@@ -6,8 +6,8 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
@@ -22,7 +22,8 @@ import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
  */
 class TerminalSessionService : Service() {
     private val registry by lazy { RootfsRegistry(applicationContext) }
-    private val messenger = Messenger(IncomingHandler())
+    private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
+    private val messenger = Messenger(IncomingHandler(ipcThread.looper))
 
     override fun onCreate() {
         super.onCreate()
@@ -43,6 +44,7 @@ class TerminalSessionService : Service() {
     }
 
     override fun onDestroy() {
+        ipcThread.quitSafely()
         super.onDestroy()
     }
 
@@ -65,7 +67,7 @@ class TerminalSessionService : Service() {
         }
     }
 
-    private inner class IncomingHandler : Handler(Looper.getMainLooper()) {
+    private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
         override fun handleMessage(message: Message) {
             val replyTo = message.replyTo ?: return
             val request = message.data ?: Bundle()
