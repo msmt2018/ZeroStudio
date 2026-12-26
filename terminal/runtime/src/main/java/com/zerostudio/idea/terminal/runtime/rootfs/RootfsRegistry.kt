@@ -1,0 +1,138 @@
+package com.zerostudio.idea.terminal.runtime.rootfs
+
+import android.content.Context
+import android.util.AtomicFile
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
+import java.nio.charset.StandardCharsets
+
+/**
+ * Cross-process Rootfs catalog.
+ *
+ * A process-shared file lock serializes read/modify/write operations. AtomicFile
+ * prevents readers from observing a partially-written registry after a crash.
+ * Rootfs directory contents are not copied or owned by this registry.
+ */
+class RootfsRegistry(context: Context) {
+    private val directory = File(context.applicationContext.filesDir, "LinuxSystem/rootfs-registry")
+    private val registryFile = AtomicFile(File(directory, "installed-rootfs.json"))
+    private val lockFile = File(directory, "registry.lock")
+
+    init {
+        check(directory.exists() || directory.mkdirs()) {
+            "Unable to create Rootfs registry directory: $directory"
+        }
+    }
+
+    fun listInstalled(): List<InstalledRootfs> = withRegistryLock {
+        readAll().values
+            .filter { it.status == RootfsInstallStatus.INSTALLED && it.verified }
+            .sortedBy { it.distribution + it.release + it.architecture }
+    }
+
+    fun findInstalled(rootfsId: String): InstalledRootfs? = withRegistryLock {
+        readAll()[rootfsId]?.takeIf {
+            it.status == RootfsInstallStatus.INSTALLED && it.verified && File(it.absolutePath).isDirectory
+        }
+    }
+
+    fun registerInstalling(rootfs: InstalledRootfs) = withRegistryLock {
+        require(rootfs.status == RootfsInstallStatus.INSTALLING)
+        val records = readAll().toMutableMap()
+        records[rootfs.rootfsId] = rootfs
+        writeAll(records)
+    }
+
+    fun registerInstalled(rootfs: InstalledRootfs) = withRegistryLock {
+        require(rootfs.status == RootfsInstallStatus.INSTALLED && rootfs.verified)
+        require(File(rootfs.absolutePath).isDirectory) {
+            "Rootfs directory does not exist: ${rootfs.absolutePath}"
+        }
+        val records = readAll().toMutableMap()
+        records[rootfs.rootfsId] = rootfs
+        writeAll(records)
+    }
+
+    fun registerFailed(rootfs: InstalledRootfs) = withRegistryLock {
+        require(rootfs.status == RootfsInstallStatus.FAILED)
+        val records = readAll().toMutableMap()
+        records[rootfs.rootfsId] = rootfs
+        writeAll(records)
+    }
+
+    fun remove(rootfsId: String): Boolean = withRegistryLock {
+        val records = readAll().toMutableMap()
+        val removed = records.remove(rootfsId) != null
+        if (removed) writeAll(records)
+        removed
+    }
+
+    private fun readAll(): Map<String, InstalledRootfs> {
+        if (!registryFile.baseFile.exists()) return emptyMap()
+        val json = FileInputStream(registryFile.baseFile).use { input ->
+            input.readBytes().toString(StandardCharsets.UTF_8)
+        }
+        val array = JSONObject(json).optJSONArray("rootfs") ?: JSONArray()
+        return buildMap {
+            for (index in 0 until array.length()) {
+                val item = array.getJSONObject(index)
+                val rootfs = InstalledRootfs(
+                    rootfsId = item.getString("rootfsId"),
+                    distribution = item.getString("distribution"),
+                    release = item.optString("release"),
+                    architecture = item.getString("architecture"),
+                    absolutePath = item.getString("absolutePath"),
+                    backendId = item.getString("backendId"),
+                    status = RootfsInstallStatus.valueOf(item.getString("status")),
+                    verified = item.getBoolean("verified"),
+                    installedAtEpochMillis = item.getLong("installedAtEpochMillis"),
+                )
+                put(rootfs.rootfsId, rootfs)
+            }
+        }
+    }
+
+    private fun writeAll(records: Map<String, InstalledRootfs>) {
+        val array = JSONArray()
+        records.values.sortedBy { it.rootfsId }.forEach { rootfs ->
+            array.put(
+                JSONObject()
+                    .put("rootfsId", rootfs.rootfsId)
+                    .put("distribution", rootfs.distribution)
+                    .put("release", rootfs.release)
+                    .put("architecture", rootfs.architecture)
+                    .put("absolutePath", rootfs.absolutePath)
+                    .put("backendId", rootfs.backendId)
+                    .put("status", rootfs.status.name)
+                    .put("verified", rootfs.verified)
+                    .put("installedAtEpochMillis", rootfs.installedAtEpochMillis),
+            )
+        }
+
+        val output = registryFile.startWrite()
+        try {
+            output.write(JSONObject().put("schemaVersion", 1).put("rootfs", array).toString().toByteArray(StandardCharsets.UTF_8))
+            registryFile.finishWrite(output)
+        } catch (error: Throwable) {
+            registryFile.failWrite(output)
+            throw error
+        }
+    }
+
+    private inline fun <T> withRegistryLock(block: () -> T): T {
+        FileOutputStream(lockFile, true).use { lockStream ->
+            val channel: FileChannel = lockStream.channel
+            val lock: FileLock = channel.lock()
+            try {
+                return block()
+            } finally {
+                lock.release()
+            }
+        }
+    }
+}
