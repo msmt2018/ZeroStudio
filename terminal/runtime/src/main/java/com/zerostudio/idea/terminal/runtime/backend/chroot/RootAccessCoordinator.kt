@@ -74,9 +74,10 @@ class RootAccessCoordinator(
 
     private fun probe(su: File, timeoutMillis: Long): RootAccessResult {
         val process = try {
-            ProcessBuilder(su.absolutePath, "-c", "id -u")
+            val builder = ProcessBuilder(su.absolutePath, "-c", "id -u")
                 .redirectErrorStream(true)
-                .start()
+            builder.environment()["PATH"] = HOST_PATH
+            builder.start()
         } catch (error: Throwable) {
             return RootAccessResult(
                 status = RootAccessStatus.EXECUTION_FAILED,
@@ -137,7 +138,6 @@ class RootAccessCoordinator(
     }
 
     private companion object {
-        const val DEFAULT_TIMEOUT_MILLIS = 60_000L
         const val HOST_PATH = "/system/bin:/system/xbin:/vendor/bin"
         const val MAX_DIAGNOSTIC_CHARS = 512
         val DEFAULT_SU_CANDIDATES = listOf(
@@ -150,7 +150,6 @@ class RootAccessCoordinator(
             "/data/adb/ksu/bin/su",
             "/data/adb/ap/bin/su",
             "/data/adb/magisk/busybox/su",
-            "/data/adb/ksu/bin/su",
         )
     }
 }
