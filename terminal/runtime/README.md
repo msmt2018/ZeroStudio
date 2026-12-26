@@ -51,7 +51,8 @@ Messenger start, cancel and status requests are connected to the coordinator. St
 - Implemented: exclusive Rootfs deployment leases, shared session leases, local multi-session reference counting, crash-safe kernel lock release and removal exclusion.
 - Implemented: shared leases in the existing app SessionService around TerminalSession creation and teardown.
 - Pending: migrate live terminal sessions to the dedicated `:terminal_sessions` process and replace local Binder object access with an IPC stream for terminal input, output, resize, signals and exit status.
-- Pending: verify and enforce full PRoot process-tree termination, PTY descriptor closure and mount-helper cleanup before releasing each shared lease.
+- Implemented: session termination sends SIGKILL to the PRoot process group and waits for the group to disappear before releasing that session's shared Rootfs lease; notification-driven shutdown uses the same path.
+- Pending: explicitly verify PTY master-FD and reader/writer-thread closure before lease release, and track/terminate any mount helpers that escape the PRoot process group.
 - Pending: mount the required shared Android storage paths into the guest Rootfs and connect the session launcher to the runtime registry.
 - Pending: migrate MainActivity, onboarding and terminal UI to the deployment/session IPC clients and unified log stream.
 
