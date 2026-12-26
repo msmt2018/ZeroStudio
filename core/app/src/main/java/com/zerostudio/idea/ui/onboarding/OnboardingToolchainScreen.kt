@@ -10,6 +10,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,11 +72,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
 import com.zerostudio.idea.common.compose.theme.ZeroStudioVisualTokens
+import com.zerostudio.idea.R
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
@@ -144,14 +148,12 @@ fun OnboardingToolchainScreen(
         verticalArrangement = Arrangement.spacedBy(6.dp)
       ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          LiquidGlassSurface(level = LiquidGlassLevel.PILL, shape = RoundedCornerShape(18.dp)) {
-            Icon(
-              Icons.Rounded.Build,
-              contentDescription = null,
-              modifier = Modifier.padding(12.dp).size(32.dp),
-              tint = MaterialTheme.colorScheme.primary
-            )
-          }
+          Image(
+            painter = painterResource(R.drawable.onboarding_toolchain_hero),
+            contentDescription = "Gradle 与 Android 工具链",
+            modifier = Modifier.size(56.dp),
+            contentScale = ContentScale.Fit
+          )
           Column(modifier = Modifier.weight(1f)) {
             Text("SDK 与工具链", style = MaterialTheme.typography.titleLarge)
             Text("为每个构建工具选择目标版本与附加环境。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
