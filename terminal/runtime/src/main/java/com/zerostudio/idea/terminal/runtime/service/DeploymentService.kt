@@ -10,22 +10,44 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Message
 import android.os.Messenger
-import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentCoordinator
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentRequest
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentTaskStore
+import com.zerostudio.idea.terminal.runtime.deployment.newDeploymentTaskId
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallationEngine
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
+import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
- * Dedicated process boundary for one-shot Rootfs deployment.
+ * Owns the one-shot Rootfs deployment process and all resources created by it.
  *
- * The deployment engine is deliberately not fabricated here. Until the existing
- * download/extract/install pipeline is migrated behind DeploymentEngine, start
- * requests fail explicitly instead of reporting false progress or success.
+ * The service delegates download, extraction, transactional activation and
+ * distro bootstrap to the existing Workspace installer through
+ * RootfsInstallationEngine. The service process is independent from MainActivity.
  */
 class DeploymentService : Service() {
     private val snapshotLock = Any()
     private val taskStore by lazy { DeploymentTaskStore(applicationContext) }
+    private val serviceJob = SupervisorJob()
+    private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
     private var snapshot = DeploymentSnapshot()
+    @Volatile
+    private var deploymentJob: Job? = null
+    @Volatile
+    private var foregroundPromoted = false
+
+    private lateinit var coordinator: DeploymentCoordinator
+    private lateinit var registry: RootfsRegistry
 
     private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
     private val messenger = Messenger(IncomingHandler(ipcThread.looper))
@@ -45,6 +67,16 @@ class DeploymentService : Service() {
         } else {
             persisted
         }
+        registry = RootfsRegistry(applicationContext)
+        coordinator = DeploymentCoordinator(
+            engine = RootfsInstallationEngine(applicationContext),
+            taskStore = taskStore,
+            registerInstalledRootfs = registry::registerInstalled,
+            onLog = { event ->
+                updateForegroundNotification(event.phase, event.message)
+            },
+            initialSnapshot = snapshot,
+        )
         RuntimeNotificationFactory.ensureChannel(
             this,
             RuntimeNotificationFactory.DEPLOYMENT_CHANNEL_ID,
@@ -62,6 +94,8 @@ class DeploymentService : Service() {
     }
 
     override fun onDestroy() {
+        deploymentJob?.cancel()
+        serviceJob.cancel()
         ipcThread.quitSafely()
         super.onDestroy()
     }
@@ -83,6 +117,90 @@ class DeploymentService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        foregroundPromoted = true
+    }
+
+    private fun updateForegroundNotification(phase: DeploymentPhase, message: String) {
+        if (!foregroundPromoted) return
+        promoteForeground("Rootfs deployment · ${phase.name}", message)
+    }
+
+    private fun startDeployment(request: DeploymentRequest): Boolean {
+        val current = coordinator.snapshot()
+        if (current.isActive || deploymentJob?.isActive == true) return true
+
+        promoteForeground("Rootfs deployment", "Preparing ${request.distribution} ${request.release}")
+        val job = serviceScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                coordinator.execute(request)
+            } catch (_: CancellationException) {
+                // The coordinator persists CANCELLED before propagating cancellation.
+            } catch (_: Throwable) {
+                // The coordinator persists FAILED with the concrete failure details.
+            } finally {
+                synchronized(snapshotLock) {
+                    snapshot = coordinator.snapshot()
+                }
+            }
+        }
+        deploymentJob = job
+        job.invokeOnCompletion {
+            synchronized(snapshotLock) {
+                snapshot = coordinator.snapshot()
+            }
+            if (foregroundPromoted) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                foregroundPromoted = false
+            }
+            stopSelf()
+        }
+        return true
+    }
+
+    private fun parseDeploymentRequest(bundle: Bundle): DeploymentRequest {
+        val rootfsId = bundle.getString(RuntimeIpcProtocol.KEY_ROOTFS_ID)
+            ?: throw IllegalArgumentException("Missing Rootfs id")
+        val installationPath = bundle.getString(RuntimeIpcProtocol.KEY_INSTALLATION_PATH)
+            ?: throw IllegalArgumentException("Missing Rootfs installation path")
+        return DeploymentRequest(
+            taskId = bundle.getString(RuntimeIpcProtocol.KEY_TASK_ID) ?: newDeploymentTaskId(),
+            rootfsId = rootfsId,
+            distribution = bundle.getString(RuntimeIpcProtocol.KEY_DISTRIBUTION)
+                ?: throw IllegalArgumentException("Missing Rootfs distribution"),
+            release = bundle.getString(RuntimeIpcProtocol.KEY_RELEASE)
+                ?: throw IllegalArgumentException("Missing Rootfs release"),
+            architecture = bundle.getString(RuntimeIpcProtocol.KEY_ARCHITECTURE)
+                ?: throw IllegalArgumentException("Missing Rootfs architecture"),
+            archiveUrl = bundle.getString(RuntimeIpcProtocol.KEY_ARCHIVE_URL)
+                ?: throw IllegalArgumentException("Missing Rootfs archive URL"),
+            expectedSha256 = bundle.getString(RuntimeIpcProtocol.KEY_EXPECTED_SHA256),
+            installationDirectory = File(installationPath),
+            backendId = bundle.getString(RuntimeIpcProtocol.KEY_BACKEND_ID) ?: "proot",
+        )
+    }
+
+    private fun writeSnapshot(bundle: Bundle, value: DeploymentSnapshot) {
+        bundle.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+        bundle.putString(RuntimeIpcProtocol.KEY_PHASE, value.phase.name)
+        bundle.putString(RuntimeIpcProtocol.KEY_TASK_ID, value.taskId)
+        bundle.putLong(RuntimeIpcProtocol.KEY_REVISION, value.revision)
+        bundle.putString(RuntimeIpcProtocol.KEY_MESSAGE, value.message)
+        bundle.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, value.errorCode)
+        bundle.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, value.errorMessage)
+        value.progress?.let { progress ->
+            progress.completedBytes?.let {
+                bundle.putLong(RuntimeIpcProtocol.KEY_PROGRESS_COMPLETED_BYTES, it)
+            }
+            progress.totalBytes?.let {
+                bundle.putLong(RuntimeIpcProtocol.KEY_PROGRESS_TOTAL_BYTES, it)
+            }
+            progress.completedSteps?.let {
+                bundle.putInt(RuntimeIpcProtocol.KEY_PROGRESS_COMPLETED_STEPS, it)
+            }
+            progress.totalSteps?.let {
+                bundle.putInt(RuntimeIpcProtocol.KEY_PROGRESS_TOTAL_STEPS, it)
+            }
+        }
     }
 
     private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
@@ -91,41 +209,51 @@ class DeploymentService : Service() {
             val request = message.data ?: Bundle()
             val response = Message.obtain(null, RuntimeIpcProtocol.MSG_RESULT)
             response.data = Bundle().apply {
-                putString(RuntimeIpcProtocol.KEY_REQUEST_ID, request.getString(RuntimeIpcProtocol.KEY_REQUEST_ID))
+                putString(
+                    RuntimeIpcProtocol.KEY_REQUEST_ID,
+                    request.getString(RuntimeIpcProtocol.KEY_REQUEST_ID),
+                )
             }
 
             when (message.what) {
                 RuntimeIpcProtocol.MSG_GET_STATUS -> {
-                    val current = synchronized(snapshotLock) { snapshot }
-                    response.data.putString(RuntimeIpcProtocol.KEY_PHASE, current.phase.name)
-                    response.data.putString(RuntimeIpcProtocol.KEY_TASK_ID, current.taskId)
-                    response.data.putLong(RuntimeIpcProtocol.KEY_REVISION, current.revision)
-                    response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, current.errorCode)
-                    response.data.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, current.errorMessage)
-                    response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+                    val current = coordinator.snapshot()
+                    synchronized(snapshotLock) { snapshot = current }
+                    writeSnapshot(response.data, current)
                 }
+
                 RuntimeIpcProtocol.MSG_START_DEPLOYMENT -> {
-                    response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, false)
-                    response.data.putString(
-                        RuntimeIpcProtocol.KEY_ERROR_CODE,
-                        RuntimeIpcProtocol.ERROR_ENGINE_NOT_CONFIGURED,
-                    )
-                    response.data.putString(
-                        RuntimeIpcProtocol.KEY_ERROR_MESSAGE,
-                        "Deployment engine migration has not been connected yet",
-                    )
+                    val deploymentRequest = runCatching { parseDeploymentRequest(request) }
+                    if (deploymentRequest.isFailure) {
+                        response.what = RuntimeIpcProtocol.MSG_ERROR
+                        response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, false)
+                        response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, RuntimeIpcProtocol.ERROR_INVALID_REQUEST)
+                        response.data.putString(
+                            RuntimeIpcProtocol.KEY_ERROR_MESSAGE,
+                            deploymentRequest.exceptionOrNull()?.message ?: "Invalid deployment request",
+                        )
+                    } else {
+                        val accepted = startDeployment(deploymentRequest.getOrThrow())
+                        response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, accepted)
+                        writeSnapshot(response.data, coordinator.snapshot())
+                    }
                 }
+
                 RuntimeIpcProtocol.MSG_CANCEL_DEPLOYMENT -> {
-                    response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, false)
-                    response.data.putString(
-                        RuntimeIpcProtocol.KEY_ERROR_CODE,
-                        RuntimeIpcProtocol.ERROR_INVALID_REQUEST,
-                    )
-                    response.data.putString(
-                        RuntimeIpcProtocol.KEY_ERROR_MESSAGE,
-                        "There is no active deployment engine to cancel",
-                    )
+                    val current = coordinator.snapshot()
+                    val job = deploymentJob
+                    if (current.isActive && job?.isActive == true) {
+                        job.cancel()
+                        response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+                        writeSnapshot(response.data, current)
+                    } else {
+                        response.what = RuntimeIpcProtocol.MSG_ERROR
+                        response.data.putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, false)
+                        response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, RuntimeIpcProtocol.ERROR_INVALID_REQUEST)
+                        response.data.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, "No active deployment task")
+                    }
                 }
+
                 else -> {
                     response.what = RuntimeIpcProtocol.MSG_ERROR
                     response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, RuntimeIpcProtocol.ERROR_INVALID_REQUEST)
