@@ -16,7 +16,9 @@ import java.io.File
  */
 class ChrootBackend(
     private val rootAccessCoordinator: RootAccessRequester = RootAccessCoordinator(),
-    private val hostArchitecture: String = System.getProperty("os.arch").orEmpty(),
+    private val deviceArchitectures: List<String> = runCatching {
+        android.os.Build.SUPPORTED_ABIS.toList()
+    }.getOrElse { listOf(System.getProperty("os.arch").orEmpty()) },
 ) : RootfsExecutionBackend {
     override val id = TerminalBackendId.CHROOT
     override val capabilities = TerminalBackendCapabilities(
@@ -38,7 +40,7 @@ class ChrootBackend(
             )
         }
 
-        validateArchitecture(request.architecture, hostArchitecture)
+        validateArchitecture(request.architecture, deviceArchitectures)
         val rootfs = canonicalRootfs(request.rootfsDirectory, request.appFilesDirectory)
         val rootGrant = rootAccessCoordinator.requestRootAccess(userConfirmed = true)
         if (!rootGrant.isGranted) {
@@ -89,7 +91,7 @@ class ChrootBackend(
         )
     }
 
-    private fun validateArchitecture(rootfsArchitecture: String, deviceArchitecture: String) {
+    private fun validateArchitecture(rootfsArchitecture: String, supportedDeviceArchitectures: List<String>) {
         fun family(value: String): String {
             val normalized = value.lowercase()
             return when {
@@ -101,10 +103,11 @@ class ChrootBackend(
             }
         }
         val guest = family(rootfsArchitecture)
-        val host = family(deviceArchitecture)
-        if (guest == "unknown" || host == "unknown" || guest != host) {
+        val supportedFamilies = supportedDeviceArchitectures.map(::family).filter { it != "unknown" }.toSet()
+        if (guest == "unknown" || guest !in supportedFamilies) {
             throw TerminalBackendException.InvalidRootfs(
-                "Chroot requires a native-architecture Rootfs; guest=$rootfsArchitecture device=$deviceArchitecture",
+                "Chroot requires a Rootfs architecture supported by this device; guest=$rootfsArchitecture device=" +
+                    supportedDeviceArchitectures.joinToString(),
             )
         }
     }
@@ -132,13 +135,26 @@ class ChrootBackend(
         if (!devDirectory.exists() && !devDirectory.mkdirs()) {
             throw TerminalBackendException.InvalidRootfs("Unable to prepare Rootfs /dev mount point")
         }
-        listOf("proc", "sys", "dev/pts").forEach { relative ->
+        listOf(
+            "tmp",
+            "proc",
+            "sys",
+            "dev/pts",
+            "dev/shm",
+            "opt",
+            "opt/zerostudio",
+            "sdcard",
+            "storage",
+        ).forEach { relative ->
             val mountPoint = File(rootfs, relative)
+            if (mountPoint.isSymbolicLink()) {
+                throw TerminalBackendException.InvalidRootfs("Chroot mount point must not be a symbolic link: /$relative")
+            }
             if (!mountPoint.exists() && !mountPoint.mkdirs()) {
                 throw TerminalBackendException.InvalidRootfs("Unable to prepare Rootfs mount point: /$relative")
             }
-            if (mountPoint.isSymbolicLink()) {
-                throw TerminalBackendException.InvalidRootfs("Rootfs mount point must not be a symbolic link: /$relative")
+            if (!mountPoint.isDirectory) {
+                throw TerminalBackendException.InvalidRootfs("Chroot mount point is not a directory: /$relative")
             }
         }
         return rootfs
