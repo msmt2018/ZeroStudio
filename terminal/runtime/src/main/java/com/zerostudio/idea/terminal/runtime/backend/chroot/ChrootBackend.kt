@@ -161,29 +161,45 @@ class ChrootBackend(
     }
 
     private fun resolveGuestCommand(rootfs: File, supplied: List<String>): List<String> {
-        val command = if (supplied.isEmpty()) {
-            when {
-                File(rootfs, "bin/bash").canExecute() -> listOf("/bin/bash", "-l")
-                File(rootfs, "usr/bin/bash").canExecute() -> listOf("/usr/bin/bash", "-l")
-                File(rootfs, "bin/sh").canExecute() -> listOf("/bin/sh", "-l")
-                File(rootfs, "usr/bin/sh").canExecute() -> listOf("/usr/bin/sh", "-l")
-                else -> throw TerminalBackendException.InvalidRootfs("Rootfs has no executable guest shell")
+        val shell = when {
+            File(rootfs, "bin/bash").canExecute() -> "/bin/bash"
+            File(rootfs, "usr/bin/bash").canExecute() -> "/usr/bin/bash"
+            File(rootfs, "bin/sh").canExecute() -> "/bin/sh"
+            File(rootfs, "usr/bin/sh").canExecute() -> "/usr/bin/sh"
+            else -> throw TerminalBackendException.InvalidRootfs("Rootfs has no executable guest shell")
+        }
+        if (supplied.isNotEmpty()) {
+            val executable = supplied.first()
+            if (!executable.startsWith("/") ||
+                executable.split('/').any { it == ".." } ||
+                !File(rootfs, executable.removePrefix("/")).canExecute()
+            ) {
+                throw TerminalBackendException.InvalidArguments("Guest executable must be an executable absolute path inside Rootfs")
             }
+            if (supplied.any { '\\u0000' in it }) {
+                throw TerminalBackendException.InvalidArguments("Guest command contains a NUL character")
+            }
+        }
+
+        val guestCommand = if (supplied.isNotEmpty()) {
+            "exec " + supplied.joinToString(" ", transform = ::shellQuote)
         } else {
-            supplied
+            """
+            set -eu
+            export HOME="\${TERMIX_ROOTFS_HOME:-/root}"
+            export TERM="\${TERM:-xterm-256color}" LANG="\${LANG:-C.UTF-8}"
+            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp
+            if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi
+            if [ -n "\${TERMIX_ENV_FILE:-}" ] && [ -f "\$TERMIX_ENV_FILE" ]; then . "\$TERMIX_ENV_FILE"; fi
+            if [ -n "\${TERMIX_ROOTFS_COMMAND:-}" ]; then /bin/bash -lc "\$TERMIX_ROOTFS_COMMAND"; unset TERMIX_ROOTFS_COMMAND; fi
+            if [ -n "\${TERMIX_SHELL:-}" ] && [ -x "\$TERMIX_SHELL" ]; then exec "\$TERMIX_SHELL" -l
+            elif [ -x /bin/bash ]; then exec /bin/bash -l
+            elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l
+            else exec /bin/sh -l
+            fi
+            """.trimIndent()
         }
-        val executable = command.firstOrNull()
-            ?: throw TerminalBackendException.InvalidArguments("Guest command must not be empty")
-        if (!executable.startsWith("/") ||
-            executable.split('/').any { it == ".." } ||
-            !File(rootfs, executable.removePrefix("/")).canExecute()
-        ) {
-            throw TerminalBackendException.InvalidArguments("Guest executable must be an executable absolute path inside Rootfs")
-        }
-        if (command.any { '\u0000' in it }) {
-            throw TerminalBackendException.InvalidArguments("Guest command contains a NUL character")
-        }
-        return command
+        return listOf(shell, "-lc", guestCommand)
     }
 
     private fun createHelperScript(
