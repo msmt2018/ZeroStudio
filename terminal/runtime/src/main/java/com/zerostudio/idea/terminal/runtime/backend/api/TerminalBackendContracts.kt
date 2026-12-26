@@ -141,16 +141,3 @@ internal fun RootfsBackendLaunchRequest.validateBase() {
         throw TerminalBackendException.InvalidArguments("Environment entries must use valid KEY=value syntax")
     }
 }
-
-internal fun RootfsBackendLaunchRequest.requireRootfsArgument() {
-    val rootfs = runCatching { rootfsDirectory.canonicalPath }.getOrElse {
-        throw TerminalBackendException.InvalidRootfs("Unable to canonicalize Rootfs directory")
-    }
-    val rootfsIndex = arguments.indexOf("-r")
-    if (rootfsIndex < 0 || arguments.getOrNull(rootfsIndex + 1) != rootfs) {
-        throw TerminalBackendException.InvalidArguments("Backend arguments must select the registered Rootfs using -r")
-    }
-    if (arguments.drop(rootfsIndex + 2).contains("-r")) {
-        throw TerminalBackendException.InvalidArguments("Multiple Rootfs selectors are not allowed")
-    }
-}
