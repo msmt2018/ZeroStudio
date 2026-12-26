@@ -16,7 +16,7 @@ object ChrootConsentDisclosure {
         "The guest Linux system shares the Android device kernel; this is not a virtual machine or a security boundary.",
         "Root access is requested from the installed su-compatible manager (including compatible Magisk, KernelSU and APatch installations).",
         "If root authorization, mount namespace isolation or required chroot utilities are unavailable, the session will not start.",
-        "The session's root process and mount namespace are terminated during session shutdown; a forced device shutdown may interrupt normal cleanup, while namespace teardown remains the final isolation boundary.",
+        "Chroot is not a virtual machine or a security sandbox. A root process can potentially escape chroot or create processes in other namespaces; run only trusted guest software and commands.",
     )
 
     const val confirmLabel = "Request root access"
