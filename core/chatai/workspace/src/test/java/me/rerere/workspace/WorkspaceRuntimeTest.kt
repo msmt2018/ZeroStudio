@@ -8,18 +8,30 @@ import org.junit.Test
 
 class WorkspaceRuntimeTest {
     @Test
-    fun workspaceCanUseItsRootDirectoryAsTheGuestRootfs() {
-        val base = Files.createTempDirectory("workspace-rootfs").toFile()
+    fun workspaceCanUseTheExistingTerminalRootfsCatalogDirectory() {
+        val base = Files.createTempDirectory("workspace-deployment").toFile()
+        val linuxSystem = File(base, "LinuxSystem")
+        val deploymentWorkspaces = File(linuxSystem, ".deployment-workspaces")
         val manager = WorkspaceManager(
-            baseDir = base,
-            config = WorkspaceConfig(linuxDirectoryName = "."),
+            baseDir = deploymentWorkspaces,
+            linuxRootProvider = { rootfsId, _ -> File(linuxSystem, rootfsId) },
         )
 
-        val rootfs = manager.linuxDir("ubuntu-noble-arm64")
+        val rootfsId = "ubuntu-noble-arm64"
+        manager.ensureWorkspace(rootfsId)
 
-        assertEquals(File(base, "ubuntu-noble-arm64").canonicalFile, rootfs.canonicalFile)
-        manager.ensureWorkspace("ubuntu-noble-arm64")
-        assertTrue(rootfs.isDirectory)
+        assertEquals(
+            File(linuxSystem, rootfsId).canonicalFile,
+            manager.linuxDir(rootfsId).canonicalFile,
+        )
+        assertEquals(
+            File(deploymentWorkspaces, "$rootfsId/files").canonicalFile,
+            manager.filesDir(rootfsId).canonicalFile,
+        )
+        assertEquals(
+            File(deploymentWorkspaces, "$rootfsId/tmp").canonicalFile,
+            manager.tempDir(rootfsId).canonicalFile,
+        )
     }
 
     @Test
