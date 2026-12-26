@@ -195,12 +195,16 @@ class ChrootBackend(
             appendLine("  exec \"\$UNSHARE_BIN\" -m \"\$0\" __zerostudio_private_mount_namespace")
             appendLine("fi")
             appendLine("mount --make-rprivate / || { echo 'Unable to make mount namespace private' >&2; exit 126; }")
+            appendLine("MOUNT_BIN=\$(command -v mount 2>/dev/null || true)")
+            appendLine("UMOUNT_BIN=\$(command -v umount 2>/dev/null || true)")
+            appendLine("CHROOT_BIN=\$(command -v chroot 2>/dev/null || true)")
+            appendLine("[ -n \"\$MOUNT_BIN\" ] && [ -n \"\$UMOUNT_BIN\" ] && [ -n \"\$CHROOT_BIN\" ] || { echo 'Chroot requires mount, umount and chroot utilities' >&2; exit 126; }"
             appendLine("cleanup() {")
             listOf(
                 "dev/urandom", "dev/random", "dev/full", "dev/zero", "dev/null",
                 "dev/tty", "dev/ptmx", "sdcard", "storage", "opt/zerostudio", "dev/shm", "dev/pts", "sys", "proc",
             ).forEach { relative ->
-                appendLine("  umount \"\$ROOTFS/$relative\" 2>/dev/null || true")
+                appendLine("  \"\$UMOUNT_BIN\" \"\$ROOTFS/$relative\" 2>/dev/null || true")
             }
             appendLine("}")
             appendLine("trap cleanup EXIT")
@@ -208,17 +212,17 @@ class ChrootBackend(
             appendLine("trap 'exit 130' INT")
             appendLine("trap 'exit 143' TERM")
             appendLine("mkdir -p \"\$ROOTFS/tmp\" \"\$ROOTFS/proc\" \"\$ROOTFS/sys\" \"\$ROOTFS/dev/pts\" \"\$ROOTFS/dev/shm\" \"\$ROOTFS/opt/zerostudio\"")
-            appendLine("mount -t proc -o nosuid,nodev,noexec proc \"\$ROOTFS/proc\"")
-            appendLine("mount -t sysfs -o nosuid,nodev,noexec sysfs \"\$ROOTFS/sys\"")
-            appendLine("mount --bind /dev/pts \"\$ROOTFS/dev/pts\"")
+            appendLine("\"\$MOUNT_BIN\" -t proc -o nosuid,nodev,noexec proc \"\$ROOTFS/proc\"")
+            appendLine("\"\$MOUNT_BIN\" -t sysfs -o nosuid,nodev,noexec sysfs \"\$ROOTFS/sys\"")
+            appendLine("\"\$MOUNT_BIN\" -o bind,nosuid,noexec /dev/pts \"\$ROOTFS/dev/pts\"")
             appendLine("mount --bind \"\$ROOTFS/tmp\" \"\$ROOTFS/dev/shm\"")
             appendLine("DEV_ENV_DIR=${shellQuote(File(rootfs.parentFile?.parentFile?.parentFile, "dev-environment").absolutePath)}")
             appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || mount --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
-            appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; mount --bind /sdcard \"\$ROOTFS/sdcard\"; }")
-            appendLine("[ ! -d /storage ] || { mkdir -p \"\$ROOTFS/storage\"; mount --bind /storage \"\$ROOTFS/storage\"; }")
+            appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /sdcard \"\$ROOTFS/sdcard\"; }")
+            appendLine("[ ! -d /storage ] || { mkdir -p \"\$ROOTFS/storage\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /storage \"\$ROOTFS/storage\"; }")
             listOf("null", "zero", "full", "random", "urandom", "tty", "ptmx").forEach { device ->
                 appendLine("[ -e /dev/$device ] || { echo 'Required host device /dev/$device is missing' >&2; exit 126; }")
-                appendLine("mount --bind /dev/$device \"\$ROOTFS/dev/$device\"")
+                appendLine("\"\$MOUNT_BIN\" -o bind,nosuid,noexec /dev/$device \"\$ROOTFS/dev/$device\"")
             }
             appendLine("mkdir -p \"\$ROOTFS/etc/profile.d\"")
             appendLine("cat > \"\$ROOTFS/etc/profile.d/zerostudio-environment.sh\" <<'ZEROSTUDIO_PROFILE'")
@@ -232,7 +236,7 @@ class ChrootBackend(
             appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp")
             appendLine("unset LD_LIBRARY_PATH")
             appendLine("cd /")
-            appendLine("chroot \"\$ROOTFS\" $commandLine")
+            appendLine("\"\$CHROOT_BIN\" \"\$ROOTFS\" $commandLine")
             appendLine("exit \$?")
         }
     }
