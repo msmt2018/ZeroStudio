@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
@@ -163,6 +164,7 @@ fun OnboardingToolchainScreen(
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+          Icon(Icons.Rounded.Build, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
           Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("修复 NDK / CMake", style = MaterialTheme.typography.titleSmall)
             Text("自动校验并修复原生编译链", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -218,6 +220,7 @@ fun OnboardingToolchainScreen(
         }
         ToolchainDropdownRow(
           title = "Android SDK Platform",
+          icon = Icons.Rounded.SettingsSuggest,
           subtitle = "必选核心组件",
           currentValue = "API $selectedSdk",
           expanded = expandedDropdown == "sdk",
@@ -231,6 +234,7 @@ fun OnboardingToolchainScreen(
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
           title = "Build-Tools",
+          icon = Icons.Rounded.Build,
           subtitle = "aapt2 / d8 / d8 desugaring",
           currentValue = selectedBuildTools,
           expanded = expandedDropdown == "build-tools",
@@ -244,6 +248,7 @@ fun OnboardingToolchainScreen(
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
           title = "Android NDK",
+          icon = Icons.Rounded.Memory,
           subtitle = "Side-by-side 原生编译链",
           currentValue = selectedNdk.let { if (it.startsWith("29.")) "r29" else if (it.startsWith("27.2")) "r27c" else it },
           expanded = expandedDropdown == "ndk",
@@ -257,6 +262,7 @@ fun OnboardingToolchainScreen(
         androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
         ToolchainDropdownRow(
           title = "CMake",
+          icon = Icons.Rounded.Terminal,
           subtitle = "原生 C/C++ 构建系统",
           currentValue = selectedCmake,
           expanded = expandedDropdown == "cmake",
@@ -571,6 +577,7 @@ private fun ToolchainToggleRow(
 @Composable
 private fun ToolchainDropdownRow(
   title: String,
+  icon: ImageVector,
   subtitle: String,
   currentValue: String,
   expanded: Boolean,
@@ -584,9 +591,16 @@ private fun ToolchainDropdownRow(
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically
     ) {
-      Column(modifier = Modifier.weight(1f)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Row(
+        modifier = Modifier.weight(1f),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        Column(modifier = Modifier.weight(1f)) {
+          Text(title, style = MaterialTheme.typography.titleSmall)
+          Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
       }
       Row(
         modifier = Modifier
