@@ -637,7 +637,11 @@ class PieceTreeTextBuffer : CharSequence {
         this._mightContainUnusualLineTerminators = mightContainUnusualLineTerminators
         this._mightContainNonBasicASCII = mightContainNonBasicASCII
 
-        val contentChanges = this._doApplyEdits(operations)
+        // The low-level tree performs delete and insert operations separately. They are
+        // one logical edit transaction and must publish exactly one version transition.
+        val contentChanges = this._pieceTree.withSingleVersionChange {
+            this._doApplyEdits(operations)
+        }
 
         var trimAutoWhitespaceLineNumbers: MutableList<Int>? = null
         if (recordTrimAutoWhitespace && newTrimAutoWhitespaceCandidates.size > 0) {
@@ -835,20 +839,22 @@ class PieceTreeTextBuffer : CharSequence {
             if (r == 0) b.sortIndex - a.sortIndex else -r
         }
         val changes = ArrayList<SliceChange>(operations.size)
-        for (op in operations) {
-            tree.delete(op.rangeOffset, op.rangeLength)
-            val inserted: TextSlice? = when {
-                op.asIs != null -> {
-                    tree.insertSlice(op.rangeOffset, op.asIs, op.asIs.eolNormalized)
-                    op.asIs
+        tree.withSingleVersionChange {
+            for (op in operations) {
+                tree.delete(op.rangeOffset, op.rangeLength)
+                val inserted: TextSlice? = when {
+                    op.asIs != null -> {
+                        tree.insertSlice(op.rangeOffset, op.asIs, op.asIs.eolNormalized)
+                        op.asIs
+                    }
+                    op.text != null && op.text.length > 0 -> {
+                        tree.insert(op.rangeOffset, op.text, true)
+                        if (op.text === op.content?.text) op.content else TextSlice.of(op.text)
+                    }
+                    else -> null
                 }
-                op.text != null && op.text.length > 0 -> {
-                    tree.insert(op.rangeOffset, op.text, true)
-                    if (op.text === op.content?.text) op.content else TextSlice.of(op.text)
-                }
-                else -> null
+                changes.add(SliceChange(op.range, op.rangeOffset, op.rangeLength, inserted, op.removed))
             }
-            changes.add(SliceChange(op.range, op.rangeOffset, op.rangeLength, inserted, op.removed))
         }
 
         return SliceEditResult(changes, reverse.map { it.second })
