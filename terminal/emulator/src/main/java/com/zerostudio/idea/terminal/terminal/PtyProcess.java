@@ -192,7 +192,15 @@ public final class PtyProcess implements Closeable {
             closeDescriptor();
             exited.countDown();
             joinReader();
-            listener.onProcessExited(processId, exitCode);
+            if (readerThread.isAlive()) {
+                listener.onProcessError(
+                        processId,
+                        "PTY output reader did not terminate after the master descriptor was closed; retain Rootfs ownership",
+                        null
+                );
+            } else {
+                listener.onProcessExited(processId, exitCode);
+            }
         }
     }
 
