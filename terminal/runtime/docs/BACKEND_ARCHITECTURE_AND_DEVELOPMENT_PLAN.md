@@ -29,7 +29,7 @@ Each backend must have independent source files and tests. Backend code must not
 
 A backend receives a validated Rootfs ID and canonical Rootfs directory, app-private files directory, native library directory, working directory, environment entries, requested backend arguments and terminal dimensions. It returns a launch plan containing the exact executable, argv (excluding argv[0]), environment and working directory. The service starts the PTY from that plan and does not reinterpret backend arguments.
 
-Backend IDs are persisted values. Unknown IDs fail closed. A Rootfs installed for one backend cannot be started by another backend unless a separate explicit migration/re-registration operation validates compatibility.
+Backend IDs are persisted values. The installed Rootfs backend ID is the default only; a session may explicitly select another registered backend. Unknown IDs fail closed. Each backend independently validates Rootfs compatibility and never falls back to another backend.
 
 ## PRoot
 
@@ -64,7 +64,7 @@ Before chroot launch:
 6. Prepare only the required mounts: proc, sysfs, dev, devpts, and explicitly selected bind mounts. Never mount all host storage by default.
 7. Apply restrictive mount flags where supported (for example, nosuid/nodev/noexec where compatible with the specific mount).
 8. Execute the guest entry point through `chroot`; do not treat Android's shell as the guest.
-9. On normal exit, cancellation, service death or error, terminate the root process group and unmount in reverse order inside the private namespace. Keep the Rootfs shared lease until process and mount cleanup are confirmed.
+9. On normal exit, cancellation, service death or error, terminate processes still sharing the private mount namespace and unmount in reverse order inside that namespace. Keep the Rootfs shared lease until process and mount cleanup are confirmed. The guest has root privileges and can potentially create processes in other namespaces; chroot is not a security sandbox.
 
 The root backend must expose capability/preflight results so the UI can explain unsupported devices. A successful `su` prompt alone is not proof that mount namespaces, required filesystems or the guest architecture are usable.
 
