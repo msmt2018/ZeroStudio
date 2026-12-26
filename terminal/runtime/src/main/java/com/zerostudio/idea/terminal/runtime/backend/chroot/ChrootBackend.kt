@@ -8,6 +8,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.backend.api.validateBase
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Privileged chroot backend. It does not execute Android's shell as a guest:
@@ -50,6 +51,7 @@ class ChrootBackend(
         }
         val su = rootGrant.suExecutable
             ?: throw TerminalBackendException.PermissionRequired("Root manager did not provide a su executable")
+        recoverOrphanedNamespaces(su, namespaceDirectory)
 
         val helperDirectory = File(request.appFilesDirectory, "runtime/chroot/helpers").apply {
             if (!exists() && !mkdirs()) {
@@ -88,6 +90,7 @@ class ChrootBackend(
             )
         }
 
+        activeNamespaceMarkers.add(namespaceMarker.absolutePath)
         val command = "exec ${shellQuote(helper.absolutePath)}"
         return BackendLaunchPlan(
             backendId = id,
@@ -96,9 +99,13 @@ class ChrootBackend(
             environment = emptyList(),
             workingDirectory = canonicalWorkingDirectory(request.workingDirectory),
             cleanupAction = {
-                if (namespaceMarker.isFile) cleanupOrphanedNamespace(su, namespaceMarker)
-                helper.delete()
-                namespaceMarker.delete()
+                try {
+                    if (namespaceMarker.isFile) cleanupOrphanedNamespace(su, namespaceMarker)
+                    helper.delete()
+                    namespaceMarker.delete()
+                } finally {
+                    activeNamespaceMarkers.remove(namespaceMarker.absolutePath)
+                }
             },
         )
     }
@@ -313,6 +320,21 @@ class ChrootBackend(
         }
     }
 
+    fun hasOrphanedNamespaces(appFilesDirectory: File): Boolean {
+        val directory = File(appFilesDirectory, "runtime/chroot/namespaces")
+        return directory.listFiles().orEmpty().any { marker ->
+            marker.isFile &&
+                marker.name.endsWith(".mntns") &&
+                marker.absolutePath !in activeNamespaceMarkers
+        }
+    }
+
+    private fun recoverOrphanedNamespaces(su: File, directory: File) {
+        directory.listFiles().orEmpty()
+            .filter { it.isFile && it.name.endsWith(".mntns") && it.absolutePath !in activeNamespaceMarkers }
+            .forEach { marker -> cleanupOrphanedNamespace(su, marker) }
+    }
+
     private fun cleanupOrphanedNamespace(su: File, marker: File) {
         val markerPath = shellQuote(marker.absolutePath)
         val command = buildString {
@@ -326,6 +348,7 @@ class ChrootBackend(
             appendLine("  [ \"\$namespace_id\" = \"\$NAMESPACE_ID\" ] || continue")
             appendLine("  kill -KILL \"\$pid\" 2>/dev/null || true")
             appendLine("done")
+            appendLine("sleep 1")
             appendLine("for proc_entry in /proc/[0-9]*; do")
             appendLine("  [ -d \"\$proc_entry\" ] || continue")
             appendLine("  namespace_id=\$(readlink \"\$proc_entry/ns/mnt\" 2>/dev/null || true)")
