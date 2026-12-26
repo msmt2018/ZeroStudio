@@ -90,7 +90,11 @@ class ProrootBackend(
             arguments = listOf("-c", "exec ${shellQuote(launcher.absolutePath)}"),
             environment = environment,
             workingDirectory = launchWorkingDirectory,
-            cleanupAction = { temporaryDirectory.deleteRecursively() },
+            cleanupAction = {
+                if (temporaryDirectory.exists() && !temporaryDirectory.deleteRecursively()) {
+                    throw TerminalBackendException.RuntimeUnavailable("Unable to remove PRORoot temporary directory")
+                }
+            },
         )
     }
 
