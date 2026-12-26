@@ -12,6 +12,12 @@ import android.os.Message
 import android.os.Messenger
 import android.system.OsConstants
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
+import com.zerostudio.idea.terminal.runtime.backend.chroot.ChrootBackend
+import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
+import com.zerostudio.idea.terminal.runtime.backend.proot.ProotBackend
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsLeaseManager
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
@@ -36,6 +42,7 @@ import java.util.concurrent.atomic.AtomicLong
 class TerminalSessionService : Service() {
     private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
     private val registry by lazy { RootfsRegistry(applicationContext) }
+    private val backendRegistry by lazy { TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend(), ChrootBackend())) }
     private val leaseManager by lazy { RootfsLeaseManager(File(filesDir, "LinuxSystem")) }
     private val sessions = ConcurrentHashMap<String, RuntimeSession>()
     private val messenger by lazy { Messenger(IncomingHandler(ipcThread.looper)) }
@@ -150,53 +157,31 @@ class TerminalSessionService : Service() {
             sendError(replyTo, request, RuntimeIpcProtocol.ERROR_ROOTFS_NOT_FOUND, "No verified Rootfs matches $rootfsId")
             return
         }
-        if (!rootfs.backendId.equals("proot", ignoreCase = true)) {
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Unsupported terminal backend: ${rootfs.backendId}")
+        val backendId = TerminalBackendId.fromPersistedValue(rootfs.backendId)
+        if (backendId == null) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Unsupported installed Rootfs backend: ${rootfs.backendId}")
             return
         }
-
-        val prootExecutable = File(applicationInfo.nativeLibraryDir, "libproot.so").canonicalFile
-        val nativeDirectory = File(applicationInfo.nativeLibraryDir).canonicalFile
-        if (!prootExecutable.isFile || !prootExecutable.canRead() ||
-            !prootExecutable.path.startsWith(nativeDirectory.path + File.separator)
-        ) {
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Bundled terminal:proot executable is missing or unreadable")
+        val requestedBackendId = request.getString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID)
+            ?.let(TerminalBackendId::fromPersistedValue)
+        if (requestedBackendId != null && requestedBackendId != backendId) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "Requested backend does not match the installed Rootfs backend")
             return
         }
-
-        // terminal:proot is an Android-side ELF executable that must be loaded
-        // through Android's system linker. Executing libproot.so directly makes
-        // the PTY child bypass the same launch contract used by init-glibc-host.sh.
-        val linkerCandidate = File(
-            if (File("/system/bin/linker64").isFile) "/system/bin/linker64" else "/system/bin/linker",
-        )
-        val executable = runCatching { linkerCandidate.canonicalFile }.getOrNull()
-        if (executable == null ||
-            !executable.isFile ||
-            !executable.canExecute() ||
-            (executable.path != "/system/bin/linker64" && executable.path != "/system/bin/linker")
-        ) {
-            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_PTY_START_FAILED, "Android system linker is unavailable")
-            return
-        }
-
-        val requestedArguments = request.getStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS)?.toTypedArray() ?: emptyArray()
-        val args = arrayOf(prootExecutable.absolutePath, "--kill-on-exit", *requestedArguments)
-        if (!containsRootfsArgument(args, rootfs.absolutePath)) {
-            sendError(
-                replyTo,
-                request,
-                RuntimeIpcProtocol.ERROR_INVALID_REQUEST,
-                "PRoot arguments must explicitly select the registered Rootfs path",
-            )
-            return
-        }
+        val args = request.getStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS)?.toList().orEmpty()
+        val guestCommand = request.getStringArrayList(RuntimeIpcProtocol.KEY_GUEST_COMMAND)?.toList().orEmpty()
         val workingDirectory = request.getString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY)
             ?.takeIf(String::isNotBlank)
             ?: filesDir.absolutePath
-        val environment = request.getStringArrayList(RuntimeIpcProtocol.KEY_ENVIRONMENT)?.toTypedArray() ?: emptyArray()
+        val environment = request.getStringArrayList(RuntimeIpcProtocol.KEY_ENVIRONMENT)?.toList().orEmpty()
         if (environment.any { !it.substringBefore('=', "").matches(ENVIRONMENT_NAME) || '=' !in it }) {
             sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "Environment entries must use KEY=value syntax")
+            return
+        }
+        if (backendId == TerminalBackendId.CHROOT &&
+            !request.getBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, false)
+        ) {
+            sendError(replyTo, request, "ROOT_CONSENT_REQUIRED", "Chroot requires explicit user confirmation before requesting root access")
             return
         }
         val rows = request.getInt(RuntimeIpcProtocol.KEY_ROWS, DEFAULT_ROWS).coerceIn(2, MAX_ROWS)
@@ -221,13 +206,29 @@ class TerminalSessionService : Service() {
         record.subscribers.add(replyTo)
 
         try {
-            machine.transition(sessionId, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing PRoot runtime")
-            machine.transition(sessionId, TerminalSessionPhase.STARTING_PTY, "Creating PTY and starting PRoot")
+            machine.transition(sessionId, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing ${backendId.persistedValue} runtime")
+            val launchPlan = backendRegistry.require(backendId).createLaunchPlan(
+                RootfsBackendLaunchRequest(
+                    sessionId = sessionId,
+                    rootfsId = rootfsId,
+                    rootfsDirectory = File(rootfs.absolutePath),
+                    appFilesDirectory = filesDir,
+                    nativeLibraryDirectory = File(applicationInfo.nativeLibraryDir),
+                    workingDirectory = File(workingDirectory),
+                    arguments = args,
+                    environment = environment,
+                    rows = rows,
+                    columns = columns,
+                    rootAccessConfirmed = request.getBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, false),
+                    guestCommand = guestCommand,
+                ),
+            )
+            machine.transition(sessionId, TerminalSessionPhase.STARTING_PTY, "Creating PTY and starting ${backendId.persistedValue}")
             val process = PtyProcess.start(
-                executable.absolutePath,
-                workingDirectory,
-                args,
-                environment,
+                launchPlan.executable.absolutePath,
+                launchPlan.workingDirectory.absolutePath,
+                launchPlan.arguments.toTypedArray(),
+                launchPlan.environment.toTypedArray(),
                 rows,
                 columns,
                 object : PtyProcessListener {
