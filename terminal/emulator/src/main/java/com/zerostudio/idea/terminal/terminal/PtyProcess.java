@@ -134,7 +134,7 @@ public final class PtyProcess implements Closeable {
 
     /** True only after the native descriptor is closed and the output reader has exited. */
     public boolean areResourcesClosed() {
-        return descriptorClosed.get() && exited.getCount() == 0 && !readerThread.isAlive();
+        return descriptorClosed.get() && exited.getCount() == 0 && !readerThread.isAlive() && !waiterThread.isAlive();
     }
 
     public int getExitCode() {
@@ -264,12 +264,22 @@ public final class PtyProcess implements Closeable {
         }
         closeDescriptor();
         joinReader();
+        joinWaiter();
     }
 
     private void joinReader() {
         if (Thread.currentThread() == readerThread) return;
         try {
             readerThread.join(1_000L);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private void joinWaiter() {
+        if (Thread.currentThread() == waiterThread) return;
+        try {
+            waiterThread.join(1_000L);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
         }
