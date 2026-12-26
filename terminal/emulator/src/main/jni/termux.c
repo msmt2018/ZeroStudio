@@ -212,6 +212,50 @@ JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_waitFor(JN
     }
 }
 
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_readBytes(
+        JNIEnv* env, jclass TERMUX_UNUSED(clazz), jint fileDescriptor,
+        jbyteArray target, jint length)
+{
+    if (length < 0) return throw_runtime_exception(env, "Negative PTY read length");
+    jsize capacity = (*env)->GetArrayLength(env, target);
+    if (length > capacity) return throw_runtime_exception(env, "PTY read length exceeds target array");
+    if (length == 0) return 0;
+    jbyte* buffer = (jbyte*) malloc((size_t) length);
+    if (buffer == NULL) return throw_runtime_exception(env, "Unable to allocate PTY read buffer");
+    ssize_t count;
+    do {
+        count = read(fileDescriptor, buffer, (size_t) length);
+    } while (count < 0 && errno == EINTR);
+    if (count > 0) (*env)->SetByteArrayRegion(env, target, 0, (jsize) count, buffer);
+    free(buffer);
+    if (count < 0) return -1;
+    return (jint) count;
+}
+
+JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_writeBytes(
+        JNIEnv* env, jclass TERMUX_UNUSED(clazz), jint fileDescriptor,
+        jbyteArray source, jint offset, jint length)
+{
+    jsize capacity = (*env)->GetArrayLength(env, source);
+    if (offset < 0 || length < 0 || offset > capacity - length)
+        return throw_runtime_exception(env, "Invalid PTY write range");
+    if (length == 0) return 0;
+    jbyte* buffer = (jbyte*) malloc((size_t) length);
+    if (buffer == NULL) return throw_runtime_exception(env, "Unable to allocate PTY write buffer");
+    (*env)->GetByteArrayRegion(env, source, offset, length, buffer);
+    if ((*env)->ExceptionCheck(env)) {
+        free(buffer);
+        return -1;
+    }
+    ssize_t count;
+    do {
+        count = write(fileDescriptor, buffer, (size_t) length);
+    } while (count < 0 && errno == EINTR);
+    free(buffer);
+    if (count < 0) return -1;
+    return (jint) count;
+}
+
 JNIEXPORT void JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_close(JNIEnv* TERMUX_UNUSED(env), jclass TERMUX_UNUSED(clazz), jint fileDescriptor)
 {
     close(fileDescriptor);
