@@ -26,9 +26,9 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.children
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -51,7 +51,8 @@ class RuntimeSessionIpcAdapter(
     private val authorizationProvider: RuntimeBackendAuthorizationProvider,
     dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) : Closeable {
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val ownerJob = SupervisorJob()
+    private val scope = CoroutineScope(ownerJob + dispatcher)
     private val sessionHandles = ConcurrentHashMap<String, com.zerostudio.idea.terminal.runtime.api.RuntimeSessionHandle>()
     private val ptyHandles = ConcurrentHashMap<String, RuntimePtyHandle>()
     private val subscriptions = ConcurrentHashMap<String, Subscription>()
@@ -443,14 +444,7 @@ class RuntimeSessionIpcAdapter(
             return
         }
         try {
-            val ownerJob = scope.coroutineContext[Job]
-            val currentJob = currentCoroutineContext()[Job]
-            val children = ownerJob?.children
-                ?.filter { it !== currentJob }
-                ?.toList()
-                .orEmpty()
-            children.forEach { it.cancel() }
-            children.joinAll()
+            ownerJob.cancelAndJoin()
 
             subscriptions.clear()
             ptyHandles.values.toList().forEach { handle ->
@@ -466,8 +460,7 @@ class RuntimeSessionIpcAdapter(
     }
 
     override fun close() {
-        if (closed.get()) return
-        scope.launch { closeAndJoin() }
+        runBlocking { closeAndJoin() }
     }
 
     private data class Subscription(
