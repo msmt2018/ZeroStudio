@@ -252,8 +252,10 @@ class RuntimeSessionSupervisor(
                 errorCode = if (stopped) "SESSION_REATTACH_FAILED" else "SESSION_ORPHAN_CLEANUP_PENDING",
                 errorMessage = reattachError,
             )
-            persist(orphaned)
-            publish()
+            runCatching {
+                persist(orphaned)
+                publish()
+            }
             if (stopped) {
                 runCatching { resources.close() }
             } else {
