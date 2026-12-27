@@ -58,20 +58,23 @@ class RuntimeBackendAuthorizationProvider(
             )
         }
 
-        purgeExpired()
-        check(grants.size < MAX_PENDING_GRANTS) { "Too many pending Chroot authorization grants" }
         val tokenBytes = ByteArray(TOKEN_BYTES).also(random::nextBytes)
         val token = tokenBytes.joinToString(separator = "") { byte ->
             val value = byte.toInt() and 0xff
             HEX[value ushr 4].toString() + HEX[value and 0x0f]
         }
         val expiresAt = clock() + tokenLifetimeMillis
-        grants[token] = Grant(
-            rootfsId = rootfsId.value,
-            sessionId = sessionId.value,
-            clientId = clientId.value,
-            expiresAtEpochMillis = expiresAt,
-        )
+        synchronized(grants) {
+            check(!closed.get()) { "Backend authorization provider is closed" }
+            purgeExpired()
+            check(grants.size < MAX_PENDING_GRANTS) { "Too many pending Chroot authorization grants" }
+            grants[token] = Grant(
+                rootfsId = rootfsId.value,
+                sessionId = sessionId.value,
+                clientId = clientId.value,
+                expiresAtEpochMillis = expiresAt,
+            )
+        }
         return RuntimeBackendAuthorization(
             backendId = TerminalBackendId.CHROOT.persistedValue,
             authorized = true,
@@ -109,7 +112,7 @@ class RuntimeBackendAuthorizationProvider(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        grants.clear()
+        synchronized(grants) { grants.clear() }
     }
 
     private data class Grant(
