@@ -260,7 +260,9 @@ class DefaultAgentRuntime(
                             "TOOL_PERMISSION_DENIED", permission.reason.ifBlank { "Tool execution denied" }
                         )
                     }
-                    if (!permission.grantedCapabilities.containsAll(tool.descriptor.requiredCapabilities)) {
+                    val effectiveGrantedCapabilities =
+                        permission.grantedCapabilities.intersect(tool.descriptor.requiredCapabilities)
+                    if (!effectiveGrantedCapabilities.containsAll(tool.descriptor.requiredCapabilities)) {
                         throw AgentExecutionException(
                             "TOOL_CAPABILITY_NOT_GRANTED",
                             "Permission gate did not grant every capability required by tool '${descriptorId.value}'"
@@ -317,7 +319,7 @@ class DefaultAgentRuntime(
                                     runId = runId,
                                     workspaceId = request.workspaceId,
                                     workingDirectory = request.metadata["workingDirectory"],
-                                    grantedCapabilities = permission.grantedCapabilities,
+                                    grantedCapabilities = effectiveGrantedCapabilities,
                                     cancellationTokenId = runId.value,
                                     deadlineEpochMillis = deadline
                                 )
