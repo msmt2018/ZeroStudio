@@ -63,6 +63,9 @@ class ProrootBackend(
             if (devEnvironment.isDirectory) args.addAll(listOf("-b", devEnvironment.path + ":/opt/zerostudio"))
             val rootfsTmp = File(rootfs, "tmp")
             if (!rootfsTmp.exists() && !rootfsTmp.mkdirs()) throw TerminalBackendException.InvalidRootfs("Unable to create Rootfs tmp")
+            val devShm = File(rootfs, "dev/shm")
+            if (!devShm.exists() && !devShm.mkdirs()) throw TerminalBackendException.InvalidRootfs("Unable to create Rootfs /dev/shm")
+            if (!devShm.isDirectory) throw TerminalBackendException.InvalidRootfs("Rootfs /dev/shm is not a directory")
             args.addAll(listOf("-b", rootfsTmp.path + ":/dev/shm"))
             if (File("/proc/self/fd").exists()) args.addAll(listOf("-b", "/proc/self/fd:/dev/fd"))
 
