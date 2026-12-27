@@ -93,6 +93,29 @@ class RuntimeCommandExecutorImplTest {
         assertTrue(coordinator.process.forceTerminated)
     }
 
+    @Test
+    fun shutdownWaitsForSupervisorOwnedProcessCleanup() = runTest {
+        val coordinator = FakeCoordinator()
+        val executor = RuntimeCommandExecutorImpl(
+            coordinator,
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        executor.execute(
+            RuntimeCommandRequest(
+                rootfsId = RootfsId("ubuntu"),
+                executable = "/usr/bin/sleep",
+                resourcePolicy = RuntimeResourcePolicy(maxExecutionDurationMillis = 5_000L),
+            ),
+        )
+        runCurrent()
+
+        val drained = executor.shutdown(timeoutMillis = 1_000L)
+
+        assertTrue(drained)
+        assertTrue(coordinator.process.forceTerminated)
+        assertTrue(coordinator.process.closed)
+    }
+
     private class FakeCoordinator : RuntimeCommandExecutionCoordinator {
         lateinit var process: FakeLease
 
