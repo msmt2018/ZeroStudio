@@ -2,7 +2,6 @@ package com.zerostudio.idea.terminal.runtime.session
 
 import android.content.Context
 import android.util.AtomicFile
-import com.zerostudio.idea.terminal.runtime.api.RuntimeClientId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeLifecyclePolicy
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionPurpose
@@ -141,7 +140,8 @@ class RuntimeSessionRegistry(context: Context) : RuntimeSessionRecordStore {
             val valid = pid != null &&
                 expectedStart != null &&
                 actual != null &&
-                actual.startTimeTicks == expectedStart
+                actual.startTimeTicks == expectedStart &&
+                actual.processGroupId == record.processGroupId
             if (!valid) {
                 val orphaned = record.copy(
                     phase = TerminalSessionPhase.ORPHANED,
