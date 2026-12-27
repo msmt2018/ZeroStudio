@@ -80,8 +80,13 @@ class TerminalRuntimeEventHubTest {
         withTimeout(TEST_TIMEOUT_MILLIS) { firstEventReceived.await() }
         hub.publish(SESSION_ID, stateEvent(2L))
 
-        val blockedPublish = async { hub.publish(SESSION_ID, stateEvent(3L)) }
-        kotlinx.coroutines.yield()
+        val publishAttempted = CompletableDeferred<Unit>()
+        val blockedPublish = async {
+            publishAttempted.complete(Unit)
+            hub.publish(SESSION_ID, stateEvent(3L))
+        }
+        publishAttempted.await()
+        yield()
         assertFalse("Third publish must wait while the shared buffer is full", blockedPublish.isCompleted)
 
         releaseSlowCollector.complete(Unit)
