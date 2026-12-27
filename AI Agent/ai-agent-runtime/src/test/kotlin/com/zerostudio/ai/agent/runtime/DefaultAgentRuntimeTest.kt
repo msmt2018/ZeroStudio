@@ -1,0 +1,219 @@
+package com.zerostudio.ai.agent.runtime
+
+import com.zerostudio.ai.agent.api.*
+import com.zerostudio.ai.chat.runtime.ChatModelEvent
+import com.zerostudio.ai.chat.runtime.ChatModelGateway
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.concurrent.atomic.AtomicInteger
+
+class DefaultAgentRuntimeTest {
+    @Test
+    fun executesToolThenContinuesModelTurnToSuccess() = runBlocking {
+        val executions = AtomicInteger()
+        val calls = AtomicInteger()
+        val gateway = ChatModelGateway {
+            val turn = calls.incrementAndGet()
+            flow {
+                if (turn == 1) {
+                    emit(ChatModelEvent.ToolCall(
+                        callId = "call-1",
+                        name = "workspace.read",
+                        arguments = buildJsonObject { put("path", "README.md") }
+                    ))
+                } else {
+                    emit(ChatModelEvent.TextDelta("Finished after reading the file."))
+                }
+                emit(ChatModelEvent.Completed("stop"))
+            }
+        }
+        val runtime = runtime(gateway, toolExecutor = { executions.incrementAndGet() })
+        try {
+            val started = runtime.start(request())
+            val finished = withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            val snapshot = runtime.snapshot(started.runId)!!
+            assertEquals(AgentRunStatus.SUCCEEDED, snapshot.status)
+            assertEquals(1, snapshot.completedToolCalls)
+            assertEquals(1, executions.get())
+            assertEquals(AgentRunStatus.SUCCEEDED, (finished.event as AgentEvent.RunFinished).status)
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun deniedToolNeverExecutes() = runBlocking {
+        val executions = AtomicInteger()
+        val gateway = ChatModelGateway {
+            flow {
+                emit(ChatModelEvent.ToolCall(
+                    "call-denied", "workspace.read",
+                    buildJsonObject { put("path", "secret.txt") }
+                ))
+                emit(ChatModelEvent.Completed("tool_calls"))
+            }
+        }
+        val runtime = runtime(
+            gateway,
+            toolExecutor = { executions.incrementAndGet() },
+            permissionDecision = AgentPermissionDecision.DENY
+        )
+        try {
+            val started = runtime.start(request())
+            withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            val snapshot = runtime.snapshot(started.runId)!!
+            assertEquals(AgentRunStatus.FAILED, snapshot.status)
+            assertEquals("TOOL_PERMISSION_DENIED", snapshot.failure?.code)
+            assertEquals(0, executions.get())
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun approvalMustBeSubmittedBeforeToolRuns() = runBlocking {
+        val executions = AtomicInteger()
+        val gateway = ChatModelGateway {
+            flow {
+                emit(ChatModelEvent.ToolCall(
+                    "call-approval", "workspace.read",
+                    buildJsonObject { put("path", "README.md") }
+                ))
+                emit(ChatModelEvent.Completed("tool_calls"))
+            }
+        }
+        val runtime = runtime(
+            gateway,
+            toolExecutor = { executions.incrementAndGet() },
+            permissionDecision = AgentPermissionDecision.REQUIRE_APPROVAL
+        )
+        try {
+            val started = runtime.start(request())
+            val approvalEvent = withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.ApprovalRequested }
+            }.event as AgentEvent.ApprovalRequested
+            assertEquals(0, executions.get())
+            assertTrue(runtime.submitApproval(approvalEvent.approvalId, true))
+            withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            assertEquals(AgentRunStatus.SUCCEEDED, runtime.snapshot(started.runId)!!.status)
+            assertEquals(1, executions.get())
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun rejectsInvalidToolArgumentsBeforePermissionOrExecution() = runBlocking {
+        val executions = AtomicInteger()
+        val gateway = ChatModelGateway {
+            flow {
+                emit(ChatModelEvent.ToolCall(
+                    "call-invalid", "workspace.read",
+                    buildJsonObject { put("path", 42) }
+                ))
+                emit(ChatModelEvent.Completed("tool_calls"))
+            }
+        }
+        val runtime = runtime(gateway, toolExecutor = { executions.incrementAndGet() })
+        try {
+            val started = runtime.start(request())
+            withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            assertEquals(AgentRunStatus.FAILED, runtime.snapshot(started.runId)!!.status)
+            assertEquals(0, executions.get())
+        } finally {
+            runtime.close()
+        }
+    }
+
+    private fun runtime(
+        gateway: ChatModelGateway,
+        toolExecutor: () -> Unit,
+        permissionDecision: AgentPermissionDecision = AgentPermissionDecision.ALLOW
+    ): DefaultAgentRuntime {
+        val descriptor = AgentToolDescriptor(
+            id = AgentToolId("workspace.read"),
+            version = "1",
+            title = "Read workspace file",
+            description = "Reads a workspace file",
+            inputSchema = buildJsonObject {
+                put("type", "object")
+                put("required", kotlinx.serialization.json.buildJsonArray {
+                    add(kotlinx.serialization.json.JsonPrimitive("path"))
+                })
+                put("properties", buildJsonObject {
+                    put("path", buildJsonObject { put("type", "string") })
+                })
+                put("additionalProperties", false)
+            },
+            requiredCapabilities = setOf("workspace.read"),
+            risk = AgentToolRisk.READ_ONLY,
+            executionMode = AgentToolExecutionMode.INLINE,
+            timeoutMillis = 1_000,
+            maxOutputBytes = 4_096,
+            requiresApproval = permissionDecision == AgentPermissionDecision.REQUIRE_APPROVAL
+        )
+        val tool = object : AgentTool {
+            override val descriptor = descriptor
+            override suspend fun execute(
+                invocation: AgentToolInvocation,
+                context: AgentToolExecutionContext
+            ): AgentToolResult {
+                toolExecutor()
+                return AgentToolResult(isError = false, content = "file contents")
+            }
+        }
+        val registry = object : AgentToolRegistry {
+            override fun descriptors() = listOf(descriptor)
+            override fun find(toolId: AgentToolId) = tool.takeIf { it.descriptor.id == toolId }
+            override suspend fun register(tool: AgentTool) = Unit
+            override suspend fun unregister(toolId: AgentToolId) = Unit
+        }
+        val permissionGate = object : AgentPermissionGate {
+            override suspend fun evaluate(request: AgentPermissionRequest) =
+                when (permissionDecision) {
+                    AgentPermissionDecision.ALLOW -> AgentPermissionResult(AgentPermissionDecision.ALLOW, "Allowed")
+                    AgentPermissionDecision.DENY -> AgentPermissionResult(AgentPermissionDecision.DENY, "Denied by test")
+                    AgentPermissionDecision.REQUIRE_APPROVAL -> AgentPermissionResult(
+                        AgentPermissionDecision.REQUIRE_APPROVAL,
+                        "Approval required",
+                        approvalId = "approval-test",
+                        expiresAtEpochMillis = System.currentTimeMillis() + 2_000
+                    )
+                }
+        }
+        return DefaultAgentRuntime(
+            parentScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            gateway = gateway,
+            tools = registry,
+            permissions = permissionGate,
+            store = InMemoryAgentRunStore()
+        )
+    }
+
+    private fun request() = AgentRunRequest(
+        goal = "Read README.md and summarize it",
+        workspaceId = "workspace-test",
+        agentId = AgentId("ide-agent"),
+        modelId = "test-model",
+        permissionProfileId = "safe"
+    )
+}
