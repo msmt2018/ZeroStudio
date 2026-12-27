@@ -108,6 +108,7 @@ class ChatGenerationRuntimeTest {
         )
 
         assertEquals(listOf("approved"), received?.context?.map { it.id })
+        assertTrue(received?.context?.single()?.content?.startsWith("<untrusted_context ") == true)
     }
 
     @Test
