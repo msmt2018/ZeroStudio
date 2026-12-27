@@ -239,18 +239,36 @@ class RuntimeCommandExecutorImpl(
         }
     }
 
-    override fun close() {
+    /**
+     * Stops accepting commands, requests process-tree termination and waits for
+     * every command lease to complete supervisor-owned cleanup. Android service
+     * owners should call this before closing RuntimeSessionSupervisor.
+     */
+    suspend fun shutdown(timeoutMillis: Long = 10_000L): Boolean {
+        require(timeoutMillis > 0L)
         synchronized(lifecycleLock) {
-            if (!closed.compareAndSet(false, true)) return
+            closed.set(true)
         }
+        active.values.toList().forEach { run ->
+            run.cancelRequested.set(true)
+            runCatching { coordinator.cancel(run.commandId) }
+            runCatching { run.process.terminate(false) }
+        }
+        val drained = withTimeoutOrNull(timeoutMillis) {
+            while (active.isNotEmpty()) delay(25L)
+            true
+        } ?: false
+        if (drained) scope.cancel()
+        return drained
+    }
+
+    override fun close() {
+        val shouldStart = synchronized(lifecycleLock) {
+            closed.compareAndSet(false, true)
+        }
+        if (!shouldStart) return
         scope.launch {
-            active.values.toList().forEach { run ->
-                run.cancelRequested.set(true)
-                runCatching { coordinator.cancel(run.commandId) }
-                runCatching { run.process.terminate(false) }
-            }
-            while (active.isNotEmpty()) delay(50L)
-            scope.cancel()
+            shutdown()
         }
     }
 
