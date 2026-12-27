@@ -43,6 +43,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.LinkedHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancelAndJoin
@@ -50,6 +51,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -393,7 +395,49 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                 if (droppedThrough > 0L) {
                     emit(TerminalRuntimeEvent.OutputGap(sessionId, droppedThrough + 1L))
                 }
-                sharedFlow.collect { event -> emit(copyForSubscriber(event)) }
+                coroutineScope {
+                    val pendingEvents = Channel<TerminalRuntimeEvent>(Channel.RENDEZVOUS)
+                    val deliveryAcks = Channel<Unit>(Channel.RENDEZVOUS)
+                    val eventJob = launch(start = CoroutineStart.UNDISPATCHED) {
+                        sharedFlow.collect { event ->
+                            pendingEvents.send(event)
+                            deliveryAcks.receive()
+                        }
+                    }
+                    val closeJob = async(start = CoroutineStart.UNDISPATCHED) {
+                        clientClosed.filter { it }.first()
+                    }
+                    try {
+                        var collecting = true
+                        while (collecting) {
+                            collecting = select {
+                                pendingEvents.onReceiveCatching { result ->
+                                    val event = result.getOrNull()
+                                    if (event == null) {
+                                        false
+                                    } else {
+                                        // Emit directly to the caller before acknowledging the
+                                        // upstream collector. This preserves the configured
+                                        // replay bound without an extra in-flight hand-off slot.
+                                        emit(copyForSubscriber(event))
+                                        deliveryAcks.send(Unit)
+                                        true
+                                    }
+                                }
+                                closeJob.onAwait {
+                                    eventJob.cancel()
+                                    false
+                                }
+                                eventJob.onJoin { false }
+                            }
+                        }
+                    } finally {
+                        eventJob.cancelAndJoin()
+                        closeJob.cancel()
+                        pendingEvents.cancel()
+                        deliveryAcks.cancel()
+                    }
+                }
             } finally {
                 synchronized(sessionFlowLock) {
                     val active = sessionActiveCollectors[sessionId] ?: 0
@@ -802,7 +846,9 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         commandFlowOrder.clear()
         synchronized(sessionFlowLock) {
             sessionEventFlows.clear()
-            sessionActiveCollectors.clear()
+            // Active collectors own their count until their Flow finally blocks run. Clearing
+            // this map here races those finalizers and causes an artificial underflow.
+            sessionActiveCollectors.entries.removeAll { it.value == 0 }
         }
         sessionDroppedOutputThrough.clear()
         domainEventHub.close()
