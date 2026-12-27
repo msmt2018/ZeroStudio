@@ -234,7 +234,7 @@ class GeminiChatModelGateway(
                             if (text.text.isNotEmpty()) add(buildJsonObject { put("text", text.text) })
                         }
                         message.parts.filterIsInstance<ChatMessagePart.ToolResult>().forEach { result ->
-                            add(functionResponsePart(result.name, result.content, result.isError))
+                            add(functionResponsePart(request.providerToolName(result.name), result.content, result.isError))
                         }
                     }
                     if (parts.isNotEmpty()) add(content("user", parts))
