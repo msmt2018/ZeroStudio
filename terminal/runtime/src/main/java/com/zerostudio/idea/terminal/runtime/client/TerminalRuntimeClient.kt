@@ -674,9 +674,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         if (event is TerminalRuntimeEvent.Output && flow.subscriptionCount.value == 0 &&
             flow.replayCache.size >= SESSION_EVENT_REPLAY
         ) {
-            val oldestOutput = flow.replayCache
-                .filterIsInstance<TerminalRuntimeEvent.Output>()
-                .minOfOrNull(TerminalRuntimeEvent.Output::sequence)
+            val oldestOutput = flow.replayCache.firstOrNull() as? TerminalRuntimeEvent.Output
             if (oldestOutput != null) {
                 sessionDroppedOutputThrough.merge(sessionId, oldestOutput) { previous, current ->
                     maxOf(previous, current)
