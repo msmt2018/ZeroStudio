@@ -27,7 +27,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.Closeable
-import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -105,9 +104,9 @@ class RuntimeSessionSupervisor(
                 record = transition(record, machine, TerminalSessionPhase.ACQUIRING_ROOTFS, "Acquiring Rootfs lease")
                 resources.own(rootfsLeaseManager.acquireShared(request.rootfsId.value))
                 record = transition(record, machine, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing selected backend")
+                record = transition(record, machine, TerminalSessionPhase.STARTING_PTY, "Starting runtime process")
                 val process = processFactory.launch(request, rootfs)
                 resources.own(process)
-                record = transition(record, machine, TerminalSessionPhase.STARTING_PTY, "Starting runtime process")
                 val identity = process.identity
                 require(identity.processId > 0 && identity.processGroupId > 0 && identity.startTimeTicks >= 0L) {
                     "Backend returned an invalid Linux process identity"
@@ -126,7 +125,7 @@ class RuntimeSessionSupervisor(
                 active[sessionId.value] = session
                 publish()
                 monitor(session)
-                Handle(sessionId, machine, this)
+                Handle(sessionId, session, this)
             } catch (cancelled: CancellationException) {
                 runCatching { resources.close() }
                 failCreation(record, machine, "SESSION_CREATION_CANCELLED", "Session creation was cancelled")
@@ -193,7 +192,7 @@ class RuntimeSessionSupervisor(
             active[sessionId.value] = session
             publish()
             monitor(session)
-            Handle(sessionId, machine, this)
+            Handle(sessionId, session, this)
         } catch (error: Throwable) {
             runCatching { resources.close() }
             val orphaned = record.copy(
@@ -245,12 +244,12 @@ class RuntimeSessionSupervisor(
         session.monitorJob = scope.launch {
             try {
                 val timeout = session.request?.resourcePolicy?.maxExecutionDurationMillis
-                val exitCode = if (timeout != null) {
-                    withTimeoutOrNull(timeout) { session.process.awaitExit() }
+                val completed = if (timeout != null) {
+                    withTimeoutOrNull(timeout) { ProcessExit(session.process.awaitExit()) }
                 } else {
-                    session.process.awaitExit()
+                    ProcessExit(session.process.awaitExit())
                 }
-                if (timeout != null && exitCode == null) {
+                if (completed == null) {
                     runCatching { session.process.terminate(graceful = false) }
                     val current = session.machine.snapshot.value
                     if (current.isActive) {
@@ -269,11 +268,11 @@ class RuntimeSessionSupervisor(
                     ) {
                         session.machine.markTerminated(
                             session.record.sessionId,
-                            exitCode,
+                            completed.exitCode,
                             "Runtime process exited",
                         )
                     }
-                    updateFromMachine(session, exitStatus = exitCode)
+                    updateFromMachine(session, exitStatus = completed.exitCode)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -409,13 +408,12 @@ class RuntimeSessionSupervisor(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        active.values.toList().forEach { session ->
-            runCatching { session.process.terminate(graceful = false) }
-            runCatching { session.resources.close() }
+        scope.launch {
+            active.values.toList().forEach { session ->
+                runCatching { stop(session, "Runtime supervisor is shutting down") }
+            }
+            scope.cancel()
         }
-        active.clear()
-        scope.cancel()
-        publish()
     }
 
     private data class ActiveSession(
@@ -428,25 +426,25 @@ class RuntimeSessionSupervisor(
         var monitorJob: kotlinx.coroutines.Job? = null,
     )
 
+    private data class ProcessExit(val exitCode: Int?)
+
     private class Handle(
         override val sessionId: RuntimeSessionId,
-        machine: TerminalSessionStateMachine,
+        private val session: ActiveSession,
         private val owner: RuntimeSessionSupervisor,
     ) : RuntimeSessionHandle {
         override val snapshots: Flow<RuntimeSessionSnapshot> =
-            machine.snapshot.map { snapshot ->
+            session.machine.snapshot.map { snapshot ->
                 RuntimeSessionSnapshot(
                     sessionId = sessionId,
-                    rootfsId = com.zerostudio.idea.terminal.runtime.api.RootfsId(
-                        requireNotNull(snapshot.rootfsId),
-                    ),
-                    purpose = RuntimeSessionPurpose.INTERACTIVE,
-                    lifecycle = RuntimeLifecyclePolicy.Attached,
+                    rootfsId = com.zerostudio.idea.terminal.runtime.api.RootfsId(session.record.rootfsId),
+                    purpose = session.record.purpose,
+                    lifecycle = session.record.lifecycle,
                     phase = snapshot.phase,
-                    backendId = null,
+                    backendId = session.record.backendId,
                     processId = snapshot.processId,
                     processGroupId = snapshot.processGroupId,
-                    createdAtEpochMillis = snapshot.createdAtEpochMillis ?: 0L,
+                    createdAtEpochMillis = snapshot.createdAtEpochMillis ?: session.record.createdAtEpochMillis,
                     updatedAtEpochMillis = snapshot.updatedAtEpochMillis,
                     exitStatus = snapshot.exitCode,
                     errorCode = snapshot.errorCode,
