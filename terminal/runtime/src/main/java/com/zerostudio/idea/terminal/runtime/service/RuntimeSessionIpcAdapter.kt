@@ -42,6 +42,7 @@ class RuntimeSessionIpcAdapter(
     private val sessions: RuntimeSessionManager,
     private val ptyController: RuntimePtyController,
     private val rootfsCatalog: com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry,
+    private val authorizationProvider: RuntimeBackendAuthorizationProvider,
     dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -60,6 +61,7 @@ class RuntimeSessionIpcAdapter(
         when (message.what) {
             RuntimeIpcProtocol.MSG_LIST_ROOTFS -> listRootfs(replyTo, request)
             RuntimeIpcProtocol.MSG_LIST_BACKENDS -> listBackends(replyTo, request)
+            RuntimeIpcProtocol.MSG_AUTHORIZE_BACKEND -> launch(replyTo, request) { authorizeBackend(replyTo, request) }
             RuntimeIpcProtocol.MSG_START_SESSION -> launch(replyTo, request) { startSession(replyTo, request) }
             RuntimeIpcProtocol.MSG_STOP_SESSION -> launch(replyTo, request) { stopSession(replyTo, request) }
             RuntimeIpcProtocol.MSG_WRITE_SESSION -> launch(replyTo, request) { writeSession(replyTo, request) }
@@ -106,6 +108,50 @@ class RuntimeSessionIpcAdapter(
         }
     }
 
+    private suspend fun authorizeBackend(replyTo: Messenger?, request: Bundle) {
+        if (replyTo == null) return
+        val backendId = request.getString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID)
+            ?.takeIf(String::isNotBlank)
+        require(backendId == TerminalBackendId.CHROOT.persistedValue) {
+            "Only the Chroot backend requires interactive root authorization"
+        }
+        val userConfirmed = request.getBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, false)
+        if (!userConfirmed) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_ROOT_AUTHORIZATION_REQUIRED,
+                "The Chroot security disclosure must be confirmed before requesting root access")
+            return
+        }
+        val rootfsId = request.getString(RuntimeIpcProtocol.KEY_ROOTFS_ID)
+            ?.takeIf(String::isNotBlank)?.let(::RootfsId)
+            ?: throw IllegalArgumentException("rootfs_id is required")
+        require(rootfsCatalog.findInstalled(rootfsId.value) != null) {
+            "Rootfs is not installed, verified or registered: $rootfsId"
+        }
+        val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)
+            ?.takeIf(String::isNotBlank)?.let(::RuntimeSessionId)
+            ?: throw IllegalArgumentException("session_id is required")
+        val clientId = request.getString(RuntimeIpcProtocol.KEY_CLIENT_ID)
+            ?.takeIf(String::isNotBlank)?.let(::RuntimeClientId) ?: LEGACY_CLIENT_ID
+
+        val authorization = authorizationProvider.authorizeChroot(
+            userConfirmed = true,
+            rootfsId = rootfsId,
+            sessionId = sessionId,
+            clientId = clientId,
+        )
+        if (!authorization.authorized || authorization.authorizationToken == null) {
+            sendError(replyTo, request, RuntimeIpcProtocol.ERROR_ROOT_AUTHORIZATION_DENIED,
+                "The installed root manager did not grant Chroot root access")
+            return
+        }
+        sendResult(replyTo, request) {
+            putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+            putString(RuntimeIpcProtocol.KEY_BACKEND_AUTHORIZATION_TOKEN, authorization.authorizationToken)
+            putLong(RuntimeIpcProtocol.KEY_BACKEND_AUTHORIZATION_EXPIRES_AT,
+                authorization.expiresAtEpochMillis ?: 0L)
+        }
+    }
+
     private suspend fun startSession(replyTo: Messenger?, request: Bundle) {
         if (replyTo == null) return
         val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)
@@ -121,8 +167,12 @@ class RuntimeSessionIpcAdapter(
         require(backendId == null || TerminalBackendId.fromPersistedValue(backendId) != null) {
             "Unsupported terminal backend: $backendId"
         }
-        require(backendId != "chroot") {
-            "Chroot IPC launch requires the RuntimeBackendAuthorizationProvider token flow"
+        val clientId = request.getString(RuntimeIpcProtocol.KEY_CLIENT_ID)
+            ?.takeIf(String::isNotBlank)?.let(::RuntimeClientId) ?: LEGACY_CLIENT_ID
+        val authorizationToken = request.getString(RuntimeIpcProtocol.KEY_BACKEND_AUTHORIZATION_TOKEN)
+            ?.takeIf(String::isNotBlank)
+        require(backendId != "chroot" || authorizationToken != null) {
+            "Chroot session requires a short-lived authorization token"
         }
         val environmentEntries = request.getStringArrayList(RuntimeIpcProtocol.KEY_ENVIRONMENT).orEmpty()
         val environment = environmentEntries.associate { entry ->
@@ -145,8 +195,9 @@ class RuntimeSessionIpcAdapter(
                 ?.takeIf(String::isNotBlank) ?: "/",
             environment = environment,
             ptySize = size,
-            clientId = LEGACY_CLIENT_ID,
+            clientId = clientId,
             sessionId = sessionId,
+            backendAuthorizationToken = authorizationToken,
         )
         val handle = sessions.create(runtimeRequest)
         try {
@@ -368,6 +419,7 @@ class RuntimeSessionIpcAdapter(
         ptyHandles.values.forEach { runCatching { it.close() } }
         ptyHandles.clear()
         sessionHandles.clear()
+        authorizationProvider.close()
         scope.cancel()
     }
 
