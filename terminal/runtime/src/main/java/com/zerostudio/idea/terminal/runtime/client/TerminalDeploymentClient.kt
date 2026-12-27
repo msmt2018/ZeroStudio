@@ -131,8 +131,8 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
             putString(RuntimeIpcProtocol.KEY_BACKEND_ID, request.backendId)
             putBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, request.rootAccessConfirmed)
         }
-        check(response.data.getBoolean(RuntimeIpcProtocol.KEY_ACCEPTED)) {
-            response.data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE) ?: "Rootfs deployment was not accepted"
+        check(response.bundle.getBoolean(RuntimeIpcProtocol.KEY_ACCEPTED)) {
+            response.bundle.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE) ?: "Rootfs deployment was not accepted"
         }
         val acceptedTaskId = response.data.getString(RuntimeIpcProtocol.KEY_TASK_ID)
         check(acceptedTaskId == taskId.value) {
@@ -196,11 +196,11 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
             val result = withTimeout(REQUEST_TIMEOUT_MILLIS) { response.await() }
             if (result.what == RuntimeIpcProtocol.MSG_ERROR) {
                 throw IOException(
-                    result.data.getString(RuntimeIpcProtocol.KEY_ERROR_CODE).orEmpty() + ": " +
+                    result.bundle.getString(RuntimeIpcProtocol.KEY_ERROR_CODE).orEmpty() + ": " +
                         result.data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE).orEmpty(),
                 )
             }
-            return result.data
+            return result.bundle
         } catch (timeout: TimeoutCancellationException) {
             throw IOException("Rootfs deployment request timed out: $what", timeout)
         } catch (remoteError: RemoteException) {
@@ -256,7 +256,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
         incomingThread.quitSafely()
     }
 
-    private data class IncomingResponse(val what: Int, val data: Bundle)
+    private data class IncomingResponse(val what: Int, val bundle: Bundle)
 
     private companion object {
         const val CONNECT_TIMEOUT_MILLIS = 15_000L
