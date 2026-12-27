@@ -313,6 +313,9 @@ class RuntimeEmbeddedTerminalClient(
             if (id != null) {
                 runCatching { runtime.stopSession(id) }
             }
+            session?.takeIf { it.isRunning }?.let { current ->
+                runCatching { current.finishExternalSession(125) }
+            }
             // Close the bounded pipe before joining its collector. A collector
             // blocked by backpressure must be released by closing the pipe.
             runCatching { outputWriter?.close() }
