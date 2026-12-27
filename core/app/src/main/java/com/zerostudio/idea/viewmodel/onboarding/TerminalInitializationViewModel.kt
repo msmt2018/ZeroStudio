@@ -308,6 +308,11 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   fun selectedBackendId(): String = _uiState.value.selectedBackendId
 
+  suspend fun isSelectedRootfsInstalled(): Boolean {
+    val artifact = resolveSelectedArtifact(_uiState.value) ?: return false
+    return artifact.rootfsId.value in runtimeClient.listInstalledRootfs()
+  }
+
   suspend fun createOnboardingSession(launch: RootfsSessionLaunchConfig): TerminalSession {
     val workingMode = selectedWorkingMode()
     activeSessionId?.let { previousId ->
