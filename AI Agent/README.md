@@ -42,6 +42,7 @@ The initial public Kotlin/JVM contracts are in `:ai-agent:api` and `:ai-agent:pr
 - [Gemini Developer API adapter](ai-provider-gemini/README.md)
 - [Google OAuth and ADC credentials](ai-credential-google/README.md)
 - [Vertex AI adapter](ai-provider-vertex/README.md)
+- [Vertex host ADC bridge](ai-provider-vertex-adc/README.md)
 
 ## Non-goals
 
