@@ -137,7 +137,7 @@ class TerminalRuntimeEventHubTest {
         }
         yield()
         hub.publish(SESSION_ID, stateEvent(2L))
-        assertEquals(1L, withTimeout(TEST_TIMEOUT_MILLIS) { secondEnvelope.await() }.metadata.sequence.value)
+        assertEquals(1L, withTimeout(TEST_TIMEOUT_MILLIS) { secondEnvelope.await() }.metadata.sequence?.value)
         hub.close()
     }
 
