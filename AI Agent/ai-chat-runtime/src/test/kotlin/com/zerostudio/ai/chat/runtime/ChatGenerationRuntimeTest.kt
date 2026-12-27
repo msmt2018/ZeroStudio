@@ -20,10 +20,14 @@ import com.zerostudio.ai.chat.model.ConversationId
 import com.zerostudio.ai.chat.storage.ChatRepository
 import com.zerostudio.ai.chat.storage.ConversationQuery
 import com.zerostudio.ai.chat.storage.MessageQuery
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -104,6 +108,27 @@ class ChatGenerationRuntimeTest {
         )
 
         assertEquals(listOf("approved"), received?.context?.map { it.id })
+    }
+
+    @Test
+    fun cancellationPersistsCancelledStatusAndPropagatesCancellation() = runTest {
+        val repository = FakeChatRepository()
+        val conversation = ChatConversation(createdAtEpochMillis = 1)
+        repository.createConversation(conversation)
+        val runtime = ChatGenerationRuntime(repository, ChatModelGateway {
+            flow {
+                emit(ChatModelEvent.TextDelta("partial"))
+                awaitCancellation()
+            }
+        })
+        val job = launch { runtime.generate(request(conversation.id)) }
+
+        runCurrent()
+        job.cancelAndJoin()
+
+        assertTrue(job.isCancelled)
+        assertEquals(ChatMessageStatus.CANCELLED, repository.allMessages().single().status)
+        assertEquals("partial", repository.allMessages().single().plainText())
     }
 
     @Test
