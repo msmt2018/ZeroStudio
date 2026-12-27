@@ -364,6 +364,32 @@ fun OnboardingTerminalScreen(
         }
       }
 
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+        Icon(
+          Icons.Rounded.Dns,
+          contentDescription = null,
+          tint = if (state.rootfsReady) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(16.dp)
+        )
+        Text(
+          when {
+            state.isPreparingRootfs -> "Terminal Runtime 正在部署 Rootfs · " +
+              (state.preparationProgress * 100f).toInt().coerceIn(0, 100) + "%"
+            !state.runtimeReady -> "正在检查 Terminal Runtime 状态"
+            state.isChecking -> "正在检查已安装的 Rootfs"
+            state.rootfsReady -> "所选 Rootfs 已由 Terminal Runtime 安装并验证"
+            else -> "Rootfs 将在下一步由 Terminal Runtime 下载、校验并初始化"
+          },
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+      }
+
       state.error?.let { error ->
         LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(14.dp)) {
           Text(
