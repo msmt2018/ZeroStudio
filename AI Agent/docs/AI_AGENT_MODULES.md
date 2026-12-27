@@ -1,7 +1,3 @@
-# AI Agent Module Responsibilities
-
-The root directory is `AI Agent/`. Gradle project paths use stable lowercase identifiers and explicit `projectDir` mappings so the human-facing folder name does not leak into Kotlin packages or project accessors.
-
 ## Implemented modules
 
 | Module | Responsibility | Runtime boundary |
@@ -20,7 +16,10 @@ The root directory is `AI Agent/`. Gradle project paths use stable lowercase ide
 | `:ai-agent:provider-gemini` | Gemini Developer API GenerateContent | Kotlin/JVM |
 | `:ai-agent:provider-vertex` | Vertex AI Gemini GenerateContent and OAuth token boundary | Kotlin/JVM |
 | `:ai-agent:chat-model` | Conversation, message parts, lifecycle, usage, attachment and paging models | Pure Kotlin/JVM |
-| `:ai-agent:chat-storage` | Chat repository contract and deterministic in-memory implementation | Pure Kotlin/JVM |\n| `:ai-agent:chat-storage-android` | Room database, indexed entities/DAOs, transactional repository and interrupted-stream recovery | Android library |\n| `:ai-agent:chat-context` | Provenance-aware context selection, privacy filtering, token budgets, deduplication and safe rendering | Pure Kotlin/JVM |
+| `:ai-agent:chat-storage` | Chat repository contract and deterministic in-memory implementation | Pure Kotlin/JVM |
+| `:ai-agent:chat-storage-android` | Room database, indexed entities/DAOs, transactional repository and interrupted-stream recovery | Android library |
+| `:ai-agent:chat-context` | Provenance-aware context selection, privacy filtering, token budgets, deduplication and safe rendering | Pure Kotlin/JVM |
+| `:ai-agent:chat-runtime` | Provider-neutral streaming generation, message persistence, cancellation and failure recovery | Pure Kotlin/JVM |
 
 ## Target modules
 
@@ -28,9 +27,6 @@ The root directory is `AI Agent/`. Gradle project paths use stable lowercase ide
 |---|---|---|
 | `:ai-agent:core` | Run coordinator, state machine, execution loop and cancellation | Kotlin/JVM |
 | `:ai-agent:planner` | Plan representation, decomposition and replanning | Kotlin/JVM |
-| `:ai-agent:chat-context` | Context selection, provenance, token budgeting and truncation | Kotlin/JVM |
-| `:ai-agent:chat-runtime` | Provider-neutral chat generation, streaming persistence and recovery | Kotlin/JVM |
-| `:ai-agent:chat-storage-android` | Room database, migrations, DAOs and Android repository adapter | Android library |
 | `:ai-agent:agent-runtime` | Tool/agent execution loop, checkpointing and orchestration | Kotlin/JVM |
 | `:ai-agent:ui` | Compose chat, task plan, tool timeline, diff approval and run controls | Android UI |
 
