@@ -466,7 +466,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                         timestampEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_TIMESTAMP),
                     )
                     commandOutputFlow(commandId).tryEmit(event)
-                    emitEvent(
+                    emitEventBestEffort(
                         TerminalRuntimeEvent.CommandOutput(
                             commandId = commandId,
                             sequence = event.sequence,
@@ -504,7 +504,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                         errorMessage = data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE),
                     )
                     commandResultFlow(commandId).tryEmit(result)
-                    emitEvent(TerminalRuntimeEvent.CommandCompleted(result))
+                    emitEventBestEffort(TerminalRuntimeEvent.CommandCompleted(result))
                 }
                 RuntimeIpcProtocol.MSG_SESSION_EXITED -> {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
@@ -558,6 +558,15 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             createdAtEpochMillis = null,
             updatedAtEpochMillis = System.currentTimeMillis(),
         )
+    }
+
+    /**
+     * Command-specific flows are authoritative. The aggregate event stream is
+     * best-effort for command events so an uncollected aggregate stream cannot
+     * block the Binder handler and prevent command cancellation/result delivery.
+     */
+    private fun emitEventBestEffort(event: TerminalRuntimeEvent) {
+        if (!isClosed) eventChannel.trySend(event)
     }
 
     private fun emitEvent(event: TerminalRuntimeEvent) {
