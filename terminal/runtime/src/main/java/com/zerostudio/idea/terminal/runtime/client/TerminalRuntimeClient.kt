@@ -126,7 +126,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     private val incomingHandler = Handler(incomingThread.looper)
     private val incomingMessenger = Messenger(IncomingHandler(incomingThread.looper))
     private val pendingRequests = ConcurrentHashMap<String, CompletableDeferred<Bundle>>()
-    private val commandOutputs = ConcurrentHashMap<String, MutableSharedFlow<RuntimeOutputEvent>>()
+    private val commandOutputs = ConcurrentHashMap<String, Channel<RuntimeOutputEvent>>()
     private val commandResults = ConcurrentHashMap<String, MutableSharedFlow<RuntimeCommandResult>>()
     private val knownCommandIds = ConcurrentHashMap.newKeySet<String>()
     private val commandFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
@@ -342,7 +342,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     }
 
     fun observeCommandOutput(commandId: RuntimeCommandId): Flow<RuntimeOutputEvent> =
-        commandOutputFlow(commandId.value).asSharedFlow()
+        commandOutputFlow(commandId.value).receiveAsFlow()
 
     fun observeCommandResult(commandId: RuntimeCommandId): Flow<RuntimeCommandResult> =
         commandResultFlow(commandId.value).asSharedFlow()
@@ -663,7 +663,11 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             bytes = bytes,
             timestampEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_TIMESTAMP),
         )
-        commandOutputFlow(commandId).tryEmit(event)
+        val outputChannel = commandOutputFlow(commandId)
+        val delivery = outputChannel.trySend(event)
+        if (delivery.isFailure) {
+            outputChannel.close(IOException("Command output channel is closed or exceeded its bounded capacity"))
+        }
         emitEventBestEffort(
             TerminalRuntimeEvent.CommandOutput(
                 commandId = commandId,
@@ -695,6 +699,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             errorMessage = data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE),
         )
         commandResultFlow(commandId).tryEmit(result)
+        commandOutputFlow(commandId).close()
         emitEventBestEffort(TerminalRuntimeEvent.CommandCompleted(result))
     }
 
@@ -763,10 +768,10 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             else -> event
         }
 
-    private fun commandOutputFlow(commandId: String): MutableSharedFlow<RuntimeOutputEvent> {
+    private fun commandOutputFlow(commandId: String): Channel<RuntimeOutputEvent> {
         registerCommandFlow(commandId)
         return commandOutputs.computeIfAbsent(commandId) {
-            MutableSharedFlow(replay = COMMAND_OUTPUT_REPLAY, extraBufferCapacity = COMMAND_OUTPUT_REPLAY)
+            Channel(capacity = COMMAND_OUTPUT_REPLAY)
         }
     }
 
@@ -784,7 +789,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         while (commandFlowOrder.size > MAX_RETAINED_COMMAND_FLOWS) {
             val expired = commandFlowOrder.poll() ?: break
             knownCommandIds.remove(expired)
-            commandOutputs.remove(expired)
+            commandOutputs.remove(expired)?.close(IOException("Command output stream was evicted from the bounded retention window"))
             commandResults.remove(expired)
         }
     }
@@ -840,6 +845,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         clientClosed.value = true
         pendingRequests.values.forEach { it.cancel() }
         pendingRequests.clear()
+        commandOutputs.values.forEach { it.close(IOException("TerminalRuntimeClient is closed")) }
         commandOutputs.clear()
         commandResults.clear()
         knownCommandIds.clear()
