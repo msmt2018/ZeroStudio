@@ -110,9 +110,14 @@ class RuntimeSessionIpcAdapter(
 
     private suspend fun authorizeBackend(replyTo: Messenger?, request: Bundle) {
         if (replyTo == null) return
+        val rootfsId = request.getString(RuntimeIpcProtocol.KEY_ROOTFS_ID)
+            ?.takeIf(String::isNotBlank)?.let(::RootfsId)
+            ?: throw IllegalArgumentException("rootfs_id is required")
+        val installedRootfs = rootfsCatalog.findInstalled(rootfsId.value)
+            ?: throw IllegalArgumentException("Rootfs is not installed, verified or registered: $rootfsId")
         val backendId = request.getString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID)
-            ?.takeIf(String::isNotBlank)
-        require(backendId == TerminalBackendId.CHROOT.persistedValue) {
+            ?.takeIf(String::isNotBlank) ?: installedRootfs.backendId
+        require(TerminalBackendId.fromPersistedValue(backendId) == TerminalBackendId.CHROOT) {
             "Only the Chroot backend requires interactive root authorization"
         }
         val userConfirmed = request.getBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, false)
@@ -120,12 +125,6 @@ class RuntimeSessionIpcAdapter(
             sendError(replyTo, request, RuntimeIpcProtocol.ERROR_ROOT_AUTHORIZATION_REQUIRED,
                 "The Chroot security disclosure must be confirmed before requesting root access")
             return
-        }
-        val rootfsId = request.getString(RuntimeIpcProtocol.KEY_ROOTFS_ID)
-            ?.takeIf(String::isNotBlank)?.let(::RootfsId)
-            ?: throw IllegalArgumentException("rootfs_id is required")
-        require(rootfsCatalog.findInstalled(rootfsId.value) != null) {
-            "Rootfs is not installed, verified or registered: $rootfsId"
         }
         val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)
             ?.takeIf(String::isNotBlank)?.let(::RuntimeSessionId)
