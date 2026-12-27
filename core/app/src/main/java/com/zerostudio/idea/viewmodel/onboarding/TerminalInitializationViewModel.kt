@@ -53,6 +53,7 @@ data class TerminalInitializationUiState(
   val selectedDistroId: String,
   val selectedVersion: String,
   val rootMode: Boolean,
+  val chrootRootAccessConfirmed: Boolean = false,
   val runtimeReady: Boolean = false,
   val rootfsReady: Boolean = false,
   val isChecking: Boolean = true,
@@ -197,6 +198,10 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     _uiState.update { it.copy(selectedBackendId = backendId, rootfsReady = false, sessionRequested = false) }
     persistSelection()
     refresh()
+  }
+
+  fun confirmChrootRootAccess(confirmed: Boolean) {
+    _uiState.update { it.copy(chrootRootAccessConfirmed = confirmed) }
   }
 
   fun selectDistro(distroId: String) {
