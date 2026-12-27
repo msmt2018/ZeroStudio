@@ -87,13 +87,19 @@ class DefaultAgentRuntimeTest {
     @Test
     fun approvalMustBeSubmittedBeforeToolRuns() = runBlocking {
         val executions = AtomicInteger()
+        val turns = AtomicInteger()
         val gateway = ChatModelGateway {
+            val turn = turns.incrementAndGet()
             flow {
-                emit(ChatModelEvent.ToolCall(
-                    "call-approval", "workspace.read",
-                    buildJsonObject { put("path", "README.md") }
-                ))
-                emit(ChatModelEvent.Completed("tool_calls"))
+                if (turn == 1) {
+                    emit(ChatModelEvent.ToolCall(
+                        "call-approval", "workspace.read",
+                        buildJsonObject { put("path", "README.md") }
+                    ))
+                } else {
+                    emit(ChatModelEvent.TextDelta("Approved tool completed"))
+                }
+                emit(ChatModelEvent.Completed("stop"))
             }
         }
         val runtime = runtime(
