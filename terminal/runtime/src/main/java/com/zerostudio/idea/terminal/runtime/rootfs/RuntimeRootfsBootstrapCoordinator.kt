@@ -28,6 +28,23 @@ class RuntimeRootfsBootstrapCoordinator(
     private val appFilesDirectory = File(appContext.filesDir, "files")
     private val nativeLibraryDirectory = File(appContext.applicationInfo.nativeLibraryDir)
 
+    fun preflight(backendId: String, rootAccessConfirmed: Boolean) {
+        val backend = backendRegistry.require(backendId)
+        if (backend.id == TerminalBackendId.CHROOT && !rootAccessConfirmed) {
+            throw SecurityException("Chroot requires explicit user confirmation before Rootfs deployment")
+        }
+        when (backend.id) {
+            TerminalBackendId.PROOT -> {
+                val proot = File(nativeLibraryDirectory, "libproot.so")
+                val loader = File(nativeLibraryDirectory, "libloader.so")
+                check(proot.isFile && proot.canRead()) { "Bundled PRoot executable is missing: $proot" }
+                check(loader.isFile && loader.canExecute()) { "Bundled PRoot loader is missing: $loader" }
+            }
+            TerminalBackendId.PROROOT -> RuntimeProRootInstaller.verifyPackage(appContext)
+            TerminalBackendId.CHROOT -> Unit
+        }
+    }
+
     fun initialize(
         rootfsId: String,
         rootfsDirectory: File,
