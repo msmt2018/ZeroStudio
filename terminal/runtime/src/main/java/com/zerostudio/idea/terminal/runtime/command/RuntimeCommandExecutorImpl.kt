@@ -258,7 +258,7 @@ class RuntimeCommandExecutorImpl(
             while (active.isNotEmpty()) delay(25L)
             true
         } ?: false
-        if (drained) scope.cancel()
+        scope.cancel()
         return drained
     }
 
