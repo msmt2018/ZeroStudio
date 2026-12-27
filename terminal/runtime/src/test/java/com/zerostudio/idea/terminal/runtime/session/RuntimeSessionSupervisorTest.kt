@@ -22,6 +22,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.Closeable
@@ -79,6 +80,48 @@ class RuntimeSessionSupervisorTest {
         assertTrue(creation.isCancelled)
         assertEquals(1, fixture.leases.closedCount)
         assertEquals(TerminalSessionPhase.FAILED, fixture.store.list().single().phase)
+        fixture.supervisor.close()
+        runCurrent()
+    }
+
+    @Test
+    fun failedPtyReattachTerminatesVerifiedOrphanBeforeReleasingLease() = runTest {
+        val fixture = Fixture(testScheduler)
+        val processId = ProcessHandle.current().pid().toInt()
+        val identity = LinuxProcessIdentityReader.read(processId)
+        assertNotNull(identity)
+        val actual = requireNotNull(identity)
+        fixture.store.put(
+            RuntimeSessionRecord(
+                sessionId = "restored-session",
+                rootfsId = "ubuntu-noble-arm64",
+                purpose = RuntimeSessionPurpose.INTERACTIVE,
+                lifecycle = RuntimeLifecyclePolicy.ServiceOwned,
+                phase = TerminalSessionPhase.RUNNING,
+                backendId = "proot",
+                processId = actual.processId,
+                processGroupId = actual.processGroupId,
+                processStartTimeTicks = actual.startTimeTicks,
+                clientId = "supervisor-test",
+                createdAtEpochMillis = 1_000L,
+                updatedAtEpochMillis = 1_000L,
+                revision = 1L,
+            ),
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            kotlinx.coroutines.runBlocking {
+                fixture.supervisor.restore(
+                    RuntimeSessionId("restored-session"),
+                    RuntimeClientId("supervisor-test"),
+                )
+            }
+        }
+
+        val finalRecord = fixture.store.get(RuntimeSessionId("restored-session"))
+        assertEquals(TerminalSessionPhase.TERMINATED, finalRecord?.phase)
+        assertEquals("SESSION_REATTACH_FAILED", finalRecord?.errorCode)
+        assertEquals(1, fixture.leases.closedCount)
         fixture.supervisor.close()
         runCurrent()
     }
