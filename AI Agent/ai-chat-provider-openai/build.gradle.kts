@@ -5,8 +5,8 @@ plugins {
 kotlin { jvmToolchain(17) }
 dependencies {
     api(project(":ai-agent:chat-runtime"))
-    implementation(project(":ai-agent:provider-openai"))
-    implementation(project(":ai-agent:provider-api"))
+    api(project(":ai-agent:provider-openai"))
+    api(project(":ai-agent:provider-api"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.tests.junit)
