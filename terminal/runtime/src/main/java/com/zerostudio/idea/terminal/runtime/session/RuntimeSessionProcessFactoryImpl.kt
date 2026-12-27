@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -357,9 +358,8 @@ class RuntimeSessionProcessFactoryImpl(
                     override fun onOutput(stream: PipeProcess.Stream, bytes: ByteArray, length: Int) {
                         if (length <= 0 || length > bytes.size) return
                         val mapped = if (stream == PipeProcess.Stream.STDOUT) RuntimeOutputStream.STDOUT else RuntimeOutputStream.STDERR
-                        if (!events.trySend(RuntimeCommandProcessEvent.Output(mapped, bytes.copyOf(length))).isSuccess) {
-                            identityRef.get()?.let { runCatching { Os.kill(-it.processGroupId, OsConstants.SIGKILL) } }
-                            events.trySend(RuntimeCommandProcessEvent.Error("Command output buffer overflow"))
+                        runBlocking {
+                            events.send(RuntimeCommandProcessEvent.Output(mapped, bytes.copyOf(length)))
                         }
                     }
 
@@ -382,7 +382,7 @@ class RuntimeSessionProcessFactoryImpl(
                     }
 
                     override fun onError(processId: Int, message: String, cause: Throwable?) {
-                        events.trySend(RuntimeCommandProcessEvent.Error(message))
+                        runBlocking { events.send(RuntimeCommandProcessEvent.Error(message)) }
                     }
                 },
             )
