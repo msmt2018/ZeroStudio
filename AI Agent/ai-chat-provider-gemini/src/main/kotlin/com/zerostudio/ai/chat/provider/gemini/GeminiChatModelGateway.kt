@@ -80,7 +80,7 @@ class GeminiChatModelGateway(
                     is GeminiStreamEvent.Completed -> {
                         val candidate = event.result.candidates
                             .firstOrNull { it.index == PRIMARY_CANDIDATE_INDEX }
-                        if (candidate?.finishReason.isNullOrBlank()) {
+                        if (candidate == null || candidate.finishReason.isNullOrBlank()) {
                             emit(
                                 ChatModelEvent.Failed(
                                     code = "GEMINI_INCOMPLETE_STREAM",
