@@ -223,6 +223,11 @@ class DefaultAgentRuntime(
                         targetSummary = "${tool.descriptor.title}: ${call.arguments}",
                         requestedCapabilities = tool.descriptor.requiredCapabilities
                     ))
+                    if (permission.decision == AgentPermissionDecision.DENY) {
+                        throw AgentExecutionException(
+                            "TOOL_PERMISSION_DENIED", permission.reason.ifBlank { "Tool execution denied" }
+                        )
+                    }
                     if (!permission.grantedCapabilities.containsAll(tool.descriptor.requiredCapabilities)) {
                         throw AgentExecutionException(
                             "TOOL_CAPABILITY_NOT_GRANTED",
@@ -232,9 +237,6 @@ class DefaultAgentRuntime(
                     val requiresApproval = tool.descriptor.requiresApproval ||
                         permission.decision == AgentPermissionDecision.REQUIRE_APPROVAL
                     when {
-                        permission.decision == AgentPermissionDecision.DENY -> throw AgentExecutionException(
-                            "TOOL_PERMISSION_DENIED", permission.reason.ifBlank { "Tool execution denied" }
-                        )
                         requiresApproval -> {
                             val approvalId = permission.approvalId ?: UUID.randomUUID().toString()
                             val expiresAt = permission.expiresAtEpochMillis
