@@ -147,23 +147,35 @@ class RuntimeSessionIpcAdapter(
             sessionId = sessionId,
         )
         val handle = sessions.create(runtimeRequest)
-        sessionHandles[sessionId.value] = handle
-        val pty = ptyController.create(sessionId, size)
-        ptyHandles[sessionId.value] = pty
-        scope.launch {
-            handle.snapshots.collect { snapshot ->
-                sendSessionState(replyTo, snapshot.sessionId.value, snapshot.rootfsId.value, snapshot.phase,
-                    snapshot.processId, snapshot.processGroupId, snapshot.revision, snapshot.exitStatus,
-                    snapshot.errorCode, snapshot.errorMessage)
+        try {
+            sessionHandles[sessionId.value] = handle
+            val pty = ptyController.create(sessionId, size)
+            ptyHandles[sessionId.value] = pty
+            scope.launch {
+                handle.snapshots.collect { snapshot ->
+                    sendSessionState(replyTo, snapshot.sessionId.value, snapshot.rootfsId.value, snapshot.phase,
+                        snapshot.processId, snapshot.processGroupId, snapshot.revision, snapshot.exitStatus,
+                        snapshot.errorCode, snapshot.errorMessage)
+                }
             }
-        }
-        val snapshot = handle.snapshots.first { it.phase == TerminalSessionPhase.RUNNING || it.phase in setOf(TerminalSessionPhase.FAILED, TerminalSessionPhase.ORPHANED, TerminalSessionPhase.TERMINATED) }
-        check(snapshot.phase == TerminalSessionPhase.RUNNING) { snapshot.errorMessage ?: "Runtime session failed to start" }
-        sendResult(replyTo, request) {
-            putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
-            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId.value)
-            putInt(RuntimeIpcProtocol.KEY_PROCESS_ID, snapshot.processId ?: 0)
-            putInt(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID, snapshot.processGroupId ?: 0)
+            val snapshot = handle.snapshots.first {
+                it.phase == TerminalSessionPhase.RUNNING ||
+                    it.phase in setOf(TerminalSessionPhase.FAILED, TerminalSessionPhase.ORPHANED, TerminalSessionPhase.TERMINATED)
+            }
+            check(snapshot.phase == TerminalSessionPhase.RUNNING) {
+                snapshot.errorMessage ?: "Runtime session failed to start"
+            }
+            sendResult(replyTo, request) {
+                putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+                putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId.value)
+                putInt(RuntimeIpcProtocol.KEY_PROCESS_ID, snapshot.processId ?: 0)
+                putInt(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID, snapshot.processGroupId ?: 0)
+            }
+        } catch (error: Throwable) {
+            ptyHandles.remove(sessionId.value)?.close()
+            sessionHandles.remove(sessionId.value)
+            runCatching { handle.cancel() }
+            throw error
         }
     }
 
@@ -173,6 +185,7 @@ class RuntimeSessionIpcAdapter(
         handle.cancel()
         subscriptions.remove(id)?.job?.cancel()
         ptyHandles.remove(id)?.close()
+        ptyController.close(RuntimeSessionId(id))
         sessionHandles.remove(id)
         sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
     }
