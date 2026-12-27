@@ -20,12 +20,13 @@ import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
-import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
+import me.zerostudio.rootfscatalog.RootfsCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -123,8 +124,21 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   private suspend fun verifySetupReady(): Boolean = withContext(Dispatchers.IO) {
     Environment.init(appContext)
     val workingMode = TerminalSettings.working_Mode
-    workingMode != WorkingMode.ANDROID &&
-      Rootfs.isFilesDownloaded(workingMode) &&
+    val isDebian = workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
+    val distribution = if (isDebian) "debian" else "ubuntu"
+    val selectedVersion = if (isDebian &&
+      !TerminalSettings.linux_distribution_version.startsWith("https://", ignoreCase = true)
+    ) TerminalSettings.debian_distribution_version else TerminalSettings.linux_distribution_version
+    val selectedEntry = RootfsCatalog.load(appContext).firstOrNull { it.url == selectedVersion }
+    val expectedArchitecture = Build.SUPPORTED_ABIS.firstNotNullOfOrNull(RootfsCatalog::archiveArchitecture)
+    val rootfsReady = workingMode != WorkingMode.ANDROID &&
+      expectedArchitecture != null &&
+      RootfsRegistry(appContext).listInstalled().any { installed ->
+        installed.distribution == distribution &&
+          installed.architecture == expectedArchitecture &&
+          (selectedEntry == null || installed.release == selectedEntry.release)
+      }
+    rootfsReady &&
       SdkChecker.verifyRequired() &&
       Environment.SDKMAN_INIT_SCRIPT.isFile &&
       java.io.File(Environment.SDKMAN_DIR, "java-selected.txt").let { selected ->
