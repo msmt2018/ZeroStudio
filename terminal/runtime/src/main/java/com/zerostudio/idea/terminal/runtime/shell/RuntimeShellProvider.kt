@@ -75,20 +75,25 @@ class RuntimeShellProvider(
     private val closeDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun open(request: RuntimeShellRequest): RuntimeShellSession {
-        val start = transport.start(
-            TerminalSessionStartRequest(
-                sessionId = request.sessionId,
-                rootfsId = request.rootfsId.value,
-                arguments = emptyList(),
-                environment = request.environment.map { (key, value) -> "$key=$value" },
-                workingDirectory = request.workingDirectory,
-                rows = request.rows,
-                columns = request.columns,
-                backendId = request.backendId,
-                rootAccessConfirmed = request.rootAccessConfirmed,
-                guestCommand = request.guestCommand(),
-            ),
-        )
+        val start = try {
+            transport.start(
+                TerminalSessionStartRequest(
+                    sessionId = request.sessionId,
+                    rootfsId = request.rootfsId.value,
+                    arguments = emptyList(),
+                    environment = request.environment.map { (key, value) -> "$key=$value" },
+                    workingDirectory = request.workingDirectory,
+                    rows = request.rows,
+                    columns = request.columns,
+                    backendId = request.backendId,
+                    rootAccessConfirmed = request.rootAccessConfirmed,
+                    guestCommand = request.guestCommand(),
+                ),
+            )
+        } catch (error: Throwable) {
+            transport.release(request.sessionId)
+            throw error
+        }
         try {
             transport.subscribe(start.sessionId)
         } catch (error: Throwable) {
