@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -379,7 +378,8 @@ fun RuntimeEmbeddedTerminalView(
 
     DisposableEffect(client, session) {
         onDispose {
-            attachedView?.let(client::detach)
+            val view = attachedView
+            view?.let(client::detach)
             attachedView = null
             System.arraycopy(
                 originalPalette,
@@ -388,6 +388,7 @@ fun RuntimeEmbeddedTerminalView(
                 0,
                 originalPalette.size,
             )
+            view?.mEmulator?.mColors?.reset()
         }
     }
 }
