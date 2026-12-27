@@ -75,3 +75,12 @@ Runtime is a complete execution platform, not only a UI terminal. It supports mu
 These modes share Rootfs selection, backend preflight, process supervision, resource accounting, durable session/task records and cleanup. They must not introduce parallel process or PTY owners. A caller receives scoped IPC capabilities, never raw descriptors or process objects. Background execution remains subject to Android service and notification policies.
 
 A future `:terminal:shell` module should be a higher-level consumer/facade over Runtime Client APIs. It must not reimplement Rootfs management, backend launch, PTY ownership or process cleanup.
+
+## Event and stream integration
+
+Terminal lifecycle notifications use the shared `:flow-event:flow-event-core` contracts through `TerminalRuntimeEventHub`. Each session is an exact `ScopeId` partition; multiple active subscribers receive the same typed event broadcast, and the shared bounded buffer applies producer backpressure. The lifecycle event set currently covers state changes, output replay gaps and process exit.
+
+Flow Event Core is an in-process event system and intentionally has no replay store. Consumers must read the authoritative `TerminalRuntimeClient.sessionStates` snapshot before subscribing when they need an initial state. Releasing a session event scope is allowed only after its publishers and subscriptions have stopped.
+
+PTY output chunks and command stdout/stderr remain dedicated sequence-aware streams. They are not wrapped as generic Flow Events: terminal output is a high-frequency ordered stream and requires explicit byte quotas, sequence cursors, gap detection and reconnect behavior. The existing session output compatibility stream remains separate from the new lifecycle event API.
+
