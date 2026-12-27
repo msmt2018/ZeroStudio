@@ -785,8 +785,10 @@ class RuntimeSessionSupervisor(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         scope.launch {
-            active.values.toList().forEach { session ->
-                runCatching { stop(session, "Runtime supervisor is shutting down") }
+            operationMutex.withLock {
+                active.values.toList().forEach { session ->
+                    runCatching { stop(session, "Runtime supervisor is shutting down") }
+                }
             }
             // Do not tear down the supervisor while a guest process may still
             // access its Rootfs. Monitors release leases only after confirmed exit.

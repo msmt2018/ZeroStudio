@@ -45,6 +45,7 @@ class RuntimeCommandExecutorImpl(
     private val completedOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val activeByRootfs = ConcurrentHashMap<String, AtomicInteger>()
     private val closed = AtomicBoolean(false)
+    private val lifecycleLock = Any()
 
     override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle {
         check(!closed.get()) { "Runtime command executor is closed" }
@@ -64,11 +65,21 @@ class RuntimeCommandExecutorImpl(
             throw error
         }
         val run = CommandRun(commandId, request, process, rootfsCounter)
-        check(active.putIfAbsent(commandId.value, run) == null) {
+        try {
+            synchronized(lifecycleLock) {
+                check(!closed.get()) { "Runtime command executor is closed" }
+                check(active.putIfAbsent(commandId.value, run) == null) {
+                    "Duplicate runtime command id"
+                }
+                run.job = scope.launch { supervise(run) }
+            }
+        } catch (error: Throwable) {
+            runCatching { coordinator.cancel(commandId) }
             runCatching { process.terminate(false) }
-            throw IllegalStateException("Duplicate runtime command id")
+            runCatching { process.close() }
+            rootfsCounter.decrementAndGet()
+            throw error
         }
-        run.job = scope.launch { supervise(run) }
         return run.handle
     }
 
@@ -229,7 +240,9 @@ class RuntimeCommandExecutorImpl(
     }
 
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
+        synchronized(lifecycleLock) {
+            if (!closed.compareAndSet(false, true)) return
+        }
         scope.launch {
             active.values.toList().forEach { run ->
                 run.cancelRequested.set(true)
@@ -248,7 +261,7 @@ class RuntimeCommandExecutorImpl(
         val rootfsCounter: AtomicInteger,
     ) {
         val cancelRequested = AtomicBoolean(false)
-        val output = MutableSharedFlow<RuntimeOutputEvent>(extraBufferCapacity = OUTPUT_BUFFER_CAPACITY)
+        val output = MutableSharedFlow<RuntimeOutputEvent>(replay = OUTPUT_BUFFER_CAPACITY, extraBufferCapacity = OUTPUT_BUFFER_CAPACITY)
         val result = MutableSharedFlow<RuntimeCommandResult>(replay = 1)
         val resultCompletion = CompletableDeferred<RuntimeCommandResult>()
         var job: Job? = null
