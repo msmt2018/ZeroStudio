@@ -13,6 +13,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
 import com.zerostudio.idea.terminal.runtime.backend.chroot.ChrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.proot.ProotBackend
+import com.zerostudio.idea.terminal.runtime.command.RuntimeCommandExecutorImpl
 import com.zerostudio.idea.terminal.runtime.pty.RuntimePtyControllerImpl
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsLeaseManager
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
@@ -52,6 +53,10 @@ class TerminalSessionService : Service() {
         )
     }
     private val supervisor by supervisorDelegate
+    private val commandExecutorDelegate = lazy { RuntimeCommandExecutorImpl(supervisor) }
+    private val commandExecutor by commandExecutorDelegate
+    private val commandIpcAdapterDelegate = lazy { RuntimeCommandIpcAdapter(commandExecutor) }
+    private val commandIpcAdapter by commandIpcAdapterDelegate
     private val ptyControllerDelegate = lazy { RuntimePtyControllerImpl(supervisor) }
     private val ptyController by ptyControllerDelegate
     private val ipcAdapterDelegate = lazy {
@@ -85,6 +90,8 @@ class TerminalSessionService : Service() {
 
     override fun onDestroy() {
         if (closed.compareAndSet(false, true)) {
+            if (commandIpcAdapterDelegate.isInitialized()) runCatching { commandIpcAdapter.close() }
+            if (commandExecutorDelegate.isInitialized()) runCatching { commandExecutor.close() }
             if (ipcAdapterInitialized()) runCatching { ipcAdapter.close() }
             if (ptyControllerInitialized()) runCatching { ptyController.close() }
             if (supervisorInitialized()) runCatching { supervisor.close() }
@@ -120,7 +127,12 @@ class TerminalSessionService : Service() {
     private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
         override fun handleMessage(message: Message) {
             if (closed.get()) return
-            ipcAdapter.handle(message)
+            when (message.what) {
+                com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol.MSG_EXECUTE_COMMAND,
+                com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol.MSG_CANCEL_COMMAND ->
+                    commandIpcAdapter.handle(message)
+                else -> ipcAdapter.handle(message)
+            }
         }
     }
 
