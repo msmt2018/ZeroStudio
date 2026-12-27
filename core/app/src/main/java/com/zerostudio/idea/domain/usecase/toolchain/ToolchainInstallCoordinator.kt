@@ -290,7 +290,7 @@ class ToolchainInstallCoordinator(context: Context) {
 
     fun finish(onLine: (String) -> Unit) {
       if (pending.size() == 0) return
-      onLine(pending.toByteArray().toString(Charsets.UTF_8).trimEnd('\r'))
+      onLine(pending.toByteArray().decodeToString().trimEnd('\r'))
       pending.reset()
     }
 
