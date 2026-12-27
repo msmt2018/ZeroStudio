@@ -126,7 +126,7 @@ class ProotBackend(
             throw TerminalBackendException.InvalidArguments("Guest working directory must be a safe absolute path")
         }
         val canonical = File(rootfs, path.removePrefix("/")).canonicalFile
-        if (!canonical.path.startsWith(rootfs.path + File.separator) || !canonical.isDirectory) {
+        if ((canonical != rootfs && !canonical.path.startsWith(rootfs.path + File.separator)) || !canonical.isDirectory) {
             throw TerminalBackendException.InvalidArguments("Guest working directory is unavailable inside Rootfs: $path")
         }
         return path
