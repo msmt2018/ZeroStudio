@@ -8,7 +8,7 @@ package com.zerostudio.idea.domain.usecase.toolchain
 import android.content.Context
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
-import com.zerostudio.idea.terminal.rootfs.RootfsSessionLaunchConfig
+import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRootfsLaunchConfig
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.utils.Environment
 import kotlinx.coroutines.Dispatchers
@@ -56,7 +56,7 @@ class ToolchainInstallCoordinator(context: Context) {
   suspend fun install(
     tasks: List<SdkTreeNode>,
     options: ToolchainInstallOptions,
-    prepareRootfs: suspend (String?, Map<String, String>, (Float) -> Unit, (String) -> Unit, (Long, Long) -> Unit, (String) -> Unit) -> RootfsSessionLaunchConfig,
+    prepareRootfs: suspend (String?, Map<String, String>, (Float) -> Unit, (String) -> Unit, (Long, Long) -> Unit, (String) -> Unit) -> OnboardingRootfsLaunchConfig,
     isRootfsInstalled: suspend () -> Boolean,
     createSession: suspend (RootfsSessionLaunchConfig) -> TerminalSession,
     onProgress: (Float) -> Unit,
