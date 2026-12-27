@@ -192,7 +192,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   private val initialBackendId = TerminalSettings.rootfs_execution_backend
     .takeIf { it in availableBackendIds }
     ?: backends.firstOrNull()?.id
-    ?: RootfsRuntimeBackend.PROOT.id
+    ?: "proot"
 
   private val _uiState = MutableStateFlow(
     TerminalInitializationUiState(
