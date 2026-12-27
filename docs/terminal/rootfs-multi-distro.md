@@ -16,7 +16,7 @@ Debian currently exposes only the stable Debian 12 Bookworm preset from Linux Co
 - Debian 12 Bookworm `cloud`
 
 Debian 13 Trixie and Debian 14 Forky URLs remain in the imported source index for research and future compatibility work, but they are not selectable presets and must not be recommended or installed through the current release selector. The Terminal and Workspace selectors expose Debian 12 Bookworm only. The catalog currently resolves Debian presets for ARM64; unsupported device ABIs are rejected before download.
-The CSV importer in `tools/rootfs/import_merged_catalog.py` is the canonical
+The CSV importer in `scripts/rootfs/import_merged_catalog.py` is the canonical
 way to materialize the complete source index, including all dated URLs and
 supporting metadata files.
 
