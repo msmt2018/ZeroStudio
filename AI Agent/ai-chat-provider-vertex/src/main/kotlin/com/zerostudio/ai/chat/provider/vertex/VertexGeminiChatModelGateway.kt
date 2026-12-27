@@ -50,6 +50,7 @@ class VertexGeminiChatModelGateway(
         require(profile.enabled) { "Vertex AI provider is disabled" }
 
         try {
+            val thoughtFragments = ArrayDeque<String>()
             provider.stream(profile, toGenerateContentRequest(request)) { event ->
                 when (event) {
                     is GeminiStreamEvent.CandidateChunk -> {
@@ -58,6 +59,7 @@ class VertexGeminiChatModelGateway(
                                 val value = part as? JsonObject ?: return@forEach
                                 if (value.booleanValue("thought") == true) {
                                     value.stringValue("text")?.takeIf(String::isNotEmpty)?.let {
+                                        thoughtFragments.addLast(it)
                                         emit(ChatModelEvent.ReasoningDelta(it))
                                     }
                                 }
@@ -66,7 +68,11 @@ class VertexGeminiChatModelGateway(
                     }
                     is GeminiStreamEvent.TextDelta -> {
                         if (event.candidateIndex == PRIMARY_CANDIDATE_INDEX) {
-                            emit(ChatModelEvent.TextDelta(event.text))
+                            if (thoughtFragments.firstOrNull() == event.text) {
+                                thoughtFragments.removeFirst()
+                            } else {
+                                emit(ChatModelEvent.TextDelta(event.text))
+                            }
                         }
                     }
                     is GeminiStreamEvent.FunctionCall -> Unit
