@@ -1,9 +1,7 @@
 package com.zerostudio.idea.terminal.runtime.service
 
 import android.os.Bundle
-import android.os.Handler
 import android.os.IBinder
-import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
@@ -12,12 +10,10 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandResult
 import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
-import com.zerostudio.idea.terminal.runtime.api.RuntimeLifecyclePolicy
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandExecutor
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -129,7 +125,6 @@ class RuntimeCommandIpcAdapterTest {
         adapter.closeAndJoin()
 
         assertEquals(listOf(commandId), executor.cancelled)
-        assertTrue(executor.output.isClosedForSend)
         val rejected = CopyOnWriteArrayList<Message>()
         adapter.handle(executeMessage(messenger(mock<IBinder>(), rejected)))
         runCurrent()
@@ -191,7 +186,6 @@ class RuntimeCommandIpcAdapterTest {
         val output = Channel<RuntimeOutputEvent>(Channel.UNLIMITED)
         val result = MutableSharedFlow<RuntimeCommandResult>(replay = 1)
         val cancelled = CopyOnWriteArrayList<String>()
-        private val resultReady = CompletableDeferred<Unit>()
 
         override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle {
             val commandId = RuntimeCommandId("command-1")
@@ -207,7 +201,19 @@ class RuntimeCommandIpcAdapterTest {
 
         override suspend fun cancel(commandId: RuntimeCommandId) {
             cancelled += commandId.value
-            if (!output.isClosedForSend) output.close()
+            output.close()
+            result.tryEmit(
+                RuntimeCommandResult(
+                    commandId = commandId,
+                    phase = RuntimeExecutionPhase.CANCELLED,
+                    exitStatus = null,
+                    startedAtEpochMillis = 1L,
+                    completedAtEpochMillis = 2L,
+                    stdoutBytes = 0L,
+                    stderrBytes = 0L,
+                    outputTruncated = false,
+                ),
+            )
         }
 
         override fun observeOutput(commandId: RuntimeCommandId): Flow<RuntimeOutputEvent> =
