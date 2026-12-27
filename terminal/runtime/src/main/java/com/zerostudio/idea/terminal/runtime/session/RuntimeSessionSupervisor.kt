@@ -189,24 +189,28 @@ class RuntimeSessionSupervisor(
         }
         val expectedStart = requireNotNull(record.processStartTimeTicks)
         val pid = requireNotNull(record.processId)
+        val rootfs = requireRootfs(record.rootfsId)
         val currentIdentity = LinuxProcessIdentityReader.read(pid)
         if (currentIdentity == null ||
             currentIdentity.startTimeTicks != expectedStart ||
             currentIdentity.processGroupId != record.processGroupId
         ) {
+            val resources = RuntimeResourceScope()
+            runCatching { resources.own(rootfsLeaseManager.acquireShared(record.rootfsId)) }
             val orphaned = record.copy(
                 phase = TerminalSessionPhase.ORPHANED,
                 updatedAtEpochMillis = clock(),
                 revision = record.revision + 1L,
                 errorCode = "SESSION_PROCESS_LOST",
-                errorMessage = "The original process is no longer verifiably alive",
+                errorMessage = "The original process is no longer verifiably attachable",
             )
-            persist(orphaned)
-            publish()
+            runCatching {
+                persist(orphaned)
+                publish()
+            }
+            retainFailedRestoreCleanup(orphaned, resources, process = null)
             error(orphaned.errorMessage!!)
         }
-
-        val rootfs = requireRootfs(record.rootfsId)
         val resources = RuntimeResourceScope()
         var attachedProcess: RuntimeSessionProcess? = null
         try {
