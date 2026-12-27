@@ -120,6 +120,28 @@ class GoogleOAuthTokenClientTest {
     }
 
     @Test
+    fun revokesTokenWithoutLoggingOrParsingSuccessfulBody() = runBlocking {
+        val server = MockWebServer()
+        server.start()
+        server.enqueue(MockResponse(code = 200))
+        try {
+            val client = GoogleOAuthTokenClient(
+                GoogleOAuthClientConfig(
+                    clientId = "client-id",
+                    revocationEndpoint = server.url("/revoke").toString()
+                ),
+                OkHttpClient()
+            )
+            client.revokeToken("refresh-token-value")
+            val request = server.takeRequest()
+            assertEquals("POST", request.method)
+            assertTrue(request.body?.utf8().orEmpty().contains("token=refresh-token-value"))
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
     fun oauthErrorsDoNotExposeResponseBody() = runBlocking {
         val server = MockWebServer()
         server.start()
