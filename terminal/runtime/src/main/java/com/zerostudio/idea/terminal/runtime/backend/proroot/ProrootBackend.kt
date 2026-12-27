@@ -47,7 +47,9 @@ class ProrootBackend(
                     add("TERMIX_PREFIX=" + prefix.path)
                     add("TERMIX_ROOTFS_ID=" + request.rootfsId)
                     add("TERMIX_ROOTFS_RUNTIME=proroot")
+                    add("PROROOT_RUNTIME_DIR=" + runtime.path)
                     add("PROROOT_TMP_DIR=" + temp.path)
+                    add("LD_LIBRARY_PATH=" + runtime.path + File.pathSeparator + request.nativeLibraryDirectory.canonicalPath)
                     add("TERMIX_ROOTFS_WORKDIR=" + guestWorkdir)
                 }
 
@@ -139,7 +141,7 @@ class ProrootBackend(
         const val PROROOT_BINARY_NAME = "libproroot.so"
         val RESERVED = setOf(
             "TERMIX_PREFIX", "TERMIX_ROOTFS_ID", "TERMIX_ROOTFS_RUNTIME",
-            "PROROOT_TMP_DIR", "TERMIX_GUEST_SHELL", "TERMIX_ROOTFS_WORKDIR",
+            "PROROOT_TMP_DIR", "PROROOT_RUNTIME_DIR", "LD_LIBRARY_PATH", "TERMIX_GUEST_SHELL", "TERMIX_ROOTFS_WORKDIR",
         )
     }
 }
