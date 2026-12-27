@@ -36,7 +36,7 @@ class ChatContextBuilderTest {
             safetyMarginTokens = 0
         )
         val result = builder.build(
-            listOf(item("low", "l".repeat(200)).copy(allowTruncation = false), item("critical", "important", ContextPriority.CRITICAL)),
+            listOf(item("low", "l".repeat(500)).copy(allowTruncation = false), item("critical", "important", ContextPriority.CRITICAL)),
             budget
         )
         assertEquals("critical", result.items.first().id)
