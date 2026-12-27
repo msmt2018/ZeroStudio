@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -105,7 +106,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
                         connectionReady?.completeExceptionally(IOException("Unable to bind Rootfs deployment service"))
                         throw IOException("Unable to bind Rootfs deployment service")
                     }
-                        isBound = true
+                    isBound = true
                 }
             }
             if (remoteMessenger != null) return
