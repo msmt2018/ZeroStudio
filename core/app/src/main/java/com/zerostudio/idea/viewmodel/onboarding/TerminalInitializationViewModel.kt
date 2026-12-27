@@ -34,10 +34,9 @@ import java.util.UUID
 import java.io.File
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
-import com.zerostudio.idea.terminal.runtime.api.DeploymentTaskId
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
-import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeClient
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import kotlinx.coroutines.flow.collect
 
 data class OnboardingRootfsDistro(
@@ -204,7 +203,6 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   private var refreshGeneration: Long = 0L
 
   private val deploymentClient = TerminalDeploymentClient(applicationContext)
-  private val runtimeClient = TerminalRuntimeClient(applicationContext)
   private val sessionController = TerminalSessionController(applicationContext)
   private val _terminalSession = MutableStateFlow<TerminalSession?>(null)
   val terminalSession: StateFlow<TerminalSession?> = _terminalSession.asStateFlow()
@@ -310,7 +308,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   suspend fun isSelectedRootfsInstalled(): Boolean {
     val artifact = resolveSelectedArtifact(_uiState.value) ?: return false
-    return artifact.rootfsId.value in runtimeClient.listInstalledRootfs()
+    return withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null }
   }
 
   suspend fun createOnboardingSession(launch: RootfsSessionLaunchConfig): TerminalSession {
@@ -458,7 +456,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
         if (snapshot.phase == DeploymentPhase.FAILED) error(snapshot.errorMessage ?: snapshot.message.ifBlank { "Rootfs 部署失败" })
         if (snapshot.phase == DeploymentPhase.CANCELLED) error("Rootfs 部署已取消")
       }
-      check(artifact.rootfsId.value in runtimeClient.listInstalledRootfs()) {
+      check(withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null }) {
         "Runtime 部署结束，但 Rootfs 注册表中没有找到已验证的安装记录。"
       }
       val launch = createOnboardingLaunchConfig(artifact, state.rootMode, state.selectedBackendId)
@@ -556,7 +554,6 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   override fun onCleared() {
     deploymentClient.close()
-    runtimeClient.close()
     if (backgroundOperationActive) {
       sessionController.detach()
     } else {
@@ -569,8 +566,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     if (monitorJob?.isActive == true) return
     monitorJob = viewModelScope.launch {
       runCatching {
-        deploymentClient.connect()
-        runtimeClient.connect()
+        RootfsRegistry(applicationContext).listInstalled()
       }.onSuccess {
         _uiState.update { it.copy(runtimeReady = true, error = null) }
       }.onFailure { failure ->
@@ -593,8 +589,9 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       return
     }
     runCatching {
-      val installedIds = runtimeClient.listInstalledRootfs()
-      val ready = artifact.rootfsId.value in installedIds
+      val ready = withContext(Dispatchers.IO) {
+        RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null
+      }
       if (generation != refreshGeneration) return
       val latest = _uiState.value
       if (latest.selectedDistroId != current.selectedDistroId ||
