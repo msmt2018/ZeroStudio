@@ -26,7 +26,19 @@ object RuntimeProRootInstaller {
     fun isSupported(): Boolean =
         Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.any { it == "arm64-v8a" }
 
+    fun verifyPackage(context: Context) {
+        check(isSupported()) { "proroot requires Android 8.0+ on arm64-v8a" }
+        val sourceDirectory = File(context.applicationInfo.nativeLibraryDir)
+        sha256.forEach { (name, expected) ->
+            val source = File(sourceDirectory, name)
+            check(source.isFile && digest(source) == expected) {
+                "Packaged PRORoot component is missing or has an invalid SHA-256 digest: $name"
+            }
+        }
+    }
+
     fun installFromPackage(context: Context): File {
+        verifyPackage(context)
         check(isSupported()) { "proroot requires Android 8.0+ on arm64-v8a" }
         val sourceDir = File(context.applicationInfo.nativeLibraryDir)
         val targetDir = File(context.filesDir, "runtime/proroot/$RELEASE")
