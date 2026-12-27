@@ -5,6 +5,11 @@ import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeClient
 import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeEvent
 import com.zerostudio.idea.terminal.runtime.client.TerminalSessionStartRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalSessionStartResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import java.io.Closeable
@@ -130,6 +135,7 @@ private class RuntimeShellSessionImpl(
     private val transport: RuntimeShellTransport,
 ) : RuntimeShellSession {
     private val closed = AtomicBoolean(false)
+    private val closeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val sessionId: String = startResult.sessionId
     override val events: Flow<TerminalRuntimeEvent> =
@@ -173,11 +179,23 @@ private class RuntimeShellSessionImpl(
             transport.stop(sessionId)
         } finally {
             transport.release(sessionId)
+            closeScope.cancel()
         }
     }
 
+    /**
+     * Closeable cannot suspend. Schedule the service-side stop on an owned
+     * IO scope; callers needing completion confirmation should call [stop].
+     */
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        transport.release(sessionId)
+        closeScope.launch {
+            try {
+                transport.stop(sessionId)
+            } finally {
+                transport.release(sessionId)
+                closeScope.cancel()
+            }
+        }
     }
 }
