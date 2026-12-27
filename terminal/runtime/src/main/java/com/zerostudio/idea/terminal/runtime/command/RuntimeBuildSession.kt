@@ -10,7 +10,6 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
@@ -89,6 +88,8 @@ interface RuntimeBuildSession : Closeable {
  * Sequential build orchestration over the runtime command API. It owns task
  * orchestration only; process, backend and Rootfs lifetimes remain in the
  * RuntimeCommandExecutor and RuntimeSessionSupervisor.
+ * Closing this object cancels its active runtime command and output collectors,
+ * but never cancels the coroutine that invoked run().
  */
 class RuntimeBuildSessionImpl(
     private val rootfsId: RootfsId,
@@ -110,7 +111,6 @@ class RuntimeBuildSessionImpl(
     )
     private val mutableEvents = MutableSharedFlow<RuntimeBuildEvent>(extraBufferCapacity = EVENT_BUFFER_CAPACITY)
     private var activeCommandId: RuntimeCommandId? = null
-    private var runJob: Job? = null
 
     override val snapshot = mutableSnapshot.asStateFlow()
     override val events: Flow<RuntimeBuildEvent> = mutableEvents.asSharedFlow()
@@ -129,13 +129,16 @@ class RuntimeBuildSessionImpl(
                 startedAtEpochMillis = clock(),
             )
         }
-        runJob = kotlinx.coroutines.currentCoroutineContext()[Job]
         try {
             for ((index, task) in tasks.withIndex()) {
                 ensureNotClosed()
                 updateTask(task.id) { it.copy(phase = RuntimeBuildTaskPhase.RUNNING) }
                 val handle = commandExecutor.execute(task.command)
                 activeCommandId = handle.commandId
+                if (closed.get()) {
+                    runCatching { commandExecutor.cancel(handle.commandId) }
+                    throw CancellationException("Build session closed")
+                }
                 updateTask(task.id) { it.copy(commandId = handle.commandId) }
 
                 val outputJob = scope.launch {
@@ -205,7 +208,6 @@ class RuntimeBuildSessionImpl(
                 )
             }
         } finally {
-            runJob = null
             activeCommandId = null
         }
         snapshot.value
@@ -218,8 +220,18 @@ class RuntimeBuildSessionImpl(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        runJob?.cancel(CancellationException("Build session closed"))
-        scope.cancel()
+        val commandId = activeCommandId
+        if (commandId == null) {
+            scope.cancel()
+            return
+        }
+        scope.launch {
+            try {
+                commandExecutor.cancel(commandId)
+            } finally {
+                scope.cancel()
+            }
+        }
     }
 
     private fun ensureNotClosed() {
