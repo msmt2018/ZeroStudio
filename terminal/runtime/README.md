@@ -45,9 +45,9 @@ A backend change normally replaces the underlying Linux session while retaining 
 
 ## Current implementation and migration boundary
 
-The current PR branch contains early deployment coordination, Rootfs registry/leases, PRoot/PRORoot/Chroot backend implementations, session state contracts and service/IPC scaffolding. These are foundations, not proof of a complete independent terminal.
+The current PR branch contains deployment coordination, Rootfs registry/leases, PRoot/PRORoot/Chroot backend implementations, a dedicated session supervisor, PTY controller, Messenger session IPC and a separate pipe-based command execution path. The session service owns the runtime-created Linux processes, PTY handles, command process leases and their cleanup. The command client exposes start/cancel and receives stdout/stderr/result events without allocating a PTY.
 
-The live session path and onboarding/regular terminal UI migration remain incomplete. In particular, the legacy `:terminal:app` SessionService still owns the existing Termux `TerminalSession` objects until the dedicated session service owns the complete PTY input/output/resize/signal/exit stream. The existing Workspace installer adapter also still uses a bundled PRoot shell runner for installation bootstrap; it must be replaced or constrained behind a verified deployment-owned initializer that does not use Android host shell.
+The product migration is still incomplete. The legacy `:terminal:app` UI and `:terminal:shell` consumer have not yet been migrated to these APIs, so the old Termux session stack remains in the application. Independent Compose onboarding/regular terminal UI, Build Session and Shell Provider are still pending. The existing Workspace installer adapter also still uses a bundled PRoot shell runner for installation bootstrap; it must be replaced or constrained behind a verified deployment-owned initializer that does not use Android host shell.
 
 Do not expose unfinished backend choices in the legacy UI. Do not report a feature as complete until its CI, instrumentation and relevant real-device evidence are recorded.
 
