@@ -88,7 +88,7 @@ class RuntimeBackendAuthorizationProvider(
         if (closed.get() || token.length !in MIN_TOKEN_LENGTH..MAX_TOKEN_LENGTH) return false
         val grant = grants[token] ?: return false
         if (grant.expiresAtEpochMillis <= clock() ||
-            request.backendId?.equals(TerminalBackendId.CHROOT.persistedValue, ignoreCase = true) != true ||
+            (request.backendId ?: rootfs.backendId).equals(TerminalBackendId.CHROOT.persistedValue, ignoreCase = true).not() ||
             request.sessionId?.value != grant.sessionId ||
             request.rootfsId.value != grant.rootfsId ||
             rootfs.rootfsId != grant.rootfsId ||
