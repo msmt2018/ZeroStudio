@@ -46,6 +46,7 @@ class ProotBackend(
                     add("TERMIX_ROOTFS_ID=" + request.rootfsId)
                     add("TERMIX_ROOTFS_RUNTIME=proot")
                     add("NATIVE_LIB_DIR=" + native.path)
+                    add("LINKER=" + linker.path)
                     add("PROOT_LOADER=" + loader.path)
                     add("PROOT_TMP_DIR=" + temp.path)
                     add("TERMIX_ROOTFS_WORKDIR=" + guestWorkdir)
