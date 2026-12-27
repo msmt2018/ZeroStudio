@@ -13,12 +13,10 @@ import com.zerostudio.ai.chat.model.ConversationId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -26,7 +24,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.coroutines.coroutineContext
 
 /**
  * Executes bounded model/tool turns. All side effects pass through the permission gate;
@@ -97,6 +94,7 @@ class DefaultAgentRuntime(
         controls[runId]?.paused = false
         controls[runId]?.resumeSignal?.complete(Unit)
         controls[runId]?.resumeSignal = CompletableDeferred()
+        updateStatus(runId, AgentRunStatus.EXECUTING, "Resumed by user")
         return true
     }
 
@@ -153,6 +151,7 @@ class DefaultAgentRuntime(
                 )
                 gateway.generate(modelRequest).collect { event ->
                     ensureActiveAndWithinLimits(runId, deadline)
+                    awaitResume(runId)
                     when (event) {
                         is ChatModelEvent.TextDelta -> {
                             assistantParts += ChatMessagePart.Text(event.text)
@@ -179,8 +178,25 @@ class DefaultAgentRuntime(
                     }
                 }
                 check(completed) { "Model stream ended without an explicit completion event" }
+                if (requestedCalls.isNotEmpty()) {
+                    requestedCalls.forEach { call ->
+                        assistantParts += ChatMessagePart.ToolCall(
+                            callId = call.callId,
+                            name = call.name,
+                            arguments = call.arguments,
+                            providerCallId = call.providerCallId
+                        )
+                    }
+                    history += ChatMessage(
+                        conversationId = ConversationId(runId.value),
+                        role = ChatMessageRole.ASSISTANT,
+                        parts = assistantParts.toList(),
+                        createdAtEpochMillis = clock()
+                    )
+                }
                 requestedCalls.forEach { call ->
                     ensureActiveAndWithinLimits(runId, deadline)
+                    awaitResume(runId)
                     if (completedToolCalls >= request.maxToolCalls) {
                         finish(runId, AgentRunStatus.LIMIT_REACHED, "Tool-call limit reached")
                         return
@@ -252,18 +268,6 @@ class DefaultAgentRuntime(
                     }.bounded(tool.descriptor.maxOutputBytes)
                     completedToolCalls++
                     emit(runId, AgentEvent.ToolCallCompleted(invocationId, result))
-                    assistantParts += ChatMessagePart.ToolCall(
-                        callId = call.callId,
-                        name = call.name,
-                        arguments = call.arguments,
-                        providerCallId = call.providerCallId
-                    )
-                    history += ChatMessage(
-                        conversationId = ConversationId(runId.value),
-                        role = ChatMessageRole.ASSISTANT,
-                        parts = assistantParts.toList(),
-                        createdAtEpochMillis = clock()
-                    )
                     history += ChatMessage(
                         conversationId = ConversationId(runId.value),
                         role = ChatMessageRole.TOOL,
@@ -322,7 +326,7 @@ class DefaultAgentRuntime(
     private suspend fun updateStatus(runId: AgentRunId, status: AgentRunStatus, reason: String? = null) {
         val old = store.get(runId) ?: return
         if (old.status.isTerminal || old.status == status) return
-        val updated = old.copy(status = status, updatedAtEpochMillis = clock())
+        val updated = old.copy(status = status, updatedAtEpochMillis = clock().coerceAtLeast(old.updatedAtEpochMillis))
         store.update(updated)
         emit(runId, AgentEvent.RunStatusChanged(old.status, status, reason))
     }
