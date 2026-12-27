@@ -156,8 +156,9 @@ class DefaultAgentRuntime(
                         maxOutputTokens = request.metadata["maxOutputTokens"]?.toLongOrNull()
                     )
                 )
-                gateway.generate(modelRequest).collect { event ->
-                    ensureActiveAndWithinLimits(runId, deadline)
+                withTimeout((deadline - clock()).coerceAtLeast(1L)) {
+                    gateway.generate(modelRequest).collect { event ->
+                        ensureActiveAndWithinLimits(runId, deadline)
                     awaitResume(runId)
                     if (completed) {
                         throw AgentExecutionException(
@@ -188,6 +189,7 @@ class DefaultAgentRuntime(
                         is ChatModelEvent.Failed -> throw AgentModelException(
                             AgentFailure(event.code, event.message, event.retryable)
                         )
+                    }
                     }
                 }
                 if (!completed) {
@@ -279,35 +281,52 @@ class DefaultAgentRuntime(
                             emit(runId, AgentEvent.ApprovalRequested(
                                 approvalId, invocationId, descriptorId, permission.reason, expiresAt
                             ))
+                            val approvalWaitMillis = minOf(
+                                (expiresAt - clock()).coerceAtLeast(1L),
+                                (deadline - clock()).coerceAtLeast(1L)
+                            )
                             val approved = try {
-                                withTimeoutOrNull((expiresAt - clock()).coerceAtLeast(1L)) {
+                                withTimeoutOrNull(approvalWaitMillis) {
                                     approval.await()
                                 } ?: false
                             } finally {
                                 approvals.remove(approvalId)
                             }
-                            if (!approved) throw AgentExecutionException(
-                                "TOOL_APPROVAL_REJECTED", "Tool approval was rejected or expired"
-                            )
+                            if (!approved) {
+                                if (clock() >= deadline) {
+                                    throw AgentExecutionException("AGENT_TIMEOUT", "Agent run exceeded its duration limit while awaiting approval")
+                                }
+                                throw AgentExecutionException(
+                                    "TOOL_APPROVAL_REJECTED", "Tool approval was rejected or expired"
+                                )
+                            }
                             awaitResume(runId)
                             updateStatus(runId, AgentRunStatus.EXECUTING)
                         }
                         permission.decision == AgentPermissionDecision.ALLOW -> Unit
                     }
+                    ensureActiveAndWithinLimits(runId, deadline)
                     emit(runId, AgentEvent.ToolCallStarted(invocationId, descriptorId))
-                    val result = withTimeout(tool.descriptor.timeoutMillis) {
-                        tool.execute(
-                            invocation,
-                            AgentToolExecutionContext(
-                                runId = runId,
-                                workspaceId = request.workspaceId,
-                                workingDirectory = request.metadata["workingDirectory"],
-                                grantedCapabilities = permission.grantedCapabilities,
-                                cancellationTokenId = runId.value,
-                                deadlineEpochMillis = deadline
+                    val remainingRunMillis = (deadline - clock()).coerceAtLeast(1L)
+                    val toolTimeoutMillis = minOf(tool.descriptor.timeoutMillis, remainingRunMillis)
+                    val result = try {
+                        withTimeout(toolTimeoutMillis) {
+                            tool.execute(
+                                invocation,
+                                AgentToolExecutionContext(
+                                    runId = runId,
+                                    workspaceId = request.workspaceId,
+                                    workingDirectory = request.metadata["workingDirectory"],
+                                    grantedCapabilities = permission.grantedCapabilities,
+                                    cancellationTokenId = runId.value,
+                                    deadlineEpochMillis = deadline
+                                )
                             )
-                        )
-                    }.bounded(tool.descriptor.maxOutputBytes)
+                        }.bounded(tool.descriptor.maxOutputBytes)
+                    } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
+                        val code = if (remainingRunMillis <= tool.descriptor.timeoutMillis) "AGENT_TIMEOUT" else "TOOL_TIMEOUT"
+                        throw AgentExecutionException(code, "Tool '${descriptorId.value}' exceeded its execution deadline")
+                    }
                     awaitResume(runId)
                     completedToolCalls++
                     updateToolCallCount(runId, completedToolCalls)
