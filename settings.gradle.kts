@@ -179,6 +179,10 @@ include(":ai-agent:chat-model")
 project(":ai-agent:chat-model").projectDir = file("AI Agent/ai-chat-model")
 include(":ai-agent:chat-storage")
 project(":ai-agent:chat-storage").projectDir = file("AI Agent/ai-chat-storage")
+include(":ai-agent:chat-storage-android")
+project(":ai-agent:chat-storage-android").projectDir = file("AI Agent/ai-chat-storage-android")
+include(":ai-agent:chat-context")
+project(":ai-agent:chat-context").projectDir = file("AI Agent/ai-chat-context")
 
 // keep this sorted alphabetically
 include(
