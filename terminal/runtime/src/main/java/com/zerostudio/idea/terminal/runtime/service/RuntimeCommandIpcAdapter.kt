@@ -24,6 +24,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.joinAll
 import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -231,12 +232,29 @@ class RuntimeCommandIpcAdapter(
         }
     }
 
+    /**
+     * Stops IPC collectors, requests cancellation of every command owned by this adapter,
+     * and waits for observer jobs to finish before the service closes its executor/supervisor.
+     */
+    suspend fun closeAndJoin() {
+        if (!closed.compareAndSet(false, true)) return
+        val activeBindings = commands.values.toList()
+        activeBindings.forEach { it.job?.cancel() }
+        activeBindings.forEach { binding ->
+            runCatching { executor.cancel(binding.commandId) }
+        }
+        activeBindings.mapNotNull { it.job }.joinAll()
+        commands.clear()
+        scope.cancel()
+    }
+
+    /**
+     * Non-suspending fallback for owners that cannot await teardown. The Android Service uses
+     * [closeAndJoin] so command cancellation is completed before executor shutdown.
+     */
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        commands.values.forEach { binding ->
-            binding.job?.cancel()
-            scope.launch { runCatching { executor.cancel(binding.commandId) } }
-        }
+        commands.values.forEach { it.job?.cancel() }
         commands.clear()
         scope.cancel()
     }
