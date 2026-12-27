@@ -152,8 +152,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       id = "ubuntu",
       label = "Ubuntu",
       description = "Canonical Ubuntu WSL 标准版与 Ubuntu Base 最小版目录。",
-      workingMode = LEGACY_MODE_UBUNTU,
-      rootWorkingMode = LEGACY_MODE_UBUNTU_ROOT,
+      workingMode = OnboardingWorkingMode.UBUNTU,
+      rootWorkingMode = OnboardingWorkingMode.UBUNTU_ROOT,
       versions = ubuntuVersionOptions.map(VersionOption::value),
       versionLabels = ubuntuVersionOptions.associate { it.value to it.label },
       recommendedVersion = ubuntuVersionOptions.firstOrNull(VersionOption::recommended)?.value
@@ -163,8 +163,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       id = "debian",
       label = "Debian",
       description = "Linux Containers Debian Default 与 Cloud Rootfs 目录。",
-      workingMode = LEGACY_MODE_DEBIAN,
-      rootWorkingMode = LEGACY_MODE_DEBIAN_ROOT,
+      workingMode = OnboardingWorkingMode.DEBIAN,
+      rootWorkingMode = OnboardingWorkingMode.DEBIAN_ROOT,
       versions = debianVersionOptions.map(VersionOption::value),
       versionLabels = debianVersionOptions.associate { it.value to it.label },
       recommendedVersion = debianVersionOptions.firstOrNull(VersionOption::recommended)?.value
@@ -173,7 +173,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   )
 
   private val preferences = applicationContext.getSharedPreferences("Settings", Context.MODE_PRIVATE)
-  private val initialMode = preferences.getInt("workingMode", LEGACY_MODE_ALPINE)
+  private val initialMode = preferences.getInt("workingMode", OnboardingWorkingMode.ALPINE)
   private val initialDistroId = distroIdForWorkingMode(initialMode)
   private val initialDistro = distros.firstOrNull { it.id == initialDistroId } ?: distros.first()
   private val availableBackendIds = backends.map { it.id }
@@ -633,25 +633,16 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   private fun distroIdForWorkingMode(mode: Int): String = when (mode) {
-    LEGACY_MODE_UBUNTU, LEGACY_MODE_UBUNTU_ROOT -> "ubuntu"
-    LEGACY_MODE_DEBIAN, LEGACY_MODE_DEBIAN_ROOT -> "debian"
+    OnboardingWorkingMode.UBUNTU, OnboardingWorkingMode.UBUNTU_ROOT -> "ubuntu"
+    OnboardingWorkingMode.DEBIAN, OnboardingWorkingMode.DEBIAN_ROOT -> "debian"
     else -> "ubuntu"
   }
 
   private fun isRootWorkingMode(mode: Int): Boolean = mode in setOf(
-    LEGACY_MODE_ALPINE_ROOT,
-    LEGACY_MODE_ARCH_ROOT,
-    LEGACY_MODE_UBUNTU_ROOT,
-    LEGACY_MODE_DEBIAN_ROOT,
+    OnboardingWorkingMode.ALPINE_ROOT,
+    OnboardingWorkingMode.ARCH_ROOT,
+    OnboardingWorkingMode.UBUNTU_ROOT,
+    OnboardingWorkingMode.DEBIAN_ROOT,
   )
 
-  private companion object {
-    const val LEGACY_MODE_ALPINE = 0
-    const val LEGACY_MODE_ALPINE_ROOT = 2
-    const val LEGACY_MODE_ARCH_ROOT = 4
-    const val LEGACY_MODE_UBUNTU = 5
-    const val LEGACY_MODE_UBUNTU_ROOT = 6
-    const val LEGACY_MODE_DEBIAN = 7
-    const val LEGACY_MODE_DEBIAN_ROOT = 8
-  }
 }
