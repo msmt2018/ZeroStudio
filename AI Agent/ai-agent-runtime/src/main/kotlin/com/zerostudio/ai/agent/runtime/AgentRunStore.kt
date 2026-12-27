@@ -6,8 +6,9 @@ import com.zerostudio.ai.agent.api.AgentRunSnapshot
 import kotlinx.coroutines.flow.Flow
 
 /**
- * Persistence boundary for resumable Agent runs. Implementations must make snapshot
- * replacement and event append durable before returning.
+ * Persistence boundary for resumable Agent runs. Implementations must make append()
+ * transactional: persist the event and advance the snapshot sequence/timestamp atomically.
+ * Snapshot status/plan/counter updates must also be durable before returning.
  */
 interface AgentRunStore {
     suspend fun create(snapshot: AgentRunSnapshot)
