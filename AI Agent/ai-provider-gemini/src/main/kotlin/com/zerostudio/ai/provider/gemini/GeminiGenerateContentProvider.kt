@@ -244,10 +244,12 @@ class GeminiGenerateContentProvider(
         }
         if (data.isNotEmpty()) dispatch(data.toString())
         val completedCandidates = candidates.values.map { it.toCandidate() }
-        if (completedCandidates.none { !it.finishReason.isNullOrBlank() }) {
+        val hasCandidateFinishReason = completedCandidates.any { !it.finishReason.isNullOrBlank() }
+        val hasPromptBlockReason = !promptFeedback?.string("blockReason").isNullOrBlank()
+        if (!hasCandidateFinishReason && !hasPromptBlockReason) {
             throw GeminiProviderException(
                 statusCode = null,
-                message = "Gemini stream ended without an explicit candidate finishReason"
+                message = "Gemini stream ended without an explicit candidate finishReason or prompt block reason"
             )
         }
         val result = GeminiGenerateContentResult(
