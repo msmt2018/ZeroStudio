@@ -52,7 +52,7 @@ data class ChatToolDefinition(
     val name: String,
     val description: String,
     val inputSchema: JsonObject,
-    val strict: Boolean = true
+    val strict: Boolean = false
 ) {
     init {
         require(name.matches(Regex("[A-Za-z0-9_-]{1,64}"))) {
