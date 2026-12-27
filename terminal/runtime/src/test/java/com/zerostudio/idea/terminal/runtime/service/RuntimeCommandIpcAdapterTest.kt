@@ -14,6 +14,7 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandExecutor
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
