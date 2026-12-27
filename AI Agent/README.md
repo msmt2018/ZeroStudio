@@ -4,7 +4,7 @@ ZeroStudio AI Agent is the project-owned agentic development platform. It is not
 
 ## Product goals
 
-- Support model providers and model capabilities through adapters; reuse the existing `:core:chatai:ai` provider implementations where their contracts are suitable.
+- Implement independent model-provider and protocol adapters. Use `:core:chatai:ai` only as a behavioral reference; do not copy/move its sources or add it as a runtime dependency.
 - Provide a deterministic agent run lifecycle: plan, execute, observe, evaluate, continue, request approval, cancel and finish.
 - Unify native tools, MCP tools and future protocol adapters behind one tool contract.
 - Make ZeroStudio project files, Editor/LSP, Git, Gradle Tooling, Android SDK/NDK, Debugger and Terminal Runtime available through capability-scoped tools.
@@ -15,7 +15,7 @@ ZeroStudio AI Agent is the project-owned agentic development platform. It is not
 
 ## Existing project capabilities to reuse
 
-The repository already contains model/provider contracts and OpenAI/Claude/Google integrations in `:core:chatai:ai`; chat orchestration and UI in `:core:chatai:app`; workspace tools in the ChatAI app; MCP support in ChatAI and `:modules:zero-mcp-server`; and the independent Terminal Runtime initiative. The Agent platform must adapt these capabilities behind its own API rather than copy provider clients or bind its core to the legacy ChatAI UI.
+The repository contains legacy model/provider behavior in `:core:chatai:ai`, chat orchestration and UI in `:core:chatai:app`, workspace tools in the ChatAI app, MCP support in ChatAI and `:modules:zero-mcp-server`, and the independent Terminal Runtime initiative. The Agent platform studies the legacy request formats, model metadata, error handling and business behavior, then independently implements them behind its own API. The legacy ChatAI modules remain outside the new Agent runtime dependency graph.
 
 ## Architecture documents
 
@@ -30,7 +30,14 @@ The repository already contains model/provider contracts and OpenAI/Claude/Googl
 
 ## Current implementation status
 
-The first implementation slice establishes the public Kotlin/JVM API contracts in `:ai-agent:api`. The execution engine, provider adapters, tool registry, policy engine, persistence, Terminal Runtime adapter and Compose UI are subsequent implementation slices. A documented target module is not considered implemented until it has production code, tests and an integration path.
+The initial public Kotlin/JVM contracts are in `:ai-agent:api` and `:ai-agent:provider-api`. Model discovery is implemented in `:ai-agent:provider-discovery`; capability inference is in `:ai-agent:model-registry`; OpenAI Chat Completions request and SSE handling is in `:ai-agent:provider-openai`. These modules have focused unit tests, but the current branch still requires a successful repository CI build before they can be treated as build-verified. Anthropic, Gemini generation, OpenAI Responses, production credential persistence, chat orchestration, and Compose UI remain pending.
+
+## Provider implementation map
+
+- [Legacy ChatAI behavior map](docs/AI_PROVIDER_LEGACY_BEHAVIOR_MAP.md)
+- [Provider discovery and model catalog](ai-provider-discovery/README.md)
+- [Model capability registry](ai-model-registry/README.md)
+- [OpenAI Chat Completions adapter](ai-provider-openai/README.md)
 
 ## Non-goals
 
