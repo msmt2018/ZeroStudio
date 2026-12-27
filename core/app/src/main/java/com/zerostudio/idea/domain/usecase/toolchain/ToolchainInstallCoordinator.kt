@@ -58,7 +58,7 @@ class ToolchainInstallCoordinator(context: Context) {
     options: ToolchainInstallOptions,
     prepareRootfs: suspend (String?, Map<String, String>, (Float) -> Unit, (String) -> Unit, (Long, Long) -> Unit, (String) -> Unit) -> OnboardingRootfsLaunchConfig,
     isRootfsInstalled: suspend () -> Boolean,
-    createSession: suspend (RootfsSessionLaunchConfig) -> TerminalSession,
+    createSession: suspend (OnboardingRootfsLaunchConfig) -> TerminalSession,
     onProgress: (Float) -> Unit,
     onPhase: (ToolchainDeploymentPhase) -> Unit = {},
     onDownloadProgress: (Long, Long) -> Unit = { _, _ -> },
@@ -142,7 +142,7 @@ class ToolchainInstallCoordinator(context: Context) {
     )
 
     onPhase(ToolchainDeploymentPhase.CREATING_PTY)
-    onLog("[terminal] Creating terminal:app SessionService PTY session")
+    onLog("[terminal] Creating Terminal Runtime PTY session")
     val session = createSession(launch)
     onPhase(ToolchainDeploymentPhase.INITIALIZING_ROOTFS)
     val deadline = System.currentTimeMillis() + INSTALL_TIMEOUT_MILLIS
