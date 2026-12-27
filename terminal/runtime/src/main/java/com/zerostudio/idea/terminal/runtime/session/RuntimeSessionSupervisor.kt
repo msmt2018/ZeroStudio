@@ -12,8 +12,8 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionSnapshot
 import com.zerostudio.idea.terminal.runtime.process.RuntimeResourceScope
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
-import com.zerostudio.idea.terminal.runtime.rootfs.RootfsLeaseManager
-import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
+import com.zerostudio.idea.terminal.runtime.rootfs.RuntimeRootfsCatalog
+import com.zerostudio.idea.terminal.runtime.rootfs.RuntimeRootfsLeaseProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -72,8 +72,8 @@ interface RuntimeSessionProcessFactory {
  * host sh/sh -c and never falls back to a different backend.
  */
 class RuntimeSessionSupervisor(
-    private val rootfsRegistry: RootfsRegistry,
-    private val rootfsLeaseManager: RootfsLeaseManager,
+    private val rootfsRegistry: RuntimeRootfsCatalog,
+    private val rootfsLeaseManager: RuntimeRootfsLeaseProvider,
     private val recordStore: RuntimeSessionRecordStore,
     private val processFactory: RuntimeSessionProcessFactory,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
