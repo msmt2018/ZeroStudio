@@ -3,10 +3,12 @@ package com.zerostudio.ai.chat.storage.android
 import androidx.room.withTransaction
 import com.zerostudio.ai.chat.model.ChatAttachment
 import com.zerostudio.ai.chat.model.ChatConversation
+import com.zerostudio.ai.chat.model.ChatFinishReason
 import com.zerostudio.ai.chat.model.ChatMessage
 import com.zerostudio.ai.chat.model.ChatMessageId
 import com.zerostudio.ai.chat.model.ChatMessagePage
 import com.zerostudio.ai.chat.model.ChatMessagePart
+import com.zerostudio.ai.chat.model.ChatMessageStatus
 import com.zerostudio.ai.chat.model.ChatSearchResult
 import com.zerostudio.ai.chat.model.ConversationId
 import com.zerostudio.ai.chat.storage.ChatEntityNotFoundException
@@ -88,7 +90,9 @@ class RoomChatRepository(
         messages.upsert(message.toEntity())
         val conversation = conversations.getById(message.conversationId.value)
             ?: throw ChatEntityNotFoundException("Conversation not found: ${message.conversationId.value}")
-        conversations.upsert(conversation.copy(updatedAtEpochMillis = maxOf(conversation.updatedAtEpochMillis, updatedAtEpochMillis)))
+        conversations.upsert(conversation.copy(
+            updatedAtEpochMillis = maxOf(conversation.updatedAtEpochMillis, updatedAtEpochMillis)
+        ))
         message
     }
 
@@ -110,10 +114,12 @@ class RoomChatRepository(
     }
 
     override suspend fun addAttachment(attachment: ChatAttachment) {
-        if (conversations.getById(attachment.conversationId.value) == null) {
-            throw ChatEntityNotFoundException("Conversation not found: ${attachment.conversationId.value}")
+        database.withTransaction {
+            if (conversations.getById(attachment.conversationId.value) == null) {
+                throw ChatEntityNotFoundException("Conversation not found: ${attachment.conversationId.value}")
+            }
+            attachments.upsert(attachment.toEntity())
         }
-        attachments.upsert(attachment.toEntity())
     }
 
     override suspend fun getAttachment(attachmentId: String): ChatAttachment? =
@@ -123,13 +129,25 @@ class RoomChatRepository(
         require(limit in 1..200)
         val needle = query.trim()
         if (needle.isEmpty()) return emptyList()
-        return messages.search(needle, limit).mapNotNull { row ->
+        val escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        return messages.search(escaped, limit).mapNotNull { row ->
             conversations.getById(row.conversationId)?.let { ChatSearchResult(row.toDomain(), it.title) }
         }
     }
 
-    suspend fun recoverInterruptedMessages(nowEpochMillis: Long): Int =
-        messages.markUnfinishedInterrupted(nowEpochMillis)
+    suspend fun recoverInterruptedMessages(nowEpochMillis: Long): Int = database.withTransaction {
+        var recovered = 0
+        messages.getUnfinished().forEach { row ->
+            val message = row.toDomain().copy(
+                status = ChatMessageStatus.INTERRUPTED,
+                finishReason = ChatFinishReason.UNKNOWN,
+                updatedAtEpochMillis = maxOf(nowEpochMillis, row.updatedAtEpochMillis)
+            )
+            messages.upsert(message.toEntity())
+            recovered += 1
+        }
+        recovered
+    }
 
     private fun ChatConversation.toEntity() = ConversationEntity(
         id = id.value, title = title, createdAtEpochMillis = createdAtEpochMillis,
