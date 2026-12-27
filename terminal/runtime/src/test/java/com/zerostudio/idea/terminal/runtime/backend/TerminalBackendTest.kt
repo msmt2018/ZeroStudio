@@ -80,12 +80,14 @@ class TerminalBackendTest {
         val linker = fixture.executable(File(fixture.root, "system/linker64"))
         val launcher = fixture.executable(File(fixture.directory("files/runtime/backend/proot"), "start-rootfs.sh"))
 
-        val plan = ProotBackend(linker64 = linker, linker32 = linker, androidShell = shell)
+        val plan = ProotBackend(linker64 = linker, linker32 = linker)
             .createLaunchPlan(fixture.request(native = native, launcher = launcher))
 
         assertEquals(TerminalBackendId.PROOT, plan.backendId)
-        assertEquals(shell.canonicalFile, plan.executable.canonicalFile)
-        assertEquals(listOf("-c", "exec '${launcher.absolutePath}'"), plan.arguments)
+        assertEquals(linker.canonicalFile, plan.executable.canonicalFile)
+        assertEquals(File(native, "libproot.so").canonicalFile.path, plan.arguments.first())
+        assertTrue(plan.arguments.contains("--link2symlink"))
+        assertFalse(plan.executable.canonicalFile == shell.canonicalFile)
         assertTrue(plan.environment.any { it == "TERMIX_ROOTFS_RUNTIME=proot" })
         assertTrue(plan.environment.any { it == "PROOT_LOADER=${File(native, "libloader.so").canonicalPath}" })
         val temporaryPath = plan.environment.first { it.startsWith("PROOT_TMP_DIR=") }.substringAfter('=')
