@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,6 +23,7 @@ class TerminalRuntimeEventHubTest {
         val hub = TerminalRuntimeEventHub()
         val first = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { hub.observe(SESSION_ID).first().payload }
         val second = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { hub.observe(SESSION_ID).first().payload }
+        yield()
 
         val event = TerminalRuntimeDomainEvent.StateChanged(
             sessionId = SESSION_ID,
@@ -47,6 +49,7 @@ class TerminalRuntimeEventHubTest {
         }
         val target = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { hub.observe(SESSION_ID).first().payload }
         val event = TerminalRuntimeDomainEvent.Exited(SESSION_ID, 0)
+        yield()
 
         assertEquals(DeliveryResult.Accepted(1), hub.publish(SESSION_ID, event))
         assertEquals(event, withTimeout(TEST_TIMEOUT_MILLIS) { target.await() })
@@ -72,6 +75,7 @@ class TerminalRuntimeEventHubTest {
             }
         }
 
+        yield()
         hub.publish(SESSION_ID, stateEvent(1L))
         withTimeout(TEST_TIMEOUT_MILLIS) { firstEventReceived.await() }
         hub.publish(SESSION_ID, stateEvent(2L))
@@ -114,6 +118,7 @@ class TerminalRuntimeEventHubTest {
         val firstEnvelope = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             hub.observe(SESSION_ID).first()
         }
+        yield()
         hub.publish(SESSION_ID, stateEvent(1L))
         assertEquals(0L, withTimeout(TEST_TIMEOUT_MILLIS) { firstEnvelope.await() }.metadata.sequence?.value)
         firstCollector.cancelAndJoin()
@@ -121,6 +126,7 @@ class TerminalRuntimeEventHubTest {
         val secondEnvelope = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             hub.observe(SESSION_ID).first()
         }
+        yield()
         hub.publish(SESSION_ID, stateEvent(2L))
         assertEquals(1L, withTimeout(TEST_TIMEOUT_MILLIS) { secondEnvelope.await() }.metadata.sequence.value)
         hub.close()
