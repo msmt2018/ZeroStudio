@@ -176,6 +176,7 @@ class DeploymentService : Service() {
             expectedSha256 = bundle.getString(RuntimeIpcProtocol.KEY_EXPECTED_SHA256),
             installationDirectory = File(installationPath),
             backendId = bundle.getString(RuntimeIpcProtocol.KEY_BACKEND_ID) ?: "proot",
+            rootAccessConfirmed = bundle.getBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, false),
         )
     }
 
