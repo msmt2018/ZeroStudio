@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.parseToJsonElement
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -214,11 +215,28 @@ class AnthropicMessagesProvider(
                 "content_block_delta" -> {
                     val index = root.int("index") ?: 0
                     val delta = root["delta"]?.asObject() ?: JsonObject(emptyMap())
+                    val accumulated = blocks.getOrPut(index) { mutableMapOf() }
                     when (delta.string("type")) {
-                        "text_delta" -> onEvent(AnthropicMessagesEvent.TextDelta(index, delta.string("text").orEmpty()))
-                        "thinking_delta" -> onEvent(AnthropicMessagesEvent.ThinkingDelta(index, delta.string("thinking").orEmpty()))
-                        "signature_delta" -> onEvent(AnthropicMessagesEvent.SignatureDelta(index, delta.string("signature").orEmpty()))
-                        "input_json_delta" -> onEvent(AnthropicMessagesEvent.InputJsonDelta(index, delta.string("partial_json").orEmpty()))
+                        "text_delta" -> {
+                            val piece = delta.string("text").orEmpty()
+                            accumulated["text"] = JsonPrimitive(accumulated.string("text").orEmpty() + piece)
+                            onEvent(AnthropicMessagesEvent.TextDelta(index, piece))
+                        }
+                        "thinking_delta" -> {
+                            val piece = delta.string("thinking").orEmpty()
+                            accumulated["thinking"] = JsonPrimitive(accumulated.string("thinking").orEmpty() + piece)
+                            onEvent(AnthropicMessagesEvent.ThinkingDelta(index, piece))
+                        }
+                        "signature_delta" -> {
+                            val piece = delta.string("signature").orEmpty()
+                            accumulated["signature"] = JsonPrimitive(accumulated.string("signature").orEmpty() + piece)
+                            onEvent(AnthropicMessagesEvent.SignatureDelta(index, piece))
+                        }
+                        "input_json_delta" -> {
+                            val piece = delta.string("partial_json").orEmpty()
+                            accumulated["__partial_json"] = JsonPrimitive(accumulated.string("__partial_json").orEmpty() + piece)
+                            onEvent(AnthropicMessagesEvent.InputJsonDelta(index, piece))
+                        }
                         else -> onEvent(AnthropicMessagesEvent.ProviderEvent(event, payload))
                     }
                 }
@@ -301,7 +319,9 @@ class AnthropicMessagesProvider(
         signature = block.string("signature"),
         id = block.string("id"),
         name = block.string("name"),
-        input = block["input"],
+        input = block["input"] ?: block.string("__partial_json")?.let { partial ->
+            runCatching { json.parseToJsonElement(partial) }.getOrNull()
+        },
         raw = block
     )
 
@@ -342,6 +362,9 @@ class AnthropicMessagesProvider(
 
     private fun JsonElement.asObject(): JsonObject? = runCatching { jsonObject }.getOrNull()
     private fun JsonObject.string(key: String): String? =
+        this[key]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+
+    private fun Map<String, JsonElement>.string(key: String): String? =
         this[key]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
     private fun JsonObject.int(key: String): Int? =
         this[key]?.let { runCatching { it.jsonPrimitive.intOrNull }.getOrNull() }
