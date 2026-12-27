@@ -286,10 +286,21 @@ private class VertexGeminiStreamAggregator(
     }
 
     suspend fun complete(raw: JsonObject) {
+        val completedCandidates = candidates.values.map { it.toCandidate() }
+        val hasCandidateFinishReason = completedCandidates.any { !it.finishReason.isNullOrBlank() }
+        val hasPromptBlockReason = !promptFeedback?.get("blockReason")
+            ?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
+            .isNullOrBlank()
+        if (!hasCandidateFinishReason && !hasPromptBlockReason) {
+            throw VertexAiProviderException(
+                statusCode = null,
+                message = "Vertex AI stream ended without an explicit candidate finishReason or prompt block reason"
+            )
+        }
         onEvent(
             GeminiStreamEvent.Completed(
                 com.zerostudio.ai.provider.gemini.GeminiGenerateContentResult(
-                    candidates = candidates.values.map { it.toCandidate() },
+                    candidates = completedCandidates,
                     promptFeedback = promptFeedback,
                     usage = usage,
                     modelVersion = modelVersion,
