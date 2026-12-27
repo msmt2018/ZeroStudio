@@ -58,7 +58,9 @@ class TerminalSessionService : Service() {
     private val supervisor by supervisorDelegate
     private val commandExecutorDelegate = lazy { RuntimeCommandExecutorImpl(supervisor) }
     private val commandExecutor by commandExecutorDelegate
-    private val commandIpcAdapterDelegate = lazy { RuntimeCommandIpcAdapter(commandExecutor) }
+    private val commandIpcAdapterDelegate = lazy {
+        RuntimeCommandIpcAdapter(commandExecutor, authorizationProvider = authorizationProvider)
+    }
     private val commandIpcAdapter by commandIpcAdapterDelegate
     private val ptyControllerDelegate = lazy { RuntimePtyControllerImpl(supervisor) }
     private val ptyController by ptyControllerDelegate
