@@ -99,7 +99,7 @@ class RuntimeCommandExecutorImpl(
     override suspend fun cancel(commandId: RuntimeCommandId) {
         val run = active[commandId.value] ?: return
         run.cancelRequested.set(true)
-        coordinator.cancel(commandId)
+        runCatching { coordinator.cancel(commandId) }
         runCatching { run.process.terminate(graceful = true) }
     }
 
