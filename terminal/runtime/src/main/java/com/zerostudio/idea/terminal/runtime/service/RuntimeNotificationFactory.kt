@@ -34,10 +34,14 @@ internal object RuntimeNotificationFactory {
         val openGuideIntent = Intent().apply {
             component = ComponentName(
                 context.packageName,
-                "com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity",
+                "com.zerostudio.idea.activities.OnboardingActivity",
             )
-            action = "com.zerostudio.idea.terminal.action.OPEN_CURRENT_GUIDE"
-            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            action = "com.zerostudio.idea.action.OPEN_ONBOARDING"
+            addFlags(
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+            )
         }
         val contentIntent = PendingIntent.getActivity(
             context,
