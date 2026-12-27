@@ -24,6 +24,7 @@ data class RootfsBackendLaunchRequest(
     val appFilesDirectory: File,
     val nativeLibraryDirectory: File,
     val workingDirectory: File,
+    val guestWorkingDirectory: String = "/",
     val arguments: List<String>,
     val environment: List<String>,
     val rows: Int,
