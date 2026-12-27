@@ -60,7 +60,7 @@ class RuntimeRootfsBootstrapCoordinator(
             val separator = line.indexOf('=')
             if (separator <= 0) null
             else line.substring(0, separator).trim() to
-                line.substring(separator + 1).trim().trim('"', '\\'')
+                line.substring(separator + 1).trim().trim('"', '\'')
         }.toMap()
         val bootstrapper = RuntimeRootfsBootstrapperRegistry().resolve(metadata)
             ?: throw IllegalArgumentException(
