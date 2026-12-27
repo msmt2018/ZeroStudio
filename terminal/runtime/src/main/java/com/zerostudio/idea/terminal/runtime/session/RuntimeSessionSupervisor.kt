@@ -53,6 +53,13 @@ interface RuntimeSessionProcessFactory {
      * Returning null means that the process exists but its session cannot resume.
      */
     suspend fun attach(record: RuntimeSessionRecord, rootfs: InstalledRootfs): RuntimeSessionProcess?
+
+    /**
+     * Terminates a previously registered process when its PTY cannot be reattached.
+     * False means process-group death could not be confirmed and its Rootfs lease
+     * must remain held by the recovery owner.
+     */
+    suspend fun terminateOrphan(record: RuntimeSessionRecord): Boolean = false
 }
 
 /**
@@ -201,16 +208,18 @@ class RuntimeSessionSupervisor(
 
         val rootfs = requireRootfs(record.rootfsId)
         val resources = RuntimeResourceScope()
+        var attachedProcess: RuntimeSessionProcess? = null
         try {
             resources.own(rootfsLeaseManager.acquireShared(record.rootfsId))
             val process = processFactory.attach(record, rootfs)
                 ?: error("The backend cannot reattach this process's PTY stream")
+            attachedProcess = process
+            resources.own(process)
             require(process.identity.processId == pid &&
                 process.identity.startTimeTicks == expectedStart &&
                 process.identity.processGroupId == record.processGroupId) {
                 "Backend attached to a process with a different identity"
             }
-            resources.own(process)
             val machine = restoredMachine(record)
             val session = ActiveSession(
                 request = null,
@@ -224,16 +233,32 @@ class RuntimeSessionSupervisor(
             monitor(session)
             Handle(sessionId, session, this)
         } catch (error: Throwable) {
-            runCatching { resources.close() }
+            val reattachError = error.message ?: "The runtime session could not be reattached"
+            val stopped = if (attachedProcess != null) {
+                runCatching {
+                    attachedProcess.terminate(graceful = false)
+                    attachedProcess.awaitExit()
+                    attachedProcess.close()
+                    true
+                }.getOrDefault(false)
+            } else {
+                runCatching { processFactory.terminateOrphan(record) }.getOrDefault(false)
+            }
+
             val orphaned = record.copy(
                 phase = TerminalSessionPhase.ORPHANED,
                 updatedAtEpochMillis = clock(),
                 revision = record.revision + 1L,
-                errorCode = "SESSION_REATTACH_FAILED",
-                errorMessage = error.message ?: "The runtime session could not be reattached",
+                errorCode = if (stopped) "SESSION_REATTACH_FAILED" else "SESSION_ORPHAN_CLEANUP_PENDING",
+                errorMessage = reattachError,
             )
             persist(orphaned)
             publish()
+            if (stopped) {
+                runCatching { resources.close() }
+            } else {
+                retainFailedRestoreCleanup(orphaned, resources, attachedProcess)
+            }
             throw error
         }
     }
@@ -410,6 +435,48 @@ class RuntimeSessionSupervisor(
                 } catch (_: Throwable) {
                     delay(PROCESS_WAIT_RETRY_MILLIS)
                 }
+            }
+        }
+    }
+
+    private fun retainFailedRestoreCleanup(
+        record: RuntimeSessionRecord,
+        resources: RuntimeResourceScope,
+        process: RuntimeSessionProcess?,
+    ) {
+        pendingCleanup.add(record.sessionId)
+        scope.launch {
+            try {
+                while (true) {
+                    try {
+                        if (process != null) {
+                            process.terminate(graceful = false)
+                            process.awaitExit()
+                            process.close()
+                        } else if (!processFactory.terminateOrphan(record)) {
+                            error("Orphan process-group termination is not yet confirmed")
+                        }
+                        resources.close()
+                        val latest = recordStore.get(RuntimeSessionId(record.sessionId)) ?: record
+                        persist(
+                            latest.copy(
+                                phase = TerminalSessionPhase.TERMINATED,
+                                updatedAtEpochMillis = clock(),
+                                revision = latest.revision + 1L,
+                                errorCode = "SESSION_REATTACH_FAILED",
+                                errorMessage = record.errorMessage,
+                            ),
+                        )
+                        publish()
+                        return@launch
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Throwable) {
+                        delay(PROCESS_WAIT_RETRY_MILLIS)
+                    }
+                }
+            } finally {
+                pendingCleanup.remove(record.sessionId)
             }
         }
     }
