@@ -179,6 +179,43 @@ class DefaultAgentRuntimeTest {
         }
     }
 
+    @Test
+    fun incompleteModelStreamFailsInsteadOfCompletingRun() = runBlocking {
+        val gateway = ChatModelGateway {
+            flow { emit(ChatModelEvent.TextDelta("partial response")) }
+        }
+        val runtime = runtime(gateway, toolExecutor = {})
+        try {
+            val started = runtime.start(request())
+            withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            assertEquals("MODEL_STREAM_INCOMPLETE", runtime.snapshot(started.runId)!!.failure?.code)
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun eventAfterModelCompletionFailsProtocolValidation() = runBlocking {
+        val gateway = ChatModelGateway {
+            flow {
+                emit(ChatModelEvent.Completed("stop"))
+                emit(ChatModelEvent.TextDelta("late event"))
+            }
+        }
+        val runtime = runtime(gateway, toolExecutor = {})
+        try {
+            val started = runtime.start(request())
+            withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            assertEquals("MODEL_STREAM_PROTOCOL_ERROR", runtime.snapshot(started.runId)!!.failure?.code)
+        } finally {
+            runtime.close()
+        }
+    }
+
     private fun runtime(
         gateway: ChatModelGateway,
         toolExecutor: () -> Unit,
