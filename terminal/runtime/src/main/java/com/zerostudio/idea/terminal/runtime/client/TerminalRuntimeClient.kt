@@ -48,6 +48,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -55,7 +56,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
@@ -363,14 +365,16 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     fun observeSessionEvents(sessionId: String): Flow<TerminalRuntimeEvent> {
         require(sessionId.isNotBlank())
         val sharedFlow = sessionEventFlow(sessionId).asSharedFlow()
-        return flow {
-            if (clientClosed.value) return@flow
+        return channelFlow {
+            if (clientClosed.value) return@channelFlow
             coroutineScope {
-                val collector = launch { sharedFlow.collect { emit(it) } }
+                val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+                    sharedFlow.collect { send(it) }
+                }
                 clientClosed.filter { it }.first()
                 collector.cancelAndJoin()
             }
-        }
+        }.buffer(Channel.RENDEZVOUS)
     }
 
     fun observeSessionDomainEvents(sessionId: String): Flow<EventEnvelope<TerminalRuntimeDomainEvent>> {
