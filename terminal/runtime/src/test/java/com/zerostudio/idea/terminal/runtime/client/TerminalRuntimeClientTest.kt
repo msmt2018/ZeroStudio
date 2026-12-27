@@ -148,11 +148,14 @@ class TerminalRuntimeClientTest {
         client.dispatchIncomingMessage(outputMessage(SESSION_ID, 1L, byteArrayOf(1)))
         withTimeout(TEST_TIMEOUT_MILLIS) { firstReceived.await() }
 
+        val finalDispatchAttempted = CompletableDeferred<Unit>()
         val dispatchJob = async(Dispatchers.Default) {
             for (sequence in 2L..18L) {
+                if (sequence == 18L) finalDispatchAttempted.complete(Unit)
                 client.dispatchIncomingMessage(outputMessage(SESSION_ID, sequence, byteArrayOf(sequence.toByte())))
             }
         }
+        finalDispatchAttempted.await()
         yield()
         assertFalse("IPC dispatch must wait when the session collector exhausts replay capacity", dispatchJob.isCompleted)
 
