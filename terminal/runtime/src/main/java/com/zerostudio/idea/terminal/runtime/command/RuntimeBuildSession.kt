@@ -155,7 +155,8 @@ class RuntimeBuildSessionImpl(
 
                 val taskPhase = when (result.phase) {
                     RuntimeExecutionPhase.SUCCEEDED -> RuntimeBuildTaskPhase.SUCCEEDED
-                    RuntimeExecutionPhase.CANCELLED, RuntimeExecutionPhase.TIMED_OUT -> RuntimeBuildTaskPhase.CANCELLED
+                    RuntimeExecutionPhase.CANCELLED -> RuntimeBuildTaskPhase.CANCELLED
+                    RuntimeExecutionPhase.TIMED_OUT -> RuntimeBuildTaskPhase.FAILED
                     else -> RuntimeBuildTaskPhase.FAILED
                 }
                 updateTask(task.id) {
@@ -217,10 +218,7 @@ class RuntimeBuildSessionImpl(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        val commandId = activeCommandId
-        if (commandId != null) {
-            scope.launch { runCatching { commandExecutor.cancel(commandId) } }
-        }
+        runJob?.cancel(CancellationException("Build session closed"))
         scope.cancel()
     }
 
