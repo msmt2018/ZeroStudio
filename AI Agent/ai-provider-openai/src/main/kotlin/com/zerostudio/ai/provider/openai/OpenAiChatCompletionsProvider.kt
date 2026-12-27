@@ -200,11 +200,18 @@ class OpenAiChatCompletionsProvider(
         onEvent: suspend (OpenAiStreamEvent) -> Unit
     ) {
         var eventName: String? = null
+        var completionSent = false
         val data = StringBuilder()
         while (!source.exhausted() && currentCoroutineContext().isActive) {
             val line = source.readUtf8Line() ?: break
             if (line.isEmpty()) {
-                dispatchSse(eventName, data.toString(), onEvent)
+                val payload = data.toString()
+                if (payload == "[DONE]") {
+                    onEvent(OpenAiStreamEvent.Completed)
+                    completionSent = true
+                } else {
+                    dispatchSse(eventName, payload, onEvent)
+                }
                 eventName = null
                 data.setLength(0)
                 continue
@@ -221,7 +228,16 @@ class OpenAiChatCompletionsProvider(
                 }
             }
         }
-        if (data.isNotEmpty()) dispatchSse(eventName, data.toString(), onEvent)
+        if (data.isNotEmpty()) {
+            val payload = data.toString()
+            if (payload == "[DONE]") {
+                onEvent(OpenAiStreamEvent.Completed)
+                completionSent = true
+            } else {
+                dispatchSse(eventName, payload, onEvent)
+            }
+        }
+        if (!completionSent) onEvent(OpenAiStreamEvent.Completed)
     }
 
     private suspend fun dispatchSse(
@@ -230,11 +246,13 @@ class OpenAiChatCompletionsProvider(
         onEvent: suspend (OpenAiStreamEvent) -> Unit
     ) {
         if (data.isBlank()) return
-        if (data == "[DONE]") {
-            onEvent(OpenAiStreamEvent.Completed)
-            return
-        }
         val root = parseObject(data, "Invalid Chat Completions stream event")
+        if (eventName == "error" || root["error"] != null) {
+            val errorMessage = runCatching {
+                root["error"]?.jsonObject?.get("message")?.jsonPrimitive?.contentOrNull
+            }.getOrNull().orEmpty().ifBlank { "Provider emitted an SSE error event" }
+            throw OpenAiProviderException(null, errorMessage.take(2_000))
+        }
         val choices = root["choices"] as? JsonArray
         val choice = choices?.firstOrNull()?.let { runCatching { it.jsonObject }.getOrNull() }
         val delta = choice?.get("delta")?.let { runCatching { it.jsonObject }.getOrNull() }
