@@ -400,6 +400,7 @@ class DefaultAgentRuntime(
         stateMutex.withLock {
             val old = store.get(runId) ?: return@withLock
             if (old.status.isTerminal || old.status == status) return@withLock
+            if (status != AgentRunStatus.PAUSED && controls[runId]?.paused == true) return@withLock
             store.update(old.copy(
                 status = status,
                 updatedAtEpochMillis = clock().coerceAtLeast(old.updatedAtEpochMillis)
