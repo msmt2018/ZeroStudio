@@ -108,7 +108,7 @@ class TerminalRuntimeEventHubTest {
     @Test
     fun releaseRefusesToReclaimScopeWhileSubscriptionIsActive() = runBlocking {
         val hub = TerminalRuntimeEventHub()
-        val collector = launch {
+        val collector = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             hub.observe(SESSION_ID).collect { }
         }
         kotlinx.coroutines.yield()
