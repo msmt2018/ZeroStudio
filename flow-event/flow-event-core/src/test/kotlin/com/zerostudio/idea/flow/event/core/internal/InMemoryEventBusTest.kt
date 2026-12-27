@@ -237,15 +237,16 @@ class InMemoryEventBusTest {
     assertTrue(bus.publish(topic, Signal(1), metadata(scope)) is DeliveryResult.Accepted)
     received.await()
 
-    // The channelFlow rendezvous hand-off and SharedFlow buffer are separate bounded stages.
-    // Probe the actual admission boundary instead of assuming one configured capacity describes
-    // the complete in-flight pipeline.
-    var nextValue = 2
-    var result: DeliveryResult
-    do {
-      result = bus.tryPublish(topic, Signal(nextValue++), metadata(scope))
-    } while (result is DeliveryResult.Accepted && nextValue <= 8)
-    assertEquals(DeliveryResult.Rejected(RejectionReason.BUFFER_FULL), result)
+    // The first event is being processed by the slow collector. Exactly one additional
+    // event fits in the configured partition buffer; the next admission must be rejected.
+    assertEquals(
+      DeliveryResult.Accepted(1),
+      bus.tryPublish(topic, Signal(2), metadata(scope)),
+    )
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
+      bus.tryPublish(topic, Signal(3), metadata(scope)),
+    )
 
     collector.cancelAndJoin()
     bus.close()
