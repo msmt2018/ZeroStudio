@@ -20,8 +20,8 @@ class TerminalRuntimeEventHubTest {
     @Test
     fun broadcastsLifecycleEventToEveryActiveCollectorInTheSameSession() = runBlocking {
         val hub = TerminalRuntimeEventHub()
-        val first = async { hub.observe(SESSION_ID).first().payload }
-        val second = async { hub.observe(SESSION_ID).first().payload }
+        val first = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { hub.observe(SESSION_ID).first().payload }
+        val second = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { hub.observe(SESSION_ID).first().payload }
 
         val event = TerminalRuntimeDomainEvent.StateChanged(
             sessionId = SESSION_ID,
@@ -42,10 +42,10 @@ class TerminalRuntimeEventHubTest {
     fun isolatesDifferentSessionScopes() = runBlocking {
         val hub = TerminalRuntimeEventHub()
         val otherSessionEvent = CompletableDeferred<TerminalRuntimeDomainEvent>()
-        val otherCollector = launch {
+        val otherCollector = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             hub.observe(OTHER_SESSION_ID).collect { otherSessionEvent.complete(it.payload) }
         }
-        val target = async { hub.observe(SESSION_ID).first().payload }
+        val target = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { hub.observe(SESSION_ID).first().payload }
         val event = TerminalRuntimeDomainEvent.Exited(SESSION_ID, 0)
 
         assertEquals(DeliveryResult.Accepted(1), hub.publish(SESSION_ID, event))
@@ -61,7 +61,7 @@ class TerminalRuntimeEventHubTest {
         val hub = TerminalRuntimeEventHub(BufferPolicy(capacity = 1))
         val firstEventReceived = CompletableDeferred<Unit>()
         val releaseSlowCollector = CompletableDeferred<Unit>()
-        val collector = launch {
+        val collector = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             hub.observe(SESSION_ID).collect { envelope ->
                 if (envelope.payload is TerminalRuntimeDomainEvent.StateChanged &&
                     envelope.payload.revision == 1L
