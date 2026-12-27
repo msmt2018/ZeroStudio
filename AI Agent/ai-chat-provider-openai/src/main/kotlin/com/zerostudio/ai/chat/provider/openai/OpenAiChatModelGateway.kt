@@ -5,6 +5,7 @@ import com.zerostudio.ai.chat.model.ChatMessagePart
 import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatGenerationFailure
 import com.zerostudio.ai.chat.runtime.ChatGenerationOptions
+import com.zerostudio.ai.chat.runtime.ChatToolChoice
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
@@ -97,6 +98,8 @@ class OpenAiChatModelGateway private constructor(
             reasoningEffort = profile.protocolOptions["reasoningEffort"]
                 ?.jsonPrimitive?.contentOrNull?.takeIf(String::isNotBlank),
             stream = true,
+            tools = request.openAiChatTools(),
+            toolChoice = request.openAiToolChoice(),
             includeUsage = true
         )
         provider.stream(profile, nativeRequest) { event ->
@@ -152,6 +155,8 @@ class OpenAiChatModelGateway private constructor(
             temperature = request.options.temperature,
             topP = request.options.topP,
             stream = true,
+            tools = request.openAiResponsesTools(),
+            toolChoice = request.openAiToolChoice(),
             store = false
         )
         provider.stream(profile, nativeRequest) { event ->
@@ -190,6 +195,45 @@ class OpenAiChatModelGateway private constructor(
             }
         }
     }
+
+    private fun ChatModelRequest.openAiChatTools(): JsonArray? =
+        tools.takeIf(List<*>::isNotEmpty)?.let { definitions ->
+            buildJsonArray {
+                definitions.forEach { definition ->
+                    add(buildJsonObject {
+                        put("type", "function")
+                        put("function", buildJsonObject {
+                            put("name", definition.name)
+                            put("description", definition.description)
+                            put("parameters", definition.inputSchema)
+                            put("strict", definition.strict)
+                        })
+                    })
+                }
+            }
+        }
+
+    private fun ChatModelRequest.openAiResponsesTools(): JsonArray? =
+        tools.takeIf(List<*>::isNotEmpty)?.let { definitions ->
+            buildJsonArray {
+                definitions.forEach { definition ->
+                    add(buildJsonObject {
+                        put("type", "function")
+                        put("name", definition.name)
+                        put("description", definition.description)
+                        put("parameters", definition.inputSchema)
+                        put("strict", definition.strict)
+                    })
+                }
+            }
+        }
+
+    private fun ChatModelRequest.openAiToolChoice(): JsonElement? =
+        if (tools.isEmpty()) null else when (toolChoice) {
+            ChatToolChoice.NONE -> JsonPrimitive("none")
+            ChatToolChoice.AUTO -> JsonPrimitive("auto")
+            ChatToolChoice.REQUIRED -> JsonPrimitive("required")
+        }
 
     private fun chatMessages(messages: List<ChatMessage>, systemPrompt: String?): JsonArray = buildJsonArray {
         systemPrompt?.takeIf(String::isNotBlank)?.let { prompt ->
