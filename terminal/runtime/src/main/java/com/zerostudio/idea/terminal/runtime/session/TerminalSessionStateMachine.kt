@@ -15,6 +15,7 @@ class TerminalSessionStateMachine(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Any()
+    private var sessionGeneration = 0L
     private val mutableSnapshot = MutableStateFlow(TerminalSessionSnapshot())
     val snapshot: StateFlow<TerminalSessionSnapshot> = mutableSnapshot.asStateFlow()
 
@@ -26,11 +27,13 @@ class TerminalSessionStateMachine(
             require(current.phase == TerminalSessionPhase.IDLE || current.isTerminal) {
                 "A session is already active: ${current.sessionId}"
             }
+            check(sessionGeneration < Long.MAX_VALUE) { "Session generation exhausted" }
+            sessionGeneration += 1L
             val now = clock()
             TerminalSessionSnapshot(
                 sessionId = sessionId,
                 rootfsId = rootfsId,
-                revision = 1L,
+                revision = sessionGeneration,
                 phase = TerminalSessionPhase.CREATED,
                 message = "Session created",
                 createdAtEpochMillis = now,
