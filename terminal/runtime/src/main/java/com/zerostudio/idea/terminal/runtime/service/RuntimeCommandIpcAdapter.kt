@@ -21,6 +21,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -43,6 +46,7 @@ class RuntimeCommandIpcAdapter(
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val commands = ConcurrentHashMap<String, CommandBinding>()
+    private val lifecycleLock = Any()
     private val closed = AtomicBoolean(false)
 
     fun handle(message: Message) {
@@ -136,33 +140,45 @@ class RuntimeCommandIpcAdapter(
         val commandId = handle.commandId.value
         val owner = replyTo.binder
         val binding = CommandBinding(owner, handle.commandId, null)
-        check(commands.putIfAbsent(commandId, binding) == null) {
-            "Duplicate command identifier"
-        }
-        binding.job = scope.launch {
-            try {
-                val outputJob = launch {
-                    handle.output.collect { event -> sendOutput(replyTo, event) }
+        val registered = synchronized(lifecycleLock) {
+            if (closed.get()) {
+                false
+            } else {
+                check(commands.putIfAbsent(commandId, binding) == null) {
+                    "Duplicate command identifier"
                 }
-                val result = handle.result.first()
-                outputJob.join()
-                val message = Message.obtain(null, RuntimeIpcProtocol.MSG_COMMAND_RESULT)
-                message.data = Bundle().apply {
-                    putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId)
-                    putString(RuntimeIpcProtocol.KEY_EXECUTION_PHASE, result.phase.name)
-                    result.exitStatus?.let { putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, it) }
-                    putLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES, result.stdoutBytes)
-                    putLong(RuntimeIpcProtocol.KEY_STDERR_BYTES, result.stderrBytes)
-                    putBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED, result.outputTruncated)
-                    putString(RuntimeIpcProtocol.KEY_ERROR_CODE, result.errorCode)
-                    putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, result.errorMessage)
-                    putLong(RuntimeIpcProtocol.KEY_COMPLETED_AT, result.completedAtEpochMillis)
+                binding.job = scope.launch {
+                    try {
+                        val outputJob = launch {
+                            handle.output.collect { event -> sendOutput(replyTo, event) }
+                        }
+                        val result = handle.result.first()
+                        outputJob.join()
+                        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_COMMAND_RESULT)
+                        message.data = Bundle().apply {
+                            putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId)
+                            putString(RuntimeIpcProtocol.KEY_EXECUTION_PHASE, result.phase.name)
+                            result.exitStatus?.let { putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, it) }
+                            putLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES, result.stdoutBytes)
+                            putLong(RuntimeIpcProtocol.KEY_STDERR_BYTES, result.stderrBytes)
+                            putBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED, result.outputTruncated)
+                            putString(RuntimeIpcProtocol.KEY_ERROR_CODE, result.errorCode)
+                            putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, result.errorMessage)
+                            putLong(RuntimeIpcProtocol.KEY_COMPLETED_AT, result.completedAtEpochMillis)
+                        }
+                        send(replyTo, message)
+                    } finally {
+                        commands.remove(commandId, binding)
+                    }
                 }
-                send(replyTo, message)
-                commands.remove(commandId, binding)
-            } finally {
-                commands.remove(commandId, binding)
+                true
             }
+        }
+        if (!registered) {
+            withContext(NonCancellable) {
+                runCatching { executor.cancel(handle.commandId) }
+            }
+            throw CancellationException("Terminal runtime closed while command was starting")
         }
         sendResult(replyTo, request) {
             putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
@@ -238,14 +254,17 @@ class RuntimeCommandIpcAdapter(
      */
     suspend fun closeAndJoin() {
         if (!closed.compareAndSet(false, true)) return
-        val activeBindings = commands.values.toList()
+        val activeBindings = synchronized(lifecycleLock) {
+            if (!closed.compareAndSet(false, true)) return
+            commands.values.toList()
+        }
         activeBindings.forEach { it.job?.cancel() }
         activeBindings.forEach { binding ->
             runCatching { executor.cancel(binding.commandId) }
         }
         activeBindings.mapNotNull { it.job }.joinAll()
         commands.clear()
-        scope.cancel()
+        scope.coroutineContext[Job]?.cancelAndJoin()
     }
 
     /**
