@@ -2,10 +2,12 @@ package com.zerostudio.idea.terminal.runtime.rootfs
 
 import android.content.Context
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
 import com.zerostudio.idea.terminal.runtime.backend.chroot.ChrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.proot.ProotBackend
+import com.zerostudio.idea.terminal.runtime.backend.proroot.RuntimeProRootInstaller
 import com.zerostudio.idea.terminal.runtime.rootfs.bootstrap.RuntimeRootfsBootstrapperRegistry
 import java.io.File
 import java.util.UUID
@@ -48,6 +50,9 @@ class RuntimeRootfsBootstrapCoordinator(
                 "Unsupported Rootfs distribution for initialization: ${metadata["ID"].orEmpty()}",
             )
         val backend = backendRegistry.require(backendId)
+        if (backend.id == TerminalBackendId.PROROOT) {
+            RuntimeProRootInstaller.installFromPackage(appContext)
+        }
         val script = bootstrapper.bootstrapScript()
         onProgress(
             RuntimeRootfsInstallProgress(
