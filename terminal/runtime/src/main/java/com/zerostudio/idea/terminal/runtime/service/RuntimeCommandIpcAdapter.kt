@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
@@ -142,23 +143,22 @@ class RuntimeCommandIpcAdapter(
                 val outputJob = launch {
                     handle.output.collect { event -> sendOutput(replyTo, event) }
                 }
-                handle.result.collect { result ->
-                    outputJob.join()
-                    val message = Message.obtain(null, RuntimeIpcProtocol.MSG_COMMAND_RESULT)
-                    message.data = Bundle().apply {
-                        putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId)
-                        putString(RuntimeIpcProtocol.KEY_EXECUTION_PHASE, result.phase.name)
-                        result.exitStatus?.let { putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, it) }
-                        putLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES, result.stdoutBytes)
-                        putLong(RuntimeIpcProtocol.KEY_STDERR_BYTES, result.stderrBytes)
-                        putBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED, result.outputTruncated)
-                        putString(RuntimeIpcProtocol.KEY_ERROR_CODE, result.errorCode)
-                        putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, result.errorMessage)
-                        putLong(RuntimeIpcProtocol.KEY_COMPLETED_AT, result.completedAtEpochMillis)
-                    }
-                    send(replyTo, message)
-                    commands.remove(commandId, binding)
+                val result = handle.result.first()
+                outputJob.join()
+                val message = Message.obtain(null, RuntimeIpcProtocol.MSG_COMMAND_RESULT)
+                message.data = Bundle().apply {
+                    putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId)
+                    putString(RuntimeIpcProtocol.KEY_EXECUTION_PHASE, result.phase.name)
+                    result.exitStatus?.let { putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, it) }
+                    putLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES, result.stdoutBytes)
+                    putLong(RuntimeIpcProtocol.KEY_STDERR_BYTES, result.stderrBytes)
+                    putBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED, result.outputTruncated)
+                    putString(RuntimeIpcProtocol.KEY_ERROR_CODE, result.errorCode)
+                    putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, result.errorMessage)
+                    putLong(RuntimeIpcProtocol.KEY_COMPLETED_AT, result.completedAtEpochMillis)
                 }
+                send(replyTo, message)
+                commands.remove(commandId, binding)
             } finally {
                 commands.remove(commandId, binding)
             }
