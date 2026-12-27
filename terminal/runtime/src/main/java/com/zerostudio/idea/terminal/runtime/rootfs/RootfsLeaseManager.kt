@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Lock acquisition is serialized per Rootfs, not globally, so a blocked writer
  * for one distribution cannot stall unrelated sessions.
  */
-class RootfsLeaseManager(linuxSystemDirectory: File) {
+class RootfsLeaseManager(linuxSystemDirectory: File) : RuntimeRootfsLeaseProvider {
     private val lockDirectory = File(linuxSystemDirectory.canonicalFile, ".runtime-locks")
 
     init {
@@ -35,7 +35,7 @@ class RootfsLeaseManager(linuxSystemDirectory: File) {
      * A Rootfs currently being installed is rejected so this can be called from
      * the terminal service's session-creation path without risking an ANR.
      */
-    fun acquireShared(rootfsId: String): Lease = acquire(rootfsId, shared = true, wait = false)
+    override fun acquireShared(rootfsId: String): Lease = acquire(rootfsId, shared = true, wait = false)
 
     /** Acquires exclusive ownership; callers must invoke this from an IO thread. */
     fun acquireExclusive(rootfsId: String): Lease = acquire(rootfsId, shared = false, wait = true)
