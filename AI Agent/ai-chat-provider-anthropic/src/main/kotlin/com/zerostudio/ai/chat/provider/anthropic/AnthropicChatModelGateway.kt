@@ -126,7 +126,7 @@ class AnthropicChatModelGateway(
             model = request.modelId,
             messages = messages,
             maxTokens = request.options.maxOutputTokens ?: DEFAULT_MAX_OUTPUT_TOKENS,
-            system = system?.let(::JsonPrimitive),
+            system = system?.let { JsonPrimitive(it) },
             stopSequences = request.options.stopSequences,
             temperature = request.options.temperature,
             topP = request.options.topP,
@@ -233,8 +233,8 @@ class AnthropicChatModelGateway(
                 ?: error("Anthropic returned a tool_use block without an ID")
             val name = block.name ?: call?.name
                 ?: error("Anthropic returned a tool_use block without a name")
-            val arguments = block.input.asJsonObject()
-                ?: call?.arguments()
+            val arguments = call?.arguments()
+                ?: block.input.asJsonObject()
                 ?: error("Anthropic tool_use input is not a complete JSON object")
             emit(ChatModelEvent.ToolCall(id, name, arguments, id))
         }
@@ -280,10 +280,10 @@ class AnthropicChatModelGateway(
         val partialJson = StringBuilder()
 
         fun arguments(): JsonObject? {
-            val source = input ?: partialJson.toString().takeIf(String::isNotBlank)?.let {
+            val parsedPartial = partialJson.toString().takeIf(String::isNotBlank)?.let {
                 runCatching { Json.parseToJsonElement(it) }.getOrNull()
             }
-            return source as? JsonObject
+            return (parsedPartial ?: input) as? JsonObject
         }
     }
 
