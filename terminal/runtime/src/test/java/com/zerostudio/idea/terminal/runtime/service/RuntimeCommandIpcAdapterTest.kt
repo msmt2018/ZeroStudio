@@ -191,7 +191,8 @@ class RuntimeCommandIpcAdapterTest {
 
         executeGate.complete(Unit)
         closeJob.await()
-        assertEquals(listOf("command-1"), executor.cancelled)
+        val startedCommandId = requireNotNull(executor.executed.single().commandId).value
+        assertEquals(listOf(startedCommandId), executor.cancelled)
     }
 
     @Test
