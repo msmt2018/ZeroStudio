@@ -149,7 +149,7 @@ class DefaultAgentRuntimeTest {
         toolExecutor: () -> Unit,
         permissionDecision: AgentPermissionDecision = AgentPermissionDecision.ALLOW
     ): DefaultAgentRuntime {
-        val descriptor = AgentToolDescriptor(
+        val toolDescriptor = AgentToolDescriptor(
             id = AgentToolId("workspace.read"),
             version = "1",
             title = "Read workspace file",
@@ -172,7 +172,7 @@ class DefaultAgentRuntimeTest {
             requiresApproval = permissionDecision == AgentPermissionDecision.REQUIRE_APPROVAL
         )
         val tool = object : AgentTool {
-            override val descriptor = descriptor
+            override val descriptor: AgentToolDescriptor = toolDescriptor
             override suspend fun execute(
                 invocation: AgentToolInvocation,
                 context: AgentToolExecutionContext
@@ -182,7 +182,7 @@ class DefaultAgentRuntimeTest {
             }
         }
         val registry = object : AgentToolRegistry {
-            override fun descriptors() = listOf(descriptor)
+            override fun descriptors() = listOf(toolDescriptor)
             override fun find(toolId: AgentToolId) = tool.takeIf { it.descriptor.id == toolId }
             override suspend fun register(tool: AgentTool) = Unit
             override suspend fun unregister(toolId: AgentToolId) = Unit
@@ -190,7 +190,7 @@ class DefaultAgentRuntimeTest {
         val permissionGate = object : AgentPermissionGate {
             override suspend fun evaluate(request: AgentPermissionRequest) =
                 when (permissionDecision) {
-                    AgentPermissionDecision.ALLOW -> AgentPermissionResult(AgentPermissionDecision.ALLOW, "Allowed", grantedCapabilities = descriptor.requiredCapabilities)
+                    AgentPermissionDecision.ALLOW -> AgentPermissionResult(AgentPermissionDecision.ALLOW, "Allowed", grantedCapabilities = toolDescriptor.requiredCapabilities)
                     AgentPermissionDecision.DENY -> AgentPermissionResult(AgentPermissionDecision.DENY, "Denied by test")
                     AgentPermissionDecision.REQUIRE_APPROVAL -> AgentPermissionResult(
                         AgentPermissionDecision.REQUIRE_APPROVAL,
