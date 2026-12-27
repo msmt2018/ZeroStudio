@@ -212,7 +212,21 @@ class RuntimeCommandExecutorImpl(
             exitStatus = runCatching { run.process.awaitExit() }.getOrNull()
         } finally {
             withContext(NonCancellable) {
-                collector.join()
+                val outputDrained = withTimeoutOrNull(OUTPUT_DRAIN_GRACE_MILLIS) {
+                    collector.join()
+                    true
+                } ?: false
+                if (!outputDrained) {
+                    truncated = true
+                    terminalPhase = RuntimeExecutionPhase.FAILED
+                    errorCode = "COMMAND_OUTPUT_NOT_CONSUMED"
+                    errorMessage = "Command output consumer did not drain the bounded output channel"
+                }
+                run.output.close()
+                if (!outputDrained) {
+                    collector.cancel()
+                    collector.join()
+                }
                 try {
                     run.process.closeStdin()
                     run.process.close()
@@ -221,7 +235,6 @@ class RuntimeCommandExecutorImpl(
                     errorCode = "COMMAND_CLEANUP_UNCONFIRMED"
                     errorMessage = error.message ?: "Command process cleanup could not be confirmed"
                 }
-                run.output.close()
                 val result = RuntimeCommandResult(
                     commandId = run.commandId,
                     phase = terminalPhase,
@@ -302,6 +315,7 @@ class RuntimeCommandExecutorImpl(
     private companion object {
         const val OUTPUT_BUFFER_CAPACITY = 128
         const val PROCESS_EXIT_GRACE_MILLIS = 10_000L
+        const val OUTPUT_DRAIN_GRACE_MILLIS = 1_000L
         const val MAX_COMPLETED_RESULTS = 256
     }
 }
