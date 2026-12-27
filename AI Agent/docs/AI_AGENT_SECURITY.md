@@ -58,7 +58,7 @@ Provider profiles contain only opaque UUID credential references. Secret values 
 - Bind each ciphertext to its credential UUID as authenticated additional data.
 - Encrypt labels, credential kind, timestamps, expiry and secret together; filenames expose only random UUIDs.
 - Never include credentials in provider JSON, prompts, tool arguments, run events, crash reports or logs.
-- Resolve secrets only at the transport boundary and never retain them beyond the request scope.
+- Resolve long-lived provider secrets only at the transport boundary. OAuth access tokens may be retained only in a process-local cache bounded by their expiry and refresh skew; never persist them as durable credentials or expose them to the model.
 - Expired credentials resolve as unavailable. Key loss, invalidation or corrupt ciphertext must fail closed.
 - Key rotation requires an explicit decrypt-and-reencrypt migration. Never silently replace a missing key when encrypted records already exist.
 - The current ProviderCredentialResolver API returns immutable Strings; zeroization of that returned value cannot be guaranteed. Do not log or cache it. A byte-oriented transport contract is a follow-up hardening item.
@@ -72,4 +72,5 @@ OAuth refresh-token records use the explicit kind `oauth-refresh-token`. `Refres
 - The Google OAuth client uses authorization-code exchange with PKCE S256, a cryptographically random state and offline access. The caller must validate the returned state before exchanging the authorization code.
 - Refresh tokens are long-lived credentials. Persist them only through the encrypted vault in an environment that is authorized to retain them. Persist a rotated refresh token before returning the associated access token.
 - Android user authorization must use Google's supported Android authorization APIs. Follow Google's guidance to exchange authorization codes on a backend and retain long-lived refresh tokens server-side; do not treat the host ADC chain as an Android login mechanism.
-- OAuth error messages and logs must never include response bodies, authorization codes, refresh tokens or client secrets.
+- OAuth error messages and logs must never include response bodies, authorization codes, refresh tokens or client secrets. Sensitive token/result DTOs must redact `toString()` output.
+- `GoogleOAuthCredentialManager` persists only refresh tokens, exposes the standard `ProviderCredentialResolver` bridge, and revokes the remote token before deleting its encrypted record.
