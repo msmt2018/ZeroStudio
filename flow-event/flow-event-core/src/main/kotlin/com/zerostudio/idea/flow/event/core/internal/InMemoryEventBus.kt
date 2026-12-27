@@ -365,23 +365,46 @@ public class InMemoryEventBus(
         acquired
       } ?: return@channelFlow
 
+      val pendingEvents = Channel<EventEnvelope<T>>(Channel.RENDEZVOUS)
+      val deliveryAcks = Channel<Unit>(Channel.RENDEZVOUS)
       try {
         val eventJob = launch(start = CoroutineStart.UNDISPATCHED) {
           activeStream.events.collect { envelope ->
             EventValidation.validateEnvelope(topic, envelope)
-            send(envelope)
+            pendingEvents.send(envelope)
+            deliveryAcks.receive()
           }
         }
 
         try {
-          select<Unit> {
-            eventJob.onJoin { }
-            activeStream.closedSignal.onAwait { eventJob.cancel() }
+          var collecting = true
+          while (collecting) {
+            collecting = select {
+              pendingEvents.onReceiveCatching { result ->
+                val envelope = result.getOrNull()
+                if (envelope == null) {
+                  false
+                } else {
+                  // Acknowledge only after downstream emit returns. This prevents the
+                  // forwarding coroutine from consuming one extra SharedFlow slot.
+                  send(envelope)
+                  deliveryAcks.send(Unit)
+                  true
+                }
+              }
+              activeStream.closedSignal.onAwait {
+                eventJob.cancel()
+                false
+              }
+              eventJob.onJoin { false }
+            }
           }
         } finally {
           eventJob.cancelAndJoin()
         }
       } finally {
+        pendingEvents.cancel()
+        deliveryAcks.cancel()
         releaseStream(key, activeStream)
         synchronized(lock) {
           activeUpstreamCollectors--
