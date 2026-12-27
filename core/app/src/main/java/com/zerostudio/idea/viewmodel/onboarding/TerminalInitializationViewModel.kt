@@ -220,6 +220,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     }
   }
   @Volatile private var backgroundOperationActive = false
+  @Volatile private var viewModelCleared = false
 
 
   init {
@@ -550,10 +551,12 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
           operation(report)
         } finally {
           backgroundOperationActive = false
+          if (viewModelCleared) sessionController.close()
         }
       }
     } catch (error: Exception) {
       backgroundOperationActive = false
+      if (viewModelCleared) sessionController.close()
       throw error
     }
   }
@@ -571,6 +574,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   override fun onCleared() {
+    viewModelCleared = true
     deploymentClient.close()
     terminalClient.close()
     if (backgroundOperationActive) {
