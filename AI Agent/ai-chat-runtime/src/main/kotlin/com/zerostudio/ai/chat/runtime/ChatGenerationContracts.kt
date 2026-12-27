@@ -1,0 +1,126 @@
+package com.zerostudio.ai.chat.runtime
+
+import com.zerostudio.ai.chat.context.ChatContextBudget
+import com.zerostudio.ai.chat.context.ChatContextItem
+import com.zerostudio.ai.chat.model.ChatMessage
+import com.zerostudio.ai.chat.model.ConversationId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+
+@Serializable
+data class ChatGenerationOptions(
+    val temperature: Double? = null,
+    val topP: Double? = null,
+    val maxOutputTokens: Long? = null,
+    val stopSequences: List<String> = emptyList(),
+    val metadata: Map<String, String> = emptyMap()
+) {
+    init {
+        require(temperature == null || temperature in 0.0..2.0)
+        require(topP == null || topP in 0.0..1.0)
+        require(maxOutputTokens == null || maxOutputTokens > 0)
+    }
+}
+
+data class ChatModelRequest(
+    val conversationId: ConversationId,
+    val providerId: String,
+    val modelId: String,
+    val systemPrompt: String?,
+    val messages: List<ChatMessage>,
+    val context: List<ChatModelContext>,
+    val options: ChatGenerationOptions
+)
+
+data class ChatModelContext(
+    val id: String,
+    val content: String,
+    val sourceKind: String,
+    val trust: String,
+    val sourceId: String,
+    val revision: String?,
+    val contentSha256: String
+)
+
+sealed interface ChatModelEvent {
+    data class TextDelta(val text: String) : ChatModelEvent
+    data class ReasoningDelta(val text: String, val redacted: Boolean = false) : ChatModelEvent
+    data class ToolCall(
+        val callId: String,
+        val name: String,
+        val arguments: JsonObject,
+        val providerCallId: String? = null
+    ) : ChatModelEvent
+    data class ToolResult(
+        val callId: String,
+        val name: String,
+        val content: String,
+        val isError: Boolean = false
+    ) : ChatModelEvent
+    data class Usage(
+        val inputTokens: Long,
+        val outputTokens: Long,
+        val totalTokens: Long = inputTokens + outputTokens,
+        val cachedInputTokens: Long? = null,
+        val reasoningTokens: Long? = null
+    ) : ChatModelEvent
+    data class Completed(val finishReason: String? = null) : ChatModelEvent
+    data class Failed(
+        val code: String,
+        val message: String,
+        val retryable: Boolean = false,
+        val httpStatus: Int? = null,
+        val requestId: String? = null
+    ) : ChatModelEvent
+}
+
+/** Provider adapters implement this SPI and preserve protocol-specific semantics before emitting events. */
+fun interface ChatModelGateway {
+    fun generate(request: ChatModelRequest): Flow<ChatModelEvent>
+}
+
+@Serializable
+data class ChatGenerationFailure(
+    val code: String,
+    val message: String,
+    val retryable: Boolean,
+    val httpStatus: Int? = null,
+    val requestId: String? = null
+)
+
+sealed interface ChatGenerationOutcome {
+    val assistantMessageId: String
+
+    data class Succeeded(
+        override val assistantMessageId: String,
+        val finishReason: String?,
+        val inputTokens: Long?,
+        val outputTokens: Long?
+    ) : ChatGenerationOutcome
+
+    data class Failed(
+        override val assistantMessageId: String,
+        val failure: ChatGenerationFailure
+    ) : ChatGenerationOutcome
+
+    data class Cancelled(override val assistantMessageId: String) : ChatGenerationOutcome
+}
+
+data class StartChatGeneration(
+    val conversationId: ConversationId,
+    val providerId: String,
+    val modelId: String,
+    val systemPrompt: String? = null,
+    val contextItems: List<ChatContextItem> = emptyList(),
+    val contextBudget: ChatContextBudget,
+    val options: ChatGenerationOptions = ChatGenerationOptions(),
+    val nowEpochMillis: Long,
+    val assistantMessageId: String? = null
+) {
+    init {
+        require(providerId.isNotBlank() && modelId.isNotBlank())
+        require(nowEpochMillis >= 0)
+        require(assistantMessageId == null || assistantMessageId.isNotBlank())
+    }
+}
