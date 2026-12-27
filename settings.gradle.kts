@@ -151,6 +151,10 @@ rootProject.name = "ZeroStudio"
 // ZeroStudio AI Agent platform. Human-facing source directory intentionally contains a space.
 include(":ai-agent:api")
 project(":ai-agent:api").projectDir = file("AI Agent/ai-agent-api")
+include(":ai-agent:credential")
+project(":ai-agent:credential").projectDir = file("AI Agent/ai-credential")
+include(":ai-agent:credential-android")
+project(":ai-agent:credential-android").projectDir = file("AI Agent/ai-credential-android")
 include(":ai-agent:provider-api")
 project(":ai-agent:provider-api").projectDir = file("AI Agent/ai-provider-api")
 include(":ai-agent:provider-discovery")
