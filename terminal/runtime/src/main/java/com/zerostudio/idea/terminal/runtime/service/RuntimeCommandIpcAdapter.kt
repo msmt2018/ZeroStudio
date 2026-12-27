@@ -6,6 +6,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeClientId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
@@ -43,6 +44,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class RuntimeCommandIpcAdapter(
     private val executor: RuntimeCommandExecutor,
     dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+    private val authorizationProvider: RuntimeBackendAuthorizationProvider? = null,
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val commands = ConcurrentHashMap<String, CommandBinding>()
@@ -117,12 +119,33 @@ class RuntimeCommandIpcAdapter(
         }
         val backendId = request.getString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID)
             ?.takeIf(String::isNotBlank)
+        val commandId = RuntimeCommandId.new()
+        val clientId = RuntimeClientId(
+            "ipc-" + Integer.toHexString(System.identityHashCode(replyTo.binder)),
+        )
+        val backendAuthorizationToken = if (backendId.equals("chroot", ignoreCase = true)) {
+            val provider = authorizationProvider
+                ?: throw IllegalStateException("Chroot command authorization provider is unavailable")
+            val authorization = provider.authorizeChrootCommand(
+                userConfirmed = request.getBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, false),
+                rootfsId = rootfsId,
+                commandId = commandId,
+                clientId = clientId,
+            )
+            if (!authorization.authorized || authorization.authorizationToken.isNullOrBlank()) {
+                throw com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException.PermissionRequired(
+                    "The root manager did not authorize this Chroot command",
+                )
+            }
+            authorization.authorizationToken
+        } else null
 
-        // Chroot command authorization is intentionally not inferred from a
-        // session authorization token. The executor's supervisor rejects it.
         val handle = executor.execute(
             RuntimeCommandRequest(
                 rootfsId = rootfsId,
+                commandId = commandId,
+                clientId = clientId,
+                backendAuthorizationToken = backendAuthorizationToken,
                 executable = executable,
                 arguments = arguments,
                 workingDirectory = request.getString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY)
@@ -137,14 +160,17 @@ class RuntimeCommandIpcAdapter(
                 backendId = backendId,
             )
         )
-        val commandId = handle.commandId.value
+        check(handle.commandId == commandId) {
+            "Runtime command executor returned an identifier different from the authorized command"
+        }
+        val commandIdValue = handle.commandId.value
         val owner = replyTo.binder
         val binding = CommandBinding(owner, handle.commandId, null)
         val registered = synchronized(lifecycleLock) {
             if (closed.get()) {
                 false
             } else {
-                check(commands.putIfAbsent(commandId, binding) == null) {
+                check(commands.putIfAbsent(commandIdValue, binding) == null) {
                     "Duplicate command identifier"
                 }
                 binding.job = scope.launch {
@@ -156,7 +182,7 @@ class RuntimeCommandIpcAdapter(
                         outputJob.join()
                         val message = Message.obtain(null, RuntimeIpcProtocol.MSG_COMMAND_RESULT)
                         message.data = Bundle().apply {
-                            putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId)
+                            putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandIdValue)
                             putString(RuntimeIpcProtocol.KEY_EXECUTION_PHASE, result.phase.name)
                             result.exitStatus?.let { putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, it) }
                             putLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES, result.stdoutBytes)
@@ -168,7 +194,7 @@ class RuntimeCommandIpcAdapter(
                         }
                         send(replyTo, message)
                     } finally {
-                        commands.remove(commandId, binding)
+                        commands.remove(commandIdValue, binding)
                     }
                 }
                 true
@@ -182,7 +208,7 @@ class RuntimeCommandIpcAdapter(
         }
         sendResult(replyTo, request) {
             putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
-            putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId)
+            putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandIdValue)
         }
     }
 
