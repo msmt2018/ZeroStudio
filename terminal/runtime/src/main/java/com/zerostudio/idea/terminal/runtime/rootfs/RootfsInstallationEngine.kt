@@ -22,17 +22,16 @@ import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
 /**
- * Adapts the existing Workspace Rootfs installer to the runtime deployment port.
+ * Owns the complete Rootfs deployment pipeline inside terminal:runtime.
  *
- * The installer retains its resumable download, SHA256SUMS verification, safe
- * tar extraction, staging/rollback and distribution bootstrap behavior. The
- * bundled PRoot shell runner is an installation-only helper, not the selected
- * interactive session backend. Registered sessions remain independently
- * selectable as PRoot, PRORoot or Chroot.
+ * Archive download/resume, checksum verification, safe tar extraction,
+ * transactional activation, filesystem patching, distro bootstrap and final
+ * integrity verification are runtime-owned. Bootstrap commands are launched
+ * through the selected PRoot, PRORoot or explicitly authorized Chroot backend.
  *
  * An exclusive Rootfs lease covers installation, activation and final integrity
- * verification. Session processes use shared leases for the lifetime of their
- * PRoot process trees, preventing replacement while a guest is running.
+ * verification. Session processes use shared leases for their complete process
+ * lifetimes, preventing replacement while a guest is running.
  */
 class RootfsInstallationEngine(
     context: Context,
@@ -64,7 +63,7 @@ class RootfsInstallationEngine(
     ): DeploymentEngineResult = coroutineScope {
         validateRequest(request)
 
-        val orphanedChrootMarkers = File(applicationContext.filesDir, TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS)
+        val orphanedChrootMarkers = File(File(applicationContext.filesDir, "files"), TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS)
             .listFiles()
             .orEmpty()
             .filter { it.isFile && it.name.endsWith(".mntns") }
