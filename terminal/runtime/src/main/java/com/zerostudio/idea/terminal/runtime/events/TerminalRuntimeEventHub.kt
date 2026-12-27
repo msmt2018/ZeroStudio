@@ -11,7 +11,6 @@ import com.zerostudio.idea.flow.event.core.model.ScopeId
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
 import java.io.Closeable
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.onCompletion
 
 /**
  * Low-frequency, immutable lifecycle facts for one terminal session.
@@ -58,10 +57,7 @@ class TerminalRuntimeEventHub(
 
     fun observe(sessionId: String): Flow<EventEnvelope<TerminalRuntimeDomainEvent>> {
         val scopeId = scopeId(sessionId)
-        return bus.events(TOPIC, scopeId).onCompletion {
-            // A release requested while collectors are active is retried by the final collector.
-            bus.releaseScope(scopeId)
-        }
+        return bus.events(TOPIC, scopeId)
     }
 
     suspend fun publish(
