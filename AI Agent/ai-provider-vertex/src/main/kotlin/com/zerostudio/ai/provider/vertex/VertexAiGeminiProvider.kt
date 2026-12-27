@@ -272,7 +272,14 @@ private class VertexGeminiStreamAggregator(
                         runCatching { value.jsonPrimitive.content }.getOrNull()
                             ?.let { onEvent(GeminiStreamEvent.TextDelta(candidate.index, it)) }
                     }
-                    candidate.functionCalls.forEach { onEvent(GeminiStreamEvent.FunctionCall(candidate.index, it)) }
+                    obj["functionCall"]?.let { callElement ->
+                        val call = runCatching { callElement.jsonObject }.getOrNull()
+                        if (call != null) {
+                            candidate.functionCalls.firstOrNull { it.raw == call }?.let {
+                                onEvent(GeminiStreamEvent.FunctionCall(candidate.index, it))
+                            }
+                        }
+                    }
                 }
             }
         usage?.let { onEvent(GeminiStreamEvent.Usage(it)) }
