@@ -134,7 +134,9 @@ class TerminalRuntimeShellTransport(
 
     override suspend fun stop(sessionId: String) = client.stopSession(sessionId)
 
-    override fun release(sessionId: String) = client.releaseSessionEvents(sessionId)
+    override fun release(sessionId: String) {
+        client.releaseSessionEvents(sessionId)
+    }
 }
 
 private class RuntimeShellSessionImpl(
