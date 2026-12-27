@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.io.File
-import java.security.MessageDigest
+import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
@@ -98,22 +98,20 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   private fun resolveSelectedArtifact(state: TerminalInitializationUiState): ResolvedRootfsArtifact? {
     val entry = catalogEntries.firstOrNull { it.url == state.selectedVersion } ?: return null
-    val digest = MessageDigest.getInstance("SHA-256")
-      .digest(entry.url.toByteArray(Charsets.UTF_8))
-      .take(6)
-      .joinToString("") { "%02x".format(it) }
-    val rootfsIdValue = "${entry.distribution}-${entry.release}-${entry.profile}-${entry.architecture}-$digest"
-      .replace(Regex("[^A-Za-z0-9._-]"), "-")
-    val rootfsId = runCatching { RootfsId(rootfsIdValue) }.getOrNull() ?: return null
-    val archiveUrl = entry.url.substringBefore('?').substringBefore('#')
-    val archiveFileName = archiveUrl.substringAfterLast('/').takeIf { it.isNotBlank() } ?: return null
+    val descriptor = RootfsArchiveResolver.resolve(entry.url, Build.SUPPORTED_ABIS) ?: return null
+    if (entry.distribution != descriptor.distribution ||
+      entry.release != descriptor.release ||
+      entry.architecture != descriptor.architecture ||
+      entry.profile != descriptor.profile
+    ) return null
+    val rootfsId = runCatching { RootfsId(descriptor.rootfsId) }.getOrNull() ?: return null
     return ResolvedRootfsArtifact(
       rootfsId = rootfsId,
-      distribution = entry.distribution,
-      release = entry.release,
-      architecture = entry.architecture,
-      archiveUrl = entry.url,
-      archiveFileName = archiveFileName,
+      distribution = descriptor.distribution,
+      release = descriptor.release,
+      architecture = descriptor.architecture,
+      archiveUrl = descriptor.archiveUrl,
+      archiveFileName = descriptor.archiveFileName,
     )
   }
 
