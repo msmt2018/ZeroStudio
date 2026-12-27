@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.sync.withLock
 
 /**
@@ -17,7 +18,7 @@ class InMemoryAgentRunStore : AgentRunStore {
     private val mutex = Mutex()
     private val snapshots = linkedMapOf<AgentRunId, AgentRunSnapshot>()
     private val histories = linkedMapOf<AgentRunId, MutableList<AgentEventEnvelope>>()
-    private val streams = linkedMapOf<AgentRunId, MutableSharedFlow<AgentEventEnvelope>>()
+    private val streams = ConcurrentHashMap<AgentRunId, MutableSharedFlow<AgentEventEnvelope>>()
 
     override suspend fun create(snapshot: AgentRunSnapshot) = mutex.withLock {
         check(snapshot.runId !in snapshots) { "Agent run already exists: ${snapshot.runId.value}" }
