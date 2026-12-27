@@ -20,6 +20,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -27,11 +28,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.children
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.joinAll
 import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
 
@@ -52,6 +56,7 @@ class RuntimeSessionIpcAdapter(
     private val ptyHandles = ConcurrentHashMap<String, RuntimePtyHandle>()
     private val subscriptions = ConcurrentHashMap<String, Subscription>()
     private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val closeCompletion = CompletableDeferred<Unit>()
 
     fun handle(message: Message) {
         if (closed.get()) {
@@ -432,15 +437,37 @@ class RuntimeSessionIpcAdapter(
         if (value != null) putInt(key, value)
     }
 
+    suspend fun closeAndJoin() {
+        if (!closed.compareAndSet(false, true)) {
+            closeCompletion.await()
+            return
+        }
+        try {
+            val ownerJob = scope.coroutineContext[Job]
+            val currentJob = currentCoroutineContext()[Job]
+            val children = ownerJob?.children
+                ?.filter { it !== currentJob }
+                ?.toList()
+                .orEmpty()
+            children.forEach { it.cancel() }
+            children.joinAll()
+
+            subscriptions.clear()
+            ptyHandles.values.toList().forEach { handle ->
+                runCatching { handle.close() }
+            }
+            ptyHandles.clear()
+            sessionHandles.clear()
+            runCatching { authorizationProvider.close() }
+        } finally {
+            scope.cancel()
+            closeCompletion.complete(Unit)
+        }
+    }
+
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
-        subscriptions.values.forEach { it.job.cancel() }
-        subscriptions.clear()
-        ptyHandles.values.forEach { runCatching { it.close() } }
-        ptyHandles.clear()
-        sessionHandles.clear()
-        authorizationProvider.close()
-        scope.cancel()
+        if (closed.get()) return
+        scope.launch { closeAndJoin() }
     }
 
     private data class Subscription(
