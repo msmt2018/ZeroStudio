@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -26,7 +27,7 @@ interface ChatConversationDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: ConversationEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(entity: ConversationEntity)
 
     @Query("DELETE FROM chat_conversations WHERE id = :id")
@@ -50,7 +51,7 @@ interface ChatMessageDao {
     """)
     suspend fun page(conversationId: String, beforeSequence: Long?, limit: Int): List<MessageEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(entity: MessageEntity)
 
     @Query("""
@@ -70,6 +71,6 @@ interface ChatAttachmentDao {
     @Query("SELECT * FROM chat_attachments WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): AttachmentEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(entity: AttachmentEntity)
 }
