@@ -106,7 +106,7 @@ class RuntimePtyControllerImpl(
         private val owner: RuntimePtyControllerImpl,
     ) : RuntimePtyHandle {
         private val attached = AtomicBoolean(false)
-        private val eventBus = MutableSharedFlow<PtyEvent>(replay = CLIENT_EVENT_BUFFER)
+        private val eventBus = MutableSharedFlow<PtyEvent>(replay = MAX_RETAINED_FRAMES + 1)
         override val events: Flow<PtyEvent> = eventBus.asSharedFlow()
 
         override suspend fun attach(lastOutputSequence: Long) {
@@ -184,7 +184,7 @@ class RuntimePtyControllerImpl(
 
         private fun replayLocked(client: ClientHandle, lastSequence: Long) {
             val first = history.firstOrNull()?.sequence ?: nextSequence
-            if (lastSequence + 1L < first) {
+            if (lastSequence < first - 1L) {
                 client.deliver(PtyEvent.OutputGap(first))
             }
             history.asSequence()
