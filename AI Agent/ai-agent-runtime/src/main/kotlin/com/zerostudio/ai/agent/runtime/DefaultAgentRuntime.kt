@@ -19,10 +19,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -421,11 +424,21 @@ class DefaultAgentRuntime(
     }
 
     private fun AgentToolResult.bounded(maxOutputBytes: Long): AgentToolResult {
-        val maxChars = maxOutputBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        if (content.toByteArray(Charsets.UTF_8).size <= maxOutputBytes) return this
-        var end = minOf(content.length, maxChars)
-        while (end > 0 && content.substring(0, end).toByteArray(Charsets.UTF_8).size > maxOutputBytes) end--
-        return copy(content = content.substring(0, end), truncated = true)
+        val bytes = content.toByteArray(Charsets.UTF_8)
+        if (bytes.size.toLong() <= maxOutputBytes) return this
+        var end = maxOutputBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val decoder = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        while (end > 0) {
+            try {
+                val safeContent = decoder.reset().decode(ByteBuffer.wrap(bytes, 0, end)).toString()
+                return copy(content = safeContent, truncated = true)
+            } catch (_: java.nio.charset.CharacterCodingException) {
+                end--
+            }
+        }
+        return copy(content = "", truncated = true)
     }
 
     override fun close() {
