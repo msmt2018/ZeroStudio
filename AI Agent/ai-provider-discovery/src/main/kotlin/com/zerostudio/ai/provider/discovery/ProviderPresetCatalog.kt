@@ -64,7 +64,14 @@ object ProviderPresetCatalog {
      */
     val all: List<ProviderPreset> = listOf(
         compatible("rikkahub", "RikkaHub", "https://api.rikka-ai.com/v1"),
-        compatible("openai", "OpenAI", "https://api.openai.com/v1", "https://openai.com"),
+        preset(
+            "openai",
+            "OpenAI",
+            "https://api.openai.com/v1",
+            ProviderProtocol.OPENAI_CHAT_COMPLETIONS,
+            ProviderAuthentication(ProviderAuthType.BEARER),
+            "https://openai.com"
+        ),
         preset(
             "anthropic",
             "Anthropic Claude",
