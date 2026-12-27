@@ -29,6 +29,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSource
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -43,9 +45,13 @@ class OpenAiProviderException(
 
 class OpenAiChatCompletionsProvider(
     private val client: OkHttpClient,
-    private val credentials: ProviderCredentialResolver
-) : ProviderAdapter {
+    private val credentials: ProviderCredentialResolver,
     override val protocol: ProviderProtocol = ProviderProtocol.OPENAI_CHAT_COMPLETIONS
+) : ProviderAdapter {
+    init {
+        require(protocol == ProviderProtocol.OPENAI_CHAT_COMPLETIONS ||
+            protocol == ProviderProtocol.OPENAI_COMPATIBLE)
+    }
 
     suspend fun complete(
         provider: ProviderProfile,
@@ -53,7 +59,7 @@ class OpenAiChatCompletionsProvider(
     ): OpenAiChatCompletion = withContext(Dispatchers.IO) {
         validate(provider, request)
         val httpRequest = buildRequest(provider, request.copy(stream = false))
-        execute(httpRequest) { response ->
+        configuredClient(provider, streaming = false).newCall(httpRequest).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw httpFailure(response, body)
             if (body.isBlank()) throw OpenAiProviderException(response.code, "Provider returned an empty response")
@@ -68,7 +74,7 @@ class OpenAiChatCompletionsProvider(
         onEvent: suspend (OpenAiStreamEvent) -> Unit
     ) = withContext(Dispatchers.IO) {
         validate(provider, request)
-        val call = configuredClient(provider).newCall(
+        val call = configuredClient(provider, streaming = true).newCall(
             buildRequest(provider, request.copy(stream = true))
         )
         val job = currentCoroutineContext()[Job]
@@ -90,8 +96,8 @@ class OpenAiChatCompletionsProvider(
     }
 
     private suspend fun validate(provider: ProviderProfile, request: OpenAiChatRequest) {
-        require(provider.protocol == protocol || provider.protocol == ProviderProtocol.OPENAI_COMPATIBLE) {
-            "Chat Completions adapter cannot serve ${provider.protocol}"
+        require(provider.protocol == protocol) {
+            "Chat Completions adapter for $protocol cannot serve ${provider.protocol}"
         }
         require(provider.enabled) { "Provider is disabled" }
         require(request.messages.isNotEmpty())
@@ -161,12 +167,14 @@ class OpenAiChatCompletionsProvider(
         return result.build()
     }
 
-    private fun configuredClient(provider: ProviderProfile): OkHttpClient =
-        client.newBuilder()
-            .connectTimeout(provider.endpoint.connectTimeoutMillis, TimeUnit.MILLISECONDS)
-            .callTimeout(0, TimeUnit.MILLISECONDS)
-            .readTimeout(0, TimeUnit.MILLISECONDS)
-            .build()
+    private fun configuredClient(
+        provider: ProviderProfile,
+        streaming: Boolean
+    ): OkHttpClient = client.newBuilder()
+        .connectTimeout(provider.endpoint.connectTimeoutMillis, TimeUnit.MILLISECONDS)
+        .callTimeout(if (streaming) 0 else provider.endpoint.requestTimeoutMillis, TimeUnit.MILLISECONDS)
+        .readTimeout(if (streaming) 0 else provider.endpoint.requestTimeoutMillis, TimeUnit.MILLISECONDS)
+        .build()
 
     private fun buildPayload(request: OpenAiChatRequest): JsonObject = buildJsonObject {
         put("model", request.model)
@@ -185,16 +193,7 @@ class OpenAiChatCompletionsProvider(
         request.customBody.forEach { (key, value) -> put(key, value) }
     }
 
-    private inline fun <T> execute(
-        request: Request,
-        block: (Response) -> T
-    ): T = configuredClientForRequest(request).newCall(request).execute().use(block)
 
-    private fun configuredClientForRequest(request: Request): OkHttpClient =
-        client.newBuilder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .callTimeout(0, TimeUnit.MILLISECONDS)
-            .build()
 
     private suspend fun consumeSse(
         source: BufferedSource,
