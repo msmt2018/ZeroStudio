@@ -229,6 +229,8 @@ class RuntimePtyControllerImpl(
                 isClosed = true
                 exitStatus = exitCode
                 clients.toList().forEach { it.deliver(PtyEvent.Closed(exitCode)) }
+                sessions.remove(sessionId.value, this)
+                collector?.cancel()
             }
         }
 
