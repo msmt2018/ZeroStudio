@@ -5,6 +5,10 @@ import android.os.IBinder
 import android.os.Message
 import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.backend.chroot.RootAccessRequester
+import com.zerostudio.idea.terminal.runtime.backend.chroot.RootAccessResult
+import com.zerostudio.idea.terminal.runtime.backend.chroot.RootAccessStatus
+import java.io.File
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandHandle
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
@@ -67,6 +71,60 @@ class RuntimeCommandIpcAdapterTest {
         assertTrue(sentByOwner.isNotEmpty())
 
         adapter.closeAndJoin()
+    }
+
+    @Test
+    fun chrootCommandRequiresExplicitConsentAndReceivesScopedAuthorization() = runTest {
+        val executor = FakeCommandExecutor()
+        var rootRequests = 0
+        val provider = RuntimeBackendAuthorizationProvider(
+            rootAccessRequester = RootAccessRequester { confirmed, _ ->
+                rootRequests += 1
+                assertTrue(confirmed)
+                RootAccessResult(
+                    status = RootAccessStatus.GRANTED,
+                    suExecutable = File("/system/bin/su"),
+                    effectiveUid = 0,
+                    diagnostic = "granted",
+                )
+            },
+        )
+        val adapter = RuntimeCommandIpcAdapter(
+            executor,
+            StandardTestDispatcher(testScheduler),
+            provider,
+        )
+        val sent = CopyOnWriteArrayList<Message>()
+        val replyTo = messenger(mock<IBinder>(), sent)
+
+        adapter.handle(executeMessage(replyTo).apply {
+            data = Bundle(data).apply {
+                putString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID, "chroot")
+            }
+        })
+        runCurrent()
+
+        assertEquals(0, rootRequests)
+        assertTrue(sent.any { it.what == RuntimeIpcProtocol.MSG_ERROR })
+        assertTrue(executor.executed.isEmpty())
+
+        sent.clear()
+        adapter.handle(executeMessage(replyTo).apply {
+            data = Bundle(data).apply {
+                putString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID, "chroot")
+                putBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, true)
+            }
+        })
+        runCurrent()
+
+        assertEquals(1, rootRequests)
+        assertEquals("chroot", executor.lastRequest?.backendId)
+        assertTrue(!executor.lastRequest?.backendAuthorizationToken.isNullOrBlank())
+        assertTrue(executor.lastRequest?.commandId != null)
+        assertTrue(executor.lastRequest?.clientId != null)
+
+        adapter.closeAndJoin()
+        provider.close()
     }
 
     @Test
@@ -211,13 +269,17 @@ class RuntimeCommandIpcAdapterTest {
         val output = Channel<RuntimeOutputEvent>(Channel.UNLIMITED)
         val result = MutableSharedFlow<RuntimeCommandResult>(replay = 1)
         val cancelled = CopyOnWriteArrayList<String>()
+        val executed = CopyOnWriteArrayList<RuntimeCommandRequest>()
         val executeStarted = CompletableDeferred<Unit>()
         var executeGate: CompletableDeferred<Unit>? = null
+        val lastRequest: RuntimeCommandRequest?
+            get() = executed.lastOrNull()
 
         override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle {
+            executed += request
             executeStarted.complete(Unit)
             executeGate?.let { gate -> withContext(NonCancellable) { gate.await() } }
-            val commandId = RuntimeCommandId("command-1")
+            val commandId = request.commandId ?: RuntimeCommandId("command-1")
             return object : RuntimeCommandHandle {
                 override val commandId: RuntimeCommandId = commandId
                 override val output: Flow<RuntimeOutputEvent> = this@FakeCommandExecutor.output.receiveAsFlow()
