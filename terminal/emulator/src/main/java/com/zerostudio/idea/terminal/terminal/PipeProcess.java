@@ -146,22 +146,46 @@ public final class PipeProcess implements Closeable {
     }
 
     private void waitLoop() {
-        try {
-            exitCode = JNI.waitFor(processId);
-            terminateRemainingGroup();
-        } catch (Throwable error) {
-            listener.onError(processId, "Command process waiter failed", error);
-        } finally {
-            closeStdin();
-            closeOutputDescriptors();
-            exited.countDown();
-            join(stdoutReader);
-            join(stderrReader);
-            if (stdoutReader.isAlive() || stderrReader.isAlive()) {
-                listener.onError(processId, "Command output readers did not terminate", null);
-            } else {
-                listener.onExited(processId, exitCode);
+        boolean waitConfirmed = false;
+        while (!waitConfirmed) {
+            try {
+                int status = JNI.waitFor(processId);
+                if (status == Integer.MIN_VALUE) {
+                    listener.onError(processId, "waitpid did not confirm command process exit; retaining pipe descriptors", null);
+                    Thread.sleep(1_000L);
+                    continue;
+                }
+                exitCode = status;
+                waitConfirmed = true;
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                listener.onError(processId, "Command process waiter was interrupted; exit remains unconfirmed", interrupted);
+                return;
+            } catch (Throwable error) {
+                listener.onError(processId, "Command process waiter failed; exit remains unconfirmed", error);
+                try {
+                    Thread.sleep(1_000L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
             }
+        }
+        try {
+            terminateRemainingGroup();
+        } catch (IOException error) {
+            listener.onError(processId, "Command descendants could not be confirmed dead", error);
+            return;
+        }
+        closeStdin();
+        closeOutputDescriptors();
+        exited.countDown();
+        join(stdoutReader);
+        join(stderrReader);
+        if (stdoutReader.isAlive() || stderrReader.isAlive()) {
+            listener.onError(processId, "Command output readers did not terminate", null);
+        } else {
+            listener.onExited(processId, exitCode);
         }
     }
 
