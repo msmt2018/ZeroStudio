@@ -141,7 +141,7 @@ class EncryptedCredentialStore(
                 ciphertext.fill(0)
             }
             try {
-                decode(plaintext)
+                decode(plaintext, id)
             } finally {
                 plaintext.fill(0)
             }
@@ -178,7 +178,7 @@ class EncryptedCredentialStore(
             output.toByteArray()
         }
 
-    private fun decode(plaintext: ByteArray): CredentialValue =
+    private fun decode(plaintext: ByteArray, id: CredentialId): CredentialValue =
         DataInputStream(ByteArrayInputStream(plaintext)).use { data ->
             val label = data.readUTF()
             val kind = data.readUTF()
@@ -197,8 +197,7 @@ class EncryptedCredentialStore(
             try {
                 CredentialValue(
                     metadata = CredentialMetadata(
-                        id = CredentialIdHolder.current
-                            ?: throw IllegalStateException("Credential identity missing"),
+                        id = id,
                         label = label,
                         kind = kind,
                         createdAtEpochMillis = created,
@@ -211,19 +210,6 @@ class EncryptedCredentialStore(
                 secretBytes.fill(0)
             }
         }
-
-    private fun decrypt(id: CredentialId, blob: ByteArray): CredentialValue {
-        CredentialIdHolder.current = id
-        return try {
-            decrypt(id, blob)
-        } finally {
-            CredentialIdHolder.current = null
-        }
-    }
-
-    private object CredentialIdHolder {
-        var current: CredentialId? = null
-    }
 
     private companion object {
         const val FORMAT_VERSION = 1
