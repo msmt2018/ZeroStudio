@@ -369,7 +369,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             if (clientClosed.value) return@channelFlow
             coroutineScope {
                 val collector = launch(start = CoroutineStart.UNDISPATCHED) {
-                    sharedFlow.collect { send(it) }
+                    sharedFlow.collect { event -> send(copyForSubscriber(event)) }
                 }
                 clientClosed.filter { it }.first()
                 collector.cancelAndJoin()
@@ -389,7 +389,10 @@ class TerminalRuntimeClient(context: Context) : Closeable {
      */
     fun releaseSessionEvents(sessionId: String): Boolean {
         require(sessionId.isNotBlank())
-        val compatibilityReleased = synchronized(sessionFlowLock) {
+        val domainReleased = domainEventHub.release(sessionId)
+        if (!domainReleased) return false
+
+        return synchronized(sessionFlowLock) {
             val flow = sessionEventFlows[sessionId]
             if (flow == null) {
                 true
@@ -400,8 +403,6 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                 true
             }
         }
-        val domainReleased = domainEventHub.release(sessionId)
-        return compatibilityReleased && domainReleased
     }
 
     suspend fun writeInput(sessionId: String, bytes: ByteArray) {
@@ -661,8 +662,14 @@ class TerminalRuntimeClient(context: Context) : Closeable {
      */
     private fun publishSessionEvent(sessionId: String, event: TerminalRuntimeEvent) {
         val flow = synchronized(sessionFlowLock) { sessionEventFlows[sessionId] } ?: return
-        runBlocking { flow.emit(event) }
+        runBlocking { flow.emit(copyForSubscriber(event)) }
     }
+
+    private fun copyForSubscriber(event: TerminalRuntimeEvent): TerminalRuntimeEvent =
+        when (event) {
+            is TerminalRuntimeEvent.Output -> event.copy(bytes = event.bytes.copyOf())
+            else -> event
+        }
 
     private fun commandOutputFlow(commandId: String): MutableSharedFlow<RuntimeOutputEvent> {
         registerCommandFlow(commandId)
