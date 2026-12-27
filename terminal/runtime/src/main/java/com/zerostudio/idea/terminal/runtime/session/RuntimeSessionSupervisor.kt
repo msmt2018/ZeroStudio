@@ -87,7 +87,7 @@ class RuntimeSessionSupervisor(
     override suspend fun create(request: RuntimeSessionRequest): RuntimeSessionHandle =
         operationMutex.withLock {
             check(!closed.get()) { "Terminal runtime supervisor is closed" }
-            val sessionId = RuntimeSessionId(UUID.randomUUID().toString())
+            val sessionId = request.sessionId ?: RuntimeSessionId(UUID.randomUUID().toString())
             val rootfs = requireRootfs(request.rootfsId.value)
             val machine = TerminalSessionStateMachine(clock)
             val resources = RuntimeResourceScope()
