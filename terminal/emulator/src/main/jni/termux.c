@@ -12,6 +12,7 @@
 #include <sys/ioctl.h>
 #include <sys/prctl.h>
 #include <sys/wait.h>
+#include <sys/resource.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -66,14 +67,6 @@ static int create_subprocess(JNIEnv* env,
     /** Set initial winsize. */
     struct winsize sz = { .ws_row = (unsigned short) rows, .ws_col = (unsigned short) columns, .ws_xpixel = (unsigned short) (columns * cell_width), .ws_ypixel = (unsigned short) (rows * cell_height)};
     ioctl(ptm, TIOCSWINSZ, &sz);
-
-    struct rlimit descriptor_limit;
-    long max_descriptor = 65536L;
-    if (getrlimit(RLIMIT_NOFILE, &descriptor_limit) == 0 &&
-        descriptor_limit.rlim_cur != RLIM_INFINITY) {
-        max_descriptor = descriptor_limit.rlim_cur > 1048576UL
-            ? 1048576L : (long) descriptor_limit.rlim_cur;
-    }
 
     pid_t pid = fork();
     if (pid < 0) {
@@ -457,7 +450,16 @@ JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_creat
         close_range_result = (int) syscall(__NR_close_range, 3U, UINT_MAX, 0U);
 #endif
         if (close_range_result != 0) {
-            for (long fd = STDERR_FILENO + 1L; fd < max_descriptor; ++fd) close((int) fd);
+            struct rlimit descriptor_limit;
+            long max_descriptor = 65536L;
+            if (getrlimit(RLIMIT_NOFILE, &descriptor_limit) == 0 &&
+                descriptor_limit.rlim_cur != RLIM_INFINITY) {
+                max_descriptor = descriptor_limit.rlim_cur > 1048576UL
+                    ? 1048576L : (long) descriptor_limit.rlim_cur;
+            }
+            for (long fd = STDERR_FILENO + 1L; fd < max_descriptor; ++fd) {
+                close((int) fd);
+            }
         }
         if (chdir(cwd_utf) != 0) _exit(126);
         execve(command_utf, argv, supplied_env);
