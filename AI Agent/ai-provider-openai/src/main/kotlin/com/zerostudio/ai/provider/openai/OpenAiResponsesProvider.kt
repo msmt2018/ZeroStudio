@@ -200,7 +200,7 @@ class OpenAiResponsesProvider(
         suspend fun dispatch(name: String?, payload: String) {
             if (payload.isBlank()) return
             if (payload == "[DONE]") {
-                if (!completed) onEvent(OpenAiResponsesEvent.Completed(null))
+                // A clean response.completed event or [DONE] sentinel is required; EOF alone is interruption.
                 completed = true
                 return
             }
