@@ -590,6 +590,10 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         isClosed = true
         pendingRequests.values.forEach { it.cancel() }
         pendingRequests.clear()
+        commandOutputs.clear()
+        commandResults.clear()
+        knownCommandIds.clear()
+        commandFlowOrder.clear()
         eventChannel.close()
         remoteMessenger = null
         if (isBound) {
