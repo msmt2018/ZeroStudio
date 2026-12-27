@@ -1,0 +1,221 @@
+package com.zerostudio.idea.terminal.runtime.session
+
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeClientId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeLifecyclePolicy
+import com.zerostudio.idea.terminal.runtime.api.RuntimeResourcePolicy
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionPurpose
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionRequest
+import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallStatus
+import com.zerostudio.idea.terminal.runtime.rootfs.RuntimeRootfsCatalog
+import com.zerostudio.idea.terminal.runtime.rootfs.RuntimeRootfsLeaseProvider
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.Closeable
+import java.util.concurrent.ConcurrentHashMap
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RuntimeSessionSupervisorTest {
+    @Test
+    fun successfulSessionRetainsLeaseUntilProcessExitAndPtyClose() = runTest {
+        val fixture = Fixture(testScheduler)
+        val handle = fixture.supervisor.create(fixture.request())
+        assertEquals(TerminalSessionPhase.RUNNING, fixture.supervisor.inspect(handle.sessionId)?.phase)
+        assertEquals(0, fixture.leases.closedCount)
+
+        handle.cancel()
+        advanceUntilIdle()
+
+        assertEquals(1, fixture.leases.closedCount)
+        assertTrue(fixture.factory.processes.single().closed)
+        assertEquals(TerminalSessionPhase.TERMINATED, fixture.supervisor.inspect(handle.sessionId)?.phase)
+        fixture.supervisor.close()
+        runCurrent()
+    }
+
+    @Test
+    fun factoryFailureReleasesLeaseAndPersistsFailedSession() = runTest {
+        val fixture = Fixture(testScheduler)
+        fixture.factory.launchFailure = IllegalStateException("backend unavailable")
+
+        var failed = false
+        try {
+            fixture.supervisor.create(fixture.request())
+        } catch (_: IllegalStateException) {
+            failed = true
+        }
+
+        assertTrue(failed)
+        assertEquals(1, fixture.leases.closedCount)
+        val record = fixture.store.list().single()
+        assertEquals(TerminalSessionPhase.FAILED, record.phase)
+        assertEquals("SESSION_START_FAILED", record.errorCode)
+        fixture.supervisor.close()
+        runCurrent()
+    }
+
+    @Test
+    fun cancelledStartupReleasesLeaseWhenNoProcessWasCreated() = runTest {
+        val fixture = Fixture(testScheduler)
+        fixture.factory.blockLaunch = true
+        val creation = async { fixture.supervisor.create(fixture.request()) }
+        runCurrent()
+        creation.cancel()
+        runCurrent()
+
+        assertTrue(creation.isCancelled)
+        assertEquals(1, fixture.leases.closedCount)
+        assertEquals(TerminalSessionPhase.FAILED, fixture.store.list().single().phase)
+        fixture.supervisor.close()
+        runCurrent()
+    }
+
+    @Test
+    fun executionTimeoutTerminatesProcessBeforeReleasingLease() = runTest {
+        val fixture = Fixture(testScheduler)
+        val request = fixture.request().copy(
+            resourcePolicy = RuntimeResourcePolicy(maxExecutionDurationMillis = 10L),
+        )
+        val handle = fixture.supervisor.create(request)
+
+        advanceTimeBy(11L)
+        advanceUntilIdle()
+
+        val snapshot = fixture.supervisor.inspect(handle.sessionId)
+        assertNotNull(snapshot)
+        assertEquals(TerminalSessionPhase.FAILED, snapshot?.phase)
+        assertEquals("SESSION_TIMEOUT", snapshot?.errorCode)
+        assertTrue(fixture.factory.processes.single().forceTerminated)
+        assertTrue(fixture.factory.processes.single().closed)
+        assertEquals(1, fixture.leases.closedCount)
+        fixture.supervisor.close()
+        runCurrent()
+    }
+
+    private class Fixture(
+        scheduler: kotlinx.coroutines.test.TestCoroutineScheduler,
+    ) {
+        val leases = FakeLeaseProvider()
+        val factory = FakeProcessFactory()
+        val store = InMemoryRecordStore()
+        private val rootfs = InstalledRootfs(
+            rootfsId = "ubuntu-noble-arm64",
+            distribution = "ubuntu",
+            release = "noble",
+            architecture = "arm64",
+            absolutePath = "/tmp/zerostudio-rootfs",
+            backendId = "proot",
+            status = RootfsInstallStatus.INSTALLED,
+            verified = true,
+            installedAtEpochMillis = 1L,
+        )
+        val supervisor = RuntimeSessionSupervisor(
+            rootfsRegistry = object : RuntimeRootfsCatalog {
+                override fun findInstalled(rootfsId: String): InstalledRootfs? =
+                    rootfs.takeIf { it.rootfsId == rootfsId }
+            },
+            rootfsLeaseManager = leases,
+            recordStore = store,
+            processFactory = factory,
+            dispatcher = StandardTestDispatcher(scheduler),
+            clock = { scheduler.currentTime + 1_000L },
+        )
+
+        fun request() = RuntimeSessionRequest(
+            rootfsId = RootfsId(rootfs.rootfsId),
+            purpose = RuntimeSessionPurpose.INTERACTIVE,
+            lifecycle = RuntimeLifecyclePolicy.ServiceOwned,
+            clientId = RuntimeClientId("supervisor-test"),
+            sessionId = RuntimeSessionId("session-${store.list().size + 1}"),
+        )
+    }
+
+    private class FakeLeaseProvider : RuntimeRootfsLeaseProvider {
+        var closedCount = 0
+            private set
+
+        override fun acquireShared(rootfsId: String): Closeable = Closeable {
+            closedCount += 1
+        }
+    }
+
+    private class FakeProcessFactory : RuntimeSessionProcessFactory {
+        val processes = ArrayList<FakeProcess>()
+        var launchFailure: Throwable? = null
+        var blockLaunch: Boolean = false
+
+        override suspend fun launch(
+            sessionId: RuntimeSessionId,
+            request: RuntimeSessionRequest,
+            rootfs: InstalledRootfs,
+        ): RuntimeSessionProcess {
+            launchFailure?.let { throw it }
+            if (blockLaunch) awaitCancellation()
+            return FakeProcess().also(processes::add)
+        }
+
+        override suspend fun attach(
+            record: RuntimeSessionRecord,
+            rootfs: InstalledRootfs,
+        ): RuntimeSessionProcess? = null
+
+        override suspend fun terminateOrphan(record: RuntimeSessionRecord): Boolean = true
+    }
+
+    private class FakeProcess : RuntimeSessionProcess {
+        private val exit = CompletableDeferred<Int?>()
+        override val identity = LinuxProcessIdentity(
+            processId = 42,
+            parentProcessId = 1,
+            processGroupId = 42,
+            startTimeTicks = 100L,
+        )
+        var gracefulTerminated = false
+            private set
+        var forceTerminated = false
+            private set
+        var closed = false
+            private set
+
+        override suspend fun awaitExit(): Int? = exit.await()
+
+        override suspend fun terminate(graceful: Boolean) {
+            if (graceful) gracefulTerminated = true else forceTerminated = true
+            exit.complete(if (graceful) 0 else -9)
+        }
+
+        override fun close() {
+            closed = true
+        }
+    }
+
+    private class InMemoryRecordStore : RuntimeSessionRecordStore {
+        private val records = ConcurrentHashMap<String, RuntimeSessionRecord>()
+
+        override fun get(sessionId: RuntimeSessionId): RuntimeSessionRecord? = records[sessionId.value]
+
+        override fun list(): List<RuntimeSessionRecord> = records.values.toList()
+
+        override fun put(record: RuntimeSessionRecord) {
+            val previous = records[record.sessionId]
+            require(previous == null || record.revision > previous.revision ||
+                (record.revision == previous.revision && record == previous))
+            records[record.sessionId] = record
+        }
+
+        override fun remove(sessionId: RuntimeSessionId): Boolean = records.remove(sessionId.value) != null
+    }
+}
