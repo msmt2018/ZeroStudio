@@ -17,10 +17,10 @@ class LinuxProcessIdentityReaderTest {
 
             val identity = LinuxProcessIdentityReader.read(pid, procRoot)
 
-            assertEquals(pid, identity?.processId)
-            assertEquals(100, identity?.parentProcessId)
-            assertEquals(200, identity?.processGroupId)
-            assertEquals(987654L, identity?.startTimeTicks)
+            assertEquals(pid, identity?.processId ?: -1)
+            assertEquals(100, identity?.parentProcessId ?: -1)
+            assertEquals(200, identity?.processGroupId ?: -1)
+            assertEquals(987654L, identity?.startTimeTicks ?: -1L)
         } finally {
             procRoot.deleteRecursively()
         }
