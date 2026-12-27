@@ -29,6 +29,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -38,8 +39,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -354,7 +354,7 @@ public class InMemoryEventBus(
       check(!closed) { "Event bus is closed" }
     }
 
-    return channelFlow {
+    return flow {
       val key = TopicScopeKey(topic.id, scopeId, mode)
       val activeStream = synchronized(lock) {
         val acquired = acquireStream(topic, scopeId, subscriptionScope, mode)
@@ -363,48 +363,52 @@ public class InMemoryEventBus(
           activeUpstreamByScope[scopeId] = (activeUpstreamByScope[scopeId] ?: 0) + 1
         }
         acquired
-      } ?: return@channelFlow
+      } ?: return@flow
 
-      val pendingEvents = Channel<EventEnvelope<T>>(Channel.RENDEZVOUS)
-      val deliveryAcks = Channel<Unit>(Channel.RENDEZVOUS)
       try {
-        val eventJob = launch(start = CoroutineStart.UNDISPATCHED) {
-          activeStream.events.collect { envelope ->
-            EventValidation.validateEnvelope(topic, envelope)
-            pendingEvents.send(envelope)
-            deliveryAcks.receive()
-          }
-        }
-
-        try {
-          var collecting = true
-          while (collecting) {
-            collecting = select {
-              pendingEvents.onReceiveCatching { result ->
-                val envelope = result.getOrNull()
-                if (envelope == null) {
-                  false
-                } else {
-                  // Acknowledge only after downstream emit returns. This prevents the
-                  // forwarding coroutine from consuming one extra SharedFlow slot.
-                  send(envelope)
-                  deliveryAcks.send(Unit)
-                  true
-                }
-              }
-              activeStream.closedSignal.onAwait {
-                eventJob.cancel()
-                false
-              }
-              eventJob.onJoin { false }
+        coroutineScope {
+          val pendingEvents = Channel<EventEnvelope<T>>(Channel.RENDEZVOUS)
+          val deliveryAcks = Channel<Unit>(Channel.RENDEZVOUS)
+          val eventJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            activeStream.events.collect { envelope ->
+              EventValidation.validateEnvelope(topic, envelope)
+              pendingEvents.send(envelope)
+              deliveryAcks.receive()
             }
           }
-        } finally {
-          eventJob.cancelAndJoin()
+
+          try {
+            var collecting = true
+            while (collecting) {
+              collecting = select {
+                pendingEvents.onReceiveCatching { result ->
+                  val envelope = result.getOrNull()
+                  if (envelope == null) {
+                    false
+                  } else {
+                    // This is a direct flow emission, not a channelFlow hand-off. The
+                    // acknowledgement is sent only after the caller's collector returns,
+                    // so the upstream SharedFlow collector cannot consume another buffered
+                    // event while downstream processing is still in progress.
+                    emit(envelope)
+                    deliveryAcks.send(Unit)
+                    true
+                  }
+                }
+                activeStream.closedSignal.onAwait {
+                  eventJob.cancel()
+                  false
+                }
+                eventJob.onJoin { false }
+              }
+            }
+          } finally {
+            eventJob.cancelAndJoin()
+            pendingEvents.cancel()
+            deliveryAcks.cancel()
+          }
         }
       } finally {
-        pendingEvents.cancel()
-        deliveryAcks.cancel()
         releaseStream(key, activeStream)
         synchronized(lock) {
           activeUpstreamCollectors--
@@ -414,7 +418,7 @@ public class InMemoryEventBus(
           else activeUpstreamByScope[scopeId] = remaining
         }
       }
-    }.buffer(Channel.RENDEZVOUS)
+    }
   }
 
   /**
