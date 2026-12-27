@@ -124,3 +124,12 @@ data class StartChatGeneration(
         require(assistantMessageId == null || assistantMessageId.isNotBlank())
     }
 }
+
+
+/** Combines the trusted system instruction with already-sanitized, provenance-delimited context. */
+fun ChatModelRequest.systemPromptWithContext(): String? {
+    val contextBlock = context.joinToString("\n\n") { it.content }.takeIf(String::isNotBlank)
+    return listOfNotNull(systemPrompt?.takeIf(String::isNotBlank), contextBlock)
+        .joinToString("\n\n")
+        .takeIf(String::isNotBlank)
+}
