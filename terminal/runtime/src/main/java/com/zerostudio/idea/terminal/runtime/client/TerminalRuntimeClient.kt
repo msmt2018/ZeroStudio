@@ -109,6 +109,8 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     private val knownCommandIds = ConcurrentHashMap.newKeySet<String>()
     private val commandFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val subscriptions = ConcurrentHashMap<String, Long>()
+    private val sessionEventFlows = ConcurrentHashMap<String, MutableSharedFlow<TerminalRuntimeEvent>>()
+    private val sessionFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val eventChannel = Channel<TerminalRuntimeEvent>(capacity = EVENT_BUFFER_CAPACITY)
     private val mutableSessionStates = MutableStateFlow<Map<String, TerminalSessionSnapshot>>(emptyMap())
 
@@ -241,6 +243,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             putInt(RuntimeIpcProtocol.KEY_ROWS, sessionRequest.rows)
             putInt(RuntimeIpcProtocol.KEY_COLUMNS, sessionRequest.columns)
         }
+        sessionEventFlow(sessionRequest.sessionId)
         subscriptions.putIfAbsent(sessionRequest.sessionId, 0L)
         return TerminalSessionStartResult(
             sessionId = response.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: sessionRequest.sessionId,
@@ -325,6 +328,21 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
         }
         subscriptions.remove(sessionId)
+    }
+
+    /**
+     * Returns a replaying, session-scoped event stream. Unlike [events], this
+     * stream is broadcast to its collectors and does not consume events from
+     * other runtime-client subscribers.
+     */
+    fun observeSessionEvents(sessionId: String): Flow<TerminalRuntimeEvent> {
+        require(sessionId.isNotBlank())
+        return sessionEventFlow(sessionId).asSharedFlow()
+    }
+
+    fun releaseSessionEvents(sessionId: String) {
+        sessionEventFlows.remove(sessionId)
+        sessionFlowOrder.remove(sessionId)
     }
 
     suspend fun writeInput(sessionId: String, bytes: ByteArray) {
@@ -439,19 +457,25 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                             current
                         }
                     }
-                    emitEvent(TerminalRuntimeEvent.StateChanged(snapshot))
+                    val event = TerminalRuntimeEvent.StateChanged(snapshot)
+                    publishSessionEvent(sessionId, event)
+                    emitEvent(event)
                 }
                 RuntimeIpcProtocol.MSG_SESSION_OUTPUT -> {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
                     val sequence = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, 0L)
                     val bytes = data.getByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES) ?: return
                     subscriptions.compute(sessionId) { _, previous -> maxOf(previous ?: 0L, sequence) }
-                    emitEvent(TerminalRuntimeEvent.Output(sessionId, sequence, bytes))
+                    val event = TerminalRuntimeEvent.Output(sessionId, sequence, bytes)
+                    publishSessionEvent(sessionId, event)
+                    emitEvent(event)
                 }
                 RuntimeIpcProtocol.MSG_SESSION_OUTPUT_GAP -> {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
                     val first = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, 0L)
-                    emitEvent(TerminalRuntimeEvent.OutputGap(sessionId, first))
+                    val event = TerminalRuntimeEvent.OutputGap(sessionId, first)
+                    publishSessionEvent(sessionId, event)
+                    emitEvent(event)
                 }
                 RuntimeIpcProtocol.MSG_COMMAND_OUTPUT -> {
                     val commandId = data.getString(RuntimeIpcProtocol.KEY_COMMAND_ID) ?: return
@@ -508,10 +532,30 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                 }
                 RuntimeIpcProtocol.MSG_SESSION_EXITED -> {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
-                    emitEvent(TerminalRuntimeEvent.Exited(sessionId, data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)))
+                    val event = TerminalRuntimeEvent.Exited(sessionId, data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE))
+                    publishSessionEvent(sessionId, event)
+                    emitEvent(event)
                 }
             }
         }
+    }
+
+    private fun sessionEventFlow(sessionId: String): MutableSharedFlow<TerminalRuntimeEvent> {
+        if (!sessionEventFlows.containsKey(sessionId)) {
+            sessionFlowOrder.add(sessionId)
+        }
+        val flow = sessionEventFlows.computeIfAbsent(sessionId) {
+            MutableSharedFlow(replay = SESSION_EVENT_REPLAY, extraBufferCapacity = SESSION_EVENT_REPLAY)
+        }
+        while (sessionFlowOrder.size > MAX_RETAINED_SESSION_FLOWS) {
+            val expired = sessionFlowOrder.poll() ?: break
+            if (expired != sessionId) sessionEventFlows.remove(expired)
+        }
+        return flow
+    }
+
+    private fun publishSessionEvent(sessionId: String, event: TerminalRuntimeEvent) {
+        sessionEventFlows[sessionId]?.tryEmit(event)
     }
 
     private fun commandOutputFlow(commandId: String): MutableSharedFlow<RuntimeOutputEvent> {
@@ -594,6 +638,8 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         commandResults.clear()
         knownCommandIds.clear()
         commandFlowOrder.clear()
+        sessionEventFlows.clear()
+        sessionFlowOrder.clear()
         eventChannel.close()
         remoteMessenger = null
         if (isBound) {
@@ -615,6 +661,8 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         const val MAX_COMMAND_ARGUMENT_COUNT = 4096
         const val COMMAND_OUTPUT_REPLAY = 256
         const val MAX_RETAINED_COMMAND_FLOWS = 256
+        const val SESSION_EVENT_REPLAY = 256
+        const val MAX_RETAINED_SESSION_FLOWS = 128
         const val EVENT_BUFFER_CAPACITY = 64
         const val MAX_ARGUMENT_COUNT = 256
         const val MAX_ENVIRONMENT_COUNT = 256
