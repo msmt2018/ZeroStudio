@@ -24,12 +24,14 @@ data class GoogleOAuthClientConfig(
     val clientId: String,
     val clientSecret: String? = null,
     val authorizationEndpoint: String = GOOGLE_AUTHORIZATION_ENDPOINT,
-    val tokenEndpoint: String = GOOGLE_TOKEN_ENDPOINT
+    val tokenEndpoint: String = GOOGLE_TOKEN_ENDPOINT,
+    val revocationEndpoint: String = GOOGLE_REVOCATION_ENDPOINT
 ) {
     init {
         require(clientId.isNotBlank())
         require(isAllowedEndpoint(authorizationEndpoint))
         require(isAllowedEndpoint(tokenEndpoint))
+        require(isAllowedEndpoint(revocationEndpoint))
         require(clientSecret == null || clientSecret.isNotBlank())
     }
 
@@ -44,6 +46,7 @@ data class GoogleOAuthClientConfig(
 
         const val GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
         const val GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
+        const val GOOGLE_REVOCATION_ENDPOINT = "https://oauth2.googleapis.com/revoke"
     }
 }
 
@@ -139,6 +142,38 @@ class GoogleOAuthTokenClient(
             idToken = root.optionalString("id_token"),
             grantedScope = root.optionalString("scope")
         )
+    }
+
+    suspend fun revokeToken(token: String) = withContext(Dispatchers.IO) {
+        require(token.isNotBlank())
+        val call = client.newBuilder()
+            .callTimeout(30, TimeUnit.SECONDS)
+            .build()
+            .newCall(
+                Request.Builder()
+                    .url(config.revocationEndpoint)
+                    .post(FormBody.Builder().add("token", token).build())
+                    .header("Accept", "application/json")
+                    .build()
+            )
+        val cancellation = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+            if (cause != null) call.cancel()
+        }
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) {
+                    val errorBody = response.body?.string().orEmpty()
+                    val root = runCatching { JSON.parseToJsonElement(errorBody).jsonObject }.getOrNull()
+                    throw GoogleOAuthException(
+                        httpStatus = response.code,
+                        oauthError = root?.optionalString("error"),
+                        requestId = response.header("x-request-id") ?: response.header("x-guploader-uploadid")
+                    )
+                }
+            }
+        } finally {
+            cancellation?.dispose()
+        }
     }
 
     override suspend fun refresh(refreshToken: String): OAuthTokenRefreshResult =
