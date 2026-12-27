@@ -266,3 +266,195 @@ JNIEXPORT void JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_close(JNIE
 {
     close(fileDescriptor);
 }
+
+
+static void close_pipe_set(int pipes[3][2]) {
+    for (int index = 0; index < 3; ++index) {
+        if (pipes[index][0] >= 0) close(pipes[index][0]);
+        if (pipes[index][1] >= 0) close(pipes[index][1]);
+        pipes[index][0] = -1;
+        pipes[index][1] = -1;
+    }
+}
+
+static char** copy_java_string_array(JNIEnv* env, jobjectArray source) {
+    jsize count = source == NULL ? 0 : (*env)->GetArrayLength(env, source);
+    char** values = (char**) calloc((size_t) count + 1U, sizeof(char*));
+    if (values == NULL) {
+        throw_runtime_exception(env, "Unable to allocate native argument array");
+        return NULL;
+    }
+    for (jsize index = 0; index < count; ++index) {
+        jstring item = (jstring) (*env)->GetObjectArrayElement(env, source, index);
+        if (item == NULL) {
+            for (jsize cleanup = 0; cleanup < index; ++cleanup) free(values[cleanup]);
+            free(values);
+            throw_runtime_exception(env, "Native argument array contains null");
+            return NULL;
+        }
+        const char* utf = (*env)->GetStringUTFChars(env, item, NULL);
+        if (utf == NULL) {
+            (*env)->DeleteLocalRef(env, item);
+            for (jsize cleanup = 0; cleanup < index; ++cleanup) free(values[cleanup]);
+            free(values);
+            return NULL;
+        }
+        values[index] = strdup(utf);
+        (*env)->ReleaseStringUTFChars(env, item, utf);
+        (*env)->DeleteLocalRef(env, item);
+        if (values[index] == NULL) {
+            for (jsize cleanup = 0; cleanup <= index; ++cleanup) free(values[cleanup]);
+            free(values);
+            throw_runtime_exception(env, "Unable to copy native argument");
+            return NULL;
+        }
+    }
+    return values;
+}
+
+static void free_string_array(char** values) {
+    if (values == NULL) return;
+    for (char** item = values; *item != NULL; ++item) free(*item);
+    free(values);
+}
+
+/*
+ * Starts a non-interactive child in its own process group. The returned
+ * descriptors are stdin-write, stdout-read and stderr-read in the parent.
+ * The child receives a parent-death signal and never invokes a host shell.
+ */
+JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_createPipeSubprocess(
+        JNIEnv* env,
+        jclass TERMUX_UNUSED(clazz),
+        jstring command,
+        jstring working_directory,
+        jobjectArray arguments,
+        jobjectArray environment) {
+    if (command == NULL || working_directory == NULL) {
+        throw_runtime_exception(env, "Pipe process command and working directory are required");
+        return NULL;
+    }
+
+    const char* command_utf = (*env)->GetStringUTFChars(env, command, NULL);
+    if (command_utf == NULL) return NULL;
+    const char* cwd_utf = (*env)->GetStringUTFChars(env, working_directory, NULL);
+    if (cwd_utf == NULL) {
+        (*env)->ReleaseStringUTFChars(env, command, command_utf);
+        return NULL;
+    }
+
+    char** supplied_args = copy_java_string_array(env, arguments);
+    char** supplied_env = copy_java_string_array(env, environment);
+    if ((*env)->ExceptionCheck(env) || supplied_args == NULL || supplied_env == NULL) {
+        free_string_array(supplied_args);
+        free_string_array(supplied_env);
+        (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
+        (*env)->ReleaseStringUTFChars(env, command, command_utf);
+        return NULL;
+    }
+
+    size_t argument_count = 0;
+    while (supplied_args[argument_count] != NULL) ++argument_count;
+    char** argv = (char**) calloc(argument_count + 2U, sizeof(char*));
+    if (argv == NULL) {
+        free_string_array(supplied_args);
+        free_string_array(supplied_env);
+        (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
+        (*env)->ReleaseStringUTFChars(env, command, command_utf);
+        throw_runtime_exception(env, "Unable to allocate pipe process argv");
+        return NULL;
+    }
+    argv[0] = strdup(command_utf);
+    for (size_t index = 0; index < argument_count; ++index) argv[index + 1U] = supplied_args[index];
+    free(supplied_args);
+    if (argv[0] == NULL) {
+        free(argv);
+        free_string_array(supplied_env);
+        (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
+        (*env)->ReleaseStringUTFChars(env, command, command_utf);
+        throw_runtime_exception(env, "Unable to copy pipe process executable");
+        return NULL;
+    }
+
+    int pipes[3][2] = {{-1, -1}, {-1, -1}, {-1, -1}};
+    for (int index = 0; index < 3; ++index) {
+        if (pipe(pipes[index]) != 0) {
+            close_pipe_set(pipes);
+            free(argv[0]);
+            for (size_t item = 1; item <= argument_count; ++item) free(argv[item]);
+            free(argv);
+            free_string_array(supplied_env);
+            (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
+            (*env)->ReleaseStringUTFChars(env, command, command_utf);
+            throw_runtime_exception(env, "Unable to create command process pipes");
+            return NULL;
+        }
+        fcntl(pipes[index][0], F_SETFD, FD_CLOEXEC);
+        fcntl(pipes[index][1], F_SETFD, FD_CLOEXEC);
+    }
+
+    pid_t pid = fork();
+    if (pid < 0) {
+        close_pipe_set(pipes);
+        free(argv[0]);
+        for (size_t item = 1; item <= argument_count; ++item) free(argv[item]);
+        free(argv);
+        free_string_array(supplied_env);
+        (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
+        (*env)->ReleaseStringUTFChars(env, command, command_utf);
+        throw_runtime_exception(env, "Unable to fork command process");
+        return NULL;
+    }
+
+    if (pid == 0) {
+        close(pipes[0][1]);
+        close(pipes[1][0]);
+        close(pipes[2][0]);
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || getppid() == 1) _exit(127);
+        if (setpgid(0, 0) != 0) _exit(127);
+        sigset_t signals_to_unblock;
+        sigfillset(&signals_to_unblock);
+        sigprocmask(SIG_UNBLOCK, &signals_to_unblock, NULL);
+        if (dup2(pipes[0][0], STDIN_FILENO) < 0 ||
+            dup2(pipes[1][1], STDOUT_FILENO) < 0 ||
+            dup2(pipes[2][1], STDERR_FILENO) < 0) _exit(127);
+
+        DIR* self_dir = opendir("/proc/self/fd");
+        if (self_dir != NULL) {
+            int directory_fd = dirfd(self_dir);
+            struct dirent* entry;
+            while ((entry = readdir(self_dir)) != NULL) {
+                char* end = NULL;
+                long fd = strtol(entry->d_name, &end, 10);
+                if (end != entry->d_name && *end == '\0' && fd > STDERR_FILENO && fd != directory_fd) close((int) fd);
+            }
+            closedir(self_dir);
+        }
+
+        clearenv();
+        for (char** item = supplied_env; item != NULL && *item != NULL; ++item) putenv(*item);
+        if (chdir(cwd_utf) != 0) _exit(126);
+        execve(command_utf, argv, supplied_env);
+        _exit(errno == ENOENT ? 127 : 126);
+    }
+
+    close(pipes[0][0]);
+    close(pipes[1][1]);
+    close(pipes[2][1]);
+    jint descriptors[4] = {(jint) pid, (jint) pipes[0][1], (jint) pipes[1][0], (jint) pipes[2][0]};
+    jintArray result = (*env)->NewIntArray(env, 4);
+    if (result != NULL) (*env)->SetIntArrayRegion(env, result, 0, 4, descriptors);
+    if (result == NULL || (*env)->ExceptionCheck(env)) {
+        kill(-pid, SIGKILL);
+        close(pipes[0][1]);
+        close(pipes[1][0]);
+        close(pipes[2][0]);
+    }
+    free(argv[0]);
+    for (size_t item = 1; item <= argument_count; ++item) free(argv[item]);
+    free(argv);
+    free_string_array(supplied_env);
+    (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
+    (*env)->ReleaseStringUTFChars(env, command, command_utf);
+    return result;
+}
