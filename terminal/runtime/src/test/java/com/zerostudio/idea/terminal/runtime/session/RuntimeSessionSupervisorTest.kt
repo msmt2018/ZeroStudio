@@ -22,7 +22,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.Closeable
@@ -109,14 +108,16 @@ class RuntimeSessionSupervisorTest {
             ),
         )
 
-        assertThrows(IllegalStateException::class.java) {
-            kotlinx.coroutines.runBlocking {
-                fixture.supervisor.restore(
-                    RuntimeSessionId("restored-session"),
-                    RuntimeClientId("supervisor-test"),
-                )
-            }
+        var restoreFailed = false
+        try {
+            fixture.supervisor.restore(
+                RuntimeSessionId("restored-session"),
+                RuntimeClientId("supervisor-test"),
+            )
+        } catch (_: IllegalStateException) {
+            restoreFailed = true
         }
+        assertTrue(restoreFailed)
 
         val finalRecord = fixture.store.get(RuntimeSessionId("restored-session"))
         assertEquals(TerminalSessionPhase.TERMINATED, finalRecord?.phase)
