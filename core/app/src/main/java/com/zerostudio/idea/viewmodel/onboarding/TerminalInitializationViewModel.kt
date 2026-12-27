@@ -28,6 +28,7 @@ import java.util.UUID
 import java.io.File
 import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.DeploymentTaskId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
@@ -563,9 +564,65 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     super.onCleared()
   }
 
+  private suspend fun recoverActiveDeployment() {
+    val recovered = deploymentClient.recover().firstOrNull { it.isActive } ?: return
+    val taskId = recovered.taskId?.let(::DeploymentTaskId) ?: return
+    _uiState.update {
+      it.copy(
+        isPreparingRootfs = true,
+        isChecking = false,
+        preparationProgress = recovered.progress?.percentage?.div(100f) ?: it.preparationProgress,
+        deploymentPhase = recovered.phase,
+        deploymentMessage = recovered.message.ifBlank { "正在恢复 Rootfs 部署任务" },
+        preparationLogs = (it.preparationLogs + "[runtime] 已恢复后台部署任务 ${taskId.value}").takeLast(100),
+        error = null,
+      )
+    }
+    var terminalSnapshot = recovered
+    deploymentClient.observe(taskId).collect { snapshot ->
+      terminalSnapshot = snapshot
+      _uiState.update { current ->
+        val message = snapshot.message.takeIf { it.isNotBlank() && it != current.deploymentMessage }
+        current.copy(
+          deploymentPhase = snapshot.phase,
+          deploymentMessage = snapshot.message,
+          preparationProgress = snapshot.progress?.percentage?.div(100f) ?: current.preparationProgress,
+          preparationLogs = if (message == null) current.preparationLogs
+            else (current.preparationLogs + message).takeLast(100),
+        )
+      }
+    }
+    val artifact = resolveSelectedArtifact(_uiState.value)
+    val installed = artifact?.let {
+      withContext(Dispatchers.IO) {
+        RootfsRegistry(applicationContext).findInstalled(it.rootfsId.value) != null
+      }
+    } ?: false
+    _uiState.update {
+      it.copy(
+        isPreparingRootfs = false,
+        rootfsReady = installed,
+        preparationProgress = if (terminalSnapshot.phase == DeploymentPhase.COMPLETED && installed) 1f
+          else it.preparationProgress,
+        error = when (terminalSnapshot.phase) {
+          DeploymentPhase.FAILED -> terminalSnapshot.errorMessage ?: terminalSnapshot.message
+          DeploymentPhase.CANCELLED -> "Rootfs 部署已取消"
+          DeploymentPhase.COMPLETED -> if (installed) null else "部署任务完成，但 Runtime 注册表中未找到已验证的 Rootfs"
+          else -> it.error
+        },
+      )
+    }
+  }
+
   private fun startMonitoring() {
     if (monitorJob?.isActive == true) return
     monitorJob = viewModelScope.launch {
+      runCatching { recoverActiveDeployment() }
+        .onFailure { failure ->
+          _uiState.update {
+            it.copy(error = failure.message ?: "无法恢复 Runtime Rootfs 部署状态")
+          }
+        }
       runCatching {
         withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).listInstalled() }
       }.onSuccess {
