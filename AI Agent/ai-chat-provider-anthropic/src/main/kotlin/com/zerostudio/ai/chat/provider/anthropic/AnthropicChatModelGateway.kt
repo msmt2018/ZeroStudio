@@ -109,7 +109,7 @@ class AnthropicChatModelGateway(
 
     private fun toMessagesRequest(request: ChatModelRequest): AnthropicMessagesRequest {
         val systemParts = buildList {
-            request.systemPromptWithContext()?.takeIf(String::isNotBlank)?.let(::add)
+            request.systemPromptWithContext()?.takeIf(String::isNotBlank)?.let { add(it) }
             request.messages
                 .filter { it.role == ChatMessageRole.SYSTEM || it.role == ChatMessageRole.DEVELOPER }
                 .mapNotNull { message ->
@@ -117,7 +117,7 @@ class AnthropicChatModelGateway(
                         .joinToString("") { it.text }
                         .takeIf(String::isNotBlank)
                 }
-                .forEach(::add)
+                .forEach { add(it) }
         }
         val system = systemParts.joinToString("\n\n").takeIf(String::isNotBlank)
         val messages = toAnthropicMessages(request.messages)
