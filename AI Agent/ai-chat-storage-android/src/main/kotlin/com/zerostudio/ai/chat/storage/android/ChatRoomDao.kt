@@ -45,7 +45,7 @@ interface ChatMessageDao {
         SELECT * FROM chat_messages
         WHERE conversationId = :conversationId
           AND (:beforeSequence IS NULL OR sequence < :beforeSequence)
-        ORDER BY sequence DESC, createdAtEpochMillis DESC
+        ORDER BY sequence DESC, createdAtEpochMillis DESC, id DESC
         LIMIT :limit
     """)
     suspend fun page(conversationId: String, beforeSequence: Long?, limit: Int): List<MessageEntity>
@@ -55,14 +55,14 @@ interface ChatMessageDao {
 
     @Query("""
         SELECT * FROM chat_messages
-        WHERE plainText LIKE '%' || :query || '%'
+        WHERE plainText LIKE '%' || :query || '%' ESCAPE '\'
         ORDER BY createdAtEpochMillis DESC
         LIMIT :limit
     """)
     suspend fun search(query: String, limit: Int): List<MessageEntity>
 
-    @Query("UPDATE chat_messages SET status = 'INTERRUPTED', updatedAtEpochMillis = :now WHERE status IN ('DRAFT', 'STREAMING')")
-    suspend fun markUnfinishedInterrupted(now: Long): Int
+    @Query("SELECT * FROM chat_messages WHERE status IN ('DRAFT', 'STREAMING')")
+    suspend fun getUnfinished(): List<MessageEntity>
 }
 
 @Dao
