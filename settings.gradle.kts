@@ -148,6 +148,10 @@ if (FDroidConfig.hasRead && FDroidConfig.isFDroidBuild) {
 
 rootProject.name = "ZeroStudio"
 
+// ZeroStudio AI Agent platform. Human-facing source directory intentionally contains a space.
+include(":ai-agent:api")
+project(":ai-agent:api").projectDir = file("AI Agent/ai-agent-api")
+
 // keep this sorted alphabetically
 include(
     ":gradle-tooling",
