@@ -10,3 +10,6 @@ This module adapts the existing provider implementations to the provider-neutral
 - API credentials remain in the provider credential resolver; the bridge receives only a ProviderProfile reference.
 
 The bridge intentionally does not merge the two OpenAI protocols into one request schema. Responses-specific lifecycle and function-call semantics remain in the Responses adapter.
+
+
+Attachment boundary: this bridge currently sends text and structured tool history. Image/file references are rejected until the attachment resolver can turn persisted attachment metadata into protocol-valid content blocks; they are never silently dropped or replaced with local URI strings.
