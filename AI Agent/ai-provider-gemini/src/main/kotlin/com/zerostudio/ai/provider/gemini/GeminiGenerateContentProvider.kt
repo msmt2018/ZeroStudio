@@ -159,7 +159,7 @@ class GeminiGenerateContentProvider(
             segments.removeAt(0)
         }
         val builder = base.newBuilder()
-        segments.forEach(builder::addPathSegment)
+        segments.forEach { segment -> builder.addPathSegment(segment) }
         provider.endpoint.customQuery.forEach { (key, value) -> builder.setQueryParameter(key, value) }
         if (streaming) builder.setQueryParameter("alt", "sse")
         return builder.build()
