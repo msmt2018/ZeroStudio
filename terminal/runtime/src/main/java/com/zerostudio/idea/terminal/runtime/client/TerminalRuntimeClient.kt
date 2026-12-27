@@ -16,6 +16,11 @@ import android.os.RemoteException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendDescriptor
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSessionImpl
+import com.zerostudio.idea.terminal.runtime.shell.RuntimeShellProvider
+import com.zerostudio.idea.terminal.runtime.shell.TerminalRuntimeShellTransport
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandExecutor
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandHandle
@@ -117,6 +122,10 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     val events: Flow<TerminalRuntimeEvent> = eventChannel.receiveAsFlow()
     val sessionStates = mutableSessionStates.asStateFlow()
     val commands: RuntimeCommandExecutor by lazy { IpcRuntimeCommandExecutor(this) }
+    val shells: RuntimeShellProvider by lazy { RuntimeShellProvider(TerminalRuntimeShellTransport(this)) }
+
+    fun createBuildSession(rootfsId: RootfsId): RuntimeBuildSession =
+        RuntimeBuildSessionImpl(rootfsId = rootfsId, commandExecutor = commands)
 
     @Volatile private var remoteMessenger: Messenger? = null
     @Volatile private var isBound = false
