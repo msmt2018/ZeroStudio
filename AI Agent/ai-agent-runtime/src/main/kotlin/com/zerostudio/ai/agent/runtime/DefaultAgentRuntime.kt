@@ -267,6 +267,7 @@ class DefaultAgentRuntime(
                         )
                     }.bounded(tool.descriptor.maxOutputBytes)
                     completedToolCalls++
+                    updateToolCallCount(runId, completedToolCalls)
                     emit(runId, AgentEvent.ToolCallCompleted(invocationId, result))
                     history += ChatMessage(
                         conversationId = ConversationId(runId.value),
@@ -329,6 +330,14 @@ class DefaultAgentRuntime(
         val updated = old.copy(status = status, updatedAtEpochMillis = clock().coerceAtLeast(old.updatedAtEpochMillis))
         store.update(updated)
         emit(runId, AgentEvent.RunStatusChanged(old.status, status, reason))
+    }
+
+    private suspend fun updateToolCallCount(runId: AgentRunId, completedToolCalls: Int) {
+        val old = store.get(runId) ?: return
+        store.update(old.copy(
+            completedToolCalls = completedToolCalls,
+            updatedAtEpochMillis = clock().coerceAtLeast(old.updatedAtEpochMillis)
+        ))
     }
 
     private suspend fun updatePlan(runId: AgentRunId, plan: List<AgentPlanStep>) {
