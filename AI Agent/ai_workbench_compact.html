@@ -1,0 +1,259 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZeroStudio AI Workbench — 供应商与协议配置 (Compact)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'dark-canvas': '#18181B',
+        'dark-raised': '#202024',
+        'dark-elevated': '#27272A',
+        'dark-ink': '#FAFAFA',
+        'dark-ink-secondary': '#A1A1AA',
+        'dark-ink-quiet': '#71717A',
+        'dark-border': '#3F3F46',
+        'dark-amber': '#D6A24A',
+        'dark-on-amber': '#18181B',
+        'dark-success': '#65A982',
+        'dark-warning': '#D6A24A',
+        'dark-error': '#E07878',
+        'light-canvas': '#F4F4F5',
+        'light-raised': '#FFFFFF',
+        'light-elevated': '#EDEDEF',
+        'light-ink': '#18181B',
+        'light-ink-secondary': '#52525B',
+        'light-ink-quiet': '#71717A',
+        'light-border': '#D4D4D8',
+        'light-amber': '#8A5A12',
+        'light-on-amber': '#FFFFFF',
+        'light-success': '#28734A',
+        'light-warning': '#8A5A12',
+        'light-error': '#B42318',
+      },
+      borderRadius: {
+        'compact': '8px',
+        'standard': '12px',
+        'prominent': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        '4xl': '40px',
+      },
+      fontFamily: {
+        'ui': ['"Roboto"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '500' }],
+        'headline': ['24px', { lineHeight: '32px', fontWeight: '500' }],
+        'title-lg': ['22px', { lineHeight: '28px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'code': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'code-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'fast': '160ms',
+        'standard': '220ms',
+        'sheet': '260ms',
+      },
+      transitionTimingFunction: {
+        'm3': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-canvas dark:bg-dark-canvas text-light-ink dark:text-dark-ink font-ui antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-light-canvas dark:bg-dark-canvas flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Embedded IDE Sub-Panel Header -->
+    <header class="sticky top-0 z-30 bg-light-raised dark:bg-dark-raised border-b border-light-border dark:border-dark-border">
+      <div class="px-md py-xs bg-light-canvas dark:bg-dark-canvas border-b border-light-border/60 dark:border-dark-border/60 flex items-center justify-between gap-xs">
+        <div class="flex items-center gap-xs min-w-0 font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary">
+          <span class="w-2 h-2 rounded-full bg-light-amber dark:bg-dark-amber shrink-0"></span>
+          <span class="truncate">ZeroStudio IDE · 4 Providers · Keystore</span>
+        </div>
+        <a href="../ide-editor-v2-compact/IdeEditorV2Compact.html" class="px-sm py-0.5 rounded-compact border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink inline-flex items-center gap-xs shrink-0">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">keyboard_arrow_down</span>
+          <span>Editor</span>
+        </a>
+      </div>
+
+      <div class="px-sm py-xs flex items-center justify-between gap-xs">
+        <div class="flex flex-col min-w-0 pl-xs">
+          <span class="font-ui text-title-md text-light-ink dark:text-dark-ink truncate" data-design-text-token="title-md">Providers &amp; Protocols</span>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary truncate" data-design-text-token="code-sm">Keystore Encrypted · 4 Active</span>
+        </div>
+        <div class="flex items-center gap-xs shrink-0">
+          <button type="button" class="min-h-10 px-sm py-xs rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-md" data-design-text-token="label-md">+ Custom</button>
+          <button type="button" id="btn-theme-toggle" aria-label="切换明暗主题" class="w-10 h-10 rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary hover:bg-light-elevated dark:hover:bg-dark-elevated flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" id="theme-icon" aria-hidden="true">light_mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-md flex flex-col gap-md">
+      <!-- Active Provider Selector Pills -->
+      <div class="flex items-center gap-xs overflow-x-auto pb-xs">
+        <button type="button" class="min-h-10 px-md rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-amber/50 dark:border-dark-amber/50 font-ui text-label-md text-light-ink dark:text-dark-ink inline-flex items-center gap-xs shrink-0" data-design-text-token="label-md">
+          <span class="w-2 h-2 rounded-full bg-light-success dark:bg-dark-success"></span>Anthropic
+        </button>
+        <button type="button" class="min-h-10 px-md rounded-compact bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary inline-flex items-center gap-xs shrink-0" data-design-text-token="label-md">
+          <span class="w-2 h-2 rounded-full bg-light-success dark:bg-dark-success"></span>Gemini
+        </button>
+        <button type="button" class="min-h-10 px-md rounded-compact bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary inline-flex items-center gap-xs shrink-0" data-design-text-token="label-md">
+          <span class="w-2 h-2 rounded-full bg-light-success dark:bg-dark-success"></span>OpenAI
+        </button>
+        <button type="button" class="min-h-10 px-md rounded-compact bg-light-raised dark:bg-dark-raised border border-light-error dark:border-dark-error font-ui text-label-md text-light-error dark:text-dark-error inline-flex items-center gap-xs shrink-0" data-design-text-token="label-md">
+          vLLM (401)
+        </button>
+      </div>
+
+      <!-- Connection & Health Card -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <div class="flex flex-col">
+            <h1 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Anthropic Production</h1>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">Messages v1 · 142ms · 6 models</span>
+          </div>
+          <button type="button" id="btn-test-conn" class="min-h-12 px-md rounded-compact border border-light-border dark:border-dark-border font-ui text-label-md text-light-amber dark:text-dark-amber" data-design-text-token="label-md">Test</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Protocol Family</label>
+            <select class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm">
+              <option>Anthropic Messages v1</option>
+              <option>OpenAI Chat Completions</option>
+              <option>OpenAI Responses API</option>
+              <option>Google Gemini REST</option>
+              <option>Azure OpenAI / Bedrock</option>
+              <option>Ollama / OpenRouter</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Auth Method</label>
+            <select class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm">
+              <option>x-api-key Header</option>
+              <option>Bearer Token</option>
+              <option>Azure api-key</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">API Base URL</label>
+          <input type="url" value="https://api.anthropic.com" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-md py-sm font-mono text-code-sm">
+        </div>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Chat Endpoint</label>
+            <input type="text" value="/v1/messages" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm">
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Models Endpoint</label>
+            <input type="text" value="/v1/models" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm">
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">API Key (Android Keystore Encrypted)</label>
+          <input type="password" value="sk-ant-api03-xxxxxxxxxxxx" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-md py-sm font-mono text-code-sm">
+        </div>
+      </section>
+
+      <!-- Protocol Mapping, Caching & Fallback -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">API Mapping &amp; Fallback</h2>
+        <div class="flex items-center justify-between py-xs">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">Prompt Caching (Ephemeral)</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Inject cache_control for system &amp; AGENTS.md</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+        <div class="flex items-center justify-between py-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">Strip Unsupported Params</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Auto-omit temperature for o3 / R1 reasoning</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+        <div class="flex flex-col gap-xs pt-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Fallback Provider on 429 / 5xx</label>
+          <select class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-md py-sm font-mono text-code-sm">
+            <option>Google Gemini (gemini-2.5-pro)</option>
+            <option>OpenAI (gpt-4.1)</option>
+            <option>Disabled</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Mobile Network & Proxy Guardrails -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Mobile Network &amp; Retry</h2>
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Stream Mode</label>
+            <select class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm">
+              <option>SSE (HTTP/2)</option>
+              <option>NDJSON</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Timeout (ms)</label>
+            <input type="number" value="60000" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm tabular-nums">
+          </div>
+        </div>
+        <div class="flex items-center justify-between pt-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <div class="flex flex-col">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">Follow System HTTP Proxy</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">127.0.0.1:7890 · TLS Verify</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber">
+        </div>
+        <button type="button" class="w-full min-h-12 rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-lg" data-design-text-token="label-lg">Save &amp; Sync Models</button>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const htmlEl = document.documentElement;
+    document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+      const isDark = htmlEl.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+    document.getElementById('btn-test-conn').addEventListener('click', (e) => {
+      e.target.textContent = '138ms OK';
+    });
+  </script>
+
+
+</body></html>

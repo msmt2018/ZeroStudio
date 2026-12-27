@@ -1,0 +1,266 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZeroStudio AI Workbench — Agent 与 IDE 专业设置 (Compact)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'dark-canvas': '#18181B',
+        'dark-raised': '#202024',
+        'dark-elevated': '#27272A',
+        'dark-ink': '#FAFAFA',
+        'dark-ink-secondary': '#A1A1AA',
+        'dark-ink-quiet': '#71717A',
+        'dark-border': '#3F3F46',
+        'dark-amber': '#D6A24A',
+        'dark-on-amber': '#18181B',
+        'dark-success': '#65A982',
+        'dark-warning': '#D6A24A',
+        'dark-error': '#E07878',
+        'light-canvas': '#F4F4F5',
+        'light-raised': '#FFFFFF',
+        'light-elevated': '#EDEDEF',
+        'light-ink': '#18181B',
+        'light-ink-secondary': '#52525B',
+        'light-ink-quiet': '#71717A',
+        'light-border': '#D4D4D8',
+        'light-amber': '#8A5A12',
+        'light-on-amber': '#FFFFFF',
+        'light-success': '#28734A',
+        'light-warning': '#8A5A12',
+        'light-error': '#B42318',
+      },
+      borderRadius: {
+        'compact': '8px',
+        'standard': '12px',
+        'prominent': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        '4xl': '40px',
+      },
+      fontFamily: {
+        'ui': ['"Roboto"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '500' }],
+        'headline': ['24px', { lineHeight: '32px', fontWeight: '500' }],
+        'title-lg': ['22px', { lineHeight: '28px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'code': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'code-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'fast': '160ms',
+        'standard': '220ms',
+        'sheet': '260ms',
+      },
+      transitionTimingFunction: {
+        'm3': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-canvas dark:bg-dark-canvas text-light-ink dark:text-dark-ink font-ui antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-light-canvas dark:bg-dark-canvas flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Embedded IDE Sub-Panel Header -->
+    <header class="sticky top-0 z-30 bg-light-raised dark:bg-dark-raised border-b border-light-border dark:border-dark-border">
+      <div class="px-md py-xs bg-light-canvas dark:bg-dark-canvas border-b border-light-border/60 dark:border-dark-border/60 flex items-center justify-between gap-xs">
+        <div class="flex items-center gap-xs min-w-0 font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary">
+          <span class="w-2 h-2 rounded-full bg-light-amber dark:bg-dark-amber shrink-0"></span>
+          <span class="truncate">ZeroStudio IDE · Sandbox · .cursor/</span>
+        </div>
+        <a href="../ide-editor-v2-compact/IdeEditorV2Compact.html" class="px-sm py-0.5 rounded-compact border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink inline-flex items-center gap-xs shrink-0">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">keyboard_arrow_down</span>
+          <span>Editor</span>
+        </a>
+      </div>
+
+      <div class="px-sm py-xs flex items-center justify-between gap-xs">
+        <div class="flex flex-col min-w-0 pl-xs">
+          <span class="font-ui text-title-md text-light-ink dark:text-dark-ink truncate" data-design-text-token="title-md">Agent Settings</span>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary truncate" data-design-text-token="code-sm">Privacy · Allowlist · .cursor/</span>
+        </div>
+        <div class="flex items-center gap-xs shrink-0">
+          <button type="button" class="min-h-10 px-sm py-xs rounded-compact border border-light-border dark:border-dark-border text-light-amber dark:text-dark-amber font-mono text-code-sm">settings.json</button>
+          <button type="button" id="btn-theme-toggle" aria-label="切换明暗主题" class="w-10 h-10 rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary hover:bg-light-elevated dark:hover:bg-dark-elevated flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-title-md" id="theme-icon" aria-hidden="true">light_mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-md flex flex-col gap-md">
+
+      <!-- 1. General, Privacy & Agent Guardrails -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <h1 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Privacy &amp; Agent Guardrails</h1>
+          <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">Zero Retention</span>
+        </div>
+
+        <div class="flex flex-col gap-xs">
+          <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Auto-Run / Yolo Policy</label>
+          <select class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-md py-sm font-mono text-code-sm">
+            <option>Allowlist Only (Safe)</option>
+            <option>Off — Require Review for All</option>
+            <option>Full Auto (Block Denylist)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Allowlist</label>
+            <input type="text" value="./gradlew test, git" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm">
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Denylist</label>
+            <input type="text" value="rm -rf, --force" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm text-light-error dark:text-dark-error">
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between py-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">Delete File Protection &amp; Shadow Workspace</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Approval on delete · Background Linter check</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+
+        <div class="flex items-center justify-between py-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">Remote Control (iOS) &amp; Voice Chat</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Mobile approve &amp; bidirectional voice steer</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+      </section>
+
+      <!-- 2. Android & Gradle Toolchain -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Android &amp; Gradle Toolchain</h2>
+          <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">LSP4J + ADB</span>
+        </div>
+
+        <div class="flex items-center justify-between py-xs">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">Iterative Lint &amp; Gradle Loop</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Auto-fix LSP errors &amp; ./gradlew assembleDebug</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+
+        <div class="flex items-center justify-between py-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">Logcat &amp; Design Mode Picker</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Device screenshot + UI component inspect</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+      </section>
+
+      <!-- 3. Indexing, Docs & Rules / Memories -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Indexing, @Docs &amp; Memories</h2>
+          <button type="button" class="px-sm py-xs rounded-compact border border-light-border dark:border-dark-border font-mono text-code-sm text-light-amber dark:text-dark-amber">+ Add Doc</button>
+        </div>
+
+        <div class="flex items-center justify-between py-xs">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">Codebase RAG + Multi-root</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">1,240 files · 48k chunks · 2 Repos</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+
+        <div class="flex items-center justify-between py-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">.cursor/ Rules, Hooks &amp; Memories</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">rules/*.mdc + hooks.json (6 Memories)</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+
+        <div class="flex flex-col gap-xs pt-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">.cursorignore vs .cursorindexingignore</label>
+          <textarea rows="2" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border p-sm font-mono text-code-sm">local.properties, *.jks, .env | index-ignore: build/</textarea>
+        </div>
+      </section>
+
+      <!-- 4. Tab / NEP, Network & Hidden settings.json -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Tab, Network &amp; JSON Flags</h2>
+          <button type="button" class="px-sm py-xs rounded-compact border border-light-border dark:border-dark-border font-mono text-code-sm text-light-amber dark:text-dark-amber">Diagnostics</button>
+        </div>
+        <div class="grid grid-cols-2 gap-sm">
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Diff Review Mode</label>
+            <select class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm">
+              <option>Unified Inline</option>
+              <option>Hunk-by-Hunk</option>
+            </select>
+          </div>
+          <div class="flex flex-col gap-xs">
+            <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Checkpoints</label>
+            <input type="number" value="20" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm tabular-nums">
+          </div>
+        </div>
+        <div class="flex items-center justify-between py-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">Tab Partial Accepts &amp; Auto-Save</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">shouldAutoSaveNonDirtyFiles · usePreviewBox</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+        <div class="flex items-center justify-between py-xs border-t border-light-border/60 dark:border-dark-border/60">
+          <div class="flex flex-col pr-sm">
+            <span class="font-ui text-label-lg" data-design-text-token="label-lg">HTTP/1.1 Compatibility Mode</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Proxy / VPN stream fallback · API 42ms</span>
+          </div>
+          <input type="checkbox" class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const htmlEl = document.documentElement;
+    document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+      const isDark = htmlEl.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+  </script>
+
+
+</body></html>

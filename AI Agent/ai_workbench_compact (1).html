@@ -1,0 +1,231 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZeroStudio AI Workbench — 模型目录与能力校验 (Compact)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'dark-canvas': '#18181B',
+        'dark-raised': '#202024',
+        'dark-elevated': '#27272A',
+        'dark-ink': '#FAFAFA',
+        'dark-ink-secondary': '#A1A1AA',
+        'dark-ink-quiet': '#71717A',
+        'dark-border': '#3F3F46',
+        'dark-amber': '#D6A24A',
+        'dark-on-amber': '#18181B',
+        'dark-success': '#65A982',
+        'dark-warning': '#D6A24A',
+        'dark-error': '#E07878',
+        'light-canvas': '#F4F4F5',
+        'light-raised': '#FFFFFF',
+        'light-elevated': '#EDEDEF',
+        'light-ink': '#18181B',
+        'light-ink-secondary': '#52525B',
+        'light-ink-quiet': '#71717A',
+        'light-border': '#D4D4D8',
+        'light-amber': '#8A5A12',
+        'light-on-amber': '#FFFFFF',
+        'light-success': '#28734A',
+        'light-warning': '#8A5A12',
+        'light-error': '#B42318',
+      },
+      borderRadius: {
+        'compact': '8px',
+        'standard': '12px',
+        'prominent': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        '4xl': '40px',
+      },
+      fontFamily: {
+        'ui': ['"Roboto"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '500' }],
+        'headline': ['24px', { lineHeight: '32px', fontWeight: '500' }],
+        'title-lg': ['22px', { lineHeight: '28px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'code': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'code-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'fast': '160ms',
+        'standard': '220ms',
+        'sheet': '260ms',
+      },
+      transitionTimingFunction: {
+        'm3': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-canvas dark:bg-dark-canvas text-light-ink dark:text-dark-ink font-ui antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-light-canvas dark:bg-dark-canvas flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Embedded IDE Sub-Panel Header -->
+    <header class="sticky top-0 z-30 bg-light-raised dark:bg-dark-raised border-b border-light-border dark:border-dark-border">
+      <div class="px-md py-xs bg-light-canvas dark:bg-dark-canvas border-b border-light-border/60 dark:border-dark-border/60 flex items-center justify-between gap-xs">
+        <div class="flex items-center gap-xs min-w-0 font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary">
+          <span class="w-2 h-2 rounded-full bg-light-amber dark:bg-dark-amber shrink-0"></span>
+          <span class="truncate">ZeroStudio IDE · 18 Verified Models</span>
+        </div>
+        <a href="../ide-editor-v2-compact/IdeEditorV2Compact.html" class="px-sm py-0.5 rounded-compact border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink inline-flex items-center gap-xs shrink-0">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">keyboard_arrow_down</span>
+          <span>Editor</span>
+        </a>
+      </div>
+
+      <div class="px-sm py-xs flex items-center justify-between gap-xs">
+        <div class="flex flex-col min-w-0 pl-xs">
+          <span class="font-ui text-title-md text-light-ink dark:text-dark-ink truncate" data-design-text-token="title-md">Models &amp; Tuning</span>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary truncate" data-design-text-token="code-sm">18 Verified · Auto Mode On</span>
+        </div>
+        <div class="flex items-center gap-xs shrink-0">
+          <button type="button" id="btn-sync" class="min-h-10 px-sm py-xs rounded-compact border border-light-border dark:border-dark-border text-light-amber dark:text-dark-amber font-ui text-label-md inline-flex items-center gap-xs" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">sync</span>Sync
+          </button>
+          <button type="button" id="btn-theme-toggle" aria-label="切换明暗主题" class="w-10 h-10 rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary hover:bg-light-elevated dark:hover:bg-dark-elevated flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" id="theme-icon" aria-hidden="true">light_mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-md flex flex-col gap-md">
+      <!-- Search & Capability Filter -->
+      <div class="flex items-center gap-xs rounded-compact bg-light-raised dark:bg-dark-raised px-md py-xs border border-light-border dark:border-dark-border">
+        <span class="material-symbols-outlined text-title-md text-light-ink-secondary dark:text-dark-ink-secondary" aria-hidden="true">search</span>
+        <input type="search" placeholder="Search model ID or capability..." class="w-full bg-transparent border-0 p-0 focus:ring-0 font-ui text-body-md">
+      </div>
+
+      <div class="flex items-center gap-xs overflow-x-auto">
+        <button type="button" class="min-h-10 px-md rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 border border-light-amber/40 dark:border-dark-amber/40 text-light-amber dark:text-dark-amber font-ui text-label-md shrink-0" data-design-text-token="label-md">Auto Mode</button>
+        <button type="button" class="min-h-10 px-md rounded-compact bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border text-light-ink dark:text-dark-ink font-ui text-label-md shrink-0" data-design-text-token="label-md">All (18)</button>
+        <button type="button" class="min-h-10 px-md rounded-compact bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary font-ui text-label-md shrink-0" data-design-text-token="label-md">Tool-Use</button>
+        <button type="button" class="min-h-10 px-md rounded-compact bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary font-ui text-label-md shrink-0" data-design-text-token="label-md">Reasoning</button>
+      </div>
+
+      <!-- Model Cards -->
+      <section class="flex flex-col gap-sm">
+        <div class="rounded-standard bg-light-raised dark:bg-dark-elevated border border-light-amber/50 dark:border-dark-amber/50 p-md flex flex-col gap-sm">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex flex-col min-w-0">
+              <div class="flex items-center gap-xs flex-wrap">
+                <h1 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Claude 3.7 Sonnet</h1>
+                <span class="px-xs py-0.5 rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 font-mono text-code-sm text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">Default</span>
+              </div>
+              <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Anthropic · 200k ctx · 64k out</span>
+            </div>
+            <input type="checkbox" checked aria-label="Enable Claude 3.7 Sonnet" class="rounded text-light-amber dark:text-dark-amber shrink-0">
+          </div>
+          <div class="flex flex-wrap gap-xs font-mono text-code-sm">
+            <span class="px-sm py-xs rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-light-success dark:text-dark-success">Tool Calling</span>
+            <span class="px-sm py-xs rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-light-success dark:text-dark-success">Reasoning</span>
+            <span class="px-sm py-xs rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary">Vision</span>
+          </div>
+          <!-- Per-Model Parameter Tuning (模型调参) -->
+          <div class="pt-sm border-t border-light-border/60 dark:border-dark-border/60 flex flex-col gap-sm">
+            <div class="flex flex-col gap-xs">
+              <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Assigned Role</label>
+              <select class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm">
+                <option>Default Agent / Chat</option>
+                <option>Inline Edit (Cmd+K)</option>
+                <option>Next Edit Prediction (NEP)</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-sm">
+              <div class="flex flex-col gap-xs">
+                <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Temperature</label>
+                <input type="number" step="0.1" value="0.2" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm tabular-nums">
+              </div>
+              <div class="flex flex-col gap-xs">
+                <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Top-P</label>
+                <input type="number" step="0.05" value="0.95" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm tabular-nums">
+              </div>
+              <div class="flex flex-col gap-xs">
+                <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Max Output</label>
+                <input type="number" value="16384" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm tabular-nums">
+              </div>
+              <div class="flex flex-col gap-xs">
+                <label class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Thinking Budget</label>
+                <input type="number" value="8192" class="rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border px-sm py-xs font-mono text-code-sm tabular-nums">
+              </div>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Structured JSON Schema</span>
+              <input type="checkbox" class="rounded text-light-amber dark:text-dark-amber">
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col min-w-0">
+              <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Gemini 2.5 Pro</h2>
+              <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Google · 1M ctx · Multimodal</span>
+            </div>
+            <input type="checkbox" checked aria-label="Enable Gemini 2.5 Pro" class="rounded text-light-amber dark:text-dark-amber shrink-0 mt-1">
+          </div>
+          <div class="flex flex-wrap gap-xs font-mono text-code-sm">
+            <span class="px-sm py-xs rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-light-success dark:text-dark-success">Tool Calling</span>
+            <span class="px-sm py-xs rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary">Vision / Video</span>
+            <span class="px-sm py-xs rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary">JSON Schema</span>
+          </div>
+        </div>
+
+        <div class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+          <div class="flex items-start justify-between gap-sm">
+            <div class="flex flex-col min-w-0">
+              <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">DeepSeek R1</h2>
+              <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Custom Gateway · 128k ctx</span>
+            </div>
+            <input type="checkbox" checked aria-label="Enable DeepSeek R1" class="rounded text-light-amber dark:text-dark-amber shrink-0 mt-1">
+          </div>
+          <div class="flex flex-wrap gap-xs font-mono text-code-sm">
+            <span class="px-sm py-xs rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-light-amber dark:text-dark-amber">Deep Reasoning</span>
+            <span class="px-sm py-xs rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary">Streaming</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const htmlEl = document.documentElement;
+    document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+      const isDark = htmlEl.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+  </script>
+
+
+</body></html>
