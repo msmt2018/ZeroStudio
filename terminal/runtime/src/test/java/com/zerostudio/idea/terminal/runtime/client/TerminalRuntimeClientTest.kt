@@ -111,11 +111,15 @@ class TerminalRuntimeClientTest {
     @Test
     fun retainedFlowLimitNeverEvictsAnActiveSession() = runBlocking {
         val client = newClient()
-        val activeCollector = launch(start = CoroutineStart.UNDISPATCHED) {
-            client.observeSessionEvents("session-0").collect { }
+        val firstEvent = CompletableDeferred<TerminalRuntimeEvent>()
+        val collectors = ArrayList<kotlinx.coroutines.Job>(MAX_RETAINED_SESSION_FLOWS)
+        collectors += launch(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionEvents("session-0").collect { firstEvent.complete(it) }
         }
         for (index in 1 until MAX_RETAINED_SESSION_FLOWS) {
-            client.observeSessionEvents("session-$index")
+            collectors += launch(start = CoroutineStart.UNDISPATCHED) {
+                client.observeSessionEvents("session-$index").collect { }
+            }
         }
 
         val rejected = runCatching {
@@ -123,15 +127,11 @@ class TerminalRuntimeClientTest {
         }.exceptionOrNull()
         assertTrue(rejected is IllegalStateException)
 
-        val output = async(start = CoroutineStart.UNDISPATCHED) {
-            client.observeSessionEvents("session-0").first()
-        }
         client.dispatchIncomingMessage(outputMessage("session-0", 1L, byteArrayOf(9)))
-        assertTrue(withTimeout(TEST_TIMEOUT_MILLIS) {
-            (output.await() as TerminalRuntimeEvent.Output).bytes.contentEquals(byteArrayOf(9))
-        })
+        val received = withTimeout(TEST_TIMEOUT_MILLIS) { firstEvent.await() } as TerminalRuntimeEvent.Output
+        assertTrue(received.bytes.contentEquals(byteArrayOf(9)))
 
-        activeCollector.cancelAndJoin()
+        collectors.forEach { it.cancelAndJoin() }
         assertTrue(client.releaseSessionEvents("session-0"))
         client.close()
     }
@@ -142,8 +142,7 @@ class TerminalRuntimeClientTest {
         val flow = client.observeSessionEvents(SESSION_ID)
         client.close()
 
-        val failure = runCatching { flow.collect { } }.exceptionOrNull()
-        assertTrue(failure == null || failure is IllegalStateException)
+        flow.collect { }
         assertTrue(runCatching { client.observeSessionEvents("after-close") }.isFailure)
     }
 
