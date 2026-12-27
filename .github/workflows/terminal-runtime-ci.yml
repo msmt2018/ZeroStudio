@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "terminal/runtime/**"
+      - "core/rootfs-catalog/**"
+      - "core/app/src/main/java/com/zerostudio/idea/viewmodel/onboarding/**"
       - "terminal/emulator/**"
       - "flow-event/flow-event-core/**"
       - "gradle/libs.versions.toml"
@@ -63,11 +65,15 @@ jobs:
           ./gradlew \
             :terminal:runtime:compileDebugKotlin \
             :terminal:runtime:compileDebugUnitTestKotlin \
+            :core:rootfs-catalog:compileDebugKotlin \
+            :core:rootfs-catalog:compileDebugUnitTestKotlin \
             --stacktrace --console=plain --no-daemon --max-workers=2
 
       - name: Run terminal runtime unit tests
         run: |
-          ./gradlew :terminal:runtime:testDebugUnitTest \
+          ./gradlew \
+            :terminal:runtime:testDebugUnitTest \
+            :core:rootfs-catalog:testDebugUnitTest \
             --stacktrace --console=plain --no-daemon --max-workers=2
 
       - name: Upload terminal runtime test reports
@@ -78,5 +84,7 @@ jobs:
           path: |
             terminal/runtime/build/reports/tests/
             terminal/runtime/build/test-results/
+            core/rootfs-catalog/build/reports/tests/
+            core/rootfs-catalog/build/test-results/
           if-no-files-found: warn
           retention-days: 14
