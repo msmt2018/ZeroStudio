@@ -176,6 +176,7 @@ class RuntimeEmbeddedTerminalClient(
                             pipeOutput.flush()
                         }
                         is TerminalRuntimeEvent.Exited -> {
+                            runCatching { pipeOutput.close() }
                             terminalSession.finishExternalSession(event.exitCode)
                         }
                         is TerminalRuntimeEvent.Disconnected -> {
@@ -184,6 +185,7 @@ class RuntimeEmbeddedTerminalClient(
                                 pipeOutput.write(message.toByteArray(Charsets.UTF_8))
                                 pipeOutput.flush()
                             }
+                            runCatching { pipeOutput.close() }
                             terminalSession.finishExternalSession(125)
                         }
                         is TerminalRuntimeEvent.StateChanged,
