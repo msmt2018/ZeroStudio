@@ -27,6 +27,7 @@ data class DeploymentRequest(
     val expectedSha256: String?,
     val installationDirectory: File,
     val backendId: String,
+    val rootAccessConfirmed: Boolean = false,
 ) {
     init {
         require(taskId.isNotBlank())
