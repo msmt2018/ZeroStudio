@@ -35,7 +35,7 @@ class RuntimeCommandExecutorImplTest {
         )
         val process = coordinator.process
         runCurrent()
-        assertEquals(listOf(1, 2, 3), process.stdin.toList())
+        assertEquals(listOf<Byte>(1, 2, 3), process.stdin.toList())
         assertTrue(process.stdinClosed)
         process.outputBus.send(RuntimeCommandProcessOutput(RuntimeOutputStream.STDOUT, "out".toByteArray()))
         process.outputBus.send(RuntimeCommandProcessOutput(RuntimeOutputStream.STDERR, "err".toByteArray()))
