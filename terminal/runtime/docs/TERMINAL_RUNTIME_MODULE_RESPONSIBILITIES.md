@@ -97,3 +97,31 @@ The current runtime module depends on `:terminal:emulator` and `:core:chatai:wor
 8. Remove legacy terminal runtime ownership and then remove temporary compatibility adapters.
 
 A module is considered complete only when it has production source, tests, documented API and an enforced dependency boundary. Empty Gradle modules do not count as delivered functionality.
+
+
+## Additional runtime API surfaces for headless and service consumers
+
+The module map must cover all execution modes, not just Compose terminal UI.
+
+| Module | Additional responsibility |
+|---|---|
+| `:terminal:runtime:execution-api` | Typed headless command/task requests, stdout/stderr events, exit results, timeout and cancellation contracts |
+| `:terminal:runtime:execution` | Command/task orchestration on the common session supervisor; no independent process owner |
+| `:terminal:runtime:shell-api` | Stable shell-provider abstractions for other modules; interactive and non-interactive shell contracts |
+| `:terminal:runtime:shell-provider` | Adapters exposing approved Rootfs/backend profiles to shell consumers |
+| `:terminal:runtime:service-client` | Service-consumer client, scoped capabilities, lease renewal and reconnect |
+| `:terminal:runtime:policy` | Caller authorization, command/profile allowlists, concurrency, quotas and lifecycle policy |
+
+A future `:terminal:shell` feature/module is a consumer or higher-level facade over these APIs. It must not duplicate PTY, process supervision, Rootfs lease or backend code. The runtime must also remain usable without that module.
+
+### Runtime consumers
+
+- Compose onboarding UI
+- Regular terminal UI and multi-tab session manager
+- Other Android Activities
+- Application services and background build workers
+- Build systems and project automation
+- A future `:terminal:shell` API/facade
+- Trusted internal tools that need bounded Rootfs command execution
+
+Consumer-specific UI and orchestration belong to the consumer. Linux process execution, PTY, backend, Rootfs and cleanup ownership remain in Runtime.
