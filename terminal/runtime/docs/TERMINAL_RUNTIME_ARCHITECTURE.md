@@ -224,3 +224,57 @@ Validation layers:
 - Long-running multi-session resource and leak tests
 
 A green JVM test suite does not prove a backend works on a real device. CI, emulator and physical-device evidence must be recorded separately.
+
+
+## 12. Runtime as a general execution service
+
+The runtime is not limited to visible terminal windows. Its session supervisor supports interactive and headless execution through one lifecycle implementation.
+
+### Session I/O profiles
+
+- **PTY interactive**: allocate a PTY, attach the terminal emulator, stream bytes, resize and signal.
+- **PTY service**: allocate a PTY for a service or shell-provider client without rendering a terminal UI.
+- **Pipes/non-TTY**: capture stdout and stderr separately for command/build tasks; no PTY is allocated unless requested.
+- **Detached**: keep a service-owned or persistent session alive without a currently attached UI/client, subject to policy and notification/background execution requirements.
+
+PTY and pipe modes share process supervision, backend launch, Rootfs leases, event sequencing, cancellation and cleanup. They must not fork separate backend implementations.
+
+### Session ownership and caller API
+
+A session request identifies caller/client, Rootfs ID, backend selection policy, execution profile, command or shell profile, working directory, environment profile, I/O mode, timeout, resource limits and lifecycle policy. The runtime validates the request and returns a stable session ID plus a scoped attach/observe/stop capability. Raw process handles and file descriptors never leave the service process.
+
+Service consumers subscribe to structured events and output streams over IPC. They can detach and reattach when authorized. Caller death is handled according to the declared lifecycle policy rather than an implicit Activity callback.
+
+### Command/task execution
+
+A command task is a managed non-interactive session with:
+- explicit executable/argv or approved shell profile;
+- bounded environment and working directory;
+- stdout/stderr streams with sequence numbers;
+- timeout, cancellation and exit status;
+- output quotas/backpressure;
+- Rootfs lease and backend cleanup;
+- optional artifact/log retention policy.
+
+A build worker may request a long-running headless session, but it must use the same supervisor and resource accounting. Build cancellation stops the process tree and waits for backend cleanup before releasing the Rootfs lease.
+
+### Shell provider facade
+
+A future `:terminal:shell` module should consume the stable Runtime Client API. It may adapt runtime sessions into higher-level shell abstractions (interactive shell, execute command, stream output, cancellation, shell capability discovery), but must not create its own PTY/process owner or duplicate backend implementations.
+
+### Runtime client capability surface
+
+The client should expose separate capabilities for:
+- catalog/distribution discovery and Rootfs management;
+- deployment task creation/observation/cancellation;
+- interactive session creation/attach/detach/input/resize/signal;
+- headless command/task creation/observe/output/cancel;
+- service-owned session lease renewal/release;
+- backend discovery/preflight/switch;
+- shell-provider integration.
+
+Every operation is authorized and scoped. IPC protocol versioning, caller identity checks, bounded payloads and output flow control are mandatory.
+
+### Lifecycle and background execution
+
+Android background execution limits still apply. The runtime must use appropriate foreground-service types/notifications where required, respect user-visible work requirements and stop work when its owner policy expires. Persistent means managed/recoverable, not permission to bypass Android process/background restrictions.
