@@ -102,7 +102,7 @@ class RuntimePtyControllerImpl(
 
     private inner class ClientHandle(
         override val sessionId: RuntimeSessionId,
-        private val channel: PtyChannel,
+        val channel: PtyChannel,
         private val owner: RuntimePtyControllerImpl,
     ) : RuntimePtyHandle {
         private val attached = AtomicBoolean(false)
