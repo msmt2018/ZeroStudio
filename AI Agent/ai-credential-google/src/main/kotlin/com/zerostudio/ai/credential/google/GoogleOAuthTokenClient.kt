@@ -3,6 +3,8 @@ package com.zerostudio.ai.credential.google
 import com.zerostudio.ai.credential.OAuthTokenRefreshResult
 import com.zerostudio.ai.credential.OAuthTokenRefresher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
@@ -155,8 +157,8 @@ class GoogleOAuthTokenClient(
             )
         }
 
-    private fun executeTokenRequest(form: FormBody) =
-        client.newBuilder()
+    private suspend fun executeTokenRequest(form: FormBody): kotlinx.serialization.json.JsonObject {
+        val call = client.newBuilder()
             .callTimeout(30, TimeUnit.SECONDS)
             .build()
             .newCall(
@@ -165,8 +167,20 @@ class GoogleOAuthTokenClient(
                     .post(form)
                     .header("Accept", "application/json")
                     .build()
-            ).execute().use { response ->
-                val body = response.body?.string().orEmpty()
+            )
+        val cancellation = currentCoroutineContext()[Job]?.invokeOnCompletion { cause ->
+            if (cause != null) call.cancel()
+        }
+        return try {
+            call.execute().use { response ->
+                val source = response.body?.source()
+                if (source != null) {
+                    source.request(MAX_RESPONSE_BYTES + 1L)
+                    if (source.buffer.size > MAX_RESPONSE_BYTES) {
+                        throw IOException("Google OAuth response exceeds the configured size limit")
+                    }
+                }
+                val body = source?.readUtf8().orEmpty()
                 val root = runCatching { JSON.parseToJsonElement(body).jsonObject }.getOrNull()
                 if (!response.isSuccessful) {
                     throw GoogleOAuthException(
@@ -177,6 +191,10 @@ class GoogleOAuthTokenClient(
                 }
                 root ?: throw IOException("Google OAuth returned an invalid JSON response")
             }
+        } finally {
+            cancellation?.dispose()
+        }
+    }
 
     private fun form(block: FormBody.Builder.() -> Unit): FormBody =
         FormBody.Builder().apply {
@@ -207,6 +225,7 @@ class GoogleOAuthTokenClient(
             ?: throw IOException("Google OAuth response contains an invalid " + name)
 
     private companion object {
+        const val MAX_RESPONSE_BYTES = 64L * 1024L
         val JSON = Json { ignoreUnknownKeys = true }
     }
 }
