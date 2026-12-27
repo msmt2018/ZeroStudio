@@ -251,10 +251,7 @@ class GeminiGenerateContentProvider(
             modelVersion = modelVersion,
             responseId = responseId,
             raw = JsonObject(
-                mapOf(
-                    "streamChunks" to JsonArray(rawChunks),
-                    *emptyArray()
-                )
+                mapOf("streamChunks" to JsonArray(rawChunks))
             )
         )
         onEvent(GeminiStreamEvent.Completed(result))
