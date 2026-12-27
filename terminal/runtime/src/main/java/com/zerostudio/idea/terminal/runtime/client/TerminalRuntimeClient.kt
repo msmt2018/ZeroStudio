@@ -13,6 +13,9 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeDomainEvent
+import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeEventHub
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendDescriptor
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
@@ -115,6 +118,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     private val commandFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val subscriptions = ConcurrentHashMap<String, Long>()
     private val sessionEventFlows = ConcurrentHashMap<String, MutableSharedFlow<TerminalRuntimeEvent>>()
+    private val domainEventHub = TerminalRuntimeEventHub()
     private val sessionFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val eventChannel = Channel<TerminalRuntimeEvent>(capacity = EVENT_BUFFER_CAPACITY)
     private val mutableSessionStates = MutableStateFlow<Map<String, TerminalSessionSnapshot>>(emptyMap())
@@ -349,9 +353,15 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         return sessionEventFlow(sessionId).asSharedFlow()
     }
 
+    fun observeSessionDomainEvents(sessionId: String): Flow<EventEnvelope<TerminalRuntimeDomainEvent>> {
+        require(sessionId.isNotBlank())
+        return domainEventHub.observe(sessionId)
+    }
+
     fun releaseSessionEvents(sessionId: String) {
         sessionEventFlows.remove(sessionId)
         sessionFlowOrder.remove(sessionId)
+        domainEventHub.release(sessionId)
     }
 
     suspend fun writeInput(sessionId: String, bytes: ByteArray) {
@@ -467,6 +477,16 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                         }
                     }
                     val event = TerminalRuntimeEvent.StateChanged(snapshot)
+                    domainEventHub.tryPublish(
+                        sessionId,
+                        TerminalRuntimeDomainEvent.StateChanged(
+                            sessionId = sessionId,
+                            revision = snapshot.revision,
+                            phase = snapshot.phase,
+                            processId = snapshot.processId,
+                            processGroupId = snapshot.processGroupId,
+                        ),
+                    )
                     publishSessionEvent(sessionId, event)
                     emitEvent(event)
                 }
@@ -483,6 +503,10 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
                     val first = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, 0L)
                     val event = TerminalRuntimeEvent.OutputGap(sessionId, first)
+                    domainEventHub.tryPublish(
+                        sessionId,
+                        TerminalRuntimeDomainEvent.OutputGapDetected(sessionId, first),
+                    )
                     publishSessionEvent(sessionId, event)
                     emitEvent(event)
                 }
@@ -541,7 +565,12 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                 }
                 RuntimeIpcProtocol.MSG_SESSION_EXITED -> {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
-                    val event = TerminalRuntimeEvent.Exited(sessionId, data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE))
+                    val exitCode = data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)
+                    val event = TerminalRuntimeEvent.Exited(sessionId, exitCode)
+                    domainEventHub.tryPublish(
+                        sessionId,
+                        TerminalRuntimeDomainEvent.Exited(sessionId, exitCode),
+                    )
                     publishSessionEvent(sessionId, event)
                     emitEvent(event)
                 }
@@ -649,6 +678,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         commandFlowOrder.clear()
         sessionEventFlows.clear()
         sessionFlowOrder.clear()
+        domainEventHub.close()
         eventChannel.close()
         remoteMessenger = null
         if (isBound) {
