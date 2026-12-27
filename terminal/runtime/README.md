@@ -47,7 +47,7 @@ A backend change normally replaces the underlying Linux session while retaining 
 
 The current PR branch contains deployment coordination, Rootfs registry/leases, PRoot/PRORoot/Chroot backend implementations, a dedicated session supervisor, PTY controller, Messenger session IPC and a separate pipe-based command execution path. The session service owns the runtime-created Linux processes, PTY handles, command process leases and their cleanup. The command client exposes start/cancel and receives stdout/stderr/result events without allocating a PTY.
 
-The product migration is still incomplete. The legacy `:terminal:app` UI and `:terminal:shell` consumer have not yet been migrated to these APIs, so the old Termux session stack remains in the application. Independent Compose onboarding/regular terminal UI, Build Session and Shell Provider are still pending. The existing Workspace installer adapter also still uses a bundled PRoot shell runner for installation bootstrap; it must be replaced or constrained behind a verified deployment-owned initializer that does not use Android host shell.
+The product migration is still incomplete. The legacy `:terminal:app` UI and `:terminal:shell` consumer have not yet been migrated to these APIs, so the old Termux session stack remains in the application. A sequential Build Session orchestrator now executes ordered build tasks through the command executor, stops on first failure and records task/build states. A Shell Provider facade now opens PTY-backed login shells, forwards input/resize/signals and stops service-owned sessions; it owns no process or PTY descriptors. Independent Compose onboarding/regular terminal UI remains pending. The existing Workspace installer adapter also still uses a bundled PRoot shell runner for installation bootstrap; it must be replaced or constrained behind a verified deployment-owned initializer that does not use Android host shell.
 
 Do not expose unfinished backend choices in the legacy UI. Do not report a feature as complete until its CI, instrumentation and relevant real-device evidence are recorded.
 
@@ -68,7 +68,8 @@ Runtime is a complete execution platform, not only a UI terminal. It supports mu
 - **Interactive PTY** for onboarding and regular terminal windows.
 - **Headless Rootfs sessions** for services, build workers and automation without opening an Activity.
 - **Command tasks** with stdout/stderr capture, exit status, timeout and cancellation.
-- **Shell provider APIs** for consumers such as a future `:terminal:shell` module.
+- **Build Session** orchestration with ordered tasks, task snapshots, output events and fail-fast behavior.
+- **Shell Provider** facade for interactive PTY sessions, input, resize, signal and stop.
 - **Detached/service-owned sessions** that can outlive an Activity and be reattached under explicit ownership policy.
 
 These modes share Rootfs selection, backend preflight, process supervision, resource accounting, durable session/task records and cleanup. They must not introduce parallel process or PTY owners. A caller receives scoped IPC capabilities, never raw descriptors or process objects. Background execution remains subject to Android service and notification policies.
