@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSignal
 import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
