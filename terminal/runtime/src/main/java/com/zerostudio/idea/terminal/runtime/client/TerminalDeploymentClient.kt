@@ -139,10 +139,12 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
             response.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE) ?: "Rootfs deployment was not accepted"
         }
         val acceptedTaskId = response.getString(RuntimeIpcProtocol.KEY_TASK_ID)
-        check(acceptedTaskId == taskId.value) {
-            "Another Rootfs deployment is already active: ${acceptedTaskId.orEmpty()}"
-        }
-        return taskId
+            ?.takeIf(String::isNotBlank)
+            ?: throw IOException("Deployment service accepted the request without a task id")
+        // The service is the single deployment owner. If another client already
+        // started this serialized task, attach to its durable task id instead of
+        // surfacing a duplicate-task error or attempting a second deployment.
+        return DeploymentTaskId(acceptedTaskId)
     }
 
     override suspend fun cancel(taskId: DeploymentTaskId) {
