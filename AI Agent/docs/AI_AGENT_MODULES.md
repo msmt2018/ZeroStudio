@@ -21,6 +21,7 @@
 | `:ai-agent:chat-context` | Provenance-aware context selection, privacy filtering, token budgets, deduplication and safe rendering | Pure Kotlin/JVM |
 | `:ai-agent:chat-runtime` | Provider-neutral streaming generation, message persistence, cancellation and failure recovery | Pure Kotlin/JVM |
 | `:ai-agent:chat-provider-openai` | OpenAI Chat Completions and Responses gateway bridges into chat runtime | Pure Kotlin/JVM |
+| `:ai-agent:chat-provider-anthropic` | Anthropic Messages gateway bridge into chat runtime | Pure Kotlin/JVM |
 
 ## Target modules
 
