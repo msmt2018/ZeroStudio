@@ -26,10 +26,8 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
@@ -129,7 +127,7 @@ class TerminalDeploymentClient(context: Context) : Closeable {
             putString(RuntimeIpcProtocol.KEY_ARCHIVE_URL, request.archiveUrl)
             putString(RuntimeIpcProtocol.KEY_EXPECTED_SHA256, request.expectedSha256)
             putString(RuntimeIpcProtocol.KEY_INSTALLATION_PATH, rootfsPath)
-            putString(RuntimeIpcProtocol.KEY_BACKEND_ID, request.labels["backendId"] ?: "proot")
+            putString(RuntimeIpcProtocol.KEY_BACKEND_ID, request.backendId)
             putBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, request.rootAccessConfirmed)
         }
         check(response.data.getBoolean(RuntimeIpcProtocol.KEY_ACCEPTED)) {
