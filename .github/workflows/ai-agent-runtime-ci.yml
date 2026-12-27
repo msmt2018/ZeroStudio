@@ -76,7 +76,14 @@ jobs:
             :ai-agent:chat-model:compileKotlin \
             :ai-agent:chat-runtime:compileKotlin \
             :ai-agent:agent-runtime:compileKotlin \
-            :ai-agent:agent-runtime:compileTestKotlin \
+            :ai-agent:chat-provider-openai:compileKotlin \
+            :ai-agent:chat-provider-anthropic:compileKotlin \
+            :ai-agent:chat-provider-gemini:compileKotlin \
+            :ai-agent:chat-provider-vertex:compileKotlin \
+            :ai-agent:chat-provider-openai:compileTestKotlin \
+            :ai-agent:chat-provider-anthropic:compileTestKotlin \
+            :ai-agent:chat-provider-gemini:compileTestKotlin \
+            :ai-agent:chat-provider-vertex:compileTestKotlin \
             --stacktrace --console=plain --no-daemon --max-workers=2
 
       - name: Run Agent API and runtime unit tests
@@ -86,6 +93,10 @@ jobs:
             :ai-agent:chat-model:test \
             :ai-agent:chat-runtime:test \
             :ai-agent:agent-runtime:test \
+            :ai-agent:chat-provider-openai:test \
+            :ai-agent:chat-provider-anthropic:test \
+            :ai-agent:chat-provider-gemini:test \
+            :ai-agent:chat-provider-vertex:test \
             --stacktrace --console=plain --no-daemon --max-workers=2
 
       - name: Upload Agent Runtime test reports
