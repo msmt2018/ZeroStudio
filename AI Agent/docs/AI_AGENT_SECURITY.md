@@ -63,4 +63,4 @@ Provider profiles contain only opaque UUID credential references. Secret values 
 - Key rotation requires an explicit decrypt-and-reencrypt migration. Never silently replace a missing key when encrypted records already exist.
 - The current ProviderCredentialResolver API returns immutable Strings; zeroization of that returned value cannot be guaranteed. Do not log or cache it. A byte-oriented transport contract is a follow-up hardening item.
 
-Google OAuth token issuance, ADC discovery, service-account authorization and refresh-token lifecycle are separate credential issuers; the vault stores their resulting tokens but does not itself implement the OAuth protocol.
+OAuth refresh-token records use the explicit kind `oauth-refresh-token`. `RefreshingCredentialResolver` serializes refreshes per credential ID, caches access tokens in memory with a refresh skew, and persists refresh-token rotation before returning a new access token. The actual Google ADC, service-account or user-consent token issuer is injected through `OAuthTokenRefresher`; no provider may assume that vault storage itself grants Google Cloud authorization.
