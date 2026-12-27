@@ -12,7 +12,9 @@ import com.zerostudio.ai.chat.storage.ChatEntityNotFoundException
 import com.zerostudio.ai.chat.storage.ChatRepository
 import com.zerostudio.ai.chat.storage.MessageQuery
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -143,7 +145,9 @@ class ChatGenerationRuntime(
                 assistantId.value, finishReason, usage?.inputTokens, usage?.outputTokens
             )
         } catch (cancelled: CancellationException) {
-            persistTerminalState(assistant, ChatMessageStatus.CANCELLED, ChatFinishReason.CANCELLED)
+            withContext(NonCancellable) {
+                persistTerminalState(assistant, ChatMessageStatus.CANCELLED, ChatFinishReason.CANCELLED)
+            }
             throw cancelled
         } catch (failure: ProviderGenerationException) {
             persistTerminalState(assistant, ChatMessageStatus.FAILED, ChatFinishReason.ERROR)
@@ -194,7 +198,7 @@ class ChatGenerationRuntime(
         status: ChatMessageStatus,
         finishReason: ChatFinishReason
     ) {
-        runCatching {
+        try {
             val current = repository.getMessage(message.id) ?: message
             if (current.status == ChatMessageStatus.STREAMING || current.status == ChatMessageStatus.DRAFT) {
                 repository.upsertMessage(
@@ -205,6 +209,8 @@ class ChatGenerationRuntime(
                     )
                 )
             }
+        } catch (_: Exception) {
+            // Preserve the original generation failure or cancellation; startup recovery handles a stale stream.
         }
     }
 
