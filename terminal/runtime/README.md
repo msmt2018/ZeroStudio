@@ -1,59 +1,61 @@
-# Terminal Runtime Core
+# ZeroStudio Independent Terminal Runtime
 
-This Android library defines the lifecycle, process and Rootfs ownership contracts for ZeroStudio terminal deployment and Linux sessions.
+`:terminal:runtime` is the foundation of ZeroStudio's next-generation independent terminal product. Its target is to replace the legacy `:terminal:app` terminal execution stack, not merely to provide helper services to it.
+
+The runtime is responsible for the complete Linux terminal lifecycle: distribution and Rootfs artifact resolution, download, integrity verification, safe extraction, guest initialization, Rootfs catalog and leases, execution backends, PTY, process supervision, persistent sessions, IPC, terminal emulator integration, onboarding UI and regular terminal UI.
+
+## Product and architecture documents
+
+- [Product overview](docs/TERMINAL_RUNTIME_PRODUCT_OVERVIEW.md)
+- [System architecture](docs/TERMINAL_RUNTIME_ARCHITECTURE.md)
+- [Module responsibilities](docs/TERMINAL_RUNTIME_MODULE_RESPONSIBILITIES.md)
+- [Development roadmap](docs/TERMINAL_RUNTIME_DEVELOPMENT_ROADMAP.md)
+- [Execution backend architecture and plan](docs/BACKEND_ARCHITECTURE_AND_DEVELOPMENT_PLAN.md)
+
+## First-class use cases
+
+### Onboarding
+
+The onboarding terminal downloads, verifies, extracts, initializes and registers a Linux Rootfs, then starts its first interactive Linux session through the runtime-owned PTY/session path. Android `/system/bin/sh` is forbidden as an onboarding backend, guest initializer or hidden fallback.
+
+### Regular terminal
+
+After installation, other Activities and features can request independent sessions through `TerminalRuntimeClient`. Sessions can use different installed distributions, releases, architectures and compatible execution backends. The UI does not own PTY descriptors or Linux processes.
+
+### Post-install Android Host Shell
+
+Android Shell is a separate host mode available only after the Rootfs onboarding boundary. It is not a Linux backend and is not part of deployment or guest initialization.
+
+## Initial execution backends
+
+- **PRoot** — unprivileged userspace Rootfs execution using the ZeroStudio-packaged PRoot runtime.
+- **PRORoot** — independent unprivileged backend implementation and lifecycle.
+- **Chroot** — privileged backend requiring explicit user consent, a compatible standard `su -c` protocol, effective UID 0 and verified private mount namespace isolation.
+
+PRoot and PRORoot are unprivileged userspace backends. Chroot is privileged; it must not be described as a userspace backend. Backends are selected per session, perform capability/preflight checks and never silently fall back to another backend.
 
 ## Process ownership
 
-- `:terminal_deployment` is the one-shot deployment process. It owns download, extraction, installation, verification and environment initialization while a deployment is active.
-- `:terminal_sessions` is the intended process boundary for PRoot, PTY descriptors, Linux shell processes and interactive sessions.
-- The runtime services communicate through the primitive-value Messenger protocol in `ipc/RuntimeIpcProtocol.kt`. Process-local Kotlin objects and StateFlow instances must never be shared across processes.
-- MainActivity and Compose UI must not own process handles, PTY descriptors, native runtime objects, worker pools or deployment coroutine scopes.
-- The notification content intent explicitly returns to the existing terminal MainActivity. It does not open a Downloader-specific Activity.
+- The deployment service owns active download, verification, extraction, initialization and Rootfs activation tasks.
+- The session service must own PTY descriptors, Linux processes, backend resources, reader/writer jobs and shared Rootfs leases.
+- The UI process owns Compose state and a reconnectable runtime client only.
+- Cross-process communication uses versioned primitive IPC contracts. Process-local Kotlin objects, StateFlow instances and native handles never cross Binder.
 
-The deployment service and IPC protocol are connected. The new runtime `TerminalSessionService` remains a boundary scaffold: the existing `terminal:app` `SessionService` still owns the live Termux `TerminalSession` objects and has not yet been migrated to Messenger-based terminal input/output streaming. Do not treat the separate session process migration as complete.
+A backend change normally replaces the underlying Linux session while retaining the UI surface. It cannot promise migration of arbitrary running Linux processes or shell memory. A switch is blocked until the previous backend's processes, PTY and resources are confirmed cleaned up.
 
-## Persistent Rootfs handoff
+## Current implementation and migration boundary
 
-Installed Rootfs data uses the existing terminal catalog path `files/LinuxSystem/{rootfsId}`; this is the exact path resolved by `Rootfs.rootfsArtifact()` and consumed by `MkSession`. Deployment scratch files live separately below `files/LinuxSystem/.deployment-workspaces/{rootfsId}`, so archive staging and rollback never occur inside the guest Rootfs. The Workspace adapter resolves its Linux root through the injected `linuxRootProvider`. The installer uses the terminal app's packaged `libproot.so` and `libloader.so` names for distro bootstrap. `RootfsRegistry` serializes catalog updates with a cross-process file lock and `AtomicFile` writes. Only verified `INSTALLED` records are returned to session clients. Registry paths must resolve to directories inside the managed LinuxSystem directory.
+The current PR branch contains early deployment coordination, Rootfs registry/leases, PRoot/PRORoot/Chroot backend implementations, session state contracts and service/IPC scaffolding. These are foundations, not proof of a complete independent terminal.
 
-## Rootfs lease contract
+The live session path and onboarding/regular terminal UI migration remain incomplete. In particular, the legacy `:terminal:app` SessionService still owns the existing Termux `TerminalSession` objects until the dedicated session service owns the complete PTY input/output/resize/signal/exit stream. The existing Workspace installer adapter also still uses a bundled PRoot shell runner for installation bootstrap; it must be replaced or constrained behind a verified deployment-owned initializer that does not use Android host shell.
 
-- Each active Linux session holds a shared lease for its Rootfs from before PTY creation until after `finishIfRunning()` and session cleanup.
-- Multiple sessions may share the same Rootfs. In one process they multiplex a single shared OS file lock with a reference count; across processes the kernel coordinates shared locks.
-- Deployment holds an exclusive lease across installation, activation and final integrity verification. It cannot replace a Rootfs while a session owns a shared lease.
-- Catalog removal requires a nonblocking exclusive lease and fails when a session is using the Rootfs.
-- Locks are files below `files/LinuxSystem/.runtime-locks`. The kernel releases them automatically when a process dies, avoiding stale PID/heartbeat records.
-- Session shared-lease acquisition and catalog removal are nonblocking so UI-facing session creation/removal cannot wait behind a deployment on the main thread. Deployment lock acquisition runs on IO and is interruptible.
+Do not expose unfinished backend choices in the legacy UI. Do not report a feature as complete until its CI, instrumentation and relevant real-device evidence are recorded.
 
-A lease must not be released until all PRoot descendants, PTY descriptors and mount helpers that access the Rootfs have stopped. The existing app SessionService currently releases after its TerminalSession finish call; process-tree verification and the new dedicated session-process migration remain follow-up work.
+## Core ownership rules
 
-## Dependency boundary
-
-This module must not depend on `terminal:app`, Compose UI, Activity classes, Downloader screens or MainActivity. Existing terminal engines are migrated through adapters; they are not copied or reimplemented in parallel.
-
-## Deployment coordination contract
-
-`DeploymentCoordinator` is the process-local execution authority owned by `DeploymentService`. It serializes tasks, persists state transitions and progress updates, forwards ordered log events, requires a verified Rootfs directory before registry publication, and records cancellation/failure states. The engine, persistent store and registry publication callback are explicit constructor dependencies.
-
-Messenger start, cancel and status requests are connected to the coordinator. Start requests carry primitive Rootfs metadata and are validated before execution.
-
-## Current implementation status
-
-- Implemented: deployment phase/snapshot/progress/log contracts and synchronized state machine.
-- Implemented: separate Android service declarations and process names.
-- Implemented: primitive-value Messenger request/response protocol.
-- Implemented: persistent Rootfs metadata registry and installed-state invariants.
-- Implemented: durable deployment snapshot storage with cross-process locking and atomic writes.
-- Implemented: typed DeploymentEngine request, progress/log event and result contracts.
-- Implemented: deployment-process restart recovery that marks an interrupted task as failed.
-- Implemented: serialized DeploymentCoordinator for durable state/progress updates, logs, verified Rootfs registration and cancellation/failure handling.
-- Implemented: adapter from the existing Workspace Rootfs installer, including checksum verification, extraction, initialization, final integrity verification and durable installation path.
-- Implemented: exclusive Rootfs deployment leases, shared session leases, local multi-session reference counting, crash-safe kernel lock release and removal exclusion.
-- Implemented: shared leases in the existing app SessionService around TerminalSession creation and teardown.
-- Pending: migrate live terminal sessions to the dedicated `:terminal_sessions` process and replace local Binder object access with an IPC stream for terminal input, output, resize, signals and exit status.
-- Implemented: session termination sends SIGKILL to the PRoot process group and waits for the group to disappear before releasing that session's shared Rootfs lease; notification-driven shutdown uses the same path.
-- Pending: explicitly verify PTY master-FD and reader/writer-thread closure before lease release, and track/terminate any mount helpers that escape the PRoot process group.
-- Pending: mount the required shared Android storage paths into the guest Rootfs and connect the session launcher to the runtime registry.
-- Pending: migrate MainActivity, onboarding and terminal UI to the deployment/session IPC clients and unified log stream.
-
-Do not report session startup or deployment success until the corresponding runtime adapter has started and verified its real process/filesystem resources.
+- Deployment is independent of interactive backend selection.
+- Rootfs identity is independent of backend and session identity.
+- Rootfs replacement/removal requires exclusive ownership; active sessions hold shared leases.
+- Cleanup failure is explicit and fail-closed; an ORPHANED session does not release resources it may still own.
+- Activity recreation does not terminate runtime-owned sessions.
+- The legacy terminal app must not remain a dependency of the final runtime.
