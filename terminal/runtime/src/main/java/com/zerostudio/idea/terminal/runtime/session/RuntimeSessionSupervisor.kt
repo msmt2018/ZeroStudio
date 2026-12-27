@@ -73,6 +73,7 @@ class RuntimeSessionSupervisor(
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val operationMutex = Mutex()
     private val active = ConcurrentHashMap<String, ActiveSession>()
+    private val pendingCleanup = ConcurrentHashMap.newKeySet<String>()
     private val mutableSessions = MutableStateFlow<List<RuntimeSessionSnapshot>>(emptyList())
     private val closed = AtomicBoolean(false)
 
@@ -131,19 +132,39 @@ class RuntimeSessionSupervisor(
                 monitor(session)
                 Handle(sessionId, session, this)
             } catch (cancelled: CancellationException) {
-                runCatching { launchedProcess?.terminate(graceful = false) }
-                runCatching { resources.close() }
-                failCreation(record, machine, "SESSION_CREATION_CANCELLED", "Session creation was cancelled")
+                val process = launchedProcess
+                if (process == null) {
+                    runCatching { resources.close() }
+                    failCreation(record, machine, "SESSION_CREATION_CANCELLED", "Session creation was cancelled")
+                } else {
+                    retainFailedCreationCleanup(
+                        record = record,
+                        process = process,
+                        resources = resources,
+                        errorCode = "SESSION_CREATION_CANCELLED",
+                        errorMessage = "Session creation was cancelled",
+                    )
+                }
                 throw cancelled
             } catch (error: Throwable) {
-                runCatching { launchedProcess?.terminate(graceful = false) }
-                runCatching { resources.close() }
-                failCreation(
-                    record,
-                    machine,
-                    "SESSION_START_FAILED",
-                    error.message ?: error.javaClass.simpleName,
-                )
+                val process = launchedProcess
+                if (process == null) {
+                    runCatching { resources.close() }
+                    failCreation(
+                        record,
+                        machine,
+                        "SESSION_START_FAILED",
+                        error.message ?: error.javaClass.simpleName,
+                    )
+                } else {
+                    retainFailedCreationCleanup(
+                        record = record,
+                        process = process,
+                        resources = resources,
+                        errorCode = "SESSION_START_FAILED",
+                        errorMessage = error.message ?: error.javaClass.simpleName,
+                    )
+                }
                 throw error
             }
         }
@@ -362,9 +383,93 @@ class RuntimeSessionSupervisor(
     private suspend fun cleanup(session: ActiveSession) {
         if (!session.cleaned.compareAndSet(false, true)) return
         session.monitorJob?.cancel()
+        try {
+            // Close the PTY owner before closing the resource scope. If descriptor
+            // or reader-thread teardown is not confirmed, retain the Rootfs lease.
+            session.process.close()
+        } catch (_: Throwable) {
+            session.cleaned.set(false)
+            scheduleCleanupRetry(session)
+            return
+        }
+
         runCatching { session.resources.close() }
         active.remove(session.record.sessionId)
         publish()
+    }
+
+    private fun scheduleCleanupRetry(session: ActiveSession) {
+        scope.launch {
+            while (active.containsKey(session.record.sessionId)) {
+                try {
+                    session.process.close()
+                    runCatching { session.resources.close() }
+                    active.remove(session.record.sessionId)
+                    publish()
+                    return@launch
+                } catch (_: Throwable) {
+                    delay(PROCESS_WAIT_RETRY_MILLIS)
+                }
+            }
+        }
+    }
+
+    /**
+     * A launch can fail after forkpty has succeeded. Keep its Rootfs lease until
+     * the process group, PTY descriptors and backend cleanup are all confirmed.
+     */
+    private fun retainFailedCreationCleanup(
+        record: RuntimeSessionRecord,
+        process: RuntimeSessionProcess,
+        resources: RuntimeResourceScope,
+        errorCode: String,
+        errorMessage: String,
+    ) {
+        val identity = process.identity
+        val orphaned = record.copy(
+            phase = TerminalSessionPhase.ORPHANED,
+            processId = identity.processId,
+            processGroupId = identity.processGroupId,
+            processStartTimeTicks = identity.startTimeTicks,
+            updatedAtEpochMillis = clock(),
+            revision = record.revision + 1L,
+            errorCode = "SESSION_CLEANUP_PENDING",
+            errorMessage = errorMessage,
+        )
+        pendingCleanup.add(record.sessionId)
+        runCatching { persist(orphaned) }
+        runCatching { publish() }
+        scope.launch {
+            try {
+                while (true) {
+                    try {
+                        process.terminate(graceful = false)
+                        val exitCode = process.awaitExit()
+                        process.close()
+                        resources.close()
+                        val latest = recordStore.get(RuntimeSessionId(record.sessionId)) ?: orphaned
+                        persist(
+                            latest.copy(
+                                phase = TerminalSessionPhase.TERMINATED,
+                                updatedAtEpochMillis = clock(),
+                                revision = latest.revision + 1L,
+                                exitStatus = exitCode,
+                                errorCode = errorCode,
+                                errorMessage = errorMessage,
+                            ),
+                        )
+                        publish()
+                        return@launch
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Throwable) {
+                        delay(PROCESS_WAIT_RETRY_MILLIS)
+                    }
+                }
+            } finally {
+                pendingCleanup.remove(record.sessionId)
+            }
+        }
     }
 
     private fun transition(
@@ -459,7 +564,7 @@ class RuntimeSessionSupervisor(
             }
             // Do not tear down the supervisor while a guest process may still
             // access its Rootfs. Monitors release leases only after confirmed exit.
-            while (active.isNotEmpty()) {
+            while (active.isNotEmpty() || pendingCleanup.isNotEmpty()) {
                 delay(100L)
             }
             scope.cancel()
