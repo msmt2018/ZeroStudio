@@ -55,9 +55,12 @@ class OpenAiChatModelGatewayTest {
     @Test
     fun responsesKeepsResponsesNativeFunctionCallAndUsageSemantics() = runBlocking {
         val sse = listOf(
-            """event: response.output_text.delta\ndata: {"type":"response.output_text.delta","delta":"answer"}""",
-            """event: response.output_item.done\ndata: {"type":"response.output_item.done","item":{"type":"function_call","id":"fc_1","call_id":"call_2","name":"lookup","arguments":"{\"q\":\"x\"}"}}""",
-            """event: response.completed\ndata: {"type":"response.completed","response":{"id":"resp_1","status":"completed","output":[{"type":"function_call","id":"fc_1","call_id":"call_2","name":"lookup","arguments":"{\"q\":\"x\"}"}],"usage":{"input_tokens":7,"output_tokens":4,"total_tokens":11}}}"""
+            """event: response.output_text.delta
+data: {"type":"response.output_text.delta","delta":"answer"}""",
+            """event: response.output_item.done
+data: {"type":"response.output_item.done","item":{"type":"function_call","id":"fc_1","call_id":"call_2","name":"lookup","arguments":"{\"q\":\"x\"}"}}""",
+            """event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_1","status":"completed","output":[{"type":"function_call","id":"fc_1","call_id":"call_2","name":"lookup","arguments":"{\"q\":\"x\"}"}],"usage":{"input_tokens":7,"output_tokens":4,"total_tokens":11}}}"""
         ).joinToString("\n\n", postfix = "\n\n")
         val gateway = OpenAiChatModelGateway.responses(
             profile(ProviderProtocol.OPENAI_RESPONSES),
