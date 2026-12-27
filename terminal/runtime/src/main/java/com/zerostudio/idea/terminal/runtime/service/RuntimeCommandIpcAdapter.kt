@@ -122,6 +122,7 @@ class RuntimeCommandIpcAdapter(
                 workingDirectory = request.getString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY)
                     ?.takeIf(String::isNotBlank) ?: "/",
                 environment = environment,
+                environmentInherit = request.getBoolean(RuntimeIpcProtocol.KEY_ENVIRONMENT_INHERIT, true),
                 stdin = stdin,
                 timeoutMillis = timeout,
                 outputQuotaBytes = outputQuota,
