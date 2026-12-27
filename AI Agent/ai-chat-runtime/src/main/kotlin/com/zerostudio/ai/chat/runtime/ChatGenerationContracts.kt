@@ -37,8 +37,8 @@ data class ChatModelRequest(
     init {
         require(providerId.isNotBlank() && modelId.isNotBlank())
         require(tools.size <= 128) { "A chat request cannot advertise more than 128 tools" }
-        require(tools.map(ChatToolDefinition::name).distinct().size == tools.size) {
-            "Tool names must be unique within a chat request"
+        require(tools.map { it.name.toProviderToolName() }.distinct().size == tools.size) {
+            "Tool names collide after provider-safe normalization"
         }
         require(toolChoice != ChatToolChoice.REQUIRED || tools.isNotEmpty()) {
             "Required tool choice needs at least one advertised tool"
@@ -55,8 +55,8 @@ data class ChatToolDefinition(
     val strict: Boolean = false
 ) {
     init {
-        require(name.matches(Regex("[A-Za-z0-9_-]{1,64}"))) {
-            "Tool name must contain 1-64 ASCII letters, digits, underscores, or hyphens"
+        require(name.isNotBlank() && name.length <= 256) {
+            "Tool name must contain 1-256 characters"
         }
         require(description.length <= 8_192) { "Tool description is too long" }
         require(inputSchema["type"]?.toString()?.trim('"') == "object") {
@@ -64,6 +64,31 @@ data class ChatToolDefinition(
         }
     }
 }
+
+/**
+ * Maps stable Agent tool IDs to the conservative function-name alphabet accepted by
+ * mainstream provider APIs. Request construction rejects collisions after normalization.
+ */
+private fun String.toProviderToolName(): String {
+    val normalized = replace(Regex("[^A-Za-z0-9_-]"), "_")
+        .take(64)
+        .let { value ->
+            if (value.firstOrNull()?.let { it.isLetter() || it == '_' } == true) value
+            else "tool_$value"
+        }
+    require(normalized.isNotBlank()) { "Tool name cannot be normalized for provider APIs" }
+    return normalized
+}
+
+fun ChatModelRequest.providerToolName(name: String): String {
+    val normalized = name.toProviderToolName()
+    val matches = tools.filter { it.name.toProviderToolName() == normalized }
+    require(matches.size <= 1) { "Multiple Agent tools map to provider function name '$normalized'" }
+    return normalized
+}
+
+fun ChatModelRequest.agentToolName(providerName: String): String =
+    tools.singleOrNull { it.name.toProviderToolName() == providerName }?.name ?: providerName
 
 @Serializable
 enum class ChatToolChoice {
