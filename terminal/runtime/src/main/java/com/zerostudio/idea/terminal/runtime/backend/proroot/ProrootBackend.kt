@@ -80,73 +80,7 @@ class ProrootBackend(
                 appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp")
                 appendLine("if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi")
                 appendLine("if [ -n \"\${'$'}{TERMIX_ENV_FILE:-}\" ] && [ -f \"\${'$'}TERMIX_ENV_FILE\" ]; then . \"\${'$'}TERMIX_ENV_FILE\"; fi")
-                appendLine("cd \"\${'
-                appendLine("if [ \"\${'$'}#\" -gt 0 ]; then [ \"\${'$'}1\" = \"--\" ] && shift; exec \"\${'$'}@\"; fi")
-                appendLine("exec \"\${'$'}TERMIX_GUEST_SHELL\" -l")
-            }
-            env.add("TERMIX_GUEST_SHELL=" + shell)
-            val command = buildList {
-                addAll(args)
-                add(shell)
-                add("-lc")
-                add(bootstrap)
-                add("zerostudio")
-                if (request.guestCommand.isNotEmpty()) {
-                    add("--")
-                    addAll(request.guestCommand)
-                }
-            }
-
-            return BackendLaunchPlan(
-                backendId = id,
-                executable = executable,
-                arguments = command,
-                environment = env,
-                workingDirectory = files,
-                cleanupAction = {
-                    if (temp.exists() && !temp.deleteRecursively()) {
-                        throw TerminalBackendException.RuntimeUnavailable("Unable to remove PRORoot temporary directory")
-                    }
-                },
-            )
-        } catch (error: Throwable) {
-            runCatching { temp.deleteRecursively() }
-            throw error
-        }
-    }
-
-    private fun resolveGuestShell(rootfs: File): String =
-        listOf("/bin/bash", "/usr/bin/bash", "/bin/sh", "/usr/bin/sh")
-            .firstOrNull { File(rootfs, it.removePrefix("/")).canExecute() }
-            ?: throw TerminalBackendException.InvalidRootfs("Rootfs has no executable guest shell")
-
-    private fun validateGuestDirectory(rootfs: File, path: String): String {
-        if (!path.startsWith("/") || '\u0000' in path || path.split('/').any { it == ".." }) {
-            throw TerminalBackendException.InvalidArguments("Guest working directory must be a safe absolute path")
-        }
-        val canonical = File(rootfs, path.removePrefix("/")).canonicalFile
-        if ((canonical != rootfs && !canonical.path.startsWith(rootfs.path + File.separator)) || !canonical.isDirectory) {
-            throw TerminalBackendException.InvalidArguments("Guest working directory is unavailable inside Rootfs: $path")
-        }
-        return path
-    }
-
-    private fun canonicalDirectory(file: File, label: String): File {
-        val canonical = file.canonicalFile
-        if (!canonical.isDirectory) throw TerminalBackendException.RuntimeUnavailable("$label does not exist: $canonical")
-        return canonical
-    }
-
-    private companion object {
-        const val DEFAULT_RUNTIME_VERSION = "v1.2.8"
-        const val PROROOT_BINARY_NAME = "libproroot.so"
-        val RESERVED = setOf(
-            "TERMIX_PREFIX", "TERMIX_ROOTFS_ID", "TERMIX_ROOTFS_RUNTIME",
-            "PROROOT_TMP_DIR", "PROROOT_RUNTIME_DIR", "LD_LIBRARY_PATH", "TERMIX_GUEST_SHELL", "TERMIX_ROOTFS_WORKDIR",
-        )
-    }
-}
-}{TERMIX_ROOTFS_WORKDIR:-/}\"")
+                appendLine("cd \"\${'$'}{TERMIX_ROOTFS_WORKDIR:-/}\"")
                 appendLine(RuntimeGuestCommandBootstrap.script)
                 appendLine("if [ \"\${'$'}#\" -gt 0 ]; then [ \"\${'$'}1\" = \"--\" ] && shift; exec \"\${'$'}@\"; fi")
                 appendLine("exec \"\${'$'}TERMIX_GUEST_SHELL\" -l")
