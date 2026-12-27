@@ -200,6 +200,9 @@ class OpenAiChatModelGateway private constructor(
         }
         messages.forEach { message ->
             if (message.role == ChatMessageRole.SYSTEM) return@forEach
+            require(message.parts.none {
+                it is ChatMessagePart.ImageReference || it is ChatMessagePart.FileReference
+            }) { "OpenAI chat bridge requires attachment resolution before sending image or file parts" }
             val role = when (message.role) {
                 ChatMessageRole.SYSTEM -> "system"
                 ChatMessageRole.DEVELOPER -> "developer"
@@ -255,6 +258,9 @@ class OpenAiChatModelGateway private constructor(
                     }
                 }
                 else -> {
+                    require(message.parts.none {
+                        it is ChatMessagePart.ImageReference || it is ChatMessagePart.FileReference
+                    }) { "OpenAI Responses bridge requires attachment resolution before sending image or file parts" }
                     val role = when (message.role) {
                         ChatMessageRole.DEVELOPER -> "developer"
                         ChatMessageRole.USER -> "user"
