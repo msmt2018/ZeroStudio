@@ -3,6 +3,7 @@
 | Module | Responsibility | Runtime boundary |
 |---|---|---|
 | `:ai-agent:api` | Stable run, event, tool, permission and model gateway contracts | Pure Kotlin/JVM |
+| `:ai-agent:agent-runtime` | Bounded model/tool loop, permission gate, approvals, run events and persistence SPI | Pure Kotlin/JVM |
 | `:ai-agent:provider-api` | Provider profiles, protocol, model discovery and credential resolver contracts | Pure Kotlin/JVM |
 | `:ai-agent:credential` | Opaque credential references, AES-GCM vault and refresh resolver | Pure Kotlin/JVM |
 | `:ai-agent:credential-android` | Android Keystore key management and AtomicFile ciphertext persistence | Android library |
@@ -29,9 +30,9 @@
 
 | Module | Responsibility | Runtime boundary |
 |---|---|---|
-| `:ai-agent:core` | Run coordinator, state machine, execution loop and cancellation | Kotlin/JVM |
+| `:ai-agent:core` | Higher-level run coordination, durable recovery policy and orchestration | Kotlin/JVM |
 | `:ai-agent:planner` | Plan representation, decomposition and replanning | Kotlin/JVM |
-| `:ai-agent:agent-runtime` | Tool/agent execution loop, checkpointing and orchestration | Kotlin/JVM |
+
 | `:ai-agent:ui` | Compose chat, task plan, tool timeline, diff approval and run controls | Android UI |
 
 ## Dependency rules
