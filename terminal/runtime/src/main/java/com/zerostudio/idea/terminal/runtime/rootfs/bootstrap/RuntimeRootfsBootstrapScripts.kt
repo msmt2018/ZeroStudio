@@ -6,7 +6,7 @@ data class RootfsBootstrapResult(val exitCode: Int, val output: String) {
     val successful get() = exitCode == 0
 }
 
-interface RootfsBootstrapper {
+interface RuntimeRootfsBootstrapper {
     fun supports(osRelease: Map<String, String>): Boolean
     fun bootstrapScript(): String
     fun run(rootfs: File, runner: (rootfs: File, script: String) -> RootfsBootstrapResult): RootfsBootstrapResult {
@@ -23,7 +23,7 @@ interface RootfsBootstrapper {
 }
 
 
-class UbuntuBootstrapper : RootfsBootstrapper {
+class UbuntuBootstrapper : RuntimeRootfsBootstrapper {
     override fun supports(osRelease: Map<String, String>): Boolean =
         osRelease["ID"]?.equals("ubuntu", ignoreCase = true) == true
 
@@ -61,7 +61,7 @@ class UbuntuBootstrapper : RootfsBootstrapper {
 }
 
 
-class DebianBootstrapper : RootfsBootstrapper {
+class DebianBootstrapper : RuntimeRootfsBootstrapper {
     override fun supports(osRelease: Map<String, String>): Boolean =
         osRelease["ID"]?.equals("debian", ignoreCase = true) == true
 
@@ -110,10 +110,10 @@ class DebianBootstrapper : RootfsBootstrapper {
 }
 
 
-class RootfsBootstrapperRegistry(
-    private val bootstrappers: List<RootfsBootstrapper> = listOf(UbuntuBootstrapper(), DebianBootstrapper()),
+class RuntimeRuntimeRootfsBootstrapperRegistry(
+    private val bootstrappers: List<RuntimeRootfsBootstrapper> = listOf(UbuntuBootstrapper(), DebianBootstrapper()),
 ) {
-    fun resolve(osRelease: Map<String, String>): RootfsBootstrapper? =
+    fun resolve(osRelease: Map<String, String>): RuntimeRootfsBootstrapper? =
         bootstrappers.firstOrNull { it.supports(osRelease) }
 
     fun supportedDistributionIds(): Set<String> = setOf("ubuntu", "debian")
