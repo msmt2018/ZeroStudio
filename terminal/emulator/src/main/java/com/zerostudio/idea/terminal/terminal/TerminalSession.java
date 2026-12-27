@@ -13,6 +13,7 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -75,6 +76,16 @@ public final class TerminalSession extends TerminalOutput {
     private final String[] mArgs;
     private final String[] mEnv;
     private final Integer mTranscriptRows;
+    private volatile boolean mExternalProcess;
+    private InputStream mExternalOutput;
+    private OutputStream mExternalInput;
+    private ExternalPtyControl mExternalPtyControl;
+
+    /** Control callbacks for a PTY whose process is owned by Terminal Runtime. */
+    public interface ExternalPtyControl {
+        void resize(int columns, int rows, int cellWidthPixels, int cellHeightPixels);
+        void terminate();
+    }
 
 
     private static final String LOG_TAG = "TerminalSession";
@@ -104,9 +115,79 @@ public final class TerminalSession extends TerminalOutput {
         if (mEmulator == null) {
             initializeEmulator(columns, rows, cellWidthPixels, cellHeightPixels);
         } else {
-            JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
+            if (mExternalProcess) {
+                ExternalPtyControl control = mExternalPtyControl;
+                if (control != null) control.resize(columns, rows, cellWidthPixels, cellHeightPixels);
+            } else {
+                JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
+            }
             mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels);
         }
+    }
+
+    /**
+     * Initializes emulator I/O for a PTY owned by Terminal Runtime in another process.
+     * The supplied streams carry raw PTY bytes between the emulator and Runtime IPC.
+     */
+    public void initializeExternalEmulator(
+            int columns, int rows, int cellWidthPixels, int cellHeightPixels,
+            int processId, InputStream processOutput, OutputStream processInput,
+            ExternalPtyControl control) {
+        if (mEmulator != null) throw new IllegalStateException("Terminal emulator is already initialized");
+        if (processId <= 0) throw new IllegalArgumentException("External PTY process id must be positive");
+        if (processOutput == null || processInput == null || control == null) {
+            throw new IllegalArgumentException("External PTY streams and control must not be null");
+        }
+        mExternalProcess = true;
+        mExternalOutput = processOutput;
+        mExternalInput = processInput;
+        mExternalPtyControl = control;
+        mShellPid = processId;
+        mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+        mClient.setTerminalShellPid(this, mShellPid);
+
+        new Thread("TermSessionExternalInputReader[pid=" + processId + "]") {
+            @Override
+            public void run() {
+                try (InputStream input = mExternalOutput) {
+                    byte[] buffer = new byte[4096];
+                    while (true) {
+                        int read = input.read(buffer);
+                        if (read < 0) return;
+                        if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) return;
+                        mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
+                    }
+                } catch (IOException ignored) {
+                    // Runtime session shutdown closes the stream to unblock this reader.
+                }
+            }
+        }.start();
+
+        new Thread("TermSessionExternalOutputWriter[pid=" + processId + "]") {
+            @Override
+            public void run() {
+                byte[] buffer = new byte[4096];
+                try (OutputStream output = mExternalInput) {
+                    while (true) {
+                        int count = mTerminalToProcessIOQueue.read(buffer, true);
+                        if (count < 0) return;
+                        output.write(buffer, 0, count);
+                        output.flush();
+                    }
+                } catch (IOException ignored) {
+                    // Runtime session shutdown closes the stream and queue.
+                }
+            }
+        }.start();
+    }
+
+    /** Completes an externally-owned process without touching the local JNI PTY. */
+    public void finishExternalSession(int exitStatus) {
+        if (!mExternalProcess) throw new IllegalStateException("This is not an external PTY session");
+        synchronized (this) {
+            if (mShellPid == -1) return;
+        }
+        mMainThreadHandler.sendMessage(mMainThreadHandler.obtainMessage(MSG_PROCESS_EXITED, exitStatus));
     }
 
     /** The terminal title as set through escape sequences or null if none set. */
@@ -234,6 +315,11 @@ public final class TerminalSession extends TerminalOutput {
     /** Finish this terminal session by sending SIGKILL to the shell. */
     public void finishIfRunning() {
         if (isRunning()) {
+            if (mExternalProcess) {
+                ExternalPtyControl control = mExternalPtyControl;
+                if (control != null) control.terminate();
+                return;
+            }
             try {
                 Os.kill(mShellPid, OsConstants.SIGKILL);
             } catch (ErrnoException e) {
@@ -252,7 +338,13 @@ public final class TerminalSession extends TerminalOutput {
         // Stop the reader and writer threads, and close the I/O streams
         mTerminalToProcessIOQueue.close();
         mProcessToTerminalIOQueue.close();
-        JNI.close(mTerminalFileDescriptor);
+        if (mExternalProcess) {
+            closeQuietly(mExternalOutput);
+            closeQuietly(mExternalInput);
+            mExternalPtyControl = null;
+        } else {
+            JNI.close(mTerminalFileDescriptor);
+        }
     }
 
     @Override
@@ -312,6 +404,15 @@ public final class TerminalSession extends TerminalOutput {
             Logger.logStackTraceWithMessage(mClient, LOG_TAG, "Error getting current directory", e);
         }
         return null;
+    }
+
+    private static void closeQuietly(java.io.Closeable closeable) {
+        if (closeable == null) return;
+        try {
+            closeable.close();
+        } catch (IOException ignored) {
+            // Resource cleanup is best effort after process termination.
+        }
     }
 
     private static FileDescriptor wrapFileDescriptor(int fileDescriptor, TerminalSessionClient client) {
