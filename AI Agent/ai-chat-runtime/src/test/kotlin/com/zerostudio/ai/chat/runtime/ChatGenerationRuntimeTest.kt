@@ -107,6 +107,22 @@ class ChatGenerationRuntimeTest {
     }
 
     @Test
+    fun streamEndingWithoutCompletionIsMarkedFailed() = runTest {
+        val repository = FakeChatRepository()
+        val conversation = ChatConversation(createdAtEpochMillis = 1)
+        repository.createConversation(conversation)
+        val runtime = ChatGenerationRuntime(repository, ChatModelGateway {
+            flow { emit(ChatModelEvent.TextDelta("partial")) }
+        })
+
+        val result = runtime.generate(request(conversation.id))
+
+        assertTrue(result is ChatGenerationOutcome.Failed)
+        assertEquals("STREAM_ENDED_EARLY", (result as ChatGenerationOutcome.Failed).failure.code)
+        assertEquals(ChatMessageStatus.FAILED, repository.allMessages().single().status)
+    }
+
+    @Test
     fun completedEventWithoutFinishReasonIsStillTerminal() = runTest {
         val repository = FakeChatRepository()
         val conversation = ChatConversation(createdAtEpochMillis = 1)
