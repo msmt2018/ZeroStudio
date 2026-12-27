@@ -333,7 +333,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       backendId = state.selectedBackendId,
       rootAccessConfirmed = state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed,
       environment = launch.environmentOverrides,
-      workingDirectory = launch.environmentOverrides["TERMIX_ROOTFS_HOME"] ?: "/root",
+      workingDirectory = if (state.selectedBackendId == "chroot") "/root" else launch.environmentOverrides["TERMIX_ROOTFS_HOME"] ?: "/root",
     )
     _terminalPaused.value = false
     _terminalSession.value = session
@@ -450,7 +450,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       check(withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null }) {
         "Runtime 部署结束，但 Rootfs 注册表中没有找到已验证的安装记录。"
       }
-      val launch = createOnboardingLaunchConfig(artifact, state.rootMode, state.selectedBackendId)
+      val launch = createOnboardingLaunchConfig(artifact, state.rootMode || state.selectedBackendId == "chroot", state.selectedBackendId)
       val environment = launch.environmentOverrides.toMutableMap()
       if (!rootfsCommand.isNullOrBlank()) environment["TERMIX_ROOTFS_COMMAND"] = rootfsCommand
       environment.putAll(extraEnvironmentOverrides)
@@ -613,7 +613,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     val distro = distros.first { it.id == state.selectedDistroId }
     TerminalSettings.rootfs_execution_backend = state.selectedBackendId
     TerminalSettings.rootfs_backend_confirmed = true
-    TerminalSettings.working_Mode = distro.mode(state.rootMode)
+    TerminalSettings.working_Mode = distro.mode(state.rootMode || state.selectedBackendId == "chroot")
     TerminalSettings.use_custom_rootfs_url = false
     TerminalSettings.linux_distribution_version = state.selectedVersion
     if (distro.id == "debian") {
