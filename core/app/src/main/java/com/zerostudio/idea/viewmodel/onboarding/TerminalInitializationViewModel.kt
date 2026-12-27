@@ -401,6 +401,33 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     onStage("PREPARING_RUNTIME")
     onLog("[runtime] Preparing ${artifact.distribution} ${artifact.release} using ${state.selectedBackendId}")
     try {
+      val alreadyInstalled = withContext(Dispatchers.IO) {
+        RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null
+      }
+      if (alreadyInstalled) {
+        val existingLaunch = createOnboardingLaunchConfig(
+          artifact,
+          state.rootMode || state.selectedBackendId == "chroot",
+          state.selectedBackendId,
+        )
+        val environment = existingLaunch.environmentOverrides.toMutableMap()
+        if (!rootfsCommand.isNullOrBlank()) environment["TERMIX_ROOTFS_COMMAND"] = rootfsCommand
+        environment.putAll(extraEnvironmentOverrides)
+        onProgress(1f)
+        onStage("ROOTFS_READY")
+        onLog("[runtime] Reusing verified Rootfs registration; no archive download is required")
+        _uiState.update {
+          it.copy(
+            isPreparingRootfs = false,
+            preparationProgress = 1f,
+            rootfsReady = true,
+            deploymentPhase = DeploymentPhase.COMPLETED,
+            deploymentMessage = "复用已验证的 Rootfs 安装",
+            error = null,
+          )
+        }
+        return existingLaunch.copy(environmentOverrides = environment)
+      }
       val request = RuntimeDeploymentRequest(
         rootfsId = artifact.rootfsId,
         distribution = artifact.distribution,
