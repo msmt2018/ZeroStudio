@@ -20,7 +20,7 @@ The root directory is `AI Agent/`. Gradle project paths use stable lowercase ide
 | `:ai-agent:provider-gemini` | Gemini Developer API GenerateContent | Kotlin/JVM |
 | `:ai-agent:provider-vertex` | Vertex AI Gemini GenerateContent and OAuth token boundary | Kotlin/JVM |
 | `:ai-agent:chat-model` | Conversation, message parts, lifecycle, usage, attachment and paging models | Pure Kotlin/JVM |
-| `:ai-agent:chat-storage` | Chat repository contract and deterministic in-memory implementation | Pure Kotlin/JVM |
+| `:ai-agent:chat-storage` | Chat repository contract and deterministic in-memory implementation | Pure Kotlin/JVM |\n| `:ai-agent:chat-storage-android` | Room database, indexed entities/DAOs, transactional repository and interrupted-stream recovery | Android library |\n| `:ai-agent:chat-context` | Provenance-aware context selection, privacy filtering, token budgets, deduplication and safe rendering | Pure Kotlin/JVM |
 
 ## Target modules
 
