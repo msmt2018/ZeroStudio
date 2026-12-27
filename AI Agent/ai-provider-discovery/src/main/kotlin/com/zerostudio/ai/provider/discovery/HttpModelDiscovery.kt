@@ -28,7 +28,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 private val providerJson = Json {
     ignoreUnknownKeys = true
@@ -51,7 +54,7 @@ abstract class HttpModelDiscoveryAdapter(
         provider: ProviderProfile,
         credentials: ProviderCredentialResolver,
         cursor: String?
-    ): ModelDiscoveryPage {
+    ): ModelDiscoveryPage = withContext(Dispatchers.IO) {
         require(provider.protocol == protocol) {
             "Adapter $protocol cannot discover models for ${provider.protocol}"
         }
@@ -72,7 +75,11 @@ abstract class HttpModelDiscoveryAdapter(
         }
         applyAuthentication(requestBuilder, url, provider.authentication, credentials)
 
-        client.newCall(requestBuilder.build()).execute().use { response ->
+        val configuredClient = client.newBuilder()
+            .connectTimeout(provider.endpoint.connectTimeoutMillis, TimeUnit.MILLISECONDS)
+            .callTimeout(provider.endpoint.requestTimeoutMillis, TimeUnit.MILLISECONDS)
+            .build()
+        configuredClient.newCall(requestBuilder.build()).execute().use { response ->
             val body = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw ProviderHttpException(
@@ -93,7 +100,7 @@ abstract class HttpModelDiscoveryAdapter(
             } catch (failure: Exception) {
                 throw IOException("Provider returned invalid model catalog JSON", failure)
             }
-            return parsePage(provider, payload)
+            parsePage(provider, payload)
         }
     }
 
