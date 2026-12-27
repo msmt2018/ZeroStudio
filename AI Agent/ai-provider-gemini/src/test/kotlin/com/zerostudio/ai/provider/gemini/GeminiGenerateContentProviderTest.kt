@@ -121,6 +121,24 @@ class GeminiGenerateContentProviderTest {
     }
 
     @Test
+    fun streamRejectsPrematureEofWithoutCandidateFinishReason() = runBlocking {
+        val streamBody = """data: {"candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"partial"}]}}]}"""
+        val events = mutableListOf<GeminiStreamEvent>()
+        val failure = runCatching {
+            GeminiGenerateContentProvider(
+                OkHttpClient.Builder().addInterceptor { chain ->
+                    response(chain.request(), streamBody, "text/event-stream")
+                }.build(),
+                ProviderCredentialResolver { "gemini-secret" }
+            ).stream(profile(), request()) { events += it }
+        }.exceptionOrNull()
+
+        assertTrue(failure is GeminiProviderException)
+        assertTrue(events.any { it is GeminiStreamEvent.TextDelta && it.text == "partial" })
+        assertTrue(events.none { it is GeminiStreamEvent.Completed })
+    }
+
+    @Test
     fun reportsStructuredGoogleError() = runBlocking {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             Response.Builder()
