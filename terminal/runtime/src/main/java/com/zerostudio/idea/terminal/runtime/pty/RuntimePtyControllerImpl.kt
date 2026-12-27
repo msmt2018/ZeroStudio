@@ -110,7 +110,7 @@ class RuntimePtyControllerImpl(
         private val owner: RuntimePtyControllerImpl,
     ) : RuntimePtyHandle {
         private val attached = AtomicBoolean(false)
-        private val eventBus = MutableSharedFlow<PtyEvent>(extraBufferCapacity = CLIENT_EVENT_BUFFER)
+        private val eventBus = MutableSharedFlow<PtyEvent>(replay = CLIENT_EVENT_BUFFER)
         override val events: Flow<PtyEvent> = eventBus.asSharedFlow()
 
         override suspend fun attach(lastOutputSequence: Long) {
@@ -204,7 +204,7 @@ class RuntimePtyControllerImpl(
 
         fun remove(client: ClientHandle) {
             synchronized(lock) { clients.remove(client) }
-            owner.removeChannelIfUnused(this)
+            this@RuntimePtyControllerImpl.removeChannelIfUnused(this)
         }
 
         fun publishOutput(bytes: ByteArray) {
