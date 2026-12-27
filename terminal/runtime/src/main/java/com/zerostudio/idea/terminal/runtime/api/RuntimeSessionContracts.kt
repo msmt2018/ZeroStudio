@@ -21,6 +21,7 @@ sealed interface RuntimeLifecyclePolicy {
 
 data class RuntimeSessionRequest(
     val rootfsId: RootfsId,
+    val sessionId: RuntimeSessionId? = null,
     val purpose: RuntimeSessionPurpose,
     val lifecycle: RuntimeLifecyclePolicy,
     val backendId: String? = null,
