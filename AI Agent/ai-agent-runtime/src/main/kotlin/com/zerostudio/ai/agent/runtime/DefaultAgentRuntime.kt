@@ -25,6 +25,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import java.util.UUID
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -148,12 +151,12 @@ class DefaultAgentRuntime(
                     conversationId = ConversationId(runId.value),
                     providerId = request.providerId,
                     modelId = request.modelId,
-                    systemPrompt = request.metadata["systemPrompt"] ?: "You are an IDE agent. Follow the user's goal and request tools only when needed. Goal: ${request.goal}",
+                    systemPrompt = request.metadata["systemPrompt"]?.jsonPrimitive?.contentOrNull ?: "You are an IDE agent. Follow the user's goal and request tools only when needed. Goal: ${request.goal}",
                     messages = history.toList(),
                     context = emptyList<ChatModelContext>(),
                     options = ChatGenerationOptions(
-                        temperature = request.metadata["temperature"]?.toDoubleOrNull(),
-                        maxOutputTokens = request.metadata["maxOutputTokens"]?.toLongOrNull()
+                        temperature = request.metadata["temperature"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull(),
+                        maxOutputTokens = request.metadata["maxOutputTokens"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
                     )
                 )
                 withTimeout((deadline - clock()).coerceAtLeast(1L)) {
@@ -318,7 +321,7 @@ class DefaultAgentRuntime(
                                 AgentToolExecutionContext(
                                     runId = runId,
                                     workspaceId = request.workspaceId,
-                                    workingDirectory = request.metadata["workingDirectory"],
+                                    workingDirectory = request.metadata["workingDirectory"]?.jsonPrimitive?.contentOrNull,
                                     grantedCapabilities = effectiveGrantedCapabilities,
                                     cancellationTokenId = runId.value,
                                     deadlineEpochMillis = deadline
@@ -359,7 +362,7 @@ class DefaultAgentRuntime(
         } catch (failure: kotlinx.coroutines.TimeoutCancellationException) {
             finishFailure(runId, AgentFailure("AGENT_TIMEOUT", "Agent or tool execution timed out", true))
         } catch (cancelled: CancellationException) {
-            with kotlinx.coroutines.NonCancellable {
+            withContext(kotlinx.coroutines.NonCancellable) {
                 finish(runId, AgentRunStatus.CANCELLED, cancelled.message)
             }
             throw cancelled
