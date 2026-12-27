@@ -139,10 +139,11 @@ class RuntimeCommandIpcAdapter(
         }
         binding.job = scope.launch {
             try {
-                launch {
+                val outputJob = launch {
                     handle.output.collect { event -> sendOutput(replyTo, event) }
                 }
                 handle.result.collect { result ->
+                    outputJob.join()
                     val message = Message.obtain(null, RuntimeIpcProtocol.MSG_COMMAND_RESULT)
                     message.data = Bundle().apply {
                         putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId)
