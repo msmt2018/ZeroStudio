@@ -51,6 +51,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
 
     @Volatile private var remoteMessenger: Messenger? = null
     @Volatile private var isBound = false
+    @Volatile private var isStarted = false
     @Volatile private var isClosed = false
     @Volatile private var connectionReady: CompletableDeferred<Unit>? = null
 
@@ -72,6 +73,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
         override fun onBindingDied(name: ComponentName?) {
             remoteMessenger = null
             isBound = false
+            isStarted = false
             connectionReady?.completeExceptionally(IOException("Deployment service binding died"))
             runCatching { appContext.unbindService(this) }
         }
@@ -82,26 +84,31 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
         }
     }
 
-    suspend fun connect() {
+    suspend fun connect(startForeground: Boolean = false) {
         check(!isClosed) { "TerminalDeploymentClient is closed" }
         connectionMutex.withLock {
-            if (remoteMessenger != null) return
             val ready = connectionReady?.takeUnless { it.isCompleted }
                 ?: CompletableDeferred<Unit>().also { connectionReady = it }
             withContext(Dispatchers.Main.immediate) {
+                val intent = Intent(appContext, DeploymentService::class.java)
+                    .setAction(DeploymentService.ACTION_START)
+                if (startForeground && !isStarted) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        appContext.startForegroundService(intent)
+                    } else {
+                        appContext.startService(intent)
+                    }
+                    isStarted = true
+                }
                 if (!isBound) {
-                    val intent = Intent(appContext, DeploymentService::class.java)
-                        .setAction(DeploymentService.ACTION_START)
-                    // Binding is sufficient for status recovery. DeploymentService promotes
-                    // itself to foreground only after accepting an actual deployment request,
-                    // so merely opening onboarding does not leave an idle notification running.
                     if (!appContext.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)) {
                         connectionReady?.completeExceptionally(IOException("Unable to bind Rootfs deployment service"))
                         throw IOException("Unable to bind Rootfs deployment service")
                     }
-                    isBound = true
+                        isBound = true
                 }
             }
+            if (remoteMessenger != null) return
             try {
                 withTimeout(CONNECT_TIMEOUT_MILLIS) { ready.await() }
             } catch (timeout: TimeoutCancellationException) {
@@ -116,7 +123,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
             appContext.filesDir,
             "LinuxSystem/${request.rootfsId.value}",
         ).absolutePath
-        val response = request(RuntimeIpcProtocol.MSG_START_DEPLOYMENT) {
+        val response = request(RuntimeIpcProtocol.MSG_START_DEPLOYMENT, startForeground = true) {
             putString(RuntimeIpcProtocol.KEY_TASK_ID, taskId.value)
             putString(RuntimeIpcProtocol.KEY_ROOTFS_ID, request.rootfsId.value)
             putString(RuntimeIpcProtocol.KEY_DISTRIBUTION, request.distribution)
@@ -175,9 +182,10 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
 
     private suspend fun request(
         what: Int,
+        startForeground: Boolean = false,
         fill: Bundle.() -> Unit = {},
     ): Bundle {
-        connect()
+        connect(startForeground)
         val requestId = UUID.randomUUID().toString()
         val response = CompletableDeferred<IncomingResponse>()
         pendingRequests[requestId] = response
