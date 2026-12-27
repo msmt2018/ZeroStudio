@@ -219,6 +219,7 @@ class RuntimeSessionIpcAdapter(
                         snapshot.phase !in com.zerostudio.idea.terminal.runtime.session.TerminalSessionSnapshot.TERMINAL_PHASES
                     }
                     .collect { }
+                subscriptions.remove(sessionId.value)?.job?.cancelAndJoin()
                 ptyHandles.remove(sessionId.value)?.close()
                 ptyController.close(sessionId)
                 sessionHandles.remove(sessionId.value)
