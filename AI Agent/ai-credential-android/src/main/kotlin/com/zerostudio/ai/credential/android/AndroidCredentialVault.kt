@@ -22,13 +22,12 @@ class AndroidKeystoreCredentialKeyProvider(
         require(alias.isNotBlank())
     }
 
-    @Synchronized
-    override fun getOrCreateKey(): SecretKey {
+    override fun getOrCreateKey(): SecretKey = synchronized(KEY_LOCK) {
         val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
         val existing = keyStore.getKey(alias, null) as? SecretKey
-        if (existing != null) return existing
+        if (existing != null) return@synchronized existing
 
-        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE).apply {
+        KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEY_STORE).apply {
             init(
                 KeyGenParameterSpec.Builder(
                     alias,
@@ -43,13 +42,15 @@ class AndroidKeystoreCredentialKeyProvider(
         }.generateKey()
     }
 
-    @Synchronized
     override fun deleteKey() {
-        val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
-        if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
+        synchronized(KEY_LOCK) {
+            val keyStore = KeyStore.getInstance(ANDROID_KEY_STORE).apply { load(null) }
+            if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
+        }
     }
 
     private companion object {
+        val KEY_LOCK = Any()
         const val ANDROID_KEY_STORE = "AndroidKeyStore"
         const val DEFAULT_KEY_ALIAS = "zerostudio.ai.credentials.v1"
     }
@@ -60,33 +61,36 @@ class AndroidFileCredentialBlobBackend(context: Context) : CredentialBlobBackend
         check(isDirectory || mkdirs()) { "Unable to create credential storage directory" }
     }
 
-    override suspend fun read(id: CredentialId): ByteArray? {
+    override suspend fun read(id: CredentialId): ByteArray? = synchronized(FILE_LOCK) {
         val atomic = AtomicFile(fileFor(id))
-        if (!atomic.baseFile.exists()) return null
-        return atomic.openRead().use { input -> input.readBytes() }
+        if (!atomic.baseFile.exists()) null
+        else atomic.openRead().use { input -> input.readBytes() }
     }
 
     override suspend fun write(id: CredentialId, encryptedBlob: ByteArray) {
-        val atomic = AtomicFile(fileFor(id))
-        val output = atomic.startWrite()
-        try {
-            output.write(encryptedBlob)
-            output.fd.sync()
-            atomic.finishWrite(output)
-        } catch (failure: Throwable) {
-            atomic.failWrite(output)
-            throw failure
+        synchronized(FILE_LOCK) {
+            val atomic = AtomicFile(fileFor(id))
+            val output = atomic.startWrite()
+            try {
+                output.write(encryptedBlob)
+                output.fd.sync()
+                atomic.finishWrite(output)
+            } catch (failure: Throwable) {
+                atomic.failWrite(output)
+                throw failure
+            }
         }
     }
 
-    override suspend fun delete(id: CredentialId): Boolean {
+    override suspend fun delete(id: CredentialId): Boolean = synchronized(FILE_LOCK) {
         val atomic = AtomicFile(fileFor(id))
-        if (!atomic.baseFile.exists()) return false
-        atomic.delete()
-        return true
+        if (!atomic.baseFile.exists()) false else {
+            atomic.delete()
+            true
+        }
     }
 
-    override suspend fun listIds(): List<CredentialId> =
+    override suspend fun listIds(): List<CredentialId> = synchronized(FILE_LOCK) {
         directory.listFiles()
             .orEmpty()
             .asSequence()
@@ -97,10 +101,12 @@ class AndroidFileCredentialBlobBackend(context: Context) : CredentialBlobBackend
                 }.getOrNull()
             }
             .toList()
+    }
 
     private fun fileFor(id: CredentialId): File = File(directory, id.value + FILE_EXTENSION)
 
     private companion object {
+        val FILE_LOCK = Any()
         const val FILE_EXTENSION = ".cred"
     }
 }
