@@ -73,8 +73,8 @@ sealed class TerminalBackendException(
     class InvalidRootfs(message: String) :
         TerminalBackendException("INVALID_ROOTFS", message)
 
-    class RuntimeUnavailable(message: String) :
-        TerminalBackendException("RUNTIME_UNAVAILABLE", message)
+    class RuntimeUnavailable(message: String, cause: Throwable? = null) :
+        TerminalBackendException("RUNTIME_UNAVAILABLE", message, cause)
 
     class InvalidArguments(message: String) :
         TerminalBackendException("INVALID_BACKEND_ARGUMENTS", message)
