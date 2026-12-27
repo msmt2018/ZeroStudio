@@ -26,6 +26,7 @@ import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import me.zerostudio.rootfscatalog.RootfsCatalog
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -136,7 +137,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       val digest = MessageDigest.getInstance("SHA-256")
         .digest(entry.url.toByteArray(Charsets.UTF_8))
         .take(6)
-        .joinToString("") { "%02x".format(it) }
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
       runCatching {
         RootfsId("${entry.distribution}-${entry.release}-${entry.profile}-${entry.architecture}-$digest").value
       }.getOrNull()
