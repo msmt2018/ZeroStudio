@@ -205,10 +205,11 @@ class OpenAiResponsesProvider(
                 return
             }
             val root = parseObject(payload, "Invalid Responses API stream event")
-            if (name == "error" || root["error"] != null) {
+            val eventType = name ?: root.string("type")
+            if (eventType == "error" || root["error"] != null) {
                 throw streamFailure(root, "Responses API emitted an error event")
             }
-            when (name ?: root.string("type")) {
+            when (eventType) {
                 "response.output_text.delta" -> {
                     onEvent(
                         OpenAiResponsesEvent.TextDelta(
@@ -271,17 +272,28 @@ class OpenAiResponsesProvider(
                     if (!completed) onEvent(OpenAiResponsesEvent.Completed(parseResult(response)))
                     completed = true
                 }
-                "response.failed", "response.incomplete" -> {
+                "response.failed" -> {
                     val response = root["response"]?.asObject() ?: root
                     onEvent(
                         OpenAiResponsesEvent.Lifecycle(
-                            name ?: "response.failed",
+                            eventType,
                             response.string("id"),
                             response.string("status")
                         )
                     )
-                    if (name == "response.failed") throw streamFailure(response, "Responses API generation failed")
-                    onEvent(OpenAiResponsesEvent.ProviderEvent(name, payload))
+                    throw streamFailure(response, "Responses API generation failed")
+                }
+                "response.incomplete" -> {
+                    val response = root["response"]?.asObject() ?: root
+                    onEvent(
+                        OpenAiResponsesEvent.Lifecycle(
+                            eventType,
+                            response.string("id"),
+                            response.string("status")
+                        )
+                    )
+                    if (!completed) onEvent(OpenAiResponsesEvent.Completed(parseResult(response)))
+                    completed = true
                 }
                 "response.created", "response.in_progress", "response.queued" -> {
                     val response = root["response"]?.asObject() ?: root
