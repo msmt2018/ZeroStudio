@@ -15,6 +15,7 @@ import android.os.Messenger
 import android.os.RemoteException
 import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeDomainEvent
 import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeEventHub
+import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendDescriptor
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
@@ -122,9 +123,12 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     private val sessionFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val eventChannel = Channel<TerminalRuntimeEvent>(capacity = EVENT_BUFFER_CAPACITY)
     private val mutableSessionStates = MutableStateFlow<Map<String, TerminalSessionSnapshot>>(emptyMap())
+    private val mutableDomainEventDeliveryFailures = MutableStateFlow(0L)
 
     val events: Flow<TerminalRuntimeEvent> = eventChannel.receiveAsFlow()
     val sessionStates = mutableSessionStates.asStateFlow()
+    /** Number of lifecycle events rejected by the local Flow Event Core admission path. */
+    val domainEventDeliveryFailures = mutableDomainEventDeliveryFailures.asStateFlow()
     val commands: RuntimeCommandExecutor by lazy { IpcRuntimeCommandExecutor(this) }
     val shells: RuntimeShellProvider by lazy { RuntimeShellProvider(TerminalRuntimeShellTransport(this)) }
 
@@ -477,7 +481,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                         }
                     }
                     val event = TerminalRuntimeEvent.StateChanged(snapshot)
-                    domainEventHub.tryPublish(
+                    publishDomainEvent(
                         sessionId,
                         TerminalRuntimeDomainEvent.StateChanged(
                             sessionId = sessionId,
@@ -503,7 +507,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
                     val first = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, 0L)
                     val event = TerminalRuntimeEvent.OutputGap(sessionId, first)
-                    domainEventHub.tryPublish(
+                    publishDomainEvent(
                         sessionId,
                         TerminalRuntimeDomainEvent.OutputGapDetected(sessionId, first),
                     )
@@ -567,7 +571,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
                     val exitCode = data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)
                     val event = TerminalRuntimeEvent.Exited(sessionId, exitCode)
-                    domainEventHub.tryPublish(
+                    publishDomainEvent(
                         sessionId,
                         TerminalRuntimeDomainEvent.Exited(sessionId, exitCode),
                     )
@@ -590,6 +594,14 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             if (expired != sessionId) sessionEventFlows.remove(expired)
         }
         return flow
+    }
+
+    private fun publishDomainEvent(sessionId: String, event: TerminalRuntimeDomainEvent) {
+        if (domainEventHub.tryPublish(sessionId, event) is DeliveryResult.Rejected) {
+            mutableDomainEventDeliveryFailures.update { current ->
+                if (current == Long.MAX_VALUE) current else current + 1L
+            }
+        }
     }
 
     private fun publishSessionEvent(sessionId: String, event: TerminalRuntimeEvent) {
