@@ -624,6 +624,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
 
     private fun sessionEventFlow(sessionId: String): MutableSharedFlow<TerminalRuntimeEvent> =
         synchronized(sessionFlowLock) {
+            check(!isClosed) { "TerminalRuntimeClient is closed" }
             sessionEventFlows[sessionId]?.let { return@synchronized it }
 
             while (sessionEventFlows.size >= MAX_RETAINED_SESSION_FLOWS) {
