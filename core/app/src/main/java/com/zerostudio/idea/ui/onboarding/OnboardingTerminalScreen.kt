@@ -56,7 +56,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
-import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingRootfsDistro
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 
@@ -83,25 +82,25 @@ fun OnboardingTerminalScreen(
   val supportedBackendIds = viewModel.backends.map { it.id }.toSet()
   val backendOptions = listOf(
     OnboardingBackendOption(
-      id = RootfsRuntimeBackend.PROOT.id,
+      id = "proot",
       title = "PRoot",
       subtitle = "免 Root 通用挂载，兼容性最佳",
       icon = Icons.Rounded.Terminal,
       recommended = true,
-      enabled = RootfsRuntimeBackend.PROOT.id in supportedBackendIds
+      enabled = "proot" in supportedBackendIds
     ),
     OnboardingBackendOption(
-      id = RootfsRuntimeBackend.PROROOT.id,
+      id = "proroot",
       title = "ProRoot",
       subtitle = "增强信号转发与文件锁支持",
       icon = Icons.Rounded.Cloud,
       recommended = false,
-      enabled = RootfsRuntimeBackend.PROROOT.id in supportedBackendIds
+      enabled = "proroot" in supportedBackendIds
     ),
     OnboardingBackendOption(
       id = "chroot",
       title = "Chroot",
-      subtitle = "原生内核性能；挂载隔离审计尚未完成",
+      subtitle = "需要设备 Root 授权；部署和运行均由 Runtime 管理",
       icon = Icons.Rounded.Dns,
       recommended = false,
       enabled = "chroot" in supportedBackendIds
