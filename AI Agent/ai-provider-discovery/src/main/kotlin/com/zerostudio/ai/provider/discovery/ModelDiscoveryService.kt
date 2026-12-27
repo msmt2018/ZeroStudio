@@ -110,6 +110,9 @@ class ModelDiscoveryService(
             val discovered = discoverAll(provider, adapter)
             val completedAt = clock()
             val previous = store.read(provider.id)
+            check(discovered.isNotEmpty() || previous?.models.isNullOrEmpty()) {
+                "Refusing to replace a non-empty model catalog with an empty provider response"
+            }
             val previousById = previous?.models?.associateBy { it.modelId }.orEmpty()
             val committed = store.commitDiscovered(provider.id, discovered, completedAt)
             val discoveredIds = discovered.mapTo(mutableSetOf()) { it.modelId }
