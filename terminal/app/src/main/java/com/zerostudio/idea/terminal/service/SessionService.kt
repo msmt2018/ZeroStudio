@@ -388,7 +388,7 @@ class SessionService : Service() {
                 backgroundOperationJob?.cancel()
                 backgroundOperation = null
                 CrashHandler.event("SessionService[$diagnosticId].terminateAll reason=notification_exit startId=$startId")
-                terminateAllSessions()
+                binder.terminateAllSessions()
                 if (sessions.isEmpty()) stopSelf()
             }
             else -> promoteToForeground()
