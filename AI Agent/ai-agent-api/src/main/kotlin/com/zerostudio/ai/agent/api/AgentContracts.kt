@@ -30,6 +30,7 @@ data class AgentRunRequest(
     val workspaceId: String,
     val agentId: AgentId,
     val modelId: String,
+    val providerId: String,
     val permissionProfileId: String,
     val maxSteps: Int = 32,
     val maxToolCalls: Int = 64,
@@ -40,6 +41,7 @@ data class AgentRunRequest(
         require(goal.isNotBlank()) { "Agent goal must not be blank" }
         require(workspaceId.isNotBlank()) { "Workspace ID must not be blank" }
         require(modelId.isNotBlank()) { "Model ID must not be blank" }
+        require(providerId.isNotBlank()) { "Provider ID must not be blank" }
         require(permissionProfileId.isNotBlank()) { "Permission profile ID must not be blank" }
         require(maxSteps in 1..256) { "maxSteps must be between 1 and 256" }
         require(maxToolCalls in 1..1_024) { "maxToolCalls must be between 1 and 1024" }
