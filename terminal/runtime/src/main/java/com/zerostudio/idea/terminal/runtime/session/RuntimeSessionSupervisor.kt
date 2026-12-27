@@ -46,7 +46,7 @@ interface RuntimeSessionProcess : Closeable {
 }
 
 interface RuntimeSessionProcessFactory {
-    suspend fun launch(request: RuntimeSessionRequest, rootfs: InstalledRootfs): RuntimeSessionProcess
+    suspend fun launch(sessionId: RuntimeSessionId, request: RuntimeSessionRequest, rootfs: InstalledRootfs): RuntimeSessionProcess
 
     /**
      * Reattaches only when the backend can safely recover its PTY/process channel.
@@ -108,7 +108,7 @@ class RuntimeSessionSupervisor(
                 resources.own(rootfsLeaseManager.acquireShared(request.rootfsId.value))
                 record = transition(record, machine, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing selected backend")
                 record = transition(record, machine, TerminalSessionPhase.STARTING_PTY, "Starting runtime process")
-                val process = processFactory.launch(request, rootfs)
+                val process = processFactory.launch(sessionId, request, rootfs)
                 launchedProcess = process
                 resources.own(process)
                 val identity = process.identity
