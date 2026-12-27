@@ -163,7 +163,7 @@ class RuntimeSessionIpcAdapter(
                     .takeWhile { snapshot ->
                         snapshot.phase !in com.zerostudio.idea.terminal.runtime.session.TerminalSessionSnapshot.TERMINAL_PHASES
                     }
-                    .collect()
+                    .collect { }
                 ptyHandles.remove(sessionId.value)?.close()
                 ptyController.close(sessionId)
                 sessionHandles.remove(sessionId.value)
