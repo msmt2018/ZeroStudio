@@ -76,7 +76,10 @@ class RuntimeShellProviderTest {
     @Test
     fun closeSchedulesServiceSideStop() = runTest {
         val transport = FakeTransport()
-        val session = RuntimeShellProvider(transport).open(
+        val session = RuntimeShellProvider(
+            transport,
+            closeDispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler),
+        ).open(
             RuntimeShellRequest(rootfsId = RootfsId("ubuntu"), sessionId = "shell-4"),
         )
 
