@@ -27,6 +27,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
@@ -152,11 +154,19 @@ class RuntimeSessionIpcAdapter(
             val pty = ptyController.create(sessionId, size)
             ptyHandles[sessionId.value] = pty
             scope.launch {
-                handle.snapshots.collect { snapshot ->
-                    sendSessionState(replyTo, snapshot.sessionId.value, snapshot.rootfsId.value, snapshot.phase,
-                        snapshot.processId, snapshot.processGroupId, snapshot.revision, snapshot.exitStatus,
-                        snapshot.errorCode, snapshot.errorMessage)
-                }
+                handle.snapshots
+                    .onEach { snapshot ->
+                        sendSessionState(replyTo, snapshot.sessionId.value, snapshot.rootfsId.value, snapshot.phase,
+                            snapshot.processId, snapshot.processGroupId, snapshot.revision, snapshot.exitStatus,
+                            snapshot.errorCode, snapshot.errorMessage)
+                    }
+                    .takeWhile { snapshot ->
+                        snapshot.phase !in com.zerostudio.idea.terminal.runtime.session.TerminalSessionSnapshot.TERMINAL_PHASES
+                    }
+                    .collect()
+                ptyHandles.remove(sessionId.value)?.close()
+                ptyController.close(sessionId)
+                sessionHandles.remove(sessionId.value)
             }
             val snapshot = handle.snapshots.first {
                 it.phase == TerminalSessionPhase.RUNNING ||
