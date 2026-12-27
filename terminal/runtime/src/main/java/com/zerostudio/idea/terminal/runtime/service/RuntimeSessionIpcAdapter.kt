@@ -21,6 +21,7 @@ import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -298,50 +299,64 @@ class RuntimeSessionIpcAdapter(
         subscriptions.remove(id)?.job?.cancel()
         val pty = ptyHandles[id] ?: ptyController.attach(RuntimeSessionId(id), lastSequence)
             .also { ptyHandles[id] = it }
-        pty.attach(lastSequence)
-        val job = scope.launch {
-            pty.events.collect { event ->
-                when (event) {
-                    is PtyEvent.Output -> {
-                        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT)
-                        message.data = Bundle().apply {
-                            putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
-                            putLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, event.sequence)
-                            putByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES, event.bytes)
+
+        lateinit var subscription: Subscription
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                pty.events
+                    .onEach { event ->
+                        when (event) {
+                            is PtyEvent.Output -> {
+                                val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT)
+                                message.data = Bundle().apply {
+                                    putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
+                                    putLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, event.sequence)
+                                    putByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES, event.bytes)
+                                }
+                                send(replyTo, message)
+                            }
+                            is PtyEvent.OutputGap -> {
+                                val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT_GAP)
+                                message.data = Bundle().apply {
+                                    putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
+                                    putLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, event.firstAvailableSequence)
+                                }
+                                send(replyTo, message)
+                            }
+                            is PtyEvent.Closed -> {
+                                val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_EXITED)
+                                message.data = Bundle().apply {
+                                    putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
+                                    if (event.exitStatus != null) putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, event.exitStatus)
+                                }
+                                send(replyTo, message)
+                            }
+                            is PtyEvent.Error -> sendError(replyTo, Bundle().apply {
+                                putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
+                            }, event.code, event.message)
                         }
-                        send(replyTo, message)
                     }
-                    is PtyEvent.OutputGap -> {
-                        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT_GAP)
-                        message.data = Bundle().apply {
-                            putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
-                            putLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, event.firstAvailableSequence)
-                        }
-                        send(replyTo, message)
-                    }
-                    is PtyEvent.Closed -> {
-                        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_EXITED)
-                        message.data = Bundle().apply {
-                            putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
-                            if (event.exitStatus != null) putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, event.exitStatus)
-                        }
-                        send(replyTo, message)
-                    }
-                    is PtyEvent.Error -> sendError(replyTo, Bundle().apply {
-                        putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
-                    }, event.code, event.message)
-                }
+                    .takeWhile { it !is PtyEvent.Closed }
+                    .collect { }
+            } finally {
+                subscriptions.remove(id, subscription)
+                ptyHandles.remove(id, pty)
+                pty.detach()
             }
         }
-        subscriptions[id] = Subscription(replyTo, pty, job)
+        subscription = Subscription(replyTo, pty, job)
+        subscriptions[id] = subscription
+        job.start()
         sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
     }
 
     private suspend fun unsubscribe(replyTo: Messenger?, request: Bundle) {
         val id = requireSessionId(request)
-        subscriptions.remove(id)?.let { subscription ->
+        val subscription = subscriptions.remove(id)
+        if (subscription != null) {
             subscription.job.cancel()
-            subscription.pty.detach()
+        } else {
+            ptyHandles.remove(id)?.detach()
         }
         sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
     }
