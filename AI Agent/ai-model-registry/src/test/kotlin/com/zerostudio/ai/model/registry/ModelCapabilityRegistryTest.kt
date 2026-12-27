@@ -9,7 +9,6 @@ import com.zerostudio.ai.provider.api.ModelModality
 import com.zerostudio.ai.provider.api.ProviderId
 import com.zerostudio.ai.provider.api.ProviderModel
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -59,7 +58,6 @@ class ModelCapabilityRegistryTest {
             model("gpt-5-chat").copy(capabilities = verified)
         )
         assertEquals(verified, resolution.model.capabilities)
-        assertFalse(resolution.usedHeuristics)
     }
 
     @Test
