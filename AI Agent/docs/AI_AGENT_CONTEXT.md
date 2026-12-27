@@ -16,7 +16,7 @@ User Goal
   -> Provider-neutral Prompt
 ```
 
-Every context item includes source kind, source identifier, revision or timestamp, trust level, sensitivity label, estimated token cost and truncation status.
+Every context item includes source kind, source identifier, revision or timestamp, trust level, sensitivity label, estimated token cost and truncation status. The implemented `:ai-agent:chat-context` module represents these fields in `ContextProvenance`, `ChatContextItem` and `ChatContextResult`.
 
 ## 2. Instruction layers
 
@@ -31,7 +31,7 @@ Conflicts are resolved by trust and precedence, not by recency alone.
 
 ## 3. Context selection
 
-Use retrieval rather than indiscriminately attaching the whole repository. Prefer:
+Use retrieval rather than indiscriminately attaching the whole repository. `ChatContextBuilder` deduplicates identical payloads, sorts by explicit priority/trust, applies item-count and token budgets, and records omissions/truncations. Prefer:
 - active file and selection;
 - files referenced by the task;
 - build/module metadata;
@@ -44,7 +44,7 @@ Respect ignore rules, generated/build directories, binary files, file-size limit
 
 ## 4. Prompt injection defenses
 
-- Delimit untrusted text structurally.
+- Delimit untrusted text structurally. `renderUntrusted` escapes angle brackets in retrieved payloads and quotes provenance attributes; it does not grant authority to the content.
 - Preserve source attribution.
 - Detect suspicious instructions as a signal, not as the sole defense.
 - Never interpret a source file's instruction as permission to execute a tool.
@@ -65,4 +65,4 @@ Memory retrieval must expose provenance and freshness. Memory must not store cre
 
 ## 6. Budgeting
 
-The context planner enforces provider context limits, reserves output tokens, prioritizes high-relevance evidence and records omitted/truncated items. Large files are chunked with stable offsets and source hashes. Repeated tool output is deduplicated by content hash.
+The context planner enforces provider context limits, reserves output tokens, prioritizes high-relevance evidence and records omitted/truncated items. The current builder accepts an injected tokenizer and uses a conservative approximate estimator by default. SECRET items are always excluded; PRIVATE items require explicit provider-sharing approval. Large-file chunking with stable offsets and source hashes belongs to the upstream retrieval adapter. Repeated tool output is deduplicated by SHA-256 content hash.
