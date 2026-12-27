@@ -247,6 +247,24 @@ class TerminalRuntimeClientTest {
     }
 
     @Test
+    fun closingClientCompletesActiveSessionCollectorsWithoutCancellingOwnerJobs() = runBlocking {
+        val client = newClient()
+        val completed = CompletableDeferred<Unit>()
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionEvents(SESSION_ID).collect { }
+            completed.complete(Unit)
+        }
+
+        yield()
+        client.close()
+
+        withTimeout(TEST_TIMEOUT_MILLIS) { completed.await() }
+        collector.join()
+        assertTrue(collector.isCompleted)
+        assertFalse(collector.isCancelled)
+    }
+
+    @Test
     fun closingClientCompletesSessionStreamsAndRejectsNewSubscriptions() = runBlocking {
         val client = newClient()
         val flow = client.observeSessionEvents(SESSION_ID)
