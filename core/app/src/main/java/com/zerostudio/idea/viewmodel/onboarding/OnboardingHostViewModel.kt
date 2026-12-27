@@ -18,8 +18,6 @@ import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
-import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
@@ -123,15 +121,16 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   private suspend fun verifySetupReady(): Boolean = withContext(Dispatchers.IO) {
     Environment.init(appContext)
-    val workingMode = TerminalSettings.working_Mode
-    val isDebian = workingMode == WorkingMode.DEBIAN || workingMode == WorkingMode.DEBIAN_ROOT
+    val terminalPreferences = appContext.getSharedPreferences("Settings", android.content.Context.MODE_PRIVATE)
+    val workingMode = terminalPreferences.getInt("workingMode", OnboardingWorkingMode.ALPINE)
+    val isDebian = workingMode == OnboardingWorkingMode.DEBIAN || workingMode == OnboardingWorkingMode.DEBIAN_ROOT
     val distribution = if (isDebian) "debian" else "ubuntu"
     val selectedVersion = if (isDebian &&
-      !TerminalSettings.linux_distribution_version.startsWith("https://", ignoreCase = true)
-    ) TerminalSettings.debian_distribution_version else TerminalSettings.linux_distribution_version
+      !terminalPreferences.getString("linux_distribution_version", "24.04").orEmpty().startsWith("https://", ignoreCase = true)
+    ) terminalPreferences.getString("debian_distribution_version", "bookworm").orEmpty() else terminalPreferences.getString("linux_distribution_version", "24.04").orEmpty()
     val selectedEntry = RootfsCatalog.load(appContext).firstOrNull { it.url == selectedVersion }
     val expectedArchitecture = Build.SUPPORTED_ABIS.firstNotNullOfOrNull(RootfsCatalog::archiveArchitecture)
-    val rootfsReady = workingMode != WorkingMode.ANDROID &&
+    val rootfsReady = workingMode != OnboardingWorkingMode.ANDROID &&
       expectedArchitecture != null &&
       RootfsRegistry(appContext).listInstalled().any { installed ->
         installed.distribution == distribution &&
