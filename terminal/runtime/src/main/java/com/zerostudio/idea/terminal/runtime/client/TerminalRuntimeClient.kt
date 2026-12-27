@@ -521,126 +521,132 @@ class TerminalRuntimeClient(context: Context) : Closeable {
      * without starting a foreground Android Service or relying on real Binder scheduling.
      */
     internal fun dispatchIncomingMessage(message: Message) {
-            val data = message.data ?: Bundle()
-            when (message.what) {
-                RuntimeIpcProtocol.MSG_RESULT,
-                RuntimeIpcProtocol.MSG_ERROR -> {
-                    val requestId = data.getString(RuntimeIpcProtocol.KEY_REQUEST_ID) ?: return
-                    val response = Bundle(data).apply {
-                        putBoolean(KEY_RESPONSE_ERROR, message.what == RuntimeIpcProtocol.MSG_ERROR)
-                    }
-                    pendingRequests[requestId]?.complete(response)
-                }
-                RuntimeIpcProtocol.MSG_SESSION_STATE -> {
-                    val snapshot = parseSnapshot(data) ?: return
-                    val sessionId = snapshot.sessionId ?: return
-                    mutableSessionStates.update { current ->
-                        val previous = current[sessionId]
-                        if (previous == null || snapshot.revision >= previous.revision) {
-                            current + (sessionId to snapshot)
-                        } else {
-                            current
-                        }
-                    }
-                    val event = TerminalRuntimeEvent.StateChanged(snapshot)
-                    publishDomainEvent(
-                        sessionId,
-                        TerminalRuntimeDomainEvent.StateChanged(
-                            sessionId = sessionId,
-                            revision = snapshot.revision,
-                            phase = snapshot.phase,
-                            processId = snapshot.processId,
-                            processGroupId = snapshot.processGroupId,
-                        ),
-                    )
-                    publishSessionEvent(sessionId, event)
-                    emitEvent(event)
-                }
-                RuntimeIpcProtocol.MSG_SESSION_OUTPUT -> {
-                    val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
-                    val sequence = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, 0L)
-                    val bytes = data.getByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES) ?: return
-                    subscriptions.compute(sessionId) { _, previous -> maxOf(previous ?: 0L, sequence) }
-                    val event = TerminalRuntimeEvent.Output(sessionId, sequence, bytes)
-                    publishSessionEvent(sessionId, event)
-                    emitEvent(event)
-                }
-                RuntimeIpcProtocol.MSG_SESSION_OUTPUT_GAP -> {
-                    val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
-                    val first = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, 0L)
-                    val event = TerminalRuntimeEvent.OutputGap(sessionId, first)
-                    publishDomainEvent(
-                        sessionId,
-                        TerminalRuntimeDomainEvent.OutputGapDetected(sessionId, first),
-                    )
-                    publishSessionEvent(sessionId, event)
-                    emitEvent(event)
-                }
-                RuntimeIpcProtocol.MSG_COMMAND_OUTPUT -> {
-                    val commandId = data.getString(RuntimeIpcProtocol.KEY_COMMAND_ID) ?: return
-                    val streamName = data.getString(RuntimeIpcProtocol.KEY_OUTPUT_STREAM) ?: return
-                    val stream = runCatching { RuntimeOutputStream.valueOf(streamName) }.getOrNull() ?: return
-                    val bytes = data.getByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES) ?: return
-                    val event = RuntimeOutputEvent(
-                        commandId = RuntimeCommandId(commandId),
-                        sequence = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE),
-                        stream = stream,
-                        bytes = bytes,
-                        timestampEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_TIMESTAMP),
-                    )
-                    commandOutputFlow(commandId).tryEmit(event)
-                    emitEventBestEffort(
-                        TerminalRuntimeEvent.CommandOutput(
-                            commandId = commandId,
-                            sequence = event.sequence,
-                            stream = stream,
-                            bytes = bytes,
-                        )
-                    )
-                }
-                RuntimeIpcProtocol.MSG_COMMAND_RESULT -> {
-                    val commandId = data.getString(RuntimeIpcProtocol.KEY_COMMAND_ID) ?: return
-                    val phase = runCatching {
-                        RuntimeExecutionPhase.valueOf(
-                            data.getString(RuntimeIpcProtocol.KEY_EXECUTION_PHASE) ?: return
-                        )
-                    }.getOrNull() ?: return
-                    if (phase !in setOf(
-                            RuntimeExecutionPhase.SUCCEEDED,
-                            RuntimeExecutionPhase.FAILED,
-                            RuntimeExecutionPhase.CANCELLED,
-                            RuntimeExecutionPhase.TIMED_OUT,
-                        )
-                    ) return
-                    val result = RuntimeCommandResult(
-                        commandId = RuntimeCommandId(commandId),
-                        phase = phase,
-                        exitStatus = if (data.containsKey(RuntimeIpcProtocol.KEY_EXIT_CODE)) {
-                            data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)
-                        } else null,
-                        startedAtEpochMillis = null,
-                        completedAtEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_COMPLETED_AT),
-                        stdoutBytes = data.getLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES),
-                        stderrBytes = data.getLong(RuntimeIpcProtocol.KEY_STDERR_BYTES),
-                        outputTruncated = data.getBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED),
-                        errorCode = data.getString(RuntimeIpcProtocol.KEY_ERROR_CODE),
-                        errorMessage = data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE),
-                    )
-                    commandResultFlow(commandId).tryEmit(result)
-                    emitEventBestEffort(TerminalRuntimeEvent.CommandCompleted(result))
-                }
-                RuntimeIpcProtocol.MSG_SESSION_EXITED -> {
-                    val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
-                    val exitCode = data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)
-                    val event = TerminalRuntimeEvent.Exited(sessionId, exitCode)
-                    publishDomainEvent(
-                        sessionId,
-                        TerminalRuntimeDomainEvent.Exited(sessionId, exitCode),
-                    )
-                    publishSessionEvent(sessionId, event)
-                    emitEvent(event)
-                }
+        val data = message.data ?: Bundle()
+        when (message.what) {
+            RuntimeIpcProtocol.MSG_RESULT,
+            RuntimeIpcProtocol.MSG_ERROR -> handleRequestResponse(
+                data = data,
+                isError = message.what == RuntimeIpcProtocol.MSG_ERROR,
+            )
+            RuntimeIpcProtocol.MSG_SESSION_STATE -> handleSessionState(data)
+            RuntimeIpcProtocol.MSG_SESSION_OUTPUT -> handleSessionOutput(data)
+            RuntimeIpcProtocol.MSG_SESSION_OUTPUT_GAP -> handleSessionOutputGap(data)
+            RuntimeIpcProtocol.MSG_COMMAND_OUTPUT -> handleCommandOutput(data)
+            RuntimeIpcProtocol.MSG_COMMAND_RESULT -> handleCommandResult(data)
+            RuntimeIpcProtocol.MSG_SESSION_EXITED -> handleSessionExited(data)
+        }
+    }
+
+    private fun handleRequestResponse(data: Bundle, isError: Boolean) {
+        val requestId = data.getString(RuntimeIpcProtocol.KEY_REQUEST_ID) ?: return
+        val response = Bundle(data).apply {
+            putBoolean(KEY_RESPONSE_ERROR, isError)
+        }
+        pendingRequests[requestId]?.complete(response)
+    }
+
+    private fun handleSessionState(data: Bundle) {
+        val snapshot = parseSnapshot(data) ?: return
+        val sessionId = snapshot.sessionId ?: return
+        mutableSessionStates.update { current ->
+            val previous = current[sessionId]
+            if (previous == null || snapshot.revision >= previous.revision) {
+                current + (sessionId to snapshot)
+            } else {
+                current
             }
+        }
+        publishDomainEvent(
+            sessionId,
+            TerminalRuntimeDomainEvent.StateChanged(
+                sessionId = sessionId,
+                revision = snapshot.revision,
+                phase = snapshot.phase,
+                processId = snapshot.processId,
+                processGroupId = snapshot.processGroupId,
+            ),
+        )
+        val event = TerminalRuntimeEvent.StateChanged(snapshot)
+        publishSessionEvent(sessionId, event)
+        emitEvent(event)
+    }
+
+    private fun handleSessionOutput(data: Bundle) {
+        val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
+        val sequence = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, 0L)
+        val bytes = data.getByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES) ?: return
+        subscriptions.compute(sessionId) { _, previous -> maxOf(previous ?: 0L, sequence) }
+        val event = TerminalRuntimeEvent.Output(sessionId, sequence, bytes)
+        publishSessionEvent(sessionId, event)
+        emitEvent(event)
+    }
+
+    private fun handleSessionOutputGap(data: Bundle) {
+        val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
+        val firstAvailable = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, 0L)
+        publishDomainEvent(
+            sessionId,
+            TerminalRuntimeDomainEvent.OutputGapDetected(sessionId, firstAvailable),
+        )
+        val event = TerminalRuntimeEvent.OutputGap(sessionId, firstAvailable)
+        publishSessionEvent(sessionId, event)
+        emitEvent(event)
+    }
+
+    private fun handleCommandOutput(data: Bundle) {
+        val commandId = data.getString(RuntimeIpcProtocol.KEY_COMMAND_ID) ?: return
+        val streamName = data.getString(RuntimeIpcProtocol.KEY_OUTPUT_STREAM) ?: return
+        val stream = runCatching { RuntimeOutputStream.valueOf(streamName) }.getOrNull() ?: return
+        val bytes = data.getByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES) ?: return
+        val event = RuntimeOutputEvent(
+            commandId = RuntimeCommandId(commandId),
+            sequence = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE),
+            stream = stream,
+            bytes = bytes,
+            timestampEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_TIMESTAMP),
+        )
+        commandOutputFlow(commandId).tryEmit(event)
+        emitEventBestEffort(
+            TerminalRuntimeEvent.CommandOutput(
+                commandId = commandId,
+                sequence = event.sequence,
+                stream = stream,
+                bytes = bytes,
+            ),
+        )
+    }
+
+    private fun handleCommandResult(data: Bundle) {
+        val commandId = data.getString(RuntimeIpcProtocol.KEY_COMMAND_ID) ?: return
+        val phaseName = data.getString(RuntimeIpcProtocol.KEY_EXECUTION_PHASE) ?: return
+        val phase = runCatching { RuntimeExecutionPhase.valueOf(phaseName) }.getOrNull() ?: return
+        if (phase !in TERMINAL_COMMAND_PHASES) return
+
+        val result = RuntimeCommandResult(
+            commandId = RuntimeCommandId(commandId),
+            phase = phase,
+            exitStatus = if (data.containsKey(RuntimeIpcProtocol.KEY_EXIT_CODE)) {
+                data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)
+            } else null,
+            startedAtEpochMillis = null,
+            completedAtEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_COMPLETED_AT),
+            stdoutBytes = data.getLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES),
+            stderrBytes = data.getLong(RuntimeIpcProtocol.KEY_STDERR_BYTES),
+            outputTruncated = data.getBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED),
+            errorCode = data.getString(RuntimeIpcProtocol.KEY_ERROR_CODE),
+            errorMessage = data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE),
+        )
+        commandResultFlow(commandId).tryEmit(result)
+        emitEventBestEffort(TerminalRuntimeEvent.CommandCompleted(result))
+    }
+
+    private fun handleSessionExited(data: Bundle) {
+        val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
+        val exitCode = data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)
+        publishDomainEvent(sessionId, TerminalRuntimeDomainEvent.Exited(sessionId, exitCode))
+        val event = TerminalRuntimeEvent.Exited(sessionId, exitCode)
+        publishSessionEvent(sessionId, event)
+        emitEvent(event)
     }
 
     private fun sessionEventFlow(sessionId: String): MutableSharedFlow<TerminalRuntimeEvent> =
@@ -808,5 +814,11 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         const val EVENT_BUFFER_CAPACITY = 64
         const val MAX_ARGUMENT_COUNT = 256
         const val MAX_ENVIRONMENT_COUNT = 256
+        val TERMINAL_COMMAND_PHASES = setOf(
+            RuntimeExecutionPhase.SUCCEEDED,
+            RuntimeExecutionPhase.FAILED,
+            RuntimeExecutionPhase.CANCELLED,
+            RuntimeExecutionPhase.TIMED_OUT,
+        )
     }
 }
