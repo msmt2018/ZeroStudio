@@ -173,3 +173,29 @@ Every milestone must record:
 - Known unsupported cases
 
 A source file existing in the repository is not proof that its feature is operational.
+
+
+## Cross-cutting capability: interactive and headless sessions
+
+This is not a later optional product add-on. Stable APIs and the session supervisor must be designed from the beginning to support sessions with or without a terminal UI.
+
+The API milestone must include:
+- I/O mode: PTY, stdout/stderr pipes, or detached/no-stream execution where explicitly allowed.
+- Session purpose: interactive, onboarding, service, build task or shell provider.
+- Lifecycle owner: attached client, service lease, bounded task or persistent runtime record.
+- Launch profile: Rootfs ID, backend policy, command/shell profile, environment, working directory and terminal dimensions when applicable.
+- Resource policy: timeout, output quota, concurrency, CPU/memory limits where enforceable.
+- Attach/observe/stop capabilities and authorization scope.
+
+The service milestone must implement all modes on the same Session Supervisor. Do not create a second process runner for build workers or shell APIs.
+
+The UI milestone must provide interactive screens, while non-UI consumers use the typed client/service API. The `:terminal:shell` integration is a consumer-facing facade and must not become a second PTY/backend implementation.
+
+Additional acceptance tests:
+- Start a Rootfs command session without launching an Activity.
+- Start a headless build command and capture stdout/stderr/exit status.
+- Start an interactive PTY session, detach UI, reattach and continue if lifecycle policy permits.
+- Let a service-owned session continue after its initiating Activity is destroyed.
+- Cancel a task and verify process descendants, PTY/pipes, backend helpers and Rootfs lease are cleaned.
+- Deny unauthorized callers and out-of-policy commands.
+- Verify Android background execution/foreground-service policy is respected.
