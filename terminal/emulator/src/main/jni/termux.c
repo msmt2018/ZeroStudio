@@ -438,6 +438,18 @@ JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_creat
         _exit(errno == ENOENT ? 127 : 126);
     }
 
+    if (setpgid(pid, pid) != 0 && errno != EACCES && errno != ESRCH) {
+        kill(pid, SIGKILL);
+        close_pipe_set(pipes);
+        free(argv[0]);
+        for (size_t item = 1; item <= argument_count; ++item) free(argv[item]);
+        free(argv);
+        free_string_array(supplied_env);
+        (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
+        (*env)->ReleaseStringUTFChars(env, command, command_utf);
+        throw_runtime_exception(env, "Unable to establish command process group");
+        return NULL;
+    }
     close(pipes[0][0]);
     close(pipes[1][1]);
     close(pipes[2][1]);
