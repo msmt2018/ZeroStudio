@@ -26,6 +26,7 @@ import kotlinx.coroutines.sync.withLock
 import java.io.Closeable
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 enum class RuntimeBuildPhase {
     CREATED,
@@ -141,9 +142,16 @@ class RuntimeBuildSessionImpl(
                 }
                 updateTask(task.id) { it.copy(commandId = handle.commandId) }
 
+                val outputFailure = AtomicReference<Throwable?>(null)
                 val outputJob = scope.launch {
-                    handle.output.collect { output ->
-                        mutableEvents.emit(RuntimeBuildEvent.Output(snapshot.value.buildId, task.id, output))
+                    try {
+                        handle.output.collect { output ->
+                            mutableEvents.emit(RuntimeBuildEvent.Output(snapshot.value.buildId, task.id, output))
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Throwable) {
+                        outputFailure.set(error)
                     }
                 }
                 val result = try {
@@ -155,6 +163,7 @@ class RuntimeBuildSessionImpl(
                     outputJob.join()
                     activeCommandId = null
                 }
+                outputFailure.get()?.let { throw it }
 
                 val taskPhase = when (result.phase) {
                     RuntimeExecutionPhase.SUCCEEDED -> RuntimeBuildTaskPhase.SUCCEEDED
