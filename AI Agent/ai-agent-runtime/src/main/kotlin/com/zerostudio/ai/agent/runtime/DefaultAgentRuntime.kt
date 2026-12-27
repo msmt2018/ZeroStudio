@@ -428,10 +428,26 @@ class DefaultAgentRuntime(
         stateMutex.withLock {
             val current = store.get(runId) ?: return@withLock
             if (current.status.isTerminal) return@withLock
+            val terminalStepStatus = when (status) {
+                AgentRunStatus.CANCELLED -> AgentStepStatus.CANCELLED
+                AgentRunStatus.LIMIT_REACHED -> AgentStepStatus.SKIPPED
+                else -> null
+            }
+            val terminalPlan = if (terminalStepStatus == null) current.plan else current.plan.map { step ->
+                if (step.status == AgentStepStatus.RUNNING || step.status == AgentStepStatus.AWAITING_APPROVAL) {
+                    step.copy(status = terminalStepStatus)
+                } else {
+                    step
+                }
+            }
             store.update(current.copy(
                 status = status,
+                plan = terminalPlan,
                 updatedAtEpochMillis = clock().coerceAtLeast(current.updatedAtEpochMillis)
             ))
+            if (terminalPlan != current.plan) {
+                appendEventLocked(runId, AgentEvent.PlanUpdated(terminalPlan))
+            }
             appendEventLocked(runId, AgentEvent.RunStatusChanged(current.status, status, summary))
             appendEventLocked(runId, AgentEvent.RunFinished(status, summary))
         }
@@ -442,11 +458,22 @@ class DefaultAgentRuntime(
         stateMutex.withLock {
             val current = store.get(runId) ?: return@withLock
             if (current.status.isTerminal) return@withLock
+            val failedPlan = current.plan.map { step ->
+                if (step.status == AgentStepStatus.RUNNING || step.status == AgentStepStatus.AWAITING_APPROVAL) {
+                    step.copy(status = AgentStepStatus.FAILED)
+                } else {
+                    step
+                }
+            }
             store.update(current.copy(
                 status = AgentRunStatus.FAILED,
+                plan = failedPlan,
                 failure = failure,
                 updatedAtEpochMillis = clock().coerceAtLeast(current.updatedAtEpochMillis)
             ))
+            if (failedPlan != current.plan) {
+                appendEventLocked(runId, AgentEvent.PlanUpdated(failedPlan))
+            }
             appendEventLocked(runId, AgentEvent.RunStatusChanged(current.status, AgentRunStatus.FAILED, failure.message))
             appendEventLocked(runId, AgentEvent.RunFinished(AgentRunStatus.FAILED, failure.message))
         }
