@@ -10,6 +10,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -63,6 +65,27 @@ class TerminalRuntimeClientTest {
 
         assertEquals(4L, replayed.sequence)
         assertTrue(replayed.bytes.contentEquals(byteArrayOf(4)))
+        client.close()
+    }
+
+    @Test
+    fun replayOverflowIsReportedAsAnOutputGap() = runBlocking {
+        val client = newClient()
+        client.observeSessionEvents(SESSION_ID)
+        for (sequence in 1L..18L) {
+            client.dispatchIncomingMessage(
+                outputMessage(SESSION_ID, sequence, byteArrayOf(sequence.toByte())),
+            )
+        }
+
+        val replay = withTimeout(TEST_TIMEOUT_MILLIS) {
+            client.observeSessionEvents(SESSION_ID).take(2).toList()
+        }
+        val gap = replay[0] as TerminalRuntimeEvent.OutputGap
+        val firstAvailable = replay[1] as TerminalRuntimeEvent.Output
+
+        assertEquals(3L, gap.firstAvailableSequence)
+        assertEquals(3L, firstAvailable.sequence)
         client.close()
     }
 
