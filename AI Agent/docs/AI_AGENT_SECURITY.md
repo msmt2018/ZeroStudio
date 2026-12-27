@@ -61,7 +61,7 @@ Provider profiles contain only opaque UUID credential references. Secret values 
 - Resolve long-lived provider secrets only at the transport boundary. OAuth access tokens may be retained only in a process-local cache bounded by their expiry and refresh skew; never persist them as durable credentials or expose them to the model.
 - Expired credentials resolve as unavailable. Key loss, invalidation or corrupt ciphertext must fail closed.
 - Key rotation requires an explicit decrypt-and-reencrypt migration. Never silently replace a missing key when encrypted records already exist.
-- The current ProviderCredentialResolver API returns immutable Strings; zeroization of that returned value cannot be guaranteed. Do not log or cache it. A byte-oriented transport contract is a follow-up hardening item.
+- The current ProviderCredentialResolver API returns immutable Strings; zeroization of that returned value cannot be guaranteed. Never log the returned value. Any access-token cache must follow the separate bounded in-memory expiry policy above. A byte-oriented transport contract is a follow-up hardening item.
 
 OAuth refresh-token records use the explicit kind `oauth-refresh-token`. `RefreshingCredentialResolver` serializes refreshes per credential ID, caches access tokens in memory with a refresh skew, and persists refresh-token rotation before returning a new access token. The actual Google ADC, service-account or user-consent token issuer is injected through `OAuthTokenRefresher`; no provider may assume that vault storage itself grants Google Cloud authorization.
 
