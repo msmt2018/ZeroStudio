@@ -6,6 +6,8 @@ import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatGenerationFailure
 import com.zerostudio.ai.chat.runtime.ChatGenerationOptions
 import com.zerostudio.ai.chat.runtime.ChatToolChoice
+import com.zerostudio.ai.chat.runtime.providerToolName
+import com.zerostudio.ai.chat.runtime.agentToolName
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
@@ -89,7 +91,7 @@ class OpenAiChatModelGateway private constructor(
         var usage: com.zerostudio.ai.provider.openai.OpenAiTokenUsage? = null
         val nativeRequest = OpenAiChatRequest(
             model = request.modelId,
-            messages = chatMessages(request.messages, request.systemPromptWithContext()),
+            messages = chatMessages(request.messages, request.systemPromptWithContext(), request),
             temperature = request.options.temperature,
             topP = request.options.topP,
             maxOutputTokens = request.options.maxOutputTokens,
@@ -123,7 +125,7 @@ class OpenAiChatModelGateway private constructor(
                         val name = call.name.toString()
                         require(name.isNotBlank()) { "OpenAI streamed a tool call without a function name" }
                         val arguments = parseArguments(call.arguments.toString())
-                        emit(ChatModelEvent.ToolCall(callId, name, arguments, callId))
+                        emit(ChatModelEvent.ToolCall(callId, request.agentToolName(name), arguments, callId))
                     }
                     usage?.let {
                         emit(
@@ -149,7 +151,7 @@ class OpenAiChatModelGateway private constructor(
         val completedCalls = linkedMapOf<String, com.zerostudio.ai.provider.openai.OpenAiResponseFunctionCall>()
         val nativeRequest = OpenAiResponsesRequest(
             model = request.modelId,
-            input = responsesInput(request.messages),
+            input = responsesInput(request),
             instructions = request.systemPromptWithContext(),
             maxOutputTokens = request.options.maxOutputTokens,
             temperature = request.options.temperature,
@@ -173,7 +175,7 @@ class OpenAiChatModelGateway private constructor(
                         require(call.callId.isNotBlank() && call.name.isNotBlank()) {
                             "OpenAI Responses returned an incomplete function call"
                         }
-                        emit(ChatModelEvent.ToolCall(call.callId, call.name, parseArguments(call.arguments), call.id))
+                        emit(ChatModelEvent.ToolCall(call.callId, request.agentToolName(call.name), parseArguments(call.arguments), call.id))
                     }
                     result?.usage?.let {
                         emit(
@@ -203,7 +205,7 @@ class OpenAiChatModelGateway private constructor(
                     add(buildJsonObject {
                         put("type", "function")
                         put("function", buildJsonObject {
-                            put("name", definition.name)
+                            put("name", request.providerToolName(definition.name))
                             put("description", definition.description)
                             put("parameters", definition.inputSchema)
                             put("strict", definition.strict && profile.protocol != ProviderProtocol.OPENAI_COMPATIBLE)
@@ -235,7 +237,7 @@ class OpenAiChatModelGateway private constructor(
             ChatToolChoice.REQUIRED -> JsonPrimitive("required")
         }
 
-    private fun chatMessages(messages: List<ChatMessage>, systemPrompt: String?): JsonArray = buildJsonArray {
+    private fun chatMessages(messages: List<ChatMessage>, systemPrompt: String?, request: ChatModelRequest): JsonArray = buildJsonArray {
         systemPrompt?.takeIf(String::isNotBlank)?.let { prompt ->
             add(buildJsonObject {
                 put("role", "system")
@@ -277,7 +279,7 @@ class OpenAiChatModelGateway private constructor(
                                 put("id", call.callId)
                                 put("type", "function")
                                 put("function", buildJsonObject {
-                                    put("name", call.name)
+                                    put("name", request.providerToolName(call.name))
                                     put("arguments", call.arguments.toString())
                                 })
                             })
@@ -288,7 +290,8 @@ class OpenAiChatModelGateway private constructor(
         }
     }
 
-    private fun responsesInput(messages: List<ChatMessage>): JsonArray = buildJsonArray {
+    private fun responsesInput(request: ChatModelRequest): JsonArray = buildJsonArray {
+        val messages = request.messages
         messages.forEach { message ->
             when (message.role) {
                 ChatMessageRole.SYSTEM -> Unit
@@ -322,7 +325,7 @@ class OpenAiChatModelGateway private constructor(
                         add(buildJsonObject {
                             put("type", "function_call")
                             put("call_id", call.callId)
-                            put("name", call.name)
+                            put("name", request.providerToolName(call.name))
                             put("arguments", call.arguments.toString())
                         })
                     }
