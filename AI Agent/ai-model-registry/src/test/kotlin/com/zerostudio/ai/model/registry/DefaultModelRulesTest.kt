@@ -6,6 +6,7 @@ import com.zerostudio.ai.provider.api.ModelKind
 import com.zerostudio.ai.provider.api.ProviderId
 import com.zerostudio.ai.provider.api.ProviderModel
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,8 +29,8 @@ class DefaultModelRulesTest {
     @Test
     fun registryDoesNotInventModelLimits() {
         val resolution = DefaultModelRules.registry.resolve(model("gemini-2.5-pro"))
-        assertEquals(null, resolution.model.limits.contextWindowTokens)
-        assertEquals(null, resolution.model.limits.maxOutputTokens)
+        assertNull(resolution.model.limits.contextWindowTokens)
+        assertNull(resolution.model.limits.maxOutputTokens)
     }
 
     private fun model(id: String) = ProviderModel(
