@@ -18,6 +18,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -92,9 +93,8 @@ class RuntimePtyControllerImpl(
     }
 
     private fun removeChannelIfUnused(channel: PtyChannel) {
-        if (channel.isUnused && sessions.remove(channel.sessionId.value, channel)) {
-            channel.collector?.cancel()
-        }
+        // Keep the bounded output ring and its single collector alive while the
+        // Linux session exists, even when no UI client is currently attached.
     }
 
     override fun close() {
@@ -173,9 +173,6 @@ class RuntimePtyControllerImpl(
         private var exitStatus: Int? = null
         private var isClosed = false
         @Volatile var collector: Job? = null
-
-        val isUnused: Boolean
-            get() = synchronized(lock) { clients.isEmpty() }
 
         fun add(client: ClientHandle, lastSequence: Long) {
             synchronized(lock) {
