@@ -30,7 +30,7 @@ The repository contains legacy model/provider behavior in `:core:chatai:ai`, cha
 
 ## Current implementation status
 
-The initial public Kotlin/JVM contracts are in `:ai-agent:api` and `:ai-agent:provider-api`. Model discovery is implemented in `:ai-agent:provider-discovery`; capability inference is in `:ai-agent:model-registry`; OpenAI Chat Completions and native Responses are implemented in `:ai-agent:provider-openai`; Anthropic Messages is implemented in `:ai-agent:provider-anthropic`; the native Gemini Developer API is implemented in `:ai-agent:provider-gemini`; Vertex AI Gemini has an independent adapter in `:ai-agent:provider-vertex`. Focused unit tests have been added for these adapters, but the current branch still requires a successful repository CI build before they can be treated as build-verified. OpenAI-compatible chat isolation is implemented in `:ai-agent:provider-compatible`; AES-GCM credential vault contracts and encrypted storage are implemented in `:ai-agent:credential`, with Android Keystore and AtomicFile integration in `:ai-agent:credential-android`. Generic single-flight OAuth token refresh and rotation persistence are implemented in the credential vault; Google ADC/service-account OAuth issuers, chat orchestration, and Compose UI remain pending.
+The initial public Kotlin/JVM contracts are in `:ai-agent:api` and `:ai-agent:provider-api`. Model discovery is implemented in `:ai-agent:provider-discovery`; capability inference is in `:ai-agent:model-registry`; OpenAI Chat Completions and native Responses are implemented in `:ai-agent:provider-openai`; Anthropic Messages is implemented in `:ai-agent:provider-anthropic`; the native Gemini Developer API is implemented in `:ai-agent:provider-gemini`; Vertex AI Gemini has an independent adapter in `:ai-agent:provider-vertex`. Focused unit tests have been added for these adapters, but the current branch still requires a successful repository CI build before they can be treated as build-verified. OpenAI-compatible chat isolation is implemented in `:ai-agent:provider-compatible`; AES-GCM credential vault contracts and encrypted storage are implemented in `:ai-agent:credential`, with Android Keystore and AtomicFile integration in `:ai-agent:credential-android`. Generic single-flight OAuth token refresh and rotation persistence are implemented in the credential vault; Google OAuth authorization-code/PKCE exchange, refresh-token rotation, and host-JVM ADC integration are implemented in `:ai-agent:credential-google`; Vertex AI can consume host ADC through `GoogleAdcVertexAccessTokenProvider`. Android user authorization UI, chat orchestration, and Compose UI remain pending.
 
 ## Provider implementation map
 
@@ -40,6 +40,8 @@ The initial public Kotlin/JVM contracts are in `:ai-agent:api` and `:ai-agent:pr
 - [OpenAI Chat Completions and Responses adapters](ai-provider-openai/README.md)
 - [Anthropic Messages adapter](ai-provider-anthropic/README.md)
 - [Gemini Developer API adapter](ai-provider-gemini/README.md)
+- [Google OAuth and ADC credentials](ai-credential-google/README.md)
+- [Vertex AI adapter](ai-provider-vertex/README.md)
 
 ## Non-goals
 
