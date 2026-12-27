@@ -18,6 +18,8 @@ object RuntimeIpcProtocol {
     const val MSG_UNSUBSCRIBE_SESSION = 17
     const val MSG_LIST_BACKENDS = 18
     const val MSG_AUTHORIZE_BACKEND = 19
+    const val MSG_EXECUTE_COMMAND = 20
+    const val MSG_CANCEL_COMMAND = 21
 
     const val MSG_STATUS = 100
     const val MSG_RESULT = 101
@@ -27,6 +29,8 @@ object RuntimeIpcProtocol {
     const val MSG_SESSION_EXITED = 112
     const val MSG_SESSION_TITLE = 113
     const val MSG_SESSION_OUTPUT_GAP = 114
+    const val MSG_COMMAND_OUTPUT = 120
+    const val MSG_COMMAND_RESULT = 121
 
     const val KEY_REQUEST_ID = "request_id"
     const val KEY_ACCEPTED = "accepted"
@@ -76,6 +80,22 @@ object RuntimeIpcProtocol {
     const val KEY_PROCESS_ID = "process_id"
     const val KEY_PROCESS_GROUP_ID = "process_group_id"
     const val KEY_EXIT_CODE = "exit_code"
+    const val KEY_COMMAND_ID = "command_id"
+    const val KEY_EXECUTION_PHASE = "execution_phase"
+    const val KEY_OUTPUT_STREAM = "output_stream"
+    const val KEY_TIMESTAMP = "timestamp"
+    const val KEY_TIMEOUT_MILLIS = "timeout_millis"
+    const val KEY_OUTPUT_QUOTA_BYTES = "output_quota_bytes"
+    const val KEY_MAX_CONCURRENT_PROCESSES = "max_concurrent_processes"
+    const val KEY_MAX_OUTPUT_BYTES = "max_output_bytes"
+    const val KEY_MAX_EXECUTION_DURATION_MILLIS = "max_execution_duration_millis"
+    const val KEY_MAX_MEMORY_BYTES = "max_memory_bytes"
+    const val KEY_CPU_TIME_LIMIT_MILLIS = "cpu_time_limit_millis"
+    const val KEY_KILL_PROCESS_TREE = "kill_process_tree"
+    const val KEY_STDOUT_BYTES = "stdout_bytes"
+    const val KEY_STDERR_BYTES = "stderr_bytes"
+    const val KEY_OUTPUT_TRUNCATED = "output_truncated"
+    const val KEY_COMPLETED_AT = "completed_at"
 
     const val ERROR_ENGINE_NOT_CONFIGURED = "ENGINE_NOT_CONFIGURED"
     const val ERROR_INVALID_REQUEST = "INVALID_REQUEST"
@@ -88,6 +108,7 @@ object RuntimeIpcProtocol {
     const val ERROR_ROOTFS_BUSY = "ROOTFS_BUSY"
     const val ERROR_ROOT_AUTHORIZATION_REQUIRED = "ROOT_AUTHORIZATION_REQUIRED"
     const val ERROR_ROOT_AUTHORIZATION_DENIED = "ROOT_AUTHORIZATION_DENIED"
+    const val ERROR_COMMAND_EXECUTION_FAILED = "COMMAND_EXECUTION_FAILED"
 
     const val MAX_IPC_INPUT_CHUNK_BYTES = 16 * 1024
     const val MAX_IPC_OUTPUT_CHUNK_BYTES = 16 * 1024
