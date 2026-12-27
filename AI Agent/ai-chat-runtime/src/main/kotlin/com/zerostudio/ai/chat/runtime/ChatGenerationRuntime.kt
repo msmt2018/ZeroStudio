@@ -70,7 +70,9 @@ class ChatGenerationRuntime(
 
             var finishReason: String? = null
             var usage: ChatTokenUsage? = null
+            var completed = false
             gateway.generate(modelRequest).collect { event ->
+                check(!completed) { "Provider emitted an event after completion" }
                 when (event) {
                     is ChatModelEvent.TextDelta -> {
                         require(event.text.isNotEmpty())
@@ -115,13 +117,21 @@ class ChatGenerationRuntime(
                         assistant = assistant.copy(usage = usage, updatedAtEpochMillis = nextTimestamp(assistant.updatedAtEpochMillis))
                         repository.upsertMessage(assistant)
                     }
-                    is ChatModelEvent.Completed -> finishReason = event.finishReason
+                    is ChatModelEvent.Completed -> {
+                        completed = true
+                        finishReason = event.finishReason
+                    }
                     is ChatModelEvent.Failed -> throw ProviderGenerationException(
                         ChatGenerationFailure(event.code, event.message, event.retryable, event.httpStatus, event.requestId)
                     )
                 }
             }
 
+            if (!completed) {
+                throw ProviderGenerationException(
+                    ChatGenerationFailure("STREAM_ENDED_EARLY", "Provider stream ended without a completion event", true)
+                )
+            }
             assistant = assistant.copy(
                 status = ChatMessageStatus.COMPLETE,
                 finishReason = mapFinishReason(finishReason),
@@ -138,7 +148,7 @@ class ChatGenerationRuntime(
         } catch (failure: ProviderGenerationException) {
             persistTerminalState(assistant, ChatMessageStatus.FAILED, ChatFinishReason.ERROR)
             return ChatGenerationOutcome.Failed(assistantId.value, failure.failure)
-        } catch (failure: Throwable) {
+        } catch (failure: Exception) {
             persistTerminalState(assistant, ChatMessageStatus.FAILED, ChatFinishReason.ERROR)
             return ChatGenerationOutcome.Failed(
                 assistantId.value,
