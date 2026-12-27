@@ -4,7 +4,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -93,11 +92,9 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
                 if (!isBound) {
                     val intent = Intent(appContext, DeploymentService::class.java)
                         .setAction(DeploymentService.ACTION_START)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        appContext.startForegroundService(intent)
-                    } else {
-                        appContext.startService(intent)
-                    }
+                    // Binding is sufficient for status recovery. DeploymentService promotes
+                    // itself to foreground only after accepting an actual deployment request,
+                    // so merely opening onboarding does not leave an idle notification running.
                     if (!appContext.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)) {
                         connectionReady?.completeExceptionally(IOException("Unable to bind Rootfs deployment service"))
                         throw IOException("Unable to bind Rootfs deployment service")
