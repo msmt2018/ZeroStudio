@@ -22,6 +22,27 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class RuntimeCommandExecutorImplTest {
     @Test
+    fun executePreservesPreallocatedCommandIdForScopedAuthorization() = runTest {
+        val coordinator = FakeCoordinator()
+        val executor = RuntimeCommandExecutorImpl(
+            coordinator,
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val expectedId = RuntimeCommandId("authorized-command")
+        val handle = executor.execute(
+            RuntimeCommandRequest(
+                rootfsId = RootfsId("ubuntu"),
+                executable = "/bin/true",
+                commandId = expectedId,
+            ),
+        )
+
+        assertEquals(expectedId, handle.commandId)
+        assertEquals(expectedId, coordinator.process.commandId)
+        executor.cancel(expectedId)
+    }
+
+    @Test
     fun successCollectsSeparateStreamsAndClosesStdin() = runTest {
         val coordinator = FakeCoordinator()
         val executor = RuntimeCommandExecutorImpl(coordinator, dispatcher = StandardTestDispatcher(testScheduler))
