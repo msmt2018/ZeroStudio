@@ -93,7 +93,15 @@ class TerminalSessionService : Service() {
 
     override fun onDestroy() {
         if (closed.compareAndSet(false, true)) {
-            if (commandIpcAdapterDelegate.isInitialized()) runCatching { commandIpcAdapter.close() }
+            if (commandIpcAdapterDelegate.isInitialized()) {
+                runCatching {
+                    runBlocking {
+                        withContext(Dispatchers.IO) {
+                            commandIpcAdapter.closeAndJoin()
+                        }
+                    }
+                }
+            }
             if (commandExecutorDelegate.isInitialized()) {
                 runCatching {
                     runBlocking {
