@@ -11,10 +11,14 @@ Acceptance: API compiles independently of Android UI and existing ChatAI applica
 
 ## Phase 1 — Agent core
 
-- Implement run state machine and coordinator.
-- Add durable run IDs, sequence-numbered events, cancellation and idempotent start.
-- Implement planner/evaluator SPIs and bounded agent loop.
-- Add fake model/tool implementations and deterministic tests.
+Implemented initial `:ai-agent:agent-runtime` execution slice:
+- Bounded model/tool turns, max steps, max tool calls, run deadline, per-tool timeout and UTF-8 output limits.
+- Registry lookup, conservative JSON argument validation, permission-profile routing, explicit capability grants and approval expiry.
+- Run status, plan, assistant, tool, usage and completion events with sequence numbers.
+- Pause/resume/cancel API and `AgentRunStore` persistence SPI; in-memory reference store for tests.
+- Focused fake model/tool tests for tool continuation, denial, approval and schema rejection.
+
+Remaining Phase 1 work: durable Room-backed store, atomic event/snapshot commits, startup recovery/checkpoint restore, idempotent start keys, planner/evaluator SPIs and broader cancellation/race tests.
 
 Acceptance: complete testable plan -> tool -> observation -> evaluation loop, including approval pause, cancellation, timeout, failure and step budget.
 
@@ -34,7 +38,7 @@ Acceptance: contract tests for supported provider capabilities and malformed/par
 - Add approval digest, expiry, audit record and scoped grants.
 - Adapt existing workspace and MCP tools.
 
-Acceptance: no tool can execute without registry validation and policy authorization.
+Initial runtime now requires registry resolution, supported schema validation, policy decision and explicit capability grants before tool execution. Remaining acceptance work includes policy audit persistence, complete JSON Schema support, approval digests and real workspace/resource-scoped policy implementations.
 
 ## Phase 4 — ZeroStudio engineering tools
 
