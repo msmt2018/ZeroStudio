@@ -82,6 +82,49 @@ class RuntimeBackendAuthorizationProviderTest {
     }
 
     @Test
+    fun tokenIsBoundToClientAndSessionIdentity() {
+        val provider = grantedProvider()
+        val authorization = provider.authorizeChroot(true, ROOTFS_ID, SESSION_ID, CLIENT_ID)
+        val wrongClient = runtimeRequest().copy(
+            clientId = RuntimeClientId("another-client"),
+        )
+
+        assertFalse(provider.isAuthorized(authorization.authorizationToken!!, wrongClient, installedRootfs()))
+        assertFalse(provider.isAuthorized(
+            authorization.authorizationToken,
+            runtimeRequest(),
+            installedRootfs(),
+        ))
+
+        val second = provider.authorizeChroot(true, ROOTFS_ID, SESSION_ID, CLIENT_ID)
+        val wrongSession = runtimeRequest().copy(
+            sessionId = RuntimeSessionId("another-session"),
+        )
+        assertFalse(provider.isAuthorized(second.authorizationToken!!, wrongSession, installedRootfs()))
+        provider.close()
+    }
+
+    @Test
+    fun deniedRootManagerDoesNotIssueToken() {
+        val provider = RuntimeBackendAuthorizationProvider(
+            rootAccessRequester = RootAccessRequester { _, _ ->
+                RootAccessResult(
+                    status = RootAccessStatus.DENIED,
+                    suExecutable = File("/system/bin/su"),
+                    effectiveUid = 2000,
+                    diagnostic = "denied",
+                )
+            },
+        )
+
+        val result = provider.authorizeChroot(true, ROOTFS_ID, SESSION_ID, CLIENT_ID)
+
+        assertFalse(result.authorized)
+        assertTrue(result.authorizationToken == null)
+        provider.close()
+    }
+
+    @Test
     fun expiredTokenIsRejected() {
         var now = 10_000L
         val provider = RuntimeBackendAuthorizationProvider(
