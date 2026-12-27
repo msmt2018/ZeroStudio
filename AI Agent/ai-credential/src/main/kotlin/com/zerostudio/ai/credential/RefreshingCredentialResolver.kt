@@ -16,6 +16,9 @@ data class OAuthTokenRefreshResult(
         require(expiresInSeconds > 0)
         require(rotatedRefreshToken == null || rotatedRefreshToken.isNotBlank())
     }
+
+    override fun toString(): String =
+        "OAuthTokenRefreshResult(accessToken=<redacted>, expiresInSeconds=$expiresInSeconds, rotatedRefreshToken=<redacted>)"
 }
 
 fun interface OAuthTokenRefresher {
