@@ -59,6 +59,7 @@ class RuntimeBackendAuthorizationProvider(
         }
 
         purgeExpired()
+        check(grants.size < MAX_PENDING_GRANTS) { "Too many pending Chroot authorization grants" }
         val tokenBytes = ByteArray(TOKEN_BYTES).also(random::nextBytes)
         val token = tokenBytes.joinToString(separator = "") { byte ->
             val value = byte.toInt() and 0xff
@@ -124,5 +125,6 @@ class RuntimeBackendAuthorizationProvider(
         const val MAX_TOKEN_LENGTH = 64
         const val HEX = "0123456789abcdef"
         const val DEFAULT_TOKEN_LIFETIME_MILLIS = 60_000L
+        const val MAX_PENDING_GRANTS = 128
     }
 }
