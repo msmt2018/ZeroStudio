@@ -312,12 +312,16 @@ class RuntimeEmbeddedTerminalClient(
         scope.launch {
             if (id != null) {
                 runCatching { runtime.stopSession(id) }
+            }
+            // Close the bounded pipe before joining its collector. A collector
+            // blocked by backpressure must be released by closing the pipe.
+            runCatching { outputWriter?.close() }
+            runCatching { outputReader?.close() }
+            eventJob?.cancelAndJoin()
+            if (id != null) {
                 runCatching { runtime.unsubscribe(id) }
                 runtime.releaseSessionEvents(id)
             }
-            eventJob?.cancelAndJoin()
-            runCatching { outputWriter?.close() }
-            runCatching { outputReader?.close() }
             runtime.close()
             scope.cancel()
         }
