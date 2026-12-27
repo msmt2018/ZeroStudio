@@ -134,7 +134,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
         check(response.bundle.getBoolean(RuntimeIpcProtocol.KEY_ACCEPTED)) {
             response.bundle.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE) ?: "Rootfs deployment was not accepted"
         }
-        val acceptedTaskId = response.data.getString(RuntimeIpcProtocol.KEY_TASK_ID)
+        val acceptedTaskId = response.bundle.getString(RuntimeIpcProtocol.KEY_TASK_ID)
         check(acceptedTaskId == taskId.value) {
             "Another Rootfs deployment is already active: ${acceptedTaskId.orEmpty()}"
         }
@@ -197,7 +197,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
             if (result.what == RuntimeIpcProtocol.MSG_ERROR) {
                 throw IOException(
                     result.bundle.getString(RuntimeIpcProtocol.KEY_ERROR_CODE).orEmpty() + ": " +
-                        result.data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE).orEmpty(),
+                        result.bundle.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE).orEmpty(),
                 )
             }
             return result.bundle
