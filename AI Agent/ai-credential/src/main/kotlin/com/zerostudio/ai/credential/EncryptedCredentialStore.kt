@@ -10,7 +10,6 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.nio.charset.StandardCharsets
 import java.security.GeneralSecurityException
-import java.security.SecureRandom
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
@@ -18,8 +17,7 @@ import javax.crypto.spec.GCMParameterSpec
 class EncryptedCredentialStore(
     private val backend: CredentialBlobBackend,
     private val keys: CredentialKeyProvider,
-    private val clock: () -> Long = System::currentTimeMillis,
-    private val random: SecureRandom = SecureRandom()
+    private val clock: () -> Long = System::currentTimeMillis
 ) : CredentialStore {
     private val mutex = Mutex()
 
@@ -101,23 +99,41 @@ class EncryptedCredentialStore(
     }
 
     private fun encrypt(id: CredentialId, plaintext: ByteArray): ByteArray {
-        val nonce = ByteArray(NONCE_SIZE).also(random::nextBytes)
-        val ciphertext = try {
-            cipher(Cipher.ENCRYPT_MODE, encryptionKey(), nonce, id).doFinal(plaintext)
+        val cipher = try {
+            Cipher.getInstance(TRANSFORMATION).apply {
+                init(Cipher.ENCRYPT_MODE, encryptionKey())
+                updateAAD(id.value.toByteArray(StandardCharsets.UTF_8))
+            }
         } catch (failure: GeneralSecurityException) {
             throw CredentialException.KeyUnavailable(failure)
         }
-        return ByteArrayOutputStream().use { output ->
-            DataOutputStream(output).use { data ->
-                data.writeInt(FORMAT_VERSION)
-                data.writeInt(nonce.size)
-                data.write(nonce)
-                data.writeInt(ciphertext.size)
-                data.write(ciphertext)
+        val nonce = cipher.iv?.copyOf()
+            ?: throw CredentialException.KeyUnavailable(IllegalStateException("AES-GCM provider did not return an IV"))
+        if (nonce.size != NONCE_SIZE) {
+            nonce.fill(0)
+            throw CredentialException.KeyUnavailable(IllegalStateException("AES-GCM provider returned an invalid IV"))
+        }
+        val ciphertext = try {
+            cipher.doFinal(plaintext)
+        } catch (failure: GeneralSecurityException) {
+            nonce.fill(0)
+            throw CredentialException.KeyUnavailable(failure)
+        }
+        return try {
+            ByteArrayOutputStream().use { output ->
+                DataOutputStream(output).use { data ->
+                    data.writeInt(FORMAT_VERSION)
+                    data.writeInt(nonce.size)
+                    data.write(nonce)
+                    data.writeInt(ciphertext.size)
+                    data.write(ciphertext)
+                }
+                output.toByteArray()
             }
+        } finally {
+            nonce.fill(0)
             ciphertext.fill(0)
-            output.toByteArray()
-        }.also { nonce.fill(0) }
+        }
     }
 
     private fun decrypt(id: CredentialId, blob: ByteArray): CredentialValue = try {
