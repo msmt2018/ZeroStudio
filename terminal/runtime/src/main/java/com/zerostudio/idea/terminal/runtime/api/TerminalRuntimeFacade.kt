@@ -34,6 +34,7 @@ data class RuntimeDeploymentRequest(
     val archiveUrl: String,
     val expectedSha256: String? = null,
     val replaceExisting: Boolean = false,
+    val rootAccessConfirmed: Boolean = false,
     val labels: Map<String, String> = emptyMap(),
 ) {
     init {
