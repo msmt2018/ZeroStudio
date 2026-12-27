@@ -5,6 +5,11 @@
  */
 package com.zerostudio.idea.ui.onboarding
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,18 +20,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Laptop
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -34,6 +41,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +78,7 @@ fun OnboardingTerminalScreen(
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val haptic = LocalHapticFeedback.current
+  var rootfsVersionsExpanded by rememberSaveable { mutableStateOf(false) }
   val selectedDistro = viewModel.distros.first { it.id == state.selectedDistroId }
   val supportedBackendIds = viewModel.backends.map { it.id }.toSet()
   val backendOptions = listOf(
@@ -93,15 +104,7 @@ fun OnboardingTerminalScreen(
       subtitle = "原生内核性能；挂载隔离审计尚未完成",
       icon = Icons.Rounded.Dns,
       recommended = false,
-      enabled = false
-    ),
-    OnboardingBackendOption(
-      id = "android-shell",
-      title = "Android Shell",
-      subtitle = "不具备完整 Linux 包管理器支持",
-      icon = Icons.Rounded.Laptop,
-      recommended = false,
-      enabled = false
+      enabled = "chroot" in supportedBackendIds
     )
   )
 
@@ -112,8 +115,7 @@ fun OnboardingTerminalScreen(
     Column(
       modifier = Modifier
         .weight(1f)
-        .fillMaxWidth()
-        .verticalScroll(rememberScrollState()),
+        .fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
       Row(
@@ -174,16 +176,6 @@ fun OnboardingTerminalScreen(
             )
           }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          backendOptions.drop(2).forEach { option ->
-            BackendOptionCard(
-              option = option,
-              selected = false,
-              modifier = Modifier.weight(1f),
-              onClick = {}
-            )
-          }
-        }
       }
 
       LiquidGlassSurface(level = LiquidGlassLevel.CARD, shape = RoundedCornerShape(20.dp)) {
@@ -238,56 +230,97 @@ fun OnboardingTerminalScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
 
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            selectedDistro.versions.forEachIndexed { index, version ->
-              val selected = state.selectedVersion == version
-              Row(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .clip(RoundedCornerShape(12.dp))
-                  .background(
-                    if (selected) MaterialTheme.colorScheme.secondaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerLow
-                  )
-                  .border(
-                    width = if (selected) 1.5.dp else 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
-                  )
-                  .clickable {
-                    if (!selected) {
-                      viewModel.selectVersion(version)
-                      haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                      onTelemetry("SegmentTick")
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(12.dp))
+              .background(MaterialTheme.colorScheme.surfaceContainerLow)
+              .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(12.dp)
+              )
+              .clickable { rootfsVersionsExpanded = !rootfsVersionsExpanded }
+              .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+          ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(
+                viewModel.versionLabel(selectedDistro.id, state.selectedVersion),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+              )
+              Text(
+                "已选择版本 · 点击展开全部版本",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+              )
+            }
+            Icon(
+              if (rootfsVersionsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+              contentDescription = if (rootfsVersionsExpanded) "收起版本列表" else "展开版本列表",
+              tint = MaterialTheme.colorScheme.primary
+            )
+          }
+
+          AnimatedVisibility(
+            visible = rootfsVersionsExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+          ) {
+            LazyColumn(
+              modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 240.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(5.dp),
+              verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+              itemsIndexed(selectedDistro.versions, key = { _, version -> version }) { index, version ->
+                val selected = state.selectedVersion == version
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(
+                      if (selected) MaterialTheme.colorScheme.secondaryContainer
+                      else androidx.compose.ui.graphics.Color.Transparent
+                    )
+                    .clickable {
+                      if (!selected) {
+                        viewModel.selectVersion(version)
+                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onTelemetry("SegmentTick")
+                      }
+                      rootfsVersionsExpanded = false
                     }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                  Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                      viewModel.versionLabel(selectedDistro.id, version),
+                      style = MaterialTheme.typography.titleSmall,
+                      fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                    Text(
+                      if (selectedDistro.id == "ubuntu" && index == 0) "当前设备 ABI · 目录版本"
+                      else "当前设备 ABI · 可安装版本",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                   }
-                  .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-              ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                  Text(
-                    viewModel.versionLabel(selectedDistro.id, version),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                  )
-                  Text(
-                    when {
-                      selectedDistro.id == "ubuntu" && index == 0 -> "当前设备 ABI · 目录版本"
-                      else -> "当前设备 ABI · 可安装版本"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                  )
-                }
-                if (selected) {
-                  Icon(
-                    Icons.Rounded.CheckCircle,
-                    contentDescription = "当前选择",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                  )
+                  if (selected) {
+                    Icon(
+                      Icons.Rounded.CheckCircle,
+                      contentDescription = "当前选择",
+                      tint = MaterialTheme.colorScheme.primary,
+                      modifier = Modifier.size(20.dp)
+                    )
+                  }
                 }
               }
             }
