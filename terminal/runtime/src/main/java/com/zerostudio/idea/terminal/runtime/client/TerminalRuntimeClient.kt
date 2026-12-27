@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
@@ -129,6 +130,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     private val subscriptions = ConcurrentHashMap<String, Long>()
     private val sessionFlowLock = Any()
     private val sessionEventFlows = LinkedHashMap<String, MutableSharedFlow<TerminalRuntimeEvent>>()
+    private val sessionDroppedOutputThrough = ConcurrentHashMap<String, Long>()
     private val domainEventHub = TerminalRuntimeEventHub()
     private val eventChannel = Channel<TerminalRuntimeEvent>(capacity = EVENT_BUFFER_CAPACITY)
     private val mutableSessionStates = MutableStateFlow<Map<String, TerminalSessionSnapshot>>(emptyMap())
@@ -369,7 +371,12 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             if (clientClosed.value) return@channelFlow
             coroutineScope {
                 val collector = launch(start = CoroutineStart.UNDISPATCHED) {
-                    sharedFlow.collect { event -> send(copyForSubscriber(event)) }
+                    sharedFlow.onSubscription {
+                        val droppedThrough = sessionDroppedOutputThrough[sessionId] ?: 0L
+                        if (droppedThrough > 0L) {
+                            send(TerminalRuntimeEvent.OutputGap(sessionId, droppedThrough + 1L))
+                        }
+                    }.collect { event -> send(copyForSubscriber(event)) }
                 }
                 clientClosed.filter { it }.first()
                 collector.cancelAndJoin()
@@ -400,6 +407,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                 false
             } else {
                 sessionEventFlows.remove(sessionId)
+                sessionDroppedOutputThrough.remove(sessionId)
                 true
             }
         }
@@ -640,6 +648,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                         "release inactive session streams before opening another session",
                 )
                 sessionEventFlows.remove(inactiveEntry.key)
+                sessionDroppedOutputThrough.remove(inactiveEntry.key)
             }
 
             MutableSharedFlow<TerminalRuntimeEvent>(replay = SESSION_EVENT_REPLAY).also {
@@ -662,6 +671,18 @@ class TerminalRuntimeClient(context: Context) : Closeable {
      */
     private fun publishSessionEvent(sessionId: String, event: TerminalRuntimeEvent) {
         val flow = synchronized(sessionFlowLock) { sessionEventFlows[sessionId] } ?: return
+        if (event is TerminalRuntimeEvent.Output && flow.subscriptionCount.value == 0 &&
+            flow.replayCache.size >= SESSION_EVENT_REPLAY
+        ) {
+            val oldestOutput = flow.replayCache
+                .filterIsInstance<TerminalRuntimeEvent.Output>()
+                .minOfOrNull(TerminalRuntimeEvent.Output::sequence)
+            if (oldestOutput != null) {
+                sessionDroppedOutputThrough.merge(sessionId, oldestOutput) { previous, current ->
+                    maxOf(previous, current)
+                }
+            }
+        }
         runBlocking { flow.emit(copyForSubscriber(event)) }
     }
 
@@ -753,6 +774,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         knownCommandIds.clear()
         commandFlowOrder.clear()
         synchronized(sessionFlowLock) { sessionEventFlows.clear() }
+        sessionDroppedOutputThrough.clear()
         domainEventHub.close()
         eventChannel.close()
         remoteMessenger = null
