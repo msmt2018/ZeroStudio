@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -130,6 +131,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     private val subscriptions = ConcurrentHashMap<String, Long>()
     private val sessionFlowLock = Any()
     private val sessionEventFlows = LinkedHashMap<String, MutableSharedFlow<TerminalRuntimeEvent>>()
+    private val sessionActiveCollectors = HashMap<String, Int>()
     private val sessionDroppedOutputThrough = ConcurrentHashMap<String, Long>()
     private val domainEventHub = TerminalRuntimeEventHub()
     private val eventChannel = Channel<TerminalRuntimeEvent>(capacity = EVENT_BUFFER_CAPACITY)
@@ -374,22 +376,33 @@ class TerminalRuntimeClient(context: Context) : Closeable {
      */
     fun observeSessionEvents(sessionId: String): Flow<TerminalRuntimeEvent> {
         require(sessionId.isNotBlank())
-        val sharedFlow = sessionEventFlow(sessionId).asSharedFlow()
-        return channelFlow {
-            if (clientClosed.value) return@channelFlow
-            coroutineScope {
-                val collector = launch(start = CoroutineStart.UNDISPATCHED) {
-                    sharedFlow.onSubscription {
-                        val droppedThrough = sessionDroppedOutputThrough[sessionId] ?: 0L
-                        if (droppedThrough > 0L) {
-                            send(TerminalRuntimeEvent.OutputGap(sessionId, droppedThrough + 1L))
-                        }
-                    }.collect { event -> send(copyForSubscriber(event)) }
+        val sharedFlow = sessionEventFlow(sessionId)
+        return flow {
+            if (clientClosed.value) return@flow
+            synchronized(sessionFlowLock) {
+                check(!isClosed) { "TerminalRuntimeClient is closed" }
+                check(sessionEventFlows[sessionId] === sharedFlow) {
+                    "Terminal session event stream was released before collection began"
                 }
-                clientClosed.filter { it }.first()
-                collector.cancelAndJoin()
+                val active = sessionActiveCollectors[sessionId] ?: 0
+                check(active < Int.MAX_VALUE) { "Active session event collector count exhausted" }
+                sessionActiveCollectors[sessionId] = active + 1
             }
-        }.buffer(Channel.RENDEZVOUS)
+            try {
+                val droppedThrough = sessionDroppedOutputThrough[sessionId] ?: 0L
+                if (droppedThrough > 0L) {
+                    emit(TerminalRuntimeEvent.OutputGap(sessionId, droppedThrough + 1L))
+                }
+                sharedFlow.collect { event -> emit(copyForSubscriber(event)) }
+            } finally {
+                synchronized(sessionFlowLock) {
+                    val active = sessionActiveCollectors[sessionId] ?: 0
+                    check(active > 0) { "Active session event collector count underflow" }
+                    if (active == 1) sessionActiveCollectors.remove(sessionId)
+                    else sessionActiveCollectors[sessionId] = active - 1
+                }
+            }
+        }
     }
 
     fun observeSessionDomainEvents(sessionId: String): Flow<EventEnvelope<TerminalRuntimeDomainEvent>> {
@@ -411,10 +424,11 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             val flow = sessionEventFlows[sessionId]
             if (flow == null) {
                 true
-            } else if (flow.subscriptionCount.value > 0) {
+            } else if ((sessionActiveCollectors[sessionId] ?: 0) > 0) {
                 false
             } else {
                 sessionEventFlows.remove(sessionId)
+                sessionActiveCollectors.remove(sessionId)
                 sessionDroppedOutputThrough.remove(sessionId)
                 true
             }
@@ -656,12 +670,13 @@ class TerminalRuntimeClient(context: Context) : Closeable {
 
             while (sessionEventFlows.size >= MAX_RETAINED_SESSION_FLOWS) {
                 val inactiveEntry = sessionEventFlows.entries.firstOrNull {
-                    it.value.subscriptionCount.value == 0
+                    (sessionActiveCollectors[it.key] ?: 0) == 0
                 } ?: throw IllegalStateException(
                     "Terminal runtime reached the retained session event limit; " +
                         "release inactive session streams before opening another session",
                 )
                 sessionEventFlows.remove(inactiveEntry.key)
+                sessionActiveCollectors.remove(inactiveEntry.key)
                 sessionDroppedOutputThrough.remove(inactiveEntry.key)
             }
 
@@ -785,7 +800,10 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         commandResults.clear()
         knownCommandIds.clear()
         commandFlowOrder.clear()
-        synchronized(sessionFlowLock) { sessionEventFlows.clear() }
+        synchronized(sessionFlowLock) {
+            sessionEventFlows.clear()
+            sessionActiveCollectors.clear()
+        }
         sessionDroppedOutputThrough.clear()
         domainEventHub.close()
         eventChannel.close()
