@@ -13,7 +13,7 @@ import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.service.TerminalSessionController
 import com.zerostudio.idea.terminal.ui.components.EmbeddedTerminalClient
 import com.zerostudio.idea.terminal.terminal.TerminalSession
-import com.zerostudio.idea.terminal.rootfs.RootfsSessionLaunchConfig
+import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRootfsLaunchConfig
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
@@ -311,7 +311,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     return withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null }
   }
 
-  suspend fun createOnboardingSession(launch: RootfsSessionLaunchConfig): TerminalSession {
+  suspend fun createOnboardingSession(launch: OnboardingRootfsLaunchConfig): TerminalSession {
     val workingMode = selectedWorkingMode()
     activeSessionId?.let { previousId ->
       runCatching { sessionController.terminateSession(previousId) }
