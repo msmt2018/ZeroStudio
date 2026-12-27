@@ -183,7 +183,31 @@ class RuntimeSessionProcessFactoryImpl(
             appContext.filesDir,
             TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS + "/" + sessionId + ".mntns",
         )
-        return marker.isFile
+        if (!marker.isFile) return false
+        val namespaceId = runCatching { marker.readText().trim() }.getOrNull()
+            ?: return true
+        if (namespaceId.isBlank()) return true
+
+        val procEntries = java.io.File("/proc").listFiles() ?: return true
+        for (entry in procEntries) {
+            if (entry.name.isEmpty() || entry.name.any { !it.isDigit() }) continue
+            try {
+                if (Os.readlink(java.io.File(entry, "ns/mnt").absolutePath) == namespaceId) {
+                    return true
+                }
+            } catch (error: ErrnoException) {
+                if (error.errno != OsConstants.ENOENT && error.errno != OsConstants.ESRCH) {
+                    return true
+                }
+            } catch (_: Throwable) {
+                return true
+            }
+        }
+
+        // No process can still reference this mount namespace. Remove only its
+        // stale app-private marker; the kernel has already released its mounts.
+        if (marker.exists() && !marker.delete()) return true
+        return false
     }
 
     private fun isProcessGroupAlive(processGroupId: Int): Boolean =
