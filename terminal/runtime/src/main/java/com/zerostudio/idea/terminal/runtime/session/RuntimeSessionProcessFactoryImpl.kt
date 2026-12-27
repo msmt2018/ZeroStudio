@@ -138,6 +138,7 @@ class RuntimeSessionProcessFactoryImpl(
         val identityRef = AtomicReference<LinuxProcessIdentity?>()
         val leaderExit = CompletableDeferred<Int>()
         val events = MutableSharedFlow<RuntimeSessionProcessEvent>(extraBufferCapacity = OUTPUT_BUFFER_FRAMES)
+        var startedPty: PtyProcess? = null
         try {
             val pty = PtyProcess.start(
                 plan.executable.absolutePath,
@@ -172,10 +173,12 @@ class RuntimeSessionProcessFactoryImpl(
                     }
                 },
             )
+            startedPty = pty
             val identity = identityRef.get()
                 ?: throw IllegalStateException("PTY started without a verifiable Linux process identity")
             PtyBackedRuntimeSessionProcess(pty, identity, plan, leaderExit, events, backendSessionId)
         } catch (error: Throwable) {
+            runCatching { startedPty?.close() }.onFailure(error::addSuppressed)
             runCatching { plan.cleanupResources() }.onFailure(error::addSuppressed)
             throw error
         }
