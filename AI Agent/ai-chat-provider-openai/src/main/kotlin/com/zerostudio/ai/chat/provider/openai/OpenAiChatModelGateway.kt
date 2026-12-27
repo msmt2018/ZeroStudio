@@ -8,6 +8,7 @@ import com.zerostudio.ai.chat.runtime.ChatGenerationOptions
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
+import com.zerostudio.ai.chat.runtime.systemPromptWithContext
 import com.zerostudio.ai.provider.api.ProviderProfile
 import com.zerostudio.ai.provider.api.ProviderProtocol
 import com.zerostudio.ai.provider.openai.OpenAiChatCompletionsProvider
@@ -87,7 +88,7 @@ class OpenAiChatModelGateway private constructor(
         var usage: com.zerostudio.ai.provider.openai.OpenAiTokenUsage? = null
         val nativeRequest = OpenAiChatRequest(
             model = request.modelId,
-            messages = chatMessages(request.messages, request.systemPrompt),
+            messages = chatMessages(request.messages, request.systemPromptWithContext()),
             temperature = request.options.temperature,
             topP = request.options.topP,
             maxOutputTokens = request.options.maxOutputTokens,
@@ -146,7 +147,7 @@ class OpenAiChatModelGateway private constructor(
         val nativeRequest = OpenAiResponsesRequest(
             model = request.modelId,
             input = responsesInput(request.messages),
-            instructions = request.systemPrompt,
+            instructions = request.systemPromptWithContext(),
             maxOutputTokens = request.options.maxOutputTokens,
             temperature = request.options.temperature,
             topP = request.options.topP,
