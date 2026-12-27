@@ -224,10 +224,11 @@ class OpenAiModelsAdapter(client: OkHttpClient) :
             ?: false
         val nextCursor = if (hasMore) {
             payload.string("last_id") ?: models.lastOrNull()?.modelId
+                ?: error("OpenAI-compatible model catalog indicated more pages without a cursor")
         } else {
             null
         }
-        return ModelDiscoveryPage(models, nextCursor, hasMore && !nextCursor.isNullOrBlank())
+        return ModelDiscoveryPage(models, nextCursor, hasMore)
     }
 }
 
@@ -287,8 +288,13 @@ class AnthropicModelsAdapter(client: OkHttpClient) :
         }
         val hasMore = payload["has_more"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull()
             ?: false
-        val nextCursor = if (hasMore) payload.string("last_id") ?: models.lastOrNull()?.modelId else null
-        return ModelDiscoveryPage(models, nextCursor, hasMore && !nextCursor.isNullOrBlank())
+        val nextCursor = if (hasMore) {
+            payload.string("last_id") ?: models.lastOrNull()?.modelId
+                ?: error("Anthropic model catalog indicated more pages without a cursor")
+        } else {
+            null
+        }
+        return ModelDiscoveryPage(models, nextCursor, hasMore)
     }
 }
 
