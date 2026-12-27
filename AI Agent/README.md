@@ -30,7 +30,7 @@ The repository contains legacy model/provider behavior in `:core:chatai:ai`, cha
 
 ## Current implementation status
 
-The initial public Kotlin/JVM contracts are in `:ai-agent:api` and `:ai-agent:provider-api`. Model discovery is implemented in `:ai-agent:provider-discovery`; capability inference is in `:ai-agent:model-registry`; OpenAI Chat Completions and native Responses are implemented in `:ai-agent:provider-openai`; Anthropic Messages is implemented in `:ai-agent:provider-anthropic`. Focused unit tests have been added for these adapters, but the current branch still requires a successful repository CI build before they can be treated as build-verified. Gemini generation, Vertex AI Gemini, OpenAI-compatible provider isolation, production credential persistence, chat orchestration, and Compose UI remain pending.
+The initial public Kotlin/JVM contracts are in `:ai-agent:api` and `:ai-agent:provider-api`. Model discovery is implemented in `:ai-agent:provider-discovery`; capability inference is in `:ai-agent:model-registry`; OpenAI Chat Completions and native Responses are implemented in `:ai-agent:provider-openai`; Anthropic Messages is implemented in `:ai-agent:provider-anthropic`; the native Gemini Developer API is implemented in `:ai-agent:provider-gemini`. Focused unit tests have been added for these adapters, but the current branch still requires a successful repository CI build before they can be treated as build-verified. Vertex AI Gemini, OpenAI-compatible provider isolation, production credential persistence, chat orchestration, and Compose UI remain pending.
 
 ## Provider implementation map
 
@@ -39,6 +39,7 @@ The initial public Kotlin/JVM contracts are in `:ai-agent:api` and `:ai-agent:pr
 - [Model capability registry](ai-model-registry/README.md)
 - [OpenAI Chat Completions and Responses adapters](ai-provider-openai/README.md)
 - [Anthropic Messages adapter](ai-provider-anthropic/README.md)
+- [Gemini Developer API adapter](ai-provider-gemini/README.md)
 
 ## Non-goals
 
