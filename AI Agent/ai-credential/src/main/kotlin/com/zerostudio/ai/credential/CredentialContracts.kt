@@ -38,7 +38,9 @@ data class CredentialMetadata(
 data class CredentialValue(
     val metadata: CredentialMetadata,
     val secret: String
-)
+) {
+    override fun toString(): String = "CredentialValue(metadata=$metadata, secret=<redacted>)"
+}
 
 sealed class CredentialException(message: String, cause: Throwable? = null) :
     IllegalStateException(message, cause) {
