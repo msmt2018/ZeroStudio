@@ -34,12 +34,12 @@ tasks.withType<KotlinCompile>().configureEach {
 }
 
 dependencies {
-    implementation(project(":core:chatai:workspace"))
     api(project(":flow-event:flow-event-core"))
     implementation(projects.terminal.emulator)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.common.kotlin.coroutines.android)
     implementation(libs.androidx.annotation)
+    implementation(libs.common.org.tukaani.tarxzip)
 
     testImplementation(libs.tests.junit)
     testImplementation(libs.tests.kotlinx.coroutines.test)
