@@ -109,7 +109,7 @@ class ModelRuleBuilder internal constructor(private val id: String) {
     }
     fun abilities(vararg values: ModelCapability) {
         val existing = capabilities ?: ModelCapabilities()
-        capabilities = existing.copy(capabilities = values.toSet())
+        capabilities = existing.copy(capabilities = existing.capabilities + values)
     }
     fun limits(contextWindow: Long? = null, maxOutput: Long? = null) {
         limits = ModelLimits(contextWindow, maxOutput)
