@@ -30,7 +30,7 @@ class TerminalSessionStateMachine(
             TerminalSessionSnapshot(
                 sessionId = sessionId,
                 rootfsId = rootfsId,
-                revision = current.revision + 1L,
+                revision = 1L,
                 phase = TerminalSessionPhase.CREATED,
                 message = "Session created",
                 createdAtEpochMillis = now,
