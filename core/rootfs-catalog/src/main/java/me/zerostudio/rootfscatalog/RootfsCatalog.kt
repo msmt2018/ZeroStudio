@@ -112,7 +112,16 @@ object RootfsCatalog {
                 // FilterInputStream: the wrapper's bulk-read fallback can
                 // desynchronize some Brotli decoder implementations.
                 BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
-                    brotli.readBytes().toString(Charsets.UTF_8)
+                    // Read through the decoder's single-byte API. Some Brotli
+                    // decoder versions return an empty first bulk read for this
+                    // legacy stream even though bytes remain available.
+                    val output = java.io.ByteArrayOutputStream()
+                    while (true) {
+                        val value = brotli.read()
+                        if (value < 0) break
+                        output.write(value)
+                    }
+                    output.toByteArray().toString(Charsets.UTF_8)
                 }
             }
         }
