@@ -211,6 +211,15 @@ class DefaultAgentRuntime(
                     val descriptorId = AgentToolId(call.name)
                     val tool = tools.find(descriptorId)
                         ?: throw AgentExecutionException("UNKNOWN_TOOL", "Model requested an unregistered tool: ${call.name}")
+                    if (tool.descriptor.id != descriptorId) {
+                        throw AgentExecutionException("TOOL_REGISTRY_MISMATCH", "Tool registry returned a descriptor with a different ID")
+                    }
+                    if (tool.descriptor.executionMode != AgentToolExecutionMode.INLINE) {
+                        throw AgentExecutionException(
+                            "UNSUPPORTED_TOOL_EXECUTION_MODE",
+                            "Only INLINE tool execution is supported by this runtime version"
+                        )
+                    }
                     validateArguments(descriptorId, call.arguments, tool.descriptor.inputSchema)
                     val invocationId = AgentInvocationId(call.callId)
                     val invocation = AgentToolInvocation(
@@ -431,9 +440,18 @@ class DefaultAgentRuntime(
     }
 
     private fun validateArguments(toolId: AgentToolId, args: kotlinx.serialization.json.JsonObject, schema: kotlinx.serialization.json.JsonObject) {
+        val rootType = schema["type"]?.let {
+            (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { primitive -> primitive.isString }?.content
+                ?: throw AgentExecutionException("INVALID_TOOL_SCHEMA", "Tool '${toolId.value}' has an invalid root schema type")
+        }
+        require(rootType == null || rootType == "object") {
+            "Tool '${toolId.value}' input schema root must be an object"
+        }
         val required = schema["required"] as? kotlinx.serialization.json.JsonArray ?: kotlinx.serialization.json.JsonArray(emptyList())
         required.forEach { element ->
-            val key = element.toString().removeSurrounding("\"")
+            val key = (element as? kotlinx.serialization.json.JsonPrimitive)
+                ?.takeIf { it.isString }?.content
+                ?: throw AgentExecutionException("INVALID_TOOL_SCHEMA", "Tool '${toolId.value}' required entries must be strings")
             require(key in args) { "Tool '${toolId.value}' is missing required argument '$key'" }
         }
         val properties = schema["properties"] as? kotlinx.serialization.json.JsonObject
@@ -443,7 +461,13 @@ class DefaultAgentRuntime(
         properties?.forEach { (key, propertySchema) ->
             val value = args[key] ?: return@forEach
             val expected = (propertySchema as? kotlinx.serialization.json.JsonObject)
-                ?.get("type")?.toString()?.removeSurrounding("\"")
+                ?.get("type")?.let {
+                    (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { primitive -> primitive.isString }?.content
+                        ?: throw AgentExecutionException("INVALID_TOOL_SCHEMA", "Tool '${toolId.value}' property '$key' has an invalid type")
+                }
+            if (expected != null && expected !in setOf("string", "number", "integer", "boolean", "object", "array")) {
+                throw AgentExecutionException("UNSUPPORTED_TOOL_SCHEMA", "Tool '${toolId.value}' property '$key' uses unsupported type '$expected'")
+            }
             val valid = when (expected) {
                 "string" -> value is kotlinx.serialization.json.JsonPrimitive && value.isString
                 "number", "integer" -> value is kotlinx.serialization.json.JsonPrimitive &&
