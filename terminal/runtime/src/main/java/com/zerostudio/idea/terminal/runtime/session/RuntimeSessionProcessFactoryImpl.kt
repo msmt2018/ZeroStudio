@@ -135,6 +135,10 @@ class RuntimeSessionProcessFactoryImpl(
         val expectedStart = record.processStartTimeTicks ?: return@withContext false
         if (processGroupId != pid) return@withContext false
 
+        // A missing process group proves that the old process tree is gone,
+        // even if the numeric PID has since been reused by an unrelated process.
+        if (!isProcessGroupAlive(processGroupId)) return@withContext true
+
         val leader = LinuxProcessIdentityReader.read(pid)
         if (leader != null &&
             (leader.processId != pid ||
@@ -144,10 +148,8 @@ class RuntimeSessionProcessFactoryImpl(
             return@withContext false
         }
 
-        // If the leader has exited but descendants remain, the process group ID
-        // remains allocated while that group exists; do not confuse it with a
-        // newly reused PID after the group has disappeared.
-        if (!isProcessGroupAlive(processGroupId)) return@withContext true
+        // If the leader has exited but descendants remain, the group ID is still
+        // allocated to those descendants and can be terminated as one process tree.
 
         runCatching { Os.kill(-processGroupId, OsConstants.SIGTERM) }
         val termDeadline = SystemClock.elapsedRealtime() + ORPHAN_TERM_GRACE_MILLIS
