@@ -126,8 +126,8 @@ class DefaultAgentRuntime(
             while (true) {
                 ensureActiveAndWithinLimits(runId, deadline)
                 awaitResume(runId)
-                if (stepCount >= request.maxSteps || completedToolCalls >= request.maxToolCalls) {
-                    finish(runId, AgentRunStatus.LIMIT_REACHED, "Agent execution limit reached")
+                if (stepCount >= request.maxSteps) {
+                    finish(runId, AgentRunStatus.LIMIT_REACHED, "Agent step limit reached")
                     return
                 }
                 stepCount++
