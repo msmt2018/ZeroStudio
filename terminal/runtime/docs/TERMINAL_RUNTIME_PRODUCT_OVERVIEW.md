@@ -139,3 +139,40 @@ The product is not complete until a clean installation can, without invoking the
 6. Reopen the regular terminal UI and create additional sessions using other installed Rootfs versions.
 7. Restart the app/service and correctly recover metadata without falsely claiming that a dead shell process is still running.
 8. Pass automated tests and documented real-device validation for each backend and supported Rootfs profile.
+
+
+## Runtime usage modes: terminal UI is only one client
+
+The runtime is a general-purpose terminal execution platform. Interactive terminal windows are important clients, but they are not the only reason to create a Linux session. A session may be created with or without an attached terminal UI.
+
+### Runtime session modes
+
+- **Interactive terminal session**: a user-facing terminal tab/window with PTY, terminal emulator, input toolbar, resize, signals and reconnect.
+- **Onboarding session**: the first interactive Linux session launched from the installation wizard after Rootfs deployment.
+- **Headless Rootfs session**: starts a Linux process/session without opening a terminal Activity. Intended for trusted application services, background jobs, build workers and automation. PTY allocation is optional; the default should be no PTY unless the command requires a TTY.
+- **Command execution session**: executes a bounded command or command task inside a selected Rootfs, captures stdout/stderr and exit status, supports timeout/cancellation and resource limits, and closes automatically according to its lifecycle policy.
+- **Shell provider session**: exposes a managed shell endpoint/API to other ZeroStudio modules such as a future `:terminal:shell`. The provider can offer interactive PTY shells, non-interactive command execution, or both, with explicit capability and permission scopes.
+- **Host Shell session**: Android host environment access, available only after onboarding and isolated from Linux Rootfs execution.
+
+All modes use the same Rootfs catalog, backend preflight, process supervision, resource ownership, session registry and cleanup contracts. They differ in their I/O attachment and lifecycle policy, not by creating a parallel process-management stack.
+
+### Headless and service consumers
+
+A caller can request a Rootfs session through the runtime client by specifying Rootfs ID, backend preference, execution profile, command/shell, environment profile, working directory, TTY policy, timeout and lifecycle owner. The runtime returns a stable session/task handle and streams structured state/output events. A caller may attach later to a retained interactive session when policy permits.
+
+Background services must not hold raw PTY descriptors or process handles. They use a client lease/token and typed IPC. The runtime enforces caller authorization, allowed Rootfs IDs, allowed commands/profiles, concurrency limits and cancellation policy. Untrusted arbitrary command execution must not be exposed as an unrestricted exported service.
+
+### `:terminal:shell` integration boundary
+
+A shell module can be a consumer/facade over Runtime APIs rather than another owner of Linux processes. Its public API may expose shell providers, command execution, interactive shell handles, output streams, exit results and cancellation. The runtime remains responsible for backend selection, PTY/process lifecycle, Rootfs leases and cleanup. A shell provider must declare whether it needs a TTY, which Rootfs/backend modes it supports, whether it is interactive, and who owns cancellation.
+
+### Lifecycle policies
+
+A session launch request declares one lifecycle policy:
+
+- **Attached**: tied to an interactive client attachment; detachment may keep it alive for a configured grace period.
+- **Service-owned**: retained while a registered application service owns a valid lease.
+- **Task**: bounded execution with timeout/cancellation and automatic cleanup after completion.
+- **Persistent**: remains managed by the runtime service across UI detach/recreation and can be explicitly reattached or stopped.
+
+Activity destruction alone never determines the lifetime of service-owned, task or persistent sessions. Process death is reconciled using durable metadata; it does not imply that an arbitrary Linux process can be resurrected.
