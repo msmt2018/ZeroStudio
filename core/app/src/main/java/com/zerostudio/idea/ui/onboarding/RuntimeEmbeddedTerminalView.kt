@@ -15,13 +15,14 @@ import android.view.inputmethod.InputMethodManager
 import android.system.OsConstants
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
@@ -32,6 +33,8 @@ import com.zerostudio.idea.terminal.runtime.client.TerminalSessionStartRequest
 import com.zerostudio.idea.terminal.terminal.TerminalEmulator
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
+import com.zerostudio.idea.terminal.terminal.TerminalColors
+import com.zerostudio.idea.terminal.terminal.TextStyle
 import com.zerostudio.idea.terminal.view.TerminalView
 import com.zerostudio.idea.terminal.view.TerminalViewClient
 import java.io.Closeable
@@ -338,9 +341,18 @@ fun RuntimeEmbeddedTerminalView(
     modifier: Modifier = Modifier,
 ) {
     val background = MaterialTheme.colorScheme.background
-    val darkTheme = background.luminance() < 0.5f
+    val foreground = MaterialTheme.colorScheme.onBackground
     val textSizePx = with(LocalDensity.current) { 12.sp.roundToPx() }
     var attachedView by remember { mutableStateOf<TerminalView?>(null) }
+    val originalPalette = remember { TerminalColors.COLOR_SCHEME.mDefaultColors.copyOf() }
+
+    SideEffect {
+        val palette = TerminalColors.COLOR_SCHEME.mDefaultColors
+        palette[TextStyle.COLOR_INDEX_BACKGROUND] = background.toArgb()
+        palette[TextStyle.COLOR_INDEX_FOREGROUND] = foreground.toArgb()
+        TerminalColors.COLOR_SCHEME.setCursorColorForBackground()
+        attachedView?.mEmulator?.mColors?.reset()
+    }
 
     AndroidView(
         modifier = modifier,
@@ -349,32 +361,33 @@ fun RuntimeEmbeddedTerminalView(
                 setTextSize(textSizePx)
                 isFocusable = true
                 isFocusableInTouchMode = true
-                setBackgroundColor(android.graphics.Color.rgb(
-                    (background.red * 255).toInt(),
-                    (background.green * 255).toInt(),
-                    (background.blue * 255).toInt(),
-                ))
+                setBackgroundColor(background.toArgb())
                 client.attach(this, session)
                 attachedView = this
+                mEmulator?.mColors?.reset()
                 onScreenUpdated()
             }
         },
         update = { view ->
-            view.setBackgroundColor(android.graphics.Color.rgb(
-                (background.red * 255).toInt(),
-                (background.green * 255).toInt(),
-                (background.blue * 255).toInt(),
-            ))
+            view.setBackgroundColor(background.toArgb())
             client.attach(view, session)
             attachedView = view
+            view.mEmulator?.mColors?.reset()
             view.onScreenUpdated()
         },
     )
 
-    DisposableEffect(client, session, darkTheme) {
+    DisposableEffect(client, session) {
         onDispose {
             attachedView?.let(client::detach)
             attachedView = null
+            System.arraycopy(
+                originalPalette,
+                0,
+                TerminalColors.COLOR_SCHEME.mDefaultColors,
+                0,
+                originalPalette.size,
+            )
         }
     }
 }
