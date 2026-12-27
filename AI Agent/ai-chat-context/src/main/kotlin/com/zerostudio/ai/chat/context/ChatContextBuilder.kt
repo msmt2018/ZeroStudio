@@ -92,14 +92,16 @@ class ChatContextBuilder(
     private fun truncateToBudget(content: String, tokenBudget: Int): String {
         if (tokenBudget <= 0) return ""
         var low = 0
-        var high = content.length
+        var high = content.codePointCount(0, content.length)
         while (low < high) {
             val middle = (low + high + 1) ushr 1
-            if (tokenEstimator(content.substring(0, middle)) <= tokenBudget) low = middle else high = middle - 1
+            val endOffset = content.offsetByCodePoints(0, middle)
+            if (tokenEstimator(content.substring(0, endOffset)) <= tokenBudget) low = middle else high = middle - 1
         }
         if (low == 0) return ""
-        val boundary = content.lastIndexOfAny(charArrayOf('\n', ' ', '\t'), startIndex = low - 1)
-            .takeIf { it > low / 2 } ?: low
+        val endOffset = content.offsetByCodePoints(0, low)
+        val boundary = content.lastIndexOfAny(charArrayOf('\n', ' ', '\t'), startIndex = endOffset - 1)
+            .takeIf { it > endOffset / 2 } ?: endOffset
         return content.substring(0, boundary).trimEnd()
     }
 
