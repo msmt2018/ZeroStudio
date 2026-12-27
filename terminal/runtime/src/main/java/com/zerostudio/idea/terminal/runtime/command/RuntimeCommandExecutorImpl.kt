@@ -51,7 +51,7 @@ class RuntimeCommandExecutorImpl(
     private val lifecycleLock = Any()
 
     override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle {
-        val commandId = RuntimeCommandId.new()
+        val commandId = request.commandId ?: RuntimeCommandId.new()
         val rootfsCounter = activeByRootfs.computeIfAbsent(request.rootfsId.value) { AtomicInteger(0) }
         while (true) {
             val current = rootfsCounter.get()
