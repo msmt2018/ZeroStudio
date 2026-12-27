@@ -39,4 +39,6 @@ dependencies {
 
     testImplementation(libs.tests.junit)
     testImplementation(libs.tests.kotlinx.coroutines.test)
+    testImplementation(libs.tests.robolectric)
+    testImplementation(libs.tests.mockito.kotlin)
 }
