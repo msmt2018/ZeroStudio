@@ -330,6 +330,9 @@ class OpenAiChatModelGateway private constructor(
         ): OpenAiChatModelGateway {
             require(profile.protocol == ProviderProtocol.OPENAI_CHAT_COMPLETIONS ||
                 profile.protocol == ProviderProtocol.OPENAI_COMPATIBLE)
+            require(provider.protocol == profile.protocol) {
+                "OpenAI Chat Completions provider adapter protocol must match the profile"
+            }
             return OpenAiChatModelGateway(profile, provider, null)
         }
 
