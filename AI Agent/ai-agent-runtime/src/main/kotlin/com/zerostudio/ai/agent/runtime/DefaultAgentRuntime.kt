@@ -139,7 +139,7 @@ class DefaultAgentRuntime(
                 var finishReason: String? = null
                 val modelRequest = ChatModelRequest(
                     conversationId = ConversationId(runId.value),
-                    providerId = request.metadata["providerId"] ?: "agent-provider",
+                    providerId = request.providerId,
                     modelId = request.modelId,
                     systemPrompt = request.metadata["systemPrompt"] ?: "You are an IDE agent. Follow the user's goal and request tools only when needed. Goal: ${request.goal}",
                     messages = history.toList(),
@@ -217,16 +217,25 @@ class DefaultAgentRuntime(
                     )
                     val permission = permissions.evaluate(AgentPermissionRequest(
                         runId = runId,
+                        permissionProfileId = request.permissionProfileId,
                         invocation = invocation,
                         descriptor = tool.descriptor,
                         targetSummary = "${tool.descriptor.title}: ${call.arguments}",
                         requestedCapabilities = tool.descriptor.requiredCapabilities
                     ))
-                    when (permission.decision) {
-                        AgentPermissionDecision.DENY -> throw AgentExecutionException(
+                    if (!permission.grantedCapabilities.containsAll(tool.descriptor.requiredCapabilities)) {
+                        throw AgentExecutionException(
+                            "TOOL_CAPABILITY_NOT_GRANTED",
+                            "Permission gate did not grant every capability required by tool '${descriptorId.value}'"
+                        )
+                    }
+                    val requiresApproval = tool.descriptor.requiresApproval ||
+                        permission.decision == AgentPermissionDecision.REQUIRE_APPROVAL
+                    when {
+                        permission.decision == AgentPermissionDecision.DENY -> throw AgentExecutionException(
                             "TOOL_PERMISSION_DENIED", permission.reason.ifBlank { "Tool execution denied" }
                         )
-                        AgentPermissionDecision.REQUIRE_APPROVAL -> {
+                        requiresApproval -> {
                             val approvalId = permission.approvalId ?: UUID.randomUUID().toString()
                             val expiresAt = permission.expiresAtEpochMillis
                                 ?: (clock() + defaultApprovalTimeoutMillis)
@@ -260,7 +269,7 @@ class DefaultAgentRuntime(
                                 runId = runId,
                                 workspaceId = request.workspaceId,
                                 workingDirectory = request.metadata["workingDirectory"],
-                                grantedCapabilities = tool.descriptor.requiredCapabilities,
+                                grantedCapabilities = permission.grantedCapabilities,
                                 cancellationTokenId = runId.value,
                                 deadlineEpochMillis = deadline
                             )
