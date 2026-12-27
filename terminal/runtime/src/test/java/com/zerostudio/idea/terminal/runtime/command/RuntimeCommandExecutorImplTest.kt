@@ -40,6 +40,8 @@ class RuntimeCommandExecutorImplTest {
         assertEquals(expectedId, handle.commandId)
         assertEquals(expectedId, coordinator.process.commandId)
         executor.cancel(expectedId)
+        runCurrent()
+        assertTrue(coordinator.process.closed)
     }
 
     @Test
