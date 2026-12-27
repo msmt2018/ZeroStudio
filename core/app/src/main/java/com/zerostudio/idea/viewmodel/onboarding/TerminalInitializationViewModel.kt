@@ -102,7 +102,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       .digest(entry.url.toByteArray(Charsets.UTF_8))
       .take(6)
       .joinToString("") { "%02x".format(it) }
-    val rootfsIdValue = "${'$'}{entry.distribution}-${'$'}{entry.release}-${'$'}{entry.profile}-${'$'}{entry.architecture}-${'$'}digest"
+    val rootfsIdValue = "${entry.distribution}-${entry.release}-${entry.profile}-${entry.architecture}-$digest"
       .replace(Regex("[^A-Za-z0-9._-]"), "-")
     val rootfsId = runCatching { RootfsId(rootfsIdValue) }.getOrNull() ?: return null
     val archiveUrl = entry.url.substringBefore('?').substringBefore('#')
