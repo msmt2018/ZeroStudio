@@ -6,19 +6,15 @@
 package com.zerostudio.idea.viewmodel.onboarding
 
 import android.app.Application
+import android.content.Context
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
-import com.zerostudio.idea.terminal.service.TerminalSessionController
 import com.zerostudio.idea.ui.onboarding.RuntimeEmbeddedTerminalClient
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRootfsLaunchConfig
-import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import me.zerostudio.rootfscatalog.RootfsCatalog
-import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -159,8 +155,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       id = "ubuntu",
       label = "Ubuntu",
       description = "Canonical Ubuntu WSL 标准版与 Ubuntu Base 最小版目录。",
-      workingMode = WorkingMode.UBUNTU,
-      rootWorkingMode = WorkingMode.UBUNTU_ROOT,
+      workingMode = LEGACY_MODE_UBUNTU,
+      rootWorkingMode = LEGACY_MODE_UBUNTU_ROOT,
       versions = ubuntuVersionOptions.map(VersionOption::value),
       versionLabels = ubuntuVersionOptions.associate { it.value to it.label },
       recommendedVersion = ubuntuVersionOptions.firstOrNull(VersionOption::recommended)?.value
@@ -170,8 +166,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       id = "debian",
       label = "Debian",
       description = "Linux Containers Debian Default 与 Cloud Rootfs 目录。",
-      workingMode = WorkingMode.DEBIAN,
-      rootWorkingMode = WorkingMode.DEBIAN_ROOT,
+      workingMode = LEGACY_MODE_DEBIAN,
+      rootWorkingMode = LEGACY_MODE_DEBIAN_ROOT,
       versions = debianVersionOptions.map(VersionOption::value),
       versionLabels = debianVersionOptions.associate { it.value to it.label },
       recommendedVersion = debianVersionOptions.firstOrNull(VersionOption::recommended)?.value
@@ -179,18 +175,13 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     )
   )
 
-  // Terminal's legacy settings store reads this process-wide Application reference.
-  // Attach before any TerminalSettings property is evaluated.
-  init {
-    TerminalRuntimeBootstrap.attach(applicationContext)
-  }
-
-  private val initialMode = TerminalSettings.working_Mode
+  private val preferences = applicationContext.getSharedPreferences("Settings", Context.MODE_PRIVATE)
+  private val initialMode = preferences.getInt("workingMode", LEGACY_MODE_ALPINE)
   private val initialDistroId = distroIdForWorkingMode(initialMode)
   private val initialDistro = distros.firstOrNull { it.id == initialDistroId } ?: distros.first()
   private val availableBackendIds = backends.map { it.id }
-  private val initialBackendId = TerminalSettings.rootfs_execution_backend
-    .takeIf { it in availableBackendIds }
+  private val initialBackendId = preferences.getString("rootfs_execution_backend", "proot")
+    ?.takeIf { it in availableBackendIds }
     ?: backends.firstOrNull()?.id
     ?: "proot"
 
@@ -208,7 +199,6 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   private var refreshGeneration: Long = 0L
 
   private val deploymentClient = TerminalDeploymentClient(applicationContext)
-  private val sessionController = TerminalSessionController(applicationContext)
   private val _terminalSession = MutableStateFlow<TerminalSession?>(null)
   val terminalSession: StateFlow<TerminalSession?> = _terminalSession.asStateFlow()
   private val _terminalPaused = MutableStateFlow(false)
@@ -219,12 +209,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       _uiState.update { it.copy(error = "Rootfs Terminal session exited with status $exitCode") }
     }
   }
-  @Volatile private var backgroundOperationActive = false
-  @Volatile private var viewModelCleared = false
-
-
   init {
-    TerminalRuntimeBootstrap.attach(applicationContext)
     persistSelection()
     startMonitoring()
   }
@@ -275,11 +260,11 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   private fun resolveInitialVersion(distro: OnboardingRootfsDistro): String {
     val stored = if (distro.id == "debian") {
-      TerminalSettings.linux_distribution_version.takeIf {
-        it.startsWith("https://", ignoreCase = true)
-      } ?: TerminalSettings.debian_distribution_version
+      preferences.getString("linux_distribution_version", "24.04")
+        ?.takeIf { it.startsWith("https://", ignoreCase = true) }
+        ?: preferences.getString("debian_distribution_version", "bookworm").orEmpty()
     } else {
-      TerminalSettings.linux_distribution_version
+      preferences.getString("linux_distribution_version", "24.04").orEmpty()
     }
     if (stored in distro.versions) return stored
     return distro.versions.firstOrNull { value ->
@@ -544,20 +529,21 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     initialText: String,
     operation: suspend ((String, Int?) -> Unit) -> Unit
   ) {
-    backgroundOperationActive = true
-    try {
-      sessionController.launchBackgroundOperation(title, initialText) { report ->
-        try {
-          operation(report)
-        } finally {
-          backgroundOperationActive = false
-          if (viewModelCleared) sessionController.close()
-        }
+    _uiState.update { current ->
+      current.copy(
+        deploymentMessage = initialText,
+        preparationLogs = (current.preparationLogs + "[$title] $initialText").takeLast(100),
+      )
+    }
+    operation { message, percent ->
+      _uiState.update { current ->
+        val normalized = percent?.let { it.coerceIn(0, 100) / 100f }
+        current.copy(
+          deploymentMessage = message,
+          preparationProgress = normalized ?: current.preparationProgress,
+          preparationLogs = (current.preparationLogs + message).takeLast(100),
+        )
       }
-    } catch (error: Exception) {
-      backgroundOperationActive = false
-      if (viewModelCleared) sessionController.close()
-      throw error
     }
   }
 
@@ -574,14 +560,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   override fun onCleared() {
-    viewModelCleared = true
     deploymentClient.close()
     terminalClient.close()
-    if (backgroundOperationActive) {
-      sessionController.detach()
-    } else {
-      sessionController.close()
-    }
     super.onCleared()
   }
 
@@ -642,26 +622,38 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   private fun persistSelection() {
     val state = _uiState.value
     val distro = distros.first { it.id == state.selectedDistroId }
-    TerminalSettings.rootfs_execution_backend = state.selectedBackendId
-    TerminalSettings.rootfs_backend_confirmed = true
-    TerminalSettings.working_Mode = distro.mode(state.rootMode || state.selectedBackendId == "chroot")
-    TerminalSettings.use_custom_rootfs_url = false
-    TerminalSettings.linux_distribution_version = state.selectedVersion
+    preferences.edit()
+      .putString("rootfs_execution_backend", state.selectedBackendId)
+      .putBoolean("rootfs_backend_confirmed", true)
+      .putInt("workingMode", distro.mode(state.rootMode || state.selectedBackendId == "chroot"))
+      .putBoolean("use_custom_rootfs_url", false)
+      .putString("linux_distribution_version", state.selectedVersion)
+      .apply()
     if (distro.id == "debian") {
-      TerminalSettings.debian_distribution_version = state.selectedVersion
+      preferences.edit().putString("debian_distribution_version", state.selectedVersion).apply()
     }
   }
 
   private fun distroIdForWorkingMode(mode: Int): String = when (mode) {
-    WorkingMode.UBUNTU, WorkingMode.UBUNTU_ROOT -> "ubuntu"
-    WorkingMode.DEBIAN, WorkingMode.DEBIAN_ROOT -> "debian"
+    LEGACY_MODE_UBUNTU, LEGACY_MODE_UBUNTU_ROOT -> "ubuntu"
+    LEGACY_MODE_DEBIAN, LEGACY_MODE_DEBIAN_ROOT -> "debian"
     else -> "ubuntu"
   }
 
   private fun isRootWorkingMode(mode: Int): Boolean = mode in setOf(
-    WorkingMode.ALPINE_ROOT,
-    WorkingMode.ARCH_ROOT,
-    WorkingMode.UBUNTU_ROOT,
-    WorkingMode.DEBIAN_ROOT
+    LEGACY_MODE_ALPINE_ROOT,
+    LEGACY_MODE_ARCH_ROOT,
+    LEGACY_MODE_UBUNTU_ROOT,
+    LEGACY_MODE_DEBIAN_ROOT,
   )
+
+  private companion object {
+    const val LEGACY_MODE_ALPINE = 0
+    const val LEGACY_MODE_ALPINE_ROOT = 2
+    const val LEGACY_MODE_ARCH_ROOT = 4
+    const val LEGACY_MODE_UBUNTU = 5
+    const val LEGACY_MODE_UBUNTU_ROOT = 6
+    const val LEGACY_MODE_DEBIAN = 7
+    const val LEGACY_MODE_DEBIAN_ROOT = 8
+  }
 }
