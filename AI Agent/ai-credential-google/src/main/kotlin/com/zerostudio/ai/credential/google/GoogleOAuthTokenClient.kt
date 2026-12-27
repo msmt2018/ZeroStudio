@@ -35,6 +35,9 @@ data class GoogleOAuthClientConfig(
         require(clientSecret == null || clientSecret.isNotBlank())
     }
 
+    override fun toString(): String =
+        "GoogleOAuthClientConfig(clientId=$clientId, clientSecret=<redacted>, authorizationEndpoint=$authorizationEndpoint, tokenEndpoint=$tokenEndpoint, revocationEndpoint=$revocationEndpoint)"
+
     companion object {
         private fun isAllowedEndpoint(value: String): Boolean = runCatching {
             val url = value.toHttpUrl()
