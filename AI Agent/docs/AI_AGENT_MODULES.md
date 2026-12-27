@@ -10,7 +10,7 @@ The root directory is `AI Agent/`. Gradle project paths use stable lowercase ide
 | `:ai-agent:core` | Run coordinator, state machine, execution loop and cancellation | Kotlin/JVM |
 | `:ai-agent:planner` | Plan representation, decomposition and replanning | Kotlin/JVM |
 | `:ai-agent:models` | Provider-neutral model capability and request/response contracts | Kotlin/JVM |
-| `:ai-agent:providers` | Adapters to existing OpenAI, Anthropic, Google and compatible APIs | Android/JVM adapter boundary |
+| `:ai-agent:providers` | Provider-neutral adapter grouping in the target architecture | Android/JVM adapter boundary |\n| `:ai-agent:credential` | Opaque credential references, AES-GCM vault and ProviderCredentialResolver bridge | Pure Kotlin/JVM |\n| `:ai-agent:credential-android` | Android Keystore key management and AtomicFile ciphertext persistence | Android library |\n| `:ai-agent:provider-openai` | Native OpenAI Chat Completions and Responses | Kotlin/JVM |\n| `:ai-agent:provider-compatible` | Third-party OpenAI-compatible Chat Completions | Kotlin/JVM |\n| `:ai-agent:provider-anthropic` | Native Anthropic Messages | Kotlin/JVM |\n| `:ai-agent:provider-gemini` | Gemini Developer API GenerateContent | Kotlin/JVM |\n| `:ai-agent:provider-vertex` | Vertex AI Gemini GenerateContent and OAuth token boundary | Kotlin/JVM |
 | `:ai-agent:protocols` | MCP, OpenAI-compatible tool schema, provider streaming and future A2A adapters | Transport adapters |
 | `:ai-agent:tools-api` | Tool descriptors, invocation/result contract and registry SPI | Pure Kotlin/JVM |
 | `:ai-agent:tools-workspace` | Read/search/write/patch and project navigation tools | Workspace adapter |
@@ -36,7 +36,7 @@ The root directory is `AI Agent/`. Gradle project paths use stable lowercase ide
 
 1. `:api` has no Android, Compose, provider SDK, MCP transport or terminal implementation dependency.
 2. `:core` depends on `:api`, `:tools-api`, `:permissions` and small runtime SPIs only.
-3. Provider and protocol modules depend inward on public contracts; core does not depend on a specific provider.
+3. Provider and protocol modules depend inward on public contracts; core does not depend on a specific provider. Credential implementations stay behind opaque references and the ProviderCredentialResolver SPI; no provider profile stores secret material.
 4. Tool adapters depend on the public API of the target ZeroStudio subsystem. They must not reach into Activity or UI internals.
 5. `:ui` depends on facade/state contracts and must not own execution or process lifecycles.
 6. `:sandbox` defines policy and adapter contracts; Terminal Runtime remains the owner of Linux process/session execution.
