@@ -1,0 +1,90 @@
+name: AI Agent runtime verification
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "AI Agent/ai-agent-api/**"
+      - "AI Agent/ai-agent-runtime/**"
+      - "AI Agent/ai-chat-model/**"
+      - "AI Agent/ai-chat-runtime/**"
+      - "AI Agent/ai-chat-context/**"
+      - "AI Agent/ai-provider-api/**"
+      - "AI Agent/ai-chat-provider-*/**"
+      - "gradle/**"
+      - "build-logic/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/ai-agent-runtime-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-agent-runtime-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agent-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+      ZEROSTUDIO_SKIP_MAVEN_SIGNING: "true"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g\\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Grant wrapper permission
+        run: chmod +x ./gradlew
+
+      - name: Compile Agent API, chat contracts and Agent Runtime
+        run: |
+          ./gradlew \
+            :ai-agent:api:compileKotlin \
+            :ai-agent:chat-model:compileKotlin \
+            :ai-agent:chat-runtime:compileKotlin \
+            :ai-agent:agent-runtime:compileKotlin \
+            :ai-agent:agent-runtime:compileTestKotlin \
+            --stacktrace --console=plain --no-daemon --max-workers=2
+
+      - name: Run Agent API and runtime unit tests
+        run: |
+          ./gradlew \
+            :ai-agent:api:test \
+            :ai-agent:chat-model:test \
+            :ai-agent:chat-runtime:test \
+            :ai-agent:agent-runtime:test \
+            --stacktrace --console=plain --no-daemon --max-workers=2
+
+      - name: Upload Agent Runtime test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-agent-runtime-test-reports
+          path: |
+            AI Agent/ai-agent-api/build/reports/tests/
+            AI Agent/ai-agent-runtime/build/reports/tests/
+            AI Agent/ai-chat-model/build/reports/tests/
+            AI Agent/ai-chat-runtime/build/reports/tests/
+            AI Agent/ai-agent-api/build/test-results/
+            AI Agent/ai-agent-runtime/build/test-results/
+            AI Agent/ai-chat-model/build/test-results/
+            AI Agent/ai-chat-runtime/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
