@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets
  * prevents readers from observing a partially-written registry after a crash.
  * Rootfs directory contents are not copied or owned by this registry.
  */
-class RootfsRegistry(context: Context) {
+class RootfsRegistry(context: Context) : RuntimeRootfsCatalog {
     private val applicationContext = context.applicationContext
     private val directory = File(applicationContext.filesDir, "LinuxSystem/rootfs-registry")
     private val registryFile = AtomicFile(File(directory, "installed-rootfs.json"))
@@ -38,7 +38,7 @@ class RootfsRegistry(context: Context) {
             .sortedBy { it.distribution + it.release + it.architecture }
     }
 
-    fun findInstalled(rootfsId: String): InstalledRootfs? = withRegistryLock {
+    override fun findInstalled(rootfsId: String): InstalledRootfs? = withRegistryLock {
         readAll()[rootfsId]?.takeIf {
             it.status == RootfsInstallStatus.INSTALLED && it.verified && isManagedDirectory(it.absolutePath)
         }
