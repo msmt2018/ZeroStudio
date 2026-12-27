@@ -4,6 +4,7 @@ import com.zerostudio.ai.chat.model.ChatMessagePart
 import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
+import com.zerostudio.ai.chat.runtime.ChatToolChoice
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
 import com.zerostudio.ai.chat.runtime.systemPromptWithContext
 import com.zerostudio.ai.provider.api.ProviderProfile
@@ -191,9 +192,33 @@ class GeminiChatModelGateway(
                         })
                     }
                 },
-            generationConfig = generationConfig.takeIf { it.isNotEmpty() }
+            generationConfig = generationConfig.takeIf { it.isNotEmpty() },
+            tools = request.geminiTools(),
+            toolConfig = request.geminiToolConfig()
         )
     }
+
+    private fun ChatModelRequest.geminiTools(): JsonArray? =
+        if (tools.isEmpty() || toolChoice == ChatToolChoice.NONE) null else buildJsonArray {
+            add(buildJsonObject {
+                put("functionDeclarations", buildJsonArray {
+                    tools.forEach { definition ->
+                        add(buildJsonObject {
+                            put("name", definition.name)
+                            put("description", definition.description)
+                            put("parameters", definition.inputSchema)
+                        })
+                    }
+                })
+            })
+        }
+
+    private fun ChatModelRequest.geminiToolConfig(): JsonObject? =
+        if (tools.isEmpty() || toolChoice == ChatToolChoice.NONE) null else buildJsonObject {
+            put("functionCallingConfig", buildJsonObject {
+                put("mode", if (toolChoice == ChatToolChoice.REQUIRED) "ANY" else "AUTO")
+            })
+        }
 
     private fun toGeminiContents(messages: List<ChatMessage>): JsonArray = buildJsonArray {
         messages.forEach { message ->
