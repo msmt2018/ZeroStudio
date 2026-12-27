@@ -15,6 +15,10 @@ import android.os.Messenger
 import android.os.RemoteException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendDescriptor
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandResult
+import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
+import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.service.TerminalSessionService
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
@@ -64,6 +68,13 @@ sealed interface TerminalRuntimeEvent {
     data class OutputGap(val sessionId: String, val firstAvailableSequence: Long) : TerminalRuntimeEvent
     data class Exited(val sessionId: String, val exitCode: Int) : TerminalRuntimeEvent
     data class Disconnected(val message: String) : TerminalRuntimeEvent
+    data class CommandOutput(
+        val commandId: String,
+        val sequence: Long,
+        val stream: RuntimeOutputStream,
+        val bytes: ByteArray,
+    ) : TerminalRuntimeEvent
+    data class CommandCompleted(val result: RuntimeCommandResult) : TerminalRuntimeEvent
 }
 
 /** An IPC error returned by TerminalSessionService. */
@@ -227,6 +238,61 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         )
     }
 
+    /**
+     * Starts a non-interactive guest command through the pipe-based runtime path.
+     * Output and completion are delivered through [events] as CommandOutput and
+     * CommandCompleted; no PTY is allocated for this request.
+     */
+    suspend fun executeCommand(command: RuntimeCommandRequest): String {
+        require(command.arguments.size <= MAX_COMMAND_ARGUMENT_COUNT)
+        require(command.environment.size <= MAX_ENVIRONMENT_COUNT)
+        require((command.stdin?.size ?: 0) <= RuntimeIpcProtocol.MAX_IPC_INPUT_CHUNK_BYTES)
+        val response = request(
+            RuntimeIpcProtocol.MSG_EXECUTE_COMMAND,
+            timeoutMillis = COMMAND_START_TIMEOUT_MILLIS,
+        ) {
+            putString(RuntimeIpcProtocol.KEY_ROOTFS_ID, command.rootfsId.value)
+            putString(RuntimeIpcProtocol.KEY_EXECUTABLE, command.executable)
+            putStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS, ArrayList(command.arguments))
+            putStringArrayList(
+                RuntimeIpcProtocol.KEY_ENVIRONMENT,
+                ArrayList(command.environment.map { (key, value) -> "$key=$value" }),
+            )
+            putBoolean(RuntimeIpcProtocol.KEY_ENVIRONMENT_INHERIT, command.environmentInherit)
+            putString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY, command.workingDirectory)
+            putString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID, command.backendId)
+            command.stdin?.let { putByteArray(RuntimeIpcProtocol.KEY_INPUT_BYTES, it) }
+            command.timeoutMillis?.let { putLong(RuntimeIpcProtocol.KEY_TIMEOUT_MILLIS, it) }
+            command.outputQuotaBytes?.let { putLong(RuntimeIpcProtocol.KEY_OUTPUT_QUOTA_BYTES, it) }
+            putInt(RuntimeIpcProtocol.KEY_MAX_CONCURRENT_PROCESSES, command.resourcePolicy.maxConcurrentProcesses)
+            putLong(RuntimeIpcProtocol.KEY_MAX_OUTPUT_BYTES, command.resourcePolicy.maxOutputBytes)
+            putLong(
+                RuntimeIpcProtocol.KEY_MAX_EXECUTION_DURATION_MILLIS,
+                command.resourcePolicy.maxExecutionDurationMillis,
+            )
+            command.resourcePolicy.maxMemoryBytes?.let {
+                putLong(RuntimeIpcProtocol.KEY_MAX_MEMORY_BYTES, it)
+            }
+            command.resourcePolicy.cpuTimeLimitMillis?.let {
+                putLong(RuntimeIpcProtocol.KEY_CPU_TIME_LIMIT_MILLIS, it)
+            }
+            putBoolean(
+                RuntimeIpcProtocol.KEY_KILL_PROCESS_TREE,
+                command.resourcePolicy.killProcessTreeOnCancellation,
+            )
+        }
+        return response.getString(RuntimeIpcProtocol.KEY_COMMAND_ID)
+            ?.takeIf(String::isNotBlank)
+            ?: throw IOException("Terminal runtime accepted command without returning command_id")
+    }
+
+    suspend fun cancelCommand(commandId: String) {
+        require(commandId.isNotBlank())
+        request(RuntimeIpcProtocol.MSG_CANCEL_COMMAND) {
+            putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId)
+        }
+    }
+
     suspend fun subscribe(sessionId: String, lastOutputSequence: Long = subscriptions[sessionId] ?: 0L) {
         require(sessionId.isNotBlank())
         val sequence = lastOutputSequence.coerceAtLeast(0L)
@@ -370,6 +436,53 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                     val first = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, 0L)
                     emitEvent(TerminalRuntimeEvent.OutputGap(sessionId, first))
                 }
+                RuntimeIpcProtocol.MSG_COMMAND_OUTPUT -> {
+                    val commandId = data.getString(RuntimeIpcProtocol.KEY_COMMAND_ID) ?: return
+                    val streamName = data.getString(RuntimeIpcProtocol.KEY_OUTPUT_STREAM) ?: return
+                    val stream = runCatching { RuntimeOutputStream.valueOf(streamName) }.getOrNull() ?: return
+                    val bytes = data.getByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES) ?: return
+                    emitEvent(
+                        TerminalRuntimeEvent.CommandOutput(
+                            commandId = commandId,
+                            sequence = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE),
+                            stream = stream,
+                            bytes = bytes,
+                        )
+                    )
+                }
+                RuntimeIpcProtocol.MSG_COMMAND_RESULT -> {
+                    val commandId = data.getString(RuntimeIpcProtocol.KEY_COMMAND_ID) ?: return
+                    val phase = runCatching {
+                        RuntimeExecutionPhase.valueOf(
+                            data.getString(RuntimeIpcProtocol.KEY_EXECUTION_PHASE) ?: return
+                        )
+                    }.getOrNull() ?: return
+                    if (phase !in setOf(
+                            RuntimeExecutionPhase.SUCCEEDED,
+                            RuntimeExecutionPhase.FAILED,
+                            RuntimeExecutionPhase.CANCELLED,
+                            RuntimeExecutionPhase.TIMED_OUT,
+                        )
+                    ) return
+                    emitEvent(
+                        TerminalRuntimeEvent.CommandCompleted(
+                            RuntimeCommandResult(
+                                commandId = com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId(commandId),
+                                phase = phase,
+                                exitStatus = if (data.containsKey(RuntimeIpcProtocol.KEY_EXIT_CODE)) {
+                                    data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)
+                                } else null,
+                                startedAtEpochMillis = null,
+                                completedAtEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_COMPLETED_AT),
+                                stdoutBytes = data.getLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES),
+                                stderrBytes = data.getLong(RuntimeIpcProtocol.KEY_STDERR_BYTES),
+                                outputTruncated = data.getBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED),
+                                errorCode = data.getString(RuntimeIpcProtocol.KEY_ERROR_CODE),
+                                errorMessage = data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE),
+                            )
+                        )
+                    )
+                }
                 RuntimeIpcProtocol.MSG_SESSION_EXITED -> {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
                     emitEvent(TerminalRuntimeEvent.Exited(sessionId, data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)))
@@ -436,6 +549,8 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         const val CONNECT_TIMEOUT_MILLIS = 15_000L
         const val REQUEST_TIMEOUT_MILLIS = 15_000L
         const val SESSION_START_TIMEOUT_MILLIS = 75_000L
+        const val COMMAND_START_TIMEOUT_MILLIS = 30_000L
+        const val MAX_COMMAND_ARGUMENT_COUNT = 4096
         const val EVENT_BUFFER_CAPACITY = 64
         const val MAX_ARGUMENT_COUNT = 256
         const val MAX_ENVIRONMENT_COUNT = 256
