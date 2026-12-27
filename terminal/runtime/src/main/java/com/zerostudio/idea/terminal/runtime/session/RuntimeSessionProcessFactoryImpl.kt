@@ -13,6 +13,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchReque
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendPaths
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallStatus
 import com.zerostudio.idea.terminal.terminal.PtyProcess
@@ -135,9 +136,12 @@ class RuntimeSessionProcessFactoryImpl(
         val expectedStart = record.processStartTimeTicks ?: return@withContext false
         if (processGroupId != pid) return@withContext false
 
+        val isChroot = record.backendId?.let(TerminalBackendId::fromPersistedValue) == TerminalBackendId.CHROOT
         // A missing process group proves that the old process tree is gone,
         // even if the numeric PID has since been reused by an unrelated process.
-        if (!isProcessGroupAlive(processGroupId)) return@withContext true
+        if (!isProcessGroupAlive(processGroupId)) {
+            return@withContext !isChrootNamespaceMarkerPresent(record.sessionId)
+        }
 
         val leader = LinuxProcessIdentityReader.read(pid)
         if (leader != null &&
@@ -154,9 +158,16 @@ class RuntimeSessionProcessFactoryImpl(
         runCatching { Os.kill(-processGroupId, OsConstants.SIGTERM) }
         val termDeadline = SystemClock.elapsedRealtime() + ORPHAN_TERM_GRACE_MILLIS
         while (SystemClock.elapsedRealtime() < termDeadline) {
-            if (!isProcessGroupAlive(processGroupId)) return@withContext true
+            if (!isProcessGroupAlive(processGroupId)) {
+                return@withContext !isChrootNamespaceMarkerPresent(record.sessionId)
+            }
             Thread.sleep(PROCESS_GROUP_POLL_MILLIS)
         }
+
+        // Chroot's TERM trap owns private mount-namespace teardown. Never SIGKILL
+        // that helper and then release its Rootfs lease while a namespace marker
+        // remains; a later explicitly authorized Chroot launch can recover it.
+        if (isChroot) return@withContext false
 
         runCatching { Os.kill(-processGroupId, OsConstants.SIGKILL) }
         val killDeadline = SystemClock.elapsedRealtime() + PROCESS_GROUP_CLEANUP_TIMEOUT_MILLIS
@@ -165,6 +176,14 @@ class RuntimeSessionProcessFactoryImpl(
             Thread.sleep(PROCESS_GROUP_POLL_MILLIS)
         }
         !isProcessGroupAlive(processGroupId)
+    }
+
+    private fun isChrootNamespaceMarkerPresent(sessionId: String): Boolean {
+        val marker = java.io.File(
+            appContext.filesDir,
+            TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS + "/" + sessionId + ".mntns",
+        )
+        return marker.isFile
     }
 
     private fun isProcessGroupAlive(processGroupId: Int): Boolean =
@@ -238,7 +257,7 @@ class RuntimeSessionProcessFactoryImpl(
         const val DEFAULT_COLUMNS = 80
         const val OUTPUT_REPLAY_FRAMES = 16
         const val OUTPUT_BUFFER_FRAMES = 112
-        const val ORPHAN_TERM_GRACE_MILLIS = 750L
+        const val ORPHAN_TERM_GRACE_MILLIS = 5_000L
     }
 }
 
