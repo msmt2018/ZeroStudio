@@ -23,7 +23,6 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -195,7 +194,7 @@ class GeminiGenerateContentProviderTest {
         id = ProviderId("gemini-test-provider"),
         name = "Gemini Test",
         protocol = ProviderProtocol.GEMINI,
-        endpoint = ProviderEndpoint("https://generativelanguage.googleapis.com"),
+        endpoint = ProviderEndpoint("https://generativelanguage.googleapis.com/v1beta"),
         authentication = ProviderAuthentication(
             type = ProviderAuthType.GOOGLE_API_KEY,
             credentialRef = "gemini-secret-ref"
