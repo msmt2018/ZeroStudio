@@ -30,6 +30,7 @@ enum class AgentPermissionDecision {
 
 data class AgentPermissionRequest(
     val runId: AgentRunId,
+    val permissionProfileId: String,
     val invocation: AgentToolInvocation,
     val descriptor: AgentToolDescriptor,
     val targetSummary: String,
@@ -41,6 +42,7 @@ data class AgentPermissionResult(
     val reason: String,
     val approvalId: String? = null,
     val expiresAtEpochMillis: Long? = null,
+    val grantedCapabilities: Set<String> = emptySet(),
 )
 
 interface AgentPermissionGate {
