@@ -175,6 +175,10 @@ include(":ai-agent:provider-vertex")
 project(":ai-agent:provider-vertex").projectDir = file("AI Agent/ai-provider-vertex")
 include(":ai-agent:provider-vertex-adc")
 project(":ai-agent:provider-vertex-adc").projectDir = file("AI Agent/ai-provider-vertex-adc")
+include(":ai-agent:chat-model")
+project(":ai-agent:chat-model").projectDir = file("AI Agent/ai-chat-model")
+include(":ai-agent:chat-storage")
+project(":ai-agent:chat-storage").projectDir = file("AI Agent/ai-chat-storage")
 
 // keep this sorted alphabetically
 include(
