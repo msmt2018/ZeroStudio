@@ -197,7 +197,7 @@ class OpenAiChatModelGateway private constructor(
     }
 
     private fun ChatModelRequest.openAiChatTools(): JsonArray? =
-        tools.takeIf(List<*>::isNotEmpty)?.let { definitions ->
+        tools.takeIf { it.isNotEmpty() }?.let { definitions ->
             buildJsonArray {
                 definitions.forEach { definition ->
                     add(buildJsonObject {
