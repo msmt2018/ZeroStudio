@@ -23,7 +23,7 @@ Model selection must validate the requested capability set before starting a run
 
 | Protocol / family | Purpose | Integration |
 |---|---|---|
-| OpenAI Chat Completions | Compatible chat and tool calling | Existing provider adapter where possible |
+| OpenAI Chat Completions | Native OpenAI chat and tool calling | `:ai-agent:provider-openai` |\n| OpenAI-compatible Chat Completions | Third-party compatible chat endpoints | Isolated `:ai-agent:provider-compatible`; shares the low-level Chat Completions wire codec |
 | OpenAI Responses | Stateful response and tool event model | Dedicated normalization adapter |
 | Anthropic Messages | Content blocks, tool use and streaming | Existing Claude adapter through gateway |
 | Google Gemini / Vertex | GenerateContent, function calling and multimodal | Existing Google adapter through gateway |
