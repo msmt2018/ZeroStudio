@@ -59,7 +59,7 @@ class ChatGenerationRuntime(
                 context = selectedContext.items.map {
                     ChatModelContext(
                         id = it.id,
-                        content = it.content,
+                        content = contextBuilder.renderUntrusted(it),
                         sourceKind = it.provenance.sourceKind.name,
                         trust = it.provenance.trust.name,
                         sourceId = it.provenance.sourceId,
