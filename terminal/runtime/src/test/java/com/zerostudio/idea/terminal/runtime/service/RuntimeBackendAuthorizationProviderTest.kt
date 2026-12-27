@@ -2,6 +2,8 @@ package com.zerostudio.idea.terminal.runtime.service
 
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeClientId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeLifecyclePolicy
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionPurpose
@@ -101,6 +103,57 @@ class RuntimeBackendAuthorizationProviderTest {
             sessionId = RuntimeSessionId("another-session"),
         )
         assertFalse(provider.isAuthorized(second.authorizationToken!!, wrongSession, installedRootfs()))
+        provider.close()
+    }
+
+    @Test
+    fun commandGrantIsBoundToCommandRootfsClientAndCanOnlyBeConsumedOnce() {
+        val provider = grantedProvider()
+        val commandId = RuntimeCommandId("command-authorization-1")
+        val authorization = provider.authorizeChrootCommand(
+            userConfirmed = true,
+            rootfsId = ROOTFS_ID,
+            commandId = commandId,
+            clientId = CLIENT_ID,
+        )
+        val token = authorization.authorizationToken!!
+        val request = RuntimeCommandRequest(
+            rootfsId = ROOTFS_ID,
+            executable = "/bin/bash",
+            commandId = commandId,
+            clientId = CLIENT_ID,
+            backendAuthorizationToken = token,
+            backendId = "chroot",
+        )
+
+        assertTrue(authorization.authorized)
+        assertTrue(provider.isCommandAuthorized(token, commandId, request, installedRootfs()))
+        assertFalse(provider.isCommandAuthorized(token, commandId, request, installedRootfs()))
+        provider.close()
+    }
+
+    @Test
+    fun commandGrantIsRejectedForDifferentClientAndInvalidated() {
+        val provider = grantedProvider()
+        val commandId = RuntimeCommandId("command-authorization-2")
+        val authorization = provider.authorizeChrootCommand(true, ROOTFS_ID, commandId, CLIENT_ID)
+        val request = RuntimeCommandRequest(
+            rootfsId = ROOTFS_ID,
+            executable = "/bin/bash",
+            commandId = commandId,
+            clientId = RuntimeClientId("different-client"),
+            backendAuthorizationToken = authorization.authorizationToken,
+            backendId = "chroot",
+        )
+
+        assertFalse(
+            provider.isCommandAuthorized(
+                authorization.authorizationToken!!,
+                commandId,
+                request,
+                installedRootfs(),
+            ),
+        )
         provider.close()
     }
 
