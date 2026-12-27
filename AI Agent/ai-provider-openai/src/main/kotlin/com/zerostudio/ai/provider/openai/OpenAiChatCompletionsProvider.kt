@@ -237,7 +237,7 @@ class OpenAiChatCompletionsProvider(
                 dispatchSse(eventName, payload, onEvent)
             }
         }
-        if (!completionSent) onEvent(OpenAiStreamEvent.Completed)
+        // Chat Completions requires the [DONE] sentinel. EOF without it is an interrupted stream.
     }
 
     private suspend fun dispatchSse(
