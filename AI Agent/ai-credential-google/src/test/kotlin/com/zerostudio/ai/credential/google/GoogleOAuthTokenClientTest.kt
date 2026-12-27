@@ -13,6 +13,13 @@ import org.junit.Test
 
 class GoogleOAuthTokenClientTest {
     @Test
+    fun oauthClientConfigRedactsConfidentialClientSecret() {
+        val secret = "confidential-client-secret"
+        val config = GoogleOAuthClientConfig("client-id", clientSecret = secret)
+        assertTrue(!config.toString().contains(secret))
+    }
+
+    @Test
     fun authorizationRequestUsesStateAndPkceS256() {
         val server = MockWebServer()
         server.start()
