@@ -1,6 +1,7 @@
 package com.zerostudio.idea.terminal.runtime.api
 
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendDescriptor
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +43,10 @@ data class RuntimeDeploymentRequest(
         require(distribution.isNotBlank() && release.isNotBlank() && architecture.isNotBlank())
         require(archiveUrl.startsWith("https://"))
         require(expectedSha256 == null || expectedSha256.matches(Regex("[A-Fa-f0-9]{64}")))
+        require(TerminalBackendId.fromPersistedValue(backendId) != null) { "Unsupported terminal backend: $backendId" }
+        require(!backendId.equals("chroot", ignoreCase = true) || rootAccessConfirmed) {
+            "Chroot deployment requires explicit root access confirmation"
+        }
     }
 }
 
