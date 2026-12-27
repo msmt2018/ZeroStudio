@@ -78,7 +78,7 @@ class RuntimeSessionSupervisor(
     private val processFactory: RuntimeSessionProcessFactory,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
-) : RuntimeSessionManager, Closeable {
+) : RuntimeSessionManager, RuntimePtySessionProvider, Closeable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val operationMutex = Mutex()
     private val active = ConcurrentHashMap<String, ActiveSession>()
@@ -306,7 +306,7 @@ class RuntimeSessionSupervisor(
 
     override fun observeAll(): Flow<List<RuntimeSessionSnapshot>> = mutableSessions.asStateFlow()
 
-    internal fun bindPtyController(controller: RuntimePtyController) {
+    override fun bindPtyController(controller: RuntimePtyController) {
         check(!closed.get()) { "Terminal runtime supervisor is closed" }
         val current = ptyController
         check(current == null || current === controller) { "A PTY controller is already bound" }
@@ -320,7 +320,7 @@ class RuntimeSessionSupervisor(
         (ptyController ?: error("Runtime PTY controller is not bound to the supervisor"))
             .attach(sessionId, lastOutputSequence)
 
-    internal suspend fun requirePtyProcess(sessionId: RuntimeSessionId): RuntimePtySessionProcess {
+    override suspend fun requirePtyProcess(sessionId: RuntimeSessionId): RuntimePtySessionProcess {
         val session = active[sessionId.value]
             ?: throw IllegalStateException("Runtime session is not active: $sessionId")
         check(session.machine.snapshot.value.phase == TerminalSessionPhase.RUNNING) {
@@ -330,7 +330,7 @@ class RuntimeSessionSupervisor(
             ?: throw IllegalStateException("Runtime session does not expose an interactive PTY")
     }
 
-    internal suspend fun cancelFromPtyController(sessionId: RuntimeSessionId) {
+    override suspend fun cancelFromPtyController(sessionId: RuntimeSessionId) {
         active[sessionId.value]?.let { stop(it, "PTY controller closed the session") }
     }
 
