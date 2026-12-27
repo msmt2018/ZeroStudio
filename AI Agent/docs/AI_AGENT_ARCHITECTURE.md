@@ -36,7 +36,7 @@ Compose Agent UI / Chat UI / Headless Client
           Event & Trace Stream
 ```
 
-The policy gate is outside the model and outside tool implementations. A model response can request an operation, but only the policy engine can authorize its execution.
+The policy gate is outside the model and outside tool implementations. A model response can request an operation, but only the policy engine can authorize its execution. The initial bounded execution loop is implemented in `:ai-agent:agent-runtime`; its run-store SPI is injectable, while the current in-memory store is test/preview-only.
 
 ## 2.1 Chat generation pipeline
 
@@ -44,7 +44,7 @@ The policy gate is outside the model and outside tool implementations. A model r
 
 The stream contract preserves text deltas, reasoning deltas, tool-call requests, tool results, usage, completion and structured failures as distinct event types. The runtime applies backpressure by awaiting each repository update. A stream is not considered successful unless it emits an explicit completion event. Cancellation is persisted as CANCELLED and rethrown; provider/runtime errors are persisted as FAILED. Tool-call events are recorded only: execution and authorization belong to Agent Runtime and the policy gate, never to chat generation.
 
-Room persistence is supplied by `ai-chat-storage-android`; the chat runtime depends only on the repository contract. Provider adapters implement `ChatModelGateway` bridges without collapsing native protocol differences. `ai-chat-provider-openai` supplies separate bridges for Chat Completions/Compatible and Responses; the latter keeps Responses input items, lifecycle events and function-call completion semantics distinct. `ai-chat-provider-anthropic` bridges the native Messages protocol with top-level system instructions, native tool-use/tool-result blocks, thinking deltas, usage and strict explicit stream completion. `ai-chat-provider-gemini` bridges the Gemini Developer API with native `contents`/`systemInstruction`/`generationConfig` payloads, thought-marked text, function calls, usage metadata and candidate finish reasons. Vertex AI remains a separate follow-up bridge and does not share the Developer API adapter.
+Room persistence is supplied by `ai-chat-storage-android`; the chat runtime depends only on the repository contract. Provider adapters implement `ChatModelGateway` bridges without collapsing native protocol differences. `ai-chat-provider-openai` supplies separate bridges for Chat Completions/Compatible and Responses; the latter keeps Responses input items, lifecycle events and function-call completion semantics distinct. `ai-chat-provider-anthropic` bridges the native Messages protocol with top-level system instructions, native tool-use/tool-result blocks, thinking deltas, usage and strict explicit stream completion. `ai-chat-provider-gemini` bridges the Gemini Developer API with native `contents`/`systemInstruction`/`generationConfig` payloads, thought-marked text, function calls, usage metadata and candidate finish reasons. `ai-chat-provider-vertex` bridges Vertex AI independently through its regional endpoint and OAuth token SPI; it does not share the Gemini Developer API transport or authentication path.
 
 ## 3. Agent run state machine
 
@@ -57,7 +57,7 @@ Terminal states are immutable. Every transition carries run ID, monotonically in
 1. Validate request, workspace binding, model availability, policy and resource limits.
 2. Build a context snapshot from explicit sources; record source IDs, revisions, trust levels and token budget.
 3. Ask the planner for a bounded plan. The plan is advisory data, not an authorization grant.
-4. Request model output using provider-neutral messages and tool specifications.
+4. Request model output using provider-neutral messages. Provider-neutral tool declarations are still a contract gap and must be added before models can reliably discover registered tools.
 5. Validate every tool call against registered schema, current workspace, permission policy, run budget and idempotency key.
 6. Execute only after required approval. Stream structured progress and bounded output.
 7. Convert tool output into observations; redact secrets and untrusted payloads before model re-entry.
