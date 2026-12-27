@@ -36,6 +36,9 @@ class RuntimeRootfsArchiveInstaller(
         url: String,
         onProgress: (RuntimeRootfsInstallProgress) -> Unit = {},
         expectedSha256: String? = null,
+        backendId: String,
+        architecture: String,
+        rootAccessConfirmed: Boolean,
     ) {
         val archiveUrl = validateArchiveUrl(url)
         val workspace = File(deploymentWorkspaceDirectory, root)
@@ -92,7 +95,7 @@ class RuntimeRootfsArchiveInstaller(
                 }
                 patcher.patch(linuxDir)
                 validateRootfsLayout(linuxDir)
-                initializeRootfs(root, linuxDir, onProgress)
+                initializeRootfs(root, linuxDir, backendId, architecture, rootAccessConfirmed, onProgress)
                 validateRootfsLayout(linuxDir)
                 installationCommitted = true
                 backupDir.deleteRecursively()
