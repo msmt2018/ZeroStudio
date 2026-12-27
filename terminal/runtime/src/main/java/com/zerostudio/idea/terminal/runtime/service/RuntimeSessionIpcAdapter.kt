@@ -162,9 +162,12 @@ class RuntimeSessionIpcAdapter(
             ?: throw IllegalArgumentException("rootfs_id is required")
         check(!sessionHandles.containsKey(sessionId.value)) { "Session already exists: $sessionId" }
 
-        val backendId = request.getString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID)
+        val requestedBackendId = request.getString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID)
             ?.takeIf(String::isNotBlank)
-        require(backendId == null || TerminalBackendId.fromPersistedValue(backendId) != null) {
+        val installedRootfs = rootfsCatalog.findInstalled(rootfsId.value)
+            ?: throw IllegalArgumentException("Rootfs is not installed or verified: $rootfsId")
+        val backendId = requestedBackendId ?: installedRootfs.backendId
+        require(TerminalBackendId.fromPersistedValue(backendId) != null) {
             "Unsupported terminal backend: $backendId"
         }
         val clientId = request.getString(RuntimeIpcProtocol.KEY_CLIENT_ID)
