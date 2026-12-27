@@ -14,6 +14,7 @@ import android.os.Messenger
 import android.os.RemoteException
 import com.zerostudio.idea.terminal.runtime.api.DeploymentTaskId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
+import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentApi
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentProgress
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
@@ -37,7 +38,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.coroutines.coroutineContext
 
 /** Messenger client for the isolated Rootfs deployment service. */
-class TerminalDeploymentClient(context: Context) : Closeable {
+class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentApi {
     private val appContext = context.applicationContext
     private val connectionMutex = Mutex()
     private val incomingThread = HandlerThread("terminal-deployment-client-ipc").apply { start() }
@@ -112,7 +113,7 @@ class TerminalDeploymentClient(context: Context) : Closeable {
         }
     }
 
-    suspend fun start(request: RuntimeDeploymentRequest): DeploymentTaskId {
+    override suspend fun start(request: RuntimeDeploymentRequest): DeploymentTaskId {
         val taskId = DeploymentTaskId(UUID.randomUUID().toString())
         val rootfsPath = java.io.File(
             appContext.filesDir,
@@ -140,7 +141,7 @@ class TerminalDeploymentClient(context: Context) : Closeable {
         return taskId
     }
 
-    suspend fun cancel(taskId: DeploymentTaskId) {
+    override suspend fun cancel(taskId: DeploymentTaskId) {
         val current = snapshot()
         require(current.taskId == taskId.value) { "Deployment task is no longer current" }
         require(current.isActive) { "Deployment task is not active" }
@@ -149,12 +150,18 @@ class TerminalDeploymentClient(context: Context) : Closeable {
         }
     }
 
+    override suspend fun recover(): List<DeploymentSnapshot> = snapshot().let { current ->
+        if (current.taskId == null) emptyList() else listOf(current)
+    }
+
     suspend fun snapshot(): DeploymentSnapshot {
         val response = request(RuntimeIpcProtocol.MSG_GET_STATUS)
         return response.toDeploymentSnapshot()
     }
 
-    fun observe(taskId: DeploymentTaskId, pollIntervalMillis: Long = DEFAULT_POLL_INTERVAL_MILLIS): Flow<DeploymentSnapshot> =
+    override fun observe(taskId: DeploymentTaskId): Flow<DeploymentSnapshot> = observeWithInterval(taskId, DEFAULT_POLL_INTERVAL_MILLIS)
+
+    fun observeWithInterval(taskId: DeploymentTaskId, pollIntervalMillis: Long): Flow<DeploymentSnapshot> =
         flow {
             require(pollIntervalMillis in MIN_POLL_INTERVAL_MILLIS..MAX_POLL_INTERVAL_MILLIS)
             while (coroutineContext.isActive) {
