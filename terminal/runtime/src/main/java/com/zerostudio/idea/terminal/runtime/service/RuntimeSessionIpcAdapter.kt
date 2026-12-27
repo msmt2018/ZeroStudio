@@ -173,7 +173,7 @@ class RuntimeSessionIpcAdapter(
             ?.takeIf(String::isNotBlank)?.let(::RuntimeClientId) ?: LEGACY_CLIENT_ID
         val authorizationToken = request.getString(RuntimeIpcProtocol.KEY_BACKEND_AUTHORIZATION_TOKEN)
             ?.takeIf(String::isNotBlank)
-        require(backendId != "chroot" || authorizationToken != null) {
+        require(TerminalBackendId.fromPersistedValue(backendId) != TerminalBackendId.CHROOT || authorizationToken != null) {
             "Chroot session requires a short-lived authorization token"
         }
         val environmentEntries = request.getStringArrayList(RuntimeIpcProtocol.KEY_ENVIRONMENT).orEmpty()
