@@ -1,0 +1,488 @@
+package com.zerostudio.idea.terminal.runtime.session
+
+import com.zerostudio.idea.terminal.runtime.api.RuntimeClientId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeLifecyclePolicy
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionHandle
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionManager
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionPurpose
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionRequest
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionSnapshot
+import com.zerostudio.idea.terminal.runtime.process.RuntimeResourceScope
+import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsLeaseManager
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.Closeable
+import java.io.File
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Process abstraction implemented by the PTY/backend integration layer.
+ *
+ * close() releases descriptors and stream readers. terminate() is the explicit
+ * process-stop operation and must not be implemented as a host-shell fallback.
+ */
+interface RuntimeSessionProcess : Closeable {
+    val identity: LinuxProcessIdentity
+    suspend fun awaitExit(): Int?
+    suspend fun terminate(graceful: Boolean)
+}
+
+interface RuntimeSessionProcessFactory {
+    suspend fun launch(request: RuntimeSessionRequest, rootfs: InstalledRootfs): RuntimeSessionProcess
+
+    /**
+     * Reattaches only when the backend can safely recover its PTY/process channel.
+     * Returning null means that the process exists but its session cannot resume.
+     */
+    suspend fun attach(record: RuntimeSessionRecord, rootfs: InstalledRootfs): RuntimeSessionProcess?
+}
+
+/**
+ * Owns process lifetime, Rootfs shared leases, state transitions, timeout,
+ * cancellation, durable metadata and resource teardown for all runtime sessions.
+ *
+ * Backend-specific process creation is injected; this class never starts Android
+ * host sh/sh -c and never falls back to a different backend.
+ */
+class RuntimeSessionSupervisor(
+    private val rootfsRegistry: RootfsRegistry,
+    private val rootfsLeaseManager: RootfsLeaseManager,
+    private val recordStore: RuntimeSessionRecordStore,
+    private val processFactory: RuntimeSessionProcessFactory,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : RuntimeSessionManager, Closeable {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val operationMutex = Mutex()
+    private val active = ConcurrentHashMap<String, ActiveSession>()
+    private val mutableSessions = MutableStateFlow<List<RuntimeSessionSnapshot>>(emptyList())
+    private val closed = AtomicBoolean(false)
+
+    override suspend fun create(request: RuntimeSessionRequest): RuntimeSessionHandle =
+        operationMutex.withLock {
+            check(!closed.get()) { "Terminal runtime supervisor is closed" }
+            val sessionId = RuntimeSessionId(UUID.randomUUID().toString())
+            val rootfs = requireRootfs(request.rootfsId.value)
+            val machine = TerminalSessionStateMachine(clock)
+            val resources = RuntimeResourceScope()
+            val now = clock()
+            var record = RuntimeSessionRecord(
+                sessionId = sessionId.value,
+                rootfsId = request.rootfsId.value,
+                purpose = request.purpose,
+                lifecycle = request.lifecycle,
+                phase = TerminalSessionPhase.CREATED,
+                backendId = request.backendId,
+                processId = null,
+                processGroupId = null,
+                processStartTimeTicks = null,
+                clientId = request.clientId.value,
+                createdAtEpochMillis = now,
+                updatedAtEpochMillis = now,
+                revision = 0L,
+            )
+            machine.begin(sessionId.value, request.rootfsId.value)
+            persist(record)
+
+            try {
+                record = transition(record, machine, TerminalSessionPhase.ACQUIRING_ROOTFS, "Acquiring Rootfs lease")
+                resources.own(rootfsLeaseManager.acquireShared(request.rootfsId.value))
+                record = transition(record, machine, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing selected backend")
+                val process = processFactory.launch(request, rootfs)
+                resources.own(process)
+                record = transition(record, machine, TerminalSessionPhase.STARTING_PTY, "Starting runtime process")
+                val identity = process.identity
+                require(identity.processId > 0 && identity.processGroupId > 0 && identity.startTimeTicks >= 0L) {
+                    "Backend returned an invalid Linux process identity"
+                }
+                machine.attachProcess(sessionId.value, identity.processId, identity.processGroupId)
+                record = record.copy(
+                    phase = TerminalSessionPhase.RUNNING,
+                    processId = identity.processId,
+                    processGroupId = identity.processGroupId,
+                    processStartTimeTicks = identity.startTimeTicks,
+                    updatedAtEpochMillis = clock(),
+                    revision = record.revision + 1L,
+                )
+                persist(record)
+                val session = ActiveSession(request, record, machine, process, resources)
+                active[sessionId.value] = session
+                publish()
+                monitor(session)
+                Handle(sessionId, machine, this)
+            } catch (cancelled: CancellationException) {
+                runCatching { resources.close() }
+                failCreation(record, machine, "SESSION_CREATION_CANCELLED", "Session creation was cancelled")
+                throw cancelled
+            } catch (error: Throwable) {
+                runCatching { resources.close() }
+                failCreation(
+                    record,
+                    machine,
+                    "SESSION_START_FAILED",
+                    error.message ?: error.javaClass.simpleName,
+                )
+                throw error
+            }
+        }
+
+    override suspend fun restore(
+        sessionId: RuntimeSessionId,
+        clientId: RuntimeClientId,
+    ): RuntimeSessionHandle = operationMutex.withLock {
+        check(!closed.get()) { "Terminal runtime supervisor is closed" }
+        check(!active.containsKey(sessionId.value)) { "Session is already active in this service" }
+        val record = recordStore.get(sessionId) ?: error("Unknown runtime session: $sessionId")
+        require(record.clientId == clientId.value) { "Runtime session belongs to another client" }
+        require(record.phase == TerminalSessionPhase.RUNNING) {
+            "Only a previously running session can be restored"
+        }
+        val expectedStart = requireNotNull(record.processStartTimeTicks)
+        val pid = requireNotNull(record.processId)
+        val currentIdentity = LinuxProcessIdentityReader.read(pid)
+        if (currentIdentity == null || currentIdentity.startTimeTicks != expectedStart) {
+            val orphaned = record.copy(
+                phase = TerminalSessionPhase.ORPHANED,
+                updatedAtEpochMillis = clock(),
+                revision = record.revision + 1L,
+                errorCode = "SESSION_PROCESS_LOST",
+                errorMessage = "The original process is no longer verifiably alive",
+            )
+            persist(orphaned)
+            publish()
+            error(orphaned.errorMessage!!)
+        }
+
+        val rootfs = requireRootfs(record.rootfsId)
+        val resources = RuntimeResourceScope()
+        try {
+            resources.own(rootfsLeaseManager.acquireShared(record.rootfsId))
+            val process = processFactory.attach(record, rootfs)
+                ?: error("The backend cannot reattach this process's PTY stream")
+            require(process.identity.processId == pid &&
+                process.identity.startTimeTicks == expectedStart &&
+                process.identity.processGroupId == record.processGroupId) {
+                "Backend attached to a process with a different identity"
+            }
+            resources.own(process)
+            val machine = restoredMachine(record)
+            val session = ActiveSession(
+                request = null,
+                record = record,
+                machine = machine,
+                process = process,
+                resources = resources,
+            )
+            active[sessionId.value] = session
+            publish()
+            monitor(session)
+            Handle(sessionId, machine, this)
+        } catch (error: Throwable) {
+            runCatching { resources.close() }
+            val orphaned = record.copy(
+                phase = TerminalSessionPhase.ORPHANED,
+                updatedAtEpochMillis = clock(),
+                revision = record.revision + 1L,
+                errorCode = "SESSION_REATTACH_FAILED",
+                errorMessage = error.message ?: "The runtime session could not be reattached",
+            )
+            persist(orphaned)
+            publish()
+            throw error
+        }
+    }
+
+    override suspend fun cancel(sessionId: RuntimeSessionId, clientId: RuntimeClientId) {
+        val session = active[sessionId.value]
+        if (session == null) {
+            val record = recordStore.get(sessionId) ?: return
+            require(record.clientId == clientId.value) { "Runtime session belongs to another client" }
+            if (record.phase in TerminalSessionSnapshot.TERMINAL_PHASES) return
+            error("Session is not owned by this service process and cannot be safely cancelled")
+        }
+        require(session.record.clientId == clientId.value) { "Runtime session belongs to another client" }
+        stop(session, "Session cancelled by owner")
+    }
+
+    override suspend fun inspect(sessionId: RuntimeSessionId): RuntimeSessionSnapshot? {
+        val current = active[sessionId.value]
+        return current?.machine?.snapshot?.value?.toRuntimeSnapshot(current.record)
+            ?: recordStore.get(sessionId)?.toSnapshot()
+    }
+
+    override fun observeAll(): Flow<List<RuntimeSessionSnapshot>> = mutableSessions.asStateFlow()
+
+    internal suspend fun cancelFromHandle(sessionId: RuntimeSessionId) {
+        active[sessionId.value]?.let { stop(it, "Session cancelled by handle") }
+    }
+
+    internal suspend fun detachFromHandle(sessionId: RuntimeSessionId) {
+        val session = active[sessionId.value] ?: return
+        if (session.record.lifecycle == RuntimeLifecyclePolicy.Attached) {
+            stop(session, "Attached client detached")
+        }
+    }
+
+    private fun monitor(session: ActiveSession) {
+        session.monitorJob?.cancel()
+        session.monitorJob = scope.launch {
+            try {
+                val timeout = session.request?.resourcePolicy?.maxExecutionDurationMillis
+                val exitCode = if (timeout != null) {
+                    withTimeoutOrNull(timeout) { session.process.awaitExit() }
+                } else {
+                    session.process.awaitExit()
+                }
+                if (timeout != null && exitCode == null) {
+                    runCatching { session.process.terminate(graceful = false) }
+                    val current = session.machine.snapshot.value
+                    if (current.isActive) {
+                        session.machine.fail(
+                            session.record.sessionId,
+                            "SESSION_TIMEOUT",
+                            "Runtime session exceeded its execution time limit",
+                        )
+                    }
+                    updateFromMachine(session, exitStatus = null)
+                } else {
+                    val current = session.machine.snapshot.value
+                    if (current.phase == TerminalSessionPhase.RUNNING ||
+                        current.phase == TerminalSessionPhase.STOPPING ||
+                        current.phase == TerminalSessionPhase.FAILED
+                    ) {
+                        session.machine.markTerminated(
+                            session.record.sessionId,
+                            exitCode,
+                            "Runtime process exited",
+                        )
+                    }
+                    updateFromMachine(session, exitStatus = exitCode)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                val current = session.machine.snapshot.value
+                if (current.isActive) {
+                    runCatching {
+                        session.machine.fail(
+                            session.record.sessionId,
+                            "SESSION_MONITOR_FAILED",
+                            error.message ?: "Runtime process monitor failed",
+                        )
+                    }
+                }
+                updateFromMachine(session, errorCode = "SESSION_MONITOR_FAILED", errorMessage = error.message)
+            } finally {
+                cleanup(session)
+            }
+        }
+    }
+
+    private suspend fun stop(session: ActiveSession, reason: String) {
+        val current = session.machine.snapshot.value
+        if (current.isTerminal) return
+        if (current.phase != TerminalSessionPhase.STOPPING) {
+            session.machine.transition(session.record.sessionId, TerminalSessionPhase.STOPPING, reason)
+            updateFromMachine(session)
+        }
+        runCatching { session.process.terminate(graceful = true) }
+        val exited = withTimeoutOrNull(STOP_GRACE_MILLIS) { session.process.awaitExit() }
+        if (exited == null) {
+            runCatching { session.process.terminate(graceful = false) }
+        }
+        val latest = session.machine.snapshot.value
+        if (latest.phase == TerminalSessionPhase.STOPPING) {
+            session.machine.markTerminated(session.record.sessionId, exited, reason)
+        }
+        updateFromMachine(session, exitStatus = exited)
+        cleanup(session)
+    }
+
+    private suspend fun cleanup(session: ActiveSession) {
+        if (!session.cleaned.compareAndSet(false, true)) return
+        session.monitorJob?.cancel()
+        runCatching { session.resources.close() }
+        active.remove(session.record.sessionId)
+        publish()
+    }
+
+    private fun transition(
+        record: RuntimeSessionRecord,
+        machine: TerminalSessionStateMachine,
+        phase: TerminalSessionPhase,
+        message: String,
+    ): RuntimeSessionRecord {
+        machine.transition(record.sessionId, phase, message)
+        return record.copy(
+            phase = phase,
+            updatedAtEpochMillis = clock(),
+            revision = record.revision + 1L,
+        ).also(::persist)
+    }
+
+    private fun failCreation(
+        record: RuntimeSessionRecord,
+        machine: TerminalSessionStateMachine,
+        code: String,
+        message: String,
+    ) {
+        val current = machine.snapshot.value
+        if (current.isActive) {
+            runCatching { machine.fail(record.sessionId, code, message) }
+        }
+        val snapshot = machine.snapshot.value
+        persist(
+            record.copy(
+                phase = snapshot.phase,
+                updatedAtEpochMillis = clock(),
+                revision = record.revision + 1L,
+                errorCode = code,
+                errorMessage = message,
+            ),
+        )
+        publish()
+    }
+
+    private fun updateFromMachine(
+        session: ActiveSession,
+        exitStatus: Int? = null,
+        errorCode: String? = null,
+        errorMessage: String? = null,
+    ) {
+        val snapshot = session.machine.snapshot.value
+        session.record = session.record.copy(
+            phase = snapshot.phase,
+            processId = snapshot.processId ?: session.record.processId,
+            processGroupId = snapshot.processGroupId ?: session.record.processGroupId,
+            updatedAtEpochMillis = clock(),
+            revision = session.record.revision + 1L,
+            exitStatus = exitStatus,
+            errorCode = errorCode ?: snapshot.errorCode,
+            errorMessage = errorMessage ?: snapshot.errorMessage,
+        )
+        persist(session.record)
+        publish()
+    }
+
+    private fun restoredMachine(record: RuntimeSessionRecord): TerminalSessionStateMachine {
+        val machine = TerminalSessionStateMachine(clock)
+        machine.begin(record.sessionId, record.rootfsId)
+        machine.transition(record.sessionId, TerminalSessionPhase.ACQUIRING_ROOTFS, "Restoring Rootfs lease")
+        machine.transition(record.sessionId, TerminalSessionPhase.PREPARING_RUNTIME, "Revalidating runtime backend")
+        machine.transition(record.sessionId, TerminalSessionPhase.STARTING_PTY, "Reattaching PTY process")
+        machine.attachProcess(
+            record.sessionId,
+            requireNotNull(record.processId),
+            requireNotNull(record.processGroupId),
+        )
+        return machine
+    }
+
+    private fun requireRootfs(rootfsId: String): InstalledRootfs =
+        rootfsRegistry.findInstalled(rootfsId)
+            ?: error("Verified Rootfs is not installed: $rootfsId")
+
+    private fun persist(record: RuntimeSessionRecord) {
+        recordStore.put(record)
+    }
+
+    private fun publish() {
+        mutableSessions.value = recordStore.list().map(RuntimeSessionRecord::toSnapshot)
+    }
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        active.values.toList().forEach { session ->
+            runCatching { session.process.terminate(graceful = false) }
+            runCatching { session.resources.close() }
+        }
+        active.clear()
+        scope.cancel()
+        publish()
+    }
+
+    private data class ActiveSession(
+        val request: RuntimeSessionRequest?,
+        var record: RuntimeSessionRecord,
+        val machine: TerminalSessionStateMachine,
+        val process: RuntimeSessionProcess,
+        val resources: RuntimeResourceScope,
+        val cleaned: AtomicBoolean = AtomicBoolean(false),
+        var monitorJob: kotlinx.coroutines.Job? = null,
+    )
+
+    private class Handle(
+        override val sessionId: RuntimeSessionId,
+        machine: TerminalSessionStateMachine,
+        private val owner: RuntimeSessionSupervisor,
+    ) : RuntimeSessionHandle {
+        override val snapshots: Flow<RuntimeSessionSnapshot> =
+            machine.snapshot.map { snapshot ->
+                RuntimeSessionSnapshot(
+                    sessionId = sessionId,
+                    rootfsId = com.zerostudio.idea.terminal.runtime.api.RootfsId(
+                        requireNotNull(snapshot.rootfsId),
+                    ),
+                    purpose = RuntimeSessionPurpose.INTERACTIVE,
+                    lifecycle = RuntimeLifecyclePolicy.Attached,
+                    phase = snapshot.phase,
+                    backendId = null,
+                    processId = snapshot.processId,
+                    processGroupId = snapshot.processGroupId,
+                    createdAtEpochMillis = snapshot.createdAtEpochMillis ?: 0L,
+                    updatedAtEpochMillis = snapshot.updatedAtEpochMillis,
+                    exitStatus = snapshot.exitCode,
+                    errorCode = snapshot.errorCode,
+                    errorMessage = snapshot.errorMessage,
+                    revision = snapshot.revision,
+                )
+            }
+
+        override suspend fun attach(lastOutputSequence: Long) {
+            require(lastOutputSequence >= 0L)
+        }
+
+        override suspend fun detach() = owner.detachFromHandle(sessionId)
+        override suspend fun cancel() = owner.cancelFromHandle(sessionId)
+        override suspend fun close() = detach()
+    }
+
+    private fun TerminalSessionSnapshot.toRuntimeSnapshot(record: RuntimeSessionRecord) =
+        RuntimeSessionSnapshot(
+            sessionId = RuntimeSessionId(record.sessionId),
+            rootfsId = com.zerostudio.idea.terminal.runtime.api.RootfsId(record.rootfsId),
+            purpose = record.purpose,
+            lifecycle = record.lifecycle,
+            phase = phase,
+            backendId = record.backendId,
+            processId = processId,
+            processGroupId = processGroupId,
+            createdAtEpochMillis = createdAtEpochMillis ?: record.createdAtEpochMillis,
+            updatedAtEpochMillis = updatedAtEpochMillis,
+            exitStatus = exitCode,
+            errorCode = errorCode,
+            errorMessage = errorMessage,
+            revision = revision,
+        )
+
+    private companion object {
+        const val STOP_GRACE_MILLIS = 2_000L
+    }
+}
