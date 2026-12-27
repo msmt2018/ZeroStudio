@@ -15,6 +15,9 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandExecutor
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -112,6 +115,27 @@ class RuntimeCommandIpcAdapterTest {
     }
 
     @Test
+    fun closeAndJoinCancelsACommandThatFinishesStartingAfterShutdownBegins() = runTest {
+        val executor = FakeCommandExecutor()
+        val executeGate = CompletableDeferred<Unit>()
+        executor.executeGate = executeGate
+        val adapter = RuntimeCommandIpcAdapter(executor, StandardTestDispatcher(testScheduler))
+        val sent = CopyOnWriteArrayList<Message>()
+
+        adapter.handle(executeMessage(messenger(mock<IBinder>(), sent)))
+        runCurrent()
+        executor.executeStarted.await()
+
+        val closeJob = async { adapter.closeAndJoin() }
+        runCurrent()
+        assertFalse("Shutdown must wait for an in-flight command start", closeJob.isCompleted)
+
+        executeGate.complete(Unit)
+        closeJob.await()
+        assertEquals(listOf("command-1"), executor.cancelled)
+    }
+
+    @Test
     fun closeAndJoinCancelsOwnedCommandsBeforeReturning() = runTest {
         val executor = FakeCommandExecutor()
         val adapter = RuntimeCommandIpcAdapter(executor, StandardTestDispatcher(testScheduler))
@@ -186,8 +210,12 @@ class RuntimeCommandIpcAdapterTest {
         val output = Channel<RuntimeOutputEvent>(Channel.UNLIMITED)
         val result = MutableSharedFlow<RuntimeCommandResult>(replay = 1)
         val cancelled = CopyOnWriteArrayList<String>()
+        val executeStarted = CompletableDeferred<Unit>()
+        var executeGate: CompletableDeferred<Unit>? = null
 
         override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle {
+            executeStarted.complete(Unit)
+            executeGate?.let { gate -> withContext(NonCancellable) { gate.await() } }
             val commandId = RuntimeCommandId("command-1")
             return object : RuntimeCommandHandle {
                 override val commandId: RuntimeCommandId = commandId
