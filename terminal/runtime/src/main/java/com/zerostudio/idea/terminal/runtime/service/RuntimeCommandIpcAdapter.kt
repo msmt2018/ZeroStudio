@@ -253,7 +253,6 @@ class RuntimeCommandIpcAdapter(
      * and waits for observer jobs to finish before the service closes its executor/supervisor.
      */
     suspend fun closeAndJoin() {
-        if (!closed.compareAndSet(false, true)) return
         val activeBindings = synchronized(lifecycleLock) {
             if (!closed.compareAndSet(false, true)) return
             commands.values.toList()
@@ -272,8 +271,11 @@ class RuntimeCommandIpcAdapter(
      * [closeAndJoin] so command cancellation is completed before executor shutdown.
      */
     override fun close() {
-        if (!closed.compareAndSet(false, true)) return
-        commands.values.forEach { it.job?.cancel() }
+        val activeBindings = synchronized(lifecycleLock) {
+            if (!closed.compareAndSet(false, true)) return
+            commands.values.toList()
+        }
+        activeBindings.forEach { it.job?.cancel() }
         commands.clear()
         scope.cancel()
     }
