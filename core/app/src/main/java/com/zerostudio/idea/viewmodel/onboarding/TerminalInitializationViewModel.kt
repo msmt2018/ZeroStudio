@@ -587,7 +587,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   private suspend fun recoverActiveDeployment() {
     val recovered = deploymentClient.recover().firstOrNull { it.isActive } ?: return
-    val taskId = recovered.taskId?.let(::DeploymentTaskId) ?: return
+    val recoveredTaskId = recovered.taskId ?: return
+    val taskId = DeploymentTaskId(recoveredTaskId)
     _uiState.update {
       it.copy(
         isPreparingRootfs = true,
