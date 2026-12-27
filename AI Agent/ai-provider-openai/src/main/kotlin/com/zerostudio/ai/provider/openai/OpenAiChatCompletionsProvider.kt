@@ -200,7 +200,6 @@ class OpenAiChatCompletionsProvider(
         onEvent: suspend (OpenAiStreamEvent) -> Unit
     ) {
         var eventName: String? = null
-        var completionSent = false
         val data = StringBuilder()
         while (!source.exhausted() && currentCoroutineContext().isActive) {
             val line = source.readUtf8Line() ?: break
@@ -208,7 +207,6 @@ class OpenAiChatCompletionsProvider(
                 val payload = data.toString()
                 if (payload == "[DONE]") {
                     onEvent(OpenAiStreamEvent.Completed)
-                    completionSent = true
                 } else {
                     dispatchSse(eventName, payload, onEvent)
                 }
@@ -232,7 +230,6 @@ class OpenAiChatCompletionsProvider(
             val payload = data.toString()
             if (payload == "[DONE]") {
                 onEvent(OpenAiStreamEvent.Completed)
-                completionSent = true
             } else {
                 dispatchSse(eventName, payload, onEvent)
             }
