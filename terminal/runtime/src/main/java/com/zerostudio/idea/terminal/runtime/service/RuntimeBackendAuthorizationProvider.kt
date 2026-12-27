@@ -13,7 +13,7 @@ import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.session.RuntimeBackendAuthorizationVerifier
 import java.io.Closeable
 import java.security.SecureRandom
-import java.util.Base64
+import android.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -61,7 +61,7 @@ class RuntimeBackendAuthorizationProvider(
 
         purgeExpired()
         val tokenBytes = ByteArray(TOKEN_BYTES).also(random::nextBytes)
-        val token = Base64.getUrlEncoder().withoutPadding().encodeToString(tokenBytes)
+        val token = Base64.encodeToString(tokenBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         val expiresAt = clock() + tokenLifetimeMillis
         grants[token] = Grant(
             rootfsId = rootfsId.value,
@@ -99,7 +99,9 @@ class RuntimeBackendAuthorizationProvider(
 
     private fun purgeExpired() {
         val now = clock()
-        grants.entries.removeIf { it.value.expiresAtEpochMillis <= now }
+        grants.entries.forEach { entry ->
+            if (entry.value.expiresAtEpochMillis <= now) grants.remove(entry.key, entry.value)
+        }
     }
 
     override fun close() {
