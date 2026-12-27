@@ -185,6 +185,8 @@ include(":ai-agent:chat-context")
 project(":ai-agent:chat-context").projectDir = file("AI Agent/ai-chat-context")
 include(":ai-agent:chat-runtime")
 project(":ai-agent:chat-runtime").projectDir = file("AI Agent/ai-chat-runtime")
+include(":ai-agent:chat-provider-openai")
+project(":ai-agent:chat-provider-openai").projectDir = file("AI Agent/ai-chat-provider-openai")
 
 // keep this sorted alphabetically
 include(
