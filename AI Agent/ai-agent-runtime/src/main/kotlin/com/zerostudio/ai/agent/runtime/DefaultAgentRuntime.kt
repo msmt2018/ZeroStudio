@@ -167,7 +167,7 @@ class DefaultAgentRuntime(
                                 name = descriptor.id.value,
                                 description = descriptor.description,
                                 inputSchema = descriptor.inputSchema,
-                                strict = true
+                                strict = false
                             )
                         },
                     toolChoice = if (inlineTools.isNotEmpty()) ChatToolChoice.AUTO else ChatToolChoice.NONE
