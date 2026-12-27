@@ -200,7 +200,7 @@ class OpenAiResponsesProvider(
         suspend fun dispatch(name: String?, payload: String) {
             if (payload.isBlank()) return
             if (payload == "[DONE]") {
-                // A clean response.completed event or [DONE] sentinel is required; EOF alone is interruption.
+                if (!completed) onEvent(OpenAiResponsesEvent.Completed(null))
                 completed = true
                 return
             }
@@ -330,7 +330,7 @@ class OpenAiResponsesProvider(
             }
         }
         if (data.isNotEmpty()) dispatch(eventName, data.toString())
-        if (!completed) onEvent(OpenAiResponsesEvent.Completed(null))
+        // EOF without response.completed or [DONE] is an interrupted stream.
     }
 
     private fun parseResult(root: JsonObject): OpenAiResponsesResult {
