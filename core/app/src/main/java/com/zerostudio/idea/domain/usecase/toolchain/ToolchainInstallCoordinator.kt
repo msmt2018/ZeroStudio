@@ -8,12 +8,8 @@ package com.zerostudio.idea.domain.usecase.toolchain
 import android.content.Context
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
-import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
-import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.rootfs.RootfsSessionBootstrapper
 import com.zerostudio.idea.terminal.rootfs.RootfsSessionLaunchConfig
 import com.zerostudio.idea.terminal.terminal.TerminalSession
-import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.utils.Environment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -60,24 +56,22 @@ class ToolchainInstallCoordinator(context: Context) {
   suspend fun install(
     tasks: List<SdkTreeNode>,
     options: ToolchainInstallOptions,
-    workingMode: Int,
-    backendId: String,
+    prepareRootfs: suspend (String?, Map<String, String>, (Float) -> Unit, (String) -> Unit, (Long, Long) -> Unit, (String) -> Unit) -> RootfsSessionLaunchConfig,
+    isRootfsInstalled: suspend () -> Boolean,
     createSession: suspend (RootfsSessionLaunchConfig) -> TerminalSession,
     onProgress: (Float) -> Unit,
     onPhase: (ToolchainDeploymentPhase) -> Unit = {},
     onDownloadProgress: (Long, Long) -> Unit = { _, _ -> },
     onLog: (String) -> Unit
   ): TerminalSession {
-    require(workingMode in ROOTFS_MODES) { "Onboarding installation requires an Ubuntu or Debian Rootfs mode." }
     require(tasks.isNotEmpty()) { "SDK manifest returned no installable components." }
 
     withContext(Dispatchers.IO) {
-      TerminalRuntimeBootstrap.ensureInitialized(appContext)
       Environment.init(appContext)
-      Rootfs.ensureDevelopmentEnvironment()
+      ensureDevelopmentEnvironment()
     }
 
-    val developmentDirectory = Rootfs.developmentEnvironmentDir
+    val developmentDirectory = File(appContext.filesDir.parentFile ?: error("Unable to resolve application data directory"), "dev-environment")
     val successMarker = File(developmentDirectory, ".onboarding-install.done")
     val errorMarker = File(developmentDirectory, ".onboarding-install.error")
     val progressMarker = File(developmentDirectory, ".onboarding-install.progress")
@@ -117,39 +111,34 @@ class ToolchainInstallCoordinator(context: Context) {
 
     onPhase(ToolchainDeploymentPhase.PREPARING_RUNTIME)
     onLog("[rootfs] Preparing the selected terminal runtime and Rootfs archive")
-    val launch = RootfsSessionBootstrapper(appContext).prepare(
-      workingMode = workingMode,
-      backendId = backendId,
-      rootfsCommand = "/bin/bash /opt/zerostudio/onboarding-install.sh",
-      extraEnvironmentOverrides = mapOf(
+    val launch = prepareRootfs(
+      "/bin/bash /opt/zerostudio/onboarding-install.sh",
+      mapOf(
         "TERMIX_INSTALL_GIT" to if (options.installGit) "1" else "0",
         "TERMIX_INSTALL_SSH" to if (options.installSsh) "1" else "0",
-        "TERMIX_APPLY_CMAKE_PATCH" to if (options.applyCmakePatch) "1" else "0"
+        "TERMIX_APPLY_CMAKE_PATCH" to if (options.applyCmakePatch) "1" else "0",
       ),
-      onProgress = { progress -> onProgress((progress * 0.22f).coerceIn(0f, 0.22f)) },
-      onStage = { stage ->
+      { progress -> onProgress((progress * 0.22f).coerceIn(0f, 0.22f)) },
+      { stage ->
         onPhase(
           when (stage) {
             "DOWNLOADING_RUNTIME" -> ToolchainDeploymentPhase.DOWNLOADING_RUNTIME
             "DOWNLOADING_ROOTFS" -> ToolchainDeploymentPhase.DOWNLOADING_ROOTFS
             "VERIFYING_ROOTFS" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS
-            "INSTALLING_ROOTFS" -> ToolchainDeploymentPhase.EXTRACTING_ROOTFS
-            "INITIALIZING_ROOTFS" -> ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             "EXTRACTING_ROOTFS" -> ToolchainDeploymentPhase.EXTRACTING_ROOTFS
             "ACTIVATING_ROOTFS" -> ToolchainDeploymentPhase.ACTIVATING_ROOTFS
             "CONFIGURING_APT" -> ToolchainDeploymentPhase.CONFIGURING_APT
             "INSTALLING_BASE_PACKAGES" -> ToolchainDeploymentPhase.INSTALLING_BASE_PACKAGES
             "VERIFYING_ROOTFS_RUNTIME" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS_RUNTIME
             "REGISTERING_ENVIRONMENT" -> ToolchainDeploymentPhase.REGISTERING_ENVIRONMENT
-            "CREATING_PTY" -> ToolchainDeploymentPhase.CREATING_PTY
+            "ROOTFS_READY" -> ToolchainDeploymentPhase.CREATING_PTY
+            "INITIALIZING_ROOTFS" -> ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             else -> ToolchainDeploymentPhase.PREPARING_RUNTIME
           }
         )
       },
-      onDownloadProgress = { sample ->
-        onDownloadProgress(sample.downloadedBytes, sample.totalBytes)
-      },
-      onLog = onLog
+      { downloaded, total -> onDownloadProgress(downloaded, total) },
+      onLog,
     )
 
     onPhase(ToolchainDeploymentPhase.CREATING_PTY)
@@ -206,7 +195,7 @@ class ToolchainInstallCoordinator(context: Context) {
     }
 
     val verification = withContext(Dispatchers.IO) {
-      Rootfs.isFilesDownloaded(workingMode) to SdkChecker.verifyRequired()
+      isRootfsInstalled() to SdkChecker.verifyRequired()
     }
     check(verification.first) { "Rootfs bootstrap finished without producing a valid ready marker." }
     check(verification.second) {
@@ -219,17 +208,21 @@ class ToolchainInstallCoordinator(context: Context) {
     return session
   }
 
-  private companion object {
-    const val INSTALL_TIMEOUT_MILLIS = 2 * 60 * 60 * 1000L
-    const val SESSION_EXIT_GRACE_MILLIS = 5_000L
-    const val SESSION_START_GRACE_MILLIS = 15_000L
-    const val POLL_INTERVAL_MILLIS = 300L
-
-    val ROOTFS_MODES = setOf(
-      WorkingMode.UBUNTU,
-      WorkingMode.UBUNTU_ROOT,
-      WorkingMode.DEBIAN,
-      WorkingMode.DEBIAN_ROOT
-    )
+  private fun ensureDevelopmentEnvironment() {
+    val prefix = appContext.filesDir.parentFile ?: error("Unable to resolve application data directory")
+    val developmentDirectory = File(prefix, "dev-environment")
+    listOf("bin", "jdk", "android-sdk", "rustup", "cargo", "gradle", "sdkman", "env.d", "env.d/sessions")
+      .forEach { name ->
+        val directory = File(developmentDirectory, name)
+        check(directory.isDirectory || directory.mkdirs()) { "Unable to create shared development directory: ${'$'}directory" }
+      }
+    val bashrc = File(developmentDirectory, "bashrc")
+    if (!bashrc.isFile) {
+      bashrc.writeText(
+        "if [ -f \"${'$'}HOME/.bashrc\" ]; then . \"${'$'}HOME/.bashrc\"; fi\n" +
+          "export SDKMAN_DIR=\"${'$'}{SDKMAN_DIR:-/opt/zerostudio/sdkman}\"\n" +
+          "if [ -s \"${'$'}SDKMAN_DIR/bin/sdkman-init.sh\" ]; then . \"${'$'}SDKMAN_DIR/bin/sdkman-init.sh\"; fi\n"
+      )
+    }
   }
 }
