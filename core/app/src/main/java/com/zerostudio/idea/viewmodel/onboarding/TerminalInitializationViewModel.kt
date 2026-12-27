@@ -13,7 +13,6 @@ import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.service.TerminalSessionController
 import com.zerostudio.idea.terminal.ui.components.EmbeddedTerminalClient
 import com.zerostudio.idea.terminal.terminal.TerminalSession
-import com.zerostudio.idea.terminal.rootfs.RootfsSessionBootstrapper
 import com.zerostudio.idea.terminal.rootfs.RootfsSessionLaunchConfig
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
@@ -21,7 +20,6 @@ import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import me.zerostudio.rootfscatalog.RootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
-import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -33,6 +31,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.io.File
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
+import com.zerostudio.idea.terminal.runtime.api.DeploymentTaskId
+import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
+import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeClient
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
+import kotlinx.coroutines.flow.collect
 
 data class OnboardingRootfsDistro(
   val id: String,
@@ -61,7 +67,9 @@ data class TerminalInitializationUiState(
   val isPreparingRootfs: Boolean = false,
   val preparationProgress: Float = 0f,
   val preparationLogs: List<String> = emptyList(),
-  val error: String? = null
+  val error: String? = null,
+  val deploymentPhase: DeploymentPhase = DeploymentPhase.IDLE,
+  val deploymentMessage: String = ""
 )
 
 class TerminalInitializationViewModel(application: Application) : AndroidViewModel(application) {
@@ -79,6 +87,28 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     val recommended: Boolean
   )
 
+  private data class ResolvedRootfsArtifact(
+    val rootfsId: RootfsId,
+    val distribution: String,
+    val release: String,
+    val architecture: String,
+    val archiveUrl: String,
+    val archiveFileName: String,
+  )
+
+  private fun resolveSelectedArtifact(state: TerminalInitializationUiState): ResolvedRootfsArtifact? {
+    val artifact = UbuntuRootfsCatalog.resolve(state.selectedVersion, Build.SUPPORTED_ABIS) ?: return null
+    val catalogEntry = catalogEntries.firstOrNull { it.url == state.selectedVersion }
+    val rootfsId = runCatching { RootfsId(artifact.rootfsId) }.getOrNull() ?: return null
+    return ResolvedRootfsArtifact(
+      rootfsId = rootfsId,
+      distribution = catalogEntry?.distribution ?: artifact.distribution,
+      release = catalogEntry?.release ?: artifact.release,
+      architecture = catalogEntry?.architecture ?: artifact.architecture.ubuntuArchiveAbi,
+      archiveUrl = catalogEntry?.url ?: artifact.downloadUrl,
+      archiveFileName = artifact.localArchiveFileName,
+    )
+  }
   private fun versionOptions(distribution: String): List<VersionOption> {
     val sourceIds = if (distribution == "ubuntu") {
       listOf(RootfsCatalog.UBUNTU_WSL_STANDARD, RootfsCatalog.UBUNTU_BASE_MINIMAL)
@@ -173,6 +203,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   private var monitorJob: Job? = null
   private var refreshGeneration: Long = 0L
 
+  private val deploymentClient = TerminalDeploymentClient(applicationContext)
+  private val runtimeClient = TerminalRuntimeClient(applicationContext)
   private val sessionController = TerminalSessionController(applicationContext)
   private val _terminalSession = MutableStateFlow<TerminalSession?>(null)
   val terminalSession: StateFlow<TerminalSession?> = _terminalSession.asStateFlow()
