@@ -136,7 +136,7 @@ class RuntimeSessionProcessFactoryImpl(
         val expectedStart = record.processStartTimeTicks ?: return@withContext false
         if (processGroupId != pid) return@withContext false
 
-        val isChroot = record.backendId?.let(TerminalBackendId::fromPersistedValue) == TerminalBackendId.CHROOT
+        val isChroot = record.backendId?.let { TerminalBackendId.fromPersistedValue(it) } == TerminalBackendId.CHROOT
         // A missing process group proves that the old process tree is gone,
         // even if the numeric PID has since been reused by an unrelated process.
         if (!isProcessGroupAlive(processGroupId)) {
