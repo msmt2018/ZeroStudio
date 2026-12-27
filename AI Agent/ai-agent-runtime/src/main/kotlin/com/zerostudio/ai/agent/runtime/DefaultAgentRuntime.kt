@@ -269,7 +269,7 @@ class DefaultAgentRuntime(
                             awaitResume(runId)
                             updateStatus(runId, AgentRunStatus.EXECUTING)
                         }
-                        AgentPermissionDecision.ALLOW -> Unit
+                        permission.decision == AgentPermissionDecision.ALLOW -> Unit
                     }
                     emit(runId, AgentEvent.ToolCallStarted(invocationId, descriptorId))
                     val result = withTimeout(tool.descriptor.timeoutMillis) {
