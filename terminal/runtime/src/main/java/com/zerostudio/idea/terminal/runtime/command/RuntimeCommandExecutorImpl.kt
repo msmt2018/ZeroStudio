@@ -45,10 +45,10 @@ class RuntimeCommandExecutorImpl(
     private val completedOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val activeByRootfs = ConcurrentHashMap<String, AtomicInteger>()
     private val closed = AtomicBoolean(false)
+    private val starting = AtomicInteger(0)
     private val lifecycleLock = Any()
 
     override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle {
-        check(!closed.get()) { "Runtime command executor is closed" }
         val commandId = RuntimeCommandId.new()
         val rootfsCounter = activeByRootfs.computeIfAbsent(request.rootfsId.value) { AtomicInteger(0) }
         while (true) {
@@ -58,29 +58,40 @@ class RuntimeCommandExecutorImpl(
             }
             if (rootfsCounter.compareAndSet(current, current + 1)) break
         }
-        val process = try {
-            coordinator.start(commandId, request)
-        } catch (error: Throwable) {
-            rootfsCounter.decrementAndGet()
-            throw error
-        }
-        val run = CommandRun(commandId, request, process, rootfsCounter)
-        try {
-            synchronized(lifecycleLock) {
-                check(!closed.get()) { "Runtime command executor is closed" }
-                check(active.putIfAbsent(commandId.value, run) == null) {
-                    "Duplicate runtime command id"
-                }
-                run.job = scope.launch { supervise(run) }
+        synchronized(lifecycleLock) {
+            if (closed.get()) {
+                rootfsCounter.decrementAndGet()
+                throw IllegalStateException("Runtime command executor is closed")
             }
-        } catch (error: Throwable) {
-            runCatching { coordinator.cancel(commandId) }
-            runCatching { process.terminate(false) }
-            runCatching { process.close() }
-            rootfsCounter.decrementAndGet()
-            throw error
+            starting.incrementAndGet()
         }
-        return run.handle
+        try {
+            val process = try {
+                coordinator.start(commandId, request)
+            } catch (error: Throwable) {
+                rootfsCounter.decrementAndGet()
+                throw error
+            }
+            val run = CommandRun(commandId, request, process, rootfsCounter)
+            try {
+                synchronized(lifecycleLock) {
+                    check(!closed.get()) { "Runtime command executor is closed" }
+                    check(active.putIfAbsent(commandId.value, run) == null) {
+                        "Duplicate runtime command id"
+                    }
+                    run.job = scope.launch { supervise(run) }
+                }
+            } catch (error: Throwable) {
+                runCatching { coordinator.cancel(commandId) }
+                runCatching { process.terminate(false) }
+                runCatching { process.close() }
+                rootfsCounter.decrementAndGet()
+                throw error
+            }
+            return run.handle
+        } finally {
+            starting.decrementAndGet()
+        }
     }
 
     override suspend fun cancel(commandId: RuntimeCommandId) {
@@ -255,7 +266,7 @@ class RuntimeCommandExecutorImpl(
             runCatching { run.process.terminate(false) }
         }
         val drained = withTimeoutOrNull(timeoutMillis) {
-            while (active.isNotEmpty()) delay(25L)
+            while (active.isNotEmpty() || starting.get() > 0) delay(25L)
             true
         } ?: false
         scope.cancel()
