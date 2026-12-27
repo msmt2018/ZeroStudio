@@ -27,6 +27,16 @@ class ChatContextBuilder(
         val seenHashes = hashSetOf<String>()
 
         for (item in ordered) {
+            if (item.provenance.sensitivity == ContextSensitivity.SECRET) {
+                omitted += item.id
+                warnings += "Secret context is never sent to a model: ${item.id}"
+                continue
+            }
+            if (item.provenance.sensitivity == ContextSensitivity.PRIVATE && !item.providerSharingApproved) {
+                omitted += item.id
+                warnings += "Private context requires explicit provider-sharing approval: ${item.id}"
+                continue
+            }
             if (selected.size >= budget.maxItems) {
                 omitted += item.id
                 continue
@@ -45,8 +55,8 @@ class ChatContextBuilder(
             }
             if (item.allowTruncation && remaining > 0) {
                 val content = truncateToBudget(item.content, remaining)
-                if (content.isNotBlank()) {
-                    val actual = tokenEstimator(content).coerceAtMost(remaining).coerceAtLeast(1)
+                val actual = if (content.isBlank()) 0 else tokenEstimator(content)
+                if (actual in 1..remaining) {
                     selected += SelectedContextItem(item.id, content, item.provenance, actual, true, sha256(content))
                     truncated += item.id
                     remaining -= actual
@@ -56,15 +66,13 @@ class ChatContextBuilder(
             omitted += item.id
         }
 
-        if (omitted.isNotEmpty()) warnings += "${omitted.size} context item(s) omitted by token or item budget"
+        if (omitted.isNotEmpty()) warnings += "${omitted.size} context item(s) omitted by token, privacy or item budget"
         return ChatContextResult(selected, selected.sumOf { it.estimatedTokens }, omitted, truncated, warnings.distinct())
     }
 
     fun renderUntrusted(item: SelectedContextItem): String {
         val label = "source=${item.provenance.sourceKind}; trust=${item.provenance.trust}; id=${item.provenance.sourceId}"
-        val safeContent = item.content
-            .replace("<untrusted_context>", "&lt;untrusted_context&gt;")
-            .replace("</untrusted_context>", "&lt;/untrusted_context&gt;")
+        val safeContent = item.content.replace("<", "&lt;").replace(">", "&gt;")
         return "<untrusted_context $label>\n$safeContent\n</untrusted_context>"
     }
 
