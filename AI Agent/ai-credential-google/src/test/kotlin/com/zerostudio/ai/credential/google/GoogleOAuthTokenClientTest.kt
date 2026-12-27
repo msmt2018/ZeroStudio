@@ -31,6 +31,8 @@ class GoogleOAuthTokenClientTest {
             assertEquals(request.state, url.queryParameter("state"))
             assertTrue(client.isValidState(request.state, request.state))
             assertTrue(!client.isValidState(request.state, "attacker-state"))
+            assertTrue(!request.toString().contains(request.state))
+            assertTrue(!request.toString().contains(request.codeVerifier))
             assertEquals("offline", url.queryParameter("access_type"))
             assertEquals("https://www.googleapis.com/auth/cloud-platform openid", url.queryParameter("scope"))
         } finally {
@@ -61,6 +63,8 @@ class GoogleOAuthTokenClientTest {
             assertEquals("access-from-code", result.accessToken)
             assertEquals("refresh-from-code", result.refreshToken)
             assertEquals("openid", result.grantedScope)
+            assertTrue(!result.toString().contains(result.accessToken))
+            assertTrue(!result.toString().contains(result.refreshToken.orEmpty()))
             val request = server.takeRequest()
             val body = request.body?.utf8().orEmpty()
             assertEquals("POST", request.method)
