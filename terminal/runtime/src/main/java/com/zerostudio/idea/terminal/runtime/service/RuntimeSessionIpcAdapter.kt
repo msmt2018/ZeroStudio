@@ -248,7 +248,7 @@ class RuntimeSessionIpcAdapter(
         val id = requireSessionId(request)
         val handle = sessionHandles[id] ?: throw IllegalArgumentException("Unknown session: $id")
         handle.cancel()
-        subscriptions.remove(id)?.job?.cancel()
+        subscriptions.remove(id)?.job?.cancelAndJoin()
         ptyHandles.remove(id)?.close()
         ptyController.close(RuntimeSessionId(id))
         sessionHandles.remove(id)
@@ -356,7 +356,7 @@ class RuntimeSessionIpcAdapter(
         val id = requireSessionId(request)
         val subscription = subscriptions.remove(id)
         if (subscription != null) {
-            subscription.job.cancel()
+            subscription.job.cancelAndJoin()
         } else {
             ptyHandles.remove(id)?.detach()
         }
