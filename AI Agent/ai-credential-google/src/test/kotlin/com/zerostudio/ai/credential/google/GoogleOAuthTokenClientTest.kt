@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -23,10 +24,12 @@ class GoogleOAuthTokenClientTest {
                 redirectUri = "com.example.app:/oauth2redirect",
                 scopes = setOf("https://www.googleapis.com/auth/cloud-platform", "openid")
             )
-            val url = okhttp3.HttpUrl.get(request.authorizationUrl)
+            val url = request.authorizationUrl.toHttpUrl()
             assertEquals("S256", url.queryParameter("code_challenge_method"))
             assertNotNull(url.queryParameter("code_challenge"))
             assertEquals(request.state, url.queryParameter("state"))
+            assertTrue(client.isValidState(request.state, request.state))
+            assertTrue(!client.isValidState(request.state, "attacker-state"))
             assertEquals("offline", url.queryParameter("access_type"))
             assertEquals("https://www.googleapis.com/auth/cloud-platform openid", url.queryParameter("scope"))
         } finally {
