@@ -73,7 +73,7 @@ class OpenAiChatCompletionsProviderTest {
         OpenAiChatCompletionsProvider(
             client,
             ProviderCredentialResolver { "secret-value" }
-        ).stream(profile(), request(), events::add)
+        ).stream(profile(), request()) { events += it }
 
         assertTrue(events.any { it is OpenAiStreamEvent.TextDelta && it.text == "Hello" })
         assertTrue(events.any { it is OpenAiStreamEvent.ReasoningDelta && it.text == "think" })
