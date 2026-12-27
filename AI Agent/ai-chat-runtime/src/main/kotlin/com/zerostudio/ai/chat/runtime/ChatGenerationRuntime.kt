@@ -29,11 +29,11 @@ class ChatGenerationRuntime(
     suspend fun generate(request: StartChatGeneration): ChatGenerationOutcome {
         val conversation = repository.getConversation(request.conversationId)
             ?: throw ChatEntityNotFoundException("Conversation not found: ${request.conversationId.value}")
+        val assistantId = ChatMessageId(request.assistantMessageId ?: ChatMessageId.generate().value)
+        check(repository.getMessage(assistantId) == null) { "Assistant message ID already exists" }
         val initialSequence = nextSequence(request.conversationId)
         val lockAcquired = activeMutex.withLock { activeConversations.add(request.conversationId.value) }
         check(lockAcquired) { "A generation is already active for this conversation" }
-
-        val assistantId = ChatMessageId(request.assistantMessageId ?: ChatMessageId.generate().value)
         var assistant = ChatMessage(
             id = assistantId,
             conversationId = request.conversationId,
