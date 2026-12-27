@@ -366,7 +366,7 @@ public class InMemoryEventBus(
       } ?: return@channelFlow
 
       try {
-        val eventJob = launch {
+        val eventJob = launch(start = CoroutineStart.UNDISPATCHED) {
           activeStream.events.collect { envelope ->
             EventValidation.validateEnvelope(topic, envelope)
             send(envelope)
