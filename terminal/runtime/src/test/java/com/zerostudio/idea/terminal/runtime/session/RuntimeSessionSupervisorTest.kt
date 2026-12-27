@@ -25,6 +25,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.Closeable
+import java.nio.file.Files
+import java.nio.file.Paths
 import java.util.concurrent.ConcurrentHashMap
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -86,7 +88,7 @@ class RuntimeSessionSupervisorTest {
     @Test
     fun failedPtyReattachTerminatesVerifiedOrphanBeforeReleasingLease() = runTest {
         val fixture = Fixture(testScheduler)
-        val processId = ProcessHandle.current().pid().toInt()
+        val processId = Files.readSymbolicLink(Paths.get("/proc/self")).toString().toInt()
         val identity = LinuxProcessIdentityReader.read(processId)
         assertNotNull(identity)
         val actual = requireNotNull(identity)
