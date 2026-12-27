@@ -159,6 +159,12 @@ class DefaultAgentRuntime(
                 gateway.generate(modelRequest).collect { event ->
                     ensureActiveAndWithinLimits(runId, deadline)
                     awaitResume(runId)
+                    if (completed) {
+                        throw AgentExecutionException(
+                            "MODEL_STREAM_PROTOCOL_ERROR",
+                            "Model gateway emitted an event after its completion event"
+                        )
+                    }
                     when (event) {
                         is ChatModelEvent.TextDelta -> {
                             assistantParts += ChatMessagePart.Text(event.text)
@@ -184,7 +190,15 @@ class DefaultAgentRuntime(
                         )
                     }
                 }
-                check(completed) { "Model stream ended without an explicit completion event" }
+                if (!completed) {
+                    throw AgentModelException(
+                        AgentFailure(
+                            "MODEL_STREAM_INCOMPLETE",
+                            "Model stream ended without an explicit completion event",
+                            retryable = true
+                        )
+                    )
+                }
                 if (requestedCalls.isNotEmpty()) {
                     requestedCalls.forEach { call ->
                         assistantParts += ChatMessagePart.ToolCall(
