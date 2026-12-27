@@ -88,36 +88,36 @@ class GeminiChatModelGateway(
                                     retryable = true
                                 )
                             )
-                            return@stream
-                        }
-                        candidate.functionCalls.forEachIndexed { index, call ->
-                            val arguments = call.args as? JsonObject
-                                ?: throw IllegalStateException(
-                                    "Gemini functionCall '${call.name}' did not contain a JSON object"
+                        } else {
+                            candidate.functionCalls.forEachIndexed { index, call ->
+                                val arguments = call.args as? JsonObject
+                                    ?: throw IllegalStateException(
+                                        "Gemini functionCall '${call.name}' did not contain a JSON object"
+                                    )
+                                val callId = "gemini-${candidate.index}-$index"
+                                emit(
+                                    ChatModelEvent.ToolCall(
+                                        callId = callId,
+                                        name = call.name,
+                                        arguments = arguments,
+                                        providerCallId = callId
+                                    )
                                 )
-                            val callId = "gemini-${candidate.index}-$index"
-                            emit(
-                                ChatModelEvent.ToolCall(
-                                    callId = callId,
-                                    name = call.name,
-                                    arguments = arguments,
-                                    providerCallId = callId
+                            }
+                            event.result.usage?.let { usage ->
+                                emit(
+                                    ChatModelEvent.Usage(
+                                        inputTokens = usage.promptTokenCount ?: 0L,
+                                        outputTokens = usage.candidatesTokenCount ?: 0L,
+                                        totalTokens = usage.totalTokenCount
+                                            ?: ((usage.promptTokenCount ?: 0L) + (usage.candidatesTokenCount ?: 0L)),
+                                        cachedInputTokens = usage.cachedContentTokenCount,
+                                        reasoningTokens = usage.thoughtsTokenCount
+                                    )
                                 )
-                            )
+                            }
+                            emit(ChatModelEvent.Completed(candidate.finishReason.toChatFinishReason()))
                         }
-                        event.result.usage?.let { usage ->
-                            emit(
-                                ChatModelEvent.Usage(
-                                    inputTokens = usage.promptTokenCount ?: 0L,
-                                    outputTokens = usage.candidatesTokenCount ?: 0L,
-                                    totalTokens = usage.totalTokenCount
-                                        ?: ((usage.promptTokenCount ?: 0L) + (usage.candidatesTokenCount ?: 0L)),
-                                    cachedInputTokens = usage.cachedContentTokenCount,
-                                    reasoningTokens = usage.thoughtsTokenCount
-                                )
-                            )
-                        }
-                        emit(ChatModelEvent.Completed(candidate?.finishReason.toChatFinishReason()))
                     }
                 }
             }
