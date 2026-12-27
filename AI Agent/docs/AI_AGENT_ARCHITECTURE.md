@@ -38,6 +38,14 @@ Compose Agent UI / Chat UI / Headless Client
 
 The policy gate is outside the model and outside tool implementations. A model response can request an operation, but only the policy engine can authorize its execution.
 
+## 2.1 Chat generation pipeline
+
+`ai-chat-runtime` owns one generation lifecycle per conversation within an application-scoped runtime. It loads persisted history, assembles an explicitly budgeted context snapshot, opens a provider-neutral `ChatModelGateway` stream, and persists the assistant message before consuming events.
+
+The stream contract preserves text deltas, reasoning deltas, tool-call requests, tool results, usage, completion and structured failures as distinct event types. The runtime applies backpressure by awaiting each repository update. A stream is not considered successful unless it emits an explicit completion event. Cancellation is persisted as CANCELLED and rethrown; provider/runtime errors are persisted as FAILED. Tool-call events are recorded only: execution and authorization belong to Agent Runtime and the policy gate, never to chat generation.
+
+Room persistence is supplied by `ai-chat-storage-android`; the chat runtime depends only on the repository contract. Provider adapters implement `ChatModelGateway` bridges without collapsing native protocol differences.
+
 ## 3. Agent run state machine
 
 States: `CREATED`, `CONTEXT_LOADING`, `PLANNING`, `AWAITING_APPROVAL`, `EXECUTING`, `OBSERVING`, `EVALUATING`, `PAUSED`, `CANCELLING`, `SUCCEEDED`, `FAILED`, `CANCELLED`, `LIMIT_REACHED`.
