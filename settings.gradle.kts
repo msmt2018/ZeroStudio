@@ -163,6 +163,8 @@ include(":ai-agent:provider-anthropic")
 project(":ai-agent:provider-anthropic").projectDir = file("AI Agent/ai-provider-anthropic")
 include(":ai-agent:provider-gemini")
 project(":ai-agent:provider-gemini").projectDir = file("AI Agent/ai-provider-gemini")
+include(":ai-agent:provider-vertex")
+project(":ai-agent:provider-vertex").projectDir = file("AI Agent/ai-provider-vertex")
 
 // keep this sorted alphabetically
 include(
