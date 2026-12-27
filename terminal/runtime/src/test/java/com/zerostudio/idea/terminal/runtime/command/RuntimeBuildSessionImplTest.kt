@@ -9,11 +9,16 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandResult
 import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -111,6 +116,28 @@ class RuntimeBuildSessionImplTest {
         assertEquals(RuntimeBuildPhase.CREATED, build.snapshot.value.phase)
     }
 
+    @Test
+    fun closeCancelsActiveCommandWithoutCancellingCallingCoroutine() = runTest {
+        val rootfsId = RootfsId("ubuntu")
+        val executor = BlockingCommandExecutor()
+        val build = RuntimeBuildSessionImpl(
+            rootfsId = rootfsId,
+            commandExecutor = executor,
+            dispatcher = StandardTestDispatcher(testScheduler),
+        )
+        val closer = launch {
+            yield()
+            build.close()
+        }
+
+        val result = build.run(listOf(RuntimeBuildTask("compile", request(rootfsId, "/usr/bin/ninja"))))
+        closer.join()
+
+        assertEquals(RuntimeBuildPhase.CANCELLED, result.phase)
+        assertTrue(executor.cancelled)
+        assertTrue(currentCoroutineContext().isActive)
+    }
+
     private fun request(rootfsId: RootfsId, executable: String) =
         RuntimeCommandRequest(rootfsId = rootfsId, executable = executable)
 
@@ -145,6 +172,44 @@ class RuntimeBuildSessionImplTest {
         override fun observeOutput(commandId: RuntimeCommandId): Flow<RuntimeOutputEvent> = emptyFlow()
 
         override fun observeResult(commandId: RuntimeCommandId): Flow<RuntimeCommandResult> = emptyFlow()
+    }
+
+    private class BlockingCommandExecutor : RuntimeCommandExecutor {
+        private val resultEvents = MutableSharedFlow<RuntimeCommandResult>(replay = 1)
+        private val commandId = RuntimeCommandId("blocking-command")
+        var cancelled: Boolean = false
+            private set
+
+        override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle =
+            object : RuntimeCommandHandle {
+                override val commandId: RuntimeCommandId = this@BlockingCommandExecutor.commandId
+                override val output: Flow<RuntimeOutputEvent> = emptyFlow()
+                override val result: Flow<RuntimeCommandResult> = resultEvents
+                override suspend fun cancel() {
+                    this@BlockingCommandExecutor.cancel(commandId)
+                }
+            }
+
+        override suspend fun cancel(commandId: RuntimeCommandId) {
+            cancelled = true
+            resultEvents.emit(
+                RuntimeCommandResult(
+                    commandId = commandId,
+                    phase = RuntimeExecutionPhase.CANCELLED,
+                    exitStatus = null,
+                    startedAtEpochMillis = 1L,
+                    completedAtEpochMillis = 2L,
+                    stdoutBytes = 0L,
+                    stderrBytes = 0L,
+                    outputTruncated = false,
+                    errorMessage = "cancelled by session close",
+                ),
+            )
+        }
+
+        override fun observeOutput(commandId: RuntimeCommandId): Flow<RuntimeOutputEvent> = emptyFlow()
+
+        override fun observeResult(commandId: RuntimeCommandId): Flow<RuntimeCommandResult> = resultEvents
     }
 
     private class FakeHandle(
