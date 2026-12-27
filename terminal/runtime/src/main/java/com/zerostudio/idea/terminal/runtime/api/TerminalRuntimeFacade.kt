@@ -65,6 +65,13 @@ interface RuntimeBackendApi {
     suspend fun capabilities(backendId: String, rootfsId: RootfsId? = null): RuntimeShellCapabilities
     suspend fun preflight(backendId: String, rootfsId: RootfsId): RuntimeBackendPreflight
     suspend fun authorize(backendId: String, rootfsId: RootfsId, clientId: RuntimeClientId): RuntimeBackendAuthorization
+    suspend fun launch(
+        request: RuntimeSessionRequest,
+        authorization: RuntimeBackendAuthorization? = null,
+    ): RuntimeSessionHandle
+    suspend fun stop(sessionId: RuntimeSessionId)
+    suspend fun cleanup(sessionId: RuntimeSessionId)
+    suspend fun recover(): List<RuntimeSessionSnapshot>
     suspend fun switch(sessionId: RuntimeSessionId, targetBackendId: String): RuntimeSessionHandle
 }
 
