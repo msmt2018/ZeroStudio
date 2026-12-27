@@ -399,7 +399,8 @@ fun OnboardingTerminalScreen(
         text = "配置工具链",
         icon = Icons.AutoMirrored.Rounded.ArrowForward,
         contentDescriptionText = "配置工具链，第 3 页共 5 页",
-        enabled = state.selectedVersion.isNotBlank() && state.selectedBackendId in supportedBackendIds &&\n          (state.selectedBackendId != "chroot" || state.chrootRootAccessConfirmed),
+        enabled = state.selectedVersion.isNotBlank() && state.selectedBackendId in supportedBackendIds &&
+          (state.selectedBackendId != "chroot" || state.chrootRootAccessConfirmed),
         onClick = {
           haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
           onTelemetry("ToggleOn")
