@@ -8,6 +8,6 @@ kotlin {
 
 dependencies {
     api(project(":ai-agent:provider-vertex"))
-    implementation(project(":ai-agent:credential-google"))
+    api(project(":ai-agent:credential-google"))
     testImplementation(libs.tests.junit)
 }
