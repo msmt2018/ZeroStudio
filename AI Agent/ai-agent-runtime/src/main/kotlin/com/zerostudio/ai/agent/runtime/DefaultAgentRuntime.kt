@@ -444,19 +444,23 @@ class DefaultAgentRuntime(
             (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { primitive -> primitive.isString }?.content
                 ?: throw AgentExecutionException("INVALID_TOOL_SCHEMA", "Tool '${toolId.value}' has an invalid root schema type")
         }
-        require(rootType == null || rootType == "object") {
-            "Tool '${toolId.value}' input schema root must be an object"
+        if (rootType != null && rootType != "object") {
+            throw AgentExecutionException("INVALID_TOOL_SCHEMA", "Tool '${toolId.value}' input schema root must be an object")
         }
         val required = schema["required"] as? kotlinx.serialization.json.JsonArray ?: kotlinx.serialization.json.JsonArray(emptyList())
         required.forEach { element ->
             val key = (element as? kotlinx.serialization.json.JsonPrimitive)
                 ?.takeIf { it.isString }?.content
                 ?: throw AgentExecutionException("INVALID_TOOL_SCHEMA", "Tool '${toolId.value}' required entries must be strings")
-            require(key in args) { "Tool '${toolId.value}' is missing required argument '$key'" }
+            if (key !in args) {
+                throw AgentExecutionException("INVALID_TOOL_ARGUMENTS", "Tool '${toolId.value}' is missing required argument '$key'")
+            }
         }
         val properties = schema["properties"] as? kotlinx.serialization.json.JsonObject
         if (schema["additionalProperties"]?.toString() == "false" && properties != null) {
-            require(args.keys.all { it in properties }) { "Tool '${toolId.value}' received an undeclared argument" }
+            if (!args.keys.all { it in properties }) {
+                throw AgentExecutionException("INVALID_TOOL_ARGUMENTS", "Tool '${toolId.value}' received an undeclared argument")
+            }
         }
         properties?.forEach { (key, propertySchema) ->
             val value = args[key] ?: return@forEach
@@ -479,7 +483,9 @@ class DefaultAgentRuntime(
                 "array" -> value is kotlinx.serialization.json.JsonArray
                 else -> true
             }
-            require(valid) { "Tool '${toolId.value}' argument '$key' must be $expected" }
+            if (!valid) {
+                throw AgentExecutionException("INVALID_TOOL_ARGUMENTS", "Tool '${toolId.value}' argument '$key' must be $expected")
+            }
         }
     }
 
