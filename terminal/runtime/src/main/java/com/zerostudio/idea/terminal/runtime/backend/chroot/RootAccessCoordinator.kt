@@ -30,8 +30,11 @@ data class RootAccessResult(
  * The probe command is a constant and contains no caller-controlled input.
  */
 fun interface RootAccessRequester {
-    fun requestRootAccess(userConfirmed: Boolean, timeoutMillis: Long = 60_000L): RootAccessResult
+    fun requestRootAccess(userConfirmed: Boolean, timeoutMillis: Long): RootAccessResult
 }
+
+fun RootAccessRequester.requestRootAccess(userConfirmed: Boolean): RootAccessResult =
+    requestRootAccess(userConfirmed, 60_000L)
 
 class RootAccessCoordinator(
     private val suCandidates: List<File> = DEFAULT_SU_CANDIDATES.map(::File),
