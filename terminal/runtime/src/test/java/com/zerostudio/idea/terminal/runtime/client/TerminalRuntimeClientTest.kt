@@ -243,6 +243,7 @@ class TerminalRuntimeClientTest {
 
         client.close()
         serverThread.quitSafely()
+        Unit
     }
 
     @Test
