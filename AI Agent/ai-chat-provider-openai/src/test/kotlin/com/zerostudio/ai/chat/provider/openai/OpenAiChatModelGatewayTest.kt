@@ -74,6 +74,23 @@ data: {"type":"response.completed","response":{"id":"resp_1","status":"completed
         assertTrue(events.last() == ChatModelEvent.Completed("stop"))
     }
 
+    @Test
+    fun responsesPrematureEofDoesNotEmitSuccessfulCompletion() = runBlocking {
+        val sse = """event: response.output_text.delta
+data: {"type":"response.output_text.delta","delta":"partial"}
+
+"""
+        val gateway = OpenAiChatModelGateway.responses(
+            profile(ProviderProtocol.OPENAI_RESPONSES),
+            OpenAiResponsesProvider(client(sse), { null })
+        )
+
+        val events = gateway.generate(request(ProviderProtocol.OPENAI_RESPONSES)).toList()
+
+        assertTrue(events.any { it == ChatModelEvent.TextDelta("partial") })
+        assertTrue(events.none { it is ChatModelEvent.Completed })
+    }
+
     private fun request(protocol: ProviderProtocol) = ChatModelRequest(
         conversationId = ConversationId("conversation"),
         providerId = "openai",
