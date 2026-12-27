@@ -1,6 +1,5 @@
 package com.zerostudio.ai.chat.provider.gemini
 
-import com.zerostudio.ai.chat.model.ChatMessage
 import com.zerostudio.ai.chat.model.ChatMessagePart
 import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
@@ -50,7 +49,6 @@ class GeminiChatModelGateway(
         try {
             val nativeRequest = toGenerateContentRequest(request)
             val thoughtFragments = ArrayDeque<String>()
-            var functionCallSequence = 0
             provider.stream(profile, nativeRequest) { event ->
                 when (event) {
                     is GeminiStreamEvent.CandidateChunk -> {
@@ -76,28 +74,37 @@ class GeminiChatModelGateway(
                             }
                         }
                     }
-                    is GeminiStreamEvent.FunctionCall -> {
-                        if (event.candidateIndex == PRIMARY_CANDIDATE_INDEX) {
-                            val arguments = event.call.args as? JsonObject
-                                ?: throw IllegalStateException(
-                                    "Gemini functionCall '${event.call.name}' did not contain a JSON object"
-                                )
-                            val callId = "gemini-${event.candidateIndex}-${functionCallSequence++}"
-                            emit(
-                                ChatModelEvent.ToolCall(
-                                    callId = callId,
-                                    name = event.call.name,
-                                    arguments = arguments,
-                                    providerCallId = callId
-                                )
-                            )
-                        }
-                    }
+                    is GeminiStreamEvent.FunctionCall -> Unit
                     is GeminiStreamEvent.Usage -> Unit
                     is GeminiStreamEvent.ProviderEvent -> Unit
                     is GeminiStreamEvent.Completed -> {
                         val candidate = event.result.candidates
                             .firstOrNull { it.index == PRIMARY_CANDIDATE_INDEX }
+                        if (candidate?.finishReason.isNullOrBlank()) {
+                            emit(
+                                ChatModelEvent.Failed(
+                                    code = "GEMINI_INCOMPLETE_STREAM",
+                                    message = "Gemini stream completed without a finishReason for the primary candidate",
+                                    retryable = true
+                                )
+                            )
+                            return@stream
+                        }
+                        candidate.functionCalls.forEachIndexed { index, call ->
+                            val arguments = call.args as? JsonObject
+                                ?: throw IllegalStateException(
+                                    "Gemini functionCall '${call.name}' did not contain a JSON object"
+                                )
+                            val callId = "gemini-${candidate.index}-$index"
+                            emit(
+                                ChatModelEvent.ToolCall(
+                                    callId = callId,
+                                    name = call.name,
+                                    arguments = arguments,
+                                    providerCallId = callId
+                                )
+                            )
+                        }
                         event.result.usage?.let { usage ->
                             emit(
                                 ChatModelEvent.Usage(
