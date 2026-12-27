@@ -59,6 +59,21 @@ class RuntimeShellProviderTest {
     }
 
     @Test
+    fun failedStartReleasesPreRegisteredSessionEventStream() = runTest {
+        val transport = FakeTransport(failStart = true)
+
+        val result = runCatching {
+            RuntimeShellProvider(transport).open(
+                RuntimeShellRequest(rootfsId = RootfsId("ubuntu"), sessionId = "shell-start-failure"),
+            )
+        }
+
+        assertTrue(result.isFailure)
+        assertTrue(transport.released)
+        assertFalse(transport.stopped)
+    }
+
+    @Test
     fun failedSubscriptionStopsPartiallyCreatedSession() = runTest {
         val transport = FakeTransport(failSubscribe = true)
 
@@ -93,6 +108,7 @@ class RuntimeShellProviderTest {
 
     private class FakeTransport(
         private val failSubscribe: Boolean = false,
+        private val failStart: Boolean = false,
     ) : RuntimeShellTransport {
         var started: TerminalSessionStartRequest? = null
         var subscribed = false
@@ -105,6 +121,7 @@ class RuntimeShellProviderTest {
         var lastSignal: Int? = null
 
         override suspend fun start(request: TerminalSessionStartRequest): TerminalSessionStartResult {
+            if (failStart) error("start failed")
             started = request
             return TerminalSessionStartResult(request.sessionId, 100, 100)
         }
