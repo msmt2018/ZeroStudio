@@ -245,7 +245,7 @@ class GeminiGenerateContentProvider(
         }
         if (data.isNotEmpty()) dispatch(data.toString())
         val result = GeminiGenerateContentResult(
-            candidates = candidates.values.map(MutableCandidate::toCandidate),
+            candidates = candidates.values.map { it.toCandidate() },
             promptFeedback = promptFeedback,
             usage = usage,
             modelVersion = modelVersion,
@@ -340,24 +340,22 @@ class GeminiGenerateContentProvider(
     private fun kotlinx.serialization.json.JsonPrimitive.intOrNullCompat(): Int? =
         content.toIntOrNull()
 
-    private data class MutableCandidate(
-        val index: Int,
-        var role: String? = null,
-        val parts: MutableList<JsonElement> = mutableListOf(),
-        var finishReason: String? = null,
-        var finishMessage: String? = null,
-        var safetyRatings: JsonArray? = null,
+    private inner class MutableCandidate(val index: Int) {
+        var role: String? = null
+        val parts: MutableList<JsonElement> = mutableListOf()
+        var finishReason: String? = null
+        var finishMessage: String? = null
+        var safetyRatings: JsonArray? = null
         val rawChunks: MutableList<JsonObject> = mutableListOf()
-    ) {
         fun toCandidate(): GeminiCandidate {
             val allParts = parts.toList()
             val calls = allParts.mapNotNull { part ->
-                val obj = part.objectOrNullLocal() ?: return@mapNotNull null
-                obj.objectValueLocal("functionCall")?.let { call ->
+                val obj = part.objectOrNull() ?: return@mapNotNull null
+                obj.objectValue("functionCall")?.let { call ->
                     GeminiFunctionCall(
-                        name = call.stringLocal("name").orEmpty(),
+                        name = call.string("name").orEmpty(),
                         args = call["args"],
-                        thoughtSignature = obj.stringLocal("thoughtSignature"),
+                        thoughtSignature = obj.string("thoughtSignature"),
                         raw = call
                     )
                 }
@@ -366,7 +364,7 @@ class GeminiGenerateContentProvider(
                 index = index,
                 role = role,
                 parts = allParts,
-                text = allParts.mapNotNull { it.objectOrNullLocal()?.stringLocal("text") }.joinToString(""),
+                text = allParts.mapNotNull { it.objectOrNull()?.string("text") }.joinToString(""),
                 functionCalls = calls,
                 finishReason = finishReason,
                 finishMessage = finishMessage,
