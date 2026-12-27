@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,8 +35,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Process abstraction implemented by the PTY/backend integration layer.
  *
- * close() releases descriptors and stream readers. terminate() is the explicit
- * process-stop operation and must not be implemented as a host-shell fallback.
+ * awaitExit() must be safe for concurrent callers and complete only after the
+ * process has actually exited. close() releases descriptors/readers but does not
+ * imply process death. terminate() must never use a host-shell fallback.
  */
 interface RuntimeSessionProcess : Closeable {
     val identity: LinuxProcessIdentity
@@ -249,6 +251,7 @@ class RuntimeSessionSupervisor(
     private fun monitor(session: ActiveSession) {
         session.monitorJob?.cancel()
         session.monitorJob = scope.launch {
+            var processExitConfirmed = false
             try {
                 val timeout = session.request?.resourcePolicy?.maxExecutionDurationMillis
                 val completed = if (timeout != null) {
@@ -256,7 +259,7 @@ class RuntimeSessionSupervisor(
                 } else {
                     ProcessExit(session.process.awaitExit())
                 }
-                if (completed == null) {
+                val exit = if (completed == null) {
                     runCatching { session.process.terminate(graceful = false) }
                     val current = session.machine.snapshot.value
                     if (current.isActive) {
@@ -267,20 +270,23 @@ class RuntimeSessionSupervisor(
                         )
                     }
                     updateFromMachine(session, exitStatus = null)
+                    ProcessExit(session.process.awaitExit())
                 } else {
-                    val current = session.machine.snapshot.value
-                    if (current.phase == TerminalSessionPhase.RUNNING ||
-                        current.phase == TerminalSessionPhase.STOPPING ||
-                        current.phase == TerminalSessionPhase.FAILED
-                    ) {
-                        session.machine.markTerminated(
-                            session.record.sessionId,
-                            completed.exitCode,
-                            "Runtime process exited",
-                        )
-                    }
-                    updateFromMachine(session, exitStatus = completed.exitCode)
+                    completed
                 }
+                processExitConfirmed = true
+                val current = session.machine.snapshot.value
+                if (current.phase == TerminalSessionPhase.RUNNING ||
+                    current.phase == TerminalSessionPhase.STOPPING ||
+                    current.phase == TerminalSessionPhase.FAILED
+                ) {
+                    session.machine.markTerminated(
+                        session.record.sessionId,
+                        exit.exitCode,
+                        "Runtime process exited",
+                    )
+                }
+                updateFromMachine(session, exitStatus = exit.exitCode)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
@@ -295,8 +301,42 @@ class RuntimeSessionSupervisor(
                     }
                 }
                 updateFromMachine(session, errorCode = "SESSION_MONITOR_FAILED", errorMessage = error.message)
+                if (!processExitConfirmed) {
+                    awaitExitBeforeRelease(session)
+                    processExitConfirmed = true
+                }
             } finally {
-                cleanup(session)
+                if (processExitConfirmed) cleanup(session)
+            }
+        }
+    }
+
+    /**
+     * A failed wait must never release the Rootfs lease. Retry the backend's
+     * process wait until actual exit is observed; this deliberately prefers a
+     * retained lease over exposing a live process to Rootfs mutation.
+     */
+    private suspend fun awaitExitBeforeRelease(session: ActiveSession) {
+        while (true) {
+            try {
+                val exitCode = session.process.awaitExit()
+                val current = session.machine.snapshot.value
+                if (current.phase == TerminalSessionPhase.RUNNING ||
+                    current.phase == TerminalSessionPhase.STOPPING ||
+                    current.phase == TerminalSessionPhase.FAILED
+                ) {
+                    session.machine.markTerminated(
+                        session.record.sessionId,
+                        exitCode,
+                        "Runtime process exit confirmed after monitor recovery",
+                    )
+                }
+                updateFromMachine(session, exitStatus = exitCode)
+                return
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                delay(PROCESS_WAIT_RETRY_MILLIS)
             }
         }
     }
@@ -313,15 +353,10 @@ class RuntimeSessionSupervisor(
             ProcessExit(session.process.awaitExit())
         }
         if (completed == null) {
+            // The monitor remains the sole authority that confirms process death
+            // and releases the Rootfs lease after SIGKILL has taken effect.
             runCatching { session.process.terminate(graceful = false) }
         }
-        val exitStatus = completed?.exitCode
-        val latest = session.machine.snapshot.value
-        if (latest.phase == TerminalSessionPhase.STOPPING) {
-            session.machine.markTerminated(session.record.sessionId, exitStatus, reason)
-        }
-        updateFromMachine(session, exitStatus = exitStatus)
-        cleanup(session)
     }
 
     private suspend fun cleanup(session: ActiveSession) {
@@ -492,5 +527,6 @@ class RuntimeSessionSupervisor(
 
     private companion object {
         const val STOP_GRACE_MILLIS = 2_000L
+        const val PROCESS_WAIT_RETRY_MILLIS = 1_000L
     }
 }
