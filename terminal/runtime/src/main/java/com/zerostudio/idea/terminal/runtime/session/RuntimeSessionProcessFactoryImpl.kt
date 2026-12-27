@@ -35,7 +35,7 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-interface RuntimeBackendAuthorizationVerifier {
+fun interface RuntimeBackendAuthorizationVerifier {
     fun isAuthorized(token: String, request: RuntimeSessionRequest, rootfs: InstalledRootfs): Boolean
 
     fun isCommandAuthorized(
