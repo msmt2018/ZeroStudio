@@ -35,8 +35,15 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
-fun interface RuntimeBackendAuthorizationVerifier {
+interface RuntimeBackendAuthorizationVerifier {
     fun isAuthorized(token: String, request: RuntimeSessionRequest, rootfs: InstalledRootfs): Boolean
+
+    fun isCommandAuthorized(
+        token: String,
+        commandId: RuntimeCommandId,
+        request: RuntimeCommandRequest,
+        rootfs: InstalledRootfs,
+    ): Boolean = false
 }
 
 object DenyRuntimeBackendAuthorization : RuntimeBackendAuthorizationVerifier {
@@ -148,11 +155,14 @@ class RuntimeSessionProcessFactoryImpl(
         val backendId = TerminalBackendId.fromPersistedValue(backendValue)
             ?: throw TerminalBackendException.UnsupportedBackend(backendValue)
         val backend = backendRegistry.require(backendId)
-        if (backendId.requiresRoot) {
-            throw TerminalBackendException.PermissionRequired(
-                "Chroot command execution is disabled until command-scoped authorization is implemented",
-            )
-        }
+        val rootConfirmed = if (backendId.requiresRoot) {
+            val token = request.backendAuthorizationToken
+                ?: throw TerminalBackendException.PermissionRequired("Chroot command requires a verified authorization token")
+            if (!authorizationVerifier.isCommandAuthorized(token, commandId, request, rootfs)) {
+                throw TerminalBackendException.PermissionRequired("Chroot command authorization token is invalid or expired")
+            }
+            true
+        } else false
         val commandSessionId = "cmd_" + commandId.value.replace('-', '_')
         val environment = LinkedHashMap<String, String>()
         if (request.environmentInherit) System.getenv().forEach { (key, value) -> environment[key] = value }
@@ -172,7 +182,7 @@ class RuntimeSessionProcessFactoryImpl(
             rows = DEFAULT_ROWS,
             columns = DEFAULT_COLUMNS,
             architecture = rootfs.architecture,
-            rootAccessConfirmed = false,
+            rootAccessConfirmed = rootConfirmed,
             guestCommand = listOf(request.executable) + request.arguments,
             launcherScript = null,
         )
