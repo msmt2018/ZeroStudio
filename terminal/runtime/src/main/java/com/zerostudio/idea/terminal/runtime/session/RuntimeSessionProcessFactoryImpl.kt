@@ -335,7 +335,7 @@ class RuntimeSessionProcessFactoryImpl(
             startedPty = pty
             val identity = identityRef.get()
                 ?: throw IllegalStateException("PTY started without a verifiable Linux process identity")
-            PtyBackedRuntimeSessionProcess(pty, identity, plan, leaderExit, events, backendSessionId)
+            return PtyBackedRuntimeSessionProcess(pty, identity, plan, leaderExit, events, backendSessionId)
         } catch (error: Throwable) {
             runCatching { startedPty?.close() }.onFailure(error::addSuppressed)
             runCatching { plan.cleanupResources() }.onFailure(error::addSuppressed)
@@ -389,7 +389,7 @@ class RuntimeSessionProcessFactoryImpl(
             started = pipe
             val identity = identityRef.get()
                 ?: throw IllegalStateException("Pipe process started without a verifiable Linux process identity")
-            PipeBackedRuntimeCommandProcess(pipe, identity, plan, exit, events, commandSessionId)
+            return PipeBackedRuntimeCommandProcess(pipe, identity, plan, exit, events, commandSessionId)
         } catch (error: Throwable) {
             runCatching { started?.terminate(false) }.onFailure(error::addSuppressed)
             runCatching { started?.close() }.onFailure(error::addSuppressed)
@@ -404,6 +404,8 @@ class RuntimeSessionProcessFactoryImpl(
         const val OUTPUT_REPLAY_FRAMES = 16
         const val OUTPUT_BUFFER_FRAMES = 112
         const val ORPHAN_TERM_GRACE_MILLIS = 5_000L
+        const val PROCESS_GROUP_POLL_MILLIS = 100L
+        const val PROCESS_GROUP_CLEANUP_TIMEOUT_MILLIS = 5_000L
     }
 }
 
