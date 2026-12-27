@@ -24,6 +24,7 @@ import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import me.zerostudio.rootfscatalog.RootfsCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -130,12 +131,24 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     ) terminalPreferences.getString("debian_distribution_version", "bookworm").orEmpty() else terminalPreferences.getString("linux_distribution_version", "24.04").orEmpty()
     val selectedEntry = RootfsCatalog.load(appContext).firstOrNull { it.url == selectedVersion }
     val expectedArchitecture = Build.SUPPORTED_ABIS.firstNotNullOfOrNull(RootfsCatalog::archiveArchitecture)
+    val registry = RootfsRegistry(appContext)
+    val selectedRootfsId = selectedEntry?.let { entry ->
+      val digest = MessageDigest.getInstance("SHA-256")
+        .digest(entry.url.toByteArray(Charsets.UTF_8))
+        .take(6)
+        .joinToString("") { "%02x".format(it) }
+      runCatching {
+        RootfsId("${entry.distribution}-${entry.release}-${entry.profile}-${entry.architecture}-$digest").value
+      }.getOrNull()
+    }
     val rootfsReady = workingMode != OnboardingWorkingMode.ANDROID &&
       expectedArchitecture != null &&
-      RootfsRegistry(appContext).listInstalled().any { installed ->
-        installed.distribution == distribution &&
-          installed.architecture == expectedArchitecture &&
-          (selectedEntry == null || installed.release == selectedEntry.release)
+      if (selectedRootfsId != null) {
+        registry.findInstalled(selectedRootfsId) != null
+      } else {
+        registry.listInstalled().any { installed ->
+          installed.distribution == distribution && installed.architecture == expectedArchitecture
+        }
       }
     rootfsReady &&
       SdkChecker.verifyRequired() &&
