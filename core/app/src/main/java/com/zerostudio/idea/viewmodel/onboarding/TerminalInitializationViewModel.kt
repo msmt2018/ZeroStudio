@@ -13,7 +13,6 @@ import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.ui.onboarding.RuntimeEmbeddedTerminalClient
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRootfsLaunchConfig
-import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import me.zerostudio.rootfscatalog.RootfsCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.io.File
+import java.security.MessageDigest
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
@@ -97,18 +97,26 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   )
 
   private fun resolveSelectedArtifact(state: TerminalInitializationUiState): ResolvedRootfsArtifact? {
-    val artifact = UbuntuRootfsCatalog.resolve(state.selectedVersion, Build.SUPPORTED_ABIS) ?: return null
-    val catalogEntry = catalogEntries.firstOrNull { it.url == state.selectedVersion }
-    val rootfsId = runCatching { RootfsId(artifact.rootfsId) }.getOrNull() ?: return null
+    val entry = catalogEntries.firstOrNull { it.url == state.selectedVersion } ?: return null
+    val digest = MessageDigest.getInstance("SHA-256")
+      .digest(entry.url.toByteArray(Charsets.UTF_8))
+      .take(6)
+      .joinToString("") { "%02x".format(it) }
+    val rootfsIdValue = "${'$'}{entry.distribution}-${'$'}{entry.release}-${'$'}{entry.profile}-${'$'}{entry.architecture}-${'$'}digest"
+      .replace(Regex("[^A-Za-z0-9._-]"), "-")
+    val rootfsId = runCatching { RootfsId(rootfsIdValue) }.getOrNull() ?: return null
+    val archiveUrl = entry.url.substringBefore('?').substringBefore('#')
+    val archiveFileName = archiveUrl.substringAfterLast('/').takeIf { it.isNotBlank() } ?: return null
     return ResolvedRootfsArtifact(
       rootfsId = rootfsId,
-      distribution = catalogEntry?.distribution ?: artifact.distribution,
-      release = catalogEntry?.release ?: artifact.release,
-      architecture = catalogEntry?.architecture ?: artifact.architecture.ubuntuArchiveAbi,
-      archiveUrl = catalogEntry?.url ?: artifact.downloadUrl,
-      archiveFileName = artifact.localArchiveFileName,
+      distribution = entry.distribution,
+      release = entry.release,
+      architecture = entry.architecture,
+      archiveUrl = entry.url,
+      archiveFileName = archiveFileName,
     )
   }
+
   private fun versionOptions(distribution: String): List<VersionOption> {
     val sourceIds = if (distribution == "ubuntu") {
       listOf(RootfsCatalog.UBUNTU_WSL_STANDARD, RootfsCatalog.UBUNTU_BASE_MINIMAL)
@@ -135,16 +143,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
           )
         }
     }.distinctBy(VersionOption::value)
-    if (options.isNotEmpty()) return options
-
-    return UbuntuRootfsCatalog.supportedVersions
-      .filter { value ->
-        if (distribution == "debian") value.startsWith("Debian ", ignoreCase = true)
-        else !value.startsWith("Debian ", ignoreCase = true)
-      }
-      .map { value ->
-        VersionOption(value, value, UbuntuRootfsCatalog.isRecommended(value))
-      }
+    return options
   }
 
   private val ubuntuVersionOptions = versionOptions("ubuntu")
@@ -190,7 +189,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       selectedBackendId = initialBackendId,
       selectedDistroId = initialDistroId,
       selectedVersion = resolveInitialVersion(initialDistro),
-      rootMode = isRootWorkingMode(initialMode)
+      rootMode = isRootWorkingMode(initialMode),
+      error = if (initialDistro.versions.isEmpty()) "没有找到适用于当前设备 ABI 的 Rootfs Catalog 安装条目。" else null,
     )
   )
   val uiState: StateFlow<TerminalInitializationUiState> = _uiState.asStateFlow()
