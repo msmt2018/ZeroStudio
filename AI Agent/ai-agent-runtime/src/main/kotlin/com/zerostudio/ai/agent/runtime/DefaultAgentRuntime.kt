@@ -399,10 +399,6 @@ class DefaultAgentRuntime(
             event = event
         )
         store.append(envelope)
-        store.update(snapshot.copy(
-            sequence = envelope.sequence,
-            updatedAtEpochMillis = envelope.occurredAtEpochMillis
-        ))
     }
 
     private suspend fun finish(runId: AgentRunId, status: AgentRunStatus, summary: String?) {
