@@ -27,6 +27,7 @@ class ChatGenerationRuntime(
     suspend fun generate(request: StartChatGeneration): ChatGenerationOutcome {
         val conversation = repository.getConversation(request.conversationId)
             ?: throw ChatEntityNotFoundException("Conversation not found: ${request.conversationId.value}")
+        val initialSequence = nextSequence(request.conversationId)
         val lockAcquired = activeMutex.withLock { activeConversations.add(request.conversationId.value) }
         check(lockAcquired) { "A generation is already active for this conversation" }
 
@@ -41,7 +42,7 @@ class ChatGenerationRuntime(
             status = ChatMessageStatus.STREAMING,
             providerId = request.providerId,
             modelId = request.modelId,
-            sequence = nextSequence(request.conversationId)
+            sequence = initialSequence
         )
         try {
             repository.upsertMessage(assistant)
@@ -161,7 +162,7 @@ class ChatGenerationRuntime(
     }
 
     private suspend fun nextSequence(conversationId: com.zerostudio.ai.chat.model.ConversationId): Long {
-        val latest = repository.pageMessages(conversationId, MessageQuery(limit = 1)).messages.firstOrNull()
+        val latest = repository.pageMessages(conversationId, MessageQuery(limit = 1)).messages.lastOrNull()
         return (latest?.sequence ?: -1L) + 1L
     }
 
