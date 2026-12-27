@@ -14,7 +14,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -378,10 +377,5 @@ class GeminiGenerateContentProvider(
         private val json = Json { ignoreUnknownKeys = true }
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
-        private fun JsonElement.objectOrNullLocal(): JsonObject? = runCatching { jsonObject }.getOrNull()
-        private fun JsonObject.objectValueLocal(key: String): JsonObject? =
-            this[key]?.let { runCatching { it.jsonObject }.getOrNull() }
-        private fun JsonObject.stringLocal(key: String): String? =
-            this[key]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
     }
 }
