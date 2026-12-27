@@ -45,7 +45,9 @@ class RefreshingCredentialResolver(
         val initial = load(id) ?: return null
         if (initial.metadata.kind != OAUTH_REFRESH_TOKEN_KIND) return initial.secret
 
-        return locks.computeIfAbsent(id) { Mutex() }.withLock {
+        val candidate = Mutex()
+        val lock = locks.putIfAbsent(id, candidate) ?: candidate
+        return lock.withLock {
             val current = load(id) ?: return@withLock null
             if (current.metadata.kind != OAUTH_REFRESH_TOKEN_KIND) return@withLock current.secret
 
@@ -55,8 +57,14 @@ class RefreshingCredentialResolver(
             }
 
             val refreshed = refresher.refresh(current.secret)
-            val lifetimeMillis = Math.multiplyExact(refreshed.expiresInSeconds, MILLIS_PER_SECOND)
-            val expiresAt = Math.addExact(now, lifetimeMillis)
+            if (refreshed.expiresInSeconds > Long.MAX_VALUE / MILLIS_PER_SECOND) {
+                throw IllegalArgumentException("OAuth access-token lifetime is too large")
+            }
+            val lifetimeMillis = refreshed.expiresInSeconds * MILLIS_PER_SECOND
+            if (now > Long.MAX_VALUE - lifetimeMillis) {
+                throw IllegalArgumentException("OAuth access-token expiry overflows epoch time")
+            }
+            val expiresAt = now + lifetimeMillis
             val rotatedRefreshToken = refreshed.rotatedRefreshToken
                 ?.takeIf { it != current.secret }
             if (rotatedRefreshToken != null) {
