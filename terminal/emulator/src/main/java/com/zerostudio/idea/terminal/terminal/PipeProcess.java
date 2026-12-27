@@ -56,7 +56,16 @@ public final class PipeProcess implements Closeable {
         this.stdoutFd = descriptors[2];
         this.stderrFd = descriptors[3];
         this.listener = listener;
-        listener.onStarted(processId, processGroupId);
+        try {
+            listener.onStarted(processId, processGroupId);
+        } catch (Throwable error) {
+            try { Os.kill(-processGroupId, OsConstants.SIGKILL); } catch (ErrnoException ignored) { }
+            JNI.close(stdinFd);
+            JNI.close(stdoutFd);
+            JNI.close(stderrFd);
+            JNI.waitFor(processId);
+            throw error;
+        }
         stdoutReader = reader(Stream.STDOUT, stdoutFd);
         stderrReader = reader(Stream.STDERR, stderrFd);
         waiter = new Thread(this::waitLoop, "ZeroStudio-Pipe-Waiter-" + processId);
@@ -132,7 +141,7 @@ public final class PipeProcess implements Closeable {
         Thread thread = new Thread(() -> {
             byte[] buffer = new byte[BUFFER_SIZE];
             try {
-                while (!closed.get()) {
+                while (true) {
                     int count = JNI.readBytes(fd, buffer, buffer.length);
                     if (count < 0) break;
                     if (count == 0) continue;
@@ -171,11 +180,19 @@ public final class PipeProcess implements Closeable {
                 }
             }
         }
-        try {
-            terminateRemainingGroup();
-        } catch (IOException error) {
-            listener.onError(processId, "Command descendants could not be confirmed dead", error);
-            return;
+        while (true) {
+            try {
+                terminateRemainingGroup();
+                break;
+            } catch (IOException error) {
+                listener.onError(processId, "Command descendants could not be confirmed dead; retaining pipe resources", error);
+                try {
+                    Thread.sleep(1_000L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+            }
         }
         closeStdin();
         closeOutputDescriptors();
@@ -238,28 +255,33 @@ public final class PipeProcess implements Closeable {
     }
 
     @Override
-    public void close() {
+    public void close() throws IOException {
         if (!closed.compareAndSet(false, true)) return;
-        closeStdin();
-        if (isAlive()) {
-            try {
+        try {
+            closeStdin();
+            if (isAlive()) {
                 terminate(true);
                 if (!exited.await(TERM_GRACE_MILLIS, TimeUnit.MILLISECONDS)) {
                     terminate(false);
-                    exited.await(KILL_WAIT_MILLIS, TimeUnit.MILLISECONDS);
+                    if (!exited.await(KILL_WAIT_MILLIS, TimeUnit.MILLISECONDS)) {
+                        throw new IOException("Command process group exit and pipe cleanup were not confirmed");
+                    }
                 }
-            } catch (InterruptedException error) {
-                Thread.currentThread().interrupt();
-                try { terminate(false); } catch (IOException ignored) { }
-                return;
-            } catch (IOException error) {
-                listener.onError(processId, "Unable to stop command process", error);
-                return;
             }
+            if (isAlive()) throw new IOException("Command process exit remains unconfirmed");
+            closeOutputDescriptors();
+            join(stdoutReader);
+            join(stderrReader);
+            join(waiter);
+            if (stdoutReader.isAlive() || stderrReader.isAlive() || waiter.isAlive()) {
+                throw new IOException("Command process reader or waiter thread remains active");
+            }
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            closed.set(false);
+            throw new IOException("Interrupted while closing command process", error);
+        } catch (IOException error) {
+            closed.set(false);
+            throw error;
         }
-        closeOutputDescriptors();
-        join(stdoutReader);
-        join(stderrReader);
-        join(waiter);
-    }
-}
+    }}
