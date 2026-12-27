@@ -10,5 +10,5 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.json)
     testImplementation(libs.tests.junit)
-    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.tests.kotlinx.coroutines.test)
 }
