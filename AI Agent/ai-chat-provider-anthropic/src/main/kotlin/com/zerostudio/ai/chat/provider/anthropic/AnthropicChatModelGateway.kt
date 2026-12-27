@@ -6,6 +6,8 @@ import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.chat.runtime.ChatToolChoice
+import com.zerostudio.ai.chat.runtime.providerToolName
+import com.zerostudio.ai.chat.runtime.agentToolName
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
 import com.zerostudio.ai.chat.runtime.systemPromptWithContext
 import com.zerostudio.ai.provider.anthropic.AnthropicMessagesEvent
@@ -121,7 +123,7 @@ class AnthropicChatModelGateway(
                 .forEach { add(it) }
         }
         val system = systemParts.joinToString("\n\n").takeIf(String::isNotBlank)
-        val messages = toAnthropicMessages(request.messages)
+        val messages = toAnthropicMessages(request)
         require(messages.isNotEmpty()) { "Anthropic Messages requires at least one user or assistant message" }
         return AnthropicMessagesRequest(
             model = request.modelId,
@@ -141,7 +143,7 @@ class AnthropicChatModelGateway(
         if (tools.isEmpty() || toolChoice == ChatToolChoice.NONE) null else buildJsonArray {
             tools.forEach { definition ->
                 add(buildJsonObject {
-                    put("name", definition.name)
+                    put("name", providerToolName(definition.name))
                     put("description", definition.description)
                     put("input_schema", definition.inputSchema)
                 })
@@ -153,7 +155,8 @@ class AnthropicChatModelGateway(
             put("type", if (toolChoice == ChatToolChoice.REQUIRED) "any" else "auto")
         }
 
-    private fun toAnthropicMessages(messages: List<ChatMessage>): JsonArray = buildJsonArray {
+    private fun toAnthropicMessages(request: ChatModelRequest): JsonArray = buildJsonArray {
+        val messages = request.messages
         messages.forEach { message ->
             when (message.role) {
                 ChatMessageRole.SYSTEM, ChatMessageRole.DEVELOPER -> Unit
@@ -199,7 +202,7 @@ class AnthropicChatModelGateway(
                             add(buildJsonObject {
                                 put("type", "tool_use")
                                 put("id", call.callId)
-                                put("name", call.name)
+                                put("name", request.providerToolName(call.name))
                                 put("input", call.arguments)
                             })
                         }
@@ -255,7 +258,7 @@ class AnthropicChatModelGateway(
             val arguments = call?.arguments()
                 ?: block.input.asJsonObject()
                 ?: error("Anthropic tool_use input is not a complete JSON object")
-            emit(ChatModelEvent.ToolCall(id, name, arguments, id))
+            emit(ChatModelEvent.ToolCall(id, request.agentToolName(name), arguments, id))
         }
         result.usage?.let { usage ->
             emit(
