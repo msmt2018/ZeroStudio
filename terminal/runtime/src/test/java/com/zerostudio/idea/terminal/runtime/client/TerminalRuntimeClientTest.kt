@@ -6,6 +6,7 @@ import android.os.HandlerThread
 import android.os.Message
 import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -54,6 +55,43 @@ class TerminalRuntimeClientTest {
         assertEquals(1L, secondEvent.sequence)
         assertTrue(firstEvent.bytes.contentEquals(byteArrayOf(99, 2, 3)))
         assertTrue(secondEvent.bytes.contentEquals(byteArrayOf(1, 2, 3)))
+        client.close()
+    }
+
+    @Test
+    fun clientRoutesSessionLifecycleMessagesThroughSharedFlowEventCore() = runBlocking {
+        val client = newClient()
+        val lifecycleEvents = async(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionDomainEvents(SESSION_ID).take(2).toList()
+        }
+        yield()
+
+        client.dispatchIncomingMessage(
+            Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_STATE).apply {
+                data = Bundle().apply {
+                    putString(RuntimeIpcProtocol.KEY_SESSION_ID, SESSION_ID)
+                    putString(RuntimeIpcProtocol.KEY_PHASE, TerminalSessionPhase.RUNNING.name)
+                    putLong(RuntimeIpcProtocol.KEY_REVISION, 3L)
+                    putInt(RuntimeIpcProtocol.KEY_PROCESS_ID, 321)
+                    putInt(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID, 321)
+                }
+            },
+        )
+        client.dispatchIncomingMessage(
+            Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_EXITED).apply {
+                data = Bundle().apply {
+                    putString(RuntimeIpcProtocol.KEY_SESSION_ID, SESSION_ID)
+                    putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, 0)
+                }
+            },
+        )
+
+        val events = withTimeout(TEST_TIMEOUT_MILLIS) { lifecycleEvents.await() }
+        assertEquals(2, events.size)
+        assertTrue(events[0].payload is com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeDomainEvent.StateChanged)
+        assertTrue(events[1].payload is com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeDomainEvent.Exited)
+        assertEquals(0L, events[0].metadata.sequence?.value)
+        assertEquals(1L, events[1].metadata.sequence?.value)
         client.close()
     }
 
