@@ -49,3 +49,18 @@ Persist actor, decision, tool, normalized target, approval and outcome. Redact t
 ## 8. Failure handling
 
 Fail closed when permission state is unavailable, workspace identity changes, approval expires, schema validation fails, a session lease is lost or a sandbox cannot enforce the requested boundary. Do not silently retry destructive operations.
+
+## 8. Provider credential storage
+
+Provider profiles contain only opaque UUID credential references. Secret values are stored by `:ai-agent:credential` through an AES-GCM encrypted vault; Android uses `:ai-agent:credential-android` with an AES-256 Android Keystore key and an AtomicFile backend under `noBackupFilesDir`.
+
+- Use a fresh 96-bit nonce and 128-bit GCM authentication tag for every write.
+- Bind each ciphertext to its credential UUID as authenticated additional data.
+- Encrypt labels, credential kind, timestamps, expiry and secret together; filenames expose only random UUIDs.
+- Never include credentials in provider JSON, prompts, tool arguments, run events, crash reports or logs.
+- Resolve secrets only at the transport boundary and never retain them beyond the request scope.
+- Expired credentials resolve as unavailable. Key loss, invalidation or corrupt ciphertext must fail closed.
+- Key rotation requires an explicit decrypt-and-reencrypt migration. Never silently replace a missing key when encrypted records already exist.
+- The current ProviderCredentialResolver API returns immutable Strings; zeroization of that returned value cannot be guaranteed. Do not log or cache it. A byte-oriented transport contract is a follow-up hardening item.
+
+Google OAuth token issuance, ADC discovery, service-account authorization and refresh-token lifecycle are separate credential issuers; the vault stores their resulting tokens but does not itself implement the OAuth protocol.
