@@ -284,4 +284,5 @@ public final class PipeProcess implements Closeable {
             closed.set(false);
             throw error;
         }
-    }}
+    }
+}
