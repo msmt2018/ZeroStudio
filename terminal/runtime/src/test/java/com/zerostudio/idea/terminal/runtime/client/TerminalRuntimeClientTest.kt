@@ -1,7 +1,10 @@
 package com.zerostudio.idea.terminal.runtime.client
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
 import android.os.Message
+import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -16,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -159,6 +163,39 @@ class TerminalRuntimeClientTest {
         collectors.forEach { it.cancelAndJoin() }
         assertTrue(client.releaseSessionEvents("session-0"))
         client.close()
+    }
+
+    @Test
+    fun reconnectResubscribesFromLastReceivedSequenceAndPreservesReplay() = runBlocking {
+        val client = newClient()
+        client.observeSessionEvents(SESSION_ID)
+        client.dispatchIncomingMessage(outputMessage(SESSION_ID, 5L, byteArrayOf(5)))
+        client.handleServiceDisconnected()
+
+        val serverThread = HandlerThread("terminal-runtime-client-test-server").apply { start() }
+        val requests = LinkedBlockingQueue<Message>()
+        val serverMessenger = Messenger(object : Handler(serverThread.looper) {
+            override fun handleMessage(message: Message) {
+                requests.offer(Message.obtain(message))
+            }
+        })
+
+        client.handleServiceConnected(serverMessenger.binder)
+        val subscription = withContext(Dispatchers.IO) {
+            requests.poll(TEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+        } ?: error("Runtime client did not restore the session subscription")
+
+        assertEquals(RuntimeIpcProtocol.MSG_SUBSCRIBE_SESSION, subscription.what)
+        assertEquals(SESSION_ID, subscription.data.getString(RuntimeIpcProtocol.KEY_SESSION_ID))
+        assertEquals(5L, subscription.data.getLong(RuntimeIpcProtocol.KEY_LAST_OUTPUT_SEQUENCE))
+
+        val replayed = withTimeout(TEST_TIMEOUT_MILLIS) {
+            client.observeSessionEvents(SESSION_ID).first()
+        } as TerminalRuntimeEvent.Output
+        assertEquals(5L, replayed.sequence)
+
+        client.close()
+        serverThread.quitSafely()
     }
 
     @Test
