@@ -83,6 +83,19 @@ class ModelDiscoveryServiceTest {
     }
 
     @Test
+    fun emptyUpstreamCatalogCannotEraseExistingModels() = runBlocking {
+        val store = InMemoryProviderModelCatalogStore()
+        store.commitDiscovered(provider.id, listOf(model("existing")), 10L)
+        val empty = PagedAdapter(listOf(ModelDiscoveryPage(emptyList())))
+        val service = ModelDiscoveryService(setOf(empty), credentials, store)
+
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { service.synchronize(provider) }
+        }
+        assertEquals(listOf("existing"), store.read(provider.id)!!.models.map { it.modelId })
+    }
+
+    @Test
     fun repeatedPaginationCursorIsRejected() = runBlocking {
         val adapter = PagedAdapter(
             listOf(
