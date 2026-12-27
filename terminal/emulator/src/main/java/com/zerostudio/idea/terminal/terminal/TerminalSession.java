@@ -17,6 +17,7 @@ import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * A terminal session, consisting of a process coupled to a terminal interface.
@@ -80,6 +81,7 @@ public final class TerminalSession extends TerminalOutput {
     private InputStream mExternalOutput;
     private OutputStream mExternalInput;
     private ExternalPtyControl mExternalPtyControl;
+    private final AtomicBoolean mExternalFinishRequested = new AtomicBoolean(false);
 
     /** Control callbacks for a PTY whose process is owned by Terminal Runtime. */
     public interface ExternalPtyControl {
@@ -139,6 +141,7 @@ public final class TerminalSession extends TerminalOutput {
             throw new IllegalArgumentException("External PTY streams and control must not be null");
         }
         mExternalProcess = true;
+        mExternalFinishRequested.set(false);
         mExternalOutput = processOutput;
         mExternalInput = processInput;
         mExternalPtyControl = control;
@@ -185,7 +188,7 @@ public final class TerminalSession extends TerminalOutput {
     public void finishExternalSession(int exitStatus) {
         if (!mExternalProcess) throw new IllegalStateException("This is not an external PTY session");
         synchronized (this) {
-            if (mShellPid == -1) return;
+            if (mShellPid == -1 || !mExternalFinishRequested.compareAndSet(false, true)) return;
         }
         mMainThreadHandler.sendMessage(mMainThreadHandler.obtainMessage(MSG_PROCESS_EXITED, exitStatus));
     }
@@ -441,11 +444,13 @@ public final class TerminalSession extends TerminalOutput {
 
         @Override
         public void handleMessage(Message msg) {
-            int bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false);
-            if (bytesRead > 0) {
+            int bytesRead;
+            boolean screenChanged = false;
+            while ((bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false)) > 0) {
                 mEmulator.append(mReceiveBuffer, bytesRead);
-                notifyScreenUpdate();
+                screenChanged = true;
             }
+            if (screenChanged) notifyScreenUpdate();
 
             if (msg.what == MSG_PROCESS_EXITED) {
                 int exitCode = (Integer) msg.obj;
