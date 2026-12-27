@@ -62,7 +62,6 @@ object RuntimeIpcProtocol {
     const val KEY_BACKEND_AUTHORIZATION_TOKEN = "backend_authorization_token"
     const val KEY_BACKEND_AUTHORIZATION_EXPIRES_AT = "backend_authorization_expires_at"
     const val KEY_CLIENT_ID = "client_id"
-    const val KEY_ROOT_ACCESS_CONFIRMED = "root_access_confirmed"
     const val KEY_GUEST_COMMAND = "guest_command"
     const val KEY_EXECUTABLE = "executable"
     const val KEY_WORKING_DIRECTORY = "working_directory"
