@@ -111,6 +111,21 @@ class VertexAiGeminiProviderTest {
         assertTrue(failure is IllegalArgumentException)
     }
 
+
+    @Test
+    fun credentialResolverSuppliesConfiguredOAuthToken() = runBlocking {
+        val provider = profile().copy(
+            authentication = com.zerostudio.ai.provider.api.ProviderAuthentication(
+                credentialRef = "vertex-access-token-ref"
+            )
+        )
+        val resolver = CredentialResolverVertexAccessTokenProvider { reference ->
+            assertEquals("vertex-access-token-ref", reference)
+            "ya29.access-token"
+        }
+        assertEquals("ya29.access-token", resolver.accessToken(provider))
+    }
+
     private fun request() = GeminiGenerateContentRequest(
         model = "gemini-2.5-flash",
         contents = buildJsonArray {
