@@ -9,14 +9,15 @@ import android.content.Context
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
-import com.zerostudio.idea.terminal.runtime.api.RuntimeBuildPhase
-import com.zerostudio.idea.terminal.runtime.api.RuntimeBuildTask
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildPhase
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildTask
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import com.zerostudio.idea.terminal.runtime.api.RuntimeResourcePolicy
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
 import com.zerostudio.idea.utils.Environment
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
@@ -157,7 +158,7 @@ class ToolchainInstallCoordinator(context: Context) {
           RuntimeOutputStream.STDOUT to LineDecoder(),
           RuntimeOutputStream.STDERR to LineDecoder(),
         )
-        val outputJob: Job = launch(kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+        val outputJob: Job = launch(start = CoroutineStart.UNDISPATCHED) {
           buildSession.events.collect { event ->
             val output = event as? com.zerostudio.idea.terminal.runtime.command.RuntimeBuildEvent.Output
               ?: return@collect
