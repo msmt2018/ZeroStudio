@@ -5,6 +5,8 @@ import com.zerostudio.ai.chat.model.ChatMessage
 import com.zerostudio.ai.chat.model.ChatMessagePart
 import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatGenerationOptions
+import com.zerostudio.ai.chat.runtime.ChatToolChoice
+import com.zerostudio.ai.chat.runtime.ChatToolDefinition
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
@@ -157,7 +159,20 @@ class DefaultAgentRuntime(
                     options = ChatGenerationOptions(
                         temperature = request.metadata["temperature"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull(),
                         maxOutputTokens = request.metadata["maxOutputTokens"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
-                    )
+                    ),
+                    tools = tools.descriptors()
+                        .filter { it.executionMode == AgentToolExecutionMode.INLINE }
+                        .map { descriptor ->
+                            ChatToolDefinition(
+                                name = descriptor.id.value,
+                                description = descriptor.description,
+                                inputSchema = descriptor.inputSchema,
+                                strict = true
+                            )
+                        },
+                    toolChoice = if (tools.descriptors().any {
+                        it.executionMode == AgentToolExecutionMode.INLINE
+                    }) ChatToolChoice.AUTO else ChatToolChoice.NONE
                 )
                 withTimeout((deadline - clock()).coerceAtLeast(1L)) {
                     gateway.generate(modelRequest).collect { event ->
