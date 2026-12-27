@@ -155,6 +155,10 @@ include(":ai-agent:provider-api")
 project(":ai-agent:provider-api").projectDir = file("AI Agent/ai-provider-api")
 include(":ai-agent:provider-discovery")
 project(":ai-agent:provider-discovery").projectDir = file("AI Agent/ai-provider-discovery")
+include(":ai-agent:model-registry")
+project(":ai-agent:model-registry").projectDir = file("AI Agent/ai-model-registry")
+include(":ai-agent:provider-openai")
+project(":ai-agent:provider-openai").projectDir = file("AI Agent/ai-provider-openai")
 
 // keep this sorted alphabetically
 include(
