@@ -22,6 +22,9 @@ import com.zerostudio.idea.terminal.runtime.session.RuntimeSessionRegistry
 import com.zerostudio.idea.terminal.runtime.session.RuntimeSessionSupervisor
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 
 /**
  * Isolated terminal runtime service.
@@ -91,7 +94,15 @@ class TerminalSessionService : Service() {
     override fun onDestroy() {
         if (closed.compareAndSet(false, true)) {
             if (commandIpcAdapterDelegate.isInitialized()) runCatching { commandIpcAdapter.close() }
-            if (commandExecutorDelegate.isInitialized()) runCatching { commandExecutor.close() }
+            if (commandExecutorDelegate.isInitialized()) {
+                runCatching {
+                    runBlocking {
+                        withContext(Dispatchers.IO) {
+                            commandExecutor.shutdown(timeoutMillis = COMMAND_SHUTDOWN_TIMEOUT_MILLIS)
+                        }
+                    }
+                }
+            }
             if (ipcAdapterInitialized()) runCatching { ipcAdapter.close() }
             if (ptyControllerInitialized()) runCatching { ptyController.close() }
             if (supervisorInitialized()) runCatching { supervisor.close() }
@@ -139,5 +150,6 @@ class TerminalSessionService : Service() {
     companion object {
         const val ACTION_START = "com.zerostudio.idea.terminal.runtime.action.START"
         private const val NOTIFICATION_ID = 7301
+        private const val COMMAND_SHUTDOWN_TIMEOUT_MILLIS = 10_000L
     }
 }
