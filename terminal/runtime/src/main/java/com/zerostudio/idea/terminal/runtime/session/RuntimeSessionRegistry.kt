@@ -140,6 +140,7 @@ class RuntimeSessionRegistry(context: Context) : RuntimeSessionRecordStore {
             val valid = pid != null &&
                 expectedStart != null &&
                 actual != null &&
+                actual.processId == pid &&
                 actual.startTimeTicks == expectedStart &&
                 actual.processGroupId == record.processGroupId
             if (!valid) {
