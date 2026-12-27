@@ -143,6 +143,36 @@ class DefaultAgentRuntimeTest {
                 runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
             }
             assertEquals(AgentRunStatus.FAILED, runtime.snapshot(started.runId)!!.status)
+            assertEquals("INVALID_TOOL_ARGUMENTS", runtime.snapshot(started.runId)!!.failure?.code)
+            assertEquals(0, executions.get())
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun missingCapabilityGrantFailsClosed() = runBlocking {
+        val executions = AtomicInteger()
+        val gateway = ChatModelGateway {
+            flow {
+                emit(ChatModelEvent.ToolCall(
+                    "call-no-capability", "workspace.read",
+                    buildJsonObject { put("path", "README.md") }
+                ))
+                emit(ChatModelEvent.Completed("tool_calls"))
+            }
+        }
+        val runtime = runtime(
+            gateway,
+            toolExecutor = { executions.incrementAndGet() },
+            grantCapabilities = false
+        )
+        try {
+            val started = runtime.start(request())
+            withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            assertEquals("TOOL_CAPABILITY_NOT_GRANTED", runtime.snapshot(started.runId)!!.failure?.code)
             assertEquals(0, executions.get())
         } finally {
             runtime.close()
@@ -152,7 +182,8 @@ class DefaultAgentRuntimeTest {
     private fun runtime(
         gateway: ChatModelGateway,
         toolExecutor: () -> Unit,
-        permissionDecision: AgentPermissionDecision = AgentPermissionDecision.ALLOW
+        permissionDecision: AgentPermissionDecision = AgentPermissionDecision.ALLOW,
+        grantCapabilities: Boolean = true
     ): DefaultAgentRuntime {
         val toolDescriptor = AgentToolDescriptor(
             id = AgentToolId("workspace.read"),
@@ -195,7 +226,11 @@ class DefaultAgentRuntimeTest {
         val permissionGate = object : AgentPermissionGate {
             override suspend fun evaluate(request: AgentPermissionRequest) =
                 when (permissionDecision) {
-                    AgentPermissionDecision.ALLOW -> AgentPermissionResult(AgentPermissionDecision.ALLOW, "Allowed", grantedCapabilities = toolDescriptor.requiredCapabilities)
+                    AgentPermissionDecision.ALLOW -> AgentPermissionResult(
+                        AgentPermissionDecision.ALLOW,
+                        "Allowed",
+                        grantedCapabilities = if (grantCapabilities) toolDescriptor.requiredCapabilities else emptySet()
+                    )
                     AgentPermissionDecision.DENY -> AgentPermissionResult(AgentPermissionDecision.DENY, "Denied by test")
                     AgentPermissionDecision.REQUIRE_APPROVAL -> AgentPermissionResult(
                         AgentPermissionDecision.REQUIRE_APPROVAL,
