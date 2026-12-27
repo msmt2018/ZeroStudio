@@ -160,7 +160,10 @@ class RuntimeSessionSupervisor(
         val expectedStart = requireNotNull(record.processStartTimeTicks)
         val pid = requireNotNull(record.processId)
         val currentIdentity = LinuxProcessIdentityReader.read(pid)
-        if (currentIdentity == null || currentIdentity.startTimeTicks != expectedStart) {
+        if (currentIdentity == null ||
+            currentIdentity.startTimeTicks != expectedStart ||
+            currentIdentity.processGroupId != record.processGroupId
+        ) {
             val orphaned = record.copy(
                 phase = TerminalSessionPhase.ORPHANED,
                 updatedAtEpochMillis = clock(),
