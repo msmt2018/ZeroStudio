@@ -137,7 +137,7 @@ class RuntimeSessionProcessFactoryImpl(
     ): RuntimeSessionProcess {
         val identityRef = AtomicReference<LinuxProcessIdentity?>()
         val leaderExit = CompletableDeferred<Int>()
-        val events = MutableSharedFlow<RuntimeSessionProcessEvent>(extraBufferCapacity = OUTPUT_BUFFER_FRAMES)
+        val events = MutableSharedFlow<RuntimeSessionProcessEvent>(replay = OUTPUT_REPLAY_FRAMES, extraBufferCapacity = OUTPUT_BUFFER_FRAMES)
         var startedPty: PtyProcess? = null
         try {
             val pty = PtyProcess.start(
@@ -187,7 +187,8 @@ class RuntimeSessionProcessFactoryImpl(
     private companion object {
         const val DEFAULT_ROWS = 24
         const val DEFAULT_COLUMNS = 80
-        const val OUTPUT_BUFFER_FRAMES = 128
+        const val OUTPUT_REPLAY_FRAMES = 16
+        const val OUTPUT_BUFFER_FRAMES = 112
     }
 }
 
