@@ -13,7 +13,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.atomic.AtomicInteger
@@ -197,7 +196,7 @@ class DefaultAgentRuntimeTest {
                         "Approval required",
                         approvalId = "approval-test",
                         expiresAtEpochMillis = System.currentTimeMillis() + 2_000,
-                        grantedCapabilities = descriptor.requiredCapabilities
+                        grantedCapabilities = toolDescriptor.requiredCapabilities
                     )
                 }
         }
