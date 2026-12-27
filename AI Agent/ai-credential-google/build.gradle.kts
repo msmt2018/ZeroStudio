@@ -12,7 +12,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.google.auth.library.oauth2.http)
+    api(libs.google.auth.library.oauth2.http)
     testImplementation(libs.tests.junit)
     testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
 }
