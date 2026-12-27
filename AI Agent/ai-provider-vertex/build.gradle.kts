@@ -10,7 +10,6 @@ kotlin {
 dependencies {
     api(project(":ai-agent:provider-api"))
     api(project(":ai-agent:provider-gemini"))
-    implementation(project(":ai-agent:credential-google"))
     implementation(libs.okhttp)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.serialization.json)
