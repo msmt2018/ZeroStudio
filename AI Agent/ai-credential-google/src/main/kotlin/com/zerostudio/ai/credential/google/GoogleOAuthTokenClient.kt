@@ -54,7 +54,10 @@ data class GoogleOAuthAuthorizationRequest(
     val authorizationUrl: String,
     val state: String,
     val codeVerifier: String
-)
+) {
+    override fun toString(): String =
+        "GoogleOAuthAuthorizationRequest(authorizationUrl=<redacted>, state=<redacted>, codeVerifier=<redacted>)"
+}
 
 data class GoogleOAuthAuthorizationCodeResult(
     val accessToken: String,
@@ -62,7 +65,10 @@ data class GoogleOAuthAuthorizationCodeResult(
     val refreshToken: String?,
     val idToken: String?,
     val grantedScope: String?
-)
+) {
+    override fun toString(): String =
+        "GoogleOAuthAuthorizationCodeResult(accessToken=<redacted>, expiresInSeconds=$expiresInSeconds, refreshToken=<redacted>, idToken=<redacted>, grantedScope=$grantedScope)"
+}
 
 class GoogleOAuthException(
     val httpStatus: Int,
