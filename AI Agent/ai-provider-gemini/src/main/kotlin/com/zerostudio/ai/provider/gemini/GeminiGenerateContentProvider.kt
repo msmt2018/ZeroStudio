@@ -153,14 +153,14 @@ class GeminiGenerateContentProvider(
             ?.replace("{model}", model)
             ?: "$apiVersion/models/$model:$method"
         val base = provider.endpoint.baseUrl.toHttpUrl()
-        val builder = base.newBuilder()
-        path.trim('/').split('/').forEachIndexed { index, segment ->
-            if (index == path.trim('/').split('/').lastIndex) {
-                builder.addPathSegment(segment)
-            } else {
-                builder.addPathSegment(segment)
-            }
+        val segments = path.trim('/').split('/').toMutableList()
+        // Provider presets may include the API version in baseUrl (e.g. .../v1beta).
+        // Avoid appending the same version twice when using the default request path.
+        if (segments.isNotEmpty() && base.pathSegments.lastOrNull() == segments.first()) {
+            segments.removeAt(0)
         }
+        val builder = base.newBuilder()
+        segments.forEach(builder::addPathSegment)
         provider.endpoint.customQuery.forEach { (key, value) -> builder.setQueryParameter(key, value) }
         if (streaming) builder.setQueryParameter("alt", "sse")
         return builder.build()
