@@ -108,6 +108,22 @@ class VertexGeminiChatModelGatewayTest {
     }
 
     @Test
+    fun mapsExpiredOrRejectedOAuthTokenWithoutRetryingBlindly() = runBlocking {
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
+                .code(401).message("Unauthorized")
+                .body("""{"error":{"code":401,"message":"Invalid authentication credentials","status":"UNAUTHENTICATED"}}"""
+                    .toResponseBody("application/json".toMediaType()))
+                .build()
+        }.build()
+        val events = VertexGeminiChatModelGateway(profile(), VertexAiGeminiProvider(
+            client, VertexAccessTokenProvider { "expired-token" }
+        )).generate(request()).toList()
+        assertTrue(events.any { it is ChatModelEvent.Failed &&
+            it.httpStatus == 401 && !it.retryable && it.code == "UNAUTHENTICATED" })
+    }
+
+    @Test
     fun rejectsUnresolvedAttachmentsBeforeSendingRequest() = runBlocking {
         var sent = false
         val client = OkHttpClient.Builder().addInterceptor { chain ->
