@@ -11,9 +11,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -86,8 +88,10 @@ class TerminalRuntimeEventHubTest {
             hub.publish(SESSION_ID, stateEvent(3L))
         }
         publishAttempted.await()
-        yield()
-        assertFalse("Third publish must wait while the shared buffer is full", blockedPublish.isCompleted)
+        assertNull(
+            "Third publish must wait while the shared buffer is full",
+            withTimeoutOrNull(100L) { blockedPublish.await() },
+        )
 
         releaseSlowCollector.complete(Unit)
         assertEquals(
