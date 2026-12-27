@@ -265,6 +265,28 @@ class TerminalRuntimeClientTest {
     }
 
     @Test
+    fun concurrentSessionReleaseAndClientCloseDoNotRaceCollectorFinalization() = runBlocking {
+        val client = newClient()
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionEvents(SESSION_ID).collect { }
+        }
+        yield()
+
+        val releases = async(Dispatchers.Default) {
+            repeat(32) {
+                client.releaseSessionEvents(SESSION_ID)
+                Thread.yield()
+            }
+        }
+        client.close()
+
+        collector.join()
+        withTimeout(TEST_TIMEOUT_MILLIS) { releases.await() }
+        assertTrue(collector.isCompleted)
+        assertFalse(collector.isCancelled)
+    }
+
+    @Test
     fun closingClientCompletesSessionStreamsAndRejectsNewSubscriptions() = runBlocking {
         val client = newClient()
         val flow = client.observeSessionEvents(SESSION_ID)
