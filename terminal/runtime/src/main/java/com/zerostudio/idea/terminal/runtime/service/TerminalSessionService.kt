@@ -34,6 +34,8 @@ class TerminalSessionService : Service() {
     private val closed = AtomicBoolean(false)
 
     private val rootfsRegistry by lazy { RootfsRegistry(applicationContext) }
+    private val authorizationProviderDelegate = lazy { RuntimeBackendAuthorizationProvider() }
+    private val authorizationProvider by authorizationProviderDelegate
     private val backendRegistry by lazy {
         TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend(), ChrootBackend()))
     }
@@ -45,6 +47,7 @@ class TerminalSessionService : Service() {
             processFactory = RuntimeSessionProcessFactoryImpl(
                 context = applicationContext,
                 backendRegistry = backendRegistry,
+                authorizationVerifier = authorizationProvider,
             ),
         )
     }
@@ -56,6 +59,7 @@ class TerminalSessionService : Service() {
             sessions = supervisor,
             ptyController = ptyController,
             rootfsCatalog = rootfsRegistry,
+            authorizationProvider = authorizationProvider,
         )
     }
     private val ipcAdapter by ipcAdapterDelegate
@@ -84,6 +88,7 @@ class TerminalSessionService : Service() {
             if (ipcAdapterInitialized()) runCatching { ipcAdapter.close() }
             if (ptyControllerInitialized()) runCatching { ptyController.close() }
             if (supervisorInitialized()) runCatching { supervisor.close() }
+            if (authorizationProviderDelegate.isInitialized()) runCatching { authorizationProvider.close() }
             ipcThread.quitSafely()
         }
         super.onDestroy()
