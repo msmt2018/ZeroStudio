@@ -50,7 +50,7 @@ Persist actor, decision, tool, normalized target, approval and outcome. Redact t
 
 Fail closed when permission state is unavailable, workspace identity changes, approval expires, schema validation fails, a session lease is lost or a sandbox cannot enforce the requested boundary. Do not silently retry destructive operations.
 
-## 8. Provider credential storage
+## 9. Provider credential storage
 
 Provider profiles contain only opaque UUID credential references. Secret values are stored by `:ai-agent:credential` through an AES-GCM encrypted vault; Android uses `:ai-agent:credential-android` with an AES-256 Android Keystore key and an AtomicFile backend under `noBackupFilesDir`.
 
@@ -64,3 +64,12 @@ Provider profiles contain only opaque UUID credential references. Secret values 
 - The current ProviderCredentialResolver API returns immutable Strings; zeroization of that returned value cannot be guaranteed. Do not log or cache it. A byte-oriented transport contract is a follow-up hardening item.
 
 OAuth refresh-token records use the explicit kind `oauth-refresh-token`. `RefreshingCredentialResolver` serializes refreshes per credential ID, caches access tokens in memory with a refresh skew, and persists refresh-token rotation before returning a new access token. The actual Google ADC, service-account or user-consent token issuer is injected through `OAuthTokenRefresher`; no provider may assume that vault storage itself grants Google Cloud authorization.
+
+## 10. Google OAuth and workload identity
+
+- The host-JVM `:ai-agent:credential-google` module uses Google Auth Library 1.61.0 for ADC discovery and token refresh. Use ADC for workload identity, local developer environments and supported external-account configurations.
+- Prefer attached service accounts or Workload Identity Federation over downloaded service-account private keys. Never package service-account JSON or a confidential OAuth client secret in the Android APK.
+- The Google OAuth client uses authorization-code exchange with PKCE S256, a cryptographically random state and offline access. The caller must validate the returned state before exchanging the authorization code.
+- Refresh tokens are long-lived credentials. Persist them only through the encrypted vault in an environment that is authorized to retain them. Persist a rotated refresh token before returning the associated access token.
+- Android user authorization must use Google's supported Android authorization APIs. Follow Google's guidance to exchange authorization codes on a backend and retain long-lived refresh tokens server-side; do not treat the host ADC chain as an Android login mechanism.
+- OAuth error messages and logs must never include response bodies, authorization codes, refresh tokens or client secrets.
