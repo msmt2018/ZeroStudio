@@ -27,6 +27,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeClient
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSnapshot
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildTask
 import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeEvent
 import com.zerostudio.idea.terminal.runtime.client.TerminalSessionStartRequest
 import com.zerostudio.idea.terminal.terminal.TerminalEmulator
@@ -48,6 +52,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -80,6 +85,13 @@ class RuntimeEmbeddedTerminalClient(
     private var outputReader: PipedInputStream? = null
     private var outputWriter: PipedOutputStream? = null
     private var eventJob: Job? = null
+
+    fun createBuildSession(rootfsId: String): RuntimeBuildSession {
+        check(!closed.get()) { "RuntimeEmbeddedTerminalClient is closed" }
+        require(rootfsId.isNotBlank()) { "Rootfs ID must not be blank" }
+        val buildRuntime = TerminalRuntimeClient(appContext)
+        return OwnedRuntimeBuildSession(buildRuntime.createBuildSession(RootfsId(rootfsId)), buildRuntime)
+    }
 
     suspend fun startSession(
         rootfsId: String,
@@ -330,6 +342,23 @@ class RuntimeEmbeddedTerminalClient(
             runtime.close()
             scope.cancel()
         }
+    }
+}
+
+private class OwnedRuntimeBuildSession(
+    private val delegate: RuntimeBuildSession,
+    private val runtimeClient: TerminalRuntimeClient,
+) : RuntimeBuildSession {
+    override val snapshot = delegate.snapshot
+    override val events: Flow<com.zerostudio.idea.terminal.runtime.command.RuntimeBuildEvent> = delegate.events
+
+    override suspend fun run(tasks: List<RuntimeBuildTask>): RuntimeBuildSnapshot = delegate.run(tasks)
+
+    override suspend fun cancel() = delegate.cancel()
+
+    override fun close() {
+        delegate.close()
+        runtimeClient.close()
     }
 }
 
