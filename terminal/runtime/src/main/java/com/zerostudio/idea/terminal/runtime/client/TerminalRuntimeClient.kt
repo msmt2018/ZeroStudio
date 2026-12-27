@@ -746,8 +746,8 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         const val MAX_COMMAND_ARGUMENT_COUNT = 4096
         const val COMMAND_OUTPUT_REPLAY = 256
         const val MAX_RETAINED_COMMAND_FLOWS = 256
-        const val SESSION_EVENT_REPLAY = 256
-        const val MAX_RETAINED_SESSION_FLOWS = 128
+        const val SESSION_EVENT_REPLAY = 16
+        const val MAX_RETAINED_SESSION_FLOWS = 64
         const val EVENT_BUFFER_CAPACITY = 64
         const val MAX_ARGUMENT_COUNT = 256
         const val MAX_ENVIRONMENT_COUNT = 256
