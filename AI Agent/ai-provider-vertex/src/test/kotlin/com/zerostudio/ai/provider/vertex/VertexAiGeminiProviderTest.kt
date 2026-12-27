@@ -91,6 +91,24 @@ class VertexAiGeminiProviderTest {
     }
 
     @Test
+    fun prematureStreamEofFailsWithoutCompletedEvent() = runBlocking {
+        val stream = """data: {"candidates":[{"index":0,"content":{"role":"model","parts":[{"text":"partial"}]}}]}"""
+        val events = mutableListOf<GeminiStreamEvent>()
+        val failure = runCatching {
+            VertexAiGeminiProvider(
+                OkHttpClient.Builder().addInterceptor { chain ->
+                    response(chain.request(), stream, "text/event-stream")
+                }.build(),
+                VertexAccessTokenProvider { "vertex-token" }
+            ).stream(profile(), request()) { events += it }
+        }.exceptionOrNull()
+
+        assertTrue(failure is VertexAiProviderException)
+        assertTrue(failure?.message.orEmpty().contains("without an explicit candidate finishReason"))
+        assertTrue(events.none { it is GeminiStreamEvent.Completed })
+    }
+
+    @Test
     fun rejectsGeminiDeveloperProtocol() = runBlocking {
         val failure = runCatching {
             VertexAiGeminiProvider(OkHttpClient(), VertexAccessTokenProvider { "token" })
