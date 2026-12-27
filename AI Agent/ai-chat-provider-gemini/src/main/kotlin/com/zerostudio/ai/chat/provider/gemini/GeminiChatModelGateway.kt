@@ -80,14 +80,31 @@ class GeminiChatModelGateway(
                     is GeminiStreamEvent.Completed -> {
                         val candidate = event.result.candidates
                             .firstOrNull { it.index == PRIMARY_CANDIDATE_INDEX }
+                        val promptBlockReason = event.result.promptFeedback?.stringValue("blockReason")
                         if (candidate == null || candidate.finishReason.isNullOrBlank()) {
-                            emit(
-                                ChatModelEvent.Failed(
-                                    code = "GEMINI_INCOMPLETE_STREAM",
-                                    message = "Gemini stream completed without a finishReason for the primary candidate",
-                                    retryable = true
+                            if (!promptBlockReason.isNullOrBlank()) {
+                                event.result.usage?.let { usage ->
+                                    emit(
+                                        ChatModelEvent.Usage(
+                                            inputTokens = usage.promptTokenCount ?: 0L,
+                                            outputTokens = usage.candidatesTokenCount ?: 0L,
+                                            totalTokens = usage.totalTokenCount
+                                                ?: ((usage.promptTokenCount ?: 0L) + (usage.candidatesTokenCount ?: 0L)),
+                                            cachedInputTokens = usage.cachedContentTokenCount,
+                                            reasoningTokens = usage.thoughtsTokenCount
+                                        )
+                                    )
+                                }
+                                emit(ChatModelEvent.Completed("content_filter"))
+                            } else {
+                                emit(
+                                    ChatModelEvent.Failed(
+                                        code = "GEMINI_INCOMPLETE_STREAM",
+                                        message = "Gemini stream completed without a finishReason for the primary candidate",
+                                        retryable = true
+                                    )
                                 )
-                            )
+                            }
                         } else {
                             candidate.functionCalls.forEachIndexed { index, call ->
                                 val arguments = call.args as? JsonObject
