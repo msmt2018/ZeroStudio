@@ -5,6 +5,7 @@ import com.zerostudio.ai.chat.model.ChatMessagePart
 import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
+import com.zerostudio.ai.chat.runtime.ChatToolChoice
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
 import com.zerostudio.ai.chat.runtime.systemPromptWithContext
 import com.zerostudio.ai.provider.anthropic.AnthropicMessagesEvent
@@ -130,9 +131,27 @@ class AnthropicChatModelGateway(
             stopSequences = request.options.stopSequences,
             temperature = request.options.temperature,
             topP = request.options.topP,
+            tools = request.anthropicTools(),
+            toolChoice = request.anthropicToolChoice(),
             stream = true
         )
     }
+
+    private fun ChatModelRequest.anthropicTools(): JsonArray? =
+        if (tools.isEmpty() || toolChoice == ChatToolChoice.NONE) null else buildJsonArray {
+            tools.forEach { definition ->
+                add(buildJsonObject {
+                    put("name", definition.name)
+                    put("description", definition.description)
+                    put("input_schema", definition.inputSchema)
+                })
+            }
+        }
+
+    private fun ChatModelRequest.anthropicToolChoice(): JsonObject? =
+        if (tools.isEmpty() || toolChoice == ChatToolChoice.NONE) null else buildJsonObject {
+            put("type", if (toolChoice == ChatToolChoice.REQUIRED) "any" else "auto")
+        }
 
     private fun toAnthropicMessages(messages: List<ChatMessage>): JsonArray = buildJsonArray {
         messages.forEach { message ->
