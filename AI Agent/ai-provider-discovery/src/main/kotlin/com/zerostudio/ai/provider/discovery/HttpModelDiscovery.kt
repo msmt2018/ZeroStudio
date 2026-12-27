@@ -65,6 +65,11 @@ abstract class HttpModelDiscoveryAdapter(
         provider.customHeaders.forEach { (name, value) ->
             requestBuilder.header(name, value)
         }
+        if (protocol == ProviderProtocol.ANTHROPIC_MESSAGES &&
+            requestBuilder.build().header("anthropic-version") == null
+        ) {
+            requestBuilder.header("anthropic-version", "2023-06-01")
+        }
         applyAuthentication(requestBuilder, url, provider.authentication, credentials)
 
         client.newCall(requestBuilder.build()).execute().use { response ->
