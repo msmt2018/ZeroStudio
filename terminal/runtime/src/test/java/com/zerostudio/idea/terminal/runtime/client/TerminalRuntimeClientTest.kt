@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -156,8 +157,10 @@ class TerminalRuntimeClientTest {
             }
         }
         finalDispatchAttempted.await()
-        yield()
-        assertFalse("IPC dispatch must wait when the session collector exhausts replay capacity", dispatchJob.isCompleted)
+        assertNull(
+            "IPC dispatch must wait when the session collector exhausts replay capacity",
+            withTimeoutOrNull(100L) { dispatchJob.await() },
+        )
 
         releaseCollector.complete(Unit)
         withTimeout(TEST_TIMEOUT_MILLIS) { dispatchJob.await() }
