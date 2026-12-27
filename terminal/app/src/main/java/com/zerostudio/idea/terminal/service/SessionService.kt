@@ -25,7 +25,7 @@ import com.zerostudio.idea.terminal.ui.screens.settings.Settings
 import com.zerostudio.idea.terminal.ui.screens.terminal.MkSession
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.rootfs.RootfsLeaseManager
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsLeaseManager
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
 import java.io.File
