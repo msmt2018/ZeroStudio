@@ -23,6 +23,10 @@ extensions.configure<LibraryExtension> {
     buildFeatures {
         buildConfig = false
     }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
 }
 
 tasks.withType<KotlinCompile>().configureEach {
