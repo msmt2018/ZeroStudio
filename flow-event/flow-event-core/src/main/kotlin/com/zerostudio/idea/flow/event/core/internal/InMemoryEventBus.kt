@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.selects.select
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -365,6 +366,19 @@ public class InMemoryEventBus(
         acquired
       } ?: return@flow
 
+      val upstreamReleased = AtomicBoolean(false)
+      fun releaseUpstream() {
+        if (!upstreamReleased.compareAndSet(false, true)) return
+        releaseStream(key, activeStream)
+        synchronized(lock) {
+          activeUpstreamCollectors--
+          check(activeUpstreamCollectors >= 0) { "Active upstream collector count underflow" }
+          val remaining = (activeUpstreamByScope[scopeId] ?: 1) - 1
+          if (remaining == 0) activeUpstreamByScope.remove(scopeId)
+          else activeUpstreamByScope[scopeId] = remaining
+        }
+      }
+
       try {
         coroutineScope {
           val pendingEvents = Channel<EventEnvelope<T>>(Channel.RENDEZVOUS)
@@ -375,6 +389,13 @@ public class InMemoryEventBus(
               pendingEvents.send(envelope)
               deliveryAcks.receive()
             }
+          }
+          // The close watcher releases bus-owned subscription accounting immediately even if
+          // the caller is currently processing an event. It never cancels the caller's Job.
+          val closeWatcher = launch(start = CoroutineStart.UNDISPATCHED) {
+            activeStream.closedSignal.await()
+            eventJob.cancel()
+            releaseUpstream()
           }
 
           try {
@@ -391,8 +412,10 @@ public class InMemoryEventBus(
                     // so the upstream SharedFlow collector cannot consume another buffered
                     // event while downstream processing is still in progress.
                     emit(envelope)
-                    deliveryAcks.send(Unit)
-                    true
+                    select {
+                      deliveryAcks.onSend(Unit) { true }
+                      activeStream.closedSignal.onAwait { false }
+                    }
                   }
                 }
                 activeStream.closedSignal.onAwait {
@@ -403,20 +426,14 @@ public class InMemoryEventBus(
               }
             }
           } finally {
+            closeWatcher.cancelAndJoin()
             eventJob.cancelAndJoin()
             pendingEvents.cancel()
             deliveryAcks.cancel()
           }
         }
       } finally {
-        releaseStream(key, activeStream)
-        synchronized(lock) {
-          activeUpstreamCollectors--
-          check(activeUpstreamCollectors >= 0) { "Active upstream collector count underflow" }
-          val remaining = (activeUpstreamByScope[scopeId] ?: 1) - 1
-          if (remaining == 0) activeUpstreamByScope.remove(scopeId)
-          else activeUpstreamByScope[scopeId] = remaining
-        }
+        releaseUpstream()
       }
     }
   }
