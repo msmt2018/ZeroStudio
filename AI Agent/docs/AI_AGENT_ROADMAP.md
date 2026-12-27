@@ -24,7 +24,7 @@ Acceptance: complete testable plan -> tool -> observation -> evaluation loop, in
 - Normalize streaming and tool calls.
 - Add schema validation, partial-call buffering, provider capability negotiation and usage tracking.
 
-Current implementation: OpenAI Chat Completions/Responses, Anthropic Messages and Gemini Developer API have independent chat-runtime gateways. Vertex AI Gemini remains a separate pending gateway. Provider-neutral tool declarations are not yet carried by `ChatModelRequest`, so gateways can replay historical tool calls/results but cannot advertise new tool schemas until that contract is added.
+Current implementation: OpenAI Chat Completions/Responses, Anthropic Messages, Gemini Developer API and Vertex AI Gemini have independent chat-runtime gateways. Vertex uses its own regional publisher-model endpoint and OAuth token SPI; its host ADC bridge remains outside Android provider modules. Provider-neutral tool declarations are not yet carried by `ChatModelRequest`, so gateways can replay historical tool calls/results but cannot advertise new tool schemas until that contract is added.
 
 Acceptance: contract tests for supported provider capabilities and malformed/partial stream handling.
 
