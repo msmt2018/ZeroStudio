@@ -6,6 +6,9 @@ import android.os.HandlerThread
 import android.os.Message
 import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
+import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
@@ -37,6 +40,45 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class TerminalRuntimeClientTest {
+    @Test
+    fun commandOutputStreamCompletesAfterOrderedCommandResult() = runBlocking {
+        val client = newClient()
+        val commandId = RuntimeCommandId("command-stream-test")
+        val outputFlow = client.observeCommandOutput(commandId)
+        val collected = async { outputFlow.toList() }
+
+        client.dispatchIncomingMessage(
+            Message.obtain(null, RuntimeIpcProtocol.MSG_COMMAND_OUTPUT).apply {
+                data = Bundle().apply {
+                    putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId.value)
+                    putLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, 0L)
+                    putString(RuntimeIpcProtocol.KEY_OUTPUT_STREAM, RuntimeOutputStream.STDOUT.name)
+                    putByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES, byteArrayOf(1, 2, 3))
+                    putLong(RuntimeIpcProtocol.KEY_TIMESTAMP, 1L)
+                }
+            },
+        )
+        client.dispatchIncomingMessage(
+            Message.obtain(null, RuntimeIpcProtocol.MSG_COMMAND_RESULT).apply {
+                data = Bundle().apply {
+                    putString(RuntimeIpcProtocol.KEY_COMMAND_ID, commandId.value)
+                    putString(RuntimeIpcProtocol.KEY_EXECUTION_PHASE, RuntimeExecutionPhase.SUCCEEDED.name)
+                    putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, 0)
+                    putLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES, 3L)
+                    putLong(RuntimeIpcProtocol.KEY_STDERR_BYTES, 0L)
+                    putBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED, false)
+                    putLong(RuntimeIpcProtocol.KEY_COMPLETED_AT, 2L)
+                }
+            },
+        )
+
+        val output = withTimeout(TEST_TIMEOUT_MILLIS) { collected.await() }
+        assertEquals(1, output.size)
+        assertEquals(0L, output.single().sequence)
+        assertTrue(output.single().bytes.contentEquals(byteArrayOf(1, 2, 3)))
+        client.close()
+    }
+
     @Test
     fun sessionEventsAreBroadcastToAllCollectors() = runBlocking {
         val client = newClient()
