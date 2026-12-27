@@ -25,6 +25,11 @@ data class RuntimeResourcePolicy(
 data class RuntimeCommandRequest(
     val rootfsId: RootfsId,
     val executable: String,
+    val commandId: RuntimeCommandId? = null,
+    val clientId: RuntimeClientId? = null,
+    val backendAuthorizationToken: String? = null,
+    /** Explicit UI consent only; the Runtime service must still verify root authorization. */
+    val rootAccessConfirmed: Boolean = false,
     val arguments: List<String> = emptyList(),
     val workingDirectory: String = "/",
     val environment: Map<String, String> = emptyMap(),
