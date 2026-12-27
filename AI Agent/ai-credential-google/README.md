@@ -9,9 +9,11 @@ This is a host-JVM integration module. It is deliberately separate from the Andr
 - Google OAuth 2.0 authorization-code exchange with PKCE S256.
 - Authorization URL creation with state, requested scopes and offline access.
 - Refresh-token grant and optional refresh-token rotation.
+- Token revocation through Google's OAuth revocation endpoint.
+- `GoogleOAuthCredentialManager` to persist only the returned refresh token in the encrypted vault, expose a `ProviderCredentialResolver`, and revoke before deleting the stored credential.
 - Bounded HTTP calls and redacted OAuth failures.
 
-Persist the returned refresh token using `:ai-agent:credential` and use `RefreshingCredentialResolver` with this client. Do not persist access tokens as durable credentials.
+Use `GoogleOAuthCredentialManager.persistAuthorizationResult()` to persist only the refresh token using `:ai-agent:credential`; then inject its `providerCredentialResolver()` into the provider transport. `revokeAndDelete()` revokes remotely before deleting the encrypted record. Do not persist access tokens as durable credentials.
 
 A confidential client secret must only be configured in a trusted backend. Installed/native application client IDs are public identifiers; do not pretend an embedded client secret is confidential.
 
