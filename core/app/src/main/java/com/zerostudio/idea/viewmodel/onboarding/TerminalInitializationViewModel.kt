@@ -378,18 +378,19 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     )
   }
 
-  fun openTerminalSession() {
+  suspend fun prepareRootfs(
+    rootfsCommand: String? = null,
+    extraEnvironmentOverrides: Map<String, String> = emptyMap(),
+    onProgress: (Float) -> Unit = {},
+    onStage: (String) -> Unit = {},
+    onDownloadProgress: (Long, Long) -> Unit = { _, _ -> },
+    onLog: (String) -> Unit = {},
+  ): RootfsSessionLaunchConfig {
     val state = _uiState.value
-    if (state.isPreparingRootfs || (state.sessionRequested && !state.rootfsReady)) return
-    if (_terminalSession.value?.isRunning == true) return
     val artifact = resolveSelectedArtifact(state)
-    if (artifact == null) {
-      _uiState.update { it.copy(error = "当前 Rootfs 版本没有可用的官方安装条目或设备架构不匹配。") }
-      return
-    }
-    if (state.selectedBackendId == "chroot" && !state.chrootRootAccessConfirmed) {
-      _uiState.update { it.copy(error = "使用 Chroot 前必须明确确认 Root 权限授权。") }
-      return
+      ?: error("当前 Rootfs 版本没有可用的官方安装条目或设备架构不匹配。")
+    require(state.selectedBackendId != "chroot" || state.chrootRootAccessConfirmed) {
+      "使用 Chroot 前必须明确确认 Root 权限授权。"
     }
     persistSelection()
     _uiState.update {
@@ -403,62 +404,102 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
         error = null,
       )
     }
+    onStage("PREPARING_RUNTIME")
+    onLog("[runtime] Preparing ${artifact.distribution} ${artifact.release} using ${state.selectedBackendId}")
+    try {
+      val request = RuntimeDeploymentRequest(
+        rootfsId = artifact.rootfsId,
+        distribution = artifact.distribution,
+        release = artifact.release,
+        architecture = artifact.architecture,
+        archiveUrl = artifact.archiveUrl,
+        expectedSha256 = null,
+        backendId = state.selectedBackendId,
+        rootAccessConfirmed = state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed,
+        labels = mapOf("owner" to "onboarding", "profile" to "rootfs-initialization"),
+      )
+      val taskId = deploymentClient.start(request)
+      deploymentClient.observe(taskId).collect { snapshot ->
+        val percent = snapshot.progress?.percentage
+        val stage = when (snapshot.phase) {
+          DeploymentPhase.DOWNLOADING_ROOTFS -> "DOWNLOADING_ROOTFS"
+          DeploymentPhase.VERIFYING_ARCHIVE -> "VERIFYING_ROOTFS"
+          DeploymentPhase.EXTRACTING_ROOTFS -> "EXTRACTING_ROOTFS"
+          DeploymentPhase.INSTALLING_ROOTFS -> "ACTIVATING_ROOTFS"
+          DeploymentPhase.INITIALIZING_ENVIRONMENT -> "INITIALIZING_ROOTFS"
+          DeploymentPhase.VERIFYING_ROOTFS -> "VERIFYING_ROOTFS_RUNTIME"
+          DeploymentPhase.REGISTERING_ROOTFS -> "REGISTERING_ENVIRONMENT"
+          DeploymentPhase.COMPLETED -> "ROOTFS_READY"
+          DeploymentPhase.FAILED -> "FAILED"
+          DeploymentPhase.CANCELLED -> "CANCELLED"
+          else -> "PREPARING_RUNTIME"
+        }
+        onStage(stage)
+        if (percent != null) onProgress((percent / 100f).coerceIn(0f, 1f))
+        if (snapshot.phase == DeploymentPhase.DOWNLOADING_ROOTFS) {
+          val progress = snapshot.progress
+          onDownloadProgress(progress?.completedBytes ?: 0L, progress?.totalBytes ?: -1L)
+        }
+        _uiState.update { current ->
+          val nextLog = snapshot.message.takeIf { it.isNotBlank() && it != current.deploymentMessage }
+          current.copy(
+            deploymentPhase = snapshot.phase,
+            deploymentMessage = snapshot.message,
+            preparationProgress = percent?.div(100f) ?: current.preparationProgress,
+            preparationLogs = if (nextLog == null) current.preparationLogs
+              else (current.preparationLogs + nextLog).takeLast(100),
+          )
+        }
+        if (snapshot.phase == DeploymentPhase.FAILED) error(snapshot.errorMessage ?: snapshot.message.ifBlank { "Rootfs 部署失败" })
+        if (snapshot.phase == DeploymentPhase.CANCELLED) error("Rootfs 部署已取消")
+      }
+      check(artifact.rootfsId.value in runtimeClient.listInstalledRootfs()) {
+        "Runtime 部署结束，但 Rootfs 注册表中没有找到已验证的安装记录。"
+      }
+      val launch = createOnboardingLaunchConfig(artifact, state.rootMode, state.selectedBackendId)
+      val environment = launch.environmentOverrides.toMutableMap()
+      if (!rootfsCommand.isNullOrBlank()) environment["TERMIX_ROOTFS_COMMAND"] = rootfsCommand
+      environment.putAll(extraEnvironmentOverrides)
+      val result = launch.copy(environmentOverrides = environment)
+      onProgress(1f)
+      onStage("ROOTFS_READY")
+      onLog("[runtime] Rootfs installed, initialized, integrity-checked and registered")
+      _uiState.update {
+        it.copy(
+          isPreparingRootfs = false,
+          preparationProgress = 1f,
+          rootfsReady = true,
+          deploymentPhase = DeploymentPhase.COMPLETED,
+          deploymentMessage = "Rootfs 已安装、初始化并通过 Runtime 校验",
+          error = null,
+        )
+      }
+      return result
+    } catch (failure: Throwable) {
+      _uiState.update {
+        it.copy(
+          isPreparingRootfs = false,
+          rootfsReady = false,
+          deploymentMessage = it.deploymentMessage,
+          error = failure.message ?: "Runtime Rootfs 部署失败",
+        )
+      }
+      throw failure
+    }
+  }
+
+  fun openTerminalSession() {
+    val state = _uiState.value
+    if (state.isPreparingRootfs || (state.sessionRequested && !state.rootfsReady)) return
+    if (_terminalSession.value?.isRunning == true) return
     viewModelScope.launch {
       runCatching {
-        val request = RuntimeDeploymentRequest(
-          rootfsId = artifact.rootfsId,
-          distribution = artifact.distribution,
-          release = artifact.release,
-          architecture = artifact.architecture,
-          archiveUrl = artifact.archiveUrl,
-          expectedSha256 = null,
-          backendId = state.selectedBackendId,
-          rootAccessConfirmed = state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed,
-          labels = mapOf("owner" to "onboarding", "profile" to "rootfs-initialization"),
-        )
-        val taskId = deploymentClient.start(request)
-        deploymentClient.observe(taskId).collect { snapshot ->
-          _uiState.update { current ->
-            val nextLog = snapshot.message.takeIf { it.isNotBlank() && it != current.deploymentMessage }
-            current.copy(
-              deploymentPhase = snapshot.phase,
-              deploymentMessage = snapshot.message,
-              preparationProgress = snapshot.progress?.percentage?.div(100f) ?: current.preparationProgress,
-              preparationLogs = if (nextLog == null) current.preparationLogs
-                else (current.preparationLogs + nextLog).takeLast(80),
-              error = if (snapshot.phase == DeploymentPhase.FAILED) snapshot.errorMessage ?: snapshot.message else current.error,
-            )
-          }
-          if (snapshot.phase == DeploymentPhase.FAILED) error(snapshot.errorMessage ?: snapshot.message.ifBlank { "Rootfs 部署失败" })
-          if (snapshot.phase == DeploymentPhase.CANCELLED) error("Rootfs 部署已取消")
-        }
-        val installedIds = runtimeClient.listInstalledRootfs()
-        check(artifact.rootfsId.value in installedIds) {
-          "Runtime 部署结束，但 Rootfs 注册表中没有找到已验证的安装记录。"
-        }
-        val launch = createOnboardingLaunchConfig(artifact, state.rootMode, state.selectedBackendId)
+        val launch = prepareRootfs()
         createOnboardingSession(launch)
       }.onSuccess {
-        _uiState.update {
-          it.copy(
-            isPreparingRootfs = false,
-            preparationProgress = 1f,
-            rootfsReady = true,
-            sessionRequested = true,
-            deploymentPhase = DeploymentPhase.COMPLETED,
-            deploymentMessage = "Rootfs 已安装、初始化并通过 Runtime 校验",
-            error = null,
-          )
-        }
+        _uiState.update { it.copy(sessionRequested = true, error = null) }
       }.onFailure { failure ->
-        _uiState.update {
-          it.copy(
-            isPreparingRootfs = false,
-            sessionRequested = false,
-            rootfsReady = false,
-            error = failure.message ?: "Runtime Rootfs 部署或会话启动失败",
-          )
-        }
+        _uiState.update { it.copy(isPreparingRootfs = false, sessionRequested = false, error = failure.message ?: "Unable to start onboarding terminal session") }
       }
     }
   }
