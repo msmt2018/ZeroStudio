@@ -28,7 +28,7 @@ class RuntimeRootfsArchiveInstaller(
     private val rootfsBaseDirectory: File,
     private val deploymentWorkspaceDirectory: File,
     private val patcher: RuntimeRootfsPatcher = RuntimeRootfsPatcher(),
-    private val initializeRootfs: (String, File, (RuntimeRuntimeRootfsInstallProgress) -> Unit) -> Unit,
+    private val initializeRootfs: (String, File, String, String, Boolean, (RuntimeRootfsInstallProgress) -> Unit) -> Unit,
 ) {
 
     fun install(
