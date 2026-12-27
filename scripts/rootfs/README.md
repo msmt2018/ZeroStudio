@@ -26,10 +26,12 @@ python3 scripts/rootfs/import_merged_catalog.py \
 python3 -m unittest discover -s scripts/rootfs -p 'test_*.py'
 ```
 
-Both binary assets are deterministic GZIP streams. Their `.bin` suffix is
-intentional: Android's asset merger must package the compressed bytes unchanged.
-Do not replace either asset with a differently compressed format without also
-updating the Android decoder and its tests.
+The importer writes deterministic GZIP streams for both assets. The checked-in
+`rootfs-archives.bin` is GZIP. The current `rootfs-source-urls.bin` is a legacy
+Brotli-compressed payload; the Android reader retains a Brotli compatibility
+decoder for it. Regenerating the source URL asset from the CSV migrates it to
+the importer's canonical GZIP format. Keep the asset extension as `.bin` so
+Android's asset merger packages the compressed bytes unchanged.
 
 The full JSON output preserves every valid HTTP(S) URL and classifies supporting
 resources. The archive asset stores compact tuples `[url, lastModified, size]`;
