@@ -106,6 +106,27 @@ class TerminalRuntimeEventHubTest {
     }
 
     @Test
+    fun lifecycleSequenceRemainsMonotonicAcrossTemporaryUnsubscription() = runBlocking {
+        val hub = TerminalRuntimeEventHub()
+        val firstCollector = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            hub.observe(SESSION_ID).collect { }
+        }
+        val firstEnvelope = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            hub.observe(SESSION_ID).first()
+        }
+        hub.publish(SESSION_ID, stateEvent(1L))
+        assertEquals(0L, withTimeout(TEST_TIMEOUT_MILLIS) { firstEnvelope.await() }.metadata.sequence.value)
+        firstCollector.cancelAndJoin()
+
+        val secondEnvelope = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            hub.observe(SESSION_ID).first()
+        }
+        hub.publish(SESSION_ID, stateEvent(2L))
+        assertEquals(1L, withTimeout(TEST_TIMEOUT_MILLIS) { secondEnvelope.await() }.metadata.sequence.value)
+        hub.close()
+    }
+
+    @Test
     fun rejectsMismatchedEventSessionIdentity() = runBlocking {
         val hub = TerminalRuntimeEventHub()
         try {
