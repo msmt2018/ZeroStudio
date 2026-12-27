@@ -50,6 +50,7 @@ object RuntimeIpcProtocol {
     const val KEY_BACKEND_ID = "backend_id"
     const val KEY_BACKEND_IDS = "backend_ids"
     const val KEY_BACKEND_ROOT_IDS = "backend_root_ids"
+    const val KEY_ROOT_ACCESS_CONFIRMED = "root_access_confirmed"
     const val KEY_MESSAGE = "message"
     const val KEY_PROGRESS_COMPLETED_BYTES = "progress_completed_bytes"
     const val KEY_PROGRESS_TOTAL_BYTES = "progress_total_bytes"
