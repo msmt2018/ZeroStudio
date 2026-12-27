@@ -26,6 +26,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
@@ -296,9 +297,10 @@ class RuntimeSessionIpcAdapter(
         if (replyTo == null) return
         val id = requireSessionId(request)
         val lastSequence = request.getLong(RuntimeIpcProtocol.KEY_LAST_OUTPUT_SEQUENCE, 0L).coerceAtLeast(0L)
-        subscriptions.remove(id)?.job?.cancel()
-        val pty = ptyHandles[id] ?: ptyController.attach(RuntimeSessionId(id), lastSequence)
-            .also { ptyHandles[id] = it }
+        subscriptions.remove(id)?.job?.cancelAndJoin()
+        ptyHandles.remove(id)?.detach()
+        val pty = ptyController.attach(RuntimeSessionId(id), lastSequence)
+        ptyHandles[id] = pty
 
         lateinit var subscription: Subscription
         val job = scope.launch(start = CoroutineStart.LAZY) {
