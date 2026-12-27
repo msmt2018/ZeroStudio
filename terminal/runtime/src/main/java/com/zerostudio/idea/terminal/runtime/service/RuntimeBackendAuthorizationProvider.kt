@@ -13,7 +13,6 @@ import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.session.RuntimeBackendAuthorizationVerifier
 import java.io.Closeable
 import java.security.SecureRandom
-import android.util.Base64
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -61,7 +60,10 @@ class RuntimeBackendAuthorizationProvider(
 
         purgeExpired()
         val tokenBytes = ByteArray(TOKEN_BYTES).also(random::nextBytes)
-        val token = Base64.encodeToString(tokenBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        val token = tokenBytes.joinToString(separator = "") { byte ->
+            val value = byte.toInt() and 0xff
+            HEX[value ushr 4].toString() + HEX[value and 0x0f]
+        }
         val expiresAt = clock() + tokenLifetimeMillis
         grants[token] = Grant(
             rootfsId = rootfsId.value,
@@ -118,8 +120,9 @@ class RuntimeBackendAuthorizationProvider(
 
     private companion object {
         const val TOKEN_BYTES = 32
-        const val MIN_TOKEN_LENGTH = 40
+        const val MIN_TOKEN_LENGTH = 64
         const val MAX_TOKEN_LENGTH = 64
+        const val HEX = "0123456789abcdef"
         const val DEFAULT_TOKEN_LIFETIME_MILLIS = 60_000L
     }
 }
