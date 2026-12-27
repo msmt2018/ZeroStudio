@@ -241,7 +241,7 @@ class VertexGeminiChatModelGateway(
                             if (text.text.isNotEmpty()) add(buildJsonObject { put("text", text.text) })
                         }
                         message.parts.filterIsInstance<ChatMessagePart.ToolResult>().forEach { result ->
-                            add(functionResponsePart(result.name, result.content, result.isError))
+                            add(functionResponsePart(request.providerToolName(result.name), result.content, result.isError))
                         }
                     }
                     if (parts.isNotEmpty()) add(content("user", parts))
@@ -267,7 +267,7 @@ class VertexGeminiChatModelGateway(
                     val results = message.parts.filterIsInstance<ChatMessagePart.ToolResult>()
                     if (results.isNotEmpty()) {
                         add(content("user", buildJsonArray {
-                            results.forEach { add(functionResponsePart(it.name, it.content, it.isError)) }
+                            results.forEach { add(functionResponsePart(request.providerToolName(it.name), it.content, it.isError)) }
                         }))
                     }
                 }
