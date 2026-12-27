@@ -68,8 +68,9 @@ class TerminalRuntimeEventHubTest {
         val releaseSlowCollector = CompletableDeferred<Unit>()
         val collector = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             hub.observe(SESSION_ID).collect { envelope ->
-                if (envelope.payload is TerminalRuntimeDomainEvent.StateChanged &&
-                    envelope.payload.revision == 1L
+                val payload = envelope.payload
+                if (payload is TerminalRuntimeDomainEvent.StateChanged &&
+                    payload.revision == 1L
                 ) {
                     firstEventReceived.complete(Unit)
                     releaseSlowCollector.await()
