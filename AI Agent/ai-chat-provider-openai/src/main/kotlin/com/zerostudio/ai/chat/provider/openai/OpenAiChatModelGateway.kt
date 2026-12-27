@@ -87,7 +87,7 @@ class OpenAiChatModelGateway private constructor(
         var usage: com.zerostudio.ai.provider.openai.OpenAiTokenUsage? = null
         val nativeRequest = OpenAiChatRequest(
             model = request.modelId,
-            messages = chatMessages(request.messages),
+            messages = chatMessages(request.messages, request.systemPrompt),
             temperature = request.options.temperature,
             topP = request.options.topP,
             maxOutputTokens = request.options.maxOutputTokens,
@@ -190,7 +190,13 @@ class OpenAiChatModelGateway private constructor(
         }
     }
 
-    private fun chatMessages(messages: List<ChatMessage>): JsonArray = buildJsonArray {
+    private fun chatMessages(messages: List<ChatMessage>, systemPrompt: String?): JsonArray = buildJsonArray {
+        systemPrompt?.takeIf(String::isNotBlank)?.let { prompt ->
+            add(buildJsonObject {
+                put("role", "system")
+                put("content", prompt)
+            })
+        }
         messages.forEach { message ->
             if (message.role == ChatMessageRole.SYSTEM) return@forEach
             val role = when (message.role) {
