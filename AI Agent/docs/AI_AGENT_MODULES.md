@@ -10,7 +10,15 @@ The root directory is `AI Agent/`. Gradle project paths use stable lowercase ide
 | `:ai-agent:core` | Run coordinator, state machine, execution loop and cancellation | Kotlin/JVM |
 | `:ai-agent:planner` | Plan representation, decomposition and replanning | Kotlin/JVM |
 | `:ai-agent:models` | Provider-neutral model capability and request/response contracts | Kotlin/JVM |
-| `:ai-agent:providers` | Provider-neutral adapter grouping in the target architecture | Android/JVM adapter boundary |\n| `:ai-agent:credential` | Opaque credential references, AES-GCM vault and ProviderCredentialResolver bridge | Pure Kotlin/JVM |\n| `:ai-agent:credential-android` | Android Keystore key management and AtomicFile ciphertext persistence | Android library |\n| `:ai-agent:provider-openai` | Native OpenAI Chat Completions and Responses | Kotlin/JVM |\n| `:ai-agent:provider-compatible` | Third-party OpenAI-compatible Chat Completions | Kotlin/JVM |\n| `:ai-agent:provider-anthropic` | Native Anthropic Messages | Kotlin/JVM |\n| `:ai-agent:provider-gemini` | Gemini Developer API GenerateContent | Kotlin/JVM |\n| `:ai-agent:provider-vertex` | Vertex AI Gemini GenerateContent and OAuth token boundary | Kotlin/JVM |
+| `:ai-agent:providers` | Provider-neutral adapter grouping in the target architecture | Android/JVM adapter boundary |
+| `:ai-agent:credential` | Opaque credential references, AES-GCM vault and ProviderCredentialResolver bridge | Pure Kotlin/JVM |
+| `:ai-agent:credential-android` | Android Keystore key management and AtomicFile ciphertext persistence | Android library |
+| `:ai-agent:credential-google` | Google OAuth PKCE/token exchange, refresh-token rotation and host ADC | Host JVM only |
+| `:ai-agent:provider-openai` | Native OpenAI Chat Completions and Responses | Kotlin/JVM |
+| `:ai-agent:provider-compatible` | Third-party OpenAI-compatible Chat Completions | Kotlin/JVM |
+| `:ai-agent:provider-anthropic` | Native Anthropic Messages | Kotlin/JVM |
+| `:ai-agent:provider-gemini` | Gemini Developer API GenerateContent | Kotlin/JVM |
+| `:ai-agent:provider-vertex` | Vertex AI Gemini GenerateContent and OAuth token boundary | Kotlin/JVM |
 | `:ai-agent:protocols` | MCP, OpenAI-compatible tool schema, provider streaming and future A2A adapters | Transport adapters |
 | `:ai-agent:tools-api` | Tool descriptors, invocation/result contract and registry SPI | Pure Kotlin/JVM |
 | `:ai-agent:tools-workspace` | Read/search/write/patch and project navigation tools | Workspace adapter |
