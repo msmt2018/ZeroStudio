@@ -509,6 +509,27 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       }
     }
   }
+  suspend fun launchBackgroundOperation(
+    title: String,
+    initialText: String,
+    operation: suspend ((String, Int?) -> Unit) -> Unit,
+  ) {
+    _uiState.update {
+      it.copy(
+        deploymentMessage = title,
+        preparationLogs = (it.preparationLogs + initialText).takeLast(100),
+      )
+    }
+    operation { message, progress ->
+      _uiState.update { current ->
+        current.copy(
+          deploymentMessage = message,
+          preparationProgress = progress?.div(100f)?.coerceIn(0f, 1f) ?: current.preparationProgress,
+          preparationLogs = (current.preparationLogs + message).takeLast(100),
+        )
+      }
+    }
+  }
   fun pauseTerminalSession(): Boolean {
     if (_terminalSession.value?.isRunning != true) return false
     viewModelScope.launch { runCatching { terminalClient.pauseSession() } }
