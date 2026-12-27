@@ -316,6 +316,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             putBoolean(RuntimeIpcProtocol.KEY_ENVIRONMENT_INHERIT, command.environmentInherit)
             putString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY, command.workingDirectory)
             putString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID, command.backendId)
+            putBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, command.rootAccessConfirmed)
             command.stdin?.let { putByteArray(RuntimeIpcProtocol.KEY_INPUT_BYTES, it) }
             command.timeoutMillis?.let { putLong(RuntimeIpcProtocol.KEY_TIMEOUT_MILLIS, it) }
             command.outputQuotaBytes?.let { putLong(RuntimeIpcProtocol.KEY_OUTPUT_QUOTA_BYTES, it) }
