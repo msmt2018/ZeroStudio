@@ -183,6 +183,8 @@ include(":ai-agent:chat-storage-android")
 project(":ai-agent:chat-storage-android").projectDir = file("AI Agent/ai-chat-storage-android")
 include(":ai-agent:chat-context")
 project(":ai-agent:chat-context").projectDir = file("AI Agent/ai-chat-context")
+include(":ai-agent:chat-runtime")
+project(":ai-agent:chat-runtime").projectDir = file("AI Agent/ai-chat-runtime")
 
 // keep this sorted alphabetically
 include(
