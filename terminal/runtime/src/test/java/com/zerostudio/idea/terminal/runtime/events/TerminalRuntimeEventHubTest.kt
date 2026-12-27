@@ -115,7 +115,7 @@ class TerminalRuntimeEventHubTest {
             hub.observe(SESSION_ID).first()
         }
         hub.publish(SESSION_ID, stateEvent(1L))
-        assertEquals(0L, withTimeout(TEST_TIMEOUT_MILLIS) { firstEnvelope.await() }.metadata.sequence.value)
+        assertEquals(0L, withTimeout(TEST_TIMEOUT_MILLIS) { firstEnvelope.await() }.metadata.sequence?.value)
         firstCollector.cancelAndJoin()
 
         val secondEnvelope = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
