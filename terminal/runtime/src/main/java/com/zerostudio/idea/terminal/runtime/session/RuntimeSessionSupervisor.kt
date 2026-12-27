@@ -189,7 +189,21 @@ class RuntimeSessionSupervisor(
         }
         val expectedStart = requireNotNull(record.processStartTimeTicks)
         val pid = requireNotNull(record.processId)
-        val rootfs = requireRootfs(record.rootfsId)
+        val rootfs = runCatching { requireRootfs(record.rootfsId) }.getOrElse { rootfsError ->
+            val orphaned = record.copy(
+                phase = TerminalSessionPhase.ORPHANED,
+                updatedAtEpochMillis = clock(),
+                revision = record.revision + 1L,
+                errorCode = "SESSION_ROOTFS_MISSING",
+                errorMessage = rootfsError.message ?: "The session Rootfs is no longer registered",
+            )
+            runCatching {
+                persist(orphaned)
+                publish()
+            }
+            retainFailedRestoreCleanup(orphaned, RuntimeResourceScope(), process = null)
+            error(orphaned.errorMessage!!)
+        }
         val currentIdentity = LinuxProcessIdentityReader.read(pid)
         if (currentIdentity == null ||
             currentIdentity.startTimeTicks != expectedStart ||
