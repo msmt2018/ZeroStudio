@@ -19,7 +19,6 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeSignal
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
-import com.zerostudio.idea.terminal.runtime.session.TerminalSessionSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +29,6 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.Closeable
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -41,6 +39,7 @@ import java.util.concurrent.ConcurrentHashMap
 class RuntimeSessionIpcAdapter(
     private val sessions: RuntimeSessionManager,
     private val ptyController: RuntimePtyController,
+    private val rootfsCatalog: com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry,
     dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) : Closeable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -59,18 +58,18 @@ class RuntimeSessionIpcAdapter(
         when (message.what) {
             RuntimeIpcProtocol.MSG_LIST_ROOTFS -> listRootfs(replyTo, request)
             RuntimeIpcProtocol.MSG_LIST_BACKENDS -> listBackends(replyTo, request)
-            RuntimeIpcProtocol.MSG_START_SESSION -> launch(request) { startSession(replyTo, request) }
-            RuntimeIpcProtocol.MSG_STOP_SESSION -> launch(request) { stopSession(replyTo, request) }
-            RuntimeIpcProtocol.MSG_WRITE_SESSION -> launch(request) { writeSession(replyTo, request) }
-            RuntimeIpcProtocol.MSG_RESIZE_SESSION -> launch(request) { resizeSession(replyTo, request) }
-            RuntimeIpcProtocol.MSG_SIGNAL_SESSION -> launch(request) { signalSession(replyTo, request) }
-            RuntimeIpcProtocol.MSG_SUBSCRIBE_SESSION -> launch(request) { subscribe(replyTo, request) }
-            RuntimeIpcProtocol.MSG_UNSUBSCRIBE_SESSION -> launch(request) { unsubscribe(replyTo, request) }
+            RuntimeIpcProtocol.MSG_START_SESSION -> launch(replyTo, request) { startSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_STOP_SESSION -> launch(replyTo, request) { stopSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_WRITE_SESSION -> launch(replyTo, request) { writeSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_RESIZE_SESSION -> launch(replyTo, request) { resizeSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_SIGNAL_SESSION -> launch(replyTo, request) { signalSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_SUBSCRIBE_SESSION -> launch(replyTo, request) { subscribe(replyTo, request) }
+            RuntimeIpcProtocol.MSG_UNSUBSCRIBE_SESSION -> launch(replyTo, request) { unsubscribe(replyTo, request) }
             else -> sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "Unknown terminal runtime request")
         }
     }
 
-    private fun launch(request: Bundle, block: suspend () -> Unit) {
+    private fun launch(replyTo: Messenger?, request: Bundle, block: suspend () -> Unit) {
         scope.launch {
             try {
                 block()
@@ -78,7 +77,7 @@ class RuntimeSessionIpcAdapter(
                 throw cancelled
             } catch (error: Throwable) {
                 sendError(
-                    requestMessenger(request),
+                    replyTo,
                     request,
                     (error as? com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException)?.code
                         ?: "RUNTIME_REQUEST_FAILED",
@@ -88,12 +87,13 @@ class RuntimeSessionIpcAdapter(
         }
     }
 
-    private fun requestMessenger(request: Bundle): Messenger? =
-        request.getParcelable(KEY_REPLY_MESSENGER)
-
     private fun listRootfs(replyTo: Messenger?, request: Bundle) {
-        // Rootfs listing is injected through the session-facing catalog endpoint below.
-        sendError(replyTo, request, "ROOTFS_CATALOG_UNAVAILABLE", "Rootfs catalog is not connected to this IPC adapter")
+        runCatching { rootfsCatalog.listInstalled().map { it.rootfsId } }
+            .onSuccess { ids -> sendResult(replyTo, request) {
+                putStringArrayList(RuntimeIpcProtocol.KEY_ROOTFS_IDS, ArrayList(ids))
+                putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+            } }
+            .onFailure { error -> sendError(replyTo, request, "ROOTFS_REGISTRY_READ_FAILED", error.message ?: "Unable to read Rootfs registry") }
     }
 
     private fun listBackends(replyTo: Messenger?, request: Bundle) {
@@ -157,7 +157,8 @@ class RuntimeSessionIpcAdapter(
                     snapshot.errorCode, snapshot.errorMessage)
             }
         }
-        val snapshot = handle.snapshots.first { it.phase == TerminalSessionPhase.RUNNING }
+        val snapshot = handle.snapshots.first { it.phase == TerminalSessionPhase.RUNNING || it.phase in setOf(TerminalSessionPhase.FAILED, TerminalSessionPhase.ORPHANED, TerminalSessionPhase.TERMINATED) }
+        check(snapshot.phase == TerminalSessionPhase.RUNNING) { snapshot.errorMessage ?: "Runtime session failed to start" }
         sendResult(replyTo, request) {
             putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
             putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId.value)
@@ -355,6 +356,5 @@ class RuntimeSessionIpcAdapter(
 
     private companion object {
         val LEGACY_CLIENT_ID = RuntimeClientId("legacy-messenger")
-        const val KEY_REPLY_MESSENGER = "_reply_messenger"
     }
 }
