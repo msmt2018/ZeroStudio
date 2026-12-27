@@ -8,7 +8,7 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSignal
 import com.zerostudio.idea.terminal.runtime.session.RuntimePtySessionProcess
 import com.zerostudio.idea.terminal.runtime.session.RuntimeSessionProcessEvent
-import com.zerostudio.idea.terminal.runtime.session.RuntimeSessionSupervisor
+import com.zerostudio.idea.terminal.runtime.session.RuntimePtySessionProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * remains the sole owner of the Linux process, backend resources and Rootfs lease.
  */
 class RuntimePtyControllerImpl(
-    private val supervisor: RuntimeSessionSupervisor,
+    private val supervisor: RuntimePtySessionProvider,
     dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
 ) : RuntimePtyController, Closeable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
