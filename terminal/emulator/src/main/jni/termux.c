@@ -2,6 +2,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <jni.h>
+#include <limits.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -206,16 +207,15 @@ JNIEXPORT void JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_setPtyUTF8
 
 JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_waitFor(JNIEnv* TERMUX_UNUSED(env), jclass TERMUX_UNUSED(clazz), jint pid)
 {
-    int status;
-    waitpid(pid, &status, 0);
-    if (WIFEXITED(status)) {
-        return WEXITSTATUS(status);
-    } else if (WIFSIGNALED(status)) {
-        return -WTERMSIG(status);
-    } else {
-        // Should never happen - waitpid(2) says "One of the first three macros will evaluate to a non-zero (true) value".
-        return 0;
-    }
+    int status = 0;
+    pid_t result;
+    do {
+        result = waitpid((pid_t) pid, &status, 0);
+    } while (result < 0 && errno == EINTR);
+    if (result < 0) return INT_MIN;
+    if (WIFEXITED(status)) return WEXITSTATUS(status);
+    if (WIFSIGNALED(status)) return -WTERMSIG(status);
+    return INT_MIN;
 }
 
 JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_readBytes(
