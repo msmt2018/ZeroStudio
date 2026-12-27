@@ -22,7 +22,10 @@ class DefaultAgentRuntimeTest {
     fun executesToolThenContinuesModelTurnToSuccess() = runBlocking {
         val executions = AtomicInteger()
         val calls = AtomicInteger()
-        val gateway = ChatModelGateway {
+        val gateway = ChatModelGateway { modelRequest ->
+            assertEquals("workspace.read", modelRequest.tools.single().name)
+            assertEquals("object", modelRequest.tools.single().inputSchema["type"]?.toString()?.trim('"'))
+            assertEquals(com.zerostudio.ai.chat.runtime.ChatToolChoice.AUTO, modelRequest.toolChoice)
             val turn = calls.incrementAndGet()
             flow {
                 if (turn == 1) {
