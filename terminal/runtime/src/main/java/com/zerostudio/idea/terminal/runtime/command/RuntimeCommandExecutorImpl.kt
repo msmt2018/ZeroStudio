@@ -19,8 +19,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.NonCancellable
@@ -102,7 +104,7 @@ class RuntimeCommandExecutorImpl(
     }
 
     override fun observeOutput(commandId: RuntimeCommandId): Flow<RuntimeOutputEvent> =
-        active[commandId.value]?.output?.asSharedFlow()
+        active[commandId.value]?.output?.receiveAsFlow()
             ?: kotlinx.coroutines.flow.emptyFlow()
 
     override fun observeResult(commandId: RuntimeCommandId): Flow<RuntimeCommandResult> =
@@ -150,13 +152,7 @@ class RuntimeCommandExecutorImpl(
                             bytes = bytes,
                             timestampEpochMillis = clock(),
                         )
-                        if (!run.output.tryEmit(event)) {
-                            truncated = true
-                            errorCode = "COMMAND_OUTPUT_BACKPRESSURE"
-                            errorMessage = "Command output exceeded the subscriber buffer capacity"
-                            run.cancelRequested.set(true)
-                            runCatching { run.process.terminate(false) }
-                        }
+                        run.output.send(event)
                     }
                     if (accepted < frame.bytes.size) {
                         truncated = true
@@ -225,6 +221,7 @@ class RuntimeCommandExecutorImpl(
                     errorCode = "COMMAND_CLEANUP_UNCONFIRMED"
                     errorMessage = error.message ?: "Command process cleanup could not be confirmed"
                 }
+                run.output.close()
                 val result = RuntimeCommandResult(
                     commandId = run.commandId,
                     phase = terminalPhase,
@@ -290,13 +287,13 @@ class RuntimeCommandExecutorImpl(
         val rootfsCounter: AtomicInteger,
     ) {
         val cancelRequested = AtomicBoolean(false)
-        val output = MutableSharedFlow<RuntimeOutputEvent>(replay = OUTPUT_BUFFER_CAPACITY, extraBufferCapacity = OUTPUT_BUFFER_CAPACITY)
+        val output = Channel<RuntimeOutputEvent>(capacity = OUTPUT_BUFFER_CAPACITY)
         val result = MutableSharedFlow<RuntimeCommandResult>(replay = 1)
         val resultCompletion = CompletableDeferred<RuntimeCommandResult>()
         var job: Job? = null
         val handle = object : RuntimeCommandHandle {
             override val commandId: RuntimeCommandId = this@CommandRun.commandId
-            override val output: Flow<RuntimeOutputEvent> = this@CommandRun.output.asSharedFlow()
+            override val output: Flow<RuntimeOutputEvent> = this@CommandRun.output.receiveAsFlow()
             override val result: Flow<RuntimeCommandResult> = this@CommandRun.result.asSharedFlow()
             override suspend fun cancel() = this@RuntimeCommandExecutorImpl.cancel(commandId)
         }
