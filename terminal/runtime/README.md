@@ -59,3 +59,18 @@ Do not expose unfinished backend choices in the legacy UI. Do not report a featu
 - Cleanup failure is explicit and fail-closed; an ORPHANED session does not release resources it may still own.
 - Activity recreation does not terminate runtime-owned sessions.
 - The legacy terminal app must not remain a dependency of the final runtime.
+
+
+## General-purpose runtime consumers
+
+Runtime is a complete execution platform, not only a UI terminal. It supports multiple session I/O/lifecycle profiles through the same Session Supervisor:
+
+- **Interactive PTY** for onboarding and regular terminal windows.
+- **Headless Rootfs sessions** for services, build workers and automation without opening an Activity.
+- **Command tasks** with stdout/stderr capture, exit status, timeout and cancellation.
+- **Shell provider APIs** for consumers such as a future `:terminal:shell` module.
+- **Detached/service-owned sessions** that can outlive an Activity and be reattached under explicit ownership policy.
+
+These modes share Rootfs selection, backend preflight, process supervision, resource accounting, durable session/task records and cleanup. They must not introduce parallel process or PTY owners. A caller receives scoped IPC capabilities, never raw descriptors or process objects. Background execution remains subject to Android service and notification policies.
+
+A future `:terminal:shell` module should be a higher-level consumer/facade over Runtime Client APIs. It must not reimplement Rootfs management, backend launch, PTY ownership or process cleanup.
