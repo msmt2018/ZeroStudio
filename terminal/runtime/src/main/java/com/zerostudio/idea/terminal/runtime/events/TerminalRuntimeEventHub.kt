@@ -99,7 +99,7 @@ class TerminalRuntimeEventHub(
 
     private fun scopeId(sessionId: String): ScopeId {
         require(sessionId.isNotBlank() && sessionId.length <= MAX_SESSION_ID_LENGTH)
-        require(sessionId.none(Char::isISOControl))
+        require(sessionId.none { it.isISOControl() })
         return ScopeId("$SESSION_SCOPE_PREFIX$sessionId")
     }
 
