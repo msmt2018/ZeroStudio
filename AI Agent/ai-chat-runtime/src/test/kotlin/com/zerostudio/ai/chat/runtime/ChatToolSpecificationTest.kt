@@ -77,4 +77,39 @@ class ChatToolSpecificationTest {
             inputSchema = buildJsonObject { put("type", "string") }
         )
     }
+
+    @Test
+    fun providerNameNormalizationPreservesAgentToolIdentity() {
+        val request = ChatModelRequest(
+            conversationId = ConversationId("conversation"),
+            providerId = "provider",
+            modelId = "model",
+            systemPrompt = null,
+            messages = emptyList(),
+            context = emptyList(),
+            options = ChatGenerationOptions(),
+            tools = listOf(ChatToolDefinition("workspace.read", "Read", schema))
+        )
+        val providerName = request.providerToolName("workspace.read")
+        assertEquals("workspace_read", providerName)
+        assertEquals("workspace.read", request.agentToolName(providerName))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNamesThatCollideAfterProviderNormalization() {
+        ChatModelRequest(
+            conversationId = ConversationId("conversation"),
+            providerId = "provider",
+            modelId = "model",
+            systemPrompt = null,
+            messages = emptyList(),
+            context = emptyList(),
+            options = ChatGenerationOptions(),
+            tools = listOf(
+                ChatToolDefinition("workspace.read", "Read", schema),
+                ChatToolDefinition("workspace_read", "Read alias", schema)
+            )
+        )
+    }
+
 }
