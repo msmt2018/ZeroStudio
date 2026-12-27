@@ -509,6 +509,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   override fun onCleared() {
+    deploymentClient.close()
+    runtimeClient.close()
     if (backgroundOperationActive) {
       sessionController.detach()
     } else {
@@ -520,12 +522,14 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   private fun startMonitoring() {
     if (monitorJob?.isActive == true) return
     monitorJob = viewModelScope.launch {
-      runCatching { TerminalRuntimeBootstrap.ensureInitialized(applicationContext) }
-        .onSuccess { _uiState.update { it.copy(runtimeReady = true, error = null) } }
-        .onFailure { error ->
-          _uiState.update { it.copy(runtimeReady = false, error = error.message ?: "Terminal Runtime 初始化失败") }
-        }
-
+      runCatching {
+        deploymentClient.connect()
+        runtimeClient.connect()
+      }.onSuccess {
+        _uiState.update { it.copy(runtimeReady = true, error = null) }
+      }.onFailure { failure ->
+        _uiState.update { it.copy(runtimeReady = false, error = failure.message ?: "Terminal Runtime 初始化失败") }
+      }
       while (isActive) {
         refreshOnce()
         delay(2200)
@@ -535,12 +539,16 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   private suspend fun refreshOnce() {
     val current = _uiState.value
+    if (current.isPreparingRootfs) return
     val generation = ++refreshGeneration
-    val distro = distros.firstOrNull { it.id == current.selectedDistroId } ?: return
+    val artifact = resolveSelectedArtifact(current)
+    if (artifact == null) {
+      _uiState.update { it.copy(rootfsReady = false, isChecking = false) }
+      return
+    }
     runCatching {
-      val ready = withContext(Dispatchers.IO) {
-        Rootfs.isFilesDownloaded(distro.mode(current.rootMode))
-      }
+      val installedIds = runtimeClient.listInstalledRootfs()
+      val ready = artifact.rootfsId.value in installedIds
       if (generation != refreshGeneration) return
       val latest = _uiState.value
       if (latest.selectedDistroId != current.selectedDistroId ||
@@ -549,26 +557,18 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
         latest.selectedBackendId != current.selectedBackendId
       ) return
       _uiState.update {
-        it.copy(
-          runtimeReady = true,
-          rootfsReady = ready,
-          isChecking = false,
-          error = null
-        )
+        it.copy(runtimeReady = true, rootfsReady = ready, isChecking = false, error = null)
       }
-    }.onFailure { error ->
+    }.onFailure { failure ->
       if (generation != refreshGeneration) return
       val latest = _uiState.value
       if (latest.selectedDistroId != current.selectedDistroId ||
         latest.selectedVersion != current.selectedVersion ||
-        latest.rootMode != current.rootMode
+        latest.rootMode != current.rootMode ||
+        latest.selectedBackendId != current.selectedBackendId
       ) return
       _uiState.update {
-        it.copy(
-          rootfsReady = false,
-          isChecking = false,
-          error = error.message ?: "RootFS 状态检查失败"
-        )
+        it.copy(rootfsReady = false, isChecking = false, error = failure.message ?: "Runtime Rootfs 状态检查失败")
       }
     }
   }
