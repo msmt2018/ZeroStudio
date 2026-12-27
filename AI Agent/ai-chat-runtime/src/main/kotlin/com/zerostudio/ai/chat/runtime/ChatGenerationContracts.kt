@@ -30,8 +30,47 @@ data class ChatModelRequest(
     val systemPrompt: String?,
     val messages: List<ChatMessage>,
     val context: List<ChatModelContext>,
-    val options: ChatGenerationOptions
-)
+    val options: ChatGenerationOptions,
+    val tools: List<ChatToolDefinition> = emptyList(),
+    val toolChoice: ChatToolChoice = ChatToolChoice.AUTO
+) {
+    init {
+        require(providerId.isNotBlank() && modelId.isNotBlank())
+        require(tools.size <= 128) { "A chat request cannot advertise more than 128 tools" }
+        require(tools.map(ChatToolDefinition::name).distinct().size == tools.size) {
+            "Tool names must be unique within a chat request"
+        }
+        require(toolChoice != ChatToolChoice.REQUIRED || tools.isNotEmpty()) {
+            "Required tool choice needs at least one advertised tool"
+        }
+    }
+}
+
+/** Provider-neutral declaration. The schema is sent to the model, never executed by Chat Runtime. */
+@Serializable
+data class ChatToolDefinition(
+    val name: String,
+    val description: String,
+    val inputSchema: JsonObject,
+    val strict: Boolean = true
+) {
+    init {
+        require(name.matches(Regex("[A-Za-z0-9_-]{1,64}"))) {
+            "Tool name must contain 1-64 ASCII letters, digits, underscores, or hyphens"
+        }
+        require(description.length <= 8_192) { "Tool description is too long" }
+        require(inputSchema["type"]?.toString()?.trim('"') == "object") {
+            "Tool input schema root must declare type=object"
+        }
+    }
+}
+
+@Serializable
+enum class ChatToolChoice {
+    NONE,
+    AUTO,
+    REQUIRED
+}
 
 data class ChatModelContext(
     val id: String,
