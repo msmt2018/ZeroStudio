@@ -84,3 +84,5 @@ Flow Event Core is an in-process event system and intentionally has no replay st
 
 PTY output chunks and command stdout/stderr remain dedicated sequence-aware streams. They are not wrapped as generic Flow Events: terminal output is a high-frequency ordered stream and requires explicit byte quotas, sequence cursors, gap detection and reconnect behavior. The existing session output compatibility stream remains separate from the new lifecycle event API.
 
+The compatibility PTY stream is bounded to 16 replay events per session and 64 retained session streams. It broadcasts to all active collectors, copies mutable byte arrays per subscriber, and suspends the dedicated IPC handler when an active consumer exhausts the buffer. If output arrives without consumers and the replay window evicts old chunks, the next subscriber receives an explicit `OutputGap(firstAvailableSequence)` before retained output. Active streams are never evicted to satisfy the retained-stream limit; new stream creation fails closed when all retained slots are actively subscribed. Client shutdown completes existing session stream collectors and rejects new subscriptions.
+
