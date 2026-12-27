@@ -1,6 +1,22 @@
 name: AI Agent runtime verification
 
 on:
+  push:
+    branches:
+      - feat/ai-agent-platform
+    paths:
+      - "AI Agent/ai-agent-api/**"
+      - "AI Agent/ai-agent-runtime/**"
+      - "AI Agent/ai-chat-model/**"
+      - "AI Agent/ai-chat-runtime/**"
+      - "AI Agent/ai-chat-context/**"
+      - "AI Agent/ai-provider-api/**"
+      - "AI Agent/ai-chat-provider-*/**"
+      - "gradle/**"
+      - "build-logic/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/ai-agent-runtime-ci.yml"
   pull_request:
     branches:
       - main
