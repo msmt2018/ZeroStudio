@@ -181,7 +181,7 @@ class OpenAiResponsesProvider(
         request.toolChoice?.let { put("tool_choice", it) }
         request.reasoning?.let { put("reasoning", it) }
         if (request.include.isNotEmpty()) {
-            put("include", JsonArray(request.include.map(::JsonPrimitive)))
+            put("include", JsonArray(request.include.map { JsonPrimitive(it) }))
         }
         request.metadata?.let { put("metadata", it) }
         put("stream", request.stream)
@@ -365,7 +365,7 @@ class OpenAiResponsesProvider(
             model = root.string("model"),
             status = root.string("status"),
             outputText = text.toString(),
-            reasoningSummary = reasoning.toString().ifEmpty { null },
+            reasoningSummary = reasoning.toString().takeIf { it.isNotEmpty() },
             functionCalls = calls,
             usage = root["usage"]?.asObject()?.let(::parseUsage),
             raw = root
