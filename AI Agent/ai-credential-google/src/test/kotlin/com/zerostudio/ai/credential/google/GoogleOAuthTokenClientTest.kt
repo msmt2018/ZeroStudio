@@ -38,6 +38,35 @@ class GoogleOAuthTokenClientTest {
     }
 
     @Test
+    fun exchangesAuthorizationCodeWithPkceVerifier() = runBlocking {
+        val server = MockWebServer()
+        server.enqueue(
+            MockResponse().setResponseCode(200)
+                .setBody("""{"access_token":"access-from-code","expires_in":3600,"refresh_token":"refresh-from-code","scope":"openid"}""")
+        )
+        try {
+            val client = GoogleOAuthTokenClient(
+                GoogleOAuthClientConfig("public-client-id", tokenEndpoint = server.url("/token").toString()),
+                OkHttpClient()
+            )
+            val result = client.exchangeAuthorizationCode(
+                authorizationCode = "one-time-code",
+                redirectUri = "com.example.app:/oauth2redirect",
+                codeVerifier = "pkce-verifier-value"
+            )
+            assertEquals("access-from-code", result.accessToken)
+            assertEquals("refresh-from-code", result.refreshToken)
+            assertEquals("openid", result.grantedScope)
+            val request = server.takeRequest()
+            val body = request.body.readUtf8()
+            assertTrue(body.contains("grant_type=authorization_code"))
+            assertTrue(body.contains("code_verifier=pkce-verifier-value"))
+        } finally {
+            server.shutdown()
+        }
+    }
+
+    @Test
     fun refreshParsesAccessTokenAndOptionalRefreshRotation() = runBlocking {
         val server = MockWebServer()
         server.enqueue(
