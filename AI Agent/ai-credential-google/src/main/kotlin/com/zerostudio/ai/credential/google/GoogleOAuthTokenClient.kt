@@ -162,7 +162,7 @@ class GoogleOAuthTokenClient(
         try {
             call.execute().use { response ->
                 if (!response.isSuccessful) {
-                    val errorBody = response.body?.string().orEmpty()
+                    val errorBody = readBoundedBody(response)
                     val root = runCatching { JSON.parseToJsonElement(errorBody).jsonObject }.getOrNull()
                     throw GoogleOAuthException(
                         httpStatus = response.code,
@@ -208,14 +208,7 @@ class GoogleOAuthTokenClient(
         }
         return try {
             call.execute().use { response ->
-                val source = response.body?.source()
-                if (source != null) {
-                    source.request(MAX_RESPONSE_BYTES + 1L)
-                    if (source.buffer.size > MAX_RESPONSE_BYTES) {
-                        throw IOException("Google OAuth response exceeds the configured size limit")
-                    }
-                }
-                val body = source?.readUtf8().orEmpty()
+                val body = readBoundedBody(response)
                 val root = runCatching { JSON.parseToJsonElement(body).jsonObject }.getOrNull()
                 if (!response.isSuccessful) {
                     throw GoogleOAuthException(
@@ -229,6 +222,15 @@ class GoogleOAuthTokenClient(
         } finally {
             cancellation?.dispose()
         }
+    }
+
+    private fun readBoundedBody(response: okhttp3.Response): String {
+        val source = response.body?.source() ?: return ""
+        source.request(MAX_RESPONSE_BYTES + 1L)
+        if (source.buffer.size > MAX_RESPONSE_BYTES) {
+            throw IOException("Google OAuth response exceeds the configured size limit")
+        }
+        return source.readUtf8()
     }
 
     private fun form(block: FormBody.Builder.() -> Unit): FormBody =
