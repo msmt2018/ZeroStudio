@@ -7,6 +7,7 @@ on:
     paths:
       - "terminal/runtime/**"
       - "core/rootfs-catalog/**"
+      - "scripts/rootfs/**"
       - "core/app/src/main/java/com/zerostudio/idea/viewmodel/onboarding/**"
       - "terminal/emulator/**"
       - "flow-event/flow-event-core/**"
