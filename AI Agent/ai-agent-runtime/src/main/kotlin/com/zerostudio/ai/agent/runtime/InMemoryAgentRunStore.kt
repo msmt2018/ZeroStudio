@@ -23,7 +23,7 @@ class InMemoryAgentRunStore : AgentRunStore {
         check(snapshot.runId !in snapshots) { "Agent run already exists: ${snapshot.runId.value}" }
         snapshots[snapshot.runId] = snapshot
         histories[snapshot.runId] = mutableListOf()
-        streams[snapshot.runId] = MutableSharedFlow(extraBufferCapacity = 256)
+        streams[snapshot.runId] = MutableSharedFlow(replay = 256, extraBufferCapacity = 256)
     }
 
     override suspend fun update(snapshot: AgentRunSnapshot) = mutex.withLock {
