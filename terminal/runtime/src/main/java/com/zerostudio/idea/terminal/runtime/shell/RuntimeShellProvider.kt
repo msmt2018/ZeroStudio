@@ -5,6 +5,7 @@ import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeClient
 import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeEvent
 import com.zerostudio.idea.terminal.runtime.client.TerminalSessionStartRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalSessionStartResult
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -71,6 +72,7 @@ interface RuntimeShellTransport {
  */
 class RuntimeShellProvider(
     private val transport: RuntimeShellTransport,
+    private val closeDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun open(request: RuntimeShellRequest): RuntimeShellSession {
         val start = transport.start(
@@ -94,7 +96,7 @@ class RuntimeShellProvider(
             transport.release(start.sessionId)
             throw error
         }
-        return RuntimeShellSessionImpl(start, transport)
+        return RuntimeShellSessionImpl(start, transport, closeDispatcher)
     }
 }
 
@@ -133,9 +135,10 @@ class TerminalRuntimeShellTransport(
 private class RuntimeShellSessionImpl(
     override val startResult: TerminalSessionStartResult,
     private val transport: RuntimeShellTransport,
+    closeDispatcher: CoroutineDispatcher,
 ) : RuntimeShellSession {
     private val closed = AtomicBoolean(false)
-    private val closeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val closeScope = CoroutineScope(SupervisorJob() + closeDispatcher)
 
     override val sessionId: String = startResult.sessionId
     override val events: Flow<TerminalRuntimeEvent> =
