@@ -68,7 +68,7 @@ data class RuntimeSessionSnapshot(
 interface RuntimeSessionHandle {
     val sessionId: RuntimeSessionId
     val snapshots: Flow<RuntimeSessionSnapshot>
-    suspend fun attach(lastOutputSequence: Long = 0L)
+    suspend fun attach(lastOutputSequence: Long = 0L): RuntimePtyHandle
     suspend fun detach()
     suspend fun cancel()
     suspend fun close()
