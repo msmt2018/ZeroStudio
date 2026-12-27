@@ -37,7 +37,7 @@ class TerminalSessionService : Service() {
     private val backendRegistry by lazy {
         TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend(), ChrootBackend()))
     }
-    private val supervisor by lazy {
+    private val supervisorDelegate = lazy {
         RuntimeSessionSupervisor(
             rootfsRegistry = rootfsRegistry,
             rootfsLeaseManager = RootfsLeaseManager(File(filesDir, "LinuxSystem")),
@@ -48,14 +48,17 @@ class TerminalSessionService : Service() {
             ),
         )
     }
-    private val ptyController by lazy { RuntimePtyControllerImpl(supervisor) }
-    private val ipcAdapter by lazy {
+    private val supervisor by supervisorDelegate
+    private val ptyControllerDelegate = lazy { RuntimePtyControllerImpl(supervisor) }
+    private val ptyController by ptyControllerDelegate
+    private val ipcAdapterDelegate = lazy {
         RuntimeSessionIpcAdapter(
             sessions = supervisor,
             ptyController = ptyController,
             rootfsCatalog = rootfsRegistry,
         )
     }
+    private val ipcAdapter by ipcAdapterDelegate
     private val messenger by lazy { Messenger(IncomingHandler(ipcThread.looper)) }
 
     override fun onCreate() {
@@ -86,9 +89,9 @@ class TerminalSessionService : Service() {
         super.onDestroy()
     }
 
-    private fun ipcAdapterInitialized(): Boolean = runCatching { ipcAdapter }.isSuccess
-    private fun ptyControllerInitialized(): Boolean = runCatching { ptyController }.isSuccess
-    private fun supervisorInitialized(): Boolean = runCatching { supervisor }.isSuccess
+    private fun ipcAdapterInitialized(): Boolean = ipcAdapterDelegate.isInitialized()
+    private fun ptyControllerInitialized(): Boolean = ptyControllerDelegate.isInitialized()
+    private fun supervisorInitialized(): Boolean = supervisorDelegate.isInitialized()
 
     private fun promoteForeground(title: String, text: String) {
         val notification = RuntimeNotificationFactory.build(
