@@ -39,6 +39,10 @@ class RuntimePtyControllerImpl(
     private val sessions = ConcurrentHashMap<String, PtyChannel>()
     private val closed = AtomicBoolean(false)
 
+    init {
+        supervisor.bindPtyController(this)
+    }
+
     override suspend fun create(sessionId: RuntimeSessionId, size: PtySize): RuntimePtyHandle {
         check(!closed.get()) { "PTY controller is closed" }
         val process = supervisor.requirePtyProcess(sessionId)
