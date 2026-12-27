@@ -1,0 +1,196 @@
+package com.zerostudio.ai.credential.google
+
+import com.zerostudio.ai.credential.OAuthTokenRefreshResult
+import com.zerostudio.ai.credential.OAuthTokenRefresher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.FormBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.IOException
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.concurrent.TimeUnit
+
+data class GoogleOAuthClientConfig(
+    val clientId: String,
+    val clientSecret: String? = null,
+    val authorizationEndpoint: String = GOOGLE_AUTHORIZATION_ENDPOINT,
+    val tokenEndpoint: String = GOOGLE_TOKEN_ENDPOINT
+) {
+    init {
+        require(clientId.isNotBlank())
+        require(authorizationEndpoint.startsWith("https://"))
+        require(tokenEndpoint.startsWith("https://"))
+        require(clientSecret == null || clientSecret.isNotBlank())
+    }
+
+    companion object {
+        const val GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
+        const val GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
+    }
+}
+
+data class GoogleOAuthAuthorizationRequest(
+    val authorizationUrl: String,
+    val state: String,
+    val codeVerifier: String
+)
+
+data class GoogleOAuthAuthorizationCodeResult(
+    val accessToken: String,
+    val expiresInSeconds: Long,
+    val refreshToken: String?,
+    val idToken: String?,
+    val grantedScope: String?
+)
+
+class GoogleOAuthException(
+    val httpStatus: Int,
+    val oauthError: String?,
+    val requestId: String? = null
+) : IOException(
+    "Google OAuth token request failed (HTTP " + httpStatus +
+        (oauthError?.let { ", " + it } ?: "") + ")"
+)
+
+/**
+ * Google OAuth 2.0 client for trusted JVM hosts and secure backend environments.
+ * Native Android applications should use Google's Android authorization APIs and
+ * should not embed a confidential client secret or persist long-lived refresh tokens
+ * on-device.
+ */
+class GoogleOAuthTokenClient(
+    private val config: GoogleOAuthClientConfig,
+    private val client: OkHttpClient,
+    private val random: SecureRandom = SecureRandom()
+) : OAuthTokenRefresher {
+
+    fun createAuthorizationRequest(
+        redirectUri: String,
+        scopes: Set<String>,
+        forceConsent: Boolean = false
+    ): GoogleOAuthAuthorizationRequest {
+        require(redirectUri.isNotBlank())
+        require(scopes.isNotEmpty() && scopes.none(String::isBlank))
+        val verifier = randomUrlSafe(64)
+        val state = randomUrlSafe(32)
+        val challenge = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+        val url = config.authorizationEndpoint.toHttpUrl().newBuilder()
+            .addQueryParameter("client_id", config.clientId)
+            .addQueryParameter("redirect_uri", redirectUri)
+            .addQueryParameter("response_type", "code")
+            .addQueryParameter("scope", scopes.sorted().joinToString(" "))
+            .addQueryParameter("access_type", "offline")
+            .addQueryParameter("include_granted_scopes", "true")
+            .addQueryParameter("state", state)
+            .addQueryParameter("code_challenge", challenge)
+            .addQueryParameter("code_challenge_method", "S256")
+            .apply { if (forceConsent) addQueryParameter("prompt", "consent") }
+            .build()
+        return GoogleOAuthAuthorizationRequest(url.toString(), state, verifier)
+    }
+
+    suspend fun exchangeAuthorizationCode(
+        authorizationCode: String,
+        redirectUri: String,
+        codeVerifier: String
+    ): GoogleOAuthAuthorizationCodeResult = withContext(Dispatchers.IO) {
+        require(authorizationCode.isNotBlank())
+        require(redirectUri.isNotBlank())
+        require(codeVerifier.isNotBlank())
+        val root = executeTokenRequest(
+            form {
+                add("grant_type", "authorization_code")
+                add("code", authorizationCode)
+                add("redirect_uri", redirectUri)
+                add("code_verifier", codeVerifier)
+            }
+        )
+        GoogleOAuthAuthorizationCodeResult(
+            accessToken = root.requiredString("access_token"),
+            expiresInSeconds = root.requiredLong("expires_in"),
+            refreshToken = root.optionalString("refresh_token"),
+            idToken = root.optionalString("id_token"),
+            grantedScope = root.optionalString("scope")
+        )
+    }
+
+    override suspend fun refresh(refreshToken: String): OAuthTokenRefreshResult =
+        withContext(Dispatchers.IO) {
+            require(refreshToken.isNotBlank())
+            val root = executeTokenRequest(
+                form {
+                    add("grant_type", "refresh_token")
+                    add("refresh_token", refreshToken)
+                }
+            )
+            OAuthTokenRefreshResult(
+                accessToken = root.requiredString("access_token"),
+                expiresInSeconds = root.requiredLong("expires_in"),
+                rotatedRefreshToken = root.optionalString("refresh_token")
+            )
+        }
+
+    private fun executeTokenRequest(form: FormBody) =
+        client.newBuilder()
+            .callTimeout(30, TimeUnit.SECONDS)
+            .build()
+            .newCall(
+                Request.Builder()
+                    .url(config.tokenEndpoint)
+                    .post(form)
+                    .header("Accept", "application/json")
+                    .build()
+            ).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                val root = runCatching { JSON.parseToJsonElement(body).jsonObject }.getOrNull()
+                if (!response.isSuccessful) {
+                    throw GoogleOAuthException(
+                        httpStatus = response.code,
+                        oauthError = root?.optionalString("error"),
+                        requestId = response.header("x-request-id") ?: response.header("x-guploader-uploadid")
+                    )
+                }
+                root ?: throw IOException("Google OAuth returned an invalid JSON response")
+            }
+
+    private fun form(block: FormBody.Builder.() -> Unit): FormBody =
+        FormBody.Builder().apply {
+            add("client_id", config.clientId)
+            config.clientSecret?.let { add("client_secret", it) }
+            block()
+        }.build()
+
+    private fun randomUrlSafe(byteCount: Int): String {
+        val bytes = ByteArray(byteCount)
+        random.nextBytes(bytes)
+        return try {
+            Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
+    private fun kotlinx.serialization.json.JsonObject.requiredString(name: String): String =
+        optionalString(name)?.takeIf(String::isNotBlank)
+            ?: throw IOException("Google OAuth response is missing " + name)
+
+    private fun kotlinx.serialization.json.JsonObject.optionalString(name: String): String? =
+        this[name]?.let { runCatching { it.jsonPrimitive.contentOrNull }.getOrNull() }
+
+    private fun kotlinx.serialization.json.JsonObject.requiredLong(name: String): Long =
+        optionalString(name)?.toLongOrNull()?.takeIf { it > 0 }
+            ?: throw IOException("Google OAuth response contains an invalid " + name)
+
+    private companion object {
+        val JSON = Json { ignoreUnknownKeys = true }
+    }
+}
