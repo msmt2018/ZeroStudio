@@ -28,6 +28,7 @@ import java.util.UUID
 import java.io.File
 import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
 import com.zerostudio.idea.terminal.runtime.api.DeploymentTaskId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
@@ -295,6 +296,14 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   fun selectedBackendId(): String = _uiState.value.selectedBackendId
+
+  fun isChrootRootAccessConfirmed(): Boolean {
+    val state = _uiState.value
+    return state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed
+  }
+
+  fun createOnboardingBuildSession(rootfsId: String): RuntimeBuildSession =
+    terminalClient.createBuildSession(rootfsId)
 
   suspend fun isSelectedRootfsInstalled(): Boolean {
     val artifact = resolveSelectedArtifact(_uiState.value) ?: return false
