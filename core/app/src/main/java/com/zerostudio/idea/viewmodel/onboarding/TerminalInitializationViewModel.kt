@@ -344,7 +344,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     artifact: ResolvedRootfsArtifact,
     rootMode: Boolean,
     backendId: String,
-  ): RootfsSessionLaunchConfig {
+  ): OnboardingRootfsLaunchConfig {
     val filesDir = applicationContext.filesDir
     val prefix = filesDir.parentFile ?: error("Unable to resolve Terminal PREFIX directory")
     val localBin = File(prefix, "local/bin").apply { mkdirs() }
@@ -364,7 +364,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       "LINKER" to linker,
       "PATH" to "/system/bin:/system/xbin:${'$'}{localBin.absolutePath}:${'$'}{System.getenv("PATH").orEmpty()}",
     )
-    return RootfsSessionLaunchConfig(
+    return OnboardingRootfsLaunchConfig(
       rootfsId = artifact.rootfsId.value,
       distribution = artifact.distribution,
       archiveFileName = artifact.archiveFileName,
@@ -379,7 +379,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     onStage: (String) -> Unit = {},
     onDownloadProgress: (Long, Long) -> Unit = { _, _ -> },
     onLog: (String) -> Unit = {},
-  ): RootfsSessionLaunchConfig {
+  ): OnboardingRootfsLaunchConfig {
     val state = _uiState.value
     val artifact = resolveSelectedArtifact(state)
       ?: error("当前 Rootfs 版本没有可用的官方安装条目或设备架构不匹配。")
