@@ -26,12 +26,20 @@ data class GoogleOAuthClientConfig(
 ) {
     init {
         require(clientId.isNotBlank())
-        require(authorizationEndpoint.startsWith("https://"))
-        require(tokenEndpoint.startsWith("https://"))
+        require(isAllowedEndpoint(authorizationEndpoint))
+        require(isAllowedEndpoint(tokenEndpoint))
         require(clientSecret == null || clientSecret.isNotBlank())
     }
 
     companion object {
+        private fun isAllowedEndpoint(value: String): Boolean = runCatching {
+            val url = value.toHttpUrl()
+            url.scheme == "https" || (
+                url.scheme == "http" &&
+                    (url.host == "localhost" || url.host == "127.0.0.1" || url.host == "::1")
+                )
+        }.getOrDefault(false)
+
         const val GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
         const val GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
     }
@@ -96,6 +104,14 @@ class GoogleOAuthTokenClient(
             .apply { if (forceConsent) addQueryParameter("prompt", "consent") }
             .build()
         return GoogleOAuthAuthorizationRequest(url.toString(), state, verifier)
+    }
+
+    fun isValidState(expectedState: String, returnedState: String): Boolean {
+        if (expectedState.isBlank() || returnedState.isBlank()) return false
+        return MessageDigest.isEqual(
+            expectedState.toByteArray(Charsets.UTF_8),
+            returnedState.toByteArray(Charsets.UTF_8)
+        )
     }
 
     suspend fun exchangeAuthorizationCode(
