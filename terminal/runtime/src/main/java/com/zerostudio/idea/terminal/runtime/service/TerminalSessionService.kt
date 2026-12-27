@@ -111,7 +111,15 @@ class TerminalSessionService : Service() {
                     }
                 }
             }
-            if (ipcAdapterInitialized()) runCatching { ipcAdapter.close() }
+            if (ipcAdapterInitialized()) {
+                runCatching {
+                    runBlocking {
+                        withContext(Dispatchers.IO) {
+                            ipcAdapter.closeAndJoin()
+                        }
+                    }
+                }
+            }
             if (ptyControllerInitialized()) runCatching { ptyController.close() }
             if (supervisorInitialized()) runCatching { supervisor.close() }
             if (authorizationProviderDelegate.isInitialized()) runCatching { authorizationProvider.close() }
