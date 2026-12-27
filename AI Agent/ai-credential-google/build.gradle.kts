@@ -14,5 +14,5 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     api(libs.google.auth.library.oauth2.http)
     testImplementation(libs.tests.junit)
-    testImplementation("com.squareup.okhttp3:mockwebserver:5.5.1")
+    testImplementation("com.squareup.okhttp3:mockwebserver3:5.5.1")
 }
