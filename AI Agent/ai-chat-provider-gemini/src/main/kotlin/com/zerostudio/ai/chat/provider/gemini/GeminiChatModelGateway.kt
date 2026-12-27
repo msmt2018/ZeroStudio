@@ -5,6 +5,8 @@ import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.chat.runtime.ChatToolChoice
+import com.zerostudio.ai.chat.runtime.providerToolName
+import com.zerostudio.ai.chat.runtime.agentToolName
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
 import com.zerostudio.ai.chat.runtime.systemPromptWithContext
 import com.zerostudio.ai.provider.api.ProviderProfile
@@ -116,7 +118,7 @@ class GeminiChatModelGateway(
                                 emit(
                                     ChatModelEvent.ToolCall(
                                         callId = callId,
-                                        name = call.name,
+                                        name = request.agentToolName(call.name),
                                         arguments = arguments,
                                         providerCallId = callId
                                     )
@@ -166,7 +168,7 @@ class GeminiChatModelGateway(
                     .forEach(::add)
             }
         }
-        val contents = toGeminiContents(request.messages)
+        val contents = toGeminiContents(request)
         require(contents.isNotEmpty()) {
             "Gemini GenerateContent requires at least one user or model content"
         }
@@ -204,7 +206,7 @@ class GeminiChatModelGateway(
                 put("functionDeclarations", buildJsonArray {
                     tools.forEach { definition ->
                         add(buildJsonObject {
-                            put("name", definition.name)
+                            put("name", providerToolName(definition.name))
                             put("description", definition.description)
                             put("parameters", definition.inputSchema)
                         })
@@ -220,7 +222,8 @@ class GeminiChatModelGateway(
             })
         }
 
-    private fun toGeminiContents(messages: List<ChatMessage>): JsonArray = buildJsonArray {
+    private fun toGeminiContents(request: ChatModelRequest): JsonArray = buildJsonArray {
+        val messages = request.messages
         messages.forEach { message ->
             when (message.role) {
                 ChatMessageRole.SYSTEM, ChatMessageRole.DEVELOPER -> Unit
@@ -245,7 +248,7 @@ class GeminiChatModelGateway(
                         message.parts.filterIsInstance<ChatMessagePart.ToolCall>().forEach { call ->
                             add(buildJsonObject {
                                 put("functionCall", buildJsonObject {
-                                    put("name", call.name)
+                                    put("name", request.providerToolName(call.name))
                                     put("args", call.arguments)
                                 })
                             })
