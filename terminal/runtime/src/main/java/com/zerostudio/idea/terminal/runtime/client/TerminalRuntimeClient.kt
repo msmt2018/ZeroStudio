@@ -16,6 +16,10 @@ import android.os.RemoteException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendDescriptor
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandExecutor
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandHandle
+import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandResult
 import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
@@ -33,6 +37,8 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -98,12 +104,17 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     private val incomingHandler = Handler(incomingThread.looper)
     private val incomingMessenger = Messenger(IncomingHandler(incomingThread.looper))
     private val pendingRequests = ConcurrentHashMap<String, CompletableDeferred<Bundle>>()
+    private val commandOutputs = ConcurrentHashMap<String, MutableSharedFlow<RuntimeOutputEvent>>()
+    private val commandResults = ConcurrentHashMap<String, MutableSharedFlow<RuntimeCommandResult>>()
+    private val knownCommandIds = ConcurrentHashMap.newKeySet<String>()
+    private val commandFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val subscriptions = ConcurrentHashMap<String, Long>()
     private val eventChannel = Channel<TerminalRuntimeEvent>(capacity = EVENT_BUFFER_CAPACITY)
     private val mutableSessionStates = MutableStateFlow<Map<String, TerminalSessionSnapshot>>(emptyMap())
 
     val events: Flow<TerminalRuntimeEvent> = eventChannel.receiveAsFlow()
     val sessionStates = mutableSessionStates.asStateFlow()
+    val commands: RuntimeCommandExecutor by lazy { IpcRuntimeCommandExecutor(this) }
 
     @Volatile private var remoteMessenger: Messenger? = null
     @Volatile private var isBound = false
@@ -286,6 +297,12 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             ?: throw IOException("Terminal runtime accepted command without returning command_id")
     }
 
+    fun observeCommandOutput(commandId: RuntimeCommandId): Flow<RuntimeOutputEvent> =
+        commandOutputFlow(commandId.value).asSharedFlow()
+
+    fun observeCommandResult(commandId: RuntimeCommandId): Flow<RuntimeCommandResult> =
+        commandResultFlow(commandId.value).asSharedFlow()
+
     suspend fun cancelCommand(commandId: String) {
         require(commandId.isNotBlank())
         request(RuntimeIpcProtocol.MSG_CANCEL_COMMAND) {
@@ -441,10 +458,18 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                     val streamName = data.getString(RuntimeIpcProtocol.KEY_OUTPUT_STREAM) ?: return
                     val stream = runCatching { RuntimeOutputStream.valueOf(streamName) }.getOrNull() ?: return
                     val bytes = data.getByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES) ?: return
+                    val event = RuntimeOutputEvent(
+                        commandId = RuntimeCommandId(commandId),
+                        sequence = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE),
+                        stream = stream,
+                        bytes = bytes,
+                        timestampEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_TIMESTAMP),
+                    )
+                    commandOutputFlow(commandId).tryEmit(event)
                     emitEvent(
                         TerminalRuntimeEvent.CommandOutput(
                             commandId = commandId,
-                            sequence = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE),
+                            sequence = event.sequence,
                             stream = stream,
                             bytes = bytes,
                         )
@@ -464,30 +489,54 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                             RuntimeExecutionPhase.TIMED_OUT,
                         )
                     ) return
-                    emitEvent(
-                        TerminalRuntimeEvent.CommandCompleted(
-                            RuntimeCommandResult(
-                                commandId = com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId(commandId),
-                                phase = phase,
-                                exitStatus = if (data.containsKey(RuntimeIpcProtocol.KEY_EXIT_CODE)) {
-                                    data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)
-                                } else null,
-                                startedAtEpochMillis = null,
-                                completedAtEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_COMPLETED_AT),
-                                stdoutBytes = data.getLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES),
-                                stderrBytes = data.getLong(RuntimeIpcProtocol.KEY_STDERR_BYTES),
-                                outputTruncated = data.getBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED),
-                                errorCode = data.getString(RuntimeIpcProtocol.KEY_ERROR_CODE),
-                                errorMessage = data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE),
-                            )
-                        )
+                    val result = RuntimeCommandResult(
+                        commandId = RuntimeCommandId(commandId),
+                        phase = phase,
+                        exitStatus = if (data.containsKey(RuntimeIpcProtocol.KEY_EXIT_CODE)) {
+                            data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)
+                        } else null,
+                        startedAtEpochMillis = null,
+                        completedAtEpochMillis = data.getLong(RuntimeIpcProtocol.KEY_COMPLETED_AT),
+                        stdoutBytes = data.getLong(RuntimeIpcProtocol.KEY_STDOUT_BYTES),
+                        stderrBytes = data.getLong(RuntimeIpcProtocol.KEY_STDERR_BYTES),
+                        outputTruncated = data.getBoolean(RuntimeIpcProtocol.KEY_OUTPUT_TRUNCATED),
+                        errorCode = data.getString(RuntimeIpcProtocol.KEY_ERROR_CODE),
+                        errorMessage = data.getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE),
                     )
+                    commandResultFlow(commandId).tryEmit(result)
+                    emitEvent(TerminalRuntimeEvent.CommandCompleted(result))
                 }
                 RuntimeIpcProtocol.MSG_SESSION_EXITED -> {
                     val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
                     emitEvent(TerminalRuntimeEvent.Exited(sessionId, data.getInt(RuntimeIpcProtocol.KEY_EXIT_CODE)))
                 }
             }
+        }
+    }
+
+    private fun commandOutputFlow(commandId: String): MutableSharedFlow<RuntimeOutputEvent> {
+        registerCommandFlow(commandId)
+        return commandOutputs.computeIfAbsent(commandId) {
+            MutableSharedFlow(replay = COMMAND_OUTPUT_REPLAY, extraBufferCapacity = COMMAND_OUTPUT_REPLAY)
+        }
+    }
+
+    private fun commandResultFlow(commandId: String): MutableSharedFlow<RuntimeCommandResult> {
+        registerCommandFlow(commandId)
+        return commandResults.computeIfAbsent(commandId) {
+            MutableSharedFlow(replay = 1, extraBufferCapacity = 1)
+        }
+    }
+
+    private fun registerCommandFlow(commandId: String) {
+        if (knownCommandIds.add(commandId)) {
+            commandFlowOrder.add(commandId)
+        }
+        while (commandFlowOrder.size > MAX_RETAINED_COMMAND_FLOWS) {
+            val expired = commandFlowOrder.poll() ?: break
+            knownCommandIds.remove(expired)
+            commandOutputs.remove(expired)
+            commandResults.remove(expired)
         }
     }
 
@@ -551,6 +600,8 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         const val SESSION_START_TIMEOUT_MILLIS = 75_000L
         const val COMMAND_START_TIMEOUT_MILLIS = 30_000L
         const val MAX_COMMAND_ARGUMENT_COUNT = 4096
+        const val COMMAND_OUTPUT_REPLAY = 256
+        const val MAX_RETAINED_COMMAND_FLOWS = 256
         const val EVENT_BUFFER_CAPACITY = 64
         const val MAX_ARGUMENT_COUNT = 256
         const val MAX_ENVIRONMENT_COUNT = 256
