@@ -1,0 +1,301 @@
+package com.zerostudio.idea.terminal.runtime.session
+
+import android.content.Context
+import android.os.SystemClock
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionRequest
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSignal
+import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
+import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
+import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallStatus
+import com.zerostudio.idea.terminal.terminal.PtyProcess
+import com.zerostudio.idea.terminal.terminal.PtyProcessListener
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
+
+fun interface RuntimeBackendAuthorizationVerifier {
+    fun isAuthorized(token: String, request: RuntimeSessionRequest, rootfs: InstalledRootfs): Boolean
+}
+
+object DenyRuntimeBackendAuthorization : RuntimeBackendAuthorizationVerifier {
+    override fun isAuthorized(token: String, request: RuntimeSessionRequest, rootfs: InstalledRootfs): Boolean = false
+}
+
+sealed interface RuntimeSessionProcessEvent {
+    data class Output(val bytes: ByteArray) : RuntimeSessionProcessEvent
+    data class Error(val message: String) : RuntimeSessionProcessEvent
+    data class Exited(val exitCode: Int) : RuntimeSessionProcessEvent
+}
+
+interface RuntimePtySessionProcess : RuntimeSessionProcess {
+    val events: Flow<RuntimeSessionProcessEvent>
+    suspend fun write(bytes: ByteArray)
+    suspend fun resize(rows: Int, columns: Int, pixelWidth: Int = 0, pixelHeight: Int = 0)
+    suspend fun signal(signal: RuntimeSignal)
+}
+
+/**
+ * Bridges the registered execution backend implementations to the native PTY.
+ * It owns the backend launch plan until process-group death and backend cleanup
+ * have both been confirmed.
+ */
+class RuntimeSessionProcessFactoryImpl(
+    context: Context,
+    private val backendRegistry: TerminalBackendRegistry,
+    private val authorizationVerifier: RuntimeBackendAuthorizationVerifier = DenyRuntimeBackendAuthorization,
+) : RuntimeSessionProcessFactory {
+    private val appContext = context.applicationContext
+
+    override suspend fun launch(request: RuntimeSessionRequest, rootfs: InstalledRootfs): RuntimeSessionProcess =
+        withContext(Dispatchers.IO) {
+            require(rootfs.status == RootfsInstallStatus.INSTALLED && rootfs.verified) {
+                "Only an integrity-verified installed Rootfs can be launched"
+            }
+            val backendValue = request.backendId ?: rootfs.backendId
+            val backendId = TerminalBackendId.fromPersistedValue(backendValue)
+                ?: throw TerminalBackendException.UnsupportedBackend(backendValue)
+            val backend = backendRegistry.require(backendId)
+            if (!backend.capabilities.supportsInteractiveSessions) {
+                throw TerminalBackendException.RuntimeUnavailable(
+                    "Backend " + backendId.persistedValue + " does not support PTY sessions",
+                )
+            }
+
+            val rootConfirmed = if (backendId.requiresRoot) {
+                val token = request.backendAuthorizationToken
+                    ?: throw TerminalBackendException.PermissionRequired("Chroot requires a verified user-consent token")
+                if (!authorizationVerifier.isAuthorized(token, request, rootfs)) {
+                    throw TerminalBackendException.PermissionRequired("Chroot authorization token is invalid or expired")
+                }
+                true
+            } else false
+
+            val backendSessionId = UUID.randomUUID().toString().replace("-", "")
+            val environment = LinkedHashMap<String, String>()
+            request.environment.forEach { (key, value) -> environment[key] = value }
+            if (!environment.containsKey("TERM")) environment["TERM"] = "xterm-256color"
+            if (!environment.containsKey("LANG")) environment["LANG"] = "C.UTF-8"
+            environment["TERMIX_ROOTFS_WORKDIR"] = request.workingDirectory
+
+            val size = request.ptySize
+            val launchRequest = RootfsBackendLaunchRequest(
+                sessionId = backendSessionId,
+                rootfsId = rootfs.rootfsId,
+                rootfsDirectory = java.io.File(rootfs.absolutePath),
+                appFilesDirectory = appContext.filesDir,
+                nativeLibraryDirectory = java.io.File(appContext.applicationInfo.nativeLibraryDir),
+                workingDirectory = appContext.filesDir,
+                guestWorkingDirectory = request.workingDirectory,
+                arguments = emptyList(),
+                environment = environment.map { entry -> entry.key + "=" + entry.value },
+                rows = size?.rows ?: DEFAULT_ROWS,
+                columns = size?.columns ?: DEFAULT_COLUMNS,
+                architecture = rootfs.architecture,
+                rootAccessConfirmed = rootConfirmed,
+                guestCommand = request.command,
+                launcherScript = null,
+            )
+            val plan = backend.createLaunchPlan(launchRequest)
+            startPty(plan, backendSessionId, size?.rows ?: DEFAULT_ROWS, size?.columns ?: DEFAULT_COLUMNS)
+        }
+
+    /**
+     * A PTY master FD is process-local and is not recoverable from /proc PID
+     * metadata. A matching live process is not sufficient to restore its stream.
+     */
+    override suspend fun attach(record: RuntimeSessionRecord, rootfs: InstalledRootfs): RuntimeSessionProcess? =
+        withContext(Dispatchers.IO) {
+            val pid = record.processId ?: return@withContext null
+            val expectedStart = record.processStartTimeTicks ?: return@withContext null
+            val identity = LinuxProcessIdentityReader.read(pid) ?: return@withContext null
+            if (identity.processId != pid ||
+                identity.startTimeTicks != expectedStart ||
+                identity.processGroupId != record.processGroupId
+            ) return@withContext null
+            null
+        }
+
+    private fun startPty(
+        plan: BackendLaunchPlan,
+        backendSessionId: String,
+        rows: Int,
+        columns: Int,
+    ): RuntimeSessionProcess {
+        val identityRef = AtomicReference<LinuxProcessIdentity?>()
+        val leaderExit = CompletableDeferred<Int>()
+        val events = MutableSharedFlow<RuntimeSessionProcessEvent>(extraBufferCapacity = OUTPUT_BUFFER_FRAMES)
+        try {
+            val pty = PtyProcess.start(
+                plan.executable.absolutePath,
+                plan.workingDirectory.absolutePath,
+                plan.arguments.toTypedArray(),
+                plan.environment.toTypedArray(),
+                rows,
+                columns,
+                object : PtyProcessListener {
+                    override fun onProcessStarted(processId: Int, processGroupId: Int) {
+                        val identity = LinuxProcessIdentityReader.read(processId)
+                            ?: throw IllegalStateException("Unable to read Linux process identity after forkpty")
+                        require(identity.processGroupId == processGroupId) { "PTY process group does not match /proc identity" }
+                        identityRef.set(identity)
+                    }
+
+                    override fun onOutput(data: ByteArray, length: Int) {
+                        if (length <= 0 || length > data.size) return
+                        if (!events.tryEmit(RuntimeSessionProcessEvent.Output(data.copyOf(length)))) {
+                            events.tryEmit(RuntimeSessionProcessEvent.Error("PTY output backpressure limit exceeded"))
+                            identityRef.get()?.let { runCatching { Os.kill(-it.processGroupId, OsConstants.SIGKILL) } }
+                        }
+                    }
+
+                    override fun onProcessExited(processId: Int, exitCode: Int) {
+                        leaderExit.complete(exitCode)
+                    }
+
+                    override fun onProcessError(processId: Int, message: String, cause: Throwable?) {
+                        events.tryEmit(RuntimeSessionProcessEvent.Error(message))
+                        runCatching { Os.kill(-processId, OsConstants.SIGKILL) }
+                    }
+                },
+            )
+            val identity = identityRef.get()
+                ?: throw IllegalStateException("PTY started without a verifiable Linux process identity")
+            PtyBackedRuntimeSessionProcess(pty, identity, plan, leaderExit, events, backendSessionId)
+        } catch (error: Throwable) {
+            runCatching { plan.cleanupResources() }.onFailure(error::addSuppressed)
+            throw error
+        }
+    }
+
+    private companion object {
+        const val DEFAULT_ROWS = 24
+        const val DEFAULT_COLUMNS = 80
+        const val OUTPUT_BUFFER_FRAMES = 128
+    }
+}
+
+private class PtyBackedRuntimeSessionProcess(
+    private val pty: PtyProcess,
+    override val identity: LinuxProcessIdentity,
+    private val launchPlan: BackendLaunchPlan,
+    private val leaderExit: CompletableDeferred<Int>,
+    private val eventBus: MutableSharedFlow<RuntimeSessionProcessEvent>,
+    private val backendSessionId: String,
+) : RuntimePtySessionProcess {
+    private val cleanupLock = Any()
+    private val backendCleanupConfirmed = AtomicBoolean(false)
+
+    override val events: Flow<RuntimeSessionProcessEvent> = eventBus.asSharedFlow()
+
+    override suspend fun awaitExit(): Int {
+        val exitCode = leaderExit.await()
+        return withContext(Dispatchers.IO) {
+            synchronized(cleanupLock) {
+                if (!backendCleanupConfirmed.get()) {
+                    terminateAndWaitForProcessGroup()
+                    launchPlan.cleanupResources()
+                    backendCleanupConfirmed.set(true)
+                }
+            }
+            eventBus.tryEmit(RuntimeSessionProcessEvent.Exited(exitCode))
+            exitCode
+        }
+    }
+
+    override suspend fun terminate(graceful: Boolean) {
+        withContext(Dispatchers.IO) {
+            if (pty.isAlive) {
+                val signal = if (graceful) OsConstants.SIGTERM else OsConstants.SIGKILL
+                if (!pty.signal(signal) && pty.isAlive) {
+                    throw IOException("Unable to signal PTY process group " + identity.processGroupId)
+                }
+            }
+        }
+    }
+
+    override suspend fun write(bytes: ByteArray) {
+        require(bytes.size <= MAX_INPUT_BYTES) { "PTY input frame exceeds the configured limit" }
+        withContext(Dispatchers.IO) {
+            if (!pty.isAlive) throw IOException("PTY process is not running")
+            pty.write(bytes, 0, bytes.size)
+        }
+    }
+
+    override suspend fun resize(rows: Int, columns: Int, pixelWidth: Int, pixelHeight: Int) {
+        require(rows in 2..300 && columns in 2..500)
+        require(pixelWidth >= 0 && pixelHeight >= 0)
+        withContext(Dispatchers.IO) {
+            if (!pty.isAlive) throw IOException("PTY process is not running")
+            pty.resize(rows, columns, pixelWidth, pixelHeight)
+        }
+    }
+
+    override suspend fun signal(signal: RuntimeSignal) {
+        val nativeSignal = when (signal) {
+            RuntimeSignal.HUP -> OsConstants.SIGHUP
+            RuntimeSignal.INT -> OsConstants.SIGINT
+            RuntimeSignal.QUIT -> OsConstants.SIGQUIT
+            RuntimeSignal.KILL -> OsConstants.SIGKILL
+            RuntimeSignal.TERM -> OsConstants.SIGTERM
+            RuntimeSignal.STOP -> OsConstants.SIGSTOP
+            RuntimeSignal.CONT -> OsConstants.SIGCONT
+            RuntimeSignal.WINCH -> OsConstants.SIGWINCH
+        }
+        withContext(Dispatchers.IO) {
+            if (pty.isAlive && !pty.signal(nativeSignal)) throw IOException("Unable to signal PTY process group")
+        }
+    }
+
+    override fun close() {
+        pty.close()
+        check(pty.areResourcesClosed()) {
+            "PTY descriptor or reader/waiter thread remains active; Rootfs lease must be retained"
+        }
+        check(backendCleanupConfirmed.get()) {
+            "Backend cleanup was not confirmed for session " + backendSessionId
+        }
+    }
+
+    private fun terminateAndWaitForProcessGroup() {
+        val deadline = SystemClock.elapsedRealtime() + PROCESS_GROUP_CLEANUP_TIMEOUT_MILLIS
+        while (true) {
+            val alive = try {
+                Os.kill(-identity.processGroupId, 0)
+                true
+            } catch (error: ErrnoException) {
+                if (error.errno == OsConstants.ESRCH) false else throw error
+            }
+            if (!alive) return
+            runCatching { Os.kill(-identity.processGroupId, OsConstants.SIGKILL) }
+            if (SystemClock.elapsedRealtime() >= deadline) {
+                throw IllegalStateException("Unable to confirm process group exit: " + identity.processGroupId)
+            }
+            try {
+                Thread.sleep(PROCESS_GROUP_POLL_MILLIS)
+            } catch (interrupted: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw IllegalStateException("Interrupted while waiting for process group cleanup", interrupted)
+            }
+        }
+    }
+
+    private companion object {
+        const val MAX_INPUT_BYTES = 64 * 1024
+        const val PROCESS_GROUP_CLEANUP_TIMEOUT_MILLIS = 15_000L
+        const val PROCESS_GROUP_POLL_MILLIS = 50L
+    }
+}
