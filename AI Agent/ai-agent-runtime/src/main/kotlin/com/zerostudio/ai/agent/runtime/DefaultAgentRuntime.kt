@@ -14,6 +14,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
@@ -46,6 +48,7 @@ class DefaultAgentRuntime(
     private val jobs = ConcurrentHashMap<AgentRunId, Job>()
     private val approvals = ConcurrentHashMap<String, ApprovalWaiter>()
     private val controls = ConcurrentHashMap<AgentRunId, RunControl>()
+    private val stateMutex = Mutex()
     private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
 
     override suspend fun start(request: AgentRunRequest): AgentRunSnapshot {
@@ -346,28 +349,44 @@ class DefaultAgentRuntime(
     }
 
     private suspend fun updateStatus(runId: AgentRunId, status: AgentRunStatus, reason: String? = null) {
-        val old = store.get(runId) ?: return
-        if (old.status.isTerminal || old.status == status) return
-        val updated = old.copy(status = status, updatedAtEpochMillis = clock().coerceAtLeast(old.updatedAtEpochMillis))
-        store.update(updated)
-        emit(runId, AgentEvent.RunStatusChanged(old.status, status, reason))
+        stateMutex.withLock {
+            val old = store.get(runId) ?: return@withLock
+            if (old.status.isTerminal || old.status == status) return@withLock
+            store.update(old.copy(
+                status = status,
+                updatedAtEpochMillis = clock().coerceAtLeast(old.updatedAtEpochMillis)
+            ))
+            appendEventLocked(runId, AgentEvent.RunStatusChanged(old.status, status, reason))
+        }
     }
 
     private suspend fun updateToolCallCount(runId: AgentRunId, completedToolCalls: Int) {
-        val old = store.get(runId) ?: return
-        store.update(old.copy(
-            completedToolCalls = completedToolCalls,
-            updatedAtEpochMillis = clock().coerceAtLeast(old.updatedAtEpochMillis)
-        ))
+        stateMutex.withLock {
+            val old = store.get(runId) ?: return@withLock
+            store.update(old.copy(
+                completedToolCalls = completedToolCalls,
+                updatedAtEpochMillis = clock().coerceAtLeast(old.updatedAtEpochMillis)
+            ))
+        }
     }
 
     private suspend fun updatePlan(runId: AgentRunId, plan: List<AgentPlanStep>) {
-        val old = store.get(runId) ?: return
-        store.update(old.copy(plan = plan, currentStepId = plan.firstOrNull()?.id, updatedAtEpochMillis = clock()))
-        emit(runId, AgentEvent.PlanUpdated(plan))
+        stateMutex.withLock {
+            val old = store.get(runId) ?: return@withLock
+            store.update(old.copy(
+                plan = plan,
+                currentStepId = plan.firstOrNull()?.id,
+                updatedAtEpochMillis = clock().coerceAtLeast(old.updatedAtEpochMillis)
+            ))
+            appendEventLocked(runId, AgentEvent.PlanUpdated(plan))
+        }
     }
 
     private suspend fun emit(runId: AgentRunId, event: AgentEvent) {
+        stateMutex.withLock { appendEventLocked(runId, event) }
+    }
+
+    private suspend fun appendEventLocked(runId: AgentRunId, event: AgentEvent) {
         val snapshot = store.get(runId) ?: return
         val envelope = AgentEventEnvelope(
             runId = runId,
@@ -376,28 +395,38 @@ class DefaultAgentRuntime(
             event = event
         )
         store.append(envelope)
-        store.update(snapshot.copy(sequence = envelope.sequence, updatedAtEpochMillis = envelope.occurredAtEpochMillis))
+        store.update(snapshot.copy(
+            sequence = envelope.sequence,
+            updatedAtEpochMillis = envelope.occurredAtEpochMillis
+        ))
     }
 
     private suspend fun finish(runId: AgentRunId, status: AgentRunStatus, summary: String?) {
-        val current = store.get(runId) ?: return
-        if (current.status.isTerminal) return
-        updateStatus(runId, status, summary)
-        emit(runId, AgentEvent.RunFinished(status, summary))
+        stateMutex.withLock {
+            val current = store.get(runId) ?: return@withLock
+            if (current.status.isTerminal) return@withLock
+            store.update(current.copy(
+                status = status,
+                updatedAtEpochMillis = clock().coerceAtLeast(current.updatedAtEpochMillis)
+            ))
+            appendEventLocked(runId, AgentEvent.RunStatusChanged(current.status, status, summary))
+            appendEventLocked(runId, AgentEvent.RunFinished(status, summary))
+        }
         controls.remove(runId)
     }
 
     private suspend fun finishFailure(runId: AgentRunId, failure: AgentFailure) {
-        val current = store.get(runId) ?: return
-        if (current.status.isTerminal) return
-        val updated = current.copy(
-            status = AgentRunStatus.FAILED,
-            failure = failure,
-            updatedAtEpochMillis = clock()
-        )
-        store.update(updated)
-        emit(runId, AgentEvent.RunStatusChanged(current.status, AgentRunStatus.FAILED, failure.message))
-        emit(runId, AgentEvent.RunFinished(AgentRunStatus.FAILED, failure.message))
+        stateMutex.withLock {
+            val current = store.get(runId) ?: return@withLock
+            if (current.status.isTerminal) return@withLock
+            store.update(current.copy(
+                status = AgentRunStatus.FAILED,
+                failure = failure,
+                updatedAtEpochMillis = clock().coerceAtLeast(current.updatedAtEpochMillis)
+            ))
+            appendEventLocked(runId, AgentEvent.RunStatusChanged(current.status, AgentRunStatus.FAILED, failure.message))
+            appendEventLocked(runId, AgentEvent.RunFinished(AgentRunStatus.FAILED, failure.message))
+        }
         controls.remove(runId)
     }
 
