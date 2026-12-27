@@ -21,7 +21,6 @@ sealed interface RuntimeLifecyclePolicy {
 
 data class RuntimeSessionRequest(
     val rootfsId: RootfsId,
-    val sessionId: RuntimeSessionId? = null,
     val purpose: RuntimeSessionPurpose,
     val lifecycle: RuntimeLifecyclePolicy,
     val backendId: String? = null,
@@ -33,6 +32,7 @@ data class RuntimeSessionRequest(
     val resourcePolicy: RuntimeResourcePolicy = RuntimeResourcePolicy(),
     val clientId: RuntimeClientId,
     val labels: Map<String, String> = emptyMap(),
+    val sessionId: RuntimeSessionId? = null,
 ) {
     init {
         require(command.size <= 4096 && command.none { '\u0000' in it })
