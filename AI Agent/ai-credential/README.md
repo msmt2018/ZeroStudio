@@ -8,7 +8,7 @@ The JVM module provides the platform-neutral credential contract and AES-GCM vau
 - `CredentialStore`: create/update, read, list metadata and delete operations.
 - `CredentialBlobBackend`: persistence boundary for encrypted blobs.
 - `CredentialKeyProvider`: platform key-management boundary.
-- `CredentialStoreProviderResolver`: adapts the vault to the existing ProviderCredentialResolver contract.
+- `CredentialStoreProviderResolver`: adapts static secrets to the existing ProviderCredentialResolver contract.\n- `RefreshingCredentialResolver`: single-flight OAuth refresh coordinator with an in-memory access-token cache and refresh-token rotation persistence.
 
 ## Encryption format
 
