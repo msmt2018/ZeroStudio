@@ -108,6 +108,18 @@ class GeminiChatModelGatewayTest {
     }
 
     @Test
+    fun mapsExplicitPromptSafetyBlockToCompletedContentFilter() = runBlocking {
+        val sse = """data: {"promptFeedback":{"blockReason":"SAFETY"}}"""
+        val events = GeminiChatModelGateway(
+            profile(),
+            GeminiGenerateContentProvider(client(sse) {}, { "secret" })
+        ).generate(request()).toList()
+
+        assertEquals(ChatModelEvent.Completed("content_filter"), events.last())
+        assertTrue(events.none { it is ChatModelEvent.Failed })
+    }
+
+    @Test
     fun mapsRetryableGoogleHttpErrors() = runBlocking {
         val client = OkHttpClient.Builder().addInterceptor { chain ->
             Response.Builder()
