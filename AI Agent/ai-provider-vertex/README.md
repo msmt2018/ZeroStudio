@@ -28,7 +28,7 @@ Set the endpoint base URL to the Vertex regional host, for example `https://us-c
 
 The adapter requires an injected `VertexAccessTokenProvider`. The provider supplies a short-lived OAuth 2.0 access token and may implement Application Default Credentials, service-account authorization, workload identity, or user OAuth. This keeps Google private keys and refresh-token handling out of `ProviderProfile` and the HTTP adapter.
 
-The adapter adds `Authorization: Bearer <access token>` and rejects a custom Authorization header. `CredentialResolverVertexAccessTokenProvider` can resolve an opaque vault reference through `ProviderCredentialResolver`. It does not accept Gemini Developer API API keys as Vertex credentials. OAuth issuance, refresh and revocation are separate flows; storing an access token does not itself renew it.
+The adapter adds `Authorization: Bearer <access token>` and rejects a custom Authorization header. `GoogleAdcVertexAccessTokenProvider` connects the host-JVM `GoogleAdcAccessTokenSource` to Vertex requests with the Cloud Platform scope. `CredentialResolverVertexAccessTokenProvider` remains available for encrypted-vault credentials. `CredentialResolverVertexAccessTokenProvider` can resolve an opaque vault reference through `ProviderCredentialResolver`. It does not accept Gemini Developer API API keys as Vertex credentials. OAuth issuance, refresh and revocation are separate flows; storing an access token does not itself renew it.
 
 ## GenerateContent contract
 
