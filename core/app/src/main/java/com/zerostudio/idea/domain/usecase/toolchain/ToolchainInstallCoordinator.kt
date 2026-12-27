@@ -11,6 +11,7 @@ import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildPhase
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildTask
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import com.zerostudio.idea.terminal.runtime.api.RuntimeResourcePolicy
@@ -25,6 +26,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.CompletableDeferred
 import java.io.ByteArrayOutputStream
 import java.io.File
 
@@ -164,10 +167,15 @@ class ToolchainInstallCoordinator(context: Context) {
           RuntimeOutputStream.STDOUT to LineDecoder(),
           RuntimeOutputStream.STDERR to LineDecoder(),
         )
+        val terminalEventSeen = CompletableDeferred<Unit>()
         val outputJob: Job = launch(start = CoroutineStart.UNDISPATCHED) {
           buildSession.events.collect { event ->
-            val output = event as? com.zerostudio.idea.terminal.runtime.command.RuntimeBuildEvent.Output
-              ?: return@collect
+            if (event is RuntimeBuildEvent.BuildChanged &&
+              event.snapshot.phase in setOf(RuntimeBuildPhase.SUCCEEDED, RuntimeBuildPhase.FAILED, RuntimeBuildPhase.CANCELLED)
+            ) {
+              terminalEventSeen.complete(Unit)
+            }
+            val output = event as? RuntimeBuildEvent.Output ?: return@collect
             val decoder = decoders[output.event.stream] ?: return@collect
             decoder.accept(output.event.bytes) { line ->
               if (line.startsWith(PROGRESS_PREFIX)) {
@@ -194,7 +202,7 @@ class ToolchainInstallCoordinator(context: Context) {
           }
         }
         try {
-          buildSession.run(
+          val snapshot = buildSession.run(
             listOf(
               RuntimeBuildTask(
                 id = "onboarding-toolchain-install",
@@ -223,6 +231,8 @@ class ToolchainInstallCoordinator(context: Context) {
               ),
             ),
           )
+          withTimeout(OUTPUT_DRAIN_TIMEOUT_MILLIS) { terminalEventSeen.await() }
+          snapshot
         } finally {
           outputJob.cancelAndJoin()
           decoders.values.forEach { decoder ->
@@ -302,6 +312,7 @@ class ToolchainInstallCoordinator(context: Context) {
   private companion object {
     const val INSTALL_TIMEOUT_MILLIS = 90L * 60L * 1000L
     const val MAX_OUTPUT_BYTES = 64L * 1024L * 1024L
+    const val OUTPUT_DRAIN_TIMEOUT_MILLIS = 5_000L
     const val PROGRESS_PREFIX = "__ZEROSTUDIO_PROGRESS__:"
     const val ERROR_PREFIX = "__ZEROSTUDIO_ERROR__:"
     val SUPPORTED_BACKENDS = setOf("proot", "proroot", "chroot")
