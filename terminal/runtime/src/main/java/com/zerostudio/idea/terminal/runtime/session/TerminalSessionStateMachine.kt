@@ -63,7 +63,7 @@ class TerminalSessionStateMachine(
         require(processId > 0) { "Process id must be positive" }
         require(processGroupId > 0) { "Process group id must be positive" }
         val current = requireSession(sessionId)
-        require(current.phase == TerminalSessionPhase.STARTING_PTY) {
+        require(current.phase == TerminalSessionPhase.STARTING_PTY || current.phase == TerminalSessionPhase.STARTING_PROCESS) {
             "A process can only be attached while starting the PTY"
         }
         current.copy(
@@ -152,6 +152,7 @@ class TerminalSessionStateMachine(
             ),
             TerminalSessionPhase.PREPARING_RUNTIME to setOf(
                 TerminalSessionPhase.STARTING_PTY,
+                TerminalSessionPhase.STARTING_PROCESS,
                 TerminalSessionPhase.STOPPING,
             ),
             TerminalSessionPhase.STARTING_PTY to setOf(

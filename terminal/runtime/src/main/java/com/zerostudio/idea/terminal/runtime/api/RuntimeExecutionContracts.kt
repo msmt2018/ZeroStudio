@@ -35,6 +35,7 @@ data class RuntimeCommandRequest(
     val resourcePolicy: RuntimeResourcePolicy = RuntimeResourcePolicy(),
     val lifecycle: RuntimeLifecyclePolicy = RuntimeLifecyclePolicy.Task,
     val backendId: String? = null,
+    val backendAuthorizationToken: String? = null,
     val labels: Map<String, String> = emptyMap(),
 ) {
     init {

@@ -2,6 +2,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <jni.h>
+#include <time.h>
+#include <pthread.h>
 #include <limits.h>
 #include <signal.h>
 #include <stdio.h>
@@ -253,12 +255,35 @@ JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_writeBytes
         free(buffer);
         return -1;
     }
+
+    sigset_t sigpipe_set;
+    sigset_t previous_set;
+    sigset_t pending_set;
+    sigemptyset(&sigpipe_set);
+    sigaddset(&sigpipe_set, SIGPIPE);
+    int mask_result = pthread_sigmask(SIG_BLOCK, &sigpipe_set, &previous_set);
+    if (mask_result != 0) {
+        free(buffer);
+        errno = mask_result;
+        return -1;
+    }
+    sigpending(&pending_set);
+    int sigpipe_was_pending = sigismember(&pending_set, SIGPIPE);
     ssize_t count;
     do {
         count = write(fileDescriptor, buffer, (size_t) length);
     } while (count < 0 && errno == EINTR);
+    int write_errno = errno;
+    if (count < 0 && write_errno == EPIPE && !sigpipe_was_pending) {
+        struct timespec zero_timeout = {0, 0};
+        while (sigtimedwait(&sigpipe_set, NULL, &zero_timeout) < 0 && errno == EINTR) { }
+    }
+    pthread_sigmask(SIG_SETMASK, &previous_set, NULL);
     free(buffer);
-    if (count < 0) return -1;
+    if (count < 0) {
+        errno = write_errno;
+        return -1;
+    }
     return (jint) count;
 }
 

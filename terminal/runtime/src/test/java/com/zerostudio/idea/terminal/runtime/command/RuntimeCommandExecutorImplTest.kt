@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,7 +23,7 @@ class RuntimeCommandExecutorImplTest {
     @Test
     fun successCollectsSeparateStreamsAndClosesStdin() = runTest {
         val coordinator = FakeCoordinator()
-        val executor = RuntimeCommandExecutorImpl(coordinator, dispatcher = testScheduler.asCoroutineDispatcher())
+        val executor = RuntimeCommandExecutorImpl(coordinator, dispatcher = StandardTestDispatcher(testScheduler))
         val handle = executor.execute(
             RuntimeCommandRequest(
                 rootfsId = RootfsId("ubuntu"),

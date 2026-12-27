@@ -1,6 +1,8 @@
 package com.zerostudio.idea.terminal.runtime.session
 
 import com.zerostudio.idea.terminal.runtime.api.RuntimeClientId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeLifecyclePolicy
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionHandle
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
@@ -10,6 +12,9 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimePtyController
 import com.zerostudio.idea.terminal.runtime.api.RuntimePtyHandle
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionSnapshot
+import com.zerostudio.idea.terminal.runtime.command.RuntimeCommandExecutionCoordinator
+import com.zerostudio.idea.terminal.runtime.command.RuntimeCommandProcessLease
+import com.zerostudio.idea.terminal.runtime.command.RuntimeCommandProcessOutput
 import com.zerostudio.idea.terminal.runtime.process.RuntimeResourceScope
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.rootfs.RuntimeRootfsCatalog
@@ -25,6 +30,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,6 +55,12 @@ interface RuntimeSessionProcess : Closeable {
 
 interface RuntimeSessionProcessFactory {
     suspend fun launch(sessionId: RuntimeSessionId, request: RuntimeSessionRequest, rootfs: InstalledRootfs): RuntimeSessionProcess
+
+    suspend fun launchCommand(
+        commandId: com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId,
+        request: com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest,
+        rootfs: InstalledRootfs,
+    ): RuntimeSessionProcess = throw UnsupportedOperationException("Non-PTY command execution is not supported by this process factory")
 
     /**
      * Reattaches only when the backend can safely recover its PTY/process channel.
@@ -78,7 +90,7 @@ class RuntimeSessionSupervisor(
     private val processFactory: RuntimeSessionProcessFactory,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
-) : RuntimeSessionManager, RuntimePtySessionProvider, Closeable {
+) : RuntimeSessionManager, RuntimePtySessionProvider, RuntimeCommandExecutionCoordinator, Closeable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val operationMutex = Mutex()
     private val active = ConcurrentHashMap<String, ActiveSession>()
@@ -86,6 +98,101 @@ class RuntimeSessionSupervisor(
     private val mutableSessions = MutableStateFlow<List<RuntimeSessionSnapshot>>(emptyList())
     private val closed = AtomicBoolean(false)
     @Volatile private var ptyController: RuntimePtyController? = null
+
+    override suspend fun start(
+        commandId: RuntimeCommandId,
+        request: RuntimeCommandRequest,
+    ): RuntimeCommandProcessLease = operationMutex.withLock {
+        check(!closed.get()) { "Terminal runtime supervisor is closed" }
+        require(request.lifecycle == RuntimeLifecyclePolicy.Task || request.lifecycle == RuntimeLifecyclePolicy.ServiceOwned) {
+            "Non-PTY commands must use Task or ServiceOwned lifecycle policies"
+        }
+        val sessionId = RuntimeSessionId("cmd_" + commandId.value.replace('-', '_'))
+        check(!active.containsKey(sessionId.value)) { "Command session already exists: $sessionId" }
+        val rootfs = requireRootfs(request.rootfsId.value)
+        val machine = TerminalSessionStateMachine(clock)
+        val resources = RuntimeResourceScope()
+        var launched: RuntimeSessionProcess? = null
+        val now = clock()
+        var record = RuntimeSessionRecord(
+            sessionId = sessionId.value,
+            rootfsId = request.rootfsId.value,
+            purpose = RuntimeSessionPurpose.HEADLESS,
+            lifecycle = request.lifecycle,
+            phase = TerminalSessionPhase.CREATED,
+            backendId = request.backendId ?: rootfs.backendId,
+            processId = null,
+            processGroupId = null,
+            processStartTimeTicks = null,
+            clientId = "command_" + commandId.value.replace('-', '_'),
+            createdAtEpochMillis = now,
+            updatedAtEpochMillis = now,
+            revision = 0L,
+        )
+        machine.begin(sessionId.value, request.rootfsId.value)
+        persist(record)
+        try {
+            record = transition(record, machine, TerminalSessionPhase.ACQUIRING_ROOTFS, "Acquiring Rootfs lease for command")
+            resources.own(rootfsLeaseManager.acquireShared(request.rootfsId.value))
+            record = transition(record, machine, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing command backend")
+            record = transition(record, machine, TerminalSessionPhase.STARTING_PROCESS, "Starting non-PTY command process")
+            val process = processFactory.launchCommand(commandId, request, rootfs)
+            launched = process
+            require(process is RuntimeCommandSessionProcess) {
+                "Command process factory returned a process without pipe stream support"
+            }
+            resources.own(process)
+            val identity = process.identity
+            require(identity.processId > 0 && identity.processGroupId > 0 && identity.startTimeTicks >= 0L) {
+                "Command backend returned an invalid Linux process identity"
+            }
+            machine.attachProcess(sessionId.value, identity.processId, identity.processGroupId)
+            record = record.copy(
+                phase = TerminalSessionPhase.RUNNING,
+                processId = identity.processId,
+                processGroupId = identity.processGroupId,
+                processStartTimeTicks = identity.startTimeTicks,
+                updatedAtEpochMillis = clock(),
+                revision = record.revision + 1L,
+            )
+            persist(record)
+            val session = ActiveSession(
+                request = null,
+                record = record,
+                machine = machine,
+                process = process,
+                resources = resources,
+                commandTimeoutMillis = minOf(request.timeoutMillis ?: request.resourcePolicy.maxExecutionDurationMillis, request.resourcePolicy.maxExecutionDurationMillis),
+            )
+            active[sessionId.value] = session
+            publish()
+            monitor(session)
+            SupervisorCommandLease(commandId, sessionId, session, process, this)
+        } catch (cancelled: CancellationException) {
+            val process = launched
+            if (process == null) {
+                runCatching { resources.close() }
+                failCreation(record, machine, "COMMAND_CREATION_CANCELLED", "Command creation was cancelled")
+            } else {
+                retainFailedCreationCleanup(record, process, resources, "COMMAND_CREATION_CANCELLED", "Command creation was cancelled")
+            }
+            throw cancelled
+        } catch (error: Throwable) {
+            val process = launched
+            if (process == null) {
+                runCatching { resources.close() }
+                failCreation(record, machine, "COMMAND_START_FAILED", error.message ?: error.javaClass.simpleName)
+            } else {
+                retainFailedCreationCleanup(record, process, resources, "COMMAND_START_FAILED", error.message ?: error.javaClass.simpleName)
+            }
+            throw error
+        }
+    }
+
+    override suspend fun cancel(commandId: RuntimeCommandId) {
+        val sessionId = RuntimeSessionId("cmd_" + commandId.value.replace('-', '_'))
+        active[sessionId.value]?.let { stop(it, "Command cancelled by owner") }
+    }
 
     override suspend fun create(request: RuntimeSessionRequest): RuntimeSessionHandle =
         operationMutex.withLock {
@@ -350,7 +457,7 @@ class RuntimeSessionSupervisor(
         session.monitorJob = scope.launch {
             var processExitConfirmed = false
             try {
-                val timeout = session.request?.resourcePolicy?.maxExecutionDurationMillis
+                val timeout = session.commandTimeoutMillis ?: session.request?.resourcePolicy?.maxExecutionDurationMillis
                 val completed = if (timeout != null) {
                     withTimeoutOrNull(timeout) { ProcessExit(session.process.awaitExit()) }
                 } else {
@@ -460,17 +567,17 @@ class RuntimeSessionSupervisor(
         if (!session.cleaned.compareAndSet(false, true)) return
         session.monitorJob?.cancel()
         try {
-            // Close the PTY owner before closing the resource scope. If descriptor
-            // or reader-thread teardown is not confirmed, retain the Rootfs lease.
+            // Process/backend resources must close before the Rootfs lease is released.
             session.process.close()
+            session.resources.close()
         } catch (_: Throwable) {
             session.cleaned.set(false)
             scheduleCleanupRetry(session)
             return
         }
 
-        runCatching { session.resources.close() }
         active.remove(session.record.sessionId)
+        session.cleanupCompletion.complete(Unit)
         publish()
     }
 
@@ -479,8 +586,9 @@ class RuntimeSessionSupervisor(
             while (active.containsKey(session.record.sessionId)) {
                 try {
                     session.process.close()
-                    runCatching { session.resources.close() }
+                    session.resources.close()
                     active.remove(session.record.sessionId)
+                    session.cleanupCompletion.complete(Unit)
                     publish()
                     return@launch
                 } catch (_: Throwable) {
@@ -695,11 +803,40 @@ class RuntimeSessionSupervisor(
         val machine: TerminalSessionStateMachine,
         val process: RuntimeSessionProcess,
         val resources: RuntimeResourceScope,
+        val commandTimeoutMillis: Long? = null,
+        val cleanupCompletion: kotlinx.coroutines.CompletableDeferred<Unit> = kotlinx.coroutines.CompletableDeferred(),
         val cleaned: AtomicBoolean = AtomicBoolean(false),
         var monitorJob: kotlinx.coroutines.Job? = null,
     )
 
     private data class ProcessExit(val exitCode: Int?)
+
+    private class SupervisorCommandLease(
+        override val commandId: RuntimeCommandId,
+        private val sessionId: RuntimeSessionId,
+        private val session: ActiveSession,
+        private val process: RuntimeCommandSessionProcess,
+        private val owner: RuntimeSessionSupervisor,
+    ) : RuntimeCommandProcessLease {
+        override val output: Flow<RuntimeCommandProcessOutput> =
+            process.commandEvents.mapNotNull { event ->
+                when (event) {
+                    is RuntimeCommandProcessEvent.Output -> RuntimeCommandProcessOutput(event.stream, event.bytes)
+                    is RuntimeCommandProcessEvent.Error -> null
+                }
+            }
+
+        override suspend fun writeStdin(bytes: ByteArray) = process.writeStdin(bytes)
+        override suspend fun closeStdin() = process.closeStdin()
+        override suspend fun awaitExit(): Int = process.awaitExit()
+        override suspend fun terminate(graceful: Boolean) = process.terminate(graceful)
+        override suspend fun close() {
+            if (session.machine.snapshot.value.isActive) {
+                owner.cancel(commandId)
+            }
+            session.cleanupCompletion.await()
+        }
+    }
 
     private class Handle(
         override val sessionId: RuntimeSessionId,

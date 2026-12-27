@@ -6,6 +6,7 @@ enum class TerminalSessionPhase {
     ACQUIRING_ROOTFS,
     PREPARING_RUNTIME,
     STARTING_PTY,
+    STARTING_PROCESS,
     RUNNING,
     STOPPING,
     TERMINATED,
@@ -39,6 +40,7 @@ data class TerminalSessionSnapshot(
             TerminalSessionPhase.ACQUIRING_ROOTFS,
             TerminalSessionPhase.PREPARING_RUNTIME,
             TerminalSessionPhase.STARTING_PTY,
+            TerminalSessionPhase.STARTING_PROCESS,
             TerminalSessionPhase.RUNNING,
             TerminalSessionPhase.STOPPING,
         )
