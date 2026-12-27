@@ -20,10 +20,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.Closeable
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -96,11 +93,6 @@ class RuntimePtyControllerImpl(
         handle.channel.add(handle, lastOutputSequence)
     }
 
-    private fun removeChannelIfUnused(channel: PtyChannel) {
-        // Keep the bounded output ring and its single collector alive while the
-        // Linux session exists, even when no UI client is currently attached.
-    }
-
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         sessions.values.forEach { it.close() }
@@ -110,7 +102,7 @@ class RuntimePtyControllerImpl(
 
     private inner class ClientHandle(
         override val sessionId: RuntimeSessionId,
-        internal val channel: PtyChannel,
+        private val channel: PtyChannel,
         private val owner: RuntimePtyControllerImpl,
     ) : RuntimePtyHandle {
         private val attached = AtomicBoolean(false)
@@ -205,7 +197,6 @@ class RuntimePtyControllerImpl(
 
         fun remove(client: ClientHandle) {
             synchronized(lock) { clients.remove(client) }
-            this@RuntimePtyControllerImpl.removeChannelIfUnused(this)
         }
 
         fun publishOutput(bytes: ByteArray) {
