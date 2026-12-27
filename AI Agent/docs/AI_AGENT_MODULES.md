@@ -32,7 +32,6 @@
 |---|---|---|
 | `:ai-agent:core` | Higher-level run coordination, durable recovery policy and orchestration | Kotlin/JVM |
 | `:ai-agent:planner` | Plan representation, decomposition and replanning | Kotlin/JVM |
-
 | `:ai-agent:ui` | Compose chat, task plan, tool timeline, diff approval and run controls | Android UI |
 
 ## Dependency rules
