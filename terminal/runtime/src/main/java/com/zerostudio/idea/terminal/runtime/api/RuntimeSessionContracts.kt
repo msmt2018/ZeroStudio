@@ -10,7 +10,6 @@ enum class RuntimeSessionPurpose {
     SERVICE,
     BUILD,
     SHELL_PROVIDER,
-    HOST_SHELL,
 }
 
 sealed interface RuntimeLifecyclePolicy {
@@ -25,6 +24,7 @@ data class RuntimeSessionRequest(
     val purpose: RuntimeSessionPurpose,
     val lifecycle: RuntimeLifecyclePolicy,
     val backendId: String? = null,
+    val backendAuthorizationToken: String? = null,
     val command: List<String> = emptyList(),
     val workingDirectory: String = "/",
     val environment: Map<String, String> = emptyMap(),
@@ -41,9 +41,6 @@ data class RuntimeSessionRequest(
             key.matches(Regex("[A-Za-z_][A-Za-z0-9_]*")) && '\u0000' !in value
         })
         require(labels.size <= 64)
-        require(purpose != RuntimeSessionPurpose.HOST_SHELL) {
-            "Host Shell is not a Linux Rootfs session"
-        }
         require(lifecycle !is RuntimeLifecyclePolicy.Persistent || purpose != RuntimeSessionPurpose.ONBOARDING) {
             "Onboarding sessions cannot outlive their deployment owner"
         }
