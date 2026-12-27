@@ -63,21 +63,29 @@ class TerminalRuntimeEventHub(
     suspend fun publish(
         sessionId: String,
         event: TerminalRuntimeDomainEvent,
-    ): DeliveryResult {
+    ): DeliveryResult = bus.publish(TOPIC, validateSessionEvent(sessionId, event), metadata(sessionId))
+
+    fun tryPublish(
+        sessionId: String,
+        event: TerminalRuntimeDomainEvent,
+    ): DeliveryResult = bus.tryPublish(TOPIC, validateSessionEvent(sessionId, event), metadata(sessionId))
+
+    private fun validateSessionEvent(
+        sessionId: String,
+        event: TerminalRuntimeDomainEvent,
+    ): TerminalRuntimeDomainEvent {
         require(event.sessionId == sessionId) {
             "Event sessionId does not match the target session scope"
         }
-        val scopeId = scopeId(sessionId)
-        return bus.publish(
-            topic = TOPIC,
-            event = event,
-            metadata = EventMetadata(
-                source = SOURCE,
-                scopeId = scopeId,
-                schemaVersion = TOPIC.schemaVersion,
-            ),
-        )
+        scopeId(sessionId)
+        return event
     }
+
+    private fun metadata(sessionId: String) = EventMetadata(
+        source = SOURCE,
+        scopeId = scopeId(sessionId),
+        schemaVersion = TOPIC.schemaVersion,
+    )
 
     /**
      * Releases the session's retained sequence metadata after all session publishers and
