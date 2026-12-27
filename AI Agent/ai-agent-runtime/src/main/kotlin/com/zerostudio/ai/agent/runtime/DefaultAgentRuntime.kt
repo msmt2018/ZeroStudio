@@ -120,6 +120,7 @@ class DefaultAgentRuntime(
         var completedToolCalls = 0
         var stepCount = 0
         try {
+            awaitResume(runId)
             updateStatus(runId, AgentRunStatus.CONTEXT_LOADING)
             updateStatus(runId, AgentRunStatus.PLANNING)
             while (true) {
@@ -265,6 +266,7 @@ class DefaultAgentRuntime(
                             if (!approved) throw AgentExecutionException(
                                 "TOOL_APPROVAL_REJECTED", "Tool approval was rejected or expired"
                             )
+                            awaitResume(runId)
                             updateStatus(runId, AgentRunStatus.EXECUTING)
                         }
                         AgentPermissionDecision.ALLOW -> Unit
@@ -283,6 +285,7 @@ class DefaultAgentRuntime(
                             )
                         )
                     }.bounded(tool.descriptor.maxOutputBytes)
+                    awaitResume(runId)
                     completedToolCalls++
                     updateToolCallCount(runId, completedToolCalls)
                     emit(runId, AgentEvent.ToolCallCompleted(invocationId, result))
@@ -299,6 +302,7 @@ class DefaultAgentRuntime(
                     )
                 }
                 updatePlan(runId, listOf(step.copy(status = AgentStepStatus.SUCCEEDED)))
+                awaitResume(runId)
                 updateStatus(runId, AgentRunStatus.OBSERVING)
                 if (requestedCalls.isEmpty()) {
                     finish(runId, AgentRunStatus.SUCCEEDED, assistantParts
