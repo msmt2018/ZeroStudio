@@ -243,8 +243,15 @@ class GeminiGenerateContentProvider(
             }
         }
         if (data.isNotEmpty()) dispatch(data.toString())
+        val completedCandidates = candidates.values.map { it.toCandidate() }
+        if (completedCandidates.none { !it.finishReason.isNullOrBlank() }) {
+            throw GeminiProviderException(
+                statusCode = null,
+                message = "Gemini stream ended without an explicit candidate finishReason"
+            )
+        }
         val result = GeminiGenerateContentResult(
-            candidates = candidates.values.map { it.toCandidate() },
+            candidates = completedCandidates,
             promptFeedback = promptFeedback,
             usage = usage,
             modelVersion = modelVersion,
