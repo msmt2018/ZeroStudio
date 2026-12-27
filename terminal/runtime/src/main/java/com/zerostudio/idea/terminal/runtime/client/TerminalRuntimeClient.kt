@@ -45,11 +45,17 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
@@ -125,6 +131,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     private val eventChannel = Channel<TerminalRuntimeEvent>(capacity = EVENT_BUFFER_CAPACITY)
     private val mutableSessionStates = MutableStateFlow<Map<String, TerminalSessionSnapshot>>(emptyMap())
     private val mutableDomainEventDeliveryFailures = MutableStateFlow(0L)
+    private val clientClosed = MutableStateFlow(false)
 
     val events: Flow<TerminalRuntimeEvent> = eventChannel.receiveAsFlow()
     val sessionStates = mutableSessionStates.asStateFlow()
@@ -355,11 +362,20 @@ class TerminalRuntimeClient(context: Context) : Closeable {
      */
     fun observeSessionEvents(sessionId: String): Flow<TerminalRuntimeEvent> {
         require(sessionId.isNotBlank())
-        return sessionEventFlow(sessionId).asSharedFlow()
+        val sharedFlow = sessionEventFlow(sessionId).asSharedFlow()
+        return flow {
+            if (clientClosed.value) return@flow
+            coroutineScope {
+                val collector = launch { sharedFlow.collect { emit(it) } }
+                clientClosed.filter { it }.first()
+                collector.cancelAndJoin()
+            }
+        }
     }
 
     fun observeSessionDomainEvents(sessionId: String): Flow<EventEnvelope<TerminalRuntimeDomainEvent>> {
         require(sessionId.isNotBlank())
+        check(!isClosed) { "TerminalRuntimeClient is closed" }
         return domainEventHub.observe(sessionId)
     }
 
@@ -717,6 +733,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     override fun close() {
         if (isClosed) return
         isClosed = true
+        clientClosed.value = true
         pendingRequests.values.forEach { it.cancel() }
         pendingRequests.clear()
         commandOutputs.clear()
