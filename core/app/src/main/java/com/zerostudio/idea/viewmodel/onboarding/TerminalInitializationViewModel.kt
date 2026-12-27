@@ -566,7 +566,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     if (monitorJob?.isActive == true) return
     monitorJob = viewModelScope.launch {
       runCatching {
-        RootfsRegistry(applicationContext).listInstalled()
+        withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).listInstalled() }
       }.onSuccess {
         _uiState.update { it.copy(runtimeReady = true, error = null) }
       }.onFailure { failure ->
