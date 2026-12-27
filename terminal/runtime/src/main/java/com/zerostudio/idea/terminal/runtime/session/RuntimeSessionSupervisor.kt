@@ -6,6 +6,8 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionHandle
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionManager
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionPurpose
+import com.zerostudio.idea.terminal.runtime.api.RuntimePtyController
+import com.zerostudio.idea.terminal.runtime.api.RuntimePtyHandle
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionSnapshot
 import com.zerostudio.idea.terminal.runtime.process.RuntimeResourceScope
@@ -83,6 +85,7 @@ class RuntimeSessionSupervisor(
     private val pendingCleanup = ConcurrentHashMap.newKeySet<String>()
     private val mutableSessions = MutableStateFlow<List<RuntimeSessionSnapshot>>(emptyList())
     private val closed = AtomicBoolean(false)
+    @Volatile private var ptyController: RuntimePtyController? = null
 
     override suspend fun create(request: RuntimeSessionRequest): RuntimeSessionHandle =
         operationMutex.withLock {
@@ -302,6 +305,20 @@ class RuntimeSessionSupervisor(
     }
 
     override fun observeAll(): Flow<List<RuntimeSessionSnapshot>> = mutableSessions.asStateFlow()
+
+    internal fun bindPtyController(controller: RuntimePtyController) {
+        check(!closed.get()) { "Terminal runtime supervisor is closed" }
+        val current = ptyController
+        check(current == null || current === controller) { "A PTY controller is already bound" }
+        ptyController = controller
+    }
+
+    internal suspend fun attachFromHandle(
+        sessionId: RuntimeSessionId,
+        lastOutputSequence: Long,
+    ): RuntimePtyHandle =
+        (ptyController ?: error("Runtime PTY controller is not bound to the supervisor"))
+            .attach(sessionId, lastOutputSequence)
 
     internal suspend fun requirePtyProcess(sessionId: RuntimeSessionId): RuntimePtySessionProcess {
         val session = active[sessionId.value]
@@ -709,8 +726,9 @@ class RuntimeSessionSupervisor(
                 )
             }
 
-        override suspend fun attach(lastOutputSequence: Long) {
+        override suspend fun attach(lastOutputSequence: Long): RuntimePtyHandle {
             require(lastOutputSequence >= 0L)
+            return owner.attachFromHandle(sessionId, lastOutputSequence)
         }
 
         override suspend fun detach() = owner.detachFromHandle(sessionId)
