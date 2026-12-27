@@ -202,6 +202,9 @@ private class PtyBackedRuntimeSessionProcess(
 
     override suspend fun awaitExit(): Int {
         val exitCode = leaderExit.await()
+        if (exitCode == Int.MIN_VALUE) {
+            throw IllegalStateException("PTY native waiter did not provide a trustworthy exit status")
+        }
         return withContext(Dispatchers.IO) {
             synchronized(cleanupLock) {
                 if (!backendCleanupConfirmed.get()) {
