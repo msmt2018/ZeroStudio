@@ -830,7 +830,8 @@ class RuntimeSessionSupervisor(
 
         override suspend fun writeStdin(bytes: ByteArray) = process.writeStdin(bytes)
         override suspend fun closeStdin() = process.closeStdin()
-        override suspend fun awaitExit(): Int = process.awaitExit()
+        override suspend fun awaitExit(): Int =
+            process.awaitExit() ?: throw IllegalStateException("Command process exited without an exit status")
         override suspend fun terminate(graceful: Boolean) = process.terminate(graceful)
         override suspend fun close() {
             if (session.machine.snapshot.value.isActive) {
