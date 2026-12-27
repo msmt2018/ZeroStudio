@@ -6,6 +6,7 @@ import com.zerostudio.idea.terminal.runtime.client.TerminalSessionStartResult
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,7 +82,7 @@ class RuntimeShellProviderTest {
 
         session.close()
 
-        kotlinx.coroutines.test.runCurrent()
+        runCurrent()
         assertTrue(transport.stopped)
         assertTrue(transport.released)
         assertFalse(transport.inputWritten)
