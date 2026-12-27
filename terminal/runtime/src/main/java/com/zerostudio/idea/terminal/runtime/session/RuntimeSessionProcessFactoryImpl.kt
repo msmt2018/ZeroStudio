@@ -129,6 +129,53 @@ class RuntimeSessionProcessFactoryImpl(
             null
         }
 
+    override suspend fun terminateOrphan(record: RuntimeSessionRecord): Boolean = withContext(Dispatchers.IO) {
+        val pid = record.processId ?: return@withContext true
+        val processGroupId = record.processGroupId ?: return@withContext true
+        val expectedStart = record.processStartTimeTicks ?: return@withContext false
+        if (processGroupId != pid) return@withContext false
+
+        val leader = LinuxProcessIdentityReader.read(pid)
+        if (leader != null &&
+            (leader.processId != pid ||
+                leader.startTimeTicks != expectedStart ||
+                leader.processGroupId != processGroupId)
+        ) {
+            return@withContext false
+        }
+
+        // If the leader has exited but descendants remain, the process group ID
+        // remains allocated while that group exists; do not confuse it with a
+        // newly reused PID after the group has disappeared.
+        if (!isProcessGroupAlive(processGroupId)) return@withContext true
+
+        runCatching { Os.kill(-processGroupId, OsConstants.SIGTERM) }
+        val termDeadline = SystemClock.elapsedRealtime() + ORPHAN_TERM_GRACE_MILLIS
+        while (SystemClock.elapsedRealtime() < termDeadline) {
+            if (!isProcessGroupAlive(processGroupId)) return@withContext true
+            Thread.sleep(PROCESS_GROUP_POLL_MILLIS)
+        }
+
+        runCatching { Os.kill(-processGroupId, OsConstants.SIGKILL) }
+        val killDeadline = SystemClock.elapsedRealtime() + PROCESS_GROUP_CLEANUP_TIMEOUT_MILLIS
+        while (SystemClock.elapsedRealtime() < killDeadline) {
+            if (!isProcessGroupAlive(processGroupId)) return@withContext true
+            Thread.sleep(PROCESS_GROUP_POLL_MILLIS)
+        }
+        !isProcessGroupAlive(processGroupId)
+    }
+
+    private fun isProcessGroupAlive(processGroupId: Int): Boolean =
+        try {
+            Os.kill(-processGroupId, 0)
+            true
+        } catch (error: ErrnoException) {
+            when (error.errno) {
+                OsConstants.ESRCH -> false
+                else -> throw error
+            }
+        }
+
     private fun startPty(
         plan: BackendLaunchPlan,
         backendSessionId: String,
@@ -189,6 +236,7 @@ class RuntimeSessionProcessFactoryImpl(
         const val DEFAULT_COLUMNS = 80
         const val OUTPUT_REPLAY_FRAMES = 16
         const val OUTPUT_BUFFER_FRAMES = 112
+        const val ORPHAN_TERM_GRACE_MILLIS = 750L
     }
 }
 
