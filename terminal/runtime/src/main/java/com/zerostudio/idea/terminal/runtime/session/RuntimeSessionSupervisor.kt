@@ -81,6 +81,7 @@ class RuntimeSessionSupervisor(
             val rootfs = requireRootfs(request.rootfsId.value)
             val machine = TerminalSessionStateMachine(clock)
             val resources = RuntimeResourceScope()
+            var launchedProcess: RuntimeSessionProcess? = null
             val now = clock()
             var record = RuntimeSessionRecord(
                 sessionId = sessionId.value,
@@ -106,6 +107,7 @@ class RuntimeSessionSupervisor(
                 record = transition(record, machine, TerminalSessionPhase.PREPARING_RUNTIME, "Preparing selected backend")
                 record = transition(record, machine, TerminalSessionPhase.STARTING_PTY, "Starting runtime process")
                 val process = processFactory.launch(request, rootfs)
+                launchedProcess = process
                 resources.own(process)
                 val identity = process.identity
                 require(identity.processId > 0 && identity.processGroupId > 0 && identity.startTimeTicks >= 0L) {
@@ -127,10 +129,12 @@ class RuntimeSessionSupervisor(
                 monitor(session)
                 Handle(sessionId, session, this)
             } catch (cancelled: CancellationException) {
+                runCatching { launchedProcess?.terminate(graceful = false) }
                 runCatching { resources.close() }
                 failCreation(record, machine, "SESSION_CREATION_CANCELLED", "Session creation was cancelled")
                 throw cancelled
             } catch (error: Throwable) {
+                runCatching { launchedProcess?.terminate(graceful = false) }
                 runCatching { resources.close() }
                 failCreation(
                     record,
@@ -302,15 +306,18 @@ class RuntimeSessionSupervisor(
             updateFromMachine(session)
         }
         runCatching { session.process.terminate(graceful = true) }
-        val exited = withTimeoutOrNull(STOP_GRACE_MILLIS) { session.process.awaitExit() }
-        if (exited == null) {
+        val completed = withTimeoutOrNull(STOP_GRACE_MILLIS) {
+            ProcessExit(session.process.awaitExit())
+        }
+        if (completed == null) {
             runCatching { session.process.terminate(graceful = false) }
         }
+        val exitStatus = completed?.exitCode
         val latest = session.machine.snapshot.value
         if (latest.phase == TerminalSessionPhase.STOPPING) {
-            session.machine.markTerminated(session.record.sessionId, exited, reason)
+            session.machine.markTerminated(session.record.sessionId, exitStatus, reason)
         }
-        updateFromMachine(session, exitStatus = exited)
+        updateFromMachine(session, exitStatus = exitStatus)
         cleanup(session)
     }
 
