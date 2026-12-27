@@ -1,0 +1,360 @@
+package com.zerostudio.idea.terminal.runtime.service
+
+import android.os.Bundle
+import android.os.Message
+import android.os.Messenger
+import android.os.RemoteException
+import com.zerostudio.idea.terminal.runtime.api.PtyEvent
+import com.zerostudio.idea.terminal.runtime.api.PtySize
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeClientId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeLifecyclePolicy
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionPurpose
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionRequest
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionManager
+import com.zerostudio.idea.terminal.runtime.api.RuntimePtyController
+import com.zerostudio.idea.terminal.runtime.api.RuntimePtyHandle
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSignal
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
+import com.zerostudio.idea.terminal.runtime.session.TerminalSessionSnapshot
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import java.io.Closeable
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Translates the existing primitive Messenger protocol into the public Runtime
+ * session and PTY contracts. It owns subscriptions only; process and Rootfs
+ * lifetime remain exclusively owned by RuntimeSessionSupervisor.
+ */
+class RuntimeSessionIpcAdapter(
+    private val sessions: RuntimeSessionManager,
+    private val ptyController: RuntimePtyController,
+    dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+) : Closeable {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private val sessionHandles = ConcurrentHashMap<String, com.zerostudio.idea.terminal.runtime.api.RuntimeSessionHandle>()
+    private val ptyHandles = ConcurrentHashMap<String, RuntimePtyHandle>()
+    private val subscriptions = ConcurrentHashMap<String, Subscription>()
+    private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun handle(message: Message) {
+        if (closed.get()) {
+            sendError(message.replyTo, message.data ?: Bundle(), RuntimeIpcProtocol.ERROR_SERVICE_STOPPING, "Terminal runtime is stopping")
+            return
+        }
+        val request = Bundle(message.data ?: Bundle())
+        val replyTo = message.replyTo
+        when (message.what) {
+            RuntimeIpcProtocol.MSG_LIST_ROOTFS -> listRootfs(replyTo, request)
+            RuntimeIpcProtocol.MSG_LIST_BACKENDS -> listBackends(replyTo, request)
+            RuntimeIpcProtocol.MSG_START_SESSION -> launch(request) { startSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_STOP_SESSION -> launch(request) { stopSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_WRITE_SESSION -> launch(request) { writeSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_RESIZE_SESSION -> launch(request) { resizeSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_SIGNAL_SESSION -> launch(request) { signalSession(replyTo, request) }
+            RuntimeIpcProtocol.MSG_SUBSCRIBE_SESSION -> launch(request) { subscribe(replyTo, request) }
+            RuntimeIpcProtocol.MSG_UNSUBSCRIBE_SESSION -> launch(request) { unsubscribe(replyTo, request) }
+            else -> sendError(replyTo, request, RuntimeIpcProtocol.ERROR_INVALID_REQUEST, "Unknown terminal runtime request")
+        }
+    }
+
+    private fun launch(request: Bundle, block: suspend () -> Unit) {
+        scope.launch {
+            try {
+                block()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                sendError(
+                    requestMessenger(request),
+                    request,
+                    (error as? com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException)?.code
+                        ?: "RUNTIME_REQUEST_FAILED",
+                    error.message ?: error.javaClass.simpleName,
+                )
+            }
+        }
+    }
+
+    private fun requestMessenger(request: Bundle): Messenger? =
+        request.getParcelable(KEY_REPLY_MESSENGER)
+
+    private fun listRootfs(replyTo: Messenger?, request: Bundle) {
+        // Rootfs listing is injected through the session-facing catalog endpoint below.
+        sendError(replyTo, request, "ROOTFS_CATALOG_UNAVAILABLE", "Rootfs catalog is not connected to this IPC adapter")
+    }
+
+    private fun listBackends(replyTo: Messenger?, request: Bundle) {
+        sendResult(replyTo, request) {
+            putStringArrayList(RuntimeIpcProtocol.KEY_BACKEND_IDS, arrayListOf("proot", "proroot", "chroot"))
+            putStringArrayList(RuntimeIpcProtocol.KEY_BACKEND_ROOT_IDS, arrayListOf("chroot"))
+            putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+        }
+    }
+
+    private suspend fun startSession(replyTo: Messenger?, request: Bundle) {
+        if (replyTo == null) return
+        val sessionId = request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)
+            ?.takeIf(String::isNotBlank)?.let(::RuntimeSessionId)
+            ?: throw IllegalArgumentException("session_id is required")
+        val rootfsId = request.getString(RuntimeIpcProtocol.KEY_ROOTFS_ID)
+            ?.takeIf(String::isNotBlank)?.let(::RootfsId)
+            ?: throw IllegalArgumentException("rootfs_id is required")
+        check(!sessionHandles.containsKey(sessionId.value)) { "Session already exists: $sessionId" }
+
+        val backendId = request.getString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID)
+            ?.takeIf(String::isNotBlank)
+        require(backendId == null || TerminalBackendId.fromPersistedValue(backendId) != null) {
+            "Unsupported terminal backend: $backendId"
+        }
+        require(backendId != "chroot") {
+            "Chroot IPC launch requires the RuntimeBackendAuthorizationProvider token flow"
+        }
+        val environmentEntries = request.getStringArrayList(RuntimeIpcProtocol.KEY_ENVIRONMENT).orEmpty()
+        val environment = environmentEntries.associate { entry ->
+            val separator = entry.indexOf('=')
+            require(separator > 0) { "Environment entries must use KEY=value syntax" }
+            entry.substring(0, separator) to entry.substring(separator + 1)
+        }
+        val command = request.getStringArrayList(RuntimeIpcProtocol.KEY_GUEST_COMMAND)?.toList().orEmpty()
+        val size = PtySize(
+            rows = request.getInt(RuntimeIpcProtocol.KEY_ROWS, 24).coerceIn(2, 300),
+            columns = request.getInt(RuntimeIpcProtocol.KEY_COLUMNS, 80).coerceIn(2, 500),
+        )
+        val runtimeRequest = RuntimeSessionRequest(
+            rootfsId = rootfsId,
+            purpose = RuntimeSessionPurpose.INTERACTIVE,
+            lifecycle = RuntimeLifecyclePolicy.ServiceOwned,
+            backendId = backendId,
+            command = command,
+            workingDirectory = request.getString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY)
+                ?.takeIf(String::isNotBlank) ?: "/",
+            environment = environment,
+            ptySize = size,
+            clientId = LEGACY_CLIENT_ID,
+            sessionId = sessionId,
+        )
+        val handle = sessions.create(runtimeRequest)
+        sessionHandles[sessionId.value] = handle
+        val pty = ptyController.create(sessionId, size)
+        ptyHandles[sessionId.value] = pty
+        scope.launch {
+            handle.snapshots.collect { snapshot ->
+                sendSessionState(replyTo, snapshot.sessionId.value, snapshot.rootfsId.value, snapshot.phase,
+                    snapshot.processId, snapshot.processGroupId, snapshot.revision, snapshot.exitStatus,
+                    snapshot.errorCode, snapshot.errorMessage)
+            }
+        }
+        val snapshot = handle.snapshots.first { it.phase == TerminalSessionPhase.RUNNING }
+        sendResult(replyTo, request) {
+            putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId.value)
+            putInt(RuntimeIpcProtocol.KEY_PROCESS_ID, snapshot.processId ?: 0)
+            putInt(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID, snapshot.processGroupId ?: 0)
+        }
+    }
+
+    private suspend fun stopSession(replyTo: Messenger?, request: Bundle) {
+        val id = requireSessionId(request)
+        val handle = sessionHandles[id] ?: throw IllegalArgumentException("Unknown session: $id")
+        handle.cancel()
+        subscriptions.remove(id)?.job?.cancel()
+        ptyHandles.remove(id)?.close()
+        sessionHandles.remove(id)
+        sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+    }
+
+    private suspend fun writeSession(replyTo: Messenger?, request: Bundle) {
+        val id = requireSessionId(request)
+        val bytes = request.getByteArray(RuntimeIpcProtocol.KEY_INPUT_BYTES)
+            ?: throw IllegalArgumentException("input_bytes is required")
+        require(bytes.size <= RuntimeIpcProtocol.MAX_IPC_INPUT_CHUNK_BYTES)
+        requirePty(id).write(bytes)
+        sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+    }
+
+    private suspend fun resizeSession(replyTo: Messenger?, request: Bundle) {
+        val id = requireSessionId(request)
+        val size = PtySize(
+            request.getInt(RuntimeIpcProtocol.KEY_ROWS),
+            request.getInt(RuntimeIpcProtocol.KEY_COLUMNS),
+            request.getInt(RuntimeIpcProtocol.KEY_CELL_WIDTH),
+            request.getInt(RuntimeIpcProtocol.KEY_CELL_HEIGHT),
+        )
+        requirePty(id).resize(size)
+        sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+    }
+
+    private suspend fun signalSession(replyTo: Messenger?, request: Bundle) {
+        val id = requireSessionId(request)
+        val signal = when (request.getInt(RuntimeIpcProtocol.KEY_SIGNAL)) {
+            android.system.OsConstants.SIGHUP -> RuntimeSignal.HUP
+            android.system.OsConstants.SIGINT -> RuntimeSignal.INT
+            android.system.OsConstants.SIGQUIT -> RuntimeSignal.QUIT
+            android.system.OsConstants.SIGKILL -> RuntimeSignal.KILL
+            android.system.OsConstants.SIGTERM -> RuntimeSignal.TERM
+            android.system.OsConstants.SIGSTOP -> RuntimeSignal.STOP
+            android.system.OsConstants.SIGCONT -> RuntimeSignal.CONT
+            android.system.OsConstants.SIGWINCH -> RuntimeSignal.WINCH
+            else -> throw IllegalArgumentException("Unsupported signal")
+        }
+        requirePty(id).signal(signal)
+        sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+    }
+
+    private suspend fun subscribe(replyTo: Messenger?, request: Bundle) {
+        if (replyTo == null) return
+        val id = requireSessionId(request)
+        val lastSequence = request.getLong(RuntimeIpcProtocol.KEY_LAST_OUTPUT_SEQUENCE, 0L).coerceAtLeast(0L)
+        subscriptions.remove(id)?.job?.cancel()
+        val pty = ptyHandles[id] ?: ptyController.attach(RuntimeSessionId(id), lastSequence)
+            .also { ptyHandles[id] = it }
+        pty.attach(lastSequence)
+        val job = scope.launch {
+            pty.events.collect { event ->
+                when (event) {
+                    is PtyEvent.Output -> {
+                        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT)
+                        message.data = Bundle().apply {
+                            putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
+                            putLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, event.sequence)
+                            putByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES, event.bytes)
+                        }
+                        send(replyTo, message)
+                    }
+                    is PtyEvent.OutputGap -> {
+                        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT_GAP)
+                        message.data = Bundle().apply {
+                            putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
+                            putLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, event.firstAvailableSequence)
+                        }
+                        send(replyTo, message)
+                    }
+                    is PtyEvent.Closed -> {
+                        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_EXITED)
+                        message.data = Bundle().apply {
+                            putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
+                            if (event.exitStatus != null) putInt(RuntimeIpcProtocol.KEY_EXIT_CODE, event.exitStatus)
+                        }
+                        send(replyTo, message)
+                    }
+                    is PtyEvent.Error -> sendError(replyTo, Bundle().apply {
+                        putString(RuntimeIpcProtocol.KEY_SESSION_ID, id)
+                    }, event.code, event.message)
+                }
+            }
+        }
+        subscriptions[id] = Subscription(replyTo, pty, job)
+        sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+    }
+
+    private suspend fun unsubscribe(replyTo: Messenger?, request: Bundle) {
+        val id = requireSessionId(request)
+        subscriptions.remove(id)?.let { subscription ->
+            subscription.job.cancel()
+            subscription.pty.detach()
+        }
+        sendResult(replyTo, request) { putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true) }
+    }
+
+    private fun requirePty(id: String): RuntimePtyHandle =
+        ptyHandles[id] ?: throw IllegalArgumentException("PTY is not attached for session: $id")
+
+    private fun requireSessionId(request: Bundle): String =
+        request.getString(RuntimeIpcProtocol.KEY_SESSION_ID)?.takeIf(String::isNotBlank)
+            ?: throw IllegalArgumentException("session_id is required")
+
+    private fun sendSessionState(
+        replyTo: Messenger,
+        sessionId: String,
+        rootfsId: String,
+        phase: TerminalSessionPhase,
+        processId: Int?,
+        processGroupId: Int?,
+        revision: Long,
+        exitCode: Int?,
+        errorCode: String?,
+        errorMessage: String?,
+    ) {
+        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_STATE)
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+            putString(RuntimeIpcProtocol.KEY_ROOTFS_ID, rootfsId)
+            putString(RuntimeIpcProtocol.KEY_PHASE, phase.name)
+            putIntOrNull(RuntimeIpcProtocol.KEY_PROCESS_ID, processId)
+            putIntOrNull(RuntimeIpcProtocol.KEY_PROCESS_GROUP_ID, processGroupId)
+            putIntOrNull(RuntimeIpcProtocol.KEY_EXIT_CODE, exitCode)
+            putLong(RuntimeIpcProtocol.KEY_REVISION, revision)
+            putString(RuntimeIpcProtocol.KEY_ERROR_CODE, errorCode)
+            putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, errorMessage)
+            putString(RuntimeIpcProtocol.KEY_MESSAGE, errorMessage.orEmpty())
+        }
+        send(replyTo, message)
+    }
+
+    private fun sendResult(replyTo: Messenger?, request: Bundle, fill: Bundle.() -> Unit) {
+        if (replyTo == null) return
+        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_RESULT)
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_REQUEST_ID, request.getString(RuntimeIpcProtocol.KEY_REQUEST_ID))
+            fill()
+        }
+        send(replyTo, message)
+    }
+
+    private fun sendError(replyTo: Messenger?, request: Bundle, code: String, detail: String) {
+        if (replyTo == null) return
+        val message = Message.obtain(null, RuntimeIpcProtocol.MSG_ERROR)
+        message.data = Bundle().apply {
+            putString(RuntimeIpcProtocol.KEY_REQUEST_ID, request.getString(RuntimeIpcProtocol.KEY_REQUEST_ID))
+            putString(RuntimeIpcProtocol.KEY_ERROR_CODE, code)
+            putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, detail)
+        }
+        send(replyTo, message)
+    }
+
+    private fun send(replyTo: Messenger, message: Message) {
+        try {
+            replyTo.send(message)
+        } catch (_: RemoteException) {
+            Unit
+        }
+    }
+
+    private fun Bundle.putIntOrNull(key: String, value: Int?) {
+        if (value != null) putInt(key, value)
+    }
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        subscriptions.values.forEach { it.job.cancel() }
+        subscriptions.clear()
+        ptyHandles.values.forEach { runCatching { it.close() } }
+        ptyHandles.clear()
+        sessionHandles.clear()
+        scope.cancel()
+    }
+
+    private data class Subscription(
+        val replyTo: Messenger,
+        val pty: RuntimePtyHandle,
+        val job: Job,
+    )
+
+    private companion object {
+        val LEGACY_CLIENT_ID = RuntimeClientId("legacy-messenger")
+        const val KEY_REPLY_MESSENGER = "_reply_messenger"
+    }
+}
