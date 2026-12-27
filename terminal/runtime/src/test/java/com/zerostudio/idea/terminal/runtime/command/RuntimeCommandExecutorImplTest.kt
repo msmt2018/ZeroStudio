@@ -52,7 +52,7 @@ class RuntimeCommandExecutorImplTest {
     @Test
     fun outputQuotaTerminatesCommandAndMarksResultTruncated() = runTest {
         val coordinator = FakeCoordinator()
-        val executor = RuntimeCommandExecutorImpl(coordinator, dispatcher = testScheduler.asCoroutineDispatcher())
+        val executor = RuntimeCommandExecutorImpl(coordinator, dispatcher = StandardTestDispatcher(testScheduler))
         val handle = executor.execute(
             RuntimeCommandRequest(
                 rootfsId = RootfsId("ubuntu"),
