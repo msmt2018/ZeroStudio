@@ -12,6 +12,7 @@ import java.io.Closeable
 class RuntimeResourceScope : Closeable {
     private val lock = Any()
     private val resources = ArrayList<Closeable>()
+
     @Volatile
     private var closed = false
 
@@ -27,6 +28,7 @@ class RuntimeResourceScope : Closeable {
                 false
             }
         }
+
         if (closeImmediately) {
             resource.close()
         }
@@ -37,7 +39,7 @@ class RuntimeResourceScope : Closeable {
         val toClose = synchronized(lock) {
             if (closed) return
             closed = true
-            resources.asReversed().also { resources.clear() }
+            resources.asReversed().toList().also { resources.clear() }
         }
 
         var failure: Throwable? = null
@@ -53,6 +55,8 @@ class RuntimeResourceScope : Closeable {
             }
         }
 
-        failure?.let { throw IllegalStateException("One or more runtime resources failed to close", it) }
+        failure?.let {
+            throw IllegalStateException("One or more runtime resources failed to close", it)
+        }
     }
 }
