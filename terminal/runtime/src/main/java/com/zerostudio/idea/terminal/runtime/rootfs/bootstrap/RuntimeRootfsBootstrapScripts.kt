@@ -110,7 +110,7 @@ class DebianBootstrapper : RuntimeRootfsBootstrapper {
 }
 
 
-class RuntimeRuntimeRootfsBootstrapperRegistry(
+class RuntimeRootfsBootstrapperRegistry(
     private val bootstrappers: List<RuntimeRootfsBootstrapper> = listOf(UbuntuBootstrapper(), DebianBootstrapper()),
 ) {
     fun resolve(osRelease: Map<String, String>): RuntimeRootfsBootstrapper? =
