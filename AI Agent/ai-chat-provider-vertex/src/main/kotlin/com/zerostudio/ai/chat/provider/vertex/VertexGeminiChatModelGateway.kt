@@ -6,6 +6,8 @@ import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.chat.runtime.ChatToolChoice
+import com.zerostudio.ai.chat.runtime.providerToolName
+import com.zerostudio.ai.chat.runtime.agentToolName
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
 import com.zerostudio.ai.chat.runtime.systemPromptWithContext
 import com.zerostudio.ai.provider.api.ProviderProfile
@@ -140,7 +142,7 @@ class VertexGeminiChatModelGateway(
             emit(
                 ChatModelEvent.ToolCall(
                     callId = callId,
-                    name = call.name,
+                    name = request.agentToolName(call.name),
                     arguments = arguments,
                     providerCallId = callId
                 )
@@ -173,7 +175,7 @@ class VertexGeminiChatModelGateway(
                     .forEach(::add)
             }
         }
-        val contents = toVertexContents(request.messages)
+        val contents = toVertexContents(request)
         require(contents.isNotEmpty()) {
             "Vertex AI GenerateContent requires at least one user or model content"
         }
@@ -211,7 +213,7 @@ class VertexGeminiChatModelGateway(
                 put("functionDeclarations", buildJsonArray {
                     tools.forEach { definition ->
                         add(buildJsonObject {
-                            put("name", definition.name)
+                            put("name", providerToolName(definition.name))
                             put("description", definition.description)
                             put("parameters", definition.inputSchema)
                         })
@@ -227,7 +229,8 @@ class VertexGeminiChatModelGateway(
             })
         }
 
-    private fun toVertexContents(messages: List<ChatMessage>): JsonArray = buildJsonArray {
+    private fun toVertexContents(request: ChatModelRequest): JsonArray = buildJsonArray {
+        val messages = request.messages
         messages.forEach { message ->
             when (message.role) {
                 ChatMessageRole.SYSTEM, ChatMessageRole.DEVELOPER -> Unit
@@ -252,7 +255,7 @@ class VertexGeminiChatModelGateway(
                         message.parts.filterIsInstance<ChatMessagePart.ToolCall>().forEach { call ->
                             add(buildJsonObject {
                                 put("functionCall", buildJsonObject {
-                                    put("name", call.name)
+                                    put("name", request.providerToolName(call.name))
                                     put("args", call.arguments)
                                 })
                             })
