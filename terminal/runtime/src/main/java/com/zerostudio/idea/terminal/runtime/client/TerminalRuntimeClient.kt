@@ -154,21 +154,11 @@ class TerminalRuntimeClient(context: Context) : Closeable {
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            if (isClosed || binder == null) {
-                connectionReady?.completeExceptionally(IOException("Terminal runtime returned an empty Binder"))
-                return
-            }
-            remoteMessenger = Messenger(binder)
-            connectionReady?.complete(Unit)
-            subscriptions.forEach { (sessionId, lastSequence) ->
-                sendSubscription(sessionId, lastSequence)
-            }
+            handleServiceConnected(binder)
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            remoteMessenger = null
-            connectionReady = CompletableDeferred()
-            emitEvent(TerminalRuntimeEvent.Disconnected("Terminal runtime service disconnected"))
+            handleServiceDisconnected()
         }
 
         override fun onBindingDied(name: ComponentName?) {
@@ -183,6 +173,24 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             remoteMessenger = null
             connectionReady?.completeExceptionally(IOException("Terminal runtime returned a null binding"))
         }
+    }
+
+    internal fun handleServiceConnected(binder: IBinder?) {
+        if (isClosed || binder == null) {
+            connectionReady?.completeExceptionally(IOException("Terminal runtime returned an empty Binder"))
+            return
+        }
+        remoteMessenger = Messenger(binder)
+        connectionReady?.complete(Unit)
+        subscriptions.forEach { (sessionId, lastSequence) ->
+            sendSubscription(sessionId, lastSequence)
+        }
+    }
+
+    internal fun handleServiceDisconnected() {
+        remoteMessenger = null
+        connectionReady = CompletableDeferred()
+        emitEvent(TerminalRuntimeEvent.Disconnected("Terminal runtime service disconnected"))
     }
 
     suspend fun connect() {
