@@ -44,7 +44,7 @@ class DefaultAgentRuntime(
     private val runtimeJob = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + runtimeJob)
     private val jobs = ConcurrentHashMap<AgentRunId, Job>()
-    private val approvals = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
+    private val approvals = ConcurrentHashMap<String, ApprovalWaiter>()
     private val controls = ConcurrentHashMap<AgentRunId, RunControl>()
     private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -106,8 +106,8 @@ class DefaultAgentRuntime(
         approved: Boolean,
         reason: String?
     ): Boolean {
-        val deferred = approvals.remove(approvalId) ?: return false
-        deferred.complete(approved)
+        val waiter = approvals.remove(approvalId) ?: return false
+        waiter.deferred.complete(approved)
         return true
     }
 
@@ -245,7 +245,7 @@ class DefaultAgentRuntime(
                             val expiresAt = permission.expiresAtEpochMillis
                                 ?: (clock() + defaultApprovalTimeoutMillis)
                             val approval = CompletableDeferred<Boolean>()
-                            check(approvals.putIfAbsent(approvalId, approval) == null) {
+                            check(approvals.putIfAbsent(approvalId, ApprovalWaiter(runId, approval)) == null) {
                                 "Duplicate approval identifier"
                             }
                             updateStatus(runId, AgentRunStatus.AWAITING_APPROVAL)
@@ -305,6 +305,8 @@ class DefaultAgentRuntime(
                 }
                 updateStatus(runId, AgentRunStatus.EVALUATING, finishReason)
             }
+        } catch (failure: kotlinx.coroutines.TimeoutCancellationException) {
+            finishFailure(runId, AgentFailure("AGENT_TIMEOUT", "Agent or tool execution timed out", true))
         } catch (cancelled: CancellationException) {
             with kotlinx.coroutines.NonCancellable {
                 finish(runId, AgentRunStatus.CANCELLED, cancelled.message)
@@ -314,13 +316,18 @@ class DefaultAgentRuntime(
             finishFailure(runId, failure.failure)
         } catch (failure: AgentExecutionException) {
             finishFailure(runId, AgentFailure(failure.code, failure.message ?: failure.code, false))
-        } catch (failure: kotlinx.coroutines.TimeoutCancellationException) {
-            finishFailure(runId, AgentFailure("AGENT_TIMEOUT", "Agent or tool execution timed out", true))
         } catch (failure: Exception) {
             finishFailure(runId, AgentFailure("AGENT_RUNTIME_ERROR", failure.message ?: "Agent execution failed", false,
                 failure::class.qualifiedName))
         } finally {
-            approvals.entries.removeIf { it.value.isCompleted }
+            approvals.entries.removeIf { entry ->
+                if (entry.value.runId == runId) {
+                    entry.value.deferred.cancel()
+                    true
+                } else {
+                    false
+                }
+            }
         }
     }
 
@@ -365,7 +372,7 @@ class DefaultAgentRuntime(
         val envelope = AgentEventEnvelope(
             runId = runId,
             sequence = snapshot.sequence + 1,
-            occurredAtEpochMillis = clock().coerceAtLeast(1L),
+            occurredAtEpochMillis = clock().coerceAtLeast(snapshot.updatedAtEpochMillis).coerceAtLeast(1L),
             event = event
         )
         store.append(envelope)
@@ -444,10 +451,15 @@ class DefaultAgentRuntime(
     override fun close() {
         if (closed.compareAndSet(false, true)) {
             jobs.values.forEach { it.cancel() }
-            approvals.values.forEach { it.cancel() }
+            approvals.values.forEach { it.deferred.cancel() }
             runtimeJob.cancel()
         }
     }
+
+    private data class ApprovalWaiter(
+        val runId: AgentRunId,
+        val deferred: CompletableDeferred<Boolean>
+    )
 
     private class RunControl {
         @Volatile var paused: Boolean = false
