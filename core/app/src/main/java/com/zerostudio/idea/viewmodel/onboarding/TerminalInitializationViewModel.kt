@@ -11,7 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.service.TerminalSessionController
-import com.zerostudio.idea.terminal.ui.components.EmbeddedTerminalClient
+import com.zerostudio.idea.ui.onboarding.RuntimeEmbeddedTerminalClient
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRootfsLaunchConfig
 import com.zerostudio.idea.terminal.model.WorkingMode
@@ -208,13 +208,12 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   val terminalSession: StateFlow<TerminalSession?> = _terminalSession.asStateFlow()
   private val _terminalPaused = MutableStateFlow(false)
   val terminalPaused: StateFlow<Boolean> = _terminalPaused.asStateFlow()
-  val terminalClient = EmbeddedTerminalClient(applicationContext) { exitCode ->
+  val terminalClient = RuntimeEmbeddedTerminalClient(applicationContext) { exitCode ->
     _terminalPaused.value = false
     if (exitCode != 0) {
       _uiState.update { it.copy(error = "Rootfs Terminal session exited with status $exitCode") }
     }
   }
-  private var activeSessionId: String? = null
   @Volatile private var backgroundOperationActive = false
 
 
@@ -312,43 +311,29 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   suspend fun createOnboardingSession(launch: OnboardingRootfsLaunchConfig): TerminalSession {
-    val workingMode = selectedWorkingMode()
-    activeSessionId?.let { previousId ->
-      runCatching { sessionController.terminateSession(previousId) }
-    }
-    val sessionId = "onboarding-install-${UUID.randomUUID()}"
-    // prepare() has already extracted and validated the Rootfs. Publish that
-    // durable state before the PTY bind so a service-start failure does not
-    // incorrectly mark an installed Rootfs as missing.
+    val state = _uiState.value
+    check(_terminalSession.value?.isRunning != true) { "An onboarding Runtime PTY session is already active" }
     _uiState.update {
       it.copy(
         isPreparingRootfs = false,
         preparationProgress = 1f,
         rootfsReady = true,
         sessionRequested = false,
-        error = null
+        error = null,
       )
     }
-    val session = sessionController.createSession(
-      sessionId = sessionId,
-      workingMode = workingMode,
-      client = terminalClient,
-      // Use terminal:app's unified PRoot/ProRoot launcher and keep the
-      // guest shell alive after any one-shot Rootfs command has completed.
-      initialCommand = null,
-      environmentOverrides = launch.environmentOverrides,
-      runInitialCommandOnHost = false,
-      forceRootfsLauncher = true
+    val session = terminalClient.startSession(
+      rootfsId = launch.rootfsId,
+      backendId = state.selectedBackendId,
+      rootAccessConfirmed = state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed,
+      environment = launch.environmentOverrides,
+      workingDirectory = launch.environmentOverrides["TERMIX_ROOTFS_HOME"] ?: "/root",
     )
-    activeSessionId = sessionId
     _terminalPaused.value = false
     _terminalSession.value = session
-    _uiState.update {
-      it.copy(sessionRequested = true, error = null)
-    }
+    _uiState.update { it.copy(sessionRequested = true, error = null) }
     return session
   }
-
   private fun createOnboardingLaunchConfig(
     artifact: ResolvedRootfsArtifact,
     rootMode: Boolean,
@@ -507,15 +492,17 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     }
   }
   fun pauseTerminalSession(): Boolean {
-    val paused = activeSessionId?.let(sessionController::pauseSession) ?: false
-    if (paused) _terminalPaused.value = true
-    return paused
+    if (_terminalSession.value?.isRunning != true) return false
+    viewModelScope.launch { runCatching { terminalClient.pauseSession() } }
+    _terminalPaused.value = true
+    return true
   }
 
   fun resumeTerminalSession(): Boolean {
-    val resumed = activeSessionId?.let(sessionController::resumeSession) ?: false
-    if (resumed) _terminalPaused.value = false
-    return resumed
+    if (_terminalSession.value?.isRunning != true) return false
+    viewModelScope.launch { runCatching { terminalClient.resumeSession() } }
+    _terminalPaused.value = false
+    return true
   }
 
   suspend fun launchBackgroundOperation(
@@ -540,10 +527,8 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   fun sendTerminalInput(text: String): Boolean {
     if (text.isEmpty()) return false
-    val sessionId = activeSessionId ?: return false
     return runCatching {
-      sessionController.writeToSession(sessionId, text)
-      true
+      terminalClient.writeInput(text)
     }.getOrElse { error ->
       _uiState.update {
         it.copy(error = error.message ?: "Unable to send terminal input")
@@ -554,6 +539,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   override fun onCleared() {
     deploymentClient.close()
+    terminalClient.close()
     if (backgroundOperationActive) {
       sessionController.detach()
     } else {
