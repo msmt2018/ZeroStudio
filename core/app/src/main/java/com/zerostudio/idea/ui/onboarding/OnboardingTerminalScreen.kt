@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -173,6 +174,42 @@ fun OnboardingTerminalScreen(
                 }
               }
             )
+          }
+        }
+
+        backendOptions.firstOrNull { it.id == "chroot" }?.let { option ->
+          BackendOptionCard(
+            option = option,
+            selected = state.selectedBackendId == option.id,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+              if (option.enabled && state.selectedBackendId != option.id) {
+                viewModel.selectBackend(option.id)
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onTelemetry("SegmentTick")
+              }
+            }
+          )
+          if (state.selectedBackendId == "chroot") {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+              Checkbox(
+                checked = state.chrootRootAccessConfirmed,
+                onCheckedChange = viewModel::confirmChrootRootAccess
+              )
+              Text(
+                "我确认允许 ZeroStudio 请求设备 Root 权限，用于安装和启动 Chroot 环境。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+              )
+            }
           }
         }
       }
@@ -362,7 +399,7 @@ fun OnboardingTerminalScreen(
         text = "配置工具链",
         icon = Icons.AutoMirrored.Rounded.ArrowForward,
         contentDescriptionText = "配置工具链，第 3 页共 5 页",
-        enabled = state.selectedVersion.isNotBlank() && state.selectedBackendId in supportedBackendIds,
+        enabled = state.selectedVersion.isNotBlank() && state.selectedBackendId in supportedBackendIds &&\n          (state.selectedBackendId != "chroot" || state.chrootRootAccessConfirmed),
         onClick = {
           haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
           onTelemetry("ToggleOn")
