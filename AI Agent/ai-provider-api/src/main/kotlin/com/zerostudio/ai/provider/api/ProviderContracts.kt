@@ -210,7 +210,7 @@ data class ProviderFailure(
     val requestId: String? = null
 )
 
-interface ProviderCredentialResolver {
+fun interface ProviderCredentialResolver {
     suspend fun resolve(credentialRef: String): String?
 }
 
