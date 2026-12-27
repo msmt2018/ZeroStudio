@@ -288,9 +288,9 @@ private class VertexGeminiStreamAggregator(
     suspend fun complete(raw: JsonObject) {
         val completedCandidates = candidates.values.map { it.toCandidate() }
         val hasCandidateFinishReason = completedCandidates.any { !it.finishReason.isNullOrBlank() }
-        val hasPromptBlockReason = !promptFeedback?.get("blockReason")
+        val promptBlockReason = promptFeedback?.get("blockReason")
             ?.let { runCatching { it.jsonPrimitive.content }.getOrNull() }
-            .isNullOrBlank()
+        val hasPromptBlockReason = !promptBlockReason.isNullOrBlank()
         if (!hasCandidateFinishReason && !hasPromptBlockReason) {
             throw VertexAiProviderException(
                 statusCode = null,
