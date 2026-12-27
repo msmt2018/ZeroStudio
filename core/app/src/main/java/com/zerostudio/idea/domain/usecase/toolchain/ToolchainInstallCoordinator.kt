@@ -96,7 +96,13 @@ class ToolchainInstallCoordinator(context: Context) {
     val installScript = File(developmentDirectory, "onboarding-install.sh")
 
     withContext(Dispatchers.IO) {
-      installScript.writeText(OnboardingToolchainScriptBuilder.build(tasks, options))
+      installScript.writeText(OnboardingToolchainScriptBuilder.build(
+        tasks = tasks,
+        options = options,
+        successMarker = "/opt/zerostudio/.onboarding-install.done",
+        errorMarker = "/opt/zerostudio/.onboarding-install.error",
+        progressMarker = "/opt/zerostudio/.onboarding-install.progress",
+      ))
       check(installScript.isFile && installScript.length() > 0L) {
         "Unable to prepare the onboarding toolchain script."
       }
@@ -118,7 +124,7 @@ class ToolchainInstallCoordinator(context: Context) {
 
     onPhase(ToolchainDeploymentPhase.PREPARING_RUNTIME)
     onLog("[rootfs] Preparing the selected terminal runtime and Rootfs archive")
-    val launch = prepareRootfs(
+    val rootfsLaunch = prepareRootfs(
       null,
       mapOf(
         "TERMIX_INSTALL_GIT" to if (options.installGit) "1" else "0",
@@ -147,8 +153,8 @@ class ToolchainInstallCoordinator(context: Context) {
       onLog,
     )
 
-    val rootfsId = RootfsId(launch.rootfsId)
-    val buildSession = createBuildSession(launch.rootfsId)
+    val rootfsId = RootfsId(rootfsLaunch.rootfsId)
+    val buildSession = createBuildSession(rootfsLaunch.rootfsId)
     onPhase(ToolchainDeploymentPhase.INSTALLING_JDK)
     onLog("[runtime-command] Starting headless toolchain installation; no interactive PTY is allocated")
 
@@ -196,8 +202,8 @@ class ToolchainInstallCoordinator(context: Context) {
                   rootfsId = rootfsId,
                   executable = "/bin/bash",
                   arguments = listOf("/opt/zerostudio/onboarding-install.sh"),
-                  workingDirectory = launch.environmentOverrides["TERMIX_ROOTFS_HOME"] ?: "/",
-                  environment = launch.environmentOverrides,
+                  workingDirectory = rootfsLaunch.environmentOverrides["TERMIX_ROOTFS_HOME"] ?: "/",
+                  environment = rootfsLaunch.environmentOverrides,
                   environmentInherit = true,
                   timeoutMillis = INSTALL_TIMEOUT_MILLIS,
                   outputQuotaBytes = MAX_OUTPUT_BYTES,
@@ -274,7 +280,7 @@ class ToolchainInstallCoordinator(context: Context) {
     fun accept(bytes: ByteArray, onLine: (String) -> Unit) {
       bytes.forEach { byte ->
         if (byte == NEWLINE.toByte()) {
-          onLine(pending.toByteArray().toString(Charsets.UTF_8).trimEnd('\r'))
+          onLine(pending.toByteArray().decodeToString().trimEnd('\r'))
           pending.reset()
         } else {
           pending.write(byte.toInt())
