@@ -14,6 +14,7 @@ The root directory is `AI Agent/`. Gradle project paths use stable lowercase ide
 | `:ai-agent:credential` | Opaque credential references, AES-GCM vault and ProviderCredentialResolver bridge | Pure Kotlin/JVM |
 | `:ai-agent:credential-android` | Android Keystore key management and AtomicFile ciphertext persistence | Android library |
 | `:ai-agent:credential-google` | Google OAuth PKCE/token exchange, refresh-token rotation and host ADC | Host JVM only |
+| `:ai-agent:provider-vertex-adc` | Host-only bridge from Google ADC to Vertex token SPI | Host JVM only |
 | `:ai-agent:provider-openai` | Native OpenAI Chat Completions and Responses | Kotlin/JVM |
 | `:ai-agent:provider-compatible` | Third-party OpenAI-compatible Chat Completions | Kotlin/JVM |
 | `:ai-agent:provider-anthropic` | Native Anthropic Messages | Kotlin/JVM |
