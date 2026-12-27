@@ -14,9 +14,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -180,7 +181,7 @@ class OpenAiResponsesProvider(
         request.toolChoice?.let { put("tool_choice", it) }
         request.reasoning?.let { put("reasoning", it) }
         if (request.include.isNotEmpty()) {
-            put("include", kotlinx.serialization.json.JsonArray(request.include.map(::kotlinx.serialization.json.JsonPrimitive)))
+            put("include", JsonArray(request.include.map(::JsonPrimitive)))
         }
         request.metadata?.let { put("metadata", it) }
         put("stream", request.stream)
@@ -330,8 +331,8 @@ class OpenAiResponsesProvider(
             when (item.string("type")) {
                 "message" -> {
                     val content = item["content"] as? JsonArray ?: JsonArray(emptyList())
-                    content.forEach { blockElement ->
-                        val block = blockElement.asObject() ?: return@forEach
+                    content.forEach blockLoop@{ blockElement ->
+                        val block = blockElement.asObject() ?: return@blockLoop
                         when (block.string("type")) {
                             "output_text" -> text.append(block.string("text").orEmpty())
                             "refusal" -> text.append(block.string("refusal").orEmpty())
