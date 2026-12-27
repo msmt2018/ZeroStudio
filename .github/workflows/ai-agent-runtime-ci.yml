@@ -109,9 +109,17 @@ jobs:
             AI Agent/ai-agent-runtime/build/reports/tests/
             AI Agent/ai-chat-model/build/reports/tests/
             AI Agent/ai-chat-runtime/build/reports/tests/
+            AI Agent/ai-chat-provider-openai/build/reports/tests/
+            AI Agent/ai-chat-provider-anthropic/build/reports/tests/
+            AI Agent/ai-chat-provider-gemini/build/reports/tests/
+            AI Agent/ai-chat-provider-vertex/build/reports/tests/
             AI Agent/ai-agent-api/build/test-results/
             AI Agent/ai-agent-runtime/build/test-results/
             AI Agent/ai-chat-model/build/test-results/
             AI Agent/ai-chat-runtime/build/test-results/
+            AI Agent/ai-chat-provider-openai/build/test-results/
+            AI Agent/ai-chat-provider-anthropic/build/test-results/
+            AI Agent/ai-chat-provider-gemini/build/test-results/
+            AI Agent/ai-chat-provider-vertex/build/test-results/
           if-no-files-found: warn
           retention-days: 14
