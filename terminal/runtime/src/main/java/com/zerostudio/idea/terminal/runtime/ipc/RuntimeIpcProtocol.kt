@@ -17,6 +17,7 @@ object RuntimeIpcProtocol {
     const val MSG_SUBSCRIBE_SESSION = 16
     const val MSG_UNSUBSCRIBE_SESSION = 17
     const val MSG_LIST_BACKENDS = 18
+    const val MSG_AUTHORIZE_BACKEND = 19
 
     const val MSG_STATUS = 100
     const val MSG_RESULT = 101
@@ -53,6 +54,9 @@ object RuntimeIpcProtocol {
 
     const val KEY_SESSION_ID = "session_id"
     const val KEY_SESSION_BACKEND_ID = "session_backend_id"
+    const val KEY_BACKEND_AUTHORIZATION_TOKEN = "backend_authorization_token"
+    const val KEY_BACKEND_AUTHORIZATION_EXPIRES_AT = "backend_authorization_expires_at"
+    const val KEY_CLIENT_ID = "client_id"
     const val KEY_ROOT_ACCESS_CONFIRMED = "root_access_confirmed"
     const val KEY_GUEST_COMMAND = "guest_command"
     const val KEY_EXECUTABLE = "executable"
@@ -82,6 +86,8 @@ object RuntimeIpcProtocol {
     const val ERROR_SESSION_NOT_RUNNING = "SESSION_NOT_RUNNING"
     const val ERROR_PTY_START_FAILED = "PTY_START_FAILED"
     const val ERROR_ROOTFS_BUSY = "ROOTFS_BUSY"
+    const val ERROR_ROOT_AUTHORIZATION_REQUIRED = "ROOT_AUTHORIZATION_REQUIRED"
+    const val ERROR_ROOT_AUTHORIZATION_DENIED = "ROOT_AUTHORIZATION_DENIED"
 
     const val MAX_IPC_INPUT_CHUNK_BYTES = 16 * 1024
     const val MAX_IPC_OUTPUT_CHUNK_BYTES = 16 * 1024
