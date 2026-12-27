@@ -35,7 +35,13 @@ class EncryptedCredentialStore(
         require(secret.isNotEmpty())
         require(expiresAtEpochMillis == null || expiresAtEpochMillis > clock())
         mutex.withLock {
-            val previous = backend.read(id)?.let(::decrypt)
+            val previous = backend.read(id)?.let { blob ->
+                try {
+                    decrypt(id, blob)
+                } finally {
+                    blob.fill(0)
+                }
+            }
             val now = clock()
             val metadata = CredentialMetadata(
                 id = id,
@@ -81,7 +87,7 @@ class EncryptedCredentialStore(
                 val blob = backend.read(id) ?: return@mapNotNull null
                 try {
                     decrypt(id, blob).metadata
-                } catch (_: CredentialException) {
+                } catch (_: CredentialException.Corrupt) {
                     null
                 } finally {
                     blob.fill(0)
@@ -97,7 +103,7 @@ class EncryptedCredentialStore(
     private fun encrypt(id: CredentialId, plaintext: ByteArray): ByteArray {
         val nonce = ByteArray(NONCE_SIZE).also(random::nextBytes)
         val ciphertext = try {
-            cipher(Cipher.ENCRYPT_MODE, keys.getOrCreateKey(), nonce, id).doFinal(plaintext)
+            cipher(Cipher.ENCRYPT_MODE, encryptionKey(), nonce, id).doFinal(plaintext)
         } catch (failure: GeneralSecurityException) {
             throw CredentialException.KeyUnavailable(failure)
         }
@@ -133,7 +139,7 @@ class EncryptedCredentialStore(
                 throw IllegalStateException("Trailing encrypted credential data")
             }
             val plaintext = try {
-                cipher(Cipher.DECRYPT_MODE, keys.getOrCreateKey(), nonce, id).doFinal(ciphertext)
+                cipher(Cipher.DECRYPT_MODE, encryptionKey(), nonce, id).doFinal(ciphertext)
             } catch (failure: GeneralSecurityException) {
                 throw CredentialException.Corrupt(failure)
             } finally {
@@ -150,6 +156,12 @@ class EncryptedCredentialStore(
         throw failure
     } catch (failure: Exception) {
         throw CredentialException.Corrupt(failure)
+    }
+
+    private fun encryptionKey(): SecretKey = try {
+        keys.getOrCreateKey()
+    } catch (failure: Exception) {
+        throw CredentialException.KeyUnavailable(failure)
     }
 
     private fun cipher(mode: Int, key: SecretKey, nonce: ByteArray, id: CredentialId): Cipher =
