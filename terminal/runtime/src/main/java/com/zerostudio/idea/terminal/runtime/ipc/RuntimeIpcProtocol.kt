@@ -85,6 +85,7 @@ object RuntimeIpcProtocol {
     const val KEY_OUTPUT_STREAM = "output_stream"
     const val KEY_TIMESTAMP = "timestamp"
     const val KEY_TIMEOUT_MILLIS = "timeout_millis"
+    const val KEY_ENVIRONMENT_INHERIT = "environment_inherit"
     const val KEY_OUTPUT_QUOTA_BYTES = "output_quota_bytes"
     const val KEY_MAX_CONCURRENT_PROCESSES = "max_concurrent_processes"
     const val KEY_MAX_OUTPUT_BYTES = "max_output_bytes"
