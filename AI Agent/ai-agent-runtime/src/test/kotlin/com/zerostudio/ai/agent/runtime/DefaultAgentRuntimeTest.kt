@@ -190,13 +190,14 @@ class DefaultAgentRuntimeTest {
         val permissionGate = object : AgentPermissionGate {
             override suspend fun evaluate(request: AgentPermissionRequest) =
                 when (permissionDecision) {
-                    AgentPermissionDecision.ALLOW -> AgentPermissionResult(AgentPermissionDecision.ALLOW, "Allowed")
+                    AgentPermissionDecision.ALLOW -> AgentPermissionResult(AgentPermissionDecision.ALLOW, "Allowed", grantedCapabilities = descriptor.requiredCapabilities)
                     AgentPermissionDecision.DENY -> AgentPermissionResult(AgentPermissionDecision.DENY, "Denied by test")
                     AgentPermissionDecision.REQUIRE_APPROVAL -> AgentPermissionResult(
                         AgentPermissionDecision.REQUIRE_APPROVAL,
                         "Approval required",
                         approvalId = "approval-test",
-                        expiresAtEpochMillis = System.currentTimeMillis() + 2_000
+                        expiresAtEpochMillis = System.currentTimeMillis() + 2_000,
+                        grantedCapabilities = descriptor.requiredCapabilities
                     )
                 }
         }
@@ -214,6 +215,7 @@ class DefaultAgentRuntimeTest {
         workspaceId = "workspace-test",
         agentId = AgentId("ide-agent"),
         modelId = "test-model",
+        providerId = "test-provider",
         permissionProfileId = "safe"
     )
 }
