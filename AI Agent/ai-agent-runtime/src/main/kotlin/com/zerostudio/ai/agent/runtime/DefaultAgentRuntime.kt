@@ -149,6 +149,8 @@ class DefaultAgentRuntime(
                 val requestedCalls = mutableListOf<ChatModelEvent.ToolCall>()
                 var completed = false
                 var finishReason: String? = null
+                val inlineTools = tools.descriptors()
+                    .filter { it.executionMode == AgentToolExecutionMode.INLINE }
                 val modelRequest = ChatModelRequest(
                     conversationId = ConversationId(runId.value),
                     providerId = request.providerId,
@@ -160,9 +162,7 @@ class DefaultAgentRuntime(
                         temperature = request.metadata["temperature"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull(),
                         maxOutputTokens = request.metadata["maxOutputTokens"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
                     ),
-                    tools = tools.descriptors()
-                        .filter { it.executionMode == AgentToolExecutionMode.INLINE }
-                        .map { descriptor ->
+                    tools = inlineTools.map { descriptor ->
                             ChatToolDefinition(
                                 name = descriptor.id.value,
                                 description = descriptor.description,
@@ -170,9 +170,7 @@ class DefaultAgentRuntime(
                                 strict = true
                             )
                         },
-                    toolChoice = if (tools.descriptors().any {
-                        it.executionMode == AgentToolExecutionMode.INLINE
-                    }) ChatToolChoice.AUTO else ChatToolChoice.NONE
+                    toolChoice = if (inlineTools.isNotEmpty()) ChatToolChoice.AUTO else ChatToolChoice.NONE
                 )
                 withTimeout((deadline - clock()).coerceAtLeast(1L)) {
                     gateway.generate(modelRequest).collect { event ->
