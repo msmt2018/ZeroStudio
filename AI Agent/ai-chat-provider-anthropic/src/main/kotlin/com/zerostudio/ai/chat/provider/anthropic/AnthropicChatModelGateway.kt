@@ -141,14 +141,6 @@ class AnthropicChatModelGateway(
                 ChatMessageRole.USER -> {
                     requireNoUnresolvedAttachments(message)
                     val blocks = buildJsonArray {
-                        message.parts.filterIsInstance<ChatMessagePart.Text>().forEach { part ->
-                            if (part.text.isNotEmpty()) {
-                                add(buildJsonObject {
-                                    put("type", "text")
-                                    put("text", part.text)
-                                })
-                            }
-                        }
                         message.parts.filterIsInstance<ChatMessagePart.ToolResult>().forEach { result ->
                             add(buildJsonObject {
                                 put("type", "tool_result")
@@ -156,6 +148,14 @@ class AnthropicChatModelGateway(
                                 put("content", result.content)
                                 if (result.isError) put("is_error", true)
                             })
+                        }
+                        message.parts.filterIsInstance<ChatMessagePart.Text>().forEach { part ->
+                            if (part.text.isNotEmpty()) {
+                                add(buildJsonObject {
+                                    put("type", "text")
+                                    put("text", part.text)
+                                })
+                            }
                         }
                     }
                     if (blocks.isNotEmpty()) {
@@ -179,7 +179,7 @@ class AnthropicChatModelGateway(
                         message.parts.filterIsInstance<ChatMessagePart.ToolCall>().forEach { call ->
                             add(buildJsonObject {
                                 put("type", "tool_use")
-                                put("id", call.providerCallId ?: call.callId)
+                                put("id", call.callId)
                                 put("name", call.name)
                                 put("input", call.arguments)
                             })
