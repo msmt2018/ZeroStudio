@@ -40,6 +40,7 @@ import java.io.Closeable
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.LinkedHashMap
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -118,9 +119,9 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     private val knownCommandIds = ConcurrentHashMap.newKeySet<String>()
     private val commandFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val subscriptions = ConcurrentHashMap<String, Long>()
-    private val sessionEventFlows = ConcurrentHashMap<String, MutableSharedFlow<TerminalRuntimeEvent>>()
+    private val sessionFlowLock = Any()
+    private val sessionEventFlows = LinkedHashMap<String, MutableSharedFlow<TerminalRuntimeEvent>>()
     private val domainEventHub = TerminalRuntimeEventHub()
-    private val sessionFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
     private val eventChannel = Channel<TerminalRuntimeEvent>(capacity = EVENT_BUFFER_CAPACITY)
     private val mutableSessionStates = MutableStateFlow<Map<String, TerminalSessionSnapshot>>(emptyMap())
     private val mutableDomainEventDeliveryFailures = MutableStateFlow(0L)
@@ -362,10 +363,25 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         return domainEventHub.observe(sessionId)
     }
 
-    fun releaseSessionEvents(sessionId: String) {
-        sessionEventFlows.remove(sessionId)
-        sessionFlowOrder.remove(sessionId)
-        domainEventHub.release(sessionId)
+    /**
+     * Releases retained session event history only after all consumers have stopped.
+     * Returns false while either the compatibility stream or domain-event scope is active.
+     */
+    fun releaseSessionEvents(sessionId: String): Boolean {
+        require(sessionId.isNotBlank())
+        val compatibilityReleased = synchronized(sessionFlowLock) {
+            val flow = sessionEventFlows[sessionId]
+            if (flow == null) {
+                true
+            } else if (flow.subscriptionCount.value > 0) {
+                false
+            } else {
+                sessionEventFlows.remove(sessionId)
+                true
+            }
+        }
+        val domainReleased = domainEventHub.release(sessionId)
+        return compatibilityReleased && domainReleased
     }
 
     suspend fun writeInput(sessionId: String, bytes: ByteArray) {
@@ -459,6 +475,15 @@ class TerminalRuntimeClient(context: Context) : Closeable {
 
     private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
         override fun handleMessage(message: Message) {
+            dispatchIncomingMessage(message)
+        }
+    }
+
+    /**
+     * Decodes one service message. Internal visibility allows deterministic transport tests
+     * without starting a foreground Android Service or relying on real Binder scheduling.
+     */
+    internal fun dispatchIncomingMessage(message: Message) {
             val data = message.data ?: Bundle()
             when (message.what) {
                 RuntimeIpcProtocol.MSG_RESULT,
@@ -579,22 +604,26 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                     emitEvent(event)
                 }
             }
-        }
     }
 
-    private fun sessionEventFlow(sessionId: String): MutableSharedFlow<TerminalRuntimeEvent> {
-        if (!sessionEventFlows.containsKey(sessionId)) {
-            sessionFlowOrder.add(sessionId)
+    private fun sessionEventFlow(sessionId: String): MutableSharedFlow<TerminalRuntimeEvent> =
+        synchronized(sessionFlowLock) {
+            sessionEventFlows[sessionId]?.let { return@synchronized it }
+
+            while (sessionEventFlows.size >= MAX_RETAINED_SESSION_FLOWS) {
+                val inactiveEntry = sessionEventFlows.entries.firstOrNull {
+                    it.value.subscriptionCount.value == 0
+                } ?: throw IllegalStateException(
+                    "Terminal runtime reached the retained session event limit; " +
+                        "release inactive session streams before opening another session",
+                )
+                sessionEventFlows.remove(inactiveEntry.key)
+            }
+
+            MutableSharedFlow<TerminalRuntimeEvent>(replay = SESSION_EVENT_REPLAY).also {
+                sessionEventFlows[sessionId] = it
+            }
         }
-        val flow = sessionEventFlows.computeIfAbsent(sessionId) {
-            MutableSharedFlow(replay = SESSION_EVENT_REPLAY, extraBufferCapacity = SESSION_EVENT_REPLAY)
-        }
-        while (sessionFlowOrder.size > MAX_RETAINED_SESSION_FLOWS) {
-            val expired = sessionFlowOrder.poll() ?: break
-            if (expired != sessionId) sessionEventFlows.remove(expired)
-        }
-        return flow
-    }
 
     private fun publishDomainEvent(sessionId: String, event: TerminalRuntimeDomainEvent) {
         if (domainEventHub.tryPublish(sessionId, event) is DeliveryResult.Rejected) {
@@ -604,8 +633,14 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         }
     }
 
+    /**
+     * Session output is lossless and ordered. SharedFlow replay is bounded by event count;
+     * when an active collector falls behind, the dedicated IPC handler applies suspending
+     * backpressure rather than silently dropping PTY output.
+     */
     private fun publishSessionEvent(sessionId: String, event: TerminalRuntimeEvent) {
-        sessionEventFlows[sessionId]?.tryEmit(event)
+        val flow = synchronized(sessionFlowLock) { sessionEventFlows[sessionId] } ?: return
+        runBlocking { flow.emit(event) }
     }
 
     private fun commandOutputFlow(commandId: String): MutableSharedFlow<RuntimeOutputEvent> {
@@ -688,8 +723,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         commandResults.clear()
         knownCommandIds.clear()
         commandFlowOrder.clear()
-        sessionEventFlows.clear()
-        sessionFlowOrder.clear()
+        synchronized(sessionFlowLock) { sessionEventFlows.clear() }
         domainEventHub.close()
         eventChannel.close()
         remoteMessenger = null
