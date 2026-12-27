@@ -107,23 +107,18 @@ object RootfsCatalog {
                 }
             }
             add { payload ->
-                // The source URL index is stored as a Brotli stream. Read it
-                // directly from the decoder rather than interposing a
-                // FilterInputStream: the wrapper's bulk-read fallback can
-                // desynchronize some Brotli decoder implementations.
+                // The source URL index is stored as a Brotli stream. Keep
+                // all reads on the bulk-read API: org.brotli:dec:0.1.2 has a
+                // known data-loss bug when read() fills its internal buffer
+                // and a later bulk read consumes the remaining bytes.
                 BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
-                    // org.brotli:dec:0.1.2 has a read-path defect when its
-                    // buffered single-byte API is mixed with bulk reads. Use
-                    // the bulk API with a one-byte destination so each call
-                    // consumes exactly one decoded byte without the internal
-                    // 256-byte read() buffer.
                     val output = java.io.ByteArrayOutputStream()
-                    val oneByte = ByteArray(1)
+                    val buffer = ByteArray(16 * 1024)
                     while (true) {
-                        val count = brotli.read(oneByte, 0, oneByte.size)
+                        val count = brotli.read(buffer, 0, buffer.size)
                         if (count < 0) break
                         if (count == 0) continue
-                        output.write(oneByte[0].toInt() and 0xff)
+                        output.write(buffer, 0, count)
                     }
                     output.toByteArray().toString(Charsets.UTF_8)
                 }
