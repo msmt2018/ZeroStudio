@@ -20,6 +20,10 @@ android {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     api(project(":ai-agent:chat-storage"))
     implementation(libs.androidx.room.runtime)
@@ -27,7 +31,4 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
-    testImplementation(libs.tests.junit)
-    testImplementation(libs.androidx.room.testing)
-    testImplementation(libs.kotlinx.coroutines.test)
 }
