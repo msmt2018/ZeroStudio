@@ -117,7 +117,10 @@ class AnthropicMessagesProviderTest {
         assertTrue(events.any { it is AnthropicMessagesEvent.InputJsonDelta && it.partialJson.contains("\"q\"") })
         assertTrue(events.any { it is AnthropicMessagesEvent.ContentBlockStopped && it.index == 1 })
         assertTrue(events.any { it is AnthropicMessagesEvent.MessageDelta && it.stopReason == "tool_use" })
-        assertTrue(events.any { it is AnthropicMessagesEvent.MessageStopped && it.result?.id == "msg_stream" })
+        val stopped = events.filterIsInstance<AnthropicMessagesEvent.MessageStopped>().single()
+        assertEquals("msg_stream", stopped.result?.id)
+        assertEquals("Hello", stopped.result?.content?.firstOrNull()?.text)
+        assertEquals("{\"q\":\"x\"}", stopped.result?.content?.lastOrNull()?.input?.toString())
     }
 
     @Test
