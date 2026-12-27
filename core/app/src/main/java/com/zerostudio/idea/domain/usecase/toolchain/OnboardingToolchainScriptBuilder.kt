@@ -49,7 +49,7 @@ object OnboardingToolchainScriptBuilder {
       appendLine("rm -f \"" + d + "SUCCESS_MARKER\" \"" + d + "ERROR_MARKER\"")
       appendLine("printf '0.05\\n' > \"" + d + "PROGRESS_MARKER\"")
       appendLine("printf '__ZEROSTUDIO_PROGRESS__:0.05\\n'")
-      appendLine("trap 'status=" + d + "?; printf \\"%s\\\\n\\" \\"" + d + "status\\" > \\"" + d + "ERROR_MARKER\\"; printf \\"__ZEROSTUDIO_ERROR__:%s\\\\n\\" \\"" + d + "status\\" >&2; exit \\"" + d + "status\\"' ERR")
+      appendLine("trap 'status=" + d + "?; printf \"%s\\n\" \"" + d + "status\" > \"" + d + "ERROR_MARKER\"; printf \"__ZEROSTUDIO_ERROR__:%s\\n\" \"" + d + "status\" >&2; exit \"" + d + "status\"' ERR")
       appendLine("mkdir -p \"" + d + "ANDROID_HOME/.temp\" \"" + d + "ANDROID_HOME/build-tools\" \"" + d + "ANDROID_HOME/ndk\" \"" + d + "ANDROID_HOME/cmake\" \"" + d + "ANDROID_HOME/cmdline-tools\"")
       appendLine("echo '[jdk] Preparing SDKMAN!'")
       appendLine("if [ ! -s \"" + d + "SDKMAN_DIR/bin/sdkman-init.sh\" ]; then curl -fsSL 'https://get.sdkman.io?ci=true&rcupdate=false' | bash; fi")
