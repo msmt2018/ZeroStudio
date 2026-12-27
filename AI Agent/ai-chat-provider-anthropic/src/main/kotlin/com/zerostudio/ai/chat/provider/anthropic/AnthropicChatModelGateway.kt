@@ -146,6 +146,7 @@ class AnthropicChatModelGateway(
                     put("name", providerToolName(definition.name))
                     put("description", definition.description)
                     put("input_schema", definition.inputSchema)
+                    put("strict", definition.strict)
                 })
             }
         }
