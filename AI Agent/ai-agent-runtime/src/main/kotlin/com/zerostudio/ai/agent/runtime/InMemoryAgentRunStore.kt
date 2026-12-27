@@ -39,6 +39,10 @@ class InMemoryAgentRunStore : AgentRunStore {
                 ?: error("Agent run does not exist: ${event.runId.value}")
             check(event.sequence > snapshot.sequence) { "Event sequence must exceed snapshot sequence" }
             histories.getValue(event.runId).add(event)
+            snapshots[event.runId] = snapshot.copy(
+                sequence = event.sequence,
+                updatedAtEpochMillis = event.occurredAtEpochMillis.coerceAtLeast(snapshot.updatedAtEpochMillis)
+            )
             streams.getValue(event.runId)
         }
         stream.emit(event)
