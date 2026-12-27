@@ -39,3 +39,21 @@ data class VertexAiRequestOptions(
         require(streamQueryValue.isNotBlank())
     }
 }
+
+/**
+ * Bridges the encrypted credential vault's opaque credential reference to Vertex OAuth
+ * token injection. Token acquisition/refresh is intentionally delegated to a separate
+ * OAuth issuer; this adapter only resolves a previously issued access token.
+ */
+class CredentialResolverVertexAccessTokenProvider(
+    private val credentials: com.zerostudio.ai.provider.api.ProviderCredentialResolver
+) : VertexAccessTokenProvider {
+    override suspend fun accessToken(provider: ProviderProfile): String {
+        require(provider.protocol == com.zerostudio.ai.provider.api.ProviderProtocol.VERTEX_AI_GEMINI)
+        val reference = provider.authentication.credentialRef
+            ?: throw IllegalArgumentException("Vertex AI OAuth credential reference is required")
+        return credentials.resolve(reference)
+            ?.takeIf(String::isNotBlank)
+            ?: throw IllegalStateException("Vertex AI OAuth access token is unavailable or expired")
+    }
+}
