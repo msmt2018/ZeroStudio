@@ -16,7 +16,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
@@ -61,6 +60,7 @@ class RuntimeCommandExecutorImpl(
         val process = try {
             coordinator.start(commandId, request)
         } catch (error: Throwable) {
+            rootfsCounter.decrementAndGet()
             throw error
         }
         val run = CommandRun(commandId, request, process, rootfsCounter)
@@ -106,17 +106,25 @@ class RuntimeCommandExecutorImpl(
         val collector = scope.launch {
             run.process.output.collect { frame ->
                 outputMutex.withLock {
-                    check(frame.stream != RuntimeOutputStream.PTY) { "Pipe process cannot emit PTY output" }
+                    if (frame.errorMessage != null) {
+                        errorCode = "COMMAND_PIPE_IO_ERROR"
+                        errorMessage = frame.errorMessage
+                        run.cancelRequested.set(true)
+                        runCatching { run.process.terminate(false) }
+                        return@withLock
+                    }
+                    val stream = frame.stream ?: error("Command output frame has no stream")
+                    check(stream != RuntimeOutputStream.PTY) { "Pipe process cannot emit PTY output" }
                     val remaining = (quota - stdoutBytes - stderrBytes).coerceAtLeast(0L)
                     val accepted = minOf(frame.bytes.size.toLong(), remaining).toInt()
                     if (accepted > 0) {
                         val bytes = frame.bytes.copyOf(accepted)
-                        if (frame.stream == RuntimeOutputStream.STDOUT) stdoutBytes += accepted
+                        if (stream == RuntimeOutputStream.STDOUT) stdoutBytes += accepted
                         else stderrBytes += accepted
                         val event = RuntimeOutputEvent(
                             commandId = run.commandId,
                             sequence = sequence++,
-                            stream = frame.stream,
+                            stream = stream,
                             bytes = bytes,
                             timestampEpochMillis = clock(),
                         )
@@ -160,7 +168,7 @@ class RuntimeCommandExecutorImpl(
             } else {
                 exitStatus = completedExit
                 terminalPhase = when {
-                    truncated -> RuntimeExecutionPhase.FAILED
+                    truncated || errorCode != null -> RuntimeExecutionPhase.FAILED
                     run.cancelRequested.get() -> RuntimeExecutionPhase.CANCELLED
                     completedExit == 0 -> RuntimeExecutionPhase.SUCCEEDED
                     else -> RuntimeExecutionPhase.FAILED
@@ -186,7 +194,7 @@ class RuntimeCommandExecutorImpl(
             exitStatus = runCatching { run.process.awaitExit() }.getOrNull()
         } finally {
             withContext(NonCancellable) {
-                collector.cancelAndJoin()
+                collector.join()
                 try {
                     run.process.closeStdin()
                     run.process.close()

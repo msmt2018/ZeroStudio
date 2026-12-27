@@ -21,8 +21,9 @@ interface RuntimeCommandProcessLease {
 }
 
 data class RuntimeCommandProcessOutput(
-    val stream: RuntimeOutputStream,
+    val stream: RuntimeOutputStream?,
     val bytes: ByteArray,
+    val errorMessage: String? = null,
 )
 
 /** The supervisor is the sole process and Rootfs lifecycle owner. */

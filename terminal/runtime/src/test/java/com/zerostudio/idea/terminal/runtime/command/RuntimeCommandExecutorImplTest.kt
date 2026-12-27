@@ -8,7 +8,8 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import com.zerostudio.idea.terminal.runtime.api.RuntimeResourcePolicy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -36,8 +37,8 @@ class RuntimeCommandExecutorImplTest {
         runCurrent()
         assertEquals(listOf(1, 2, 3), process.stdin.toList())
         assertTrue(process.stdinClosed)
-        process.outputBus.emit(RuntimeCommandProcessOutput(RuntimeOutputStream.STDOUT, "out".toByteArray()))
-        process.outputBus.emit(RuntimeCommandProcessOutput(RuntimeOutputStream.STDERR, "err".toByteArray()))
+        process.outputBus.send(RuntimeCommandProcessOutput(RuntimeOutputStream.STDOUT, "out".toByteArray()))
+        process.outputBus.send(RuntimeCommandProcessOutput(RuntimeOutputStream.STDERR, "err".toByteArray()))
         runCurrent()
         process.exit.complete(0)
         val result = handle.result.first()
@@ -60,7 +61,7 @@ class RuntimeCommandExecutorImplTest {
                 resourcePolicy = RuntimeResourcePolicy(maxOutputBytes = 16L, maxExecutionDurationMillis = 5_000L),
             ),
         )
-        coordinator.process.outputBus.emit(
+        coordinator.process.outputBus.send(
             RuntimeCommandProcessOutput(RuntimeOutputStream.STDOUT, "four".toByteArray()),
         )
         runCurrent()
@@ -111,14 +112,13 @@ class RuntimeCommandExecutorImplTest {
     private class FakeLease(
         override val commandId: RuntimeCommandId,
     ) : RuntimeCommandProcessLease {
-        val outputBus = MutableSharedFlow<RuntimeCommandProcessOutput>(replay = 16)
-        override val output: Flow<RuntimeCommandProcessOutput> = outputBus
+        val outputBus = Channel<RuntimeCommandProcessOutput>(capacity = 16)
+        override val output: Flow<RuntimeCommandProcessOutput> = outputBus.receiveAsFlow()
         val exit = CompletableDeferred<Int>()
         val stdin = ArrayList<Byte>()
         var stdinClosed = false
         var closed = false
         var forceTerminated = false
-        private val terminateCount = AtomicInteger()
 
         override suspend fun writeStdin(bytes: ByteArray) {
             stdin.addAll(bytes.toList())
@@ -128,16 +128,20 @@ class RuntimeCommandExecutorImplTest {
             stdinClosed = true
         }
 
-        override suspend fun awaitExit(): Int = exit.await()
+        override suspend fun awaitExit(): Int {
+            val status = exit.await()
+            outputBus.close()
+            return status
+        }
 
         override suspend fun terminate(graceful: Boolean) {
             if (!graceful) forceTerminated = true
-            terminateCount.incrementAndGet()
             exit.complete(if (graceful) 143 else 137)
         }
 
         override suspend fun close() {
             closed = true
+            outputBus.close()
         }
     }
 }

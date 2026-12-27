@@ -23,6 +23,8 @@ import com.zerostudio.idea.terminal.terminal.PipeProcess
 import com.zerostudio.idea.terminal.terminal.PtyProcess
 import com.zerostudio.idea.terminal.terminal.PtyProcessListener
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -343,10 +345,7 @@ class RuntimeSessionProcessFactoryImpl(
     private fun startPipe(plan: BackendLaunchPlan, commandSessionId: String): RuntimeCommandSessionProcess {
         val identityRef = AtomicReference<LinuxProcessIdentity?>()
         val exit = CompletableDeferred<Int>()
-        val events = MutableSharedFlow<RuntimeCommandProcessEvent>(
-            replay = COMMAND_OUTPUT_REPLAY,
-            extraBufferCapacity = COMMAND_OUTPUT_BUFFER,
-        )
+        val events = Channel<RuntimeCommandProcessEvent>(capacity = COMMAND_OUTPUT_BUFFER)
         var started: PipeProcess? = null
         try {
             val pipe = PipeProcess.start(
@@ -358,9 +357,9 @@ class RuntimeSessionProcessFactoryImpl(
                     override fun onOutput(stream: PipeProcess.Stream, bytes: ByteArray, length: Int) {
                         if (length <= 0 || length > bytes.size) return
                         val mapped = if (stream == PipeProcess.Stream.STDOUT) RuntimeOutputStream.STDOUT else RuntimeOutputStream.STDERR
-                        if (!events.tryEmit(RuntimeCommandProcessEvent.Output(mapped, bytes.copyOf(length)))) {
+                        if (!events.trySend(RuntimeCommandProcessEvent.Output(mapped, bytes.copyOf(length))).isSuccess) {
                             identityRef.get()?.let { runCatching { Os.kill(-it.processGroupId, OsConstants.SIGKILL) } }
-                            events.tryEmit(RuntimeCommandProcessEvent.Error("Command output buffer overflow"))
+                            events.trySend(RuntimeCommandProcessEvent.Error("Command output buffer overflow"))
                         }
                     }
 
@@ -378,11 +377,12 @@ class RuntimeSessionProcessFactoryImpl(
                     }
 
                     override fun onExited(processId: Int, exitCode: Int) {
+                        events.close()
                         exit.complete(exitCode)
                     }
 
                     override fun onError(processId: Int, message: String, cause: Throwable?) {
-                        events.tryEmit(RuntimeCommandProcessEvent.Error(message))
+                        events.trySend(RuntimeCommandProcessEvent.Error(message))
                     }
                 },
             )
@@ -398,7 +398,6 @@ class RuntimeSessionProcessFactoryImpl(
     }
 
     private companion object {
-        const val COMMAND_OUTPUT_REPLAY = 112
         const val COMMAND_OUTPUT_BUFFER = 112
         const val DEFAULT_ROWS = 24
         const val DEFAULT_COLUMNS = 80
@@ -413,12 +412,12 @@ private class PipeBackedRuntimeCommandProcess(
     override val identity: LinuxProcessIdentity,
     private val launchPlan: BackendLaunchPlan,
     private val exit: CompletableDeferred<Int>,
-    private val eventBus: MutableSharedFlow<RuntimeCommandProcessEvent>,
+    private val eventBus: Channel<RuntimeCommandProcessEvent>,
     private val commandSessionId: String,
 ) : RuntimeCommandSessionProcess {
     private val cleanupLock = Any()
     private val backendCleanupConfirmed = AtomicBoolean(false)
-    override val commandEvents: Flow<RuntimeCommandProcessEvent> = eventBus.asSharedFlow()
+    override val commandEvents: Flow<RuntimeCommandProcessEvent> = eventBus.receiveAsFlow()
 
     override suspend fun writeStdin(bytes: ByteArray) = withContext(Dispatchers.IO) {
         pipe.writeStdin(bytes)

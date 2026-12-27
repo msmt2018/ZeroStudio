@@ -822,7 +822,7 @@ class RuntimeSessionSupervisor(
             process.commandEvents.mapNotNull { event ->
                 when (event) {
                     is RuntimeCommandProcessEvent.Output -> RuntimeCommandProcessOutput(event.stream, event.bytes)
-                    is RuntimeCommandProcessEvent.Error -> null
+                    is RuntimeCommandProcessEvent.Error -> RuntimeCommandProcessOutput(null, ByteArray(0), event.message)
                 }
             }
 
