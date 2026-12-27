@@ -1,10 +1,10 @@
 package com.zerostudio.ai.credential.google
 
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -15,6 +15,7 @@ class GoogleOAuthTokenClientTest {
     @Test
     fun authorizationRequestUsesStateAndPkceS256() {
         val server = MockWebServer()
+        server.start()
         try {
             val client = GoogleOAuthTokenClient(
                 GoogleOAuthClientConfig("public-client-id", authorizationEndpoint = server.url("/authorize").toString()),
@@ -33,16 +34,19 @@ class GoogleOAuthTokenClientTest {
             assertEquals("offline", url.queryParameter("access_type"))
             assertEquals("https://www.googleapis.com/auth/cloud-platform openid", url.queryParameter("scope"))
         } finally {
-            server.shutdown()
+            server.close()
         }
     }
 
     @Test
     fun exchangesAuthorizationCodeWithPkceVerifier() = runBlocking {
         val server = MockWebServer()
+        server.start()
         server.enqueue(
-            MockResponse().setResponseCode(200)
-                .setBody("""{"access_token":"access-from-code","expires_in":3600,"refresh_token":"refresh-from-code","scope":"openid"}""")
+            MockResponse(
+                code = 200,
+                body = """{"access_token":"access-from-code","expires_in":3600,"refresh_token":"refresh-from-code","scope":"openid"}"""
+            )
         )
         try {
             val client = GoogleOAuthTokenClient(
@@ -58,20 +62,24 @@ class GoogleOAuthTokenClientTest {
             assertEquals("refresh-from-code", result.refreshToken)
             assertEquals("openid", result.grantedScope)
             val request = server.takeRequest()
-            val body = request.body.readUtf8()
+            val body = request.body?.utf8().orEmpty()
+            assertEquals("POST", request.method)
             assertTrue(body.contains("grant_type=authorization_code"))
             assertTrue(body.contains("code_verifier=pkce-verifier-value"))
         } finally {
-            server.shutdown()
+            server.close()
         }
     }
 
     @Test
     fun refreshParsesAccessTokenAndOptionalRefreshRotation() = runBlocking {
         val server = MockWebServer()
+        server.start()
         server.enqueue(
-            MockResponse().setResponseCode(200)
-                .setBody("""{"access_token":"ya29.access","expires_in":3600,"token_type":"Bearer","refresh_token":"refresh-next"}""")
+            MockResponse(
+                code = 200,
+                body = """{"access_token":"ya29.access","expires_in":3600,"token_type":"Bearer","refresh_token":"refresh-next"}"""
+            )
         )
         try {
             val client = GoogleOAuthTokenClient(
@@ -84,18 +92,21 @@ class GoogleOAuthTokenClientTest {
             assertEquals("refresh-next", result.rotatedRefreshToken)
             val request = server.takeRequest()
             assertEquals("POST", request.method)
-            assertTrue(request.body.readUtf8().contains("grant_type=refresh_token"))
+            assertTrue(request.body?.utf8().orEmpty().contains("grant_type=refresh_token"))
         } finally {
-            server.shutdown()
+            server.close()
         }
     }
 
     @Test
     fun refreshAllowsNoRotatedRefreshToken() = runBlocking {
         val server = MockWebServer()
+        server.start()
         server.enqueue(
-            MockResponse().setResponseCode(200)
-                .setBody("""{"access_token":"ya29.access","expires_in":1800}""")
+            MockResponse(
+                code = 200,
+                body = """{"access_token":"ya29.access","expires_in":1800}"""
+            )
         )
         try {
             val client = GoogleOAuthTokenClient(
@@ -104,16 +115,19 @@ class GoogleOAuthTokenClientTest {
             )
             assertNull(client.refresh("refresh-current").rotatedRefreshToken)
         } finally {
-            server.shutdown()
+            server.close()
         }
     }
 
     @Test
     fun oauthErrorsDoNotExposeResponseBody() = runBlocking {
         val server = MockWebServer()
+        server.start()
         server.enqueue(
-            MockResponse().setResponseCode(400)
-                .setBody("""{"error":"invalid_grant","error_description":"sensitive detail"}""")
+            MockResponse(
+                code = 400,
+                body = """{"error":"invalid_grant","error_description":"sensitive detail"}"""
+            )
         )
         try {
             val client = GoogleOAuthTokenClient(
@@ -125,7 +139,7 @@ class GoogleOAuthTokenClientTest {
             assertEquals("invalid_grant", (failure as GoogleOAuthException).oauthError)
             assertTrue(failure.message?.contains("sensitive detail") == false)
         } finally {
-            server.shutdown()
+            server.close()
         }
     }
 }
