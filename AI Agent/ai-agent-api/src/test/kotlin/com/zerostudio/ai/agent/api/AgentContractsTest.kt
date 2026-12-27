@@ -15,6 +15,7 @@ class AgentContractsTest {
                 workspaceId = "workspace-1",
                 agentId = AgentId("coding"),
                 modelId = "model-1",
+                providerId = "provider-1",
                 permissionProfileId = "safe",
                 maxSteps = 0,
             )
