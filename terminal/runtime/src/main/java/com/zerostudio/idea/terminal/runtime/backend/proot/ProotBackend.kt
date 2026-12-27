@@ -1,5 +1,6 @@
 package com.zerostudio.idea.terminal.runtime.backend.proot
 
+import com.zerostudio.idea.terminal.runtime.backend.RuntimeGuestCommandBootstrap
 import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsExecutionBackend
@@ -85,16 +86,7 @@ class ProotBackend(
                 appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp")
                 appendLine("if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi")
                 appendLine("if [ -n \"\${'$'}{TERMIX_ENV_FILE:-}\" ] && [ -f \"\${'$'}TERMIX_ENV_FILE\" ]; then . \"\${'$'}TERMIX_ENV_FILE\"; fi")
-                appendLine("if [ -n \"\${TERMIX_ROOTFS_COMMAND:-}\" ]; then")
-                appendLine("  if /bin/bash -lc \"\$TERMIX_ROOTFS_COMMAND\"; then")
-                appendLine("    echo \"[ZeroStudio] Onboarding command completed\"")
-                appendLine("  else")
-                appendLine("    _zs_status=\$?")
-                appendLine("    echo \"[ZeroStudio] Onboarding command failed with status \$_zs_status\" >&2")
-                appendLine("    exit \"\$_zs_status\"")
-                appendLine("  fi")
-                appendLine("  unset TERMIX_ROOTFS_COMMAND")
-                appendLine("fi")
+                appendLine(RuntimeGuestCommandBootstrap.script)
                 appendLine("cd \"\${'$'}{TERMIX_ROOTFS_WORKDIR:-/}\"")
                 appendLine("if [ \"\${'$'}#\" -gt 0 ]; then [ \"\${'$'}1\" = \"--\" ] && shift; exec \"\${'$'}@\"; fi")
                 appendLine("exec \"\${'$'}TERMIX_GUEST_SHELL\" -l")
