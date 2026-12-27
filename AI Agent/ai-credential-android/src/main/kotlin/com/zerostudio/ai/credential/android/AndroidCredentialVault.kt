@@ -10,7 +10,6 @@ import com.zerostudio.ai.credential.CredentialKeyProvider
 import com.zerostudio.ai.credential.DestroyableCredentialKeyProvider
 import com.zerostudio.ai.credential.EncryptedCredentialStore
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.security.KeyStore
 import javax.crypto.KeyGenerator
@@ -64,7 +63,7 @@ class AndroidFileCredentialBlobBackend(context: Context) : CredentialBlobBackend
     override suspend fun read(id: CredentialId): ByteArray? {
         val atomic = AtomicFile(fileFor(id))
         if (!atomic.baseFile.exists()) return null
-        return atomic.openRead().use(FileInputStream::readBytes)
+        return atomic.openRead().use { input -> input.readBytes() }
     }
 
     override suspend fun write(id: CredentialId, encryptedBlob: ByteArray) {
