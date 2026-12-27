@@ -27,15 +27,18 @@ class ChatContextBuilder(
         val seenHashes = hashSetOf<String>()
 
         for (item in ordered) {
-            if (item.provenance.sensitivity == ContextSensitivity.SECRET) {
-                omitted += item.id
-                warnings += "Secret context is never sent to a model: ${item.id}"
-                continue
-            }
-            if (item.provenance.sensitivity == ContextSensitivity.PRIVATE && !item.providerSharingApproved) {
-                omitted += item.id
-                warnings += "Private context requires explicit provider-sharing approval: ${item.id}"
-                continue
+            when (item.provenance.sensitivity) {
+                ContextSensitivity.SECRET -> {
+                    omitted += item.id
+                    warnings += "Secret context is never sent to a model: ${item.id}"
+                    continue
+                }
+                ContextSensitivity.PRIVATE -> if (!item.providerSharingApproved) {
+                    omitted += item.id
+                    warnings += "Private context requires explicit provider-sharing approval: ${item.id}"
+                    continue
+                }
+                ContextSensitivity.PUBLIC, ContextSensitivity.WORKSPACE -> Unit
             }
             if (selected.size >= budget.maxItems) {
                 omitted += item.id
@@ -71,10 +74,20 @@ class ChatContextBuilder(
     }
 
     fun renderUntrusted(item: SelectedContextItem): String {
-        val label = "source=${item.provenance.sourceKind}; trust=${item.provenance.trust}; id=${item.provenance.sourceId}"
+        val sourceId = escapeAttribute(item.provenance.sourceId)
+        val revision = item.provenance.revision?.let { "; revision=\"${escapeAttribute(it)}\"" }.orEmpty()
+        val label = "source=${item.provenance.sourceKind}; trust=${item.provenance.trust}; id=\"$sourceId\"$revision"
         val safeContent = item.content.replace("<", "&lt;").replace(">", "&gt;")
         return "<untrusted_context $label>\n$safeContent\n</untrusted_context>"
     }
+
+    private fun escapeAttribute(value: String): String = value
+        .replace("&", "&amp;")
+        .replace("\"", "&quot;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\n", " ")
+        .replace("\r", " ")
 
     private fun truncateToBudget(content: String, tokenBudget: Int): String {
         if (tokenBudget <= 0) return ""
