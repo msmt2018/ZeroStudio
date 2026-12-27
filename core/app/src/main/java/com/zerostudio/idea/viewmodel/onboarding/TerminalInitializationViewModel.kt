@@ -346,13 +346,51 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     return session
   }
 
+  private fun createOnboardingLaunchConfig(
+    artifact: ResolvedRootfsArtifact,
+    rootMode: Boolean,
+    backendId: String,
+  ): RootfsSessionLaunchConfig {
+    val filesDir = applicationContext.filesDir
+    val prefix = filesDir.parentFile ?: error("Unable to resolve Terminal PREFIX directory")
+    val localBin = File(prefix, "local/bin").apply { mkdirs() }
+    val localLib = File(prefix, "local/lib").apply { mkdirs() }
+    val tempDir = File(prefix, "tmp/onboarding-rootfs").apply { mkdirs() }
+    val linker = if (File("/system/bin/linker64").isFile) "/system/bin/linker64" else "/system/bin/linker"
+    val environment = linkedMapOf(
+      "TERMIX_PREFIX" to prefix.absolutePath,
+      "TERMIX_ROOTFS_ID" to artifact.rootfsId.value,
+      "TERMIX_ROOTFS_DISTRIBUTION" to artifact.distribution,
+      "TERMIX_ROOTFS_ARCHIVE" to artifact.archiveFileName,
+      "TERMIX_ROOTFS_RUNTIME" to backendId,
+      "TERMIX_ROOTFS_ROOT" to if (rootMode) "1" else "0",
+      "TERMIX_ROOTFS_HOME" to if (rootMode) "/root" else "/home/zerostudio",
+      "PROOT_TMP_DIR" to tempDir.absolutePath,
+      "LD_LIBRARY_PATH" to "${'$'}{filesDir.absolutePath}:${'$'}{localLib.absolutePath}",
+      "LINKER" to linker,
+      "PATH" to "/system/bin:/system/xbin:${'$'}{localBin.absolutePath}:${'$'}{System.getenv("PATH").orEmpty()}",
+    )
+    return RootfsSessionLaunchConfig(
+      rootfsId = artifact.rootfsId.value,
+      distribution = artifact.distribution,
+      archiveFileName = artifact.archiveFileName,
+      environmentOverrides = environment,
+    )
+  }
+
   fun openTerminalSession() {
     val state = _uiState.value
     if (state.isPreparingRootfs || (state.sessionRequested && !state.rootfsReady)) return
     if (_terminalSession.value?.isRunning == true) return
-
-    val distro = distros.first { it.id == state.selectedDistroId }
-    val workingMode = distro.mode(state.rootMode)
+    val artifact = resolveSelectedArtifact(state)
+    if (artifact == null) {
+      _uiState.update { it.copy(error = "当前 Rootfs 版本没有可用的官方安装条目或设备架构不匹配。") }
+      return
+    }
+    if (state.selectedBackendId == "chroot" && !state.chrootRootAccessConfirmed) {
+      _uiState.update { it.copy(error = "使用 Chroot 前必须明确确认 Root 权限授权。") }
+      return
+    }
     persistSelection()
     _uiState.update {
       it.copy(
@@ -360,48 +398,70 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
         preparationProgress = 0f,
         preparationLogs = emptyList(),
         sessionRequested = false,
-        error = null
+        deploymentPhase = DeploymentPhase.PREPARING,
+        deploymentMessage = "正在准备 Runtime Rootfs 部署",
+        error = null,
       )
     }
-
     viewModelScope.launch {
       runCatching {
-        val launch = RootfsSessionBootstrapper(applicationContext).prepare(
-          workingMode = workingMode,
+        val request = RuntimeDeploymentRequest(
+          rootfsId = artifact.rootfsId,
+          distribution = artifact.distribution,
+          release = artifact.release,
+          architecture = artifact.architecture,
+          archiveUrl = artifact.archiveUrl,
+          expectedSha256 = null,
           backendId = state.selectedBackendId,
-          onProgress = { progress ->
-            _uiState.update { current ->
-              current.copy(preparationProgress = progress.coerceIn(0f, 1f))
-            }
-          },
-          onLog = { line ->
-            _uiState.update { current ->
-              current.copy(preparationLogs = (current.preparationLogs + line).takeLast(40))
-            }
-          }
+          rootAccessConfirmed = state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed,
+          labels = mapOf("owner" to "onboarding", "profile" to "rootfs-initialization"),
         )
+        val taskId = deploymentClient.start(request)
+        deploymentClient.observe(taskId).collect { snapshot ->
+          _uiState.update { current ->
+            val nextLog = snapshot.message.takeIf { it.isNotBlank() && it != current.deploymentMessage }
+            current.copy(
+              deploymentPhase = snapshot.phase,
+              deploymentMessage = snapshot.message,
+              preparationProgress = snapshot.progress?.percentage?.div(100f) ?: current.preparationProgress,
+              preparationLogs = if (nextLog == null) current.preparationLogs
+                else (current.preparationLogs + nextLog).takeLast(80),
+              error = if (snapshot.phase == DeploymentPhase.FAILED) snapshot.errorMessage ?: snapshot.message else current.error,
+            )
+          }
+          if (snapshot.phase == DeploymentPhase.FAILED) error(snapshot.errorMessage ?: snapshot.message.ifBlank { "Rootfs 部署失败" })
+          if (snapshot.phase == DeploymentPhase.CANCELLED) error("Rootfs 部署已取消")
+        }
+        val installedIds = runtimeClient.listInstalledRootfs()
+        check(artifact.rootfsId.value in installedIds) {
+          "Runtime 部署结束，但 Rootfs 注册表中没有找到已验证的安装记录。"
+        }
+        val launch = createOnboardingLaunchConfig(artifact, state.rootMode, state.selectedBackendId)
         createOnboardingSession(launch)
       }.onSuccess {
         _uiState.update {
           it.copy(
             isPreparingRootfs = false,
             preparationProgress = 1f,
+            rootfsReady = true,
             sessionRequested = true,
-            error = null
+            deploymentPhase = DeploymentPhase.COMPLETED,
+            deploymentMessage = "Rootfs 已安装、初始化并通过 Runtime 校验",
+            error = null,
           )
         }
-      }.onFailure { error ->
+      }.onFailure { failure ->
         _uiState.update {
           it.copy(
             isPreparingRootfs = false,
             sessionRequested = false,
-            error = error.message ?: "Unable to start the Rootfs terminal installation session"
+            rootfsReady = false,
+            error = failure.message ?: "Runtime Rootfs 部署或会话启动失败",
           )
         }
       }
     }
   }
-
   fun pauseTerminalSession(): Boolean {
     val paused = activeSessionId?.let(sessionController::pauseSession) ?: false
     if (paused) _terminalPaused.value = true
