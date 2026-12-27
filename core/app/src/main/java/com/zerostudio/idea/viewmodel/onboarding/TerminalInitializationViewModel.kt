@@ -18,7 +18,6 @@ import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.DebianRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import me.zerostudio.rootfscatalog.RootfsCatalog
-import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +37,8 @@ import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import kotlinx.coroutines.flow.collect
+
+data class OnboardingRuntimeBackend(val id: String)
 
 data class OnboardingRootfsDistro(
   val id: String,
@@ -73,7 +74,11 @@ data class TerminalInitializationUiState(
 
 class TerminalInitializationViewModel(application: Application) : AndroidViewModel(application) {
 
-  val backends: List<RootfsRuntimeBackend> = RootfsRuntimeBackend.available()
+  val backends: List<OnboardingRuntimeBackend> = listOf(
+    OnboardingRuntimeBackend("proot"),
+    OnboardingRuntimeBackend("proroot"),
+    OnboardingRuntimeBackend("chroot"),
+  )
 
   private val applicationContext = application.applicationContext
   private val catalogEntries = runCatching {
@@ -224,6 +229,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   fun selectBackend(backendId: String) {
+    if (backendId !in backends.map { it.id }) return
     _uiState.update { it.copy(selectedBackendId = backendId, rootfsReady = false, sessionRequested = false) }
     persistSelection()
     refresh()
