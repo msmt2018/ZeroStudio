@@ -91,7 +91,7 @@ class RuntimeSessionSupervisor(
                 purpose = request.purpose,
                 lifecycle = request.lifecycle,
                 phase = TerminalSessionPhase.CREATED,
-                backendId = request.backendId,
+                backendId = request.backendId ?: rootfs.backendId,
                 processId = null,
                 processGroupId = null,
                 processStartTimeTicks = null,
