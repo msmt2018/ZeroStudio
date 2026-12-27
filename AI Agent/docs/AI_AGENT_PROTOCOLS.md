@@ -27,7 +27,7 @@ Model selection must validate the requested capability set before starting a run
 | OpenAI Responses | Stateful response and tool event model | Dedicated normalization adapter |
 | Anthropic Messages | Content blocks, tool use and streaming | Existing Claude adapter through gateway |
 | Gemini Developer API | Native GenerateContent, contents/systemInstruction, function calling and usage | `:ai-agent:chat-provider-gemini` bridge over `:ai-agent:provider-gemini` |
-| Vertex AI Gemini | Vertex GenerateContent and Google Cloud authorization | Independent Vertex provider and chat gateway; do not reuse the Developer API protocol adapter |
+| Vertex AI Gemini | Vertex GenerateContent and Google Cloud authorization | `:ai-agent:chat-provider-vertex` bridge over `:ai-agent:provider-vertex`; independent Vertex endpoint, OAuth token SPI and SSE handling |
 | MCP | Discover and invoke external tools/resources/prompts | Existing MCP client/server integration |
 | A2A | Optional agent-to-agent discovery and task delegation | Later phase; explicit trust boundary |
 | Local model runtimes | On-device or user-managed local inference | Pluggable transport/runtime; no vendor lock-in |
