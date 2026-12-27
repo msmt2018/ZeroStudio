@@ -60,7 +60,7 @@ class RuntimeSessionProcessFactoryImpl(
 ) : RuntimeSessionProcessFactory {
     private val appContext = context.applicationContext
 
-    override suspend fun launch(request: RuntimeSessionRequest, rootfs: InstalledRootfs): RuntimeSessionProcess =
+    override suspend fun launch(sessionId: RuntimeSessionId, request: RuntimeSessionRequest, rootfs: InstalledRootfs): RuntimeSessionProcess =
         withContext(Dispatchers.IO) {
             require(rootfs.status == RootfsInstallStatus.INSTALLED && rootfs.verified) {
                 "Only an integrity-verified installed Rootfs can be launched"
@@ -84,7 +84,7 @@ class RuntimeSessionProcessFactoryImpl(
                 true
             } else false
 
-            val backendSessionId = UUID.randomUUID().toString().replace("-", "")
+            val backendSessionId = sessionId.value
             val environment = LinkedHashMap<String, String>()
             request.environment.forEach { (key, value) -> environment[key] = value }
             if (!environment.containsKey("TERM")) environment["TERM"] = "xterm-256color"
