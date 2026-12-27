@@ -266,21 +266,21 @@ class RuntimeSessionSupervisor(
                 runCatching { processFactory.terminateOrphan(record) }.getOrDefault(false)
             }
 
-            val orphaned = record.copy(
-                phase = TerminalSessionPhase.ORPHANED,
+            val cleanupRecord = record.copy(
+                phase = if (stopped) TerminalSessionPhase.TERMINATED else TerminalSessionPhase.ORPHANED,
                 updatedAtEpochMillis = clock(),
                 revision = record.revision + 1L,
                 errorCode = if (stopped) "SESSION_REATTACH_FAILED" else "SESSION_ORPHAN_CLEANUP_PENDING",
                 errorMessage = reattachError,
             )
             runCatching {
-                persist(orphaned)
+                persist(cleanupRecord)
                 publish()
             }
             if (stopped) {
                 runCatching { resources.close() }
             } else {
-                retainFailedRestoreCleanup(orphaned, resources, attachedProcess)
+                retainFailedRestoreCleanup(cleanupRecord, resources, attachedProcess)
             }
             throw error
         }
