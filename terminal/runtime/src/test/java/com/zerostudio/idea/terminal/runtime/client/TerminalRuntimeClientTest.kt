@@ -30,21 +30,23 @@ class TerminalRuntimeClientTest {
     fun sessionEventsAreBroadcastToAllCollectors() = runBlocking {
         val client = newClient()
         val first = async(start = CoroutineStart.UNDISPATCHED) {
-            client.observeSessionEvents(SESSION_ID).first()
+            (client.observeSessionEvents(SESSION_ID).first() as TerminalRuntimeEvent.Output).also {
+                it.bytes[0] = 99
+            }
         }
         val second = async(start = CoroutineStart.UNDISPATCHED) {
-            client.observeSessionEvents(SESSION_ID).first()
+            client.observeSessionEvents(SESSION_ID).first() as TerminalRuntimeEvent.Output
         }
 
         client.dispatchIncomingMessage(outputMessage(SESSION_ID, 1L, byteArrayOf(1, 2, 3)))
 
-        val firstEvent = withTimeout(TEST_TIMEOUT_MILLIS) { first.await() } as TerminalRuntimeEvent.Output
-        val secondEvent = withTimeout(TEST_TIMEOUT_MILLIS) { second.await() } as TerminalRuntimeEvent.Output
+        val firstEvent = withTimeout(TEST_TIMEOUT_MILLIS) { first.await() }
+        val secondEvent = withTimeout(TEST_TIMEOUT_MILLIS) { second.await() }
         assertEquals(SESSION_ID, firstEvent.sessionId)
         assertEquals(SESSION_ID, secondEvent.sessionId)
         assertEquals(1L, firstEvent.sequence)
         assertEquals(1L, secondEvent.sequence)
-        assertTrue(firstEvent.bytes.contentEquals(byteArrayOf(1, 2, 3)))
+        assertTrue(firstEvent.bytes.contentEquals(byteArrayOf(99, 2, 3)))
         assertTrue(secondEvent.bytes.contentEquals(byteArrayOf(1, 2, 3)))
         client.close()
     }
