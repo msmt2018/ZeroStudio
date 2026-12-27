@@ -225,4 +225,11 @@ class ToolchainInstallCoordinator(context: Context) {
       )
     }
   }
+
+  private companion object {
+    const val INSTALL_TIMEOUT_MILLIS = 90L * 60L * 1000L
+    const val SESSION_START_GRACE_MILLIS = 15_000L
+    const val SESSION_EXIT_GRACE_MILLIS = 10_000L
+    const val POLL_INTERVAL_MILLIS = 500L
+  }
 }
