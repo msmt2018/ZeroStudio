@@ -26,7 +26,8 @@ Model selection must validate the requested capability set before starting a run
 | OpenAI Chat Completions | Native OpenAI chat and tool calling | `:ai-agent:provider-openai` |\n| OpenAI-compatible Chat Completions | Third-party compatible chat endpoints | Isolated `:ai-agent:provider-compatible`; shares the low-level Chat Completions wire codec |
 | OpenAI Responses | Stateful response and tool event model | Dedicated normalization adapter |
 | Anthropic Messages | Content blocks, tool use and streaming | Existing Claude adapter through gateway |
-| Google Gemini / Vertex | GenerateContent, function calling and multimodal | Existing Google adapter through gateway |
+| Gemini Developer API | Native GenerateContent, contents/systemInstruction, function calling and usage | `:ai-agent:chat-provider-gemini` bridge over `:ai-agent:provider-gemini` |
+| Vertex AI Gemini | Vertex GenerateContent and Google Cloud authorization | Independent Vertex provider and chat gateway; do not reuse the Developer API protocol adapter |
 | MCP | Discover and invoke external tools/resources/prompts | Existing MCP client/server integration |
 | A2A | Optional agent-to-agent discovery and task delegation | Later phase; explicit trust boundary |
 | Local model runtimes | On-device or user-managed local inference | Pluggable transport/runtime; no vendor lock-in |
