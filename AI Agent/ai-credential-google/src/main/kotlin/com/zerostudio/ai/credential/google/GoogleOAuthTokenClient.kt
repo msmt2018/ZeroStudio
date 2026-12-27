@@ -36,10 +36,10 @@ data class GoogleOAuthClientConfig(
     companion object {
         private fun isAllowedEndpoint(value: String): Boolean = runCatching {
             val url = value.toHttpUrl()
-            url.scheme == "https" || (
-                url.scheme == "http" &&
-                    (url.host == "localhost" || url.host == "127.0.0.1" || url.host == "::1")
-                )
+            (url.scheme == "https" &&
+                (url.host == "accounts.google.com" || url.host == "oauth2.googleapis.com")) ||
+                (url.scheme == "http" &&
+                    (url.host == "localhost" || url.host == "127.0.0.1" || url.host == "::1"))
         }.getOrDefault(false)
 
         const val GOOGLE_AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
