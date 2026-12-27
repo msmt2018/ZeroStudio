@@ -1,9 +1,7 @@
 package com.zerostudio.ai.credential
 
 import com.zerostudio.ai.provider.api.ProviderCredentialResolver
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import java.io.Closeable
+import kotlinx.coroutines.CancellationException
 import java.util.UUID
 import javax.crypto.SecretKey
 
@@ -88,6 +86,14 @@ class CredentialStoreProviderResolver(
 ) : ProviderCredentialResolver {
     override suspend fun resolve(credentialRef: String): String? {
         val id = runCatching { CredentialId(credentialRef) }.getOrNull() ?: return null
-        return runCatching { store.get(id).secret }.getOrNull()
+        return try {
+            store.get(id).secret
+        } catch (_: CredentialException.NotFound) {
+            null
+        } catch (_: CredentialException.Expired) {
+            null
+        } catch (failure: CancellationException) {
+            throw failure
+        }
     }
 }
