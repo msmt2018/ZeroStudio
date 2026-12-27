@@ -303,6 +303,20 @@ class RuntimeSessionSupervisor(
 
     override fun observeAll(): Flow<List<RuntimeSessionSnapshot>> = mutableSessions.asStateFlow()
 
+    internal suspend fun requirePtyProcess(sessionId: RuntimeSessionId): RuntimePtySessionProcess {
+        val session = active[sessionId.value]
+            ?: throw IllegalStateException("Runtime session is not active: $sessionId")
+        check(session.machine.snapshot.value.phase == TerminalSessionPhase.RUNNING) {
+            "Runtime session is not running: $sessionId"
+        }
+        return session.process as? RuntimePtySessionProcess
+            ?: throw IllegalStateException("Runtime session does not expose an interactive PTY")
+    }
+
+    internal suspend fun cancelFromPtyController(sessionId: RuntimeSessionId) {
+        active[sessionId.value]?.let { stop(it, "PTY controller closed the session") }
+    }
+
     internal suspend fun cancelFromHandle(sessionId: RuntimeSessionId) {
         active[sessionId.value]?.let { stop(it, "Session cancelled by handle") }
     }
