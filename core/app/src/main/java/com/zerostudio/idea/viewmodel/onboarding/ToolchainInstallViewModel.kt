@@ -334,6 +334,8 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
             ToolchainInstallCoordinator(getApplication()).install(
               tasks = tasks,
               options = options,
+              backendId = terminalViewModel.selectedBackendId(),
+              rootAccessConfirmed = terminalViewModel.isChrootRootAccessConfirmed(),
               prepareRootfs = { command, environment, progress, stage, download, log ->
                 terminalViewModel.prepareRootfs(
                   rootfsCommand = command,
@@ -345,7 +347,7 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
                 )
               },
               isRootfsInstalled = terminalViewModel::isSelectedRootfsInstalled,
-              createSession = terminalViewModel::createOnboardingSession,
+              createBuildSession = terminalViewModel::createOnboardingBuildSession,
               onProgress = { progress ->
                 _installState.update { it.copy(progress = progress.coerceIn(0f, 1f)) }
               },
