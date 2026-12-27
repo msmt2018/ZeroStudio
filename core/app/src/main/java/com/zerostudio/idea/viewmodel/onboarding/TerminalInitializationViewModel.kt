@@ -334,6 +334,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     val prefix = filesDir.parentFile ?: error("Unable to resolve Terminal PREFIX directory")
     val localBin = File(prefix, "local/bin").apply { mkdirs() }
     val localLib = File(prefix, "local/lib").apply { mkdirs() }
+    val hostPath = System.getenv("PATH").orEmpty()
     val tempDir = File(prefix, "tmp/onboarding-rootfs").apply { mkdirs() }
     val linker = if (File("/system/bin/linker64").isFile) "/system/bin/linker64" else "/system/bin/linker"
     val environment = linkedMapOf(
@@ -347,7 +348,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       "PROOT_TMP_DIR" to tempDir.absolutePath,
       "LD_LIBRARY_PATH" to "${'$'}{filesDir.absolutePath}:${'$'}{localLib.absolutePath}",
       "LINKER" to linker,
-      "PATH" to "/system/bin:/system/xbin:${'$'}{localBin.absolutePath}:${'$'}{System.getenv("PATH").orEmpty()}",
+      "PATH" to "/system/bin:/system/xbin:${localBin.absolutePath}:$hostPath",
     )
     return OnboardingRootfsLaunchConfig(
       rootfsId = artifact.rootfsId.value,
@@ -542,29 +543,6 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     viewModelScope.launch { runCatching { terminalClient.resumeSession() } }
     _terminalPaused.value = false
     return true
-  }
-
-  suspend fun launchBackgroundOperation(
-    title: String,
-    initialText: String,
-    operation: suspend ((String, Int?) -> Unit) -> Unit
-  ) {
-    _uiState.update { current ->
-      current.copy(
-        deploymentMessage = initialText,
-        preparationLogs = (current.preparationLogs + "[$title] $initialText").takeLast(100),
-      )
-    }
-    operation { message, percent ->
-      _uiState.update { current ->
-        val normalized = percent?.let { it.coerceIn(0, 100) / 100f }
-        current.copy(
-          deploymentMessage = message,
-          preparationProgress = normalized ?: current.preparationProgress,
-          preparationLogs = (current.preparationLogs + message).takeLast(100),
-        )
-      }
-    }
   }
 
   fun sendTerminalInput(text: String): Boolean {
