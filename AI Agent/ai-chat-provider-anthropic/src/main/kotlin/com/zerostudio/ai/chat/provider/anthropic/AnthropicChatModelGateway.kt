@@ -7,13 +7,11 @@ import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.chat.runtime.ChatModelRequest
 import com.zerostudio.ai.chat.runtime.systemPromptWithContext
-import com.zerostudio.ai.provider.anthropic.AnthropicContentBlock
 import com.zerostudio.ai.provider.anthropic.AnthropicMessagesEvent
 import com.zerostudio.ai.provider.anthropic.AnthropicMessagesProvider
 import com.zerostudio.ai.provider.anthropic.AnthropicMessagesProviderException
 import com.zerostudio.ai.provider.anthropic.AnthropicMessagesRequest
 import com.zerostudio.ai.provider.anthropic.AnthropicMessagesResult
-import com.zerostudio.ai.provider.anthropic.AnthropicUsage
 import com.zerostudio.ai.provider.api.ProviderProfile
 import com.zerostudio.ai.provider.api.ProviderProtocol
 import kotlinx.coroutines.CancellationException
@@ -23,6 +21,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -127,7 +126,7 @@ class AnthropicChatModelGateway(
             model = request.modelId,
             messages = messages,
             maxTokens = request.options.maxOutputTokens ?: DEFAULT_MAX_OUTPUT_TOKENS,
-            system = system?.let(::kotlinx.serialization.json.JsonPrimitive),
+            system = system?.let(::JsonPrimitive),
             stopSequences = request.options.stopSequences,
             temperature = request.options.temperature,
             topP = request.options.topP,
