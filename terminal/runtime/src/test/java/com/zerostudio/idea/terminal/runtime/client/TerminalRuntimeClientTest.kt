@@ -1,0 +1,167 @@
+package com.zerostudio.idea.terminal.runtime.client
+
+import android.os.Bundle
+import android.os.Message
+import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class TerminalRuntimeClientTest {
+    @Test
+    fun sessionEventsAreBroadcastToAllCollectors() = runBlocking {
+        val client = newClient()
+        val first = async(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionEvents(SESSION_ID).first()
+        }
+        val second = async(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionEvents(SESSION_ID).first()
+        }
+
+        client.dispatchIncomingMessage(outputMessage(SESSION_ID, 1L, byteArrayOf(1, 2, 3)))
+
+        val firstEvent = withTimeout(TEST_TIMEOUT_MILLIS) { first.await() } as TerminalRuntimeEvent.Output
+        val secondEvent = withTimeout(TEST_TIMEOUT_MILLIS) { second.await() } as TerminalRuntimeEvent.Output
+        assertEquals(SESSION_ID, firstEvent.sessionId)
+        assertEquals(SESSION_ID, secondEvent.sessionId)
+        assertEquals(1L, firstEvent.sequence)
+        assertEquals(1L, secondEvent.sequence)
+        assertTrue(firstEvent.bytes.contentEquals(byteArrayOf(1, 2, 3)))
+        assertTrue(secondEvent.bytes.contentEquals(byteArrayOf(1, 2, 3)))
+        client.close()
+    }
+
+    @Test
+    fun sessionStreamReplaysEventsReceivedBeforeCollection() = runBlocking {
+        val client = newClient()
+        client.observeSessionEvents(SESSION_ID)
+        client.dispatchIncomingMessage(outputMessage(SESSION_ID, 4L, byteArrayOf(4)))
+
+        val replayed = withTimeout(TEST_TIMEOUT_MILLIS) {
+            client.observeSessionEvents(SESSION_ID).first()
+        } as TerminalRuntimeEvent.Output
+
+        assertEquals(4L, replayed.sequence)
+        assertTrue(replayed.bytes.contentEquals(byteArrayOf(4)))
+        client.close()
+    }
+
+    @Test
+    fun slowSessionCollectorAppliesBackpressureInsteadOfDroppingOutput() = runBlocking {
+        val client = newClient()
+        val firstReceived = CompletableDeferred<Unit>()
+        val releaseCollector = CompletableDeferred<Unit>()
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionEvents(SESSION_ID).collect { event ->
+                if (event is TerminalRuntimeEvent.Output && event.sequence == 1L) {
+                    firstReceived.complete(Unit)
+                    releaseCollector.await()
+                }
+            }
+        }
+
+        client.dispatchIncomingMessage(outputMessage(SESSION_ID, 1L, byteArrayOf(1)))
+        withTimeout(TEST_TIMEOUT_MILLIS) { firstReceived.await() }
+
+        val dispatchJob = async(Dispatchers.Default) {
+            for (sequence in 2L..18L) {
+                client.dispatchIncomingMessage(outputMessage(SESSION_ID, sequence, byteArrayOf(sequence.toByte())))
+            }
+        }
+        yield()
+        assertFalse("IPC dispatch must wait when the session collector exhausts replay capacity", dispatchJob.isCompleted)
+
+        releaseCollector.complete(Unit)
+        withTimeout(TEST_TIMEOUT_MILLIS) { dispatchJob.await() }
+        collector.cancelAndJoin()
+        client.close()
+    }
+
+    @Test
+    fun releaseRefusesActiveCollectorsAndSucceedsAfterTheyStop() = runBlocking {
+        val client = newClient()
+        val collector = launch(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionEvents(SESSION_ID).collect { }
+        }
+
+        assertFalse(client.releaseSessionEvents(SESSION_ID))
+        collector.cancelAndJoin()
+        assertTrue(client.releaseSessionEvents(SESSION_ID))
+        client.close()
+    }
+
+    @Test
+    fun retainedFlowLimitNeverEvictsAnActiveSession() = runBlocking {
+        val client = newClient()
+        val activeCollector = launch(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionEvents("session-0").collect { }
+        }
+        for (index in 1 until MAX_RETAINED_SESSION_FLOWS) {
+            client.observeSessionEvents("session-$index")
+        }
+
+        val rejected = runCatching {
+            client.observeSessionEvents("session-over-limit")
+        }.exceptionOrNull()
+        assertTrue(rejected is IllegalStateException)
+
+        val output = async(start = CoroutineStart.UNDISPATCHED) {
+            client.observeSessionEvents("session-0").first()
+        }
+        client.dispatchIncomingMessage(outputMessage("session-0", 1L, byteArrayOf(9)))
+        assertTrue(withTimeout(TEST_TIMEOUT_MILLIS) {
+            (output.await() as TerminalRuntimeEvent.Output).bytes.contentEquals(byteArrayOf(9))
+        })
+
+        activeCollector.cancelAndJoin()
+        assertTrue(client.releaseSessionEvents("session-0"))
+        client.close()
+    }
+
+    @Test
+    fun closingClientCompletesSessionStreamsAndRejectsNewSubscriptions() = runBlocking {
+        val client = newClient()
+        val flow = client.observeSessionEvents(SESSION_ID)
+        client.close()
+
+        val failure = runCatching { flow.collect { } }.exceptionOrNull()
+        assertTrue(failure == null || failure is IllegalStateException)
+        assertTrue(runCatching { client.observeSessionEvents("after-close") }.isFailure)
+    }
+
+    private fun newClient(): TerminalRuntimeClient =
+        TerminalRuntimeClient(RuntimeEnvironment.getApplication())
+
+    private fun outputMessage(sessionId: String, sequence: Long, bytes: ByteArray): Message =
+        Message.obtain(null, RuntimeIpcProtocol.MSG_SESSION_OUTPUT).apply {
+            data = Bundle().apply {
+                putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+                putLong(RuntimeIpcProtocol.KEY_OUTPUT_SEQUENCE, sequence)
+                putByteArray(RuntimeIpcProtocol.KEY_OUTPUT_BYTES, bytes)
+            }
+        }
+
+    private companion object {
+        const val SESSION_ID = "terminal-session-test"
+        const val MAX_RETAINED_SESSION_FLOWS = 64
+        const val TEST_TIMEOUT_MILLIS = 3_000L
+    }
+}
