@@ -206,7 +206,7 @@ class OpenAiChatModelGateway private constructor(
                             put("name", definition.name)
                             put("description", definition.description)
                             put("parameters", definition.inputSchema)
-                            put("strict", definition.strict)
+                            put("strict", definition.strict && profile.protocol != ProviderProtocol.OPENAI_COMPATIBLE)
                         })
                     })
                 }
