@@ -50,7 +50,10 @@ class RuntimeBackendAuthorizationProvider(
                 authorized = false,
             )
         }
-        val rootResult = rootAccessRequester.requestRootAccess(userConfirmed = true)
+        val rootResult = rootAccessRequester.requestRootAccess(
+            userConfirmed = true,
+            timeoutMillis = ROOT_ACCESS_TIMEOUT_MILLIS,
+        )
         if (!rootResult.isGranted || rootResult.status != RootAccessStatus.GRANTED) {
             return RuntimeBackendAuthorization(
                 backendId = TerminalBackendId.CHROOT.persistedValue,
@@ -128,6 +131,7 @@ class RuntimeBackendAuthorizationProvider(
         const val MAX_TOKEN_LENGTH = 64
         const val HEX = "0123456789abcdef"
         const val DEFAULT_TOKEN_LIFETIME_MILLIS = 60_000L
+        const val ROOT_ACCESS_TIMEOUT_MILLIS = 60_000L
         const val MAX_PENDING_GRANTS = 128
     }
 }
