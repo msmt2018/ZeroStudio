@@ -91,7 +91,8 @@ class DataStoreInstallationStateRepository(
     store.edit { preferences ->
       val now = System.currentTimeMillis()
       val previousWorkflowVersion = preferences[Keys.WORKFLOW_VERSION] ?: workflowVersion
-      if (previousWorkflowVersion != workflowVersion) {
+      val recovering = preferences[Keys.PHASE] == InstallationPhase.RECOVERY_REQUIRED.name
+      if (previousWorkflowVersion != workflowVersion || recovering) {
         preferences.remove(Keys.CURRENT_STEP)
         preferences.remove(Keys.COMPLETED_STEPS)
         preferences.remove(Keys.COMPLETED_AT)
