@@ -36,6 +36,7 @@ import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -118,7 +119,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     ) return
 
     validationJob = viewModelScope.launch {
-      val ready = runCatching {
+      val ready = runCatchingCancellable {
         checkAllPermissionsGranted() && verifySetupReady()
       }.onFailure { Log.e(TAG, "Unable to validate onboarding readiness", it) }
         .getOrDefault(false)
@@ -138,7 +139,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     if (_uiState.value.isCompleting || _uiState.value.navigateToMain) return
     _uiState.update { it.copy(isCompleting = true, completionError = null) }
     viewModelScope.launch {
-      val error = runCatching {
+      val error = runCatchingCancellable {
         when {
           !checkAllPermissionsGranted() -> "请完成全部系统权限授权。"
           !verifySetupReady() -> "RootFS、SDKMAN JDK 或 Android SDK 工具链尚未通过完整校验。"
@@ -167,7 +168,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   }
 
   private suspend fun persistOnboardingFailure(code: String, message: String) {
-    runCatching {
+    runCatchingCancellable {
       withContext(Dispatchers.IO) {
         val current = installationRepository.state.first()
         installationRepository.markOnboardingInterrupted(
@@ -185,7 +186,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   }
 
   private suspend fun persistCompletedInstallationSafely(): Boolean =
-    runCatching { persistCompletedInstallation() }
+    runCatchingCancellable { persistCompletedInstallation() }
       .onFailure { Log.e(TAG, "Unable to persist completed installation", it) }
       .getOrDefault(false)
 
@@ -219,7 +220,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   fun updateStepProgress(currentStepId: String, completedStepId: String? = null) {
     viewModelScope.launch(Dispatchers.IO) {
-      runCatching {
+      runCatchingCancellable {
         installationRepository.recordOnboardingStep(
           currentStepId = currentStepId,
           completedStepId = completedStepId
@@ -247,7 +248,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       applyNdkFix = options.applyNdkFix,
       applyCmakePatch = options.applyCmakePatch
     )
-    return runCatching {
+    return runCatchingCancellable {
       withContext(Dispatchers.IO) {
         installationRepository.confirmToolchainSelection(selection)
       }
@@ -379,6 +380,16 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       configProvider.cpuArch.abi,
       configProvider.deviceArch.abi
     )
+  }
+
+  private suspend fun <T> runCatchingCancellable(
+    block: suspend () -> T
+  ): Result<T> = try {
+    Result.success(block())
+  } catch (cancelled: CancellationException) {
+    throw cancelled
+  } catch (failure: Exception) {
+    Result.failure(failure)
   }
 
   private companion object {
