@@ -33,6 +33,24 @@ class AgentContextAssemblyTest {
         assertEquals("rev-2", item.revision)
     }
 
+    @Test
+    fun snapshotIdentityChangesWhenSourceRevisionChanges() {
+        val assembler = AgentContextAssembly()
+        val original = AgentContextSource(
+            "workspace:build.gradle.kts",
+            "plugins { }",
+            AgentContextSourceKind.WORKSPACE,
+            AgentContextTrust.WORKSPACE_UNTRUSTED,
+            revision = "revision-1",
+        )
+        val first = assembler.assemble(listOf(original))
+        val reconstructed = assembler.assemble(listOf(original.copy()))
+        val changed = assembler.assemble(listOf(original.copy(revision = "revision-2")))
+
+        assertEquals(first.snapshotId, reconstructed.snapshotId)
+        assertTrue(first.snapshotId != changed.snapshotId)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun duplicateSourceIdsAreRejected() {
         AgentContextAssembly().assemble(
