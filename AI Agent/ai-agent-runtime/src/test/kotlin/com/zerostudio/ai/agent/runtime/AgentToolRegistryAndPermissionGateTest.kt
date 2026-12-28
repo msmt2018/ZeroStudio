@@ -117,6 +117,27 @@ class AgentToolRegistryAndPermissionGateTest {
     }
 
     @Test
+    fun permissionGateRejectsCapabilitiesThatDifferFromRegisteredDescriptor() = runBlocking {
+        val audit = InMemoryAgentPermissionAuditSink()
+        val gate = DefaultAgentPermissionGate(
+            profiles = InMemoryAgentPermissionProfileStore(
+                listOf(AgentPermissionProfile(id = "all", allowedCapabilities = setOf("workspace.read", "workspace.write")))
+            ),
+            audit = audit,
+        )
+        val request = permissionRequest(
+            profileId = "all",
+            capabilities = setOf("workspace.write"),
+            descriptorCapabilities = setOf("workspace.read"),
+        )
+
+        val result = gate.evaluate(request)
+
+        assertEquals(AgentPermissionDecision.DENY, result.decision)
+        assertEquals("CAPABILITY_REQUEST_MISMATCH", audit.snapshot().single().reasonCode)
+    }
+
+    @Test
     fun permissionGateFailsClosedForUnknownProfilesAndWorkspaceMismatch() = runBlocking {
         val audit = InMemoryAgentPermissionAuditSink()
         val gate = DefaultAgentPermissionGate(
@@ -174,6 +195,7 @@ class AgentToolRegistryAndPermissionGateTest {
         capabilities: Set<String> = setOf("workspace.read"),
         risk: AgentToolRisk = AgentToolRisk.READ_ONLY,
         workspaceId: String = "workspace-1",
+        descriptorCapabilities: Set<String> = capabilities,
     ): AgentPermissionRequest {
         val descriptor = AgentToolDescriptor(
             id = AgentToolId("workspace.read"),
@@ -181,7 +203,7 @@ class AgentToolRegistryAndPermissionGateTest {
             title = "Read workspace",
             description = "Read workspace content",
             inputSchema = buildJsonObject { put("type", "object") },
-            requiredCapabilities = capabilities,
+            requiredCapabilities = descriptorCapabilities,
             risk = risk,
             executionMode = AgentToolExecutionMode.INLINE,
             timeoutMillis = 1_000L,
