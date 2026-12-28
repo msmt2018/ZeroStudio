@@ -428,7 +428,7 @@ class MainHomeScreenState(
     }
   }
 
-  /** 工具与服务区使用 `SwipeableProjectItem` 渲染带侧滑操作的列表项；见 [com.zerostudio.idea.fragments.main.SwipeableProjectItem]。 */
+  /** 工具与服务区使用 `SwipeableProjectItem` 渲染带侧滑操作的列表项；见 [com.zerostudio.idea.ui.components.project.SwipeableProjectItem]。 */
   @Composable
   private fun ToolsServiceGrid() {
     val context = LocalContext.current
