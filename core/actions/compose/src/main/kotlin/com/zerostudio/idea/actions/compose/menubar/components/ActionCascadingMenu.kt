@@ -193,7 +193,6 @@ private fun CascadingMenuLevel(
                 is ActionMenuCustomEntry -> entry.content.invoke(this, Modifier)
                 is ActionMenuSubmenuEntry -> ActionCascadingMenuItem(
                     entry = entry,
-                    onDismissRequest = onDismissRequest,
                 ) {
                     CascadingMenuLevel(
                         entries = entry.children,
