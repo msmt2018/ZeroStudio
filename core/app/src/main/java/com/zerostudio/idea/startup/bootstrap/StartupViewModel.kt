@@ -71,10 +71,20 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
           )
         }
         .collect { installation ->
-          _uiState.value = StartupUiState(
-            destination = installation.toDestination(),
-            installationState = installation
-          )
+          val destination = installation.toDestination()
+          val failureMessage = if (destination == StartupDestination.RECOVERY) {
+            installation.lastFailure?.message
+          } else {
+            null
+          }
+          val current = _uiState.value
+          if (current.destination != destination || current.initializationFailure != failureMessage) {
+            _uiState.value = current.copy(
+              destination = destination,
+              installationState = installation,
+              initializationFailure = failureMessage
+            )
+          }
         }
     }
   }
