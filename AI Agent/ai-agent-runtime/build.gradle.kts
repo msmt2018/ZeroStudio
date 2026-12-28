@@ -11,6 +11,7 @@ dependencies {
     api(project(":ai-agent:api"))
     api(project(":ai-agent:chat-model"))
     api(project(":ai-agent:chat-runtime"))
+    api(project(":ai-agent:planner"))
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.json)
     testImplementation(libs.tests.junit)
