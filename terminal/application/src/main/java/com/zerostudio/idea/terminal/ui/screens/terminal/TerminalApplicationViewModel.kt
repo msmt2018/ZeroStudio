@@ -146,6 +146,7 @@ class TerminalApplicationViewModel(application: Application) :
     }
 
     private fun startSession(afterStarted: () -> Unit) {
+        if (cleared) return
         val current = _state.value
         val rootfs = current.selectedRootfs ?: return
         if (current.loading || current.starting) return
@@ -164,8 +165,8 @@ class TerminalApplicationViewModel(application: Application) :
                 KeyShortcutHandler.handle(keyCode, event, this)
             },
         ) { exitCode ->
-            if (cleared) return@RuntimeEmbeddedTerminalClient
-            _state.update { value ->
+            if (!cleared) {
+                _state.update { value ->
                 val index = value.sessions.indexOfFirst { it.id == sessionKey }
                 if (index < 0) {
                     if (clients.containsKey(sessionKey)) {
@@ -178,6 +179,7 @@ class TerminalApplicationViewModel(application: Application) :
                             if (session.id == sessionKey) session.copy(exitStatus = exitCode) else session
                         },
                     )
+                }
                 }
             }
         }
