@@ -377,7 +377,6 @@ dependencies {
   implementation(projects.core.projects)
   implementation(project(":ai-agent:application"))
   implementation(project(":ai-agent:ui"))
-  implementation(libs.androidx.lifecycle.viewmodel.ktx)
   implementation(projects.core.resources)
   implementation(projects.modules.zeroMcpServer)
   implementation(projects.modules.zeroOnboardingGuide)
