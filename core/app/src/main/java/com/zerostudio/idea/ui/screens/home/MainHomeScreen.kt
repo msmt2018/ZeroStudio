@@ -492,7 +492,7 @@ class MainHomeScreenState(
   }
 
   private fun openProject(root: File) {
-    (activity as MainActivity).openProject(root)
+    activity.openProject(root)
   }
 
   /**
