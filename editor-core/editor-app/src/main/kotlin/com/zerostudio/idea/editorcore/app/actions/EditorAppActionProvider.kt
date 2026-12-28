@@ -102,7 +102,7 @@ class EditorAppActionProvider(
             presentationKind = ActionPresentationKind.MENU_ITEM,
             capabilities = ActionCapabilities(
                 requiresForeground = true,
-                isIdempotent = true,
+                isIdempotent = command == EditorAppMenuCommand.SHOW_ACTION_RUNTIME_STATUS,
             ),
         )
 
