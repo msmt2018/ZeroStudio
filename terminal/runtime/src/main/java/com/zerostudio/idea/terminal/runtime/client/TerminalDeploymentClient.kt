@@ -185,6 +185,20 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
             }
         }
 
+    suspend fun disconnect() {
+        connectionMutex.withLock {
+            withContext(Dispatchers.Main.immediate) {
+                if (isBound) {
+                    runCatching { appContext.unbindService(serviceConnection) }
+                    isBound = false
+                }
+                remoteMessenger = null
+                isStarted = false
+                connectionReady = null
+            }
+        }
+    }
+
     private suspend fun request(
         what: Int,
         startForeground: Boolean = false,
