@@ -28,6 +28,7 @@ on:
       - "AI Agent/ai-agent-runtime/**"
       - "AI Agent/ai-agent-planner/**"
       - "AI Agent/ai-agent-storage-android/**"
+      - "AI Agent/ai-agent-application/**"
       - "AI Agent/ai-chat-model/**"
       - "AI Agent/ai-chat-runtime/**"
       - "AI Agent/ai-chat-context/**"
