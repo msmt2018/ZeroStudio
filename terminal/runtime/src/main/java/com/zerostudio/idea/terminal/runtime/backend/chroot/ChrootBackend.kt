@@ -75,6 +75,14 @@ class ChrootBackend(
         }
         val helper = File(helperDirectory, "$sessionId.sh").canonicalFile
         val namespaceMarker = File(namespaceDirectory, "$sessionId.mntns").canonicalFile
+        val developmentEnvironmentDirectory = File(
+            rootfs.parentFile?.parentFile?.parentFile,
+            "dev-environment",
+        )
+        val sessionEnvironmentFile = File(
+            developmentEnvironmentDirectory,
+            "env.d/sessions/$sessionId.sh",
+        )
         if (!helper.path.startsWith(helperDirectory.path + File.separator) ||
             !namespaceMarker.path.startsWith(namespaceDirectory.path + File.separator)
         ) {
@@ -116,6 +124,9 @@ class ChrootBackend(
                     }
                     if (namespaceMarker.exists() && !namespaceMarker.delete()) {
                         throw TerminalBackendException.RuntimeUnavailable("Unable to remove Chroot namespace marker")
+                    }
+                    if (sessionEnvironmentFile.exists() && !sessionEnvironmentFile.delete()) {
+                        throw TerminalBackendException.RuntimeUnavailable("Unable to remove terminal session environment snapshot")
                     }
                 } finally {
                     activeNamespaceMarkers.remove(namespaceMarker.absolutePath)
