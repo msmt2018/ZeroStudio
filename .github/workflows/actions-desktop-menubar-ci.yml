@@ -1,0 +1,117 @@
+name: Actions Desktop Menu Bar CI
+
+on:
+  push:
+    branches:
+      - feat/actions-desktop-menubar
+    paths:
+      - "core/actions/**"
+      - "core/shortcuts/**"
+      - "gradle/**"
+      - "build-logic/**"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/actions-desktop-menubar-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "core/actions/**"
+      - "core/shortcuts/**"
+      - "gradle/**"
+      - "build-logic/**"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/actions-desktop-menubar-ci.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: actions-desktop-menubar-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile Actions Compose and instrumentation sources
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx5g"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android compile platform
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+
+      - name: Compile production and instrumentation sources
+        run: |
+          chmod +x ./gradlew
+          ./gradlew \
+            :core:actions:compose:compileDebugKotlin \
+            :core:actions:compose:compileDebugAndroidTestKotlin \
+            --no-daemon --stacktrace
+
+  instrumentation:
+    name: Actions Compose instrumentation tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    needs: compile
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+      GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx5g"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android compile platform
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+
+      - name: Run instrumentation tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            chmod +x ./gradlew
+            ./gradlew :core:actions:compose:connectedDebugAndroidTest --no-daemon --stacktrace
