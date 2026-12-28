@@ -66,14 +66,8 @@ class TerminalSessionEnvironmentFactory(context: Context) {
         require(homeDirectory.path.startsWith(rootfsDirectory.path + File.separator)) {
             "Guest home path escapes the selected Rootfs"
         }
-        if (!homeDirectory.isDirectory) {
-            check(homeDirectory.mkdirs() || homeDirectory.isDirectory) {
-                "Unable to create guest home directory: $guestHome"
-            }
-        }
-        homeDirectory.setReadable(true, false)
-        homeDirectory.setWritable(true, true)
-        homeDirectory.setExecutable(true, false)
+        // The Runtime process factory creates this directory after acquiring
+        // the shared Rootfs lease; the UI process only describes the target path.
 
         val linker = if (File("/system/bin/linker64").isFile) {
             "/system/bin/linker64"
