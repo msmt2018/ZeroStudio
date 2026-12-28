@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.zerostudio.ai.agent.api.AgentRunId
 import com.zerostudio.ai.agent.api.AgentRunRequest
-import com.zerostudio.ai.agent.api.AgentRunStatus
 import com.zerostudio.ai.agent.application.AgentRuntimeComponent
 import com.zerostudio.ai.agent.ui.AgentWorkbenchEventReducer
 import com.zerostudio.ai.agent.ui.AgentWorkbenchMessage
@@ -142,7 +141,7 @@ class IdeAgentWorkbenchViewModel(
                         _uiState.value.runStatus?.isTerminal != true &&
                             !_uiState.value.hasSequenceGap
                     }
-                    .collect()
+                    .collect { }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
@@ -204,27 +203,7 @@ class IdeAgentWorkbenchViewModel(
      */
     fun reloadSnapshot() {
         val runId = _uiState.value.activeRunId ?: return
-        viewModelScope.launch {
-            val snapshot = runtimeComponent.runtime.snapshot(runId)
-            if (snapshot == null) {
-                _uiState.update {
-                    it.copy(errorMessage = "Agent run snapshot is no longer available")
-                }
-                return@launch
-            }
-            _uiState.update { current ->
-                AgentWorkbenchEventReducer.fromSnapshot(snapshot).copy(
-                    activeFileLabel = current.activeFileLabel,
-                    cursorLine = current.cursorLine,
-                    worktreeLabel = current.worktreeLabel,
-                    modelSubtitle = current.modelSubtitle,
-                    messages = current.messages,
-                    draft = current.draft,
-                    mode = current.mode,
-                    thinkingDepth = current.thinkingDepth,
-                )
-            }
-        }
+        observeRun(runId)
     }
 
     fun observeRun(runId: AgentRunId) {
@@ -254,7 +233,7 @@ class IdeAgentWorkbenchViewModel(
                         _uiState.value.runStatus?.isTerminal != true &&
                             !_uiState.value.hasSequenceGap
                     }
-                    .collect()
+                    .collect { }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
