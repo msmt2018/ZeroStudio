@@ -3,6 +3,7 @@ package com.zerostudio.idea.terminal.shared.termux.shell.command.environment;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
@@ -14,6 +15,7 @@ import com.zerostudio.idea.terminal.shared.data.DataUtils;
 import com.zerostudio.idea.terminal.shared.shell.command.environment.ShellEnvironmentUtils;
 import com.zerostudio.idea.terminal.shared.termux.TermuxBootstrap;
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants;
+import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths;
 import com.zerostudio.idea.terminal.shared.termux.TermuxUtils;
 import com.zerostudio.idea.terminal.shared.termux.shell.am.TermuxAmSocketServer;
 
@@ -87,10 +89,15 @@ public class TermuxAppShellEnvironment {
 
     /** Set Termux app environment variables in {@link #termuxAppEnvironment}. */
     public synchronized static void setTermuxAppEnvironment(@NonNull Context currentPackageContext) {
-        boolean isTermuxApp = TermuxConstants.TERMUX_PACKAGE_NAME.equals(currentPackageContext.getPackageName());
+        boolean isEmbeddedTermuxApp =
+            TermuxRuntimePaths.isInitialized()
+                && currentPackageContext.getPackageName().equals(
+                    TermuxRuntimePaths.getHostPackageName());
 
-        // If current package context is of termux app and its environment is already set, then no need to set again since it won't change
-        // Other apps should always set environment again since termux app may be installed/updated/deleted in background
+        boolean isTermuxApp =
+            TermuxConstants.TERMUX_PACKAGE_NAME.equals(currentPackageContext.getPackageName())
+                || isEmbeddedTermuxApp;
+
         if (termuxAppEnvironment != null && isTermuxApp)
             return;
 
@@ -98,9 +105,22 @@ public class TermuxAppShellEnvironment {
 
         String packageName = TermuxConstants.TERMUX_PACKAGE_NAME;
         PackageInfo packageInfo = PackageUtils.getPackageInfoForPackage(currentPackageContext, packageName);
-        if (packageInfo == null) return;
         ApplicationInfo applicationInfo = PackageUtils.getApplicationInfoForPackage(currentPackageContext, packageName);
-        if (applicationInfo == null || !applicationInfo.enabled) return;
+
+        // ZeroStudio embeds the Termux runtime in the IDE application. In that configuration
+        // there is no separately installed "com.zerostudio.idea.terminal" package context.
+        if ((packageInfo == null || applicationInfo == null) && isEmbeddedTermuxApp) {
+            packageName = currentPackageContext.getPackageName();
+            try {
+                packageInfo = currentPackageContext.getPackageManager().getPackageInfo(packageName, 0);
+            } catch (PackageManager.NameNotFoundException ignored) {
+                return;
+            }
+            applicationInfo = currentPackageContext.getApplicationInfo();
+        }
+
+        if (packageInfo == null || applicationInfo == null || !applicationInfo.enabled)
+            return;
 
         HashMap<String, String> environment = new HashMap<>();
 
@@ -109,7 +129,12 @@ public class TermuxAppShellEnvironment {
         ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__VERSION_CODE, String.valueOf(PackageUtils.getVersionCodeForPackage(packageInfo)));
 
         ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__PACKAGE_NAME, packageName);
-        ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__PID, TermuxUtils.getTermuxAppPID(currentPackageContext));
+        ShellEnvironmentUtils.putToEnvIfSet(
+            environment,
+            ENV_TERMUX_APP__PID,
+            isEmbeddedTermuxApp
+                ? String.valueOf(android.os.Process.myPid())
+                : TermuxUtils.getTermuxAppPID(currentPackageContext));
         ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__UID, String.valueOf(PackageUtils.getUidForPackage(applicationInfo)));
         ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__TARGET_SDK, String.valueOf(PackageUtils.getTargetSDKForPackage(applicationInfo)));
         ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__IS_DEBUGGABLE_BUILD, PackageUtils.isAppForPackageADebuggableBuild(applicationInfo));
@@ -119,20 +144,19 @@ public class TermuxAppShellEnvironment {
         putTermuxAPKSignature(currentPackageContext, environment);
 
         Context termuxPackageContext = TermuxUtils.getTermuxPackageContext(currentPackageContext);
+        if (termuxPackageContext == null && isEmbeddedTermuxApp) {
+            termuxPackageContext = currentPackageContext;
+        }
         if (termuxPackageContext != null) {
-            // An app that does not have the same sharedUserId as termux app will not be able to get
-            // get termux context's classloader to get BuildConfig.TERMUX_PACKAGE_VARIANT via reflection.
-            // Check TermuxBootstrap.setTermuxPackageManagerAndVariantFromTermuxApp()
             if (TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER != null)
                 environment.put(ENV_TERMUX_APP__PACKAGE_MANAGER, TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER.getName());
             if (TermuxBootstrap.TERMUX_APP_PACKAGE_VARIANT != null)
                 environment.put(ENV_TERMUX_APP__PACKAGE_VARIANT, TermuxBootstrap.TERMUX_APP_PACKAGE_VARIANT.getName());
 
-            // Will not be set for plugins
             ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__AM_SOCKET_SERVER_ENABLED,
                 TermuxAmSocketServer.getTermuxAppAMSocketServerEnabled(currentPackageContext));
 
-            String filesDirPath = currentPackageContext.getFilesDir().getAbsolutePath();
+            String filesDirPath = TermuxRuntimePaths.getFilesDirPath(currentPackageContext);
             ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__FILES_DIR, filesDirPath);
 
             ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__SE_PROCESS_CONTEXT, SELinuxUtils.getContext());
@@ -143,7 +167,7 @@ public class TermuxAppShellEnvironment {
                 (DataUtils.isNullOrEmpty(seInfoUser) ? "" : seInfoUser));
 
             if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
-                ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__USER_ID, String.valueOf(PackageUtils.getUserIdForPackage(currentPackageContext)));
+                ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__USER_ID, String.valueOf(PackageUtils.getUserIdForPackage(applicationInfo)));
             ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__PROFILE_OWNER, PackageUtils.getProfileOwnerPackageNameForUser(currentPackageContext));
         }
 
@@ -153,8 +177,13 @@ public class TermuxAppShellEnvironment {
     /** Put {@link #ENV_TERMUX_APP__APK_RELEASE} in {@code environment}. */
     public static void putTermuxAPKSignature(@NonNull Context currentPackageContext,
                                              @NonNull HashMap<String, String> environment) {
-        String signingCertificateSHA256Digest = PackageUtils.getSigningCertificateSHA256DigestForPackage(currentPackageContext,
-            TermuxConstants.TERMUX_PACKAGE_NAME);
+        String packageName =
+            TermuxRuntimePaths.isInitialized()
+                && currentPackageContext.getPackageName().equals(TermuxRuntimePaths.getHostPackageName())
+                    ? currentPackageContext.getPackageName()
+                    : TermuxConstants.TERMUX_PACKAGE_NAME;
+        String signingCertificateSHA256Digest =
+            PackageUtils.getSigningCertificateSHA256DigestForPackage(currentPackageContext, packageName);
         if (signingCertificateSHA256Digest != null) {
             ShellEnvironmentUtils.putToEnvIfSet(environment, ENV_TERMUX_APP__APK_RELEASE,
                 TermuxUtils.getAPKRelease(signingCertificateSHA256Digest).replaceAll("[^a-zA-Z]", "_").toUpperCase());
