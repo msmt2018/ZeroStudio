@@ -9,6 +9,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.Typeface
 import android.media.MediaPlayer
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -27,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
@@ -451,6 +453,7 @@ fun RuntimeEmbeddedTerminalView(
     client: RuntimeEmbeddedTerminalClient,
     fontSizeSp: Float = 12f,
     customFontName: String = "",
+    backgroundImageVisible: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val background = MaterialTheme.colorScheme.background
@@ -470,7 +473,11 @@ fun RuntimeEmbeddedTerminalView(
 
     SideEffect {
         val palette = TerminalColors.COLOR_SCHEME.mDefaultColors
-        palette[TextStyle.COLOR_INDEX_BACKGROUND] = background.toArgb()
+        palette[TextStyle.COLOR_INDEX_BACKGROUND] = if (backgroundImageVisible) {
+            android.graphics.Color.TRANSPARENT
+        } else {
+            background.toArgb()
+        }
         palette[TextStyle.COLOR_INDEX_FOREGROUND] = foreground.toArgb()
         TerminalColors.COLOR_SCHEME.setCursorColorForBackground()
         attachedView?.apply {
@@ -489,7 +496,7 @@ fun RuntimeEmbeddedTerminalView(
                 setTypeface(customTypeface)
                 isFocusable = true
                 isFocusableInTouchMode = true
-                setBackgroundColor(background.toArgb())
+                setBackgroundColor(if (backgroundImageVisible) android.graphics.Color.TRANSPARENT else background.toArgb())
                 client.attach(this, session)
                 attachedView = this
                 mEmulator?.mColors?.reset()
@@ -499,7 +506,7 @@ fun RuntimeEmbeddedTerminalView(
         update = { view ->
             view.setTextSize(textSizePx)
             view.setTypeface(customTypeface)
-            view.setBackgroundColor(background.toArgb())
+            view.setBackgroundColor(if (backgroundImageVisible) android.graphics.Color.TRANSPARENT else background.toArgb())
             client.attach(view, session)
             attachedView = view
             view.mEmulator?.mColors?.reset()
