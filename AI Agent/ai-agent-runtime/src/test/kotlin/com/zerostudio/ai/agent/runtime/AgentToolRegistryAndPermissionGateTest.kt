@@ -112,7 +112,7 @@ class AgentToolRegistryAndPermissionGateTest {
         assertEquals(AgentPermissionDecision.REQUIRE_APPROVAL, result.decision)
         assertEquals("approval-1", result.approvalId)
         assertEquals(7_000L, result.expiresAtEpochMillis)
-        assertEquals(setOf("workspace.write"), result.grantedCapabilities)
+        assertTrue(result.grantedCapabilities.isEmpty())
         assertEquals("APPROVAL_REQUIRED", audit.snapshot().single().reasonCode)
     }
 
