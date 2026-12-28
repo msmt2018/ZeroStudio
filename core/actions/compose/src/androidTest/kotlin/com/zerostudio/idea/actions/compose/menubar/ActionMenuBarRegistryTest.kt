@@ -71,7 +71,8 @@ class ActionMenuBarRegistryTest {
         assertEquals(listOf("new", "library"), nested.entryPath)
         assertEquals(listOf("new"), nested.back().entryPath)
         assertEquals(rootId, nested.back().back().activeMenuId)
-        assertFalse(nested.back().back().isOpen)
+        assertTrue(nested.back().back().isOpen)
+        assertFalse(nested.back().back().back().isOpen)
     }
 
     @Test
