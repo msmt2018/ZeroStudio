@@ -16,6 +16,7 @@ import com.zerostudio.idea.terminal.shared.net.socket.local.LocalSocketRunConfig
 import com.zerostudio.idea.terminal.shared.shell.am.AmSocketServerRunConfig;
 import com.zerostudio.idea.terminal.shared.shell.am.AmSocketServer;
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants;
+import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths;
 import com.zerostudio.idea.terminal.shared.termux.crash.TermuxCrashUtils;
 import com.zerostudio.idea.terminal.shared.termux.plugins.TermuxPluginUtils;
 import com.zerostudio.idea.terminal.shared.termux.settings.properties.TermuxAppSharedProperties;
@@ -168,7 +169,8 @@ public class TermuxAmSocketServer {
 
 
     public static Boolean getTermuxAppAMSocketServerEnabled(@NonNull Context currentPackageContext) {
-        boolean isTermuxApp = TermuxConstants.TERMUX_PACKAGE_NAME.equals(currentPackageContext.getPackageName());
+        boolean isTermuxApp = TermuxConstants.TERMUX_PACKAGE_NAME.equals(currentPackageContext.getPackageName())
+            || TermuxRuntimePaths.isHostApplicationContext(currentPackageContext);
         if (isTermuxApp) {
             return TERMUX_APP_AM_SOCKET_SERVER_ENABLED;
         } else {
