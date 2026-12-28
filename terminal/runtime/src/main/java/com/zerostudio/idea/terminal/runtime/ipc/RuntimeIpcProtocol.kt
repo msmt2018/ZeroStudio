@@ -56,6 +56,7 @@ object RuntimeIpcProtocol {
     const val KEY_PROGRESS_TOTAL_BYTES = "progress_total_bytes"
     const val KEY_PROGRESS_COMPLETED_STEPS = "progress_completed_steps"
     const val KEY_PROGRESS_TOTAL_STEPS = "progress_total_steps"
+    const val KEY_DEPLOYMENT_LOG_LINES = "deployment_log_lines"
 
     const val KEY_SESSION_ID = "session_id"
     const val KEY_SESSION_BACKEND_ID = "session_backend_id"
