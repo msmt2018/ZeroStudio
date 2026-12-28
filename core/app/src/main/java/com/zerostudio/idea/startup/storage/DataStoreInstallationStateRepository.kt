@@ -7,11 +7,9 @@
 package com.zerostudio.idea.startup.storage
 
 import android.content.Context
-import java.io.IOException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -26,7 +24,6 @@ import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -42,12 +39,7 @@ class DataStoreInstallationStateRepository(
   private val storeContext = context.applicationContext
   private val store = storeContext.installationStateDataStore
 
-  override val state: Flow<InstallationState> =
-    store.data
-      .catch { failure ->
-        if (failure is IOException) emit(emptyPreferences()) else throw failure
-      }
-      .map(::decode)
+  override val state: Flow<InstallationState> = store.data.map(::decode)
 
   override suspend fun initializeIfAbsent(): InstallationState {
     val legacySetupCompleted = withContext(Dispatchers.IO) {
