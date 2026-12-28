@@ -3,6 +3,9 @@ package com.zerostudio.idea.terminal.ui.screens.settings
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import com.zerostudio.idea.terminal.settings.TerminalSettingsRepository
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutAction
+import com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutBinding
 import com.zerostudio.idea.terminal.settings.TerminalSettingsState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -63,6 +66,22 @@ class TerminalSettingsViewModel(application: Application) : AndroidViewModel(app
     fun setVibrate(value: Boolean) = update { repository.setVibrate(value) }
     fun setShortcutsEnabled(value: Boolean) = update {
         repository.setShortcutsEnabled(value)
+    }
+
+    fun getShortcutBinding(action: ShortcutAction): ShortcutBinding =
+        Settings.getShortcutBinding(action)
+
+    fun setShortcutBinding(action: ShortcutAction, binding: ShortcutBinding) {
+        Settings.setShortcutBinding(action, binding)
+        _state.value = repository.snapshot()
+    }
+
+    fun getNumberShortcutBinding(): ShortcutBinding =
+        Settings.getNumberShortcutBinding()
+
+    fun setNumberShortcutBinding(binding: ShortcutBinding) {
+        Settings.setNumberShortcutBinding(binding)
+        _state.value = repository.snapshot()
     }
 
     private inline fun update(write: () -> Unit) {
