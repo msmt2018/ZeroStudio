@@ -25,6 +25,7 @@ on:
     paths:
       - "AI Agent/ai-agent-api/**"
       - "AI Agent/ai-agent-runtime/**"
+      - "AI Agent/ai-agent-planner/**"
       - "AI Agent/ai-agent-storage-android/**"
       - "AI Agent/ai-chat-model/**"
       - "AI Agent/ai-chat-runtime/**"
