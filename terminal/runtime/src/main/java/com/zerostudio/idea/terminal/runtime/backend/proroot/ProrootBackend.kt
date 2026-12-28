@@ -60,7 +60,7 @@ class ProrootBackend(
             args.addAll(listOf("-r", rootfs.path, "-w", guestWorkdir))
             if (env.firstOrNull { it.startsWith("TERMIX_ROOTFS_ROOT=") }?.substringAfter('=') != "0") args.add("-0")
             args.add("--link2symlink")
-            listOf("/dev", "/proc", "/sys", "/data", "/sdcard", "/storage").forEach {
+            listOf("/dev", "/proc", "/sys", "/sdcard", "/storage").forEach {
                 if (File(it).exists()) args.addAll(listOf("-b", it))
             }
             val devEnvironment = File(prefix, "dev-environment")
