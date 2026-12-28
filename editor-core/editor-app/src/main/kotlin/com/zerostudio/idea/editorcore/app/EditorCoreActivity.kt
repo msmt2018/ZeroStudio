@@ -34,6 +34,10 @@ import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuBar
 import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.snapshotFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.system.measureTimeMillis
 
@@ -64,6 +68,8 @@ internal class IdeState {
   var aiPrompt by mutableStateOf("")
   var engineRunning by mutableStateOf(false)
   var engineRunRequest by mutableIntStateOf(0)
+  var engineConsumedRunRequest by mutableIntStateOf(0)
+  val engineRunMutex = Mutex()
   var engineReport by mutableStateOf("尚未执行大文本测试。")
   val staged = mutableStateMapOf("EditorCoreActivity.kt" to false, "build.gradle.kts" to false)
   val current: IdeFile get() = files.firstOrNull { it.name == selected } ?: files.first()
@@ -100,6 +106,16 @@ class EditorCoreActivity : androidx.activity.ComponentActivity() {
 @Composable
 private fun IdeEditorAdaptiveScreen(menuRuntime: EditorAppMenuRuntime) {
   val state = remember { IdeState() }
+
+  LaunchedEffect(state) {
+    snapshotFlow { state.engineRunRequest }.collect { requested ->
+      while (state.engineConsumedRunRequest < requested) {
+        state.engineConsumedRunRequest += 1
+        runPieceTreeBenchmark(state)
+      }
+    }
+  }
+
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val expanded = maxWidth >= 840.dp
     Scaffold(
@@ -389,12 +405,6 @@ private fun Console(lines: List<String>) {
 private fun EnginePanel(state: IdeState) {
   val scope = rememberCoroutineScope()
 
-  LaunchedEffect(state.engineRunRequest) {
-    if (state.engineRunRequest > 0) {
-      runPieceTreeBenchmark(state)
-    }
-  }
-
   Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
     Text("Piece Tree 大文本验证", style = MaterialTheme.typography.titleSmall)
     Text("保留原 Activity 的分块构建和有界窗口读取测试。", style = MaterialTheme.typography.bodySmall)
@@ -407,37 +417,38 @@ private fun EnginePanel(state: IdeState) {
 }
 
 private suspend fun runPieceTreeBenchmark(state: IdeState) {
-  if (state.engineRunning) return
-  state.engineRunning = true
-  state.engineReport = "正在执行…"
-  try {
-    state.engineReport = withContext(Dispatchers.Default) {
-      var report = ""
-      val elapsed = measureTimeMillis {
-        val builder = PieceTreeDocumentBuffer.Companion.Builder()
-        val chunk = "0123456789abcdef\\n".repeat(3_855)
-        repeat(256) { builder.appendChunk(chunk) }
-        val document = builder.build()
-        try {
-          val stats = document.statistics()
-          val window = document.readWindow(document.lengthUtf16 / 2L, 4 * 1024)
-          report = "逻辑 UTF-16：" + stats.logicalUtf16Units +
-            "\\n保留 UTF-16：" + stats.retainedUtf16Units +
-            "\\n行数：" + stats.lineCount +
-            "\\nPiece：" + stats.pieceCount +
-            "\\n窗口长度：" + window.text.length
-        } finally {
-          document.close()
+  state.engineRunMutex.withLock {
+    state.engineRunning = true
+    state.engineReport = "正在执行…"
+    try {
+      state.engineReport = withContext(Dispatchers.Default) {
+        var report = ""
+        val elapsed = measureTimeMillis {
+          val builder = PieceTreeDocumentBuffer.Companion.Builder()
+          val chunk = "0123456789abcdef\n".repeat(3_855)
+          repeat(256) { builder.appendChunk(chunk) }
+          val document = builder.build()
+          try {
+            val stats = document.statistics()
+            val window = document.readWindow(document.lengthUtf16 / 2L, 4 * 1024)
+            report = "逻辑 UTF-16：" + stats.logicalUtf16Units +
+              "\n保留 UTF-16：" + stats.retainedUtf16Units +
+              "\n行数：" + stats.lineCount +
+              "\nPiece：" + stats.pieceCount +
+              "\n窗口长度：" + window.text.length
+          } finally {
+            document.close()
+          }
         }
+        "耗时：" + elapsed + " ms\n" + report
       }
-      "耗时：" + elapsed + " ms\\n" + report
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+      throw cancelled
+    } catch (failure: Exception) {
+      state.engineReport = "测试失败：" + failure.javaClass.simpleName + ": " + failure.message
+    } finally {
+      state.engineRunning = false
     }
-  } catch (cancelled: kotlinx.coroutines.CancellationException) {
-    throw cancelled
-  } catch (failure: Exception) {
-    state.engineReport = "测试失败：" + failure.javaClass.simpleName + ": " + failure.message
-  } finally {
-    state.engineRunning = false
   }
 }
 
