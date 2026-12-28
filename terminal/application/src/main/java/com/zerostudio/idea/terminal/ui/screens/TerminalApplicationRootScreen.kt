@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.zerostudio.idea.terminal.ui.screens.settings.Settings
+import com.zerostudio.idea.terminal.ui.screens.settings.TerminalSettingsViewModel
 import com.zerostudio.idea.terminal.ui.screens.deployment.RootfsDeploymentScreen
 import com.zerostudio.idea.terminal.ui.screens.deployment.RootfsDeploymentViewModel
 import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalApplicationScreen
@@ -25,6 +26,7 @@ private object TerminalApplicationRoutes {
 fun TerminalApplicationRootScreen(
     viewModel: TerminalApplicationViewModel,
     deploymentViewModel: RootfsDeploymentViewModel,
+    settingsViewModel: TerminalSettingsViewModel,
     openDeploymentOnLaunch: Boolean = false,
     onExitRequested: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -56,7 +58,7 @@ fun TerminalApplicationRootScreen(
             )
         }
         composable(TerminalApplicationRoutes.SETTINGS) {
-            Settings(navController = navController)
+            Settings(navController = navController, viewModel = settingsViewModel)
         }
         composable(TerminalApplicationRoutes.DEPLOYMENT) {
             RootfsDeploymentScreen(
