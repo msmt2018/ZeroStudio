@@ -29,17 +29,20 @@ import com.zerostudio.idea.editor.api.widget.EditorWidgetConfiguration
 import com.zerostudio.idea.editor.document.storage.PieceTreeDocumentBuffer
 import com.zerostudio.idea.editorcore.compose.SoraCodeEditor
 import com.zerostudio.idea.editorcore.compose.rememberSoraCodeEditorState
+import com.zerostudio.idea.editorcore.app.actions.ActionRuntimePanel
+import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuBar
+import com.zerostudio.idea.editorcore.app.actions.EditorAppMenuRuntime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.system.measureTimeMillis
 
-private data class IdeFile(val name: String, val path: String, val badge: String, val text: String)
-private enum class LeftTool { PROJECT, COMMIT, BRANCHES }
-private enum class RightTool { AI, PULL_REQUESTS, PIPELINES }
-private enum class BottomTool { BUILD, GIT, LOGCAT, TERMINAL, PROBLEMS, ENGINE }
+internal data class IdeFile(val name: String, val path: String, val badge: String, val text: String)
+internal enum class LeftTool { PROJECT, COMMIT, BRANCHES }
+internal enum class RightTool { AI, PULL_REQUESTS, PIPELINES }
+internal enum class BottomTool { BUILD, GIT, LOGCAT, TERMINAL, PROBLEMS, ENGINE, ACTIONS }
 
-private class IdeState {
+internal class IdeState {
   val files = listOf(
     IdeFile("EditorCoreActivity.kt", "editor-core/editor-app/src/main/kotlin/com/zerostudio/idea/editorcore/app/EditorCoreActivity.kt", "K", EDITOR_SAMPLE),
     IdeFile("build.gradle.kts", "editor-core/editor-app/build.gradle.kts", "G", GRADLE_SAMPLE),
@@ -61,14 +64,18 @@ private class IdeState {
   var aiPrompt by mutableStateOf("")
   var menu by mutableStateOf<String?>(null)
   var engineRunning by mutableStateOf(false)
+  var engineRunRequest by mutableIntStateOf(0)
   var engineReport by mutableStateOf("尚未执行大文本测试。")
   val staged = mutableStateMapOf("EditorCoreActivity.kt" to false, "build.gradle.kts" to false)
   val current: IdeFile get() = files.firstOrNull { it.name == selected } ?: files.first()
 }
 
 class EditorCoreActivity : androidx.activity.ComponentActivity() {
+  private lateinit var menuRuntime: EditorAppMenuRuntime
+
   override fun onCreate(savedInstanceState: android.os.Bundle?) {
     super.onCreate(savedInstanceState)
+    menuRuntime = EditorAppMenuRuntime("editor-app-${System.identityHashCode(this)}")
     WindowCompat.setDecorFitsSystemWindows(window, false)
     setContent {
       MaterialTheme {
@@ -76,22 +83,27 @@ class EditorCoreActivity : androidx.activity.ComponentActivity() {
           Modifier.fillMaxSize().statusBarsPadding(),
           color = MaterialTheme.colorScheme.surface,
         ) {
-          IdeEditorAdaptiveScreen()
+          IdeEditorAdaptiveScreen(menuRuntime)
         }
       }
     }
   }
+
+  override fun onDestroy() {
+    if (::menuRuntime.isInitialized) menuRuntime.close()
+    super.onDestroy()
+  }
 }
 
 @Composable
-private fun IdeEditorAdaptiveScreen() {
+private fun IdeEditorAdaptiveScreen(menuRuntime: EditorAppMenuRuntime) {
   val state = remember { IdeState() }
   BoxWithConstraints(Modifier.fillMaxSize()) {
     val expanded = maxWidth >= 840.dp
     Scaffold(
       contentWindowInsets = WindowInsets(0, 0, 0, 0),
-      topBar = { TopChrome(state, expanded) },
-      bottomBar = { BottomTools(state) },
+      topBar = { TopChrome(state, expanded, menuRuntime) },
+      bottomBar = { BottomTools(state, menuRuntime) },
     ) { padding ->
       Row(Modifier.fillMaxSize().padding(padding)) {
         if (expanded && state.leftExpanded) {
@@ -119,45 +131,17 @@ private fun IdeEditorAdaptiveScreen() {
 }
 
 @Composable
-private fun TopChrome(state: IdeState, expanded: Boolean) {
+private fun TopChrome(state: IdeState, expanded: Boolean, menuRuntime: EditorAppMenuRuntime) {
   Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 1.dp) {
     Column {
       Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         ToolButton("☰", "左侧工具窗") { if (expanded) state.leftExpanded = !state.leftExpanded else state.leftOpen = true }
-        val menus = if (expanded) listOf("File", "Edit", "View", "Navigate", "Code", "Build", "Run", "Git", "Tools") else listOf("文件", "编辑", "构建", "运行", "Git", "工具")
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-          menus.forEach { label ->
-            Box {
-              TextButton(onClick = { state.menu = if (state.menu == label) null else label }, contentPadding = PaddingValues(horizontal = 7.dp, vertical = 0.dp)) {
-                Text(label, style = MaterialTheme.typography.labelMedium, color = if (label == "Git") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-              }
-              DropdownMenu(state.menu == label, { state.menu = null }) {
-                val actions = when (label) {
-                  "文件", "File" -> listOf("打开项目", "保存", "搜索文件")
-                  "编辑", "Edit", "Navigate", "Code" -> listOf("撤销", "重做", "全局搜索")
-                  "构建", "Build" -> listOf("Make Project", "Clean & Sync")
-                  "运行", "Run" -> listOf("Run", "Debug", "Stop")
-                  "Git" -> listOf("提交变更", "分支与历史", "云端 PR / CI")
-                  else -> listOf("AI 助手", "打开终端", "大文本引擎测试")
-                }
-                actions.forEach { action ->
-                  DropdownMenuItem(text = { Text(action) }, onClick = {
-                    state.menu = null
-                    when (action) {
-                      "提交变更" -> { state.leftTool = LeftTool.COMMIT; if (expanded) state.leftExpanded = true else state.leftOpen = true }
-                      "分支与历史" -> { state.leftTool = LeftTool.BRANCHES; if (expanded) state.leftExpanded = true else state.leftOpen = true }
-                      "云端 PR / CI" -> { state.rightTool = RightTool.PULL_REQUESTS; if (expanded) state.rightExpanded = true else state.rightOpen = true }
-                      "AI 助手" -> { state.rightTool = RightTool.AI; if (expanded) state.rightExpanded = true else state.rightOpen = true }
-                      "打开终端" -> { state.bottomTool = BottomTool.TERMINAL; state.bottomExpanded = true }
-                      "大文本引擎测试" -> { state.bottomTool = BottomTool.ENGINE; state.bottomExpanded = true }
-                      "全局搜索", "搜索文件" -> state.searchVisible = true
-                      else -> { state.bottomTool = BottomTool.BUILD; state.bottomExpanded = true }
-                    }
-                  })
-                }
-              }
-            }
-          }
+        Box(Modifier.weight(1f)) {
+          EditorAppMenuBar(
+            state = state,
+            expanded = expanded,
+            menuRuntime = menuRuntime,
+          )
         }
         ToolButton("☰", "右侧工具窗") { if (expanded) state.rightExpanded = !state.rightExpanded else state.rightOpen = true }
       }
@@ -360,7 +344,7 @@ private fun RightDrawer(state: IdeState, fullscreen: Boolean, close: () -> Unit,
 }
 
 @Composable
-private fun BottomTools(state: IdeState) {
+private fun BottomTools(state: IdeState, menuRuntime: EditorAppMenuRuntime) {
   Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, tonalElevation = 2.dp) {
     Column {
       AnimatedVisibility(state.bottomExpanded) {
@@ -376,13 +360,14 @@ private fun BottomTools(state: IdeState) {
             BottomTool.TERMINAL -> Console(listOf("Terminal 后端未连接。", "连接本地 proot / chroot 终端后可执行命令。"))
             BottomTool.PROBLEMS -> Console(listOf("问题检查器尚未接入诊断数据源。"))
             BottomTool.ENGINE -> EnginePanel(state)
+            BottomTool.ACTIONS -> ActionRuntimePanel(menuRuntime)
           }
         }
       }
       Row(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
           BottomTool.entries.forEach { tool ->
-            FilterChip(state.bottomTool == tool && state.bottomExpanded, { state.bottomTool = tool; state.bottomExpanded = true }, label = { Text(when (tool) { BottomTool.BUILD -> "Build"; BottomTool.GIT -> "Git"; BottomTool.LOGCAT -> "Logcat"; BottomTool.TERMINAL -> "Terminal"; BottomTool.PROBLEMS -> "Problems"; BottomTool.ENGINE -> "Engine" }, style = MaterialTheme.typography.labelSmall) })
+            FilterChip(state.bottomTool == tool && state.bottomExpanded, { state.bottomTool = tool; state.bottomExpanded = true }, label = { Text(when (tool) { BottomTool.BUILD -> "Build"; BottomTool.GIT -> "Git"; BottomTool.LOGCAT -> "Logcat"; BottomTool.TERMINAL -> "Terminal"; BottomTool.PROBLEMS -> "Problems"; BottomTool.ENGINE -> "Engine"; BottomTool.ACTIONS -> "Actions" }, style = MaterialTheme.typography.labelSmall) })
           }
         }
         ToolButton(if (state.bottomExpanded) "⌄" else "⌃", "展开或收起") { state.bottomExpanded = !state.bottomExpanded }
@@ -401,37 +386,56 @@ private fun Console(lines: List<String>) {
 @Composable
 private fun EnginePanel(state: IdeState) {
   val scope = rememberCoroutineScope()
+
+  LaunchedEffect(state.engineRunRequest) {
+    if (state.engineRunRequest > 0) {
+      runPieceTreeBenchmark(state)
+    }
+  }
+
   Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
     Text("Piece Tree 大文本验证", style = MaterialTheme.typography.titleSmall)
     Text("保留原 Activity 的分块构建和有界窗口读取测试。", style = MaterialTheme.typography.bodySmall)
-    Button(enabled = !state.engineRunning, onClick = {
-      scope.launch {
-        state.engineRunning = true
-        state.engineReport = "正在执行…"
-        try {
-          state.engineReport = withContext(Dispatchers.Default) {
-            var report = ""
-            val elapsed = measureTimeMillis {
-              val builder = PieceTreeDocumentBuffer.Companion.Builder()
-              val chunk = "0123456789abcdef\n".repeat(3_855)
-              repeat(256) { builder.appendChunk(chunk) }
-              val document = builder.build()
-              try {
-                val stats = document.statistics()
-                val window = document.readWindow(document.lengthUtf16 / 2L, 4 * 1024)
-                report = "逻辑 UTF-16：" + stats.logicalUtf16Units + "\n保留 UTF-16：" + stats.retainedUtf16Units + "\n行数：" + stats.lineCount + "\nPiece：" + stats.pieceCount + "\n窗口长度：" + window.text.length
-              } finally { document.close() }
-            }
-            "耗时：" + elapsed + " ms\n" + report
-          }
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-          throw cancelled
-        } catch (failure: Exception) {
-          state.engineReport = "测试失败：" + failure.javaClass.simpleName + ": " + failure.message
-        } finally { state.engineRunning = false }
-      }
-    }) { Text(if (state.engineRunning) "运行中…" else "运行 16 MiB Piece Tree 测试") }
+    Button(
+      enabled = !state.engineRunning,
+      onClick = { scope.launch { runPieceTreeBenchmark(state) } },
+    ) { Text(if (state.engineRunning) "运行中…" else "运行 16 MiB Piece Tree 测试") }
     Text(state.engineReport, style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace))
+  }
+}
+
+private suspend fun runPieceTreeBenchmark(state: IdeState) {
+  if (state.engineRunning) return
+  state.engineRunning = true
+  state.engineReport = "正在执行…"
+  try {
+    state.engineReport = withContext(Dispatchers.Default) {
+      var report = ""
+      val elapsed = measureTimeMillis {
+        val builder = PieceTreeDocumentBuffer.Companion.Builder()
+        val chunk = "0123456789abcdef\\n".repeat(3_855)
+        repeat(256) { builder.appendChunk(chunk) }
+        val document = builder.build()
+        try {
+          val stats = document.statistics()
+          val window = document.readWindow(document.lengthUtf16 / 2L, 4 * 1024)
+          report = "逻辑 UTF-16：" + stats.logicalUtf16Units +
+            "\\n保留 UTF-16：" + stats.retainedUtf16Units +
+            "\\n行数：" + stats.lineCount +
+            "\\nPiece：" + stats.pieceCount +
+            "\\n窗口长度：" + window.text.length
+        } finally {
+          document.close()
+        }
+      }
+      "耗时：" + elapsed + " ms\\n" + report
+    }
+  } catch (cancelled: kotlinx.coroutines.CancellationException) {
+    throw cancelled
+  } catch (failure: Exception) {
+    state.engineReport = "测试失败：" + failure.javaClass.simpleName + ": " + failure.message
+  } finally {
+    state.engineRunning = false
   }
 }
 
