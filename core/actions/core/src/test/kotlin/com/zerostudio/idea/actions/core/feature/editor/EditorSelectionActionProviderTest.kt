@@ -31,6 +31,7 @@ class EditorSelectionActionProviderTest {
       handlers.map { it.definition.id.value },
     )
     assertTrue(handlers.all { it.definition.providerId == provider.id })
+    assertTrue(handlers.all { ActionSurface.DROPDOWN_MENU in it.definition.surfaces })
     assertTrue(handlers.all { it.definition.groupId?.value == "ide.editor.selection" })
     assertTrue(handlers.all { it.definition.surfaces.contains(ActionSurface.CONTEXT_MENU) })
   }
