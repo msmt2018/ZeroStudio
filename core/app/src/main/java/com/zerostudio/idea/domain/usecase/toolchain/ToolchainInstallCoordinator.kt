@@ -6,6 +6,7 @@
 package com.zerostudio.idea.domain.usecase.toolchain
 
 import android.content.Context
+import com.google.gson.annotations.SerializedName
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
@@ -54,15 +55,15 @@ enum class ToolchainDeploymentPhase(val label: String) {
 }
 
 data class ToolchainInstallOptions(
-  val jdkVersion: String,
-  val sdkApi: String,
-  val buildTools: String,
-  val ndkRevision: String,
-  val cmakeRevision: String,
-  val installGit: Boolean,
-  val installSsh: Boolean,
-  val applyNdkFix: Boolean,
-  val applyCmakePatch: Boolean
+  @SerializedName("jdkVersion") val jdkVersion: String,
+  @SerializedName("sdkApi") val sdkApi: String,
+  @SerializedName("buildTools") val buildTools: String,
+  @SerializedName("ndkRevision") val ndkRevision: String,
+  @SerializedName("cmakeRevision") val cmakeRevision: String,
+  @SerializedName("installGit") val installGit: Boolean,
+  @SerializedName("installSsh") val installSsh: Boolean,
+  @SerializedName("applyNdkFix") val applyNdkFix: Boolean,
+  @SerializedName("applyCmakePatch") val applyCmakePatch: Boolean
 )
 
 class ToolchainInstallCoordinator(context: Context) {
