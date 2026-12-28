@@ -36,7 +36,9 @@ application composition root and is closed by that owner.
 
 ## Status
 
-The initial immutable menu contribution contract and registry are implemented. The cascading
-renderer, typed entry DSL, Action Host integration, editor-app migration and complete UI/instrumented
-test coverage remain pending. No compile or instrumentation result is claimed until CI verifies
-the exact pull-request head.
+The immutable menu contribution contract and registry are implemented. The menu DSL now builds
+canonical `ActionTreeNode` values, including recursive groups and submenus, and the initial DSL
+instrumentation tests cover node shape, duplicate identities and revision validation. The
+cascading renderer, Action Host integration, editor-app migration, registry lifecycle tests and
+complete UI/instrumented test coverage remain pending. No compile or instrumentation result is
+claimed until CI verifies the exact branch head.
