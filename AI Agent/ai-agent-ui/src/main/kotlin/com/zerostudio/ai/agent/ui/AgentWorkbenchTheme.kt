@@ -22,6 +22,7 @@ object AgentWorkbenchDimensions {
     val itemSpacing = 8.dp
     val minimumTouchTarget = 48.dp
     val zero = 0.dp
+    val raisedElevation = 1.dp
     val space2 = 2.dp
     val space4 = 4.dp
     val space6 = 6.dp
