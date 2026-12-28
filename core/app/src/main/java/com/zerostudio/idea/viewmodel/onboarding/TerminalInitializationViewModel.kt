@@ -17,6 +17,7 @@ import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRuntimeSelection
 import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRuntimeRepository
 import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRuntimeCallbacks
 import me.zerostudio.rootfscatalog.RootfsCatalog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -422,6 +423,17 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
         )
       }
       return launch
+    } catch (cancelled: CancellationException) {
+      _uiState.update {
+        it.copy(
+          isPreparingRootfs = false,
+          sessionRequested = false,
+          deploymentPhase = DeploymentPhase.CANCELLED,
+          deploymentMessage = "Rootfs 部署已取消",
+          error = null,
+        )
+      }
+      throw cancelled
     } catch (failure: Throwable) {
       _uiState.update {
         it.copy(
@@ -439,7 +451,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     if (state.isPreparingRootfs || (state.sessionRequested && !state.rootfsReady)) return
     if (_terminalSession.value?.isRunning == true) return
     viewModelScope.launch {
-      runCatching {
+      runCatchingCancellable {
         val launch = prepareRootfs()
         createOnboardingSession(launch)
       }.onSuccess {
@@ -472,14 +484,14 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
   fun pauseTerminalSession(): Boolean {
     if (_terminalSession.value?.isRunning != true) return false
-    viewModelScope.launch { runCatching { terminalClient.pauseSession() } }
+    viewModelScope.launch { runCatchingCancellable { terminalClient.pauseSession() } }
     _terminalPaused.value = true
     return true
   }
 
   fun resumeTerminalSession(): Boolean {
     if (_terminalSession.value?.isRunning != true) return false
-    viewModelScope.launch { runCatching { terminalClient.resumeSession() } }
+    viewModelScope.launch { runCatchingCancellable { terminalClient.resumeSession() } }
     _terminalPaused.value = false
     return true
   }
@@ -553,16 +565,26 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     }
   }
 
+  private suspend fun <T> runCatchingCancellable(
+    block: suspend () -> T
+  ): Result<T> = try {
+    Result.success(block())
+  } catch (cancelled: CancellationException) {
+    throw cancelled
+  } catch (failure: Exception) {
+    Result.failure(failure)
+  }
+
   private fun startMonitoring() {
     if (monitorJob?.isActive == true) return
     monitorJob = viewModelScope.launch {
-      runCatching { recoverActiveDeployment() }
+      runCatchingCancellable { recoverActiveDeployment() }
         .onFailure { failure ->
           _uiState.update {
             it.copy(error = failure.message ?: "无法恢复 Runtime Rootfs 部署状态")
           }
         }
-      runCatching {
+      runCatchingCancellable {
         withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).listInstalled() }
       }.onSuccess {
         _uiState.update { it.copy(runtimeReady = true, error = null) }
@@ -585,7 +607,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       _uiState.update { it.copy(rootfsReady = false, isChecking = false) }
       return
     }
-    runCatching {
+    runCatchingCancellable {
       val ready = withContext(Dispatchers.IO) {
         RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null
       }
