@@ -15,6 +15,8 @@ on:
       - "AI Agent/ai-chat-context/**"
       - "AI Agent/ai-provider-api/**"
       - "AI Agent/ai-chat-provider-*/**"
+      - "core/app/src/main/java/com/zerostudio/idea/ai/agent/**"
+      - "core/app/src/test/java/com/zerostudio/idea/ai/agent/**"
       - "gradle/**"
       - "build-logic/**"
       - "settings.gradle.kts"
@@ -34,6 +36,8 @@ on:
       - "AI Agent/ai-chat-context/**"
       - "AI Agent/ai-provider-api/**"
       - "AI Agent/ai-chat-provider-*/**"
+      - "core/app/src/main/java/com/zerostudio/idea/ai/agent/**"
+      - "core/app/src/test/java/com/zerostudio/idea/ai/agent/**"
       - "gradle/**"
       - "build-logic/**"
       - "settings.gradle.kts"
@@ -85,6 +89,7 @@ jobs:
             :ai-agent:planner:compileKotlin \
             :ai-agent:agent-storage-android:assembleDebug \
             :ai-agent:application:assembleDebug \
+            :core:app:compileDebugUnitTestKotlin \
             :ai-agent:chat-provider-openai:compileKotlin \
             :ai-agent:chat-provider-anthropic:compileKotlin \
             :ai-agent:chat-provider-gemini:compileKotlin \
@@ -105,6 +110,7 @@ jobs:
             :ai-agent:planner:test \
             :ai-agent:agent-storage-android:testDebugUnitTest \
             :ai-agent:application:testDebugUnitTest \
+            :core:app:testDebugUnitTest \
             :ai-agent:chat-provider-openai:test \
             :ai-agent:chat-provider-anthropic:test \
             :ai-agent:chat-provider-gemini:test \
@@ -133,6 +139,8 @@ jobs:
             AI Agent/ai-agent-planner/build/test-results/
             AI Agent/ai-agent-storage-android/build/test-results/
             AI Agent/ai-agent-application/build/test-results/
+            core/app/build/reports/tests/
+            core/app/build/test-results/
             AI Agent/ai-chat-model/build/test-results/
             AI Agent/ai-chat-runtime/build/test-results/
             AI Agent/ai-chat-provider-openai/build/test-results/
