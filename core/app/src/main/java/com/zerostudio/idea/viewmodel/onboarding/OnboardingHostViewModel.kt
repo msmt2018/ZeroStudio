@@ -136,7 +136,13 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   private suspend fun persistCompletedInstallation(): Boolean = withContext(Dispatchers.IO) {
     if (!StartupStateStore.markSetupComplete(appContext)) return@withContext false
-    val current = installationRepository.state.first()
+    var current = installationRepository.state.first()
+    if (current.onboarding.requiredStepIds.isEmpty()) {
+      current = installationRepository.beginOnboarding(
+        requiredStepIds = REQUIRED_ONBOARDING_STEPS,
+        workflowVersion = ONBOARDING_WORKFLOW_VERSION
+      )
+    }
     installationRepository.updateOnboardingProgress(
       current.onboarding.copy(
         currentStepId = null,
