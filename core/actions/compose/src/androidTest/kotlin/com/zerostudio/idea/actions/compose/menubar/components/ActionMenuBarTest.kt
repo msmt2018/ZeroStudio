@@ -292,7 +292,7 @@ class ActionMenuBarTest {
 
         composeRule.onNodeWithText("View").performClick()
         composeRule.onNodeWithTag("first-focus-target")
-            .performSemanticsAction(SemanticsActions.RequestFocus)
+            .performSemanticsAction(SemanticsActions.RequestFocus) { action -> action.action?.invoke() }
         composeRule.onNodeWithTag("first-focus-target").performKeyInput {
             pressKey(Key.DirectionDown)
         }
@@ -370,7 +370,7 @@ class ActionMenuBarTest {
         composeRule.onNodeWithText("File").performClick()
         composeRule.onNodeWithText("Tools").performClick()
         composeRule.onNodeWithTag("child-first-focus")
-            .performSemanticsAction(SemanticsActions.RequestFocus)
+            .performSemanticsAction(SemanticsActions.RequestFocus) { action -> action.action?.invoke() }
         composeRule.onNodeWithTag("child-first-focus").performKeyInput {
             pressKey(Key.DirectionDown)
         }
