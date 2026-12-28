@@ -150,20 +150,23 @@ class CompositeTextEncodingRegistry(
       // Some Android/JVM charset providers expose aliases through unsupported provider hooks.
       // Canonical names remain authoritative; an unavailable alias set must not disable the
       // entire registry.
-      val aliases = java.util.TreeSet(String.CASE_INSENSITIVE_ORDER).apply {
-        val providerAliases = try {
-          charset.aliases()
-        } catch (_: UnsupportedOperationException) {
-          emptySet()
-        }
-        providerAliases.forEach { add(it) }
+      val aliases = java.util.TreeSet(String.CASE_INSENSITIVE_ORDER)
+      try {
+        charset.aliases().forEach { alias -> aliases.add(alias) }
+      } catch (_: UnsupportedOperationException) {
+        // Canonical names remain available when a provider does not expose aliases.
       }
       val canonical = id.canonicalName.uppercase()
       val unicode = canonical.startsWith("UTF-") || canonical.startsWith("UTF")
       val stateful = canonical.contains("2022") || canonical.contains("HZ-")
-      val encoder = charset.newEncoder()
-      val averageBytesPerCharacter = encoder.averageBytesPerChar()
-      val maximumBytesPerCharacter = encoder.maxBytesPerChar()
+      val metrics = try {
+        val encoder = charset.newEncoder()
+        encoder.averageBytesPerChar() to encoder.maxBytesPerChar()
+      } catch (_: UnsupportedOperationException) {
+        fallbackMetrics(canonical, unicode)
+      }
+      val averageBytesPerCharacter = metrics.first
+      val maximumBytesPerCharacter = metrics.second
       val family = when {
         unicode -> TextEncodingFamily.UNICODE
         stateful -> TextEncodingFamily.STATEFUL
@@ -221,6 +224,15 @@ class CompositeTextEncodingRegistry(
     charsetById.entries.firstOrNull {
       it.key.canonicalName.equals(id.canonicalName, ignoreCase = true)
     }?.value
+
+  private fun fallbackMetrics(canonicalName: String, unicode: Boolean): Pair<Float, Float> =
+    when {
+      canonicalName.startsWith("UTF-8") -> 3f to 4f
+      canonicalName.startsWith("UTF-16") -> 2f to 4f
+      canonicalName.startsWith("UTF-32") -> 4f to 4f
+      unicode -> 2f to 4f
+      else -> 1.5f to 4f
+    }
 
   private fun normalize(value: String): String =
     value.trim().replace('_', '-').replace(" ", "").lowercase()
