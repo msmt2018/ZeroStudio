@@ -74,8 +74,10 @@ fun OnboardingFlowScreen(
     onStepChanged(stepId)
   }
   val rootfsState by terminalViewModel.uiState.collectAsStateWithLifecycle()
-  val rootfsDistro = terminalViewModel.distros.first { it.id == rootfsState.selectedDistroId }
-  val rootfsSummary = "${rootfsState.selectedBackendId} · ${rootfsDistro.label} ${rootfsDistro.versionLabel(rootfsState.selectedVersion)}"
+  val rootfsDistro = terminalViewModel.distros.firstOrNull { it.id == rootfsState.selectedDistroId }
+  val rootfsSummary = rootfsDistro?.let { distro ->
+    "${rootfsState.selectedBackendId} · ${distro.label} ${distro.versionLabel(rootfsState.selectedVersion)}"
+  } ?: "尚未选择 Linux Rootfs"
   val hazeState = rememberZeroStudioHazeState()
   val scope = rememberCoroutineScope()
   var selectedToolchainOptions by remember {
