@@ -71,7 +71,7 @@ data: {"type":"response.completed","response":{"id":"resp_1","status":"completed
         assertTrue(events.any { it == ChatModelEvent.TextDelta("answer") })
         assertEquals(1, events.filterIsInstance<ChatModelEvent.ToolCall>().size)
         assertTrue(events.any { it is ChatModelEvent.Usage && it.inputTokens == 7L })
-        assertTrue(events.last() == ChatModelEvent.Completed("stop"))
+        assertTrue(events.last() == ChatModelEvent.Completed("tool_calls"))
     }
 
     @Test
