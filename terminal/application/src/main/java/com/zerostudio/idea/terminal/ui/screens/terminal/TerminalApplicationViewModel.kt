@@ -192,6 +192,18 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
         }
     }
 
+    fun renameSession(sessionId: String, title: String) {
+        val normalized = title.trim().take(64)
+        if (normalized.isBlank()) return
+        _state.update { current ->
+            current.copy(
+                sessions = current.sessions.map { session ->
+                    if (session.id == sessionId) session.copy(title = normalized) else session
+                },
+            )
+        }
+    }
+
     fun closeSession(sessionId: String) {
         val client = clients.remove(sessionId)
         client?.close()
