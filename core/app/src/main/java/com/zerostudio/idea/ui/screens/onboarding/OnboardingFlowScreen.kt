@@ -57,7 +57,7 @@ fun OnboardingFlowScreen(
   onClearCompletionError: () -> Unit,
   onStepChanged: (String) -> Unit,
   onStepCompleted: (String) -> Unit,
-  onToolchainOptionsConfirmed: suspend (ToolchainInstallOptions) -> Unit
+  onToolchainOptionsConfirmed: suspend (ToolchainInstallOptions) -> Boolean
 ) {
   val context = LocalContext.current
   val themeSettings = rememberZeroStudioThemeSettings()
@@ -204,8 +204,9 @@ fun OnboardingFlowScreen(
                   onNext = { options ->
                     selectedToolchainOptions = options
                     scope.launch {
-                      onToolchainOptionsConfirmed(options)
-                      pagerState.animateScrollToPage(4)
+                      if (onToolchainOptionsConfirmed(options)) {
+                        pagerState.animateScrollToPage(4)
+                      }
                     }
                   },
                   onTelemetry = { telemetryLabel = it }
