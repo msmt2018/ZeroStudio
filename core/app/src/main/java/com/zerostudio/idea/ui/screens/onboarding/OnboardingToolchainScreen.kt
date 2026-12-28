@@ -82,6 +82,7 @@ import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 fun OnboardingToolchainScreen(
   setupViewModel: ToolchainInstallViewModel,
   initialOptions: ToolchainInstallOptions,
+  errorMessage: String?,
   onPrevious: () -> Unit,
   onNext: (ToolchainInstallOptions) -> Unit,
   onTelemetry: (String) -> Unit
@@ -261,6 +262,15 @@ fun OnboardingToolchainScreen(
       onSelectJava = setupViewModel::selectSdkmanJavaVersion
     )
 
+    }
+
+    if (!errorMessage.isNullOrBlank()) {
+      Text(
+        text = errorMessage,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+      )
     }
 
     Row(
