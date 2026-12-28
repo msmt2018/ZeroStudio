@@ -20,6 +20,7 @@ import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallationEngine
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import java.io.File
+import java.util.ArrayDeque
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
