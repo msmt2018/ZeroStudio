@@ -10,8 +10,11 @@ import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -20,6 +23,10 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import android.content.Context
 import android.content.ClipboardManager
+
+sealed interface TerminalUiEffect {
+    data object ExitRequested : TerminalUiEffect
+}
 
 data class TerminalUiSession(
     val id: String,
@@ -63,6 +70,8 @@ class TerminalApplicationViewModel(application: Application) :
 
     private val _state = MutableStateFlow(TerminalScreenState())
     val state: StateFlow<TerminalScreenState> = _state.asStateFlow()
+    private val _effects = MutableSharedFlow<TerminalUiEffect>(extraBufferCapacity = 1)
+    val effects: SharedFlow<TerminalUiEffect> = _effects.asSharedFlow()
 
     init {
         refreshRootfs()
@@ -279,6 +288,7 @@ class TerminalApplicationViewModel(application: Application) :
                 startSession(afterStarted = { closeSession(selectedId) })
             } else {
                 closeSession(selectedId)
+                _effects.tryEmit(TerminalUiEffect.ExitRequested)
             }
             return
         }
