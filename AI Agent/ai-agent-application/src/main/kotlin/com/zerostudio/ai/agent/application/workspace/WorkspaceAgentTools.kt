@@ -328,8 +328,7 @@ class WorkspaceAgentTools(
                     currentCoroutineContext().ensureActive()
                     val path = iterator.next()
                     if (path == start) continue
-                    val name = path.fileName?.toString() ?: continue
-                    if (path.any { segment -> segment.toString() in IGNORED_DIRECTORIES }) continue
+                    if (start.relativize(path).any { segment -> segment.toString() in IGNORED_DIRECTORIES }) continue
                     if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) continue
                     if (++scannedFiles > MAX_SEARCH_FILES) {
                         truncated = true
