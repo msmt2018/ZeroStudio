@@ -58,6 +58,8 @@ class PieceTreeEditorDocument(
   ),
 ) : EditorDocument, LargeDocumentAccess {
   private val lock = ReentrantLock()
+  /** Public API version; Piece Tree maintains a separate internal mutation version. */
+  private var logicalVersion = DocumentVersion(storage.version.toLong())
   private data class ChangeListenerRegistration(
     val listener: DocumentChangeListener,
     val afterVersion: DocumentVersion,
@@ -91,7 +93,7 @@ class PieceTreeEditorDocument(
   }
 
   override val version: DocumentVersion
-    get() = lock.withLock { ensureOpen(); DocumentVersion(storage.version.toLong()) }
+    get() = lock.withLock { ensureOpen(); logicalVersion }
 
   override val byteLength: Long
     get() = lock.withLock { ensureOpen(); storage.createUtf8CoordinateIndex().byteLength }
@@ -142,11 +144,10 @@ class PieceTreeEditorDocument(
   ): DocumentVersion {
     val captured = lock.withLock {
       ensureOpen()
-      storage.snapshot() to storage.bom
+      Triple(storage.snapshot(), storage.bom, logicalVersion)
     }
-    return DocumentVersion(
-      storage.writeSnapshotTo(captured.first, output, charset, includeBom, captured.second).toLong(),
-    )
+    storage.writeSnapshotTo(captured.first, output, charset, includeBom, captured.second)
+    return captured.third
   }
 
   override suspend fun storageStatistics(): com.zerostudio.idea.editor.api.document.DocumentStorageStatistics =
@@ -161,7 +162,7 @@ class PieceTreeEditorDocument(
         cachedPageBytes = cache.cachedBytes,
         cachedPageCount = cache.cachedPageCount,
         pieceCount = tree.pieceCount,
-        version = DocumentVersion(tree.version.toLong()),
+        version = logicalVersion,
       )
     }
 
@@ -180,13 +181,13 @@ class PieceTreeEditorDocument(
 
   override fun snapshot() = lock.withLock {
     ensureOpen()
-    storage.createEditorSnapshot(id, metadata)
+    storage.createEditorSnapshot(id, metadata, logicalVersion)
   }
 
   override fun addChangeListener(listener: DocumentChangeListener): DocumentChangeSubscription {
     val registration = lock.withLock {
       ensureOpen()
-      ChangeListenerRegistration(listener, DocumentVersion(storage.version.toLong()))
+      ChangeListenerRegistration(listener, logicalVersion)
         .also { listeners.add(it) }
     }
     return object : DocumentChangeSubscription {
@@ -202,7 +203,7 @@ class PieceTreeEditorDocument(
   ): CommittedDocumentTransactionSubscription {
     val registration = lock.withLock {
       ensureOpen()
-      CommittedListenerRegistration(listener, DocumentVersion(storage.version.toLong()))
+      CommittedListenerRegistration(listener, logicalVersion)
         .also { committedListeners.add(it) }
     }
     return object : CommittedDocumentTransactionSubscription {
@@ -244,7 +245,7 @@ class PieceTreeEditorDocument(
   }
 
   private fun applyTransactionLocked(transaction: EditTransaction): EditApplyResult {
-    val currentVersion = DocumentVersion(storage.version.toLong())
+    val currentVersion = logicalVersion
     if (transaction.expectedVersion != currentVersion) {
       return EditApplyResult.VersionConflict(transaction.expectedVersion, currentVersion)
     }
@@ -261,19 +262,22 @@ class PieceTreeEditorDocument(
           },
         )
       }
+      val nextVersion = DocumentVersion(Math.addExact(currentVersion.value, 1L))
+      val internalStorageVersion = storage.version
       val receipt = storage.applyByteEdits(
-        expectedVersion = Math.toIntExact(transaction.expectedVersion.value),
+        expectedVersion = internalStorageVersion,
         edits = transaction.edits,
       ) ?: return EditApplyResult.VersionConflict(
         transaction.expectedVersion,
-        DocumentVersion(storage.version.toLong()),
+        logicalVersion,
       )
+      logicalVersion = nextVersion
       rememberHistoryCheckpointLocked()
       EditApplyResult.Applied(
         EditResult(
           documentId = id,
           previousVersion = currentVersion,
-          newVersion = DocumentVersion(receipt.version.toLong()),
+          newVersion = nextVersion,
           changedRanges = changedRangesAfterCommit,
         ),
       )
@@ -293,13 +297,14 @@ class PieceTreeEditorDocument(
   private fun navigateHistory(undo: Boolean): HistoryOperationResult {
     val result = lock.withLock {
       ensureOpen()
-      val previousVersion = DocumentVersion(storage.version.toLong())
+      val previousVersion = logicalVersion
+      val nextVersion = DocumentVersion(Math.addExact(previousVersion.value, 1L))
       val changed = if (undo) storage.undo() else storage.redo()
       if (!changed) {
         return HistoryOperationResult.Unavailable(previousVersion)
       }
+      logicalVersion = nextVersion
       rememberHistoryCheckpointLocked()
-      val nextVersion = DocumentVersion(storage.version.toLong())
       val nextLength = storage.createUtf8CoordinateIndex().byteLength
       val changedRanges = if (nextLength > 0L) {
         listOf(TextRange(TextOffset(0L), TextOffset(nextLength)))
@@ -327,7 +332,7 @@ class PieceTreeEditorDocument(
   override suspend fun save(): SaveResult {
     val captured = lock.withLock {
       ensureOpen()
-      val snapshot = storage.createEditorSnapshot(id, metadata)
+      val snapshot = storage.createEditorSnapshot(id, metadata, logicalVersion)
       val checkpoint = storage.captureHistoryCheckpoint()
       snapshot to checkpoint
     }
@@ -372,7 +377,7 @@ class PieceTreeEditorDocument(
 
   private fun rememberHistoryCheckpointLocked() {
     val checkpoint = storage.captureHistoryCheckpoint()
-    historyCheckpoints[DocumentVersion(checkpoint.documentVersion.toLong())] = checkpoint
+    historyCheckpoints[logicalVersion] = checkpoint
     val iterator = historyCheckpoints.entries.iterator()
     while (iterator.hasNext()) {
       val entry = iterator.next()
@@ -448,7 +453,7 @@ class PieceTreeEditorDocument(
         ensureOpen()
         val state = storage.historyState
         DocumentHistoryState(
-          documentVersion = DocumentVersion(state.documentVersion.toLong()),
+          documentVersion = logicalVersion,
           currentPosition = HistoryPosition(state.currentPosition),
           savePointPosition = state.savePointPosition?.let(::HistoryPosition),
           undoStepCount = state.undoStepCount,
@@ -471,7 +476,7 @@ class PieceTreeEditorDocument(
       require(label.isNotBlank())
       val baseVersion = lock.withLock {
         ensureOpen()
-        DocumentVersion(storage.version.toLong())
+        logicalVersion
       }
       return PieceTreeEditGroup(label, baseVersion)
     }
