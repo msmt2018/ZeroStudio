@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -51,6 +50,8 @@ import com.zerostudio.idea.startup.bootstrap.StartupViewModel
 import com.zerostudio.idea.ui.screens.onboarding.OnboardingFlowScreen
 import com.zerostudio.idea.ui.screens.home.MainHomeScreenState
 import com.zerostudio.idea.ui.screens.startup.StartupRootScreen
+import com.zerostudio.idea.ui.screens.startup.StartupLoadingScreen
+import com.zerostudio.idea.ui.screens.recovery.RecoveryScreen
 import com.zerostudio.idea.utils.DialogUtils
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.flashInfo
@@ -241,14 +242,14 @@ class MainActivity : EdgeToEdgeIDEActivity() {
               }
             },
             recovery = {
-              StartupRecoveryScreen(
+              RecoveryScreen(
                 message = startup.initializationFailure
                   ?: "安装状态或关键组件完整性验证失败。请重新执行环境检查与修复流程。",
                 onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery
               )
             },
             migration = {
-              StartupRecoveryScreen(
+              RecoveryScreen(
                 message = "安装状态需要迁移。请重新执行引导流程以建立当前版本所需的安装状态。",
                 onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery
               )
@@ -288,43 +289,6 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
   fun openProject(root: File) {
     viewModel.openProject(this, root)
-  }
-
-  @Composable
-  private fun StartupLoadingScreen() {
-    Box(
-      modifier = Modifier.fillMaxSize(),
-      contentAlignment = Alignment.Center
-    ) {
-      Text("正在恢复 ZeroStudio…", style = MaterialTheme.typography.bodyMedium)
-    }
-  }
-
-  @Composable
-  private fun StartupMessageScreen(title: String, message: String) {
-    Column(
-      modifier = Modifier.fillMaxSize().padding(24.dp),
-      verticalArrangement = Arrangement.spacedBy(12.dp),
-      horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-      Text(title, style = MaterialTheme.typography.titleLarge)
-      Text(message, style = MaterialTheme.typography.bodyMedium)
-    }
-  }
-
-  @Composable
-  private fun StartupRecoveryScreen(message: String, onResumeOnboarding: () -> Unit) {
-    Column(
-      modifier = Modifier.fillMaxSize().padding(24.dp),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
-      horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-      Text("ZeroStudio 需要恢复", style = MaterialTheme.typography.titleLarge)
-      Text(message, style = MaterialTheme.typography.bodyMedium)
-      Button(onClick = onResumeOnboarding) {
-        Text("重新执行环境修复流程")
-      }
-    }
   }
 
   @Composable
