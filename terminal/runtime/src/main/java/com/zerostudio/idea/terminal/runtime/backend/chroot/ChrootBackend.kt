@@ -497,7 +497,7 @@ class ChrootBackend(
         val HOST_ONLY_ENVIRONMENT_KEYS = setOf(
             "HOME", "PATH", "LD_LIBRARY_PATH", "TMPDIR", "PREFIX", "BIN",
             "TERMIX_PREFIX", "NATIVE_LIB_DIR", "LINKER", "PROOT_LOADER",
-            "PROOT_LOADER_32", "PROOT_TMP_DIR", "PROROOT_TMP_DIR",
+            "PROOT_LOADER_32", "PROOT_TMP_DIR", "PROROOT_TMP_DIR", "PROROOT_RUNTIME_DIR", "PKG_PATH",
         )
     }
 }
