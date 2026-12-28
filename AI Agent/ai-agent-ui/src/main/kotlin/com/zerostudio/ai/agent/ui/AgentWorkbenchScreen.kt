@@ -44,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 
 /**
  * Embedded Agent chat panel. Navigation between IDE tool windows remains the host IDE's
@@ -350,7 +349,7 @@ private fun Composer(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
+        tonalElevation = AgentWorkbenchDimensions.raisedElevation,
     ) {
         Column(
             modifier = Modifier.padding(AgentWorkbenchDimensions.contentPadding),
