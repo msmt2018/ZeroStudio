@@ -72,7 +72,13 @@ class ProrootBackend(
             args.addAll(listOf("-b", rootfsTmp.path + ":/dev/shm"))
             if (File("/proc/self/fd").exists()) args.addAll(listOf("-b", "/proc/self/fd:/dev/fd"))
 
-            val shell = resolveGuestShell(rootfs)
+            val bootstrapShell = resolveGuestShell(rootfs)
+            val requestedShell = request.environment
+                .firstOrNull { it.startsWith("TERMIX_SHELL=") }
+                ?.substringAfter('=')
+            val guestShell = resolveInteractiveShell(rootfs, requestedShell)
+            val safeSessionId = request.sessionId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+            val sessionEnvironmentFile = File(devEnvironment, "env.d/sessions/$safeSessionId.sh")
             val bootstrap = buildString {
                 appendLine("set -eu")
                 appendLine("export HOME=\"\${'$'}{TERMIX_ROOTFS_HOME:-/root}\"")
@@ -85,10 +91,10 @@ class ProrootBackend(
                 appendLine("if [ \"\${'$'}#\" -gt 0 ]; then [ \"\${'$'}1\" = \"--\" ] && shift; exec \"\${'$'}@\"; fi")
                 appendLine("exec \"\${'$'}TERMIX_GUEST_SHELL\" -l")
             }
-            env.add("TERMIX_GUEST_SHELL=" + shell)
+            env.add("TERMIX_GUEST_SHELL=" + guestShell)
             val command = buildList {
                 addAll(args)
-                add(shell)
+                add(bootstrapShell)
                 add("-lc")
                 add(bootstrap)
                 add("zerostudio")
@@ -108,6 +114,9 @@ class ProrootBackend(
                     if (temp.exists() && !temp.deleteRecursively()) {
                         throw TerminalBackendException.RuntimeUnavailable("Unable to remove PRORoot temporary directory")
                     }
+                    if (sessionEnvironmentFile.exists() && !sessionEnvironmentFile.delete()) {
+                        throw TerminalBackendException.RuntimeUnavailable("Unable to remove terminal session environment snapshot")
+                    }
                 },
             )
         } catch (error: Throwable) {
@@ -120,6 +129,21 @@ class ProrootBackend(
         listOf("/bin/bash", "/usr/bin/bash", "/bin/sh", "/usr/bin/sh")
             .firstOrNull { File(rootfs, it.removePrefix("/")).canExecute() }
             ?: throw TerminalBackendException.InvalidRootfs("Rootfs has no executable guest shell")
+
+    private fun resolveInteractiveShell(rootfs: File, requestedPath: String?): String {
+        val path = requestedPath?.takeIf(String::isNotBlank) ?: "/bin/bash"
+        if (!path.startsWith("/") || '\u0000' in path || path.split('/').any { it == ".." }) {
+            throw TerminalBackendException.InvalidArguments("Guest shell path must be a safe absolute path")
+        }
+        val root = rootfs.canonicalFile
+        val executable = File(root, path.removePrefix("/")).canonicalFile
+        if (!executable.path.startsWith(root.path + File.separator) ||
+            !executable.isFile || !executable.canExecute()
+        ) {
+            throw TerminalBackendException.InvalidRootfs("Selected guest shell is not executable: $path")
+        }
+        return path
+    }
 
     private fun validateGuestDirectory(rootfs: File, path: String): String {
         if (!path.startsWith("/") || '\u0000' in path || path.split('/').any { it == ".." }) {
