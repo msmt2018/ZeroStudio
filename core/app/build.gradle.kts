@@ -231,7 +231,6 @@ configurations.all {
 
 dependencies {
   implementation(libs.androidx.datastore.preferences)
-  implementation(libs.androidx.splashscreen)
   baselineProfile(projects.core.app.baselineprofile)
   implementation(libs.androidx.profileinstaller)
   implementation(libs.androidx.work.ktx)
