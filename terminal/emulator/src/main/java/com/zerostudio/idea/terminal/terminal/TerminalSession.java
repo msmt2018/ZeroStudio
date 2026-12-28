@@ -381,29 +381,36 @@ public final class TerminalSession extends TerminalOutput {
 
         if (processId > 0) {
             try {
-                Os.kill(processId, OsConstants.SIGKILL);
-            } catch (ErrnoException ignored) {
-                // The child may have exited between startup failure and rollback.
+                Os.kill(-processId, OsConstants.SIGKILL);
+            } catch (ErrnoException groupFailure) {
+                try {
+                    Os.kill(processId, OsConstants.SIGKILL);
+                } catch (ErrnoException ignored) {
+                    // The child may have exited between startup failure and rollback.
+                }
             }
         } else if (terminalFileDescriptor >= 0 && terminalInput == null) {
             // No Java stream took ownership of the raw descriptor.
             JNI.close(terminalFileDescriptor);
         }
 
-        final Thread inputReader = inputReaderStarted ? mInputReaderThread : null;
-        final Thread outputWriter = outputWriterStarted ? mOutputWriterThread : null;
-        final Thread processWaiter = processWaiterStarted ? mProcessWaiterThread : null;
+        final Thread inputReader = mInputReaderThread;
+        final Thread outputWriter = mOutputWriterThread;
+        final Thread processWaiter = mProcessWaiterThread;
+        final boolean joinInputReader = inputReaderStarted;
+        final boolean joinOutputWriter = outputWriterStarted;
+        final boolean joinProcessWaiter = processWaiterStarted;
         final int childPid = processId;
         Thread reaper = new Thread("TermSessionStartupRollback[pid=" + childPid + "]") {
             @Override
             public void run() {
-                if (processWaiter != null) {
+                if (joinProcessWaiter && processWaiter != null) {
                     joinUninterruptibly(processWaiter);
                 } else if (childPid > 0) {
                     JNI.waitFor(childPid);
                 }
-                if (inputReader != null) joinUninterruptibly(inputReader);
-                if (outputWriter != null) joinUninterruptibly(outputWriter);
+                if (joinInputReader && inputReader != null) joinUninterruptibly(inputReader);
+                if (joinOutputWriter && outputWriter != null) joinUninterruptibly(outputWriter);
 
                 synchronized (TerminalSession.this) {
                     if (mInputReaderThread == inputReader) mInputReaderThread = null;
