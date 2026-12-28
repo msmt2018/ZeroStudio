@@ -100,6 +100,22 @@ class DataStoreInstallationStateRepository(
     return state.first()
   }
 
+  override suspend fun recordOnboardingStep(
+    currentStepId: String,
+    completedStepId: String?
+  ): InstallationState {
+    store.edit { preferences ->
+      val completed = decodeSet(preferences[Keys.COMPLETED_STEPS].orEmpty()).toMutableSet()
+      completedStepId?.trim()?.takeIf(String::isNotEmpty)?.let(completed::add)
+      preferences[Keys.PHASE] = InstallationPhase.ONBOARDING_IN_PROGRESS.name
+      preferences[Keys.CURRENT_STEP] = currentStepId
+      preferences[Keys.COMPLETED_STEPS] = encodeSet(completed)
+      preferences[Keys.UPDATED_AT] = System.currentTimeMillis()
+      preferences[Keys.APP_VERSION_CODE] = appVersionCode
+    }
+    return state.first()
+  }
+
   override suspend fun markOnboardingInterrupted(
     failure: InstallationFailure
   ): InstallationState {
