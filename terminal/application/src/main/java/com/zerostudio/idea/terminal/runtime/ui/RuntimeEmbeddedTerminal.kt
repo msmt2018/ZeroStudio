@@ -406,6 +406,9 @@ class RuntimeEmbeddedTerminalClient(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         val id = sessionId
+        terminalView = null
+        virtualKeysView = null
+
         // Release local backpressure first. The event collector may be blocked
         // writing into the bounded pipe while the emulator is not consuming it.
         // Closing both ends makes that write fail and allows cancellation to join.
@@ -418,10 +421,15 @@ class RuntimeEmbeddedTerminalClient(
                 // while holding the lifecycle lock before joining the collector.
                 runCatching { outputWriter?.close() }
                 runCatching { outputReader?.close() }
+
                 eventJob?.cancelAndJoin()
-                session?.takeIf { it.isRunning }?.let { current ->
-                    runCatching { current.finishExternalSession(125) }
+                eventJob = null
+
+                val currentSession = session
+                if (currentSession?.isRunning == true) {
+                    runCatching { currentSession.finishExternalSession(125) }
                 }
+
                 withContext(Dispatchers.Main.immediate) {
                     activeMediaPlayers.toList().forEach { player ->
                         if (activeMediaPlayers.remove(player)) {
@@ -429,11 +437,17 @@ class RuntimeEmbeddedTerminalClient(
                         }
                     }
                 }
+
                 if (id != null) {
                     runCatching { runtime.stopSession(id) }
                     runCatching { runtime.unsubscribe(id) }
                     runtime.releaseSessionEvents(id)
                 }
+
+                session = null
+                sessionId = null
+                outputReader = null
+                outputWriter = null
                 runtime.close()
                 scope.cancel()
             }
