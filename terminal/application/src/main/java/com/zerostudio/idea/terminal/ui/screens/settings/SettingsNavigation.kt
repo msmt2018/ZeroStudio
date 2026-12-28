@@ -156,8 +156,8 @@ fun Settings(navController: NavController, viewModel: TerminalSettingsViewModel)
                             ) {
                                 when (detailPage) {
                                     SettingsPage.TERMINAL -> TerminalSettings(viewModel)
-                                    SettingsPage.KEYBOARD -> KeyboardSettings()
-                                    SettingsPage.APPEARANCE -> AppearanceSettings()
+                                    SettingsPage.KEYBOARD -> KeyboardSettings(viewModel)
+                                    SettingsPage.APPEARANCE -> AppearanceSettings(viewModel)
                                     SettingsPage.PERMISSIONS -> PermissionSettings()
                                     SettingsPage.ABOUT -> AboutTermix(updater)
                                 }
