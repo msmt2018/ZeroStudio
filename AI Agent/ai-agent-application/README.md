@@ -65,6 +65,7 @@ When the host can resolve open editor documents, it can provide
 The Agent application defines a host-neutral SPI rather than depending on the current Editor API
 module, whose implementation sources are not yet available on this branch:
 
+- `editor.list_open_documents`: returns at most 100 open-document metadata records (workspace-relative ID, display name, version and last-modified timestamp), requires `editor.read`, and does not expose file content.
 - `editor.read_document`: reads a bounded UTF-8 byte range from an immutable host snapshot
   (64 KiB maximum per call); the snapshot is always closed after the read.
 - `editor.apply_edits`: submits at most 32 non-overlapping byte-range edits and 64 KiB of
