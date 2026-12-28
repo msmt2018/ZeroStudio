@@ -21,10 +21,11 @@ and durable Room stores without binding the platform to one provider or one feat
 1. Build the configured model gateway and permission-profile/audit implementations.
 2. Construct host adapters for the active project, editor, terminal, Gradle, Git, and other
    capabilities that are actually available.
-3. Pass initially available tools through `AgentApplicationDependencies.tools`, and pass the
-   editor document adapter through `editorDocumentResolver`.
-4. Create the component, register any remaining feature tools, and then call
-   `recoverAfterToolRegistration()` after the complete tool registry is ready.
+3. For the IDE host, call `IdeAgentRuntimeFactory.create(...)`. It adds the project-model
+   workspace tools and uses the same `IdeAgentWorkspaceBindings` for editor document resolution.
+   Additional feature tools remain supplied through `AgentApplicationDependencies.tools`.
+4. Register any remaining feature tools, then call `recoverAfterToolRegistration()` only after
+   the complete tool registry is ready.
 5. Keep the component alive for the application/session owner and call `close()` on teardown.
 
 Recovery is intentionally not triggered from `IDEApplication.onCreate()`: that lifecycle point
@@ -70,10 +71,9 @@ The currently implemented read-only tools are:
 
 All three tools require `workspace.read`, validate the exact active workspace identity, resolve
 relative paths within the canonical project root, and return bounded structured results. They
-are registered by passing `IdeAgentWorkspaceBindings.workspaceTools()` in
-`AgentApplicationDependencies.tools`. They are not injected through a
-`WorkspaceRootResolver` or `WorkspaceContentReader` API; those are not part of the current
-application dependency contract.
+are registered by `IdeAgentRuntimeFactory`; hosts must not supply replacement tools with the
+same reserved IDs. They are not injected through a `WorkspaceRootResolver` or
+`WorkspaceContentReader` API; those are not part of the current application dependency contract.
 
 The current `core/projects` APIs do not expose a general SAF document-tree search contract.
 SAF-backed project access must be added through the project model/service boundary before an
@@ -110,6 +110,8 @@ documents read-only: the legacy Sora host does not yet expose an atomic, version
 multi-edit transaction. The `editor.apply_edits` tool therefore rejects edits from this host
 adapter rather than mutating a widget or risking partial writes.
 
-Pass one `IdeAgentWorkspaceBindings` instance as
-`AgentApplicationDependencies.editorDocumentResolver`, and pass its
-`workspaceTools()` result through `AgentApplicationDependencies.tools`.
+For custom composition, pass one `IdeAgentWorkspaceBindings` instance as
+`AgentApplicationDependencies.editorDocumentResolver`, and pass its `workspaceTools()` result
+through `AgentApplicationDependencies.tools`. The standard IDE path should use
+`IdeAgentRuntimeFactory.create(...)` so the workspace and editor adapters share one binding
+instance and workspace tool IDs cannot be accidentally registered twice.
