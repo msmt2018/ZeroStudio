@@ -18,11 +18,6 @@ extensions.configure<ApplicationExtension> {
         consumerProguardFiles("consumer-rules.pro")
     }
 
-    defaultConfig {
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        consumerProguardFiles("consumer-rules.pro")
-    }
-
     buildFeatures {
         buildConfig = true
         viewBinding = true
