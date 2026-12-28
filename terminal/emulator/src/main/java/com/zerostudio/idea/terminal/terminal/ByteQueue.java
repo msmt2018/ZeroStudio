@@ -13,8 +13,9 @@ final class ByteQueue {
     }
 
     public synchronized void close() {
+        if (!mOpen) return;
         mOpen = false;
-        notify();
+        notifyAll();
     }
 
     public synchronized int read(byte[] buffer, boolean block) {
@@ -23,7 +24,8 @@ final class ByteQueue {
                 try {
                     wait();
                 } catch (InterruptedException e) {
-                    // Ignore.
+                    Thread.currentThread().interrupt();
+                    return -1;
                 }
             } else {
                 return 0;
@@ -57,9 +59,9 @@ final class ByteQueue {
      * Returns whether the output was totally written, false if it was closed before.
      */
     public boolean write(byte[] buffer, int offset, int lengthToWrite) {
-        if (lengthToWrite + offset > buffer.length) {
-            throw new IllegalArgumentException("length + offset > buffer.length");
-        } else if (lengthToWrite <= 0) {
+        if (offset < 0 || lengthToWrite < 0 || offset > buffer.length - lengthToWrite) {
+            throw new IndexOutOfBoundsException("Invalid offset/length");
+        } else if (lengthToWrite == 0) {
             throw new IllegalArgumentException("length <= 0");
         }
 
@@ -71,7 +73,8 @@ final class ByteQueue {
                     try {
                         wait();
                     } catch (InterruptedException e) {
-                        // Ignore.
+                        Thread.currentThread().interrupt();
+                        return false;
                     }
                 }
                 if (!mOpen) return false;
