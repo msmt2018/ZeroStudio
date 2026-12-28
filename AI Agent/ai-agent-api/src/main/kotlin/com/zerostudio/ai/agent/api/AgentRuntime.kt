@@ -47,4 +47,7 @@ data class AgentPermissionResult(
 
 interface AgentPermissionGate {
     suspend fun evaluate(request: AgentPermissionRequest): AgentPermissionResult
+
+    /** Records the user's final decision for a previously requested approval, when supported. */
+    suspend fun recordApproval(approvalId: String, approved: Boolean, reason: String? = null) = Unit
 }
