@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -77,7 +78,6 @@ import com.zerostudio.idea.terminal.R
 import com.zerostudio.idea.terminal.resources.drawables
 import com.zerostudio.idea.terminal.resources.string
 import com.zerostudio.idea.terminal.resources.strings
-import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import me.zerostudio.rootfscatalog.RootfsCatalog
 import com.zerostudio.idea.terminal.ui.components.TerminalEnvironmentSegmentedSelector
@@ -100,7 +100,7 @@ private enum class SettingsPage(val title: Int, val summary: Int) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Settings(navController: NavController) {
+fun Settings(navController: NavController, viewModel: TerminalSettingsViewModel) {
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val context = LocalContext.current
     val updater = remember(context) { GitHubAppUpdater.from(context) }
@@ -155,7 +155,7 @@ fun Settings(navController: NavController) {
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 when (detailPage) {
-                                    SettingsPage.TERMINAL -> TerminalSettings()
+                                    SettingsPage.TERMINAL -> TerminalSettings(viewModel)
                                     SettingsPage.KEYBOARD -> KeyboardSettings()
                                     SettingsPage.APPEARANCE -> AppearanceSettings()
                                     SettingsPage.PERMISSIONS -> PermissionSettings()
@@ -272,20 +272,12 @@ private enum class TerminalSetting(val title: Int) {
 }
 
 @Composable
-private fun TerminalSettings() {
+private fun TerminalSettings(viewModel: TerminalSettingsViewModel) {
     var editing by rememberSaveable { mutableStateOf<TerminalSetting?>(null) }
-    var mode by remember { mutableIntStateOf(Settings.working_Mode) }
-    var shell by remember { mutableIntStateOf(Settings.default_shell) }
-    var runtimeBackend by remember { mutableStateOf(Settings.rootfs_execution_backend) }
-    var closeBehavior by remember { mutableIntStateOf(Settings.close_last_session_behavior) }
+    val settings by viewModel.state.collectAsState()
     val context = LocalContext.current
-    var scrollback by remember { mutableIntStateOf(Settings.scrollback_lines) }
-    var linuxVersion by remember { mutableStateOf(Settings.linux_distribution_version) }
-    var debianVersion by remember { mutableStateOf(Settings.debian_distribution_version) }
-    var useCustomRootfsUrl by remember { mutableStateOf(Settings.use_custom_rootfs_url) }
-    var customRootfsUrl by remember { mutableStateOf(Settings.custom_rootfs_url) }
-    val environment = terminalEnvironmentFromWorkingMode(mode)
-    val root = workingModeIsRoot(mode)
+    val environment = terminalEnvironmentFromWorkingMode(settings.workingMode)
+    val root = workingModeIsRoot(settings.workingMode)
     val environmentName = stringResource(environment.labelRes)
     val format = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
     val rootfsCatalogEntries = remember(context) {
@@ -320,31 +312,29 @@ private fun TerminalSettings() {
             value = if (root) stringResource(strings.settings_root_environment, environmentName) else environmentName,
             onClick = { editing = TerminalSetting.ENVIRONMENT },
         )
-        SettingsLink(title = stringResource(TerminalSetting.SHELL.title), value = shellName(shell)) {
+        SettingsLink(title = stringResource(TerminalSetting.SHELL.title), value = shellName(settings.defaultShell)) {
             editing = TerminalSetting.SHELL
         }
     }
 
     PreferenceGroup(heading = "Linux Rootfs 运行后端") {
         Column(Modifier.selectableGroup()) {
-            SettingsChoice("PRoot", "默认后端。兼容范围广，普通用户态运行，不需要 Android Root。", runtimeBackend == "proot") {
-                runtimeBackend = "proot"
-                Settings.rootfs_execution_backend = runtimeBackend
+            SettingsChoice("PRoot", "默认后端。兼容范围广，普通用户态运行，不需要 Android Root。", settings.rootfsExecutionBackend == "proot") {
+                viewModel.setRootfsExecutionBackend("proot")
             }
             SettingsChoice(
                 "proroot",
                 if (Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")) "ARM64 专用；通过 SHA-256 校验的上游 v1.2.8 二进制。" else "当前设备不支持：需要 Android 8.0+ 和 arm64-v8a。",
-                runtimeBackend == "proroot",
+                settings.rootfsExecutionBackend == "proroot",
             ) {
                 if (Build.VERSION.SDK_INT >= 26 && Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
-                    runtimeBackend = "proroot"
-                    Settings.rootfs_execution_backend = runtimeBackend
+                    viewModel.setRootfsExecutionBackend("proroot")
                 }
             }
             SettingsChoice(
                 "chroot",
                 "需要设备已获得 Android Root；当前运行链路尚未完成隔离挂载与审计，暂不可选。",
-                runtimeBackend == "chroot",
+                settings.rootfsExecutionBackend == "chroot",
                 enabled = false,
             ) {}
         }
@@ -359,10 +349,10 @@ private fun TerminalSettings() {
     PreferenceGroup(heading = stringResource(strings.settings_sessions)) {
         SettingsLink(
             title = stringResource(TerminalSetting.LAST_SESSION.title),
-            value = stringResource(closeBehaviorTitle(closeBehavior)),
+            value = stringResource(closeBehaviorTitle(settings.closeLastSessionBehavior)),
             onClick = { editing = TerminalSetting.LAST_SESSION },
         )
-        SettingsLink(title = stringResource(TerminalSetting.SCROLLBACK.title), value = format.format(scrollback)) {
+        SettingsLink(title = stringResource(TerminalSetting.SCROLLBACK.title), value = format.format(settings.scrollbackLines)) {
             editing = TerminalSetting.SCROLLBACK
         }
     }
@@ -379,7 +369,7 @@ private fun TerminalSettings() {
                             TerminalEnvironmentSegmentedSelector(
                                 selectedEnvironment = environment,
                                 onSelected = { selected ->
-                                    mode = terminalEnvironmentToWorkingMode(selected, root)
+                                    viewModel.setWorkingMode(terminalEnvironmentToWorkingMode(selected, root))
                                     val options = if (selected == TerminalEnvironmentOption.DEBIAN) {
                                         debianVersionOptions
                                     } else {
@@ -387,21 +377,17 @@ private fun TerminalSettings() {
                                     }
                                     val recommended = options.firstOrNull { it.recommended } ?: options.firstOrNull()
                                     recommended?.let { option ->
-                                        linuxVersion = option.url
-                                        Settings.linux_distribution_version = option.url
+                                        viewModel.setLinuxDistributionVersion(option.url)
                                         if (selected == TerminalEnvironmentOption.DEBIAN) {
-                                            debianVersion = option.url
-                                            Settings.debian_distribution_version = option.url
+                                            viewModel.setDebianDistributionVersion(option.url)
                                         }
                                     }
-                                    useCustomRootfsUrl = false
-                                    Settings.use_custom_rootfs_url = false
-                                    Settings.working_Mode = mode
+                                    viewModel.setUseCustomRootfsUrl(false)
                                 },
                             )
                             if (environmentVersionOptions.isNotEmpty()) {
                                 val isDebian = environment == TerminalEnvironmentOption.DEBIAN
-                                val storedVersion = if (isDebian) debianVersion else linuxVersion
+                                val storedVersion = if (isDebian) settings.debianDistributionVersion else settings.linuxDistributionVersion
                                 val matchedVersion = environmentVersionOptions.firstOrNull { it.url == storedVersion }
                                     ?: environmentVersionOptions.firstOrNull {
                                         it.label.contains(storedVersion, ignoreCase = true) ||
@@ -415,35 +401,30 @@ private fun TerminalSettings() {
                                             summary = option.detail,
                                             selected = option.url == matchedVersion?.url,
                                         ) {
-                                            linuxVersion = option.url
-                                            Settings.linux_distribution_version = option.url
-                                            Settings.use_custom_rootfs_url = false
-                                            useCustomRootfsUrl = false
+                                            viewModel.setLinuxDistributionVersion(option.url)
+                                            viewModel.setUseCustomRootfsUrl(false)
                                             if (isDebian) {
-                                                debianVersion = option.url
-                                                Settings.debian_distribution_version = option.url
+                                                viewModel.setDebianDistributionVersion(option.url)
                                             }
                                         }
                                     }
                                 }
                             }
                             val changeCustomRootfsUrl: (Boolean) -> Unit = { enabled ->
-                                useCustomRootfsUrl = enabled
-                                Settings.use_custom_rootfs_url = enabled
+                                viewModel.setUseCustomRootfsUrl(enabled)
                             }
                             PreferenceSwitch(
-                                checked = useCustomRootfsUrl,
+                                checked = settings.useCustomRootfsUrl,
                                 onCheckedChange = changeCustomRootfsUrl,
                                 label = "自定义 Rootfs 下载 URL",
                                 description = "启用后使用下方 HTTPS Rootfs 归档直链，覆盖预设发行版来源。",
-                                onClick = { changeCustomRootfsUrl(!useCustomRootfsUrl) },
+                                onClick = { changeCustomRootfsUrl(!settings.useCustomRootfsUrl) },
                             )
-                            if (useCustomRootfsUrl) {
+                            if (settings.useCustomRootfsUrl) {
                                 OutlinedTextField(
-                                    value = customRootfsUrl,
+                                    value = settings.customRootfsUrl,
                                     onValueChange = {
-                                        customRootfsUrl = it
-                                        Settings.custom_rootfs_url = it
+                                        viewModel.setCustomRootfsUrl(it)
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                     label = { Text("Rootfs 下载 URL") },
@@ -456,8 +437,7 @@ private fun TerminalSettings() {
                             }
                             if (environment.supportsRoot) {
                                 val changeRoot: (Boolean) -> Unit = {
-                                    mode = terminalEnvironmentToWorkingMode(environment, it)
-                                    Settings.working_Mode = mode
+                                    viewModel.setWorkingMode(terminalEnvironmentToWorkingMode(environment, it))
                                 }
                                 PreferenceSwitch(
                                     checked = root,
@@ -473,29 +453,26 @@ private fun TerminalSettings() {
                         }
                         TerminalSetting.SHELL -> Column(Modifier.selectableGroup()) {
                             for ((option, description) in shellDescriptions) {
-                                SettingsChoice(shellName(option), stringResource(description), shell == option) {
-                                    shell = option
-                                    Settings.default_shell = option
+                                SettingsChoice(shellName(option), stringResource(description), settings.defaultShell == option) {
+                                    viewModel.setDefaultShell(option)
                                 }
                             }
                         }
                         TerminalSetting.LAST_SESSION -> Column(Modifier.selectableGroup()) {
                             for ((option, description) in closeDescriptions) {
-                                SettingsChoice(stringResource(closeBehaviorTitle(option)), stringResource(description), closeBehavior == option) {
-                                    closeBehavior = option
-                                    Settings.close_last_session_behavior = option
+                                SettingsChoice(stringResource(closeBehaviorTitle(option)), stringResource(description), settings.closeLastSessionBehavior == option) {
+                                    viewModel.setCloseLastSessionBehavior(option)
                                 }
                             }
                         }
                         TerminalSetting.SCROLLBACK -> {
-                            val index = scrollbackSteps.indexOfFirst { it >= scrollback }
+                            val index = scrollbackSteps.indexOfFirst { it >= settings.scrollbackLines }
                                 .takeIf { it >= 0 } ?: scrollbackSteps.lastIndex
-                            Text(format.format(scrollback))
+                            Text(format.format(settings.scrollbackLines))
                             Slider(
                                 value = index.toFloat(),
                                 onValueChange = {
-                                    scrollback = scrollbackSteps[it.roundToInt().coerceIn(scrollbackSteps.indices)]
-                                    Settings.scrollback_lines = scrollback
+                                    viewModel.setScrollbackLines(scrollbackSteps[it.roundToInt().coerceIn(scrollbackSteps.indices)])
                                 },
                                 steps = scrollbackSteps.size - 2,
                                 valueRange = 0f..scrollbackSteps.lastIndex.toFloat(),
