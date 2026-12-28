@@ -103,20 +103,22 @@ public class TermuxAppShellEnvironment {
 
         termuxAppEnvironment = null;
 
-        String packageName = TermuxConstants.TERMUX_PACKAGE_NAME;
-        PackageInfo packageInfo = PackageUtils.getPackageInfoForPackage(currentPackageContext, packageName);
-        ApplicationInfo applicationInfo = PackageUtils.getApplicationInfoForPackage(currentPackageContext, packageName);
+        String packageName = isEmbeddedTermuxApp
+            ? currentPackageContext.getPackageName()
+            : TermuxConstants.TERMUX_PACKAGE_NAME;
+        PackageInfo packageInfo;
+        ApplicationInfo applicationInfo;
 
-        // ZeroStudio embeds the Termux runtime in the IDE application. In that configuration
-        // there is no separately installed "com.zerostudio.idea.terminal" package context.
-        if ((packageInfo == null || applicationInfo == null) && isEmbeddedTermuxApp) {
-            packageName = currentPackageContext.getPackageName();
+        if (isEmbeddedTermuxApp) {
             try {
                 packageInfo = currentPackageContext.getPackageManager().getPackageInfo(packageName, 0);
             } catch (PackageManager.NameNotFoundException ignored) {
                 return;
             }
             applicationInfo = currentPackageContext.getApplicationInfo();
+        } else {
+            packageInfo = PackageUtils.getPackageInfoForPackage(currentPackageContext, packageName);
+            applicationInfo = PackageUtils.getApplicationInfoForPackage(currentPackageContext, packageName);
         }
 
         if (packageInfo == null || applicationInfo == null || !applicationInfo.enabled)
@@ -143,10 +145,9 @@ public class TermuxAppShellEnvironment {
 
         putTermuxAPKSignature(currentPackageContext, environment);
 
-        Context termuxPackageContext = TermuxUtils.getTermuxPackageContext(currentPackageContext);
-        if (termuxPackageContext == null && isEmbeddedTermuxApp) {
-            termuxPackageContext = currentPackageContext;
-        }
+        Context termuxPackageContext = isEmbeddedTermuxApp
+            ? currentPackageContext
+            : TermuxUtils.getTermuxPackageContext(currentPackageContext);
         if (termuxPackageContext != null) {
             if (TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER != null)
                 environment.put(ENV_TERMUX_APP__PACKAGE_MANAGER, TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER.getName());
