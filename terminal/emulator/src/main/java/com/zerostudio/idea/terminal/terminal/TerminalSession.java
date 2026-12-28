@@ -724,7 +724,7 @@ public final class TerminalSession extends TerminalOutput {
         if (closeable == null) return;
         try {
             closeable.close();
-        } catch (IOException ignored) {
+        } catch (IOException | RuntimeException ignored) {
             // Resource cleanup is best effort after process termination.
         }
     }
