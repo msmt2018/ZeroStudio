@@ -60,3 +60,4 @@ object IoBenchmarkFixtures {
       return count
     }
   }
+}
