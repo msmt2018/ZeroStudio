@@ -46,6 +46,7 @@ object FileManager {
 
   private val log = LoggerFactory.getLogger(FileManager::class.java)
   private val activeDocuments = ConcurrentHashMap<Path, ActiveDocument>()
+  private val activeDocumentsLock = Any()
 
   fun isActive(uri: URI): Boolean {
     return isActive(Paths.get(uri))
@@ -61,6 +62,18 @@ object FileManager {
 
   fun getActiveDocumentCount(): Int {
     return this.activeDocuments.size
+  }
+
+  /** Returns an immutable, point-in-time copy of all currently open editor documents. */
+  fun snapshotActiveDocuments(): List<ActiveDocumentSnapshot> = synchronized(activeDocumentsLock) {
+    activeDocuments.values.map { document ->
+      ActiveDocumentSnapshot(
+        file = document.file,
+        version = document.version,
+        modified = document.modified,
+        content = document.content,
+      )
+    }.sortedBy { it.file.toString() }
   }
 
   fun getDocumentContents(file: Path): String {
@@ -99,11 +112,11 @@ object FileManager {
     return createFileInputStream(file)
   }
 
-  fun onDocumentOpen(event: DocumentOpenEvent) {
+  fun onDocumentOpen(event: DocumentOpenEvent) = synchronized(activeDocumentsLock) {
     activeDocuments[event.openedFile.normalize()] = createDocument(event)
   }
 
-  fun onDocumentContentChange(event: DocumentChangeEvent) {
+  fun onDocumentContentChange(event: DocumentChangeEvent) = synchronized(activeDocumentsLock) {
     val document = activeDocuments[event.changedFile.normalize()]
 
     if (document == null) {
@@ -119,18 +132,18 @@ object FileManager {
     document.content = event.newText ?: document.content
   }
 
-  fun onDocumentClose(event: DocumentCloseEvent) {
+  fun onDocumentClose(event: DocumentCloseEvent) = synchronized(activeDocumentsLock) {
     activeDocuments.remove(event.closedFile.normalize())
   }
 
-  fun onFileRenamed(event: FileRenameEvent) {
+  fun onFileRenamed(event: FileRenameEvent) = synchronized(activeDocumentsLock) {
     val document = activeDocuments.remove(event.file.toPath().normalize())
     if (document != null) {
       activeDocuments[event.newFile.toPath().normalize()] = document
     }
   }
 
-  fun onFileDeleted(event: FileDeletionEvent) {
+  fun onFileDeleted(event: FileDeletionEvent) = synchronized(activeDocumentsLock) {
     // If the file was an active document, remove the document cache
     activeDocuments.remove(event.file.toPath().normalize())
   }
