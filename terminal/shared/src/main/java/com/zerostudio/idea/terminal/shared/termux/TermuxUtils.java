@@ -60,6 +60,7 @@ public class TermuxUtils {
      * @return Returns the {@link Context}. This will {@code null} if an exception is raised.
      */
     public static Context getTermuxPackageContext(@NonNull Context context) {
+        if (TermuxRuntimePaths.isHostApplicationContext(context)) return context.getApplicationContext();
         return PackageUtils.getContextForPackage(context, TermuxConstants.TERMUX_PACKAGE_NAME);
     }
 
@@ -71,6 +72,7 @@ public class TermuxUtils {
      * @return Returns the {@link Context}. This will {@code null} if an exception is raised.
      */
     public static Context getTermuxPackageContextWithCode(@NonNull Context context) {
+        if (TermuxRuntimePaths.isHostApplicationContext(context)) return context.getApplicationContext();
         return PackageUtils.getContextForPackage(context, TermuxConstants.TERMUX_PACKAGE_NAME, Context.CONTEXT_INCLUDE_CODE);
     }
 
@@ -490,7 +492,8 @@ public class TermuxUtils {
 
         markdownString.append((AndroidUtils.getAppInfoMarkdownString(context)));
 
-        if (context.getPackageName().equals(TermuxConstants.TERMUX_PACKAGE_NAME)) {
+        if (context.getPackageName().equals(TermuxConstants.TERMUX_PACKAGE_NAME)
+            || TermuxRuntimePaths.isHostApplicationContext(context)) {
             AndroidUtils.appendPropertyToMarkdown(markdownString, "TERMUX_APP_PACKAGE_MANAGER", TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER);
             AndroidUtils.appendPropertyToMarkdown(markdownString, "TERMUX_APP_PACKAGE_VARIANT", TermuxBootstrap.TERMUX_APP_PACKAGE_VARIANT);
         }
@@ -738,6 +741,9 @@ public class TermuxUtils {
      * @return Returns the process if found and running, otherwise {@code null}.
      */
     public static String getTermuxAppPID(final Context context) {
+        if (TermuxRuntimePaths.isHostApplicationContext(context)) {
+            return String.valueOf(android.os.Process.myPid());
+        }
         return PackageUtils.getPackagePID(context, TermuxConstants.TERMUX_PACKAGE_NAME);
     }
 
