@@ -10,6 +10,7 @@ on:
       - "AI Agent/ai-agent-planner/**"
       - "AI Agent/ai-agent-storage-android/**"
       - "AI Agent/ai-agent-application/**"
+      - "AI Agent/ai-agent-ui/**"
       - "AI Agent/ai-chat-model/**"
       - "AI Agent/ai-chat-runtime/**"
       - "AI Agent/ai-chat-context/**"
@@ -89,6 +90,7 @@ jobs:
             :ai-agent:planner:compileKotlin \
             :ai-agent:agent-storage-android:assembleDebug \
             :ai-agent:application:assembleDebug \
+            :ai-agent:ui:compileDebugKotlin \
             :core:app:compileDebugUnitTestKotlin \
             :ai-agent:chat-provider-openai:compileKotlin \
             :ai-agent:chat-provider-anthropic:compileKotlin \
@@ -128,6 +130,7 @@ jobs:
             AI Agent/ai-agent-planner/build/reports/tests/
             AI Agent/ai-agent-storage-android/build/reports/tests/
             AI Agent/ai-agent-application/build/reports/tests/
+            AI Agent/ai-agent-ui/build/reports/tests/
             AI Agent/ai-chat-model/build/reports/tests/
             AI Agent/ai-chat-runtime/build/reports/tests/
             AI Agent/ai-chat-provider-openai/build/reports/tests/
