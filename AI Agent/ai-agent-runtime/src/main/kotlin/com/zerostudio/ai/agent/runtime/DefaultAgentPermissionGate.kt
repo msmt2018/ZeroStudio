@@ -9,7 +9,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 data class AgentPermissionProfile(
@@ -99,56 +98,63 @@ class DefaultAgentPermissionGate(
 ) : AgentPermissionGate {
 
     private val pendingApprovals = ConcurrentHashMap<String, PendingApproval>()
+    private val approvalMutex = Mutex()
 
     override suspend fun evaluate(request: AgentPermissionRequest): AgentPermissionResult {
-        val now = clock().coerceAtLeast(1L)
-        pendingApprovals.entries.removeIf { it.value.expiresAtEpochMillis <= now }
         val profile = profiles.find(request.permissionProfileId)
         val decision = if (profile == null) {
             denied("PROFILE_NOT_FOUND", "Permission profile was not found")
         } else {
             evaluateAgainstProfile(request, profile)
         }
-        audit.record(
-            AgentPermissionAuditRecord(
-                runId = request.runId.value,
-                invocationId = request.invocation.invocationId.value,
-                toolId = request.descriptor.id.value,
-                workspaceId = request.invocation.workspaceId,
-                requestedCapabilities = request.requestedCapabilities.toSortedSet(),
-                risk = request.descriptor.risk,
-                decision = decision.result.decision,
-                reasonCode = decision.reasonCode,
-                occurredAtEpochMillis = clock().coerceAtLeast(1L),
+        try {
+            audit.record(
+                AgentPermissionAuditRecord(
+                    runId = request.runId.value,
+                    invocationId = request.invocation.invocationId.value,
+                    toolId = request.descriptor.id.value,
+                    workspaceId = request.invocation.workspaceId,
+                    requestedCapabilities = request.requestedCapabilities.toSortedSet(),
+                    risk = request.descriptor.risk,
+                    decision = decision.result.decision,
+                    reasonCode = decision.reasonCode,
+                    occurredAtEpochMillis = clock().coerceAtLeast(1L),
+                )
             )
-        )
+        } catch (failure: Throwable) {
+            decision.result.approvalId?.let(pendingApprovals::remove)
+            throw failure
+        }
         return decision.result
     }
 
     override suspend fun recordApproval(approvalId: String, approved: Boolean, reason: String?) {
-        val pending = pendingApprovals.remove(approvalId) ?: return
-        val expired = clock() >= pending.expiresAtEpochMillis
-        val accepted = approved && !expired
-        val request = pending.request
-        audit.record(
-            AgentPermissionAuditRecord(
-                runId = request.runId.value,
-                invocationId = request.invocation.invocationId.value,
-                toolId = request.descriptor.id.value,
-                workspaceId = request.invocation.workspaceId,
-                requestedCapabilities = request.requestedCapabilities.toSortedSet(),
-                risk = request.descriptor.risk,
-                decision = if (accepted) AgentPermissionDecision.ALLOW else AgentPermissionDecision.DENY,
-                reasonCode = when {
-                    expired -> "APPROVAL_EXPIRED"
-                    accepted -> "USER_APPROVED"
-                    reason == "APPROVAL_EXPIRED_OR_CANCELLED" -> "APPROVAL_EXPIRED_OR_CANCELLED"
-                    reason.isNullOrBlank() -> "USER_REJECTED"
-                    else -> "USER_REJECTED_WITH_REASON"
-                },
-                occurredAtEpochMillis = clock().coerceAtLeast(1L),
-            ),
-        )
+        approvalMutex.withLock {
+            val pending = pendingApprovals[approvalId] ?: return@withLock
+            val expired = clock() >= pending.expiresAtEpochMillis
+            val accepted = approved && !expired
+            val request = pending.request
+            audit.record(
+                AgentPermissionAuditRecord(
+                    runId = request.runId.value,
+                    invocationId = request.invocation.invocationId.value,
+                    toolId = request.descriptor.id.value,
+                    workspaceId = request.invocation.workspaceId,
+                    requestedCapabilities = request.requestedCapabilities.toSortedSet(),
+                    risk = request.descriptor.risk,
+                    decision = if (accepted) AgentPermissionDecision.ALLOW else AgentPermissionDecision.DENY,
+                    reasonCode = when {
+                        expired -> "APPROVAL_EXPIRED"
+                        accepted -> "USER_APPROVED"
+                        reason == "APPROVAL_EXPIRED_OR_CANCELLED" -> "APPROVAL_EXPIRED_OR_CANCELLED"
+                        reason.isNullOrBlank() -> "USER_REJECTED"
+                        else -> "USER_REJECTED_WITH_REASON"
+                    },
+                    occurredAtEpochMillis = clock().coerceAtLeast(1L),
+                ),
+            )
+            pendingApprovals.remove(approvalId, pending)
+        }
     }
 
     private fun evaluateAgainstProfile(
