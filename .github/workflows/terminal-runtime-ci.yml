@@ -66,6 +66,7 @@ jobs:
           ./gradlew \
             :terminal:runtime:compileDebugKotlin \
             :terminal:runtime:compileDebugUnitTestKotlin \
+            :terminal:emulator:externalNativeBuildDebug \
             :terminal:emulator:compileDebugJavaWithJavac \
             :terminal:emulator:compileDebugUnitTestJavaWithJavac \
             :core:rootfs-catalog:compileDebugKotlin \
