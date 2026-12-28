@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.style.TextOverflow
 import com.zerostudio.idea.terminal.ui.screens.settings.LayoutMode
+import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -51,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.zerostudio.idea.terminal.ui.components.SessionTabBar
@@ -285,6 +287,35 @@ fun TerminalApplicationScreen(
                 onSelected = viewModel::selectRootfs,
             )
 
+            if (state.selectedRootfs != null &&
+                !state.selectedRootfs!!.backendId.equals("chroot", ignoreCase = true)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Run as root inside Linux")
+                        Text(
+                            "Guest-only root mode. This does not grant Android device root.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = state.rootMode,
+                        onCheckedChange = viewModel::setRootMode,
+                        enabled = !state.starting && !state.loading,
+                    )
+                }
+            }
+
+            DefaultShellSelector(
+                selectedShell = settings.defaultShell,
+                enabled = !state.starting && !state.loading,
+                onSelected = settingsViewModel::setDefaultShell,
+            )
+
             if (state.requiresRootConsent) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -427,6 +458,44 @@ private fun decodeTerminalBackground(file: File): ImageBitmap? {
     }
     val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
     return BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
+}
+
+@Composable
+private fun DefaultShellSelector(
+    selectedShell: Int,
+    enabled: Boolean,
+    onSelected: (Int) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedLabel = when (selectedShell) {
+        ShellType.ASH -> "Ash"
+        ShellType.ZSH -> "Zsh"
+        else -> "Bash"
+    }
+    Column {
+        OutlinedButton(
+            onClick = { expanded = true },
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Default shell: $selectedLabel")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            listOf(
+                ShellType.BASH to "Bash",
+                ShellType.ASH to "Ash",
+                ShellType.ZSH to "Zsh",
+            ).forEach { (value, label) ->
+                DropdownMenuItem(
+                    text = { Text(label) },
+                    onClick = {
+                        expanded = false
+                        onSelected(value)
+                    },
+                )
+            }
+        }
+    }
 }
 
 @Composable
