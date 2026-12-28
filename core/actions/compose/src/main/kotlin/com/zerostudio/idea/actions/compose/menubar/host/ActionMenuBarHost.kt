@@ -1,7 +1,6 @@
 package com.zerostudio.idea.actions.compose.menubar.host
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -14,17 +13,14 @@ import com.zerostudio.idea.actions.compose.host.ComposeActionHost
 import com.zerostudio.idea.actions.compose.host.ComposeActionHostScope
 import com.zerostudio.idea.actions.compose.host.ComposeActionHostState
 import com.zerostudio.idea.actions.compose.menubar.components.ActionMenuBar
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuId
 import com.zerostudio.idea.actions.compose.menubar.registry.ActionMenuBarRegistry
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.execution.ActionConcurrencyPolicy
-import com.zerostudio.idea.actions.core.execution.ActionDispatchResult
 import com.zerostudio.idea.actions.core.execution.ActionExecutionPolicy
 import com.zerostudio.idea.actions.core.execution.ActionParameters
 import com.zerostudio.idea.actions.core.execution.ActionSource
 import com.zerostudio.idea.actions.core.model.ActionDefinition
-import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
 import com.zerostudio.idea.actions.core.task.ActionTaskOwner
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
@@ -57,7 +53,7 @@ fun ActionMenuBarHost(
     val menus = registry.menus.value
     val snapshots = remember { mutableStateMapOf<ActionMenuBarMenuId, ActionTreeSnapshot>() }
     val dispatchers = remember {
-        mutableStateMapOf<ActionMenuBarMenuId, (ActionId) -> ActionDispatchResult>()
+        mutableStateMapOf<ActionMenuBarMenuId, ComposeActionHostScope>()
     }
 
     val menuSnapshots = menus.mapNotNull { menu ->
@@ -69,7 +65,7 @@ fun ActionMenuBarHost(
             menus = menus,
             snapshots = menuSnapshots,
             onAction = { menu, action ->
-                dispatchers[menu.id]?.invoke(action.definition.id)
+                dispatchers[menu.id]?.invoke(action.definition.id, ActionSource.MENU)
             },
         )
 
@@ -101,9 +97,7 @@ fun ActionMenuBarHost(
                             dispatchers.remove(menu.id)
                         } else {
                             snapshots[menu.id] = ready.snapshot
-                            dispatchers[menu.id] = { actionId ->
-                                scope.invoke(actionId, ActionSource.MENU)
-                            }
+                            dispatchers[menu.id] = scope
                         }
                     }
                 }
