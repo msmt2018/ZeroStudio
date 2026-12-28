@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -286,7 +288,10 @@ private fun MessageItem(message: AgentWorkbenchMessage) {
                 )
                 if (message.contextReferences.isNotEmpty()) {
                     Spacer(Modifier.height(AgentWorkbenchDimensions.itemSpacing))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         message.contextReferences.take(4).forEach { reference ->
                             AssistChip(
                                 onClick = {},
@@ -351,7 +356,10 @@ private fun Composer(
             modifier = Modifier.padding(AgentWorkbenchDimensions.contentPadding),
             verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.itemSpacing),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 listOf("@Files", "@Past Chats", "@Linter", "@Docs", "@Git").forEach { reference ->
                     AssistChip(
                         onClick = { onDraftChange(state.draft + " " + reference + " ") },
