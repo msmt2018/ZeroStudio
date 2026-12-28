@@ -8,11 +8,13 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.host.ComposeActionHost
 import com.zerostudio.idea.actions.compose.host.ComposeActionHostScope
 import com.zerostudio.idea.actions.compose.host.ComposeActionHostState
 import com.zerostudio.idea.actions.compose.menubar.components.ActionMenuBar
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuId
 import com.zerostudio.idea.actions.compose.menubar.registry.ActionMenuBarRegistry
 import com.zerostudio.idea.actions.core.context.ActionContext
@@ -22,9 +24,11 @@ import com.zerostudio.idea.actions.core.execution.ActionParameters
 import com.zerostudio.idea.actions.core.execution.ActionSource
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
 import com.zerostudio.idea.actions.core.task.ActionTaskOwner
 import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
+import com.zerostudio.idea.actions.core.tree.DynamicGroupContinuation
 
 /**
  * Registry-backed desktop menu bar wired to the existing ComposeActionHost and ActionRuntime.
@@ -41,6 +45,9 @@ fun ActionMenuBarHost(
     context: ActionContext,
     modifier: Modifier = Modifier,
     auxiliaryEntries: Map<ActionMenuBarMenuId, List<ActionMenuBarAuxiliaryEntry>> = emptyMap(),
+    iconContent: ActionIconContent? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
+    onLoadMore: ((ActionMenuBarMenuDefinition, ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
     parameters: (ActionDefinition) -> ActionParameters = { ActionParameters.Empty },
     executionPolicy: (ActionDefinition) -> ActionExecutionPolicy = {
         ActionExecutionPolicy.Cpu
@@ -67,6 +74,9 @@ fun ActionMenuBarHost(
             menus = menus,
             snapshots = menuSnapshots,
             auxiliaryEntries = auxiliaryEntries,
+            iconContent = iconContent,
+            shortcutLabel = shortcutLabel,
+            onLoadMore = onLoadMore,
             onAction = { menu, action ->
                 dispatchers[menu.id]?.invoke(action.definition.id, ActionSource.MENU)
             },
