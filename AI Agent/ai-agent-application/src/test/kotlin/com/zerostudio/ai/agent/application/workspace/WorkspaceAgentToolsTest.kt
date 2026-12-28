@@ -37,7 +37,7 @@ class WorkspaceAgentToolsTest {
     fun tearDown() {
         if (Files.exists(root)) {
             Files.walk(root).use { paths ->
-                paths.sorted(Comparator.reverseOrder()).forEach(Files::deleteIfExists)
+                paths.sorted(Comparator.reverseOrder()).forEach { Files.deleteIfExists(it) }
             }
         }
     }
