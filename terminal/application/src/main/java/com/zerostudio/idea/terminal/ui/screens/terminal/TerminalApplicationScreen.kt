@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,9 +20,11 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.zerostudio.idea.terminal.ui.components.SessionTabBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,6 +56,8 @@ fun TerminalApplicationScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
+    var renameSessionId by remember { mutableStateOf<String?>(null) }
+    var renameSessionTitle by remember { mutableStateOf("") }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -106,24 +111,21 @@ fun TerminalApplicationScreen(
             }
 
             if (state.sessions.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    state.sessions.forEach { item ->
-                        FilterChip(
-                            selected = item.id == state.selectedSessionId,
-                            onClick = { viewModel.selectSession(item.id) },
-                            label = { Text(item.title) },
-                        )
-                        if (item.id == state.selectedSessionId) {
-                            TextButton(onClick = { viewModel.closeSession(item.id) }) {
-                                Text("Close")
-                            }
-                        }
-                    }
-                }
+                SessionTabBar(
+                    sessions = state.sessions.map { it.id },
+                    currentSessionId = state.selectedSessionId.orEmpty(),
+                    getDisplayTitle = { id -> state.sessions.firstOrNull { it.id == id }?.title.orEmpty() },
+                    getWorkingMode = { null },
+                    onSelectSession = viewModel::selectSession,
+                    onCloseSession = viewModel::closeSession,
+                    onAddSession = viewModel::startSession,
+                    onRenameSession = { id ->
+                        renameSessionId = id
+                        renameSessionTitle = state.sessions.firstOrNull { it.id == id }?.title.orEmpty()
+                    },
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             if (state.loading) {
@@ -186,6 +188,38 @@ fun TerminalApplicationScreen(
             }
         }
     }
+    val renameId = renameSessionId
+    if (renameId != null) {
+        AlertDialog(
+            onDismissRequest = { renameSessionId = null },
+            title = { Text("Rename session") },
+            text = {
+                OutlinedTextField(
+                    value = renameSessionTitle,
+                    onValueChange = { renameSessionTitle = it.take(64) },
+                    singleLine = true,
+                    label = { Text("Session name") },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.renameSession(renameId, renameSessionTitle)
+                        renameSessionId = null
+                    },
+                    enabled = renameSessionTitle.isNotBlank(),
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameSessionId = null }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
 }
 
 @Composable
