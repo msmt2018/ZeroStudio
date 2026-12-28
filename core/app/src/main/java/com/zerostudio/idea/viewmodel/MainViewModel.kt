@@ -32,6 +32,7 @@ import com.zerostudio.idea.utils.RecentProjectsManager
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -125,6 +126,8 @@ class MainViewModel : ViewModel() {
 
         // 通知主线程切换界面
         _mainEvents.emit(MainEvent.OpenProjectSuccess(root))
+      } catch (cancelled: CancellationException) {
+        throw cancelled
       } catch (e: Exception) {
         e.printStackTrace()
       } finally {
