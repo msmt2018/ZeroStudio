@@ -18,6 +18,7 @@
 package com.zerostudio.idea.templates.base
 
 import android.content.Context
+import android.util.Log
 import android.view.View
 import androidx.annotation.StringRes
 import com.zerostudio.idea.templates.*
