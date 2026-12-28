@@ -98,6 +98,30 @@ public class ByteQueueTest extends TestCase {
 		assertTrue(interrupted.get());
 	}
 
+	public void testInterruptedWriterExitsAndRestoresInterrupt() throws Exception {
+		ByteQueue queue = new ByteQueue(4);
+		assertTrue(queue.write(new byte[]{1, 2, 3, 4}, 0, 4));
+		AtomicBoolean interrupted = new AtomicBoolean(false);
+		Thread writer = new Thread(() -> {
+			boolean result = queue.write(new byte[]{5}, 0, 1);
+			interrupted.set(!result && Thread.currentThread().isInterrupted());
+		}, "ByteQueueTest-interrupted-writer");
+		writer.start();
+		assertTrue(awaitWaiting(writer));
+		writer.interrupt();
+		writer.join(1000);
+		assertFalse("Interrupted writer remained blocked", writer.isAlive());
+		assertTrue(interrupted.get());
+	}
+
+	public void testCloseIsIdempotent() {
+		ByteQueue queue = new ByteQueue(4);
+		queue.close();
+		queue.close();
+		assertEquals(-1, queue.read(new byte[4], true));
+		assertFalse(queue.write(new byte[]{1}, 0, 1));
+	}
+
 	private static boolean awaitWaiting(Thread thread) throws InterruptedException {
 		long deadline = System.nanoTime() + 1_000_000_000L;
 		while (System.nanoTime() < deadline) {
