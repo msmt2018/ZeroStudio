@@ -1,6 +1,15 @@
 package com.zerostudio.ai.agent.runtime
 
 import com.zerostudio.ai.agent.api.*
+import com.zerostudio.ai.agent.planner.AgentEvaluation
+import com.zerostudio.ai.agent.planner.AgentEvaluationContext
+import com.zerostudio.ai.agent.planner.AgentEvaluationDecision
+import com.zerostudio.ai.agent.planner.AgentEvaluationEvidence
+import com.zerostudio.ai.agent.planner.AgentEvaluator
+import com.zerostudio.ai.agent.planner.AgentPlanProposal
+import com.zerostudio.ai.agent.planner.AgentPlanner
+import com.zerostudio.ai.agent.planner.AgentPlanningContext
+import com.zerostudio.ai.agent.planner.SingleGoalAgentPlanner
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import kotlinx.coroutines.CoroutineScope
@@ -219,11 +228,106 @@ class DefaultAgentRuntimeTest {
         }
     }
 
+
+    @Test
+    fun publishesValidatedPlannerPlanToRunSnapshot() = runBlocking {
+        val gateway = ChatModelGateway {
+            flow {
+                emit(ChatModelEvent.TextDelta("Feature inspected."))
+                emit(ChatModelEvent.Completed("stop"))
+            }
+        }
+        val planner = AgentPlanner { _, _ ->
+            AgentPlanProposal(
+                steps = listOf(
+                    AgentPlanStep(AgentStepId("inspect"), "Inspect", "Inspect existing implementation"),
+                    AgentPlanStep(AgentStepId("implement"), "Implement", "Implement the requested change"),
+                ),
+                rationale = "Inspect before implementation",
+                plannerId = "test-planner",
+                plannerVersion = "1",
+            )
+        }
+        val runtime = runtime(gateway, toolExecutor = {}, planner = planner)
+        try {
+            val started = runtime.start(request())
+            withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            val plan = runtime.snapshot(started.runId)!!.plan
+            assertEquals(listOf("inspect", "implement"), plan.map { it.id.value })
+            assertEquals(AgentStepStatus.SUCCEEDED, plan.first().status)
+            assertEquals(AgentStepStatus.PENDING, plan.last().status)
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun evaluatorCanRequireMoreEvidenceBeforeRuntimeCompletes() = runBlocking {
+        val modelCalls = AtomicInteger()
+        val evaluations = AtomicInteger()
+        val gateway = ChatModelGateway {
+            modelCalls.incrementAndGet()
+            flow {
+                emit(ChatModelEvent.TextDelta("Current progress is recorded."))
+                emit(ChatModelEvent.Completed("stop"))
+            }
+        }
+        val evaluator = AgentEvaluator { _, _ ->
+            if (evaluations.incrementAndGet() == 1) {
+                AgentEvaluation(
+                    AgentEvaluationDecision.CONTINUE,
+                    0.4,
+                    "More evidence required",
+                    "The first observation is not sufficient.",
+                )
+            } else {
+                AgentEvaluation(
+                    AgentEvaluationDecision.COMPLETE,
+                    1.0,
+                    "Verified completion",
+                    "The evidence provider supplied a verified result.",
+                    referencedEvidenceIds = setOf("verified-build"),
+                )
+            }
+        }
+        val runtime = runtime(
+            gateway,
+            toolExecutor = {},
+            evaluator = evaluator,
+            evaluationEvidenceProvider = { _, _ ->
+                listOf(
+                    AgentEvaluationEvidence(
+                        evidenceId = "verified-build",
+                        description = "Build and tests verified",
+                        verified = true,
+                        source = "ci",
+                    ),
+                )
+            },
+        )
+        try {
+            val started = runtime.start(request())
+            withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            assertEquals(AgentRunStatus.SUCCEEDED, runtime.snapshot(started.runId)!!.status)
+            assertEquals(2, modelCalls.get())
+            assertEquals(2, evaluations.get())
+        } finally {
+            runtime.close()
+        }
+    }
+
     private fun runtime(
         gateway: ChatModelGateway,
         toolExecutor: () -> Unit,
         permissionDecision: AgentPermissionDecision = AgentPermissionDecision.ALLOW,
-        grantCapabilities: Boolean = true
+        grantCapabilities: Boolean = true,
+        planner: AgentPlanner = SingleGoalAgentPlanner(),
+        evaluator: AgentEvaluator? = null,
+        evaluationEvidenceProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentEvaluationEvidence> = { _, _ -> emptyList() },
     ): DefaultAgentRuntime {
         val toolDescriptor = AgentToolDescriptor(
             id = AgentToolId("workspace.read"),
@@ -286,7 +390,10 @@ class DefaultAgentRuntimeTest {
             gateway = gateway,
             tools = registry,
             permissions = permissionGate,
-            store = InMemoryAgentRunStore()
+            store = InMemoryAgentRunStore(),
+            planner = planner,
+            evaluator = evaluator,
+            evaluationEvidenceProvider = evaluationEvidenceProvider,
         )
     }
 
