@@ -1,44 +1,47 @@
 package com.zerostudio.idea.actions.compose.menubar.components
 
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarTreeBuilder
 import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionProviderId
 import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.tree.ActionNode
 import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
+import com.zerostudio.idea.actions.core.tree.ActionTreeNode
+import com.zerostudio.idea.actions.core.tree.DynamicGroupNode
 import com.zerostudio.idea.actions.core.tree.GroupEnabledPolicy
+import com.zerostudio.idea.actions.core.tree.GroupNode
 import com.zerostudio.idea.actions.core.tree.GroupVisibilityPolicy
+import com.zerostudio.idea.actions.core.tree.HeaderNode
+import com.zerostudio.idea.actions.core.tree.SeparatorNode
+import com.zerostudio.idea.actions.core.tree.SubmenuNode
 
-/**
- * Type-safe DSL scope for defining one desktop menu's canonical ActionTree.
- *
- * This scope deliberately delegates all node creation and validation to Actions Core's
- * ActionMenuBarTreeBuilder. Menu definitions therefore remain consumable by the existing
- * ActionTreeResolver, ActionRuntime, and ActionDispatcher without a second execution model.
- */
+/** Prevents accidentally invoking an outer menu DSL receiver from a nested menu block. */
 @DslMarker
 annotation class ActionMenuBarMenuDsl
 
+/**
+ * Type-safe DSL for one desktop menu's canonical Actions Core tree.
+ *
+ * All emitted nodes are the existing ActionTreeNode implementations. ActionTreeDefinition
+ * performs the final global identity and structural-bound validation when [build] is called.
+ */
 @ActionMenuBarMenuDsl
-class ActionMenuBarMenuScope internal constructor(
-    private val treeId: ActionTreeId,
-    private val revision: Long = 0L,
-) {
-    private val builder = ActionMenuBarTreeBuilder(treeId)
+class ActionMenuBarMenuScope internal constructor() {
+    private val nodes = mutableListOf<ActionTreeNode>()
 
     fun action(
         nodeId: ActionNodeId,
         actionId: ActionId,
         order: Int? = null,
     ) {
-        builder.action(nodeId = nodeId, actionId = actionId, order = order)
+        nodes += ActionNode(id = nodeId, actionId = actionId, order = order)
     }
 
     fun separator(
         nodeId: ActionNodeId,
         order: Int? = null,
     ) {
-        builder.separator(nodeId = nodeId, order = order)
+        nodes += SeparatorNode(id = nodeId, order = order)
     }
 
     fun header(
@@ -46,7 +49,7 @@ class ActionMenuBarMenuScope internal constructor(
         title: String,
         order: Int? = null,
     ) {
-        builder.header(nodeId = nodeId, title = title, order = order)
+        nodes += HeaderNode(id = nodeId, title = title, order = order)
     }
 
     fun group(
@@ -57,16 +60,15 @@ class ActionMenuBarMenuScope internal constructor(
         enabledPolicy: GroupEnabledPolicy = GroupEnabledPolicy.WHEN_ANY_CHILD_ENABLED,
         block: ActionMenuBarMenuScope.() -> Unit,
     ) {
-        builder.group(
-            nodeId = nodeId,
+        val nested = ActionMenuBarMenuScope().apply(block)
+        nodes += GroupNode(
+            id = nodeId,
             title = title,
+            children = nested.nodes,
             order = order,
             visibilityPolicy = visibilityPolicy,
             enabledPolicy = enabledPolicy,
-        ) {
-            val nested = ActionMenuBarMenuScope(treeId = treeId).apply(block).build()
-            appendNodes(nested.children)
-        }
+        )
     }
 
     fun submenu(
@@ -75,14 +77,13 @@ class ActionMenuBarMenuScope internal constructor(
         order: Int? = null,
         block: ActionMenuBarMenuScope.() -> Unit,
     ) {
-        builder.submenu(
-            nodeId = nodeId,
+        val nested = ActionMenuBarMenuScope().apply(block)
+        nodes += SubmenuNode(
+            id = nodeId,
             title = title,
+            children = nested.nodes,
             order = order,
-        ) {
-            val nested = ActionMenuBarMenuScope(treeId = treeId).apply(block).build()
-            appendNodes(nested.children)
-        }
+        )
     }
 
     fun dynamicGroup(
@@ -93,8 +94,8 @@ class ActionMenuBarMenuScope internal constructor(
         pageSize: Int = 50,
         order: Int? = null,
     ) {
-        builder.dynamicGroup(
-            nodeId = nodeId,
+        nodes += DynamicGroupNode(
+            id = nodeId,
             providerId = providerId,
             groupKey = groupKey,
             title = title,
@@ -103,53 +104,24 @@ class ActionMenuBarMenuScope internal constructor(
         )
     }
 
-    fun build(): ActionTreeDefinition = builder.build(revision)
-
-    private fun ActionMenuBarTreeBuilder.appendNodes(
-        nodes: List<com.zerostudio.idea.actions.core.tree.ActionTreeNode>,
-    ) {
-        nodes.forEach { node ->
-            when (node) {
-                is com.zerostudio.idea.actions.core.tree.ActionNode ->
-                    action(node.id, node.actionId, node.order)
-                is com.zerostudio.idea.actions.core.tree.SeparatorNode ->
-                    separator(node.id, node.order)
-                is com.zerostudio.idea.actions.core.tree.HeaderNode ->
-                    header(node.id, node.title, node.order)
-                is com.zerostudio.idea.actions.core.tree.GroupNode ->
-                    group(
-                        nodeId = node.id,
-                        title = node.title,
-                        order = node.order,
-                        visibilityPolicy = node.visibilityPolicy,
-                        enabledPolicy = node.enabledPolicy,
-                    ) {
-                        appendNodes(node.children)
-                    }
-                is com.zerostudio.idea.actions.core.tree.SubmenuNode ->
-                    submenu(node.id, node.title, node.order) {
-                        appendNodes(node.children)
-                    }
-                is com.zerostudio.idea.actions.core.tree.DynamicGroupNode ->
-                    dynamicGroup(
-                        nodeId = node.id,
-                        providerId = node.providerId,
-                        groupKey = node.groupKey,
-                        title = node.title,
-                        pageSize = node.pageSize,
-                        order = node.order,
-                    )
-            }
-        }
-    }
+    internal fun build(
+        treeId: ActionTreeId,
+        revision: Long,
+    ): ActionTreeDefinition = ActionTreeDefinition(
+        id = treeId,
+        children = nodes,
+        revision = revision,
+    )
 }
 
-/** Creates one immutable menu tree from the menu-specific DSL. */
+/** Creates a validated immutable ActionTreeDefinition for one desktop menu. */
 fun actionMenuBarMenu(
     treeId: ActionTreeId,
     revision: Long = 0L,
     block: ActionMenuBarMenuScope.() -> Unit,
-): ActionTreeDefinition =
-    ActionMenuBarMenuScope(treeId = treeId, revision = revision)
+): ActionTreeDefinition {
+    require(revision >= 0L) { "Menu tree revision cannot be negative" }
+    return ActionMenuBarMenuScope()
         .apply(block)
-        .build()
+        .build(treeId = treeId, revision = revision)
+}
