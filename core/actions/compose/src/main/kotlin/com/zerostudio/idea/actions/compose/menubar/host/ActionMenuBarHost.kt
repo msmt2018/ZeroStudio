@@ -13,6 +13,7 @@ import com.zerostudio.idea.actions.compose.host.ComposeActionHost
 import com.zerostudio.idea.actions.compose.host.ComposeActionHostScope
 import com.zerostudio.idea.actions.compose.host.ComposeActionHostState
 import com.zerostudio.idea.actions.compose.menubar.components.ActionMenuBar
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuId
 import com.zerostudio.idea.actions.compose.menubar.registry.ActionMenuBarRegistry
 import com.zerostudio.idea.actions.core.context.ActionContext
@@ -39,6 +40,7 @@ fun ActionMenuBarHost(
     owner: ActionTaskOwner,
     context: ActionContext,
     modifier: Modifier = Modifier,
+    auxiliaryEntries: Map<ActionMenuBarMenuId, List<ActionMenuBarAuxiliaryEntry>> = emptyMap(),
     parameters: (ActionDefinition) -> ActionParameters = { ActionParameters.Empty },
     executionPolicy: (ActionDefinition) -> ActionExecutionPolicy = {
         ActionExecutionPolicy.Cpu
@@ -64,6 +66,7 @@ fun ActionMenuBarHost(
         ActionMenuBar(
             menus = menus,
             snapshots = menuSnapshots,
+            auxiliaryEntries = auxiliaryEntries,
             onAction = { menu, action ->
                 dispatchers[menu.id]?.invoke(action.definition.id, ActionSource.MENU)
             },
