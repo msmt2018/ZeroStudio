@@ -21,6 +21,13 @@ object AgentWorkbenchDimensions {
     val contentPadding = 12.dp
     val itemSpacing = 8.dp
     val minimumTouchTarget = 48.dp
+    val zero = 0.dp
+    val space2 = 2.dp
+    val space4 = 4.dp
+    val space6 = 6.dp
+    val space8 = 8.dp
+    val space14 = 14.dp
+    val space16 = 16.dp
 }
 
 object AgentWorkbenchPalette {
@@ -54,7 +61,7 @@ private val DarkColors = darkColorScheme(
     onBackground = AgentWorkbenchPalette.darkInk,
     surface = AgentWorkbenchPalette.darkRaised,
     onSurface = AgentWorkbenchPalette.darkInk,
-    surfaceVariant = AgentWorkbenchPalette.darkElevated,
+    surfaceContainerHigh = AgentWorkbenchPalette.darkElevated,
     onSurfaceVariant = AgentWorkbenchPalette.darkInkSecondary,
     outline = AgentWorkbenchPalette.darkBorder,
     error = AgentWorkbenchPalette.darkError,
@@ -68,7 +75,7 @@ private val LightColors = lightColorScheme(
     onBackground = AgentWorkbenchPalette.lightInk,
     surface = AgentWorkbenchPalette.lightRaised,
     onSurface = AgentWorkbenchPalette.lightInk,
-    surfaceVariant = AgentWorkbenchPalette.lightElevated,
+    surfaceContainerHigh = AgentWorkbenchPalette.lightElevated,
     onSurfaceVariant = AgentWorkbenchPalette.lightInkSecondary,
     outline = AgentWorkbenchPalette.lightBorder,
     error = AgentWorkbenchPalette.lightError,
