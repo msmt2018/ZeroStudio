@@ -1,6 +1,7 @@
 package com.zerostudio.ai.agent.storage.android
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.zerostudio.ai.agent.runtime.AgentPermissionAuditSink
 import com.zerostudio.ai.agent.runtime.AgentPermissionProfile
 import com.zerostudio.ai.agent.runtime.AgentPermissionProfileStore
