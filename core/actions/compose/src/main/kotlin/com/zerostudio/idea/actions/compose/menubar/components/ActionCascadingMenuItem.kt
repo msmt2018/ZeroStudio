@@ -97,7 +97,8 @@ fun ActionCascadingMenuItem(
         val bounds = anchorBounds
         if (expanded && bounds != null) {
             ActionCascadingPopup(
-                anchorBounds = bounds,
+                anchorBoundsOverride = null,
+                placement = CascadingPopupPlacement.Side,
                 onDismissRequest = {
                     expanded = false
                     onDismissRequest()
