@@ -112,11 +112,11 @@ object FileManager {
     return createFileInputStream(file)
   }
 
-  fun onDocumentOpen(event: DocumentOpenEvent) = synchronized(activeDocumentsLock) {
+  fun onDocumentOpen(event: DocumentOpenEvent): Unit = synchronized(activeDocumentsLock) {
     activeDocuments[event.openedFile.normalize()] = createDocument(event)
   }
 
-  fun onDocumentContentChange(event: DocumentChangeEvent) = synchronized(activeDocumentsLock) {
+  fun onDocumentContentChange(event: DocumentChangeEvent): Unit = synchronized(activeDocumentsLock) {
     val document = activeDocuments[event.changedFile.normalize()]
 
     if (document == null) {
@@ -132,18 +132,18 @@ object FileManager {
     document.content = event.newText ?: document.content
   }
 
-  fun onDocumentClose(event: DocumentCloseEvent) = synchronized(activeDocumentsLock) {
+  fun onDocumentClose(event: DocumentCloseEvent): Unit = synchronized(activeDocumentsLock) {
     activeDocuments.remove(event.closedFile.normalize())
   }
 
-  fun onFileRenamed(event: FileRenameEvent) = synchronized(activeDocumentsLock) {
+  fun onFileRenamed(event: FileRenameEvent): Unit = synchronized(activeDocumentsLock) {
     val document = activeDocuments.remove(event.file.toPath().normalize())
     if (document != null) {
       activeDocuments[event.newFile.toPath().normalize()] = document
     }
   }
 
-  fun onFileDeleted(event: FileDeletionEvent) = synchronized(activeDocumentsLock) {
+  fun onFileDeleted(event: FileDeletionEvent): Unit = synchronized(activeDocumentsLock) {
     // If the file was an active document, remove the document cache
     activeDocuments.remove(event.file.toPath().normalize())
   }
