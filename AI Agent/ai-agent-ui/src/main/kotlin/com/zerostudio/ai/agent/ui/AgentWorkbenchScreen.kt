@@ -102,10 +102,10 @@ fun AgentWorkbenchScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(1AgentWorkbenchDimensions.space6),
+                                strokeWidth = AgentWorkbenchDimensions.space2,
                             )
-                            Spacer(Modifier.width(8.dp))
+                            Spacer(Modifier.width(AgentWorkbenchDimensions.space8))
                             Text(
                                 text = "Agent is working",
                                 style = MaterialTheme.typography.bodySmall,
@@ -142,7 +142,7 @@ private fun HostContextBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(AgentWorkbenchDimensions.hostContextBarHeight),
-        tonalElevation = 0.dp,
+        tonalElevation = AgentWorkbenchDimensions.zero,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = AgentWorkbenchDimensions.contentPadding),
@@ -160,7 +160,7 @@ private fun HostContextBar(
             )
             TextButton(
                 onClick = onCollapseEditor,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                contentPadding = PaddingValues(horizontal = AgentWorkbenchDimensions.space8, vertical = AgentWorkbenchDimensions.zero),
             ) {
                 Text("v Editor", style = MaterialTheme.typography.labelMedium)
             }
@@ -224,7 +224,7 @@ private fun EmptyState(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(AgentWorkbenchDimensions.space4))
         Text(
             text = "Describe the change or question for your Agent.",
             style = MaterialTheme.typography.bodySmall,
@@ -247,7 +247,7 @@ private fun ErrorState(message: String, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.error,
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(AgentWorkbenchDimensions.space4))
         Text(
             text = message,
             style = MaterialTheme.typography.bodySmall,
@@ -290,7 +290,7 @@ private fun MessageItem(message: AgentWorkbenchMessage) {
                     Spacer(Modifier.height(AgentWorkbenchDimensions.itemSpacing))
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space6),
                     ) {
                         message.contextReferences.take(4).forEach { reference ->
                             AssistChip(
@@ -306,7 +306,7 @@ private fun MessageItem(message: AgentWorkbenchMessage) {
         is AgentWorkbenchMessage.Assistant -> Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(AgentWorkbenchDimensions.standardCorner),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             Column(Modifier.padding(AgentWorkbenchDimensions.contentPadding)) {
                 Row(
@@ -320,7 +320,7 @@ private fun MessageItem(message: AgentWorkbenchMessage) {
                         color = MaterialTheme.colorScheme.primary,
                     )
                     message.metadataLabel?.let {
-                        Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(AgentWorkbenchDimensions.space8))
                         Text(
                             text = it,
                             style = MaterialTheme.typography.bodySmall,
@@ -358,7 +358,7 @@ private fun Composer(
         ) {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space6),
             ) {
                 listOf("@Files", "@Past Chats", "@Linter", "@Docs", "@Git").forEach { reference ->
                     AssistChip(
@@ -382,7 +382,7 @@ private fun Composer(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space6),
             ) {
                 ModePicker(selected = state.mode, onSelected = onModeChange)
                 ThinkingPicker(
@@ -393,7 +393,7 @@ private fun Composer(
                 Button(
                     onClick = onSend,
                     enabled = state.canSend,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 1AgentWorkbenchDimensions.space4, vertical = AgentWorkbenchDimensions.space8),
                 ) {
                     Text("Send")
                 }
