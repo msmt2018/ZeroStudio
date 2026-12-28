@@ -84,6 +84,7 @@ class AgentRunRecoveryStoreTest {
     fun recoveryClaimIsExclusiveAndCanBeTakenAfterLeaseExpiry() = runTest {
         val store = newStore()
         val runId = checkpoint().runId
+        assertTrue(store.saveCheckpoint(checkpoint(), expectedVersion = null))
 
         val outcomes = listOf("worker-a", "worker-b", "worker-c").map { owner ->
             async { store.claimRecovery(runId, owner, 100L, 200L) }
@@ -122,6 +123,7 @@ class AgentRunRecoveryStoreTest {
     fun leaseReleaseRequiresMatchingOwner() = runTest {
         val store = newStore()
         val runId = checkpoint().runId
+        assertTrue(store.saveCheckpoint(checkpoint(), expectedVersion = null))
         assertTrue(store.claimRecovery(runId, "owner", 100L, 200L))
         assertFalse(store.releaseRecovery(runId, "other-owner"))
         assertTrue(store.claimRecovery(runId, "new-owner", 200L, 300L))
