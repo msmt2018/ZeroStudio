@@ -50,7 +50,8 @@ data class OnboardingHostUiState(
   val completionError: String? = null,
   val warningMessage: String? = null,
   val isCompleting: Boolean = false,
-  val navigateToMain: Boolean = false
+  val navigateToMain: Boolean = false,
+  val currentStepId: String? = null
 )
 
 /**
@@ -75,12 +76,15 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   init {
     viewModelScope.launch(Dispatchers.IO) {
       val installation = installationRepository.initializeIfAbsent()
-      if (installation.phase != InstallationPhase.ONBOARDING_COMPLETED) {
+      val activeInstallation = if (installation.phase != InstallationPhase.ONBOARDING_COMPLETED) {
         installationRepository.beginOnboarding(
           requiredStepIds = REQUIRED_ONBOARDING_STEPS,
           workflowVersion = ONBOARDING_WORKFLOW_VERSION
         )
+      } else {
+        installation
       }
+      _uiState.update { it.copy(currentStepId = activeInstallation.onboarding.currentStepId) }
     }
     validateDeviceAndInstallLocation()
   }
@@ -158,6 +162,24 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     )
   }
 
+  fun updateStepProgress(currentStepId: String, completedStepId: String? = null) {
+    viewModelScope.launch(Dispatchers.IO) {
+      val current = installationRepository.state.first()
+      if (current.phase == InstallationPhase.ONBOARDING_COMPLETED) return@launch
+      val completed = if (completedStepId.isNullOrBlank()) {
+        current.onboarding.completedStepIds
+      } else {
+        current.onboarding.completedStepIds + completedStepId
+      }
+      val updated = installationRepository.updateOnboardingProgress(
+        current.onboarding.copy(
+          currentStepId = currentStepId,
+          completedStepIds = completed
+        )
+      )
+      _uiState.update { it.copy(currentStepId = updated.onboarding.currentStepId) }
+    }
+  }
   fun clearCompletionError() {
     _uiState.update { it.copy(completionError = null) }
   }
@@ -250,6 +272,6 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   private companion object {
     const val KEY_ARCHCONFIG_WARNING_IS_SHOWN = "ide.archConfig.experimentalWarning.isShown"
     const val ONBOARDING_WORKFLOW_VERSION = 1
-    val REQUIRED_ONBOARDING_STEPS = setOf("permissions", "rootfs", "toolchain")
+    val REQUIRED_ONBOARDING_STEPS = setOf("permissions", "rootfs", "toolchain", "installation")
   }
 }
