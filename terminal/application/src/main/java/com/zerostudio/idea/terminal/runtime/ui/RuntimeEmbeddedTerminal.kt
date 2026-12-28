@@ -466,6 +466,14 @@ class RuntimeEmbeddedTerminalClient(
                     runCatching { runtime.unsubscribe(id) }
                     runtime.releaseSessionEvents(id)
                 }
+                if (!ioWorkersStopped) {
+                    val stoppedAfterRuntimeStop = runCatching {
+                        currentSession?.awaitIoTermination(2_000L) ?: true
+                    }.getOrDefault(false)
+                    if (!stoppedAfterRuntimeStop) {
+                        Log.e("RuntimeEmbeddedTerminal", "Terminal I/O workers remained alive after Runtime shutdown")
+                    }
+                }
 
                 session = null
                 sessionId = null
