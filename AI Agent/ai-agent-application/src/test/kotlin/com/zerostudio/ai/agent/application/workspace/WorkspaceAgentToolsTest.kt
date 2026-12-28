@@ -26,8 +26,8 @@ class WorkspaceAgentToolsTest {
     fun setUp() {
         root = Files.createTempDirectory("agent-workspace-tools")
         Files.createDirectories(root.resolve("src"))
-        Files.writeString(root.resolve("src/Main.kt"), "package sample\n\nfun main() = println(\"agent workspace\")\n")
-        Files.writeString(root.resolve("README.md"), "# Workspace\nagent workspace tools\n")
+        Files.write(root.resolve("src/Main.kt"), "package sample\n\nfun main() = println(\"agent workspace\")\n".toByteArray(Charsets.UTF_8))
+        Files.write(root.resolve("README.md"), "# Workspace\nagent workspace tools\n".toByteArray(Charsets.UTF_8))
         tools = WorkspaceAgentTools(WorkspaceRootResolver { id ->
             if (id == "workspace-1") root else null
         }).all().associateBy { it.descriptor.id.value }
