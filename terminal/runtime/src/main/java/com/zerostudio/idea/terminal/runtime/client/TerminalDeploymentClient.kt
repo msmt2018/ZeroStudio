@@ -261,6 +261,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
             errorCode = getString(RuntimeIpcProtocol.KEY_ERROR_CODE),
             errorMessage = getString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE),
             updatedAtEpochMillis = System.currentTimeMillis(),
+            logs = getStringArrayList(RuntimeIpcProtocol.KEY_DEPLOYMENT_LOG_LINES).orEmpty(),
         )
     }
 
