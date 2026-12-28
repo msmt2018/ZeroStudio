@@ -18,7 +18,7 @@ import com.zerostudio.ai.provider.gemini.GeminiProviderException
 import com.zerostudio.ai.provider.gemini.GeminiStreamEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -44,7 +44,7 @@ class GeminiChatModelGateway(
         }
     }
 
-    override fun generate(request: ChatModelRequest): Flow<ChatModelEvent> = flow {
+    override fun generate(request: ChatModelRequest): Flow<ChatModelEvent> = channelFlow {
         require(request.providerId == profile.id.value) {
             "Chat request provider does not match configured Gemini profile"
         }
@@ -62,7 +62,7 @@ class GeminiChatModelGateway(
                                 if (value.booleanValue("thought") == true) {
                                     value.stringValue("text")?.takeIf(String::isNotEmpty)?.let {
                                         thoughtFragments.addLast(it)
-                                        emit(ChatModelEvent.ReasoningDelta(it))
+                                        send(ChatModelEvent.ReasoningDelta(it))
                                     }
                                 }
                             }
@@ -74,7 +74,7 @@ class GeminiChatModelGateway(
                             if (thought == event.text) {
                                 thoughtFragments.removeFirst()
                             } else {
-                                emit(ChatModelEvent.TextDelta(event.text))
+                                send(ChatModelEvent.TextDelta(event.text))
                             }
                         }
                     }
@@ -88,7 +88,7 @@ class GeminiChatModelGateway(
                         if (candidate == null || candidate.finishReason.isNullOrBlank()) {
                             if (!promptBlockReason.isNullOrBlank()) {
                                 event.result.usage?.let { usage ->
-                                    emit(
+                                    send(
                                         ChatModelEvent.Usage(
                                             inputTokens = usage.promptTokenCount ?: 0L,
                                             outputTokens = usage.candidatesTokenCount ?: 0L,
@@ -99,9 +99,9 @@ class GeminiChatModelGateway(
                                         )
                                     )
                                 }
-                                emit(ChatModelEvent.Completed("content_filter"))
+                                send(ChatModelEvent.Completed("content_filter"))
                             } else {
-                                emit(
+                                send(
                                     ChatModelEvent.Failed(
                                         code = "GEMINI_INCOMPLETE_STREAM",
                                         message = "Gemini stream completed without a finishReason for the primary candidate",
@@ -116,7 +116,7 @@ class GeminiChatModelGateway(
                                         "Gemini functionCall '${call.name}' did not contain a JSON object"
                                     )
                                 val callId = "gemini-${candidate.index}-$index"
-                                emit(
+                                send(
                                     ChatModelEvent.ToolCall(
                                         callId = callId,
                                         name = request.agentToolName(call.name),
@@ -126,7 +126,7 @@ class GeminiChatModelGateway(
                                 )
                             }
                             event.result.usage?.let { usage ->
-                                emit(
+                                send(
                                     ChatModelEvent.Usage(
                                         inputTokens = usage.promptTokenCount ?: 0L,
                                         outputTokens = usage.candidatesTokenCount ?: 0L,
@@ -137,7 +137,7 @@ class GeminiChatModelGateway(
                                     )
                                 )
                             }
-                            emit(ChatModelEvent.Completed(candidate.finishReason.toChatFinishReason()))
+                            send(ChatModelEvent.Completed(candidate.finishReason.toChatFinishReason()))
                         }
                     }
                 }
@@ -145,9 +145,9 @@ class GeminiChatModelGateway(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: GeminiProviderException) {
-            emit(failure.toChatFailure())
+            send(failure.toChatFailure())
         } catch (failure: Exception) {
-            emit(
+            send(
                 ChatModelEvent.Failed(
                     code = "GEMINI_ADAPTER_ERROR",
                     message = failure.message ?: "Gemini chat adapter failed",
