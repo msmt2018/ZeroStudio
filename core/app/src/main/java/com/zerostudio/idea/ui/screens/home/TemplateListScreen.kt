@@ -68,7 +68,7 @@ fun TemplateListScreen(
   var selectedSubCategory by remember { mutableStateOf<TemplateCategory.SubCategory?>(null) }
 
   LaunchedEffect(categories) {
-    if (categories.isNotEmpty() && selectedCategory !in categories) {
+    if (categories.isNotEmpty() && (selectedCategory == null || categories.none { it == selectedCategory })) {
       selectedCategory = categories.first()
     }
   }
@@ -76,7 +76,7 @@ fun TemplateListScreen(
   val activeCategory = selectedCategory
   val subCategories = activeCategory?.let { subCategoriesByCategory[it].orEmpty() }.orEmpty()
   LaunchedEffect(activeCategory, subCategories) {
-    if (subCategories.isNotEmpty() && selectedSubCategory !in subCategories) {
+    if (subCategories.isNotEmpty() && (selectedSubCategory == null || subCategories.none { it == selectedSubCategory })) {
       selectedSubCategory = subCategories.first()
     }
   }
