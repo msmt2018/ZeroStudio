@@ -192,6 +192,13 @@ class DefaultAgentRuntime(
         var pendingToolCalls = restoredCheckpoint?.conversationState?.get("pendingToolCalls")
             ?.let { Json.decodeFromJsonElement(ListSerializer(RecoveryPendingToolCall.serializer()), it) }
             ?.map { it.toEvent() }?.toMutableList() ?: mutableListOf()
+        if (pendingToolCalls.isNotEmpty()) {
+            stepCount = (stepCount - 1).coerceAtLeast(0)
+        }
+        require(
+            restoredCheckpoint == null ||
+                restoredCheckpoint.conversationStateSchema == RECOVERY_CONVERSATION_SCHEMA
+        ) { "Unsupported Agent recovery conversation-state schema" }
         var restoredAssistantText = restoredCheckpoint?.conversationState?.get("assistantText")
             ?.jsonPrimitive?.contentOrNull.orEmpty()
         if (
