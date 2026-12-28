@@ -181,6 +181,57 @@ class ActionMenuBarTest {
     }
 
     @Test
+    fun rightArrowOpensFocusedSubmenuWithoutReplacingParent() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("file"),
+            title = "File",
+            tree = ActionTreeDefinition(
+                id = ActionTreeId("tests.menu.keyboard.submenu"),
+                children = emptyList(),
+            ),
+        )
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.keyboard.submenu"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = listOf(
+                ResolvedActionTreeNode.Submenu(
+                    id = ActionNodeId("file.keyboard.export"),
+                    title = "Export",
+                    enabled = true,
+                    children = listOf(
+                        ResolvedActionTreeNode.Header(
+                            id = ActionNodeId("file.keyboard.export.header"),
+                            title = "Export formats",
+                            order = 0,
+                        ),
+                    ),
+                    order = 0,
+                ),
+            ),
+            failures = emptyList(),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu),
+                    snapshots = mapOf(menu to snapshot),
+                    onAction = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("File").performClick()
+        composeRule.onNodeWithText("Export").performKeyInput {
+            pressKey(Key.DirectionRight)
+        }
+        composeRule.onNodeWithText("Export").assertIsDisplayed()
+        composeRule.onNodeWithText("Export formats").assertIsDisplayed()
+    }
+
+    @Test
     fun clickingTheActiveRootMenuClosesItsPopup() {
         val menu = ActionMenuBarMenuDefinition(
             id = ActionMenuBarMenuId("edit"),
