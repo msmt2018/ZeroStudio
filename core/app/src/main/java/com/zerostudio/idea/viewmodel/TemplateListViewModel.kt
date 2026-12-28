@@ -85,7 +85,7 @@ class TemplateListViewModel : ViewModel() {
           val provider = ITemplateProvider.getInstance(reload = true)
           val categories = provider.getRegisteredCategories()
           val templates = categories.associateWith(provider::getTemplatesFor)
-          val subCategories = categories.associateWith(TemplateCategory::getSubCategories)
+          val subCategories = categories.associateWith { category -> TemplateCategory.getSubCategories(category) }
           val templatesBySubCategory = (provider as? TemplateProviderImpl)
             ?.let { implementation ->
               subCategories.values.flatten().associateWith { subCategory ->
