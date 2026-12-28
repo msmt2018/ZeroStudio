@@ -57,6 +57,8 @@ fun AgentWorkbenchScreen(
     onThinkingDepthChange: (AgentThinkingDepth) -> Unit,
     onSend: () -> Unit,
     onCollapseEditor: () -> Unit,
+    onApprovalDecision: ((approvalId: String, approved: Boolean) -> Unit)? = null,
+    onReloadSnapshot: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -76,12 +78,12 @@ fun AgentWorkbenchScreen(
         PanelHeader(subtitle = state.modelSubtitle)
 
         when {
-            state.isLoading && state.messages.isEmpty() -> LoadingState(modifier = Modifier.weight(1f))
-            state.errorMessage != null && state.messages.isEmpty() -> ErrorState(
+            state.isLoading && state.messages.isEmpty() && state.plan.isEmpty() -> LoadingState(modifier = Modifier.weight(1f))
+            state.errorMessage != null && state.messages.isEmpty() && state.plan.isEmpty() -> ErrorState(
                 message = state.errorMessage,
                 modifier = Modifier.weight(1f),
             )
-            state.messages.isEmpty() -> EmptyState(modifier = Modifier.weight(1f))
+            state.messages.isEmpty() && state.plan.isEmpty() && state.pendingApprovals.isEmpty() && state.toolActivities.isEmpty() -> EmptyState(modifier = Modifier.weight(1f))
             else -> LazyColumn(
                 modifier = Modifier
                     .weight(1f)
@@ -90,6 +92,25 @@ fun AgentWorkbenchScreen(
                 contentPadding = PaddingValues(AgentWorkbenchDimensions.contentPadding),
                 verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.itemSpacing),
             ) {
+                if (state.hasSequenceGap || state.runStatus != null) {
+                    item(key = "agent-run-status") {
+                        RunStatusPanel(state = state, onReloadSnapshot = onReloadSnapshot)
+                    }
+                }
+                if (state.plan.isNotEmpty()) {
+                    item(key = "agent-plan") { PlanPanel(steps = state.plan) }
+                }
+                if (state.pendingApprovals.isNotEmpty()) {
+                    item(key = "agent-approvals") {
+                        ApprovalPanel(
+                            approvals = state.pendingApprovals,
+                            onApprovalDecision = onApprovalDecision,
+                        )
+                    }
+                }
+                if (state.toolActivities.isNotEmpty()) {
+                    item(key = "agent-tool-activity") { ToolActivityPanel(activities = state.toolActivities) }
+                }
                 items(state.messages, key = { it.id }) { message ->
                     MessageItem(message = message)
                 }
@@ -333,6 +354,178 @@ private fun MessageItem(message: AgentWorkbenchMessage) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun RunStatusPanel(
+    state: AgentWorkbenchUiState,
+    onReloadSnapshot: (() -> Unit)?,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(AgentWorkbenchDimensions.contentPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (state.hasSequenceGap) "Run history needs refresh"
+                    else "Run · ${state.runStatus?.name?.lowercase()?.replace('_', ' ') ?: "starting"}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (state.hasSequenceGap) MaterialTheme.colorScheme.error
+                    else MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = state.errorMessage ?: "Event #${state.lastEventSequence}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (state.hasSequenceGap && onReloadSnapshot != null) {
+                TextButton(onClick = onReloadSnapshot) {
+                    Text("Reload")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanPanel(steps: List<com.zerostudio.ai.agent.api.AgentPlanStep>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.padding(AgentWorkbenchDimensions.contentPadding),
+            verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space8),
+        ) {
+            Text("Execution plan · ${steps.size}", style = MaterialTheme.typography.labelLarge)
+            steps.forEachIndexed { index, step ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        text = "${index + 1}.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.width(AgentWorkbenchDimensions.space8))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(step.title, style = MaterialTheme.typography.bodyMedium)
+                        if (step.description.isNotBlank()) {
+                            Text(
+                                step.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Text(
+                        step.status.name.lowercase().replace('_', ' '),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApprovalPanel(
+    approvals: List<AgentWorkbenchApproval>,
+    onApprovalDecision: ((approvalId: String, approved: Boolean) -> Unit)?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space8)) {
+        Text("Approval required · ${approvals.size}", style = MaterialTheme.typography.labelLarge)
+        approvals.forEach { approval ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                Column(
+                    modifier = Modifier.padding(AgentWorkbenchDimensions.contentPadding),
+                    verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space8),
+                ) {
+                    Text(approval.summary, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        approval.toolId,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (onApprovalDecision != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space8)) {
+                            TextButton(onClick = { onApprovalDecision(approval.approvalId, false) }) {
+                                Text("Deny")
+                            }
+                            Button(onClick = { onApprovalDecision(approval.approvalId, true) }) {
+                                Text("Approve")
+                            }
+                        }
+                    } else {
+                        Text(
+                            "Approval is waiting for the IDE host handler.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolActivityPanel(activities: List<AgentWorkbenchToolActivity>) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Column(
+            modifier = Modifier.padding(AgentWorkbenchDimensions.contentPadding),
+            verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space8),
+        ) {
+            Text("Tool activity", style = MaterialTheme.typography.labelLarge)
+            activities.takeLast(5).forEach { activity ->
+                Column(verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space2)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            activity.toolId,
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        )
+                        Text(
+                            activity.phase.name.lowercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = when (activity.phase) {
+                                AgentWorkbenchToolPhase.FAILED -> MaterialTheme.colorScheme.error
+                                AgentWorkbenchToolPhase.SUCCEEDED -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                    activity.outputSummary?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                        )
+                    }
+                }
             }
         }
     }
