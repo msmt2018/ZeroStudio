@@ -4,6 +4,7 @@ import android.content.Context
 import com.zerostudio.ai.agent.api.AgentTool
 import com.zerostudio.ai.agent.application.workspace.WorkspaceAgentTools
 import com.zerostudio.ai.agent.application.workspace.WorkspaceRootResolver
+import com.zerostudio.ai.agent.application.workspace.WorkspaceContentReader
 import com.zerostudio.ai.agent.application.editor.EditorAgentTools
 import com.zerostudio.ai.agent.application.editor.EditorDocumentResolver
 import com.zerostudio.ai.agent.api.AgentPermissionGate
@@ -35,6 +36,7 @@ data class AgentApplicationDependencies(
     val permissionAudit: AgentPermissionAuditSink,
     val tools: List<AgentTool> = emptyList(),
     val workspaceRootResolver: WorkspaceRootResolver? = null,
+    val workspaceContentReader: WorkspaceContentReader? = null,
     val editorDocumentResolver: EditorDocumentResolver? = null,
     val contextSourceProvider: suspend (
         AgentRunRequest,
@@ -118,7 +120,7 @@ class AgentRuntimeComponent private constructor(
                 recoveryStorage = openedRecoveryStorage
                 val registry = DefaultAgentToolRegistry()
                 val initialTools = dependencies.tools +
-                    dependencies.workspaceRootResolver?.let { WorkspaceAgentTools(it).all() }.orEmpty() +
+                    dependencies.workspaceRootResolver?.let { WorkspaceAgentTools(it, dependencies.workspaceContentReader ?: com.zerostudio.ai.agent.application.workspace.DiskWorkspaceContentReader).all() }.orEmpty() +
                     dependencies.editorDocumentResolver?.let { EditorAgentTools(it).all() }.orEmpty()
                 initialTools.forEach { tool -> registry.register(tool) }
                 val permissionGate: AgentPermissionGate = DefaultAgentPermissionGate(
