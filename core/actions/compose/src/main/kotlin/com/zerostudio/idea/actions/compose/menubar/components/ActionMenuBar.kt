@@ -274,8 +274,9 @@ private fun CascadingMenuNodes(
                             ancestorsEnabled = ancestorsEnabled,
                             expanded = expanded,
                             trailingContent = {
+                                val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
                                 Text(
-                                    text = if (expanded) "›" else "›",
+                                    text = if (layoutDirection == LayoutDirection.Ltr) "›" else "‹",
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
@@ -334,30 +335,34 @@ private fun CascadingMenuNodes(
 }
 
 /** Places the root menu below its trigger and clamps it to the available window. */
-private object RootMenuPopupPositionProvider : PopupPositionProvider {
+internal object RootMenuPopupPositionProvider : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val x = anchorBounds.left.coerceIn(
-            0,
-            (windowSize.width - popupContentSize.width).coerceAtLeast(0),
-        )
+        val maxX = (windowSize.width - popupContentSize.width).coerceAtLeast(0)
+        val preferredX = if (layoutDirection == LayoutDirection.Ltr) {
+            anchorBounds.left
+        } else {
+            anchorBounds.right - popupContentSize.width
+        }
+        val x = preferredX.coerceIn(0, maxX)
         val below = anchorBounds.bottom
         val above = anchorBounds.top - popupContentSize.height
+        val maxY = (windowSize.height - popupContentSize.height).coerceAtLeast(0)
         val y = if (below + popupContentSize.height <= windowSize.height || above < 0) {
-            below.coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0))
+            below.coerceIn(0, maxY)
         } else {
-            above.coerceAtLeast(0)
+            above.coerceIn(0, maxY)
         }
         return IntOffset(x, y)
     }
 }
 
-/** Places child menus to the logical forward side and flips when the window edge is reached. */
-private object CascadingPopupPositionProvider : PopupPositionProvider {
+/** Places child menus on the logical forward side and flips at either window edge. */
+internal object CascadingPopupPositionProvider : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
