@@ -46,18 +46,23 @@ class DataStoreInstallationStateRepository(
     val existing = state.first()
     if (existing.installationId.isNotBlank()) return existing
 
-    val legacySetupCompleted = withContext(Dispatchers.IO) {
-      runCatching { StartupStateStore.isSetupComplete(storeContext) }.getOrDefault(false)
+    val legacyState = withContext(Dispatchers.IO) {
+      runCatching {
+        val completionMarked = StartupStateStore.wasSetupMarkedComplete(storeContext)
+        val integrityValid = completionMarked && StartupStateStore.isSetupComplete(storeContext)
+        completionMarked to integrityValid
+      }.getOrDefault(false to false)
     }
     store.edit { preferences ->
       if (preferences[Keys.INSTALLATION_ID].isNullOrBlank()) {
         val now = System.currentTimeMillis()
+        val (completionMarked, legacySetupCompleted) = legacyState
         preferences[Keys.SCHEMA_VERSION] = InstallationState.CURRENT_SCHEMA_VERSION
         preferences[Keys.INSTALLATION_ID] = UUID.randomUUID().toString()
-        preferences[Keys.PHASE] = if (legacySetupCompleted) {
-          InstallationPhase.ONBOARDING_COMPLETED.name
-        } else {
-          InstallationPhase.ONBOARDING_REQUIRED.name
+        preferences[Keys.PHASE] = when {
+          legacySetupCompleted -> InstallationPhase.ONBOARDING_COMPLETED.name
+          completionMarked -> InstallationPhase.RECOVERY_REQUIRED.name
+          else -> InstallationPhase.ONBOARDING_REQUIRED.name
         }
         preferences[Keys.APP_VERSION_CODE] = appVersionCode
         preferences[Keys.UPDATED_AT] = now
@@ -68,6 +73,11 @@ class DataStoreInstallationStateRepository(
           preferences[Keys.COMPLETED_AT] = now
           preferences[Keys.COMPLETED_STEPS] = "legacy_migration"
           preferences[Keys.REQUIRED_STEPS] = "legacy_migration"
+        } else if (completionMarked) {
+          preferences[Keys.FAILURE_CODE] = "LEGACY_INSTALLATION_INTEGRITY_FAILED"
+          preferences[Keys.FAILURE_MESSAGE] = "旧版安装完成标记存在，但关键 JDK 或 Android SDK 完整性锚点已失效。"
+          preferences[Keys.FAILURE_STEP] = "legacy_migration"
+          preferences[Keys.FAILURE_AT] = now
         }
       }
     }
