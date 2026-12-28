@@ -103,6 +103,9 @@ records; oldest rows are removed first. No allow-all profile is created automati
 unknown profile remains denied by the runtime permission gate.
 
 The runtime's `AgentRuntime.submitApproval` remains the explicit user-decision entry point.
-Pending approval waiters are currently process-local; this storage layer persists the initial
-`REQUIRE_APPROVAL` decision but does not restore an outstanding approval prompt after process
-death. A host approval UI and durable approval lifecycle are still required.
+The permission gate appends a second audit row for the final user decision (`USER_APPROVED`,
+`USER_REJECTED`, or an expiry/cancellation outcome) before the runtime releases the waiting tool.
+Audit failure therefore leaves the approval waiter unresolved and prevents the tool from running.
+Pending approval waiters are currently process-local; an outstanding approval prompt is not
+restored after process death. A host approval UI and durable pending-approval lifecycle are still
+required.
