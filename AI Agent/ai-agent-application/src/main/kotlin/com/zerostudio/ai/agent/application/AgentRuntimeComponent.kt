@@ -18,6 +18,9 @@ import com.zerostudio.ai.agent.planner.AgentEvaluationEvidence
 import com.zerostudio.ai.agent.api.AgentPlanStep
 import com.zerostudio.ai.agent.api.AgentRunRequest
 import com.zerostudio.ai.agent.storage.android.AgentRecoveryStorage
+import com.zerostudio.ai.agent.storage.android.AgentPermissionStorage
+import com.zerostudio.ai.agent.storage.android.AgentPermissionProfileRepository
+import com.zerostudio.ai.agent.storage.android.AgentPermissionAuditRepository
 import com.zerostudio.ai.agent.storage.android.AgentRunStorage
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import kotlinx.coroutines.CoroutineScope
@@ -29,8 +32,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 data class AgentApplicationDependencies(
     val gateway: ChatModelGateway,
-    val permissionProfiles: AgentPermissionProfileStore,
-    val permissionAudit: AgentPermissionAuditSink,
+    val permissionProfiles: AgentPermissionProfileStore? = null,
+    val permissionAudit: AgentPermissionAuditSink? = null,
     val tools: List<AgentTool> = emptyList(),
     val editorDocumentResolver: EditorDocumentResolver? = null,
     val contextSourceProvider: suspend (
@@ -59,8 +62,15 @@ class AgentRuntimeComponent private constructor(
     val toolRegistry: DefaultAgentToolRegistry,
     private val runStorage: AgentRunStorage,
     private val recoveryStorage: AgentRecoveryStorage,
+    private val permissionStorage: AgentPermissionStorage?,
     private val recoveryStartup: AgentRuntimeRecoveryStartup,
 ) : AutoCloseable {
+    val permissionProfiles: AgentPermissionProfileRepository?
+        get() = permissionStorage?.profiles
+
+    val permissionAudit: AgentPermissionAuditRepository?
+        get() = permissionStorage?.auditRepository
+
     private val closed = AtomicBoolean(false)
 
     suspend fun registerTool(tool: AgentTool) {
@@ -87,9 +97,13 @@ class AgentRuntimeComponent private constructor(
         recoveryStartup.close()
         runtime.close()
         try {
-            recoveryStorage.close()
+            permissionStorage?.close()
         } finally {
-            runStorage.close()
+            try {
+                recoveryStorage.close()
+            } finally {
+                runStorage.close()
+            }
         }
     }
 
@@ -104,22 +118,32 @@ class AgentRuntimeComponent private constructor(
             dependencies: AgentApplicationDependencies,
             runDatabaseName: String = "zerostudio-agent-runs.db",
             recoveryDatabaseName: String = "zerostudio-agent-recovery.db",
+            permissionDatabaseName: String = "zerostudio-agent-permissions.db",
         ): AgentRuntimeComponent {
             val appContext = context.applicationContext
             val runStorage = AgentRunStorage.open(appContext, runDatabaseName)
             var recoveryStorage: AgentRecoveryStorage? = null
+            var permissionStorage: AgentPermissionStorage? = null
             var runtime: DefaultAgentRuntime? = null
             var recoveryStartup: AgentRuntimeRecoveryStartup? = null
             try {
                 val openedRecoveryStorage = AgentRecoveryStorage.open(appContext, recoveryDatabaseName)
                 recoveryStorage = openedRecoveryStorage
+                val openedPermissionStorage = if (
+                    dependencies.permissionProfiles == null || dependencies.permissionAudit == null
+                ) {
+                    AgentPermissionStorage.open(appContext, permissionDatabaseName)
+                } else {
+                    null
+                }
+                permissionStorage = openedPermissionStorage
                 val registry = DefaultAgentToolRegistry()
                 val initialTools = dependencies.tools +
                     dependencies.editorDocumentResolver?.let { EditorAgentTools(it).all() }.orEmpty()
                 initialTools.forEach { tool -> registry.register(tool) }
                 val permissionGate: AgentPermissionGate = DefaultAgentPermissionGate(
-                    profiles = dependencies.permissionProfiles,
-                    audit = dependencies.permissionAudit,
+                    profiles = dependencies.permissionProfiles ?: checkNotNull(openedPermissionStorage).profiles,
+                    audit = dependencies.permissionAudit ?: checkNotNull(openedPermissionStorage).audit,
                 )
                 val createdRuntime = DefaultAgentRuntime(
                     parentScope = parentScope,
@@ -142,15 +166,20 @@ class AgentRuntimeComponent private constructor(
                     toolRegistry = registry,
                     runStorage = runStorage,
                     recoveryStorage = openedRecoveryStorage,
+                    permissionStorage = openedPermissionStorage,
                     recoveryStartup = startup,
                 )
             } catch (failure: Throwable) {
                 recoveryStartup?.close()
                 runtime?.close()
                 try {
-                    recoveryStorage?.close()
+                    permissionStorage?.close()
                 } finally {
-                    runStorage.close()
+                    try {
+                        recoveryStorage?.close()
+                    } finally {
+                        runStorage.close()
+                    }
                 }
                 throw failure
             }
