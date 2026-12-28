@@ -40,6 +40,11 @@ tasks.withType<KotlinCompile>().configureEach {
     compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
 }
 
+configurations.configureEach {
+    // The legacy Android Extensions runtime duplicates IgnoredOnParcel from Parcelize.
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-android-extensions-runtime")
+}
+
 dependencies {
     coreLibraryDesugaring(libs.androidx.libDesugaring)
     implementation(projects.terminal.proot)
