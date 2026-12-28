@@ -4,6 +4,7 @@ import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.compose.menubar.registry.DefaultActionMenuBarRegistry
 import com.zerostudio.idea.editorcore.app.BottomTool
 import com.zerostudio.idea.editorcore.app.IdeState
+import com.zerostudio.idea.actions.core.execution.ActionDispatchResult
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
 import com.zerostudio.idea.actions.core.execution.ActionSource
@@ -12,6 +13,7 @@ import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.model.ActionTaskId
 import com.zerostudio.idea.actions.core.provider.ActionProviderRegistration
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
+import com.zerostudio.idea.actions.core.task.ActionTaskOwner
 import com.zerostudio.idea.actions.core.result.ActionResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -75,17 +77,24 @@ class EditorAppMenuIntegrationTest {
             assertNotNull(handler)
 
             val received = async { bus.commands.first() }
-            val result = handler!!.execute(
-                ActionExecutionRequest(
-                    actionId = EditorAppActionIds.TOGGLE_PROJECT_TOOL_WINDOW,
-                    taskId = ActionTaskId("editor-app-menu-test"),
-                    context = testContext(),
-                    source = ActionSource.MENU,
-                ),
-            )
+            val owner = ActionTaskOwner("editor-app-menu-test-owner")
+            try {
+                val dispatch = runtime.dispatcher.dispatch(
+                    ActionExecutionRequest(
+                        actionId = EditorAppActionIds.TOGGLE_PROJECT_TOOL_WINDOW,
+                        taskId = ActionTaskId("editor-app-menu-test"),
+                        context = testContext(),
+                        source = ActionSource.MENU,
+                    ),
+                    owner = owner,
+                )
 
-            assertTrue(result is ActionResult.Success)
-            assertEquals(EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW, received.await())
+                assertTrue(dispatch is ActionDispatchResult.Started)
+                assertTrue((dispatch as ActionDispatchResult.Started).task.await() is ActionResult.Success)
+                assertEquals(EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW, received.await())
+            } finally {
+                owner.close()
+            }
         } finally {
             registration?.close()
             runtime.close()
