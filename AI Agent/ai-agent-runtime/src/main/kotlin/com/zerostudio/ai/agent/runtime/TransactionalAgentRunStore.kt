@@ -32,15 +32,15 @@ interface AgentRunDatabase {
 }
 
 interface AgentRunDatabaseTransaction {
-    fun findSnapshotPayload(runId: AgentRunId): String?
+    suspend fun findSnapshotPayload(runId: AgentRunId): String?
 
-    fun insertSnapshotPayload(runId: AgentRunId, payload: String)
+    suspend fun insertSnapshotPayload(runId: AgentRunId, payload: String)
 
     /**
      * Replaces a snapshot only when its persisted sequence equals [expectedSequence].
      * Returns false when another writer has advanced the snapshot.
      */
-    fun replaceSnapshotPayload(
+    suspend fun replaceSnapshotPayload(
         runId: AgentRunId,
         expectedSequence: Long,
         payload: String,
@@ -50,14 +50,14 @@ interface AgentRunDatabaseTransaction {
      * Inserts one event. The (runId, sequence) pair must be unique.
      * Returns false when that event already exists.
      */
-    fun appendEventPayload(
+    suspend fun appendEventPayload(
         runId: AgentRunId,
         sequence: Long,
         occurredAtEpochMillis: Long,
         payload: String,
     ): Boolean
 
-    fun unfinishedSnapshotPayloads(): List<String>
+    suspend fun unfinishedSnapshotPayloads(): List<String>
 }
 
 /**
