@@ -593,6 +593,16 @@ class DefaultAgentRuntime(
                         .takeIf(String::isNotBlank)
                     val configuredEvaluator = evaluator
                     if (configuredEvaluator == null) {
+                        if (activePlan.any { it.status != AgentStepStatus.SUCCEEDED }) {
+                            history += ChatMessage(
+                                conversationId = ConversationId(runId.value),
+                                role = ChatMessageRole.ASSISTANT,
+                                parts = assistantParts.toList(),
+                                createdAtEpochMillis = clock().coerceAtLeast(1L),
+                            )
+                            updateStatus(runId, AgentRunStatus.EVALUATING, "The plan contains remaining steps")
+                            continue
+                        }
                         finish(runId, AgentRunStatus.SUCCEEDED, assistantSummary)
                         return
                     }
