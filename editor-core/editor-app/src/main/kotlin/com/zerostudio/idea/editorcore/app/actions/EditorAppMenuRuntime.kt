@@ -59,6 +59,7 @@ class EditorAppMenuRuntime(
         closeResource(taskOwner)
         closeResource(registry)
         closeResource(runtime)
+        closeResource(commandBus)
         failure?.let { throw it }
     }
 }
