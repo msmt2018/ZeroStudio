@@ -59,6 +59,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -229,12 +230,14 @@ class RuntimeEmbeddedTerminalClient(
             }
             return terminalSession
         } catch (failure: Throwable) {
-            runCatching { runtime.stopSession(started.sessionId) }
-            runCatching { runtime.unsubscribe(started.sessionId) }
-            runCatching { outputWriter?.close() }
-            runCatching { outputReader?.close() }
-            session = null
-            sessionId = null
+            withContext(NonCancellable) {
+                runCatching { runtime.stopSession(started.sessionId) }
+                runCatching { runtime.unsubscribe(started.sessionId) }
+                runCatching { outputWriter?.close() }
+                runCatching { outputReader?.close() }
+                session = null
+                sessionId = null
+            }
             throw failure
         }
     }
@@ -416,21 +419,21 @@ class RuntimeEmbeddedTerminalClient(
                 runCatching { outputWriter?.close() }
                 runCatching { outputReader?.close() }
                 eventJob?.cancelAndJoin()
-            session?.takeIf { it.isRunning }?.let { current ->
-                runCatching { current.finishExternalSession(125) }
-            }
-            withContext(Dispatchers.Main.immediate) {
-                activeMediaPlayers.toList().forEach { player ->
-                    if (activeMediaPlayers.remove(player)) {
-                        runCatching { player.release() }
+                session?.takeIf { it.isRunning }?.let { current ->
+                    runCatching { current.finishExternalSession(125) }
+                }
+                withContext(Dispatchers.Main.immediate) {
+                    activeMediaPlayers.toList().forEach { player ->
+                        if (activeMediaPlayers.remove(player)) {
+                            runCatching { player.release() }
+                        }
                     }
                 }
-            }
-            if (id != null) {
-                runCatching { runtime.stopSession(id) }
-                runCatching { runtime.unsubscribe(id) }
-                runtime.releaseSessionEvents(id)
-            }
+                if (id != null) {
+                    runCatching { runtime.stopSession(id) }
+                    runCatching { runtime.unsubscribe(id) }
+                    runtime.releaseSessionEvents(id)
+                }
                 runtime.close()
                 scope.cancel()
             }
