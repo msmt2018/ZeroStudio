@@ -9,6 +9,7 @@ import com.zerostudio.idea.startup.model.InstallationFailure
 import com.zerostudio.idea.startup.model.InstallationIntegrity
 import com.zerostudio.idea.startup.model.InstallationState
 import com.zerostudio.idea.startup.model.OnboardingProgress
+import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
 import kotlinx.coroutines.flow.Flow
 
 interface InstallationStateRepository {
@@ -21,6 +22,8 @@ interface InstallationStateRepository {
   suspend fun updateOnboardingProgress(progress: OnboardingProgress): InstallationState
 
   suspend fun recordOnboardingStep(currentStepId: String, completedStepId: String? = null): InstallationState
+
+  suspend fun updateToolchainSelection(selection: OnboardingToolchainSelection): InstallationState
 
   suspend fun markOnboardingInterrupted(failure: InstallationFailure): InstallationState
 
