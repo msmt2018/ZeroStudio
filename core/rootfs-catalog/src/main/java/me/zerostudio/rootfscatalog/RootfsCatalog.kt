@@ -107,18 +107,16 @@ object RootfsCatalog {
                 }
             }
             add { payload ->
-                // The source URL index is stored as a Brotli stream. Keep
-                // all reads on the bulk-read API: org.brotli:dec:0.1.2 has a
-                // known data-loss bug when read() fills its internal buffer
-                // and a later bulk read consumes the remaining bytes.
-                BrotliInputStream(ByteArrayInputStream(payload), 1).use { brotli ->
+                // org.brotli:dec:0.1.2 loses buffered bytes if callers mix
+                // read() and read(byte[], ...). Its read() method uses the
+                // internal buffer consistently, so keep this decoder on the
+                // single-byte API for the entire stream.
+                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
                     val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(16 * 1024)
                     while (true) {
-                        val count = brotli.read(buffer, 0, buffer.size)
-                        if (count < 0) break
-                        if (count == 0) continue
-                        output.write(buffer, 0, count)
+                        val next = brotli.read()
+                        if (next < 0) break
+                        output.write(next)
                     }
                     output.toByteArray().toString(Charsets.UTF_8)
                 }
