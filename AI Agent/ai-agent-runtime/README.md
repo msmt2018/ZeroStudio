@@ -31,3 +31,8 @@ Evaluation is opt-in. When an evaluator is configured, the runtime supplies the 
 
 `CONTINUE` appends the assistant observation to conversation history and continues within the original run step/time budgets. `REPLAN` requests a newly validated plan with the prior plan and observations. `FAIL` terminates the run. With no evaluator configured, the existing bounded model/tool completion behavior is retained.
 
+## Context assembly and evidence verification
+
+Each model turn now receives a deterministic, bounded context assembled by `AgentContextAssembly`. Applications can inject workspace, project, tool-observation, or other source records through `contextSourceProvider`; the runtime also adds the current plan. Sources have stable IDs, revisions, source kinds, trust labels, and priorities. Duplicate IDs are rejected, higher-priority sources are selected first, and item/count/total-character budgets are enforced. Context content is provenance-delimited and explicitly marked as data rather than instructions. A SHA-256 digest and stable snapshot ID are generated for traceability. The default provider contributes no external workspace data, so applications must supply it.
+
+Evidence collection and verification are separate. Applications may provide `AgentEvidenceCandidate` records to `AgentEvidencePipeline`, which rejects duplicate IDs, stale observations, failed verifier results, and source-revision mismatches. Only accepted records are exposed to evaluation as verified evidence. The verifier SPI must independently check the underlying postcondition; a successful tool call is not proof. When no evidence pipeline is configured, the legacy `evaluationEvidenceProvider` remains available and its caller is responsible for verification.
