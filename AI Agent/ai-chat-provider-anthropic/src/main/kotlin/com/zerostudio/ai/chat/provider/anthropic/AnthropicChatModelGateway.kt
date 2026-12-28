@@ -90,7 +90,7 @@ class AnthropicChatModelGateway(
                                 )
                             )
                         } else {
-                            emitResult(result, toolCalls)
+                            emitResult(result, toolCalls, request)
                         }
                     }
                 }
@@ -247,7 +247,8 @@ class AnthropicChatModelGateway(
 
     private suspend fun kotlinx.coroutines.flow.FlowCollector<ChatModelEvent>.emitResult(
         result: AnthropicMessagesResult,
-        streamedCalls: Map<Int, MutableToolCall>
+        streamedCalls: Map<Int, MutableToolCall>,
+        request: ChatModelRequest
     ) {
         val blocks = result.content
         blocks.filter { it.type == "tool_use" }.forEach { block ->
@@ -259,7 +260,7 @@ class AnthropicChatModelGateway(
             val arguments = call?.arguments()
                 ?: block.input.asJsonObject()
                 ?: error("Anthropic tool_use input is not a complete JSON object")
-            emit(ChatModelEvent.ToolCall(id, agentToolName(name), arguments, id))
+            emit(ChatModelEvent.ToolCall(id, request.agentToolName(name), arguments, id))
         }
         result.usage?.let { usage ->
             emit(
