@@ -279,9 +279,9 @@ private const val DEFAULT_TERMINAL_VIRTUAL_KEYS = """
 @Composable
 private fun TerminalVirtualKeys(session: TerminalSession) {
     val buttonTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
-    val buttonActiveTextColor = MaterialTheme.colorScheme.onPrimary.toArgb()
-    val buttonBackgroundColor = MaterialTheme.colorScheme.surfaceVariant.toArgb()
-    val buttonActiveBackgroundColor = MaterialTheme.colorScheme.primary.toArgb()
+    val buttonActiveTextColor = MaterialTheme.colorScheme.onPrimaryContainer.toArgb()
+    val buttonBackgroundColor = MaterialTheme.colorScheme.surfaceContainer.toArgb()
+    val buttonActiveBackgroundColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
     AndroidView(
         modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp, max = 88.dp),
         factory = { context ->
