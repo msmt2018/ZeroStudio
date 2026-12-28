@@ -2,6 +2,7 @@ package com.zerostudio.idea.terminal.terminal;
 
 import android.annotation.SuppressLint;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -391,8 +392,12 @@ public final class TerminalSession extends TerminalOutput {
         mTerminalToProcessIOQueue.close();
         mProcessToTerminalIOQueue.close();
         if (mExternalProcess) {
-            closeQuietly(mExternalOutput);
-            closeQuietly(mExternalInput);
+            InputStream externalOutput = mExternalOutput;
+            OutputStream externalInput = mExternalInput;
+            mExternalOutput = null;
+            mExternalInput = null;
+            closeQuietly(externalOutput);
+            closeQuietly(externalInput);
             mExternalPtyControl = null;
         } else {
             JNI.close(mTerminalFileDescriptor);
@@ -444,8 +449,12 @@ public final class TerminalSession extends TerminalOutput {
      * @return true when every started I/O worker has terminated before the timeout.
      */
     public boolean awaitIoTermination(long timeoutMillis) throws InterruptedException {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            throw new IllegalStateException("Terminal I/O workers must not be joined on the main thread");
+        }
         if (timeoutMillis < 0) throw new IllegalArgumentException("timeoutMillis must not be negative");
-        long deadlineNanos = System.nanoTime() + timeoutMillis * 1_000_000L;
+        long timeoutNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
+        long deadlineNanos = System.nanoTime() + timeoutNanos;
         Thread current = Thread.currentThread();
         Thread[] workers = {mInputReaderThread, mOutputWriterThread, mProcessWaiterThread};
         for (Thread worker : workers) {
@@ -456,6 +465,11 @@ public final class TerminalSession extends TerminalOutput {
                 long waitMillis = Math.max(1L, remainingNanos / 1_000_000L);
                 worker.join(waitMillis);
             }
+        }
+        synchronized (this) {
+            if (mInputReaderThread != null && !mInputReaderThread.isAlive()) mInputReaderThread = null;
+            if (mOutputWriterThread != null && !mOutputWriterThread.isAlive()) mOutputWriterThread = null;
+            if (mProcessWaiterThread != null && !mProcessWaiterThread.isAlive()) mProcessWaiterThread = null;
         }
         return true;
     }
