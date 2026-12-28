@@ -118,17 +118,7 @@ class IdeAgentWorkbenchViewModel(
             try {
                 val snapshot = runtimeComponent.runtime.start(request)
                 _uiState.update { currentState ->
-                    val runState = AgentWorkbenchEventReducer.fromSnapshot(snapshot)
-                    runState.copy(
-                        activeFileLabel = currentState.activeFileLabel,
-                        cursorLine = currentState.cursorLine,
-                        worktreeLabel = currentState.worktreeLabel,
-                        modelSubtitle = currentState.modelSubtitle,
-                        messages = currentState.messages,
-                        draft = currentState.draft,
-                        mode = currentState.mode,
-                        thinkingDepth = currentState.thinkingDepth,
-                    )
+                    AgentWorkbenchEventReducer.replayFromSnapshot(snapshot, currentState)
                 }
 
                 runtimeComponent.runtime.observe(snapshot.runId)
@@ -212,16 +202,7 @@ class IdeAgentWorkbenchViewModel(
             try {
                 val snapshot = runtimeComponent.runtime.snapshot(runId) ?: return@launch
                 _uiState.update { current ->
-                    AgentWorkbenchEventReducer.fromSnapshot(snapshot).copy(
-                        activeFileLabel = current.activeFileLabel,
-                        cursorLine = current.cursorLine,
-                        worktreeLabel = current.worktreeLabel,
-                        modelSubtitle = current.modelSubtitle,
-                        messages = current.messages,
-                        draft = current.draft,
-                        mode = current.mode,
-                        thinkingDepth = current.thinkingDepth,
-                    )
+                    AgentWorkbenchEventReducer.replayFromSnapshot(snapshot, current)
                 }
                 runtimeComponent.runtime.observe(runId)
                     .onEach { envelope ->
