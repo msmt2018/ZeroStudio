@@ -23,8 +23,11 @@
 
 static int throw_runtime_exception(JNIEnv* env, char const* message)
 {
+    if ((*env)->ExceptionCheck(env)) return -1;
     jclass exClass = (*env)->FindClass(env, "java/lang/RuntimeException");
+    if (exClass == NULL || (*env)->ExceptionCheck(env)) return -1;
     (*env)->ThrowNew(env, exClass, message);
+    (*env)->DeleteLocalRef(env, exClass);
     return -1;
 }
 
@@ -62,10 +65,11 @@ static int create_subprocess(JNIEnv* env,
 
     // Enable UTF-8 mode and disable flow control to prevent Ctrl+S from locking up the display.
     struct termios tios;
-    tcgetattr(ptm, &tios);
-    tios.c_iflag |= IUTF8;
-    tios.c_iflag &= ~(IXON | IXOFF);
-    tcsetattr(ptm, TCSANOW, &tios);
+    if (tcgetattr(ptm, &tios) == 0) {
+        tios.c_iflag |= IUTF8;
+        tios.c_iflag &= ~(IXON | IXOFF);
+        tcsetattr(ptm, TCSANOW, &tios);
+    }
 
     /** Set initial winsize. */
     struct winsize sz = { .ws_row = (unsigned short) rows, .ws_col = (unsigned short) columns, .ws_xpixel = (unsigned short) (columns * cell_width), .ws_ypixel = (unsigned short) (rows * cell_height)};
@@ -94,7 +98,7 @@ static int create_subprocess(JNIEnv* env,
         setsid();
 
         int pts = open(devname, O_RDWR);
-        if (pts < 0) exit(-1);
+        if (pts < 0) _exit(127);
 
         dup2(pts, 0);
         dup2(pts, 1);
@@ -146,8 +150,12 @@ JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_createSubp
         jint cell_width,
         jint cell_height)
 {
-    if (cmd == NULL || cwd == NULL || processIdArray == NULL) {
-        throw_runtime_exception(env, "PTY command, working directory and process ID array are required");
+    if (cmd == NULL || cwd == NULL || args == NULL || processIdArray == NULL) {
+        throw_runtime_exception(env, "PTY command, working directory, argv and process ID array are required");
+        return -1;
+    }
+    if ((*env)->GetArrayLength(env, args) < 1) {
+        throw_runtime_exception(env, "PTY argv must contain argv[0]");
         return -1;
     }
     if ((*env)->GetArrayLength(env, processIdArray) < 1) {
@@ -244,10 +252,12 @@ JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_waitFor(JN
     do {
         result = waitpid((pid_t) pid, &status, 0);
     } while (result < 0 && errno == EINTR);
-    if (result < 0) return INT_MIN;
+    // Keep the Java-side exit-status contract bounded: Integer.MIN_VALUE cannot
+    // be safely negated when the terminal handler renders a signal description.
+    if (result < 0) return 255;
     if (WIFEXITED(status)) return WEXITSTATUS(status);
     if (WIFSIGNALED(status)) return -WTERMSIG(status);
-    return INT_MIN;
+    return 255;
 }
 
 JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_readBytes(
