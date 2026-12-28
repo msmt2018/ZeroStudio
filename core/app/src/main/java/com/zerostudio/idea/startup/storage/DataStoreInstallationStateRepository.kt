@@ -22,6 +22,9 @@ import com.zerostudio.idea.startup.model.InstallationPhase
 import com.zerostudio.idea.startup.model.InstallationState
 import com.zerostudio.idea.startup.model.OnboardingProgress
 import java.util.UUID
+import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
@@ -36,7 +39,8 @@ class DataStoreInstallationStateRepository(
   private val appVersionCode: Long
 ) : InstallationStateRepository {
 
-  private val store = context.applicationContext.installationStateDataStore
+  private val storeContext = context.applicationContext
+  private val store = storeContext.installationStateDataStore
 
   override val state: Flow<InstallationState> =
     store.data
@@ -46,15 +50,29 @@ class DataStoreInstallationStateRepository(
       .map(::decode)
 
   override suspend fun initializeIfAbsent(): InstallationState {
+    val legacySetupCompleted = withContext(Dispatchers.IO) {
+      runCatching { StartupStateStore.isSetupComplete(storeContext) }.getOrDefault(false)
+    }
     store.edit { preferences ->
       if (preferences[Keys.INSTALLATION_ID].isNullOrBlank()) {
         val now = System.currentTimeMillis()
         preferences[Keys.SCHEMA_VERSION] = InstallationState.CURRENT_SCHEMA_VERSION
         preferences[Keys.INSTALLATION_ID] = UUID.randomUUID().toString()
-        preferences[Keys.PHASE] = InstallationPhase.ONBOARDING_REQUIRED.name
+        preferences[Keys.PHASE] = if (legacySetupCompleted) {
+          InstallationPhase.ONBOARDING_COMPLETED.name
+        } else {
+          InstallationPhase.ONBOARDING_REQUIRED.name
+        }
         preferences[Keys.APP_VERSION_CODE] = appVersionCode
         preferences[Keys.UPDATED_AT] = now
         preferences[Keys.WORKFLOW_VERSION] = 1
+        if (legacySetupCompleted) {
+          preferences[Keys.INTEGRITY_METADATA_VALID] = true
+          preferences[Keys.INTEGRITY_COMPONENTS_VALID] = true
+          preferences[Keys.COMPLETED_AT] = now
+          preferences[Keys.COMPLETED_STEPS] = "legacy_migration"
+          preferences[Keys.REQUIRED_STEPS] = "legacy_migration"
+        }
       }
     }
     return state.first()
