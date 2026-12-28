@@ -11,8 +11,11 @@ import com.zerostudio.idea.startup.model.InstallationState
 object StartupDestinationResolver {
 
   fun resolve(state: InstallationState): StartupDestination {
-    if (state.schemaVersion != InstallationState.CURRENT_SCHEMA_VERSION) {
+    if (state.schemaVersion < InstallationState.CURRENT_SCHEMA_VERSION) {
       return StartupDestination.MIGRATION
+    }
+    if (state.schemaVersion > InstallationState.CURRENT_SCHEMA_VERSION) {
+      return StartupDestination.RECOVERY
     }
     return when (state.phase) {
       InstallationPhase.NOT_INITIALIZED -> StartupDestination.BOOTSTRAPPING
