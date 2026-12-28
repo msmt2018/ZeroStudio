@@ -48,14 +48,24 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
 
   init {
     viewModelScope.launch {
-      runCatching { repository.initializeIfAbsent() }
-        .onFailure { failure ->
-          _uiState.value = StartupUiState(
-            destination = StartupDestination.RECOVERY,
-            initializationFailure = failure.message ?: failure::class.java.simpleName
-          )
-          return@launch
+      runCatching {
+        val initial = repository.initializeIfAbsent()
+        when {
+          initial.schemaVersion < InstallationState.CURRENT_SCHEMA_VERSION ->
+            repository.migrateSchemaToCurrent()
+          initial.schemaVersion > InstallationState.CURRENT_SCHEMA_VERSION ->
+            throw IllegalStateException(
+              "Installation metadata schema ${initial.schemaVersion} is newer than this app supports"
+            )
+          else -> initial
         }
+      }.onFailure { failure ->
+        _uiState.value = StartupUiState(
+          destination = StartupDestination.RECOVERY,
+          initializationFailure = failure.message ?: failure::class.java.simpleName
+        )
+        return@launch
+      }
 
       repository.state
         .catch { failure ->
