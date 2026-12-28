@@ -195,23 +195,30 @@ class WorkspaceAgentTools(
             val directory = resolveExistingPath(canonicalRoot, relative)
             require(Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) { "NOT_A_DIRECTORY" }
 
-            val entries = Files.newDirectoryStream(directory).use { stream ->
-                stream.asSequence()
-                    .filter { !Files.isSymbolicLink(it) }
-                    .mapNotNull { path ->
-                        val real = runCatching { path.toRealPath() }.getOrNull() ?: return@mapNotNull null
-                        if (!real.startsWith(canonicalRoot)) return@mapNotNull null
-                        val name = path.fileName?.toString() ?: return@mapNotNull null
-                        val isDirectory = Files.isDirectory(real, LinkOption.NOFOLLOW_LINKS)
-                        val size = if (isDirectory) null else runCatching { Files.size(real) }.getOrNull()
-                        Triple(name, canonicalRoot.relativize(real).toString().replace('\\', '/'), isDirectory to size)
+            val entries = mutableListOf<Triple<String, String, Pair<Boolean, Long?>>>()
+            var truncated = false
+            Files.newDirectoryStream(directory).use { stream ->
+                val iterator = stream.iterator()
+                while (iterator.hasNext()) {
+                    currentCoroutineContext().ensureActive()
+                    val path = iterator.next()
+                    if (Files.isSymbolicLink(path)) continue
+                    val real = runCatching { path.toRealPath() }.getOrNull() ?: continue
+                    if (!real.startsWith(canonicalRoot)) continue
+                    val name = path.fileName?.toString() ?: continue
+                    val isDirectory = Files.isDirectory(real, LinkOption.NOFOLLOW_LINKS)
+                    val size = if (isDirectory) null else runCatching { Files.size(real) }.getOrNull()
+                    entries += Triple(name, canonicalRoot.relativize(real).toString().replace('\\', '/'), isDirectory to size)
+                    if (entries.size > MAX_LIST_SCAN_ENTRIES) {
+                        truncated = true
+                        break
                     }
-                    .sortedBy { it.first.lowercase(Locale.ROOT) }
-                    .take(maxEntries + 1)
-                    .toList()
+                }
             }
-            val truncated = entries.size > maxEntries
-            val selected = entries.take(maxEntries)
+            val selected = entries
+                .sortedBy { it.first.lowercase(Locale.ROOT) }
+                .take(maxEntries)
+            if (entries.size > maxEntries) truncated = true
             val jsonEntries = buildJsonArray {
                 selected.forEach { (name, path, attributes) ->
                     add(buildJsonObject {
@@ -322,9 +329,7 @@ class WorkspaceAgentTools(
                     val path = iterator.next()
                     if (path == start) continue
                     val name = path.fileName?.toString() ?: continue
-                    if (name in IGNORED_DIRECTORIES) {
-                        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) continue
-                    }
+                    if (path.any { segment -> segment.toString() in IGNORED_DIRECTORIES }) continue
                     if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) continue
                     if (++scannedFiles > MAX_SEARCH_FILES) {
                         truncated = true
@@ -340,7 +345,9 @@ class WorkspaceAgentTools(
                     val perFileLimit = minOf(MAX_SEARCH_FILE_BYTES, remainingBudget)
                     val contentBytes = readForSearch(real, perFileLimit)
                     if (contentBytes == null) {
+                        scannedBytes += perFileLimit
                         truncated = true
+                        if (scannedBytes >= MAX_SEARCH_TOTAL_BYTES) break
                         continue
                     }
                     scannedBytes += contentBytes.size
@@ -411,6 +418,7 @@ class WorkspaceAgentTools(
         const val CAPABILITY_READ = "workspace.read"
         const val MAX_PATH_LENGTH = 4_096
         const val MAX_LIST_ENTRIES = 100
+        const val MAX_LIST_SCAN_ENTRIES = 1_000
         const val DEFAULT_LIST_ENTRIES = 50
         const val MAX_FILE_BYTES = 256 * 1024
         const val MAX_QUERY_LENGTH = 200
