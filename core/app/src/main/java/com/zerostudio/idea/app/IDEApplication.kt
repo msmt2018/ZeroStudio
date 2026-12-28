@@ -48,6 +48,8 @@ import com.zerostudio.idea.utils.flashError
 import dagger.hilt.android.HiltAndroidApp
 import kotlin.system.exitProcess
 import javax.inject.Inject
+import javax.inject.Provider
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -77,13 +79,15 @@ class IDEApplication : BaseApplication() {
 
   private var ideLogcatReader: IDELogcatReader? = null
 
-  @Inject lateinit var settingsEventBridge: SettingsEventBridge
+  @Inject lateinit var settingsEventBridgeProvider: Provider<SettingsEventBridge>
 
-  @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
+  @Inject lateinit var connectivityEventBridgeProvider: Provider<ConnectivityEventBridge>
 
-  @Inject lateinit var flowEventRuntime: ApplicationEventRuntime
+  @Inject lateinit var flowEventRuntimeProvider: Provider<ApplicationEventRuntime>
 
-  @Inject lateinit var diagnosticsController: ApplicationDiagnosticsController
+  private val activeFlowEventRuntime = AtomicReference<ApplicationEventRuntime?>(null)
+
+  @Inject lateinit var diagnosticsControllerProvider: Provider<ApplicationDiagnosticsController>
 
 
   @Inject
@@ -174,15 +178,17 @@ class IDEApplication : BaseApplication() {
   private suspend fun startFlowEventRuntime() {
     val transaction = RuntimeStartupTransaction()
     val startedBridges = ArrayList<StartedEventBridge>(2)
+    val runtime = flowEventRuntimeProvider.get()
+    activeFlowEventRuntime.set(runtime)
     transaction.start(
       listOf(
         RuntimeStartupStep("application-domain") {
-          flowEventRuntime.applicationDomain()
-          RuntimeStartupCompensation { flowEventRuntime.close() }
+          runtime.applicationDomain()
+          RuntimeStartupCompensation { closeFlowEventRuntime() }
         },
         RuntimeStartupStep("settings-event-bridge") {
           startEventBridge("Settings") { onStarted ->
-            settingsEventBridge.run(
+            settingsEventBridgeProvider.get().run(
               setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
               onEvent = ::onSettingsEvent,
               onStarted = onStarted,
@@ -191,7 +197,7 @@ class IDEApplication : BaseApplication() {
         },
         RuntimeStartupStep("connectivity-event-bridge") {
           startEventBridge("Connectivity") { onStarted ->
-            connectivityEventBridge.run(onStarted)
+            connectivityEventBridgeProvider.get().run(onStarted)
           }.also { startedBridges += it }
         },
       )
@@ -200,10 +206,14 @@ class IDEApplication : BaseApplication() {
     // long-lived bridge lifetime after commit and tears down the Runtime if one exits.
     superviseEventBridges(startedBridges.toList())
     try {
-      diagnosticsController.startIfConsented()
+      diagnosticsControllerProvider.get().startIfConsented()
     } catch (failure: Exception) {
       log.warn("Flow Event diagnostics sampling could not be started", failure)
     }
+  }
+
+  private fun closeFlowEventRuntime() {
+    activeFlowEventRuntime.getAndSet(null)?.close()
   }
 
   /**
@@ -264,7 +274,7 @@ class IDEApplication : BaseApplication() {
           bridge.job.cancelAndJoin()
         }
         try {
-          flowEventRuntime.close()
+          closeFlowEventRuntime()
         } catch (closeFailure: Throwable) {
           log.error("Flow Event Runtime close failed after bridge termination", closeFailure)
         }
