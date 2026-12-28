@@ -210,7 +210,11 @@ class MainActivity : EdgeToEdgeIDEActivity() {
                 hostState = hostState,
                 onFinish = onboardingHostViewModel::completeSetup,
                 onExit = { finish() },
-                onClearCompletionError = onboardingHostViewModel::clearCompletionError
+                onClearCompletionError = onboardingHostViewModel::clearCompletionError,
+                onStepChanged = { step -> onboardingHostViewModel.updateStepProgress(step) },
+                onStepCompleted = { step ->
+                  onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
+                }
               )
             },
             ideHome = {
