@@ -2,6 +2,8 @@ package com.zerostudio.idea.terminal.terminal;
 
 import junit.framework.TestCase;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 public class ByteQueueTest extends TestCase {
 
 	private static void assertArrayEquals(byte[] expected, byte[] actual) {
@@ -49,6 +51,61 @@ public class ByteQueueTest extends TestCase {
 	public void testReadNonBlocking() throws Exception {
 		ByteQueue q = new ByteQueue(10);
 		assertEquals(0, q.read(new byte[128], false));
+	}
+
+	public void testCloseWakesBlockedReader() throws Exception {
+		ByteQueue queue = new ByteQueue(4);
+		AtomicBoolean returned = new AtomicBoolean(false);
+		Thread reader = new Thread(() -> {
+			int result = queue.read(new byte[4], true);
+			returned.set(result == -1);
+		}, "ByteQueueTest-reader");
+		reader.start();
+		assertTrue(awaitWaiting(reader));
+		queue.close();
+		reader.join(1000);
+		assertFalse("Reader remained blocked after close", reader.isAlive());
+		assertTrue(returned.get());
+	}
+
+	public void testCloseWakesBlockedWriter() throws Exception {
+		ByteQueue queue = new ByteQueue(4);
+		assertTrue(queue.write(new byte[]{1, 2, 3, 4}, 0, 4));
+		AtomicBoolean returned = new AtomicBoolean(false);
+		Thread writer = new Thread(() -> {
+			returned.set(!queue.write(new byte[]{5}, 0, 1));
+		}, "ByteQueueTest-writer");
+		writer.start();
+		assertTrue(awaitWaiting(writer));
+		queue.close();
+		writer.join(1000);
+		assertFalse("Writer remained blocked after close", writer.isAlive());
+		assertTrue(returned.get());
+	}
+
+	public void testInterruptedReaderExits() throws Exception {
+		ByteQueue queue = new ByteQueue(4);
+		AtomicBoolean interrupted = new AtomicBoolean(false);
+		Thread reader = new Thread(() -> {
+			int result = queue.read(new byte[4], true);
+			interrupted.set(result == -1 && Thread.currentThread().isInterrupted());
+		}, "ByteQueueTest-interrupted-reader");
+		reader.start();
+		assertTrue(awaitWaiting(reader));
+		reader.interrupt();
+		reader.join(1000);
+		assertFalse("Interrupted reader remained blocked", reader.isAlive());
+		assertTrue(interrupted.get());
+	}
+
+	private static boolean awaitWaiting(Thread thread) throws InterruptedException {
+		long deadline = System.nanoTime() + 1_000_000_000L;
+		while (System.nanoTime() < deadline) {
+			if (thread.getState() == Thread.State.WAITING) return true;
+			if (!thread.isAlive()) return false;
+			Thread.sleep(1);
+		}
+		return false;
 	}
 
 }
