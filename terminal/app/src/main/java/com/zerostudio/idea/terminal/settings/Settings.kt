@@ -7,7 +7,7 @@ import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import com.zerostudio.idea.terminal.libcommons.application
 import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
+import com.zerostudio.idea.terminal.runtime.api.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.ui.screens.settings.InputMode
 import com.zerostudio.idea.terminal.ui.screens.settings.LayoutMode
 import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
