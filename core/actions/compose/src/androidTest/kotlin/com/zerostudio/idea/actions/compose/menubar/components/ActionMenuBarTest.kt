@@ -177,6 +177,19 @@ class ActionMenuBarTest {
                 ActionMenuBar(
                     menus = listOf(menu),
                     snapshots = mapOf(menu to snapshot),
+                    auxiliaryEntries = mapOf(
+                        menu.id to listOf(
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("file.keyboard.focus"),
+                                content = {
+                                    Box(Modifier.testTag("root-keyboard-first").focusable()) {
+                                        Text("Root keyboard first")
+                                    }
+                                },
+                                order = 1,
+                            ),
+                        ),
+                    ),
                     onAction = { _, _ -> },
                 )
             }
@@ -186,6 +199,7 @@ class ActionMenuBarTest {
             pressKey(Key.DirectionDown)
         }
         composeRule.onNodeWithText("Keyboard opened").assertIsDisplayed()
+        composeRule.onNodeWithTag("root-keyboard-first").assertIsFocused()
     }
 
     @Test
@@ -226,6 +240,20 @@ class ActionMenuBarTest {
                 ActionMenuBar(
                     menus = listOf(menu),
                     snapshots = mapOf(menu to snapshot),
+                    auxiliaryEntries = mapOf(
+                        menu.id to listOf(
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("file.keyboard.export.first"),
+                                parentPath = listOf(ActionNodeId("file.keyboard.export")),
+                                content = {
+                                    Box(Modifier.testTag("child-keyboard-first").focusable()) {
+                                        Text("Child keyboard first")
+                                    }
+                                },
+                                order = 1,
+                            ),
+                        ),
+                    ),
                     onAction = { _, _ -> },
                 )
             }
@@ -237,6 +265,7 @@ class ActionMenuBarTest {
         }
         composeRule.onNodeWithText("Export").assertIsDisplayed()
         composeRule.onNodeWithText("Export formats").assertIsDisplayed()
+        composeRule.onNodeWithTag("child-keyboard-first").assertIsFocused()
     }
 
     @Test
