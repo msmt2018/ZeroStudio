@@ -237,8 +237,9 @@ class ChatGenerationRuntimeTest {
         override suspend fun getMessage(messageId: ChatMessageId): ChatMessage? = messages[messageId.value]
 
         override suspend fun pageMessages(conversationId: ConversationId, query: MessageQuery): ChatMessagePage {
+            val beforeSequence = query.beforeSequence
             val matching = allMessages().filter { it.conversationId == conversationId }
-                .filter { query.beforeSequence == null || it.sequence < query.beforeSequence }
+                .filter { beforeSequence == null || it.sequence < beforeSequence }
             val selected = matching.takeLast(query.limit)
             val hasMore = matching.size > selected.size
             return ChatMessagePage(
