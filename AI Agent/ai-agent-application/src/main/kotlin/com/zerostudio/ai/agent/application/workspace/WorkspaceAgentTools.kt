@@ -11,10 +11,9 @@ import com.zerostudio.ai.agent.api.AgentToolId
 import com.zerostudio.ai.agent.api.AgentToolInvocation
 import com.zerostudio.ai.agent.api.AgentToolResult
 import com.zerostudio.ai.agent.api.AgentToolRisk
-import com.zerostudio.idea.projects.FileManager
-import com.zerostudio.idea.projects.IProjectManager
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
@@ -42,17 +41,15 @@ fun interface WorkspaceRootResolver {
 }
 
 /**
- * Resolves only the currently active IDE workspace. The host supplies its stable workspace ID;
- * the resolver never guesses that an arbitrary Agent workspace ID refers to the open project.
+ * Opens workspace content for Agent reads. Hosts may prefer an unsaved editor buffer when one
+ * exists; the default implementation reads the canonical file from disk.
  */
-class ProjectManagerWorkspaceRootResolver(
-    private val projectManager: IProjectManager,
-    private val activeWorkspaceId: () -> String?,
-) : WorkspaceRootResolver {
-    override fun resolve(workspaceId: String): Path? {
-        if (workspaceId.isBlank() || activeWorkspaceId() != workspaceId) return null
-        return projectManager.projectDir?.toPath()
-    }
+fun interface WorkspaceContentReader {
+    fun openInputStream(path: Path): InputStream
+}
+
+object DiskWorkspaceContentReader : WorkspaceContentReader {
+    override fun openInputStream(path: Path): InputStream = Files.newInputStream(path)
 }
 
 /**
@@ -63,15 +60,17 @@ class ProjectManagerWorkspaceRootResolver(
  */
 class WorkspaceAgentTools(
     private val rootResolver: WorkspaceRootResolver,
+    private val contentReader: WorkspaceContentReader = DiskWorkspaceContentReader,
 ) {
     fun all(): List<AgentTool> = listOf(
-        WorkspaceListTool(rootResolver),
-        WorkspaceReadFileTool(rootResolver),
-        WorkspaceSearchTool(rootResolver),
+        WorkspaceListTool(rootResolver, contentReader),
+        WorkspaceReadFileTool(rootResolver, contentReader),
+        WorkspaceSearchTool(rootResolver, contentReader),
     )
 
     private abstract class WorkspaceReadTool(
         private val rootResolver: WorkspaceRootResolver,
+        protected val contentReader: WorkspaceContentReader,
         toolName: String,
         title: String,
         description: String,
@@ -170,8 +169,9 @@ class WorkspaceAgentTools(
             )
     }
 
-    private class WorkspaceListTool(rootResolver: WorkspaceRootResolver) : WorkspaceReadTool(
+    private class WorkspaceListTool(rootResolver: WorkspaceRootResolver, contentReader: WorkspaceContentReader) : WorkspaceReadTool(
         rootResolver = rootResolver,
+        contentReader = contentReader,
         toolName = "list",
         title = "List workspace entries",
         description = "List files and directories beneath the active workspace, with bounded depth and result count.",
@@ -238,8 +238,9 @@ class WorkspaceAgentTools(
         }
     }
 
-    private class WorkspaceReadFileTool(rootResolver: WorkspaceRootResolver) : WorkspaceReadTool(
+    private class WorkspaceReadFileTool(rootResolver: WorkspaceRootResolver, contentReader: WorkspaceContentReader) : WorkspaceReadTool(
         rootResolver = rootResolver,
+        contentReader = contentReader,
         toolName = "read_file",
         title = "Read workspace file",
         description = "Read a UTF-8 workspace file or its active editor buffer, bounded to 256 KiB.",
@@ -273,7 +274,7 @@ class WorkspaceAgentTools(
 
         private suspend fun readBounded(file: Path, limit: Int): ByteArray? {
             val output = ByteArrayOutputStream(minOf(limit, 16 * 1024))
-            FileManager.getInputStream(file).use { input ->
+            contentReader.openInputStream(file).use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 var total = 0
                 while (true) {
@@ -289,8 +290,9 @@ class WorkspaceAgentTools(
         }
     }
 
-    private class WorkspaceSearchTool(rootResolver: WorkspaceRootResolver) : WorkspaceReadTool(
+    private class WorkspaceSearchTool(rootResolver: WorkspaceRootResolver, contentReader: WorkspaceContentReader) : WorkspaceReadTool(
         rootResolver = rootResolver,
+        contentReader = contentReader,
         toolName = "search",
         title = "Search workspace text",
         description = "Search text files under the workspace using bounded file, byte, depth and match budgets.",
