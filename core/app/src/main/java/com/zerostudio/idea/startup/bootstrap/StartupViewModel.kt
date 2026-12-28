@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.startup.model.InstallationPhase
 import com.zerostudio.idea.startup.model.InstallationState
+import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
 import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,11 +30,6 @@ data class StartupUiState(
 )
 
 class StartupViewModel(application: Application) : AndroidViewModel(application) {
-
-  private companion object {
-    const val ONBOARDING_WORKFLOW_VERSION = 1
-    val REQUIRED_ONBOARDING_STEPS = setOf("permissions", "rootfs", "toolchain", "installation")
-  }
 
   private val repository = DataStoreInstallationStateRepository(
     context = application.applicationContext,
@@ -88,8 +84,8 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
       runCatching {
         withContext(Dispatchers.IO) {
           repository.beginOnboarding(
-            requiredStepIds = REQUIRED_ONBOARDING_STEPS,
-            workflowVersion = ONBOARDING_WORKFLOW_VERSION
+            requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
+            workflowVersion = OnboardingWorkflowContract.VERSION
           )
           repository.recordOnboardingStep(currentStepId = "permissions")
         }
