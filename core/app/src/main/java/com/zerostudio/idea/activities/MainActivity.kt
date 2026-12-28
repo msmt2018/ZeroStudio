@@ -154,11 +154,6 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
 
     setContent {
-      LaunchedEffect(Unit) {
-        withFrameNanos { }
-        (application as? IDEApplication)?.startDeferredRuntime()
-      }
-
       val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
       MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
@@ -207,6 +202,8 @@ class MainActivity : EdgeToEdgeIDEActivity() {
                 }
                 if (!didStartIdeHome) {
                   didStartIdeHome = true
+                  withFrameNanos { }
+                  (application as? IDEApplication)?.startDeferredRuntime()
                   mainViewModel.checkAndOpenLastProject()
                 }
                 lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
