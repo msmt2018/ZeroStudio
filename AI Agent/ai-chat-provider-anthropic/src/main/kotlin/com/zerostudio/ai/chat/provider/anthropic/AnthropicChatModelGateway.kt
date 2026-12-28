@@ -18,8 +18,9 @@ import com.zerostudio.ai.provider.anthropic.AnthropicMessagesResult
 import com.zerostudio.ai.provider.api.ProviderProfile
 import com.zerostudio.ai.provider.api.ProviderProtocol
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -49,7 +50,7 @@ class AnthropicChatModelGateway(
         }
     }
 
-    override fun generate(request: ChatModelRequest): Flow<ChatModelEvent> = flow {
+    override fun generate(request: ChatModelRequest): Flow<ChatModelEvent> = channelFlow {
         require(request.providerId == profile.id.value) {
             "Chat request provider does not match configured Anthropic profile"
         }
@@ -68,9 +69,9 @@ class AnthropicChatModelGateway(
                             event.block.input?.let { state.input = it }
                         }
                     }
-                    is AnthropicMessagesEvent.TextDelta -> emit(ChatModelEvent.TextDelta(event.text))
+                    is AnthropicMessagesEvent.TextDelta -> send(ChatModelEvent.TextDelta(event.text))
                     is AnthropicMessagesEvent.ThinkingDelta ->
-                        emit(ChatModelEvent.ReasoningDelta(event.thinking))
+                        send(ChatModelEvent.ReasoningDelta(event.thinking))
                     is AnthropicMessagesEvent.SignatureDelta -> Unit
                     is AnthropicMessagesEvent.InputJsonDelta -> {
                         toolCalls.getOrPut(event.index) { MutableToolCall() }
@@ -82,7 +83,7 @@ class AnthropicChatModelGateway(
                     is AnthropicMessagesEvent.MessageStopped -> {
                         val result = event.result
                         if (result == null) {
-                            emit(
+                            send(
                                 ChatModelEvent.Failed(
                                     code = "ANTHROPIC_INCOMPLETE_STREAM",
                                     message = "Anthropic stream ended without an explicit message_stop event",
@@ -98,9 +99,9 @@ class AnthropicChatModelGateway(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: AnthropicMessagesProviderException) {
-            emit(failure.toChatFailure())
+            send(failure.toChatFailure())
         } catch (failure: Exception) {
-            emit(
+            send(
                 ChatModelEvent.Failed(
                     code = "ANTHROPIC_ADAPTER_ERROR",
                     message = failure.message ?: "Anthropic chat adapter failed",
@@ -245,7 +246,7 @@ class AnthropicChatModelGateway(
         }
     }
 
-    private suspend fun kotlinx.coroutines.flow.FlowCollector<ChatModelEvent>.emitResult(
+    private suspend fun ProducerScope<ChatModelEvent>.emitResult(
         result: AnthropicMessagesResult,
         streamedCalls: Map<Int, MutableToolCall>,
         request: ChatModelRequest
@@ -260,10 +261,10 @@ class AnthropicChatModelGateway(
             val arguments = call?.arguments()
                 ?: block.input.asJsonObject()
                 ?: error("Anthropic tool_use input is not a complete JSON object")
-            emit(ChatModelEvent.ToolCall(id, request.agentToolName(name), arguments, id))
+            send(ChatModelEvent.ToolCall(id, request.agentToolName(name), arguments, id))
         }
         result.usage?.let { usage ->
-            emit(
+            send(
                 ChatModelEvent.Usage(
                     inputTokens = usage.inputTokens,
                     outputTokens = usage.outputTokens,
@@ -272,7 +273,7 @@ class AnthropicChatModelGateway(
                 )
             )
         }
-        emit(ChatModelEvent.Completed(result.stopReason.toChatFinishReason()))
+        send(ChatModelEvent.Completed(result.stopReason.toChatFinishReason()))
     }
 
     private fun AnthropicMessagesProviderException.toChatFailure(): ChatModelEvent.Failed {
