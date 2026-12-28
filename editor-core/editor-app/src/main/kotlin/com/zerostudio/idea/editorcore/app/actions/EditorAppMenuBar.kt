@@ -24,7 +24,7 @@ internal fun EditorAppMenuBar(
     LaunchedEffect(menuRuntime, state, expanded) {
         menuRuntime.commandBus.commands.collect { command ->
             command.reduceInto(state, expanded)
-
+        }
     }
 
     ActionMenuBarHost(
