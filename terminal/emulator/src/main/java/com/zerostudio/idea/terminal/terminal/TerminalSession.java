@@ -160,7 +160,7 @@ public final class TerminalSession extends TerminalOutput {
         Thread inputReader = new Thread("TermSessionExternalInputReader[pid=" + processId + "]") {
             @Override
             public void run() {
-                try (InputStream input = mExternalOutput) {
+                try (InputStream input = processOutput) {
                     byte[] buffer = new byte[4096];
                     while (true) {
                         int read = input.read(buffer);
@@ -182,7 +182,7 @@ public final class TerminalSession extends TerminalOutput {
             @Override
             public void run() {
                 byte[] buffer = new byte[4096];
-                try (OutputStream output = mExternalInput) {
+                try (OutputStream output = processInput) {
                     while (true) {
                         int count = mTerminalToProcessIOQueue.read(buffer, true);
                         if (count < 0) return;
