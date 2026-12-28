@@ -67,6 +67,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Bridges a Runtime-owned PTY into the existing terminal emulator.
@@ -82,6 +84,7 @@ class RuntimeEmbeddedTerminalClient(
     private val runtime = TerminalRuntimeClient(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val closed = AtomicBoolean(false)
+    private val lifecycleMutex = Mutex()
     private val activeMediaPlayers = ConcurrentHashMap.newKeySet<MediaPlayer>()
 
     @Volatile
@@ -116,7 +119,7 @@ class RuntimeEmbeddedTerminalClient(
         workingDirectory: String,
         rows: Int = 24,
         columns: Int = 80,
-    ): TerminalSession {
+    ): TerminalSession = lifecycleMutex.withLock {
         check(!closed.get()) { "RuntimeEmbeddedTerminalClient is closed" }
         check(session == null) { "An onboarding Runtime PTY session is already active" }
         val id = "onboarding-" + UUID.randomUUID().toString().replace("-", "")
@@ -135,6 +138,7 @@ class RuntimeEmbeddedTerminalClient(
         )
         sessionId = started.sessionId
         try {
+            check(!closed.get()) { "RuntimeEmbeddedTerminalClient was closed while starting the session" }
             runtime.subscribe(started.sessionId, 0L)
             val pipeInput = PipedInputStream(256 * 1024)
             val pipeOutput = PipedOutputStream(pipeInput)
@@ -405,7 +409,13 @@ class RuntimeEmbeddedTerminalClient(
         runCatching { outputWriter?.close() }
         runCatching { outputReader?.close() }
         scope.launch {
-            eventJob?.cancelAndJoin()
+            lifecycleMutex.withLock {
+                // A start operation may have installed its pipes after close()
+                // first observed null references. Repeat the idempotent close
+                // while holding the lifecycle lock before joining the collector.
+                runCatching { outputWriter?.close() }
+                runCatching { outputReader?.close() }
+                eventJob?.cancelAndJoin()
             session?.takeIf { it.isRunning }?.let { current ->
                 runCatching { current.finishExternalSession(125) }
             }
@@ -421,8 +431,9 @@ class RuntimeEmbeddedTerminalClient(
                 runCatching { runtime.unsubscribe(id) }
                 runtime.releaseSessionEvents(id)
             }
-            runtime.close()
-            scope.cancel()
+                runtime.close()
+                scope.cancel()
+            }
         }
     }
 }
