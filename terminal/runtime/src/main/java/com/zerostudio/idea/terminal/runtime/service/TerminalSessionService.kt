@@ -22,7 +22,13 @@ import com.zerostudio.idea.terminal.runtime.session.RuntimeSessionRegistry
 import com.zerostudio.idea.terminal.runtime.session.RuntimeSessionSupervisor
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
@@ -36,6 +42,9 @@ import kotlinx.coroutines.withContext
 class TerminalSessionService : Service() {
     private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
     private val closed = AtomicBoolean(false)
+    private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    @Volatile private var hasBoundClients = false
+    private var idleMonitorJob: Job? = null
 
     private val rootfsRegistry by lazy { RootfsRegistry(applicationContext) }
     private val authorizationProviderDelegate = lazy { RuntimeBackendAuthorizationProvider() }
@@ -84,7 +93,50 @@ class TerminalSessionService : Service() {
         )
     }
 
-    override fun onBind(intent: Intent?): IBinder = messenger.binder
+    override fun onBind(intent: Intent?): IBinder {
+        hasBoundClients = true
+        idleMonitorJob?.cancel()
+        idleMonitorJob = null
+        return messenger.binder
+    }
+
+    /**
+     * Keep the started foreground service alive while any PTY process is active.
+     * Once the last client disconnects, wait for the supervisor to release every
+     * session and Rootfs lease, then remove the notification and stop the service.
+     */
+    override fun onUnbind(intent: Intent?): Boolean {
+        hasBoundClients = false
+        stopWhenIdle()
+        return false
+    }
+
+    private fun stopWhenIdle() {
+        idleMonitorJob?.cancel()
+        if (!supervisorDelegate.isInitialized()) {
+            stopIdleService()
+            return
+        }
+        idleMonitorJob = lifecycleScope.launch {
+            supervisor.observeAll().collect { sessions ->
+                if (!hasBoundClients && sessions.isEmpty()) {
+                    idleMonitorJob = null
+                    stopIdleService()
+                    return@launch
+                }
+            }
+        }
+    }
+
+    private fun stopIdleService() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+        stopSelf()
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_START) {
@@ -125,6 +177,7 @@ class TerminalSessionService : Service() {
             if (ptyControllerInitialized()) runCatching { ptyController.close() }
             if (supervisorInitialized()) runCatching { supervisor.close() }
             if (authorizationProviderDelegate.isInitialized()) runCatching { authorizationProvider.close() }
+            lifecycleScope.cancel()
             ipcThread.quitSafely()
         }
         super.onDestroy()
