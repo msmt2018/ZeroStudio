@@ -9,12 +9,9 @@ import com.zerostudio.ai.agent.application.editor.AgentEditorTextChunk
 import com.zerostudio.ai.agent.application.editor.AgentEditorTextRange
 import com.zerostudio.ai.agent.application.editor.AgentEditorDocumentInfo
 import com.zerostudio.ai.agent.application.editor.OpenEditorDocumentsResolver
-import com.zerostudio.ai.agent.application.workspace.WorkspaceContentReader
-import com.zerostudio.ai.agent.application.workspace.WorkspaceRootResolver
 import com.zerostudio.idea.projects.FileManager
 import com.zerostudio.idea.projects.IProjectManager
 import java.io.IOException
-import java.io.InputStream
 import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -30,14 +27,10 @@ import java.nio.file.Paths
  */
 class IdeAgentWorkspaceBindings(
     private val projectManager: IProjectManager = IProjectManager.getInstance(),
-) : WorkspaceRootResolver, WorkspaceContentReader, OpenEditorDocumentsResolver {
+) : OpenEditorDocumentsResolver {
 
-    override fun resolve(workspaceId: String): Path? {
-        val root = canonicalWorkspaceRoot() ?: return null
-        return root.takeIf { it.toString() == workspaceId }
-    }
-
-    override fun openInputStream(path: Path): InputStream = FileManager.getInputStream(path)
+    fun workspaceTools(): List<com.zerostudio.ai.agent.api.AgentTool> =
+        ProjectModelWorkspaceAgentTools(projectManager).all()
 
     override fun listOpenDocuments(workspaceId: String): List<AgentEditorDocumentInfo> {
         val root = canonicalWorkspaceRoot() ?: return emptyList()
