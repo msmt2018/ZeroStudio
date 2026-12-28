@@ -33,12 +33,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.awaitPointerEvent
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.expanded
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -137,7 +137,12 @@ private fun RowScope.MenuBarItem(
                 .semantics {
                     role = Role.Button
                     contentDescription = menu.accessibilityLabel
-                    expanded = expanded
+                    stateDescription = if (expanded) "Expanded" else "Collapsed"
+                    if (expanded) {
+                        collapse(label = "Collapse", action = { onClose(); true })
+                    } else {
+                        expand(label = "Expand", action = { onToggle(); true })
+                    }
                 }
                 .onPreviewKeyEvent { event ->
                     if (!effectiveEnabled || event.type != KeyEventType.KeyDown) false
