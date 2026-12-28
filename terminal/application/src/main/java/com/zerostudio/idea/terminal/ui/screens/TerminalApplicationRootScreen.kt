@@ -6,12 +6,15 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.zerostudio.idea.terminal.ui.screens.settings.Settings
+import com.zerostudio.idea.terminal.ui.screens.deployment.RootfsDeploymentScreen
+import com.zerostudio.idea.terminal.ui.screens.deployment.RootfsDeploymentViewModel
 import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalApplicationScreen
 import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalApplicationViewModel
 
 private object TerminalApplicationRoutes {
     const val TERMINAL = "terminal"
     const val SETTINGS = "settings"
+    const val DEPLOYMENT = "deployment"
 }
 
 /**
@@ -21,6 +24,7 @@ private object TerminalApplicationRoutes {
 @Composable
 fun TerminalApplicationRootScreen(
     viewModel: TerminalApplicationViewModel,
+    deploymentViewModel: RootfsDeploymentViewModel,
     onExitRequested: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -39,10 +43,28 @@ fun TerminalApplicationRootScreen(
                         launchSingleTop = true
                     }
                 },
+                onOpenDeployment = {
+                    navController.navigate(TerminalApplicationRoutes.DEPLOYMENT) {
+                        launchSingleTop = true
+                    }
+                },
             )
         }
         composable(TerminalApplicationRoutes.SETTINGS) {
             Settings(navController = navController)
+        }
+        composable(TerminalApplicationRoutes.DEPLOYMENT) {
+            RootfsDeploymentScreen(
+                viewModel = deploymentViewModel,
+                onBack = { navController.popBackStack() },
+                onCompleted = {
+                    viewModel.refreshRootfs()
+                    navController.popBackStack(
+                        TerminalApplicationRoutes.TERMINAL,
+                        inclusive = false,
+                    )
+                },
+            )
         }
     }
 }
