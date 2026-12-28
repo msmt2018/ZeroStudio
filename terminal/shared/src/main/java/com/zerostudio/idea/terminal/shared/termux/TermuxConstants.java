@@ -291,38 +291,22 @@ import java.util.List;
  * it for interacting with termux apps. If changes are made to this file, increment the version number
  * and add an entry in the Changelog section above.
  *
- * Termux app default package name is "com.zerostudio.idea.terminal" and is used in {@link #TERMUX_PREFIX_DIR_PATH}.
- * The binaries compiled for termux have {@link #TERMUX_PREFIX_DIR_PATH} hardcoded in them but it
- * can be changed during compilation.
+ * ZeroStudio embeds the Termux-compatible runtime inside the host application. The
+ * {@link #TERMUX_PACKAGE_NAME} is retained as a logical namespace for component class names,
+ * intent actions, permission names and plugin compatibility; it is not the owner of the embedded
+ * runtime's private filesystem.
  *
- * The {@link #TERMUX_PACKAGE_NAME} must be the same as the applicationId of termux-app build.gradle
- * since its also used by {@link #TERMUX_FILES_DIR_PATH}.
- * If {@link #TERMUX_PACKAGE_NAME} is changed, then binaries, specially used in bootstrap need to be
- * compiled appropriately. Check https://github.com/zerostudio/idea/terminal/termux-packages/wiki/Building-packages
- * for more info.
+ * Filesystem paths must be resolved from the installed application Context through
+ * {@link TermuxRuntimePaths}. Do not derive the embedded files directory or PREFIX from
+ * {@link #TERMUX_PACKAGE_NAME} or the legacy *_PATH constants below.
  *
- * Ideally the only places where changes should be required if changing package name are the following:
- * - The {@link #TERMUX_PACKAGE_NAME} in {@link TermuxConstants}.
- * - The "applicationId" in "build.gradle" of termux-app. This is package name that android and app
- *      stores will use and is also the final package name stored in "AndroidManifest.xml".
- * - The "manifestPlaceholders" values for {@link #TERMUX_PACKAGE_NAME} and *_APP_NAME in
- *      "build.gradle" of termux-app.
- * - The "ENTITY" values for {@link #TERMUX_PACKAGE_NAME} and *_APP_NAME in "strings.xml" of
- *      termux-app and of termux-shared.
- * - The "shortcut.xml" and "*_preferences.xml" files of termux-app since dynamic variables don't
- *      work in it.
- * - Optionally the "package" in "AndroidManifest.xml" if modifying project structure of termux-app.
- *      This is package name for java classes project structure and is prefixed if activity and service
- *      names use dot (.) notation. This is currently not advisable since this will break lot of
- *      stuff, including termux-* packages.
- * - Optionally the *_PATH variables in {@link TermuxConstants} containing the string "termux".
+ * Some Termux bootstrap binaries may contain a compiled-in PREFIX. Updating the runtime path
+ * provider does not rewrite those binaries. Before changing the embedded PREFIX in a release,
+ * verify the bootstrap artifact's compiled prefix and rebuild/repackage artifacts when required.
  *
- * Check https://developer.android.com/studio/build/application-id for info on "package" in
- * "AndroidManifest.xml" and "applicationId" in "build.gradle".
- *
- * The {@link #TERMUX_PACKAGE_NAME} must be used in source code of Termux app and its plugins instead
- * of hardcoded "com.zerostudio.idea.terminal" paths.
- */
+ * Keep logical package identity separate from the Android applicationId. The logical identity is
+ * used by the embedded Termux component namespace and is intentionally not rewritten by a global
+ * applicationId substitution. */
 public final class TermuxConstants {
 
 
