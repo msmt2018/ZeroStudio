@@ -51,6 +51,7 @@ data class TerminalScreenState(
     val loading: Boolean = true,
     val starting: Boolean = false,
     val rootAccessConfirmed: Boolean = false,
+    val rootMode: Boolean = false,
     val error: String? = null,
 ) {
     val selectedRootfs: InstalledRootfs?
@@ -95,9 +96,19 @@ class TerminalApplicationViewModel(application: Application) :
                     val retained = current.selectedRootfsId?.takeIf { id ->
                         entries.any { it.rootfsId == id }
                     }
+                    val selectedRootfs = entries.firstOrNull { it.rootfsId == retained }
+                        ?: entries.firstOrNull()
+                    val savedWorkingMode = settingsRepository.snapshot().workingMode
                     current.copy(
                         rootfsItems = entries,
-                        selectedRootfsId = retained ?: entries.firstOrNull()?.rootfsId,
+                        selectedRootfsId = selectedRootfs?.rootfsId,
+                        rootMode = selectedRootfs?.let { rootfs ->
+                            rootfs.backendId.equals("chroot", ignoreCase = true) ||
+                                TerminalSessionEnvironmentFactory.isRootModeFor(
+                                    rootfs.distribution,
+                                    savedWorkingMode,
+                                )
+                        } ?: false,
                         loading = false,
                         error = if (entries.isEmpty()) {
                             "No verified Rootfs is installed. Complete Rootfs setup first."
@@ -121,10 +132,16 @@ class TerminalApplicationViewModel(application: Application) :
 
     fun selectRootfs(rootfsId: String) {
         _state.update { current ->
-            if (current.starting || current.rootfsItems.none { it.rootfsId == rootfsId }) current
+            val selected = current.rootfsItems.firstOrNull { it.rootfsId == rootfsId }
+            if (current.starting || selected == null) current
             else current.copy(
                 selectedRootfsId = rootfsId,
                 rootAccessConfirmed = false,
+                rootMode = selected.backendId.equals("chroot", ignoreCase = true) ||
+                    TerminalSessionEnvironmentFactory.isRootModeFor(
+                        selected.distribution,
+                        settingsRepository.snapshot().workingMode,
+                    ),
                 error = null,
             )
         }
@@ -139,6 +156,17 @@ class TerminalApplicationViewModel(application: Application) :
 
     fun setRootAccessConfirmed(confirmed: Boolean) {
         _state.update { it.copy(rootAccessConfirmed = confirmed, error = null) }
+    }
+    
+    fun setRootMode(enabled: Boolean) {
+        val selected = _state.value.selectedRootfs ?: return
+        if (selected.backendId.equals("chroot", ignoreCase = true)) return
+        val workingMode = TerminalSessionEnvironmentFactory.workingModeFor(
+            selected.distribution,
+            enabled,
+        )
+        settingsRepository.setWorkingMode(workingMode)
+        _state.update { it.copy(rootMode = enabled, error = null) }
     }
 
     fun startSession() {
@@ -188,13 +216,20 @@ class TerminalApplicationViewModel(application: Application) :
         _state.update { it.copy(starting = true, error = null) }
 
         startJob = viewModelScope.launch {
+            var sessionEnvironment: TerminalSessionEnvironment? = null
             try {
+                sessionEnvironment = TerminalSessionEnvironmentFactory(getApplication()).create(
+                    sessionId = sessionKey,
+                    rootfs = rootfs,
+                    rootMode = current.rootMode || requiresConsent,
+                    defaultShell = settingsRepository.snapshot().defaultShell,
+                )
                 val session = client.startSession(
                     rootfsId = rootfs.rootfsId,
                     backendId = rootfs.backendId,
                     rootAccessConfirmed = requiresConsent && current.rootAccessConfirmed,
-                    environment = emptyMap(),
-                    workingDirectory = "/",
+                    environment = sessionEnvironment.variables,
+                    workingDirectory = sessionEnvironment.workingDirectory,
                 )
                 if (cleared) {
                     clients.remove(sessionKey, client)
@@ -224,11 +259,17 @@ class TerminalApplicationViewModel(application: Application) :
                 }
                 afterStarted()
             } catch (cancelled: CancellationException) {
+                sessionEnvironment?.environmentFile?.let { file ->
+                    if (file.exists()) file.delete()
+                }
                 clients.remove(sessionKey, client)
                 finishedBeforeRegistration.remove(sessionKey)
                 client.close()
                 throw cancelled
             } catch (failure: Throwable) {
+                sessionEnvironment?.environmentFile?.let { file ->
+                    if (file.exists()) file.delete()
+                }
                 clients.remove(sessionKey, client)
                 finishedBeforeRegistration.remove(sessionKey)
                 client.close()
