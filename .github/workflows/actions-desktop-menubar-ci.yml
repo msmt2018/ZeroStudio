@@ -56,13 +56,16 @@ jobs:
         with:
           gradle-version: "9.9.4"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android compile platform
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/emulator" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0"
 
       - name: Compile production and instrumentation sources
         run: |
@@ -96,13 +99,16 @@ jobs:
         with:
           gradle-version: "9.9.4"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android compile platform
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platforms;android-37.1" "build-tools;37.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          test -x "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/emulator" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "platforms;android-37.1" "build-tools;37.0.0"
 
       - name: Run instrumentation tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
