@@ -131,7 +131,6 @@ jobs:
             AI Agent/ai-agent-storage-android/build/reports/tests/
             AI Agent/ai-agent-application/build/reports/tests/
             AI Agent/ai-agent-ui/build/reports/tests/
-            AI Agent/ai-agent-ui/build/reports/tests/
             AI Agent/ai-chat-model/build/reports/tests/
             AI Agent/ai-chat-runtime/build/reports/tests/
             AI Agent/ai-chat-provider-openai/build/reports/tests/
