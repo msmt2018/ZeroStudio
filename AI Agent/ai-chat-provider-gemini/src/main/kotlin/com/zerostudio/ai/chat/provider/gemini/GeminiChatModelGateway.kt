@@ -1,5 +1,6 @@
 package com.zerostudio.ai.chat.provider.gemini
 
+import com.zerostudio.ai.chat.model.ChatMessage
 import com.zerostudio.ai.chat.model.ChatMessagePart
 import com.zerostudio.ai.chat.model.ChatMessageRole
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
