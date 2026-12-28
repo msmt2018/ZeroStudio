@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
@@ -36,7 +35,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -48,22 +46,10 @@ import com.rk.components.compose.preferences.switch.PreferenceSwitch
 import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.libcommons.child
 import com.zerostudio.idea.terminal.libcommons.createFileIfNot
-import com.zerostudio.idea.terminal.libcommons.dpToPx
 import com.zerostudio.idea.terminal.ui.components.SettingsToggle
-import com.zerostudio.idea.terminal.ui.navHosts.horizontal_statusBar
-import com.zerostudio.idea.terminal.ui.navHosts.showStatusBar
 import com.zerostudio.idea.terminal.ui.screens.customization.ColorSchemeSelector
-import com.zerostudio.idea.terminal.ui.screens.terminal.bitmap
-import com.zerostudio.idea.terminal.ui.screens.terminal.darkText
-import com.zerostudio.idea.terminal.ui.screens.terminal.setFont
-import com.zerostudio.idea.terminal.ui.screens.terminal.showHorizontalToolbar
-import com.zerostudio.idea.terminal.ui.screens.terminal.showToolbar
-import com.zerostudio.idea.terminal.ui.screens.terminal.showVirtualKeys
-import com.zerostudio.idea.terminal.ui.screens.terminal.terminalView
-import com.zerostudio.idea.terminal.ui.screens.terminal.wallAlpha
 import com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutAction
 import com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutCaptureDialog
-import com.zerostudio.idea.terminal.ui.theme.colorscheme.ColorSchemeManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -162,7 +148,6 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
                 onValueChange = {
                     sliderPosition = it
                     viewModel.setTerminalFontSize(it.toInt())
-                    terminalView.get()?.setTextSize(dpToPx(it.toFloat(), context))
                 },
                 steps = (max_text_size - min_text_size).toInt() - 1,
                 valueRange = min_text_size..max_text_size,
@@ -177,17 +162,8 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
             description = { Text(stringResource(strings.color_scheme_desc)) }
         ) {}
         ColorSchemeSelector(
-            onSchemeSelected = { scheme ->
-                terminalView.get()?.let { tv ->
-                    ColorSchemeManager.setTerminalView(tv)
-                    ColorSchemeManager.applyCurrentSchemeToTerminal()
-                    tv.invalidate()
-                }
-                darkText.value = if (bitmap.value != null) {
-                    settings.blackTextColor
-                } else {
-                    ColorSchemeManager.shouldUseDarkUiText(ColorSchemeManager.getCurrentScheme())
-                }
+            onSchemeSelected = {
+                viewModel.notifyTerminalAppearanceChanged()
             }
         )
     }
@@ -241,7 +217,6 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
                     viewModel.setCustomFontName(name)
                     fontName = name
                     fontExists = font.exists()
-                    setFont(Typeface.createFromFile(font))
                 }
             }
 
@@ -266,7 +241,6 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
                             font.delete()
                             fontName = noFontSelected
                             viewModel.setCustomFontName(noFontSelected)
-                            setFont(Typeface.MONOSPACE)
                             fontExists = font.exists()
                         }
                     }) {
@@ -311,18 +285,11 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
                     withContext(Dispatchers.IO) {
                         val file = context.filesDir.child("background")
                         if (!file.exists()) return@withContext
-                        bitmap.value = BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap()
-                        bitmap.value?.apply {
-                            val androidBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                            val buffer = IntArray(width * height)
-                            readPixels(buffer, 0, 0, width, height)
-                            androidBitmap.setPixels(buffer, 0, width, 0, 0, width, height)
+                        BitmapFactory.decodeFile(file.absolutePath)?.let { androidBitmap ->
                             Palette.from(androidBitmap).generate { palette ->
                                 val dominantColor = palette?.getDominantColor(android.graphics.Color.WHITE)
                                 val luminance = androidx.core.graphics.ColorUtils.calculateLuminance(dominantColor ?: android.graphics.Color.WHITE)
-                                val blackText = luminance > 0.5f
-                                viewModel.setBlackTextColor(blackText)
-                                darkText.value = blackText
+                                viewModel.setBlackTextColor(luminance > 0.5f)
                             }
                         }
 
@@ -353,9 +320,8 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
                             image.delete()
                             viewModel.setCustomBackgroundName(noImageSelected)
                             backgroundName = noImageSelected
-                            darkText.value = ColorSchemeManager.shouldUseDarkUiText(ColorSchemeManager.getCurrentScheme())
                             imageExists = image.exists()
-                            bitmap.value = null
+                            viewModel.notifyTerminalAppearanceChanged()
                         }
                     }) {
                         Icon(imageVector = Icons.Outlined.Delete,contentDescription = "delete")
@@ -369,22 +335,14 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
 
     // -- Wallpaper Alpha --
     PreferenceGroup {
+        var wallAlpha by remember(settings.wallTransparency) { mutableFloatStateOf(settings.wallTransparency) }
         PreferenceTemplate(title = {
             Text(stringResource(strings.wallpaper_alpha))
         }) { Text(
-            DecimalFormat("0.##")
-            .apply { roundingMode = RoundingMode.HALF_UP }
-            .format(wallAlpha)) }
-        PreferenceTemplate(title = {}){
-            Slider(
-                value = wallAlpha,
-                onValueChange = {
-                    wallAlpha = it
-                },
-                onValueChangeFinished = {
-                    viewModel.setWallTransparency(wallAlpha)
-                }
-            )
+            DecimalFormat("0.##").apply { roundingMode = RoundingMode.HALF_UP }.format(wallAlpha)) }
+        PreferenceTemplate(title = {}) {
+            Slider(value = wallAlpha, onValueChange = { wallAlpha = it },
+                onValueChangeFinished = { viewModel.setWallTransparency(wallAlpha) })
         }
     }
 
@@ -431,7 +389,6 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
             showSwitch = true,
             default = settings.statusBar, sideEffect = {
                 viewModel.setStatusBar(it)
-                showStatusBar.value = it
             })
 
         SettingsToggle(
@@ -440,7 +397,6 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
             showSwitch = true,
             default = settings.horizontalStatusBar, sideEffect = {
                 viewModel.setHorizontalStatusBar(it)
-                horizontal_statusBar.value = it
             })
 
 
@@ -448,43 +404,40 @@ internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
         val toolbarWarning = stringResource(strings.toolbar_warning)
         val cancelStr = stringResource(strings.cancel)
         val sideEffect:(Boolean)-> Unit = {
-            if (!it && showToolbar.value){
+            if (!it && settings.toolbar){
                 MaterialAlertDialogBuilder(context).apply {
                     setTitle(attentionTitle)
                     setMessage(toolbarWarning)
                     setPositiveButton("OK"){_,_ ->
                         viewModel.setToolbar(it)
-                        showToolbar.value = it
                     }
                     setNegativeButton(cancelStr,null)
                     show()
                 }
             }else{
                 viewModel.setToolbar(it)
-                showToolbar.value = it
             }
 
         }
 
 
-        PreferenceSwitch(checked = showToolbar.value,
+        PreferenceSwitch(checked = settings.toolbar,
             onCheckedChange = {
                 sideEffect.invoke(it)
             },
             label = stringResource(strings.titlebar),
             description = stringResource(strings.titlebar_desc),
             onClick = {
-                sideEffect.invoke(!showToolbar.value)
+                sideEffect.invoke(!settings.toolbar)
             })
 
         SettingsToggle(
-            isEnabled = showToolbar.value,
+            isEnabled = settings.toolbar,
             label = stringResource(strings.horizontal_titlebar),
             description = stringResource(strings.horizontal_titlebar_desc),
             showSwitch = true,
             default = settings.toolbarInHorizontal, sideEffect = {
                 viewModel.setToolbarInHorizontal(it)
-                showHorizontalToolbar.value = it
             })
     }
 }
@@ -555,7 +508,6 @@ internal fun KeyboardSettings(viewModel: TerminalSettingsViewModel) {
             showSwitch = true,
             default = settings.virtualKeys, sideEffect = {
                 viewModel.setVirtualKeys(it)
-                showVirtualKeys.value = it
             })
 
         SettingsToggle(
