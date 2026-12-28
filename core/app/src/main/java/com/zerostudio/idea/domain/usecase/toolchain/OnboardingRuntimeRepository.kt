@@ -38,10 +38,10 @@ data class OnboardingRuntimeCallbacks(
 class OnboardingRuntimeRepository(
   context: Context,
   private val buildSessionFactory: (String) -> RuntimeBuildSession,
+  private val deploymentClient: TerminalDeploymentClient = TerminalDeploymentClient(context.applicationContext),
 ) {
   private val applicationContext = context.applicationContext
   private val catalogEntries = RootfsCatalog.load(applicationContext)
-  private val deploymentClient = TerminalDeploymentClient(applicationContext)
 
   private data class ResolvedArtifact(
     val rootfsId: RootfsId,
@@ -183,8 +183,8 @@ class OnboardingRuntimeRepository(
     return launch.copy(environmentOverrides = environment)
   }
 
-  suspend fun close() {
-    deploymentClient.disconnect()
+  fun close() {
+    deploymentClient.close()
   }
 
   private fun createLaunchConfig(
