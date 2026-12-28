@@ -81,6 +81,7 @@ import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 @Composable
 fun OnboardingToolchainScreen(
   setupViewModel: ToolchainInstallViewModel,
+  initialOptions: ToolchainInstallOptions,
   onPrevious: () -> Unit,
   onNext: (ToolchainInstallOptions) -> Unit,
   onTelemetry: (String) -> Unit
@@ -90,17 +91,29 @@ fun OnboardingToolchainScreen(
   val loading by setupViewModel.isLoading.collectAsStateWithLifecycle()
   val sdkmanSelectedJavaVersion by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
 
-  var selectedSdk by rememberSaveable { mutableStateOf("35") }
-  var selectedBuildTools by rememberSaveable { mutableStateOf("35.0.0") }
-  var selectedNdk by rememberSaveable { mutableStateOf("27.2.12479018") }
-  var selectedCmake by rememberSaveable { mutableStateOf("3.30.5") }
-  var installGit by rememberSaveable { mutableStateOf(true) }
-  var installSsh by rememberSaveable { mutableStateOf(true) }
-  var applyNdkFix by rememberSaveable { mutableStateOf(false) }
-  var applyCmakePatch by rememberSaveable { mutableStateOf(false) }
+  var selectedSdk by rememberSaveable { mutableStateOf(initialOptions.sdkApi) }
+  var selectedBuildTools by rememberSaveable { mutableStateOf(initialOptions.buildTools) }
+  var selectedNdk by rememberSaveable { mutableStateOf(initialOptions.ndkRevision) }
+  var selectedCmake by rememberSaveable { mutableStateOf(initialOptions.cmakeRevision) }
+  var installGit by rememberSaveable { mutableStateOf(initialOptions.installGit) }
+  var installSsh by rememberSaveable { mutableStateOf(initialOptions.installSsh) }
+  var applyNdkFix by rememberSaveable { mutableStateOf(initialOptions.applyNdkFix) }
+  var applyCmakePatch by rememberSaveable { mutableStateOf(initialOptions.applyCmakePatch) }
   var advancedOptionsExpanded by rememberSaveable { mutableStateOf(false) }
   var expandedDropdown by rememberSaveable { mutableStateOf<String?>("ndk") }
   var sdkmanSearchQuery by rememberSaveable { mutableStateOf("") }
+  androidx.compose.runtime.LaunchedEffect(initialOptions) {
+    selectedSdk = initialOptions.sdkApi
+    selectedBuildTools = initialOptions.buildTools
+    selectedNdk = initialOptions.ndkRevision
+    selectedCmake = initialOptions.cmakeRevision
+    installGit = initialOptions.installGit
+    installSsh = initialOptions.installSsh
+    applyNdkFix = initialOptions.applyNdkFix
+    applyCmakePatch = initialOptions.applyCmakePatch
+    setupViewModel.selectSdkmanJavaVersion(initialOptions.jdkVersion)
+  }
+
   val buildToolsGroup = nodes.firstOrNull { it.componentType == "build-tools" || it.name == "Build-Tools" }
   val ndkGroup = nodes.firstOrNull { it.componentType == "ndk" || it.name.startsWith("NDK") }
   val cmakeGroup = nodes.firstOrNull { it.componentType == "cmake" || it.name == "CMake" }
