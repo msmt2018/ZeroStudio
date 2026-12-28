@@ -52,6 +52,16 @@ public final class TermuxRuntimePaths {
     }
 
     @NonNull
+    public static String getHostPackageName(@NonNull Context context) {
+        return context.getApplicationContext().getPackageName();
+    }
+
+    @NonNull
+    public static String getHostPackageName() {
+        return requireContext().getPackageName();
+    }
+
+    @NonNull
     public static String getFilesDirPath(@NonNull Context context) {
         return getFilesDirectory(context).getAbsolutePath();
     }
