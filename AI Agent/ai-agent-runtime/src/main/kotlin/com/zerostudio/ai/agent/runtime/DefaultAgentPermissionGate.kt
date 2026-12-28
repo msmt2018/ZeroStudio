@@ -5,10 +5,12 @@ import com.zerostudio.ai.agent.api.AgentPermissionGate
 import com.zerostudio.ai.agent.api.AgentPermissionRequest
 import com.zerostudio.ai.agent.api.AgentPermissionResult
 import com.zerostudio.ai.agent.api.AgentToolRisk
+import kotlinx.serialization.Serializable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
+@Serializable
 data class AgentPermissionProfile(
     val id: String,
     val allowedCapabilities: Set<String>,
