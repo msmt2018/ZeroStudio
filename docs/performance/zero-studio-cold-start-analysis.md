@@ -1,5 +1,8 @@
 # ZeroStudio 冷启动链路审查与性能优化方案
 
+> **架构更新（2026-12-29）**：本文描述的是历史审查基线，不再代表当前分支实现。当前启动架构已改为 MainActivity 唯一 Launcher、单 Activity 根路由、Onboarding Compose Destination、Preferences DataStore 安装状态、步骤级恢复；OnboardingActivity/SplashActivity 不再参与启动链路。当前实现与未完成验证项以 [zero-studio-startup-benchmark.md](./zero-studio-startup-benchmark.md) 和 PR #678 为准。本文后续关于旧 Activity 链路的内容仅保留作历史问题证据。
+
+
 > 审查基线：GitHub 默认分支 `8c01bd143f53265b2023e4aa159166dc411b50a7`（本次源码检索时的 HEAD）。
 > 范围：Launcher intent → Application / ContentProvider → SplashActivity → OnboardingActivity → MainActivity 首帧与可交互状态。
 > 本文是静态源码审查结论和实施设计，不代表已经在真机上完成 Perfetto 归因或性能验证。
