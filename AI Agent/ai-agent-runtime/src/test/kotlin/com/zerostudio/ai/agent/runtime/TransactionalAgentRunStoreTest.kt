@@ -144,14 +144,14 @@ class TransactionalAgentRunStoreTest {
                 events.forEach { (id, values) -> target[id] = values.toMutableList() }
             }
             val transaction = object : AgentRunDatabaseTransaction {
-                override fun findSnapshotPayload(runId: AgentRunId): String? =
+                override suspend fun findSnapshotPayload(runId: AgentRunId): String? =
                     workingSnapshots[runId]
 
-                override fun insertSnapshotPayload(runId: AgentRunId, payload: String) {
+                override suspend fun insertSnapshotPayload(runId: AgentRunId, payload: String) {
                     check(workingSnapshots.putIfAbsent(runId, payload) == null)
                 }
 
-                override fun replaceSnapshotPayload(
+                override suspend fun replaceSnapshotPayload(
                     runId: AgentRunId,
                     expectedSequence: Long,
                     payload: String,
@@ -164,7 +164,7 @@ class TransactionalAgentRunStoreTest {
                     return true
                 }
 
-                override fun appendEventPayload(
+                override suspend fun appendEventPayload(
                     runId: AgentRunId,
                     sequence: Long,
                     occurredAtEpochMillis: Long,
@@ -179,7 +179,7 @@ class TransactionalAgentRunStoreTest {
                     return true
                 }
 
-                override fun unfinishedSnapshotPayloads(): List<String> =
+                override suspend fun unfinishedSnapshotPayloads(): List<String> =
                     workingSnapshots.values.filter {
                         !json.decodeFromString<AgentRunSnapshot>(it).status.isTerminal
                     }
