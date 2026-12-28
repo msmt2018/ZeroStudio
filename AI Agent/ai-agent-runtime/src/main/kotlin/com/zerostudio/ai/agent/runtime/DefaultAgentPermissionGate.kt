@@ -166,7 +166,7 @@ class DefaultAgentPermissionGate(
                 reason = "Tool invocation requires explicit approval under profile '${profile.id}'",
                 approvalId = approvalId,
                 expiresAtEpochMillis = expiresAt,
-                grantedCapabilities = requested,
+                grantedCapabilities = emptySet(),
             ),
             "APPROVAL_REQUIRED",
         )
