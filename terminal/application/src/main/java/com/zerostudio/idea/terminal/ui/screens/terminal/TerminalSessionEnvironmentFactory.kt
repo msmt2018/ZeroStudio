@@ -104,7 +104,10 @@ class TerminalSessionEnvironmentFactory(context: Context) {
             "sdkman/bin/sdkman-init.sh",
         ).absolutePath
 
-        base["HOME"] = base["HOME"] ?: appContext.filesDir.absolutePath
+        base["HOME"] = "/sdcard"
+        base["TMPDIR"] = File(appContext.cacheDir, "terminal/tmp").apply {
+            check(isDirectory || mkdirs()) { "Unable to create terminal host temporary directory" }
+        }.absolutePath
         base["PUBLIC_HOME"] = appContext.getExternalFilesDir(null)?.absolutePath.orEmpty()
         base["COLORTERM"] = "truecolor"
         base["TERM"] = "xterm-256color"
