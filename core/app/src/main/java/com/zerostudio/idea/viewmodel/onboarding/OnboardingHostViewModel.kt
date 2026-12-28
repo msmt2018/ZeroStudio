@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.R
@@ -18,6 +19,10 @@ import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
+import com.zerostudio.idea.startup.model.InstallationIntegrity
+import com.zerostudio.idea.startup.model.InstallationPhase
+import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
+import kotlinx.coroutines.flow.first
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
@@ -55,11 +60,28 @@ data class OnboardingHostUiState(
 class OnboardingHostViewModel(application: Application) : AndroidViewModel(application) {
 
   private val appContext = application.applicationContext
+  private val installationRepository = DataStoreInstallationStateRepository(
+    appContext,
+    runCatching {
+      PackageInfoCompat.getLongVersionCode(
+        application.packageManager.getPackageInfo(application.packageName, 0)
+      )
+    }.getOrDefault(0L)
+  )
   private val _uiState = MutableStateFlow(OnboardingHostUiState())
   private var validationJob: Job? = null
   val uiState: StateFlow<OnboardingHostUiState> = _uiState.asStateFlow()
 
   init {
+    viewModelScope.launch(Dispatchers.IO) {
+      val installation = installationRepository.initializeIfAbsent()
+      if (installation.phase != InstallationPhase.ONBOARDING_COMPLETED) {
+        installationRepository.beginOnboarding(
+          requiredStepIds = REQUIRED_ONBOARDING_STEPS,
+          workflowVersion = ONBOARDING_WORKFLOW_VERSION
+        )
+      }
+    }
     validateDeviceAndInstallLocation()
   }
 
@@ -81,9 +103,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
     validationJob = viewModelScope.launch {
       if (!checkAllPermissionsGranted() || !verifySetupReady()) return@launch
-      val persisted = withContext(Dispatchers.IO) {
-        StartupStateStore.markSetupComplete(appContext)
-      }
+      val persisted = persistCompletedInstallation()
       if (persisted) _uiState.update { it.copy(navigateToMain = true) }
     }
   }
@@ -103,9 +123,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
         return@launch
       }
 
-      val persisted = withContext(Dispatchers.IO) {
-        StartupStateStore.markSetupComplete(appContext)
-      }
+      val persisted = persistCompletedInstallation()
       if (!persisted) {
         _uiState.update {
           it.copy(isCompleting = false, completionError = "无法保存环境完成状态，请检查 JDK 与 Android SDK。")
@@ -114,6 +132,24 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       }
       _uiState.update { it.copy(isCompleting = false, completionError = null, navigateToMain = true) }
     }
+  }
+
+  private suspend fun persistCompletedInstallation(): Boolean = withContext(Dispatchers.IO) {
+    if (!StartupStateStore.markSetupComplete(appContext)) return@withContext false
+    val current = installationRepository.state.first()
+    installationRepository.updateOnboardingProgress(
+      current.onboarding.copy(
+        currentStepId = null,
+        completedStepIds = current.onboarding.requiredStepIds
+      )
+    )
+    installationRepository.completeOnboarding(
+      InstallationIntegrity(
+        metadataValid = true,
+        requiredComponentsRegistered = true,
+        integrityVersion = 1
+      )
+    )
   }
 
   fun clearCompletionError() {
@@ -211,5 +247,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   private companion object {
     const val KEY_ARCHCONFIG_WARNING_IS_SHOWN = "ide.archConfig.experimentalWarning.isShown"
+    const val ONBOARDING_WORKFLOW_VERSION = 1
+    val REQUIRED_ONBOARDING_STEPS = setOf("permissions", "rootfs", "toolchain")
   }
 }
