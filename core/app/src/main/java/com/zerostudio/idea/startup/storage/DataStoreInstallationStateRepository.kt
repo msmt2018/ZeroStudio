@@ -51,7 +51,7 @@ class DataStoreInstallationStateRepository(
         val completionMarked = StartupStateStore.wasSetupMarkedComplete(storeContext)
         val integrityValid = completionMarked && StartupStateStore.isSetupComplete(storeContext)
         completionMarked to integrityValid
-      }.getOrDefault(false to false)
+      }.getOrDefault(true to false)
     }
     store.edit { preferences ->
       if (preferences[Keys.INSTALLATION_ID].isNullOrBlank()) {
