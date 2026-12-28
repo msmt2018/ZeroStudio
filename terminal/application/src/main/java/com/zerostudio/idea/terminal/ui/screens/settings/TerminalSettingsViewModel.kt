@@ -7,9 +7,17 @@ import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutAction
 import com.zerostudio.idea.terminal.ui.screens.terminal.ShortcutBinding
 import com.zerostudio.idea.terminal.settings.TerminalSettingsState
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+sealed interface TerminalSettingsEffect {
+    data class WindowChromeChanged(val statusBarVisible: Boolean, val horizontalStatusBar: Boolean) : TerminalSettingsEffect
+    data object TerminalAppearanceChanged : TerminalSettingsEffect
+}
 
 /**
  * UDF state holder for terminal, appearance and input preferences.
@@ -19,6 +27,8 @@ class TerminalSettingsViewModel(application: Application) : AndroidViewModel(app
     private val repository = TerminalSettingsRepository()
     private val _state = MutableStateFlow(repository.snapshot())
     val state: StateFlow<TerminalSettingsState> = _state.asStateFlow()
+    private val _effects = MutableSharedFlow<TerminalSettingsEffect>(extraBufferCapacity = 8)
+    val effects: SharedFlow<TerminalSettingsEffect> = _effects.asSharedFlow()
 
     fun setWorkingMode(value: Int) = update { repository.setWorkingMode(value) }
     fun setDefaultShell(value: Int) = update { repository.setDefaultShell(value) }
@@ -41,17 +51,31 @@ class TerminalSettingsViewModel(application: Application) : AndroidViewModel(app
     fun setCustomRootfsUrl(value: String) = update {
         repository.setCustomRootfsUrl(value)
     }
-    fun setTerminalFontSize(value: Int) = update { repository.setTerminalFontSize(value) }
+    fun setTerminalFontSize(value: Int) {
+        update { repository.setTerminalFontSize(value) }
+        notifyTerminalAppearanceChanged()
+    }
     fun setWallTransparency(value: Float) = update { repository.setWallTransparency(value) }
     fun setLayoutMode(value: Int) = update { repository.setLayoutMode(value) }
-    fun setCustomBackgroundName(value: String) = update {
-        repository.setCustomBackgroundName(value)
+    fun setCustomBackgroundName(value: String) {
+        update { repository.setCustomBackgroundName(value) }
+        notifyTerminalAppearanceChanged()
     }
-    fun setCustomFontName(value: String) = update { repository.setCustomFontName(value) }
-    fun setBlackTextColor(value: Boolean) = update { repository.setBlackTextColor(value) }
-    fun setStatusBar(value: Boolean) = update { repository.setStatusBar(value) }
-    fun setHorizontalStatusBar(value: Boolean) = update {
-        repository.setHorizontalStatusBar(value)
+    fun setCustomFontName(value: String) {
+        update { repository.setCustomFontName(value) }
+        notifyTerminalAppearanceChanged()
+    }
+    fun setBlackTextColor(value: Boolean) {
+        update { repository.setBlackTextColor(value) }
+        notifyTerminalAppearanceChanged()
+    }
+    fun setStatusBar(value: Boolean) {
+        update { repository.setStatusBar(value) }
+        emitWindowChromeChanged()
+    }
+    fun setHorizontalStatusBar(value: Boolean) {
+        update { repository.setHorizontalStatusBar(value) }
+        emitWindowChromeChanged()
     }
     fun setToolbar(value: Boolean) = update { repository.setToolbar(value) }
     fun setToolbarInHorizontal(value: Boolean) = update {
@@ -82,6 +106,15 @@ class TerminalSettingsViewModel(application: Application) : AndroidViewModel(app
     fun setNumberShortcutBinding(binding: ShortcutBinding) {
         Settings.setNumberShortcutBinding(binding)
         _state.value = repository.snapshot()
+    }
+
+    fun notifyTerminalAppearanceChanged() {
+        _effects.tryEmit(TerminalSettingsEffect.TerminalAppearanceChanged)
+    }
+
+    private fun emitWindowChromeChanged() {
+        val current = _state.value
+        _effects.tryEmit(TerminalSettingsEffect.WindowChromeChanged(current.statusBar, current.horizontalStatusBar))
     }
 
     private inline fun update(write: () -> Unit) {
