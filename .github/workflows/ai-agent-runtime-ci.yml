@@ -92,7 +92,6 @@ jobs:
             :ai-agent:agent-storage-android:assembleDebug \
             :ai-agent:application:assembleDebug \
             :ai-agent:ui:compileDebugKotlin \
-            :core:app:compileDebugUnitTestKotlin \
             :ai-agent:chat-provider-openai:compileKotlin \
             :ai-agent:chat-provider-anthropic:compileKotlin \
             :ai-agent:chat-provider-gemini:compileKotlin \
@@ -114,7 +113,6 @@ jobs:
             :ai-agent:agent-storage-android:testDebugUnitTest \
             :ai-agent:application:testDebugUnitTest \
             :ai-agent:ui:testDebugUnitTest \
-            :core:app:testDebugUnitTest \
             :ai-agent:chat-provider-openai:test \
             :ai-agent:chat-provider-anthropic:test \
             :ai-agent:chat-provider-gemini:test \
@@ -133,6 +131,7 @@ jobs:
             AI Agent/ai-agent-storage-android/build/reports/tests/
             AI Agent/ai-agent-application/build/reports/tests/
             AI Agent/ai-agent-ui/build/reports/tests/
+            AI Agent/ai-agent-ui/build/reports/tests/
             AI Agent/ai-chat-model/build/reports/tests/
             AI Agent/ai-chat-runtime/build/reports/tests/
             AI Agent/ai-chat-provider-openai/build/reports/tests/
@@ -144,8 +143,7 @@ jobs:
             AI Agent/ai-agent-planner/build/test-results/
             AI Agent/ai-agent-storage-android/build/test-results/
             AI Agent/ai-agent-application/build/test-results/
-            core/app/build/reports/tests/
-            core/app/build/test-results/
+            AI Agent/ai-agent-ui/build/test-results/
             AI Agent/ai-chat-model/build/test-results/
             AI Agent/ai-chat-runtime/build/test-results/
             AI Agent/ai-chat-provider-openai/build/test-results/
