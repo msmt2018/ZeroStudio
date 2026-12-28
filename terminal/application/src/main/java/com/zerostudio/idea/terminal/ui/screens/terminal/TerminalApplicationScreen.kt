@@ -133,7 +133,7 @@ fun TerminalApplicationScreen(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
                     if (Settings.virtualKeys) {
-                        TerminalVirtualKeys(selectedSession.session)
+                        TerminalVirtualKeys(selectedSession.session, selectedSession.client)
                     }
                     selectedSession.exitStatus?.let { status ->
                         Text(
@@ -276,7 +276,10 @@ private const val DEFAULT_TERMINAL_VIRTUAL_KEYS = """
 """.trimIndent()
 
 @Composable
-private fun TerminalVirtualKeys(session: TerminalSession) {
+private fun TerminalVirtualKeys(
+    session: TerminalSession,
+    client: com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalClient,
+) {
     val buttonTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
     val buttonActiveTextColor = MaterialTheme.colorScheme.onPrimaryContainer.toArgb()
     val buttonBackgroundColor = MaterialTheme.colorScheme.surfaceContainer.toArgb()
@@ -290,6 +293,7 @@ private fun TerminalVirtualKeys(session: TerminalSession) {
                 setButtonBackgroundColor(buttonBackgroundColor)
                 setButtonActiveBackgroundColor(buttonActiveBackgroundColor)
                 setVirtualKeysViewClient(VirtualKeysListener(session))
+                client.attachVirtualKeys(this)
                 reload(
                     VirtualKeysInfo(
                         DEFAULT_TERMINAL_VIRTUAL_KEYS,
@@ -305,6 +309,10 @@ private fun TerminalVirtualKeys(session: TerminalSession) {
             view.setButtonBackgroundColor(buttonBackgroundColor)
             view.setButtonActiveBackgroundColor(buttonActiveBackgroundColor)
             view.setVirtualKeysViewClient(VirtualKeysListener(session))
+            client.attachVirtualKeys(view)
         },
     )
+    androidx.compose.runtime.DisposableEffect(client) {
+        onDispose { client.attachVirtualKeys(null) }
+    }
 }
