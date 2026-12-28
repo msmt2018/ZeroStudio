@@ -22,7 +22,7 @@ import com.zerostudio.idea.utils.executioncommand.FireAndForgetRunner
 import com.zerostudio.idea.utils.executioncommand.TermuxCommand
 import com.zerostudio.idea.terminal.shared.shell.command.ExecutionCommand
 import com.zerostudio.idea.terminal.shared.shell.command.runner.app.AppShell
-import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
+import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths
 import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellManager
 import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.TermuxShellEnvironment
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +57,7 @@ class TermuxBackendRuntime(private val context: Context) : BackendRuntime {
      * 具体运行时 (node/python/php) 是否安装由调用方在启动前自行检查。
      */
     override fun isAvailable(): Boolean {
-        val home = File(TermuxConstants.TERMUX_HOME_DIR_PATH)
+        val home = File(TermuxRuntimePaths.getHomeDirPath(context))
         return home.exists() && home.isDirectory
     }
 
@@ -68,7 +68,7 @@ class TermuxBackendRuntime(private val context: Context) : BackendRuntime {
      * @return true 如果 `which <executable>` 返回 0
      */
     suspend fun isExecutableAvailable(executable: String): Boolean = withContext(Dispatchers.IO) {
-        val binPath = File(TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH, executable)
+        val binPath = File(TermuxRuntimePaths.getBinDirPath(context), executable)
         if (binPath.exists() && binPath.canExecute()) return@withContext true
 
         // fallback: 用 which 命令检查
@@ -76,7 +76,7 @@ class TermuxBackendRuntime(private val context: Context) : BackendRuntime {
             label("Which: $executable")
             executable("which")
             args(executable)
-            workingDir(TermuxConstants.TERMUX_HOME_DIR_PATH)
+            workingDir(TermuxRuntimePaths.getHomeDirPath(context))
         }
         result.isSuccess && result.stdout.isNotEmpty()
     }
