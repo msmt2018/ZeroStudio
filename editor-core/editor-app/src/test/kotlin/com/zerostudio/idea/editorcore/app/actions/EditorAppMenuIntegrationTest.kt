@@ -40,6 +40,11 @@ class EditorAppMenuIntegrationTest {
             val resolved = menus.associate { menu ->
                 menu.title to runtime.resolveTree(menu.tree, context)
             }
+            assertTrue(resolved.values.all { it.failures.isEmpty() })
+            val allResolvedActions = resolved.values.flatMap { snapshot ->
+                snapshot.nodes.filterIsInstance<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action>()
+            }
+            assertEquals(5, allResolvedActions.size)
             val viewActions = resolved.getValue("View").nodes
                 .filterIsInstance<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Group>()
                 .flatMap { it.children }
