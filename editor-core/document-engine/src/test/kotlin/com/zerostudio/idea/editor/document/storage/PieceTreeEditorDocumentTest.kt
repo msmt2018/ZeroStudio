@@ -227,6 +227,45 @@ class PieceTreeEditorDocumentTest {
     }
   }
 
+  @Test
+  fun publicVersionAdvancesExactlyOnceForBatchedEditsUndoAndRedo() = runBlocking {
+    val document = createDocument("abcdef")
+    try {
+      val initialVersion = document.version
+      val applied = document.apply(
+        EditTransaction(
+          expectedVersion = initialVersion,
+          edits = listOf(
+            TextEdit(TextRange(TextOffset(0), TextOffset(1)), "A"),
+            TextEdit(TextRange(TextOffset(5), TextOffset(6)), "F"),
+          ),
+        ),
+      )
+      assertTrue(applied is EditApplyResult.Applied)
+      val afterEdit = DocumentVersion(initialVersion.value + 1L)
+      assertEquals(afterEdit, document.version)
+      assertEquals(afterEdit, document.snapshot().use { it.version })
+      assertEquals(afterEdit, document.history.state.documentVersion)
+      assertEquals(afterEdit, document.storageStatistics().version)
+
+      val undone = document.undo()
+      val afterUndo = DocumentVersion(afterEdit.value + 1L)
+      assertEquals(HistoryOperationResult.Applied(afterUndo), undone)
+      assertEquals(afterUndo, document.version)
+      assertEquals(afterUndo, document.snapshot().use { it.version })
+      assertEquals(afterUndo, document.history.state.documentVersion)
+
+      val redone = document.redo()
+      val afterRedo = DocumentVersion(afterUndo.value + 1L)
+      assertEquals(HistoryOperationResult.Applied(afterRedo), redone)
+      assertEquals(afterRedo, document.version)
+      assertEquals(afterRedo, document.snapshot().use { it.version })
+      assertEquals(afterRedo, document.history.state.documentVersion)
+    } finally {
+      document.close()
+    }
+  }
+
   private fun createDocument(text: String): PieceTreeEditorDocument =
     PieceTreeEditorDocument(
       id = DocumentId("editor-document-test"),
