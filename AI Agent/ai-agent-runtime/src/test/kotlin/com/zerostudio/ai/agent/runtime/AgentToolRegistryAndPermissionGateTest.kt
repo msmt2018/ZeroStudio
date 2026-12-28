@@ -58,7 +58,7 @@ class AgentToolRegistryAndPermissionGateTest {
         assertTrue(duplicateRejected)
 
         val destructiveRejected = runCatching {
-            registry.register(testTool("workspace.delete", "1", risk = AgentToolRisk.DESTRUCTIVE))
+            registry.register(testTool("workspace.delete", "1", risk = AgentToolRisk.DESTRUCTIVE, requiresApproval = false))
         }.isFailure
         assertTrue(destructiveRejected)
         assertEquals(1, registry.descriptors().size)
@@ -144,6 +144,7 @@ class AgentToolRegistryAndPermissionGateTest {
         id: String,
         version: String,
         risk: AgentToolRisk = AgentToolRisk.READ_ONLY,
+        requiresApproval: Boolean = risk == AgentToolRisk.DESTRUCTIVE || risk == AgentToolRisk.PRIVILEGED,
     ): AgentTool {
         val descriptor = AgentToolDescriptor(
             id = AgentToolId(id),
@@ -156,10 +157,11 @@ class AgentToolRegistryAndPermissionGateTest {
             executionMode = AgentToolExecutionMode.INLINE,
             timeoutMillis = 1_000L,
             maxOutputBytes = 4_096L,
-            requiresApproval = risk == AgentToolRisk.DESTRUCTIVE || risk == AgentToolRisk.PRIVILEGED,
+            requiresApproval = requiresApproval,
         )
+        val toolDescriptor = descriptor
         return object : AgentTool {
-            override val descriptor = descriptor
+            override val descriptor = toolDescriptor
             override suspend fun execute(
                 invocation: AgentToolInvocation,
                 context: AgentToolExecutionContext,
