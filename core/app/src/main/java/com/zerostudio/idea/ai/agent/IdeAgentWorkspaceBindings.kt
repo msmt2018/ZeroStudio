@@ -7,7 +7,8 @@ import com.zerostudio.ai.agent.application.editor.AgentEditorDocumentSnapshot
 import com.zerostudio.ai.agent.application.editor.AgentEditorEditResult
 import com.zerostudio.ai.agent.application.editor.AgentEditorTextChunk
 import com.zerostudio.ai.agent.application.editor.AgentEditorTextRange
-import com.zerostudio.ai.agent.application.editor.EditorDocumentResolver
+import com.zerostudio.ai.agent.application.editor.AgentEditorDocumentInfo
+import com.zerostudio.ai.agent.application.editor.OpenEditorDocumentsResolver
 import com.zerostudio.ai.agent.application.workspace.WorkspaceContentReader
 import com.zerostudio.ai.agent.application.workspace.WorkspaceRootResolver
 import com.zerostudio.idea.projects.FileManager
@@ -18,6 +19,7 @@ import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.Paths
+import java.time.Instant
 
 /**
  * Adapts the currently active ZeroStudio project and FileManager document cache to Agent tools.
@@ -29,7 +31,7 @@ import java.nio.file.Paths
  */
 class IdeAgentWorkspaceBindings(
     private val projectManager: IProjectManager = IProjectManager.getInstance(),
-) : WorkspaceRootResolver, WorkspaceContentReader, EditorDocumentResolver {
+) : WorkspaceRootResolver, WorkspaceContentReader, OpenEditorDocumentsResolver {
 
     override fun resolve(workspaceId: String): Path? {
         val root = canonicalWorkspaceRoot() ?: return null
