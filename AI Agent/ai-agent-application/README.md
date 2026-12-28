@@ -48,16 +48,15 @@ When the host has an active workspace identity, it can provide
 The component then registers three read-only tools before runtime recovery:
 
 - `workspace.list`: bounded directory listing (maximum 100 entries).
-- `workspace.read_file`: reads UTF-8 content through the IDE `FileManager`, so an open editor
-  buffer is preferred over stale disk contents; maximum 256 KiB.
+- `workspace.read_file`: reads UTF-8 content through the injected `WorkspaceContentReader`; hosts can prioritize an
+  unsaved editor buffer, while the default reader uses bounded disk I/O; maximum 256 KiB.
 - `workspace.search`: case-insensitive literal search with depth, file-count, per-file byte,
   aggregate byte, and result limits.
 
 All tools require `workspace.read`, validate the exact workspace identity, reject absolute and
-escaping paths, canonicalize existing targets, and skip symbolic links. They are read-only:
-write/patch operations are not registered because the current project/file APIs do not expose a
-verified document transaction contract. SAF-backed workspace resolution must be supplied by a
-future provider adapter rather than coercing a document URI into a filesystem path.
+escaping paths, canonicalize existing targets, and skip symbolic links. They are read-only and do not mutate project files. Open-document edits are exposed separately
+through the transactional Editor tools below. SAF-backed workspace resolution must be supplied by
+a provider adapter rather than coercing a document URI into a filesystem path.
 
 ## Editor document tools
 
