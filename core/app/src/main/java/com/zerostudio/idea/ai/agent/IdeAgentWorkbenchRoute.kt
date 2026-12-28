@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.zerostudio.ai.agent.ui.AgentWorkbenchScreen
+import com.zerostudio.ai.agent.ui.IdeAgentWorkbenchViewModel
 
 /**
  * Connects the presentation-only Compose panel to the host-owned ViewModel.
