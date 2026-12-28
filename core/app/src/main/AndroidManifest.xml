@@ -81,6 +81,10 @@
                </intent-filter>
           </activity>
 
+          <activity
+               android:name=".activities.TerminalRuntimeActivity"
+               android:exported="false"
+               android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
 
           <activity
                android:configChanges="orientation|screenSize"
