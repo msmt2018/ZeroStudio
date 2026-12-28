@@ -8,16 +8,27 @@ package com.zerostudio.idea.domain.usecase.toolchain
 import android.content.Context
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
-import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
-import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.rootfs.RootfsSessionBootstrapper
-import com.zerostudio.idea.terminal.rootfs.RootfsSessionLaunchConfig
-import com.zerostudio.idea.terminal.terminal.TerminalSession
-import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildPhase
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildTask
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildEvent
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
+import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
+import com.zerostudio.idea.terminal.runtime.api.RuntimeResourcePolicy
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
 import com.zerostudio.idea.utils.Environment
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.CompletableDeferred
+import java.io.ByteArrayOutputStream
 import java.io.File
 
 enum class ToolchainDeploymentPhase(val label: String) {
@@ -60,42 +71,41 @@ class ToolchainInstallCoordinator(context: Context) {
   suspend fun install(
     tasks: List<SdkTreeNode>,
     options: ToolchainInstallOptions,
-    workingMode: Int,
     backendId: String,
-    createSession: suspend (RootfsSessionLaunchConfig) -> TerminalSession,
+    rootAccessConfirmed: Boolean,
+    prepareRootfs: suspend (String?, Map<String, String>, (Float) -> Unit, (String) -> Unit, (Long, Long) -> Unit, (String) -> Unit) -> OnboardingRootfsLaunchConfig,
+    isRootfsInstalled: suspend () -> Boolean,
+    createBuildSession: (String) -> RuntimeBuildSession,
     onProgress: (Float) -> Unit,
     onPhase: (ToolchainDeploymentPhase) -> Unit = {},
     onDownloadProgress: (Long, Long) -> Unit = { _, _ -> },
     onLog: (String) -> Unit
-  ): TerminalSession {
-    require(workingMode in ROOTFS_MODES) { "Onboarding installation requires an Ubuntu or Debian Rootfs mode." }
+  ) {
     require(tasks.isNotEmpty()) { "SDK manifest returned no installable components." }
-
-    withContext(Dispatchers.IO) {
-      TerminalRuntimeBootstrap.ensureInitialized(appContext)
-      Environment.init(appContext)
-      Rootfs.ensureDevelopmentEnvironment()
+    require(backendId in SUPPORTED_BACKENDS) { "Unsupported terminal backend: $backendId" }
+    require(backendId != "chroot" || rootAccessConfirmed) {
+      "Chroot toolchain installation requires explicit Root access confirmation."
     }
 
-    val developmentDirectory = Rootfs.developmentEnvironmentDir
-    val successMarker = File(developmentDirectory, ".onboarding-install.done")
-    val errorMarker = File(developmentDirectory, ".onboarding-install.error")
-    val progressMarker = File(developmentDirectory, ".onboarding-install.progress")
+    withContext(Dispatchers.IO) {
+      Environment.init(appContext)
+      ensureDevelopmentEnvironment()
+    }
+
+    val developmentDirectory = File(
+      appContext.filesDir.parentFile ?: error("Unable to resolve application data directory"),
+      "dev-environment",
+    )
     val installScript = File(developmentDirectory, "onboarding-install.sh")
 
     withContext(Dispatchers.IO) {
-      successMarker.delete()
-      errorMarker.delete()
-      progressMarker.delete()
-      installScript.writeText(
-        OnboardingToolchainScriptBuilder.build(
-          tasks = tasks,
-          options = options,
-          successMarker = "/opt/zerostudio/.onboarding-install.done",
-          errorMarker = "/opt/zerostudio/.onboarding-install.error",
-          progressMarker = "/opt/zerostudio/.onboarding-install.progress"
-        )
-      )
+      installScript.writeText(OnboardingToolchainScriptBuilder.build(
+        tasks = tasks,
+        options = options,
+        successMarker = "/opt/zerostudio/.onboarding-install.done",
+        errorMarker = "/opt/zerostudio/.onboarding-install.error",
+        progressMarker = "/opt/zerostudio/.onboarding-install.progress",
+      ))
       check(installScript.isFile && installScript.length() > 0L) {
         "Unable to prepare the onboarding toolchain script."
       }
@@ -117,96 +127,132 @@ class ToolchainInstallCoordinator(context: Context) {
 
     onPhase(ToolchainDeploymentPhase.PREPARING_RUNTIME)
     onLog("[rootfs] Preparing the selected terminal runtime and Rootfs archive")
-    val launch = RootfsSessionBootstrapper(appContext).prepare(
-      workingMode = workingMode,
-      backendId = backendId,
-      rootfsCommand = "/bin/bash /opt/zerostudio/onboarding-install.sh",
-      extraEnvironmentOverrides = mapOf(
+    val rootfsLaunch = prepareRootfs(
+      null,
+      mapOf(
         "TERMIX_INSTALL_GIT" to if (options.installGit) "1" else "0",
         "TERMIX_INSTALL_SSH" to if (options.installSsh) "1" else "0",
-        "TERMIX_APPLY_CMAKE_PATCH" to if (options.applyCmakePatch) "1" else "0"
+        "TERMIX_APPLY_CMAKE_PATCH" to if (options.applyCmakePatch) "1" else "0",
       ),
-      onProgress = { progress -> onProgress((progress * 0.22f).coerceIn(0f, 0.22f)) },
-      onStage = { stage ->
+      { progress -> onProgress((progress * 0.22f).coerceIn(0f, 0.22f)) },
+      { stage ->
         onPhase(
           when (stage) {
             "DOWNLOADING_RUNTIME" -> ToolchainDeploymentPhase.DOWNLOADING_RUNTIME
             "DOWNLOADING_ROOTFS" -> ToolchainDeploymentPhase.DOWNLOADING_ROOTFS
             "VERIFYING_ROOTFS" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS
-            "INSTALLING_ROOTFS" -> ToolchainDeploymentPhase.EXTRACTING_ROOTFS
-            "INITIALIZING_ROOTFS" -> ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             "EXTRACTING_ROOTFS" -> ToolchainDeploymentPhase.EXTRACTING_ROOTFS
             "ACTIVATING_ROOTFS" -> ToolchainDeploymentPhase.ACTIVATING_ROOTFS
             "CONFIGURING_APT" -> ToolchainDeploymentPhase.CONFIGURING_APT
             "INSTALLING_BASE_PACKAGES" -> ToolchainDeploymentPhase.INSTALLING_BASE_PACKAGES
             "VERIFYING_ROOTFS_RUNTIME" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS_RUNTIME
             "REGISTERING_ENVIRONMENT" -> ToolchainDeploymentPhase.REGISTERING_ENVIRONMENT
-            "CREATING_PTY" -> ToolchainDeploymentPhase.CREATING_PTY
+            "ROOTFS_READY" -> ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             else -> ToolchainDeploymentPhase.PREPARING_RUNTIME
           }
         )
       },
-      onDownloadProgress = { sample ->
-        onDownloadProgress(sample.downloadedBytes, sample.totalBytes)
-      },
-      onLog = onLog
+      { downloaded, total -> onDownloadProgress(downloaded, total) },
+      onLog,
     )
 
-    onPhase(ToolchainDeploymentPhase.CREATING_PTY)
-    onLog("[terminal] Creating terminal:app SessionService PTY session")
-    val session = createSession(launch)
-    onPhase(ToolchainDeploymentPhase.INITIALIZING_ROOTFS)
-    val deadline = System.currentTimeMillis() + INSTALL_TIMEOUT_MILLIS
-    var observedRunning = false
-    var stoppedAt: Long? = null
-    val sessionCreatedAt = System.currentTimeMillis()
+    val rootfsId = RootfsId(rootfsLaunch.rootfsId)
+    val buildSession = createBuildSession(rootfsLaunch.rootfsId)
+    onPhase(ToolchainDeploymentPhase.INSTALLING_JDK)
+    onLog("[runtime-command] Starting headless toolchain installation; no interactive PTY is allocated")
 
-    while (System.currentTimeMillis() < deadline) {
-      val markerState = withContext(Dispatchers.IO) {
-        Triple(
-          successMarker.isFile,
-          errorMarker.takeIf { it.isFile }?.readText()?.trim(),
-          progressMarker.takeIf { it.isFile }?.readText()?.trim()?.toFloatOrNull()
+    try {
+      val result = coroutineScope {
+        val decoders = mapOf(
+          RuntimeOutputStream.STDOUT to LineDecoder(),
+          RuntimeOutputStream.STDERR to LineDecoder(),
         )
-      }
-      if (markerState.first) break
-      markerState.second?.let { status ->
-        error("Rootfs/toolchain installation failed with status " + status.ifBlank { "unknown" } + ".")
-      }
-
-      if (session.isRunning) {
-        observedRunning = true
-        stoppedAt = null
-      } else if (!observedRunning && System.currentTimeMillis() - sessionCreatedAt > SESSION_START_GRACE_MILLIS) {
-        error("Terminal PTY session did not start.")
-      } else if (observedRunning) {
-        stoppedAt = stoppedAt ?: System.currentTimeMillis()
-        if (System.currentTimeMillis() - stoppedAt > SESSION_EXIT_GRACE_MILLIS) {
-          error("Terminal PTY session exited before writing the installation completion marker.")
+        val terminalEventSeen = CompletableDeferred<Unit>()
+        val outputJob: Job = launch(start = CoroutineStart.UNDISPATCHED) {
+          buildSession.events.collect { event ->
+            if (event is RuntimeBuildEvent.BuildChanged &&
+              event.snapshot.phase in setOf(RuntimeBuildPhase.SUCCEEDED, RuntimeBuildPhase.FAILED, RuntimeBuildPhase.CANCELLED)
+            ) {
+              terminalEventSeen.complete(Unit)
+            }
+            val output = event as? RuntimeBuildEvent.Output ?: return@collect
+            val decoder = decoders[output.event.stream] ?: return@collect
+            decoder.accept(output.event.bytes) { line ->
+              if (line.startsWith(PROGRESS_PREFIX)) {
+                val fraction = line.removePrefix(PROGRESS_PREFIX).toFloatOrNull()
+                if (fraction != null && fraction.isFinite()) {
+                  val normalized = fraction.coerceIn(0f, 1f)
+                  onProgress(0.22f + normalized * 0.78f)
+                  onPhase(
+                    when {
+                      normalized < 0.20f -> ToolchainDeploymentPhase.INSTALLING_JDK
+                      normalized < 0.92f -> ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK
+                      else -> ToolchainDeploymentPhase.VERIFYING_TOOLCHAIN
+                    }
+                  )
+                } else {
+                  onLog("[toolchain] Invalid progress event: $line")
+                }
+              } else if (line.startsWith(ERROR_PREFIX)) {
+                onLog("[toolchain:error] $line")
+              } else if (line.isNotBlank()) {
+                onLog(line)
+              }
+            }
+          }
+        }
+        try {
+          val snapshot = buildSession.run(
+            listOf(
+              RuntimeBuildTask(
+                id = "onboarding-toolchain-install",
+                command = RuntimeCommandRequest(
+                  rootfsId = rootfsId,
+                  executable = "/bin/bash",
+                  arguments = listOf("/opt/zerostudio/onboarding-install.sh"),
+                  workingDirectory = rootfsLaunch.environmentOverrides["TERMIX_ROOTFS_HOME"] ?: "/",
+                  environment = rootfsLaunch.environmentOverrides,
+                  environmentInherit = true,
+                  timeoutMillis = INSTALL_TIMEOUT_MILLIS,
+                  outputQuotaBytes = MAX_OUTPUT_BYTES,
+                  resourcePolicy = RuntimeResourcePolicy(
+                    maxConcurrentProcesses = 1,
+                    maxOutputBytes = MAX_OUTPUT_BYTES,
+                    maxExecutionDurationMillis = INSTALL_TIMEOUT_MILLIS,
+                    killProcessTreeOnCancellation = true,
+                  ),
+                  backendId = backendId,
+                  rootAccessConfirmed = rootAccessConfirmed,
+                  labels = mapOf(
+                    "owner" to "onboarding",
+                    "task" to "toolchain-install",
+                  ),
+                ),
+              ),
+            ),
+          )
+          withTimeout(OUTPUT_DRAIN_TIMEOUT_MILLIS) { terminalEventSeen.await() }
+          snapshot
+        } finally {
+          outputJob.cancelAndJoin()
+          decoders.values.forEach { decoder ->
+            decoder.finish { line -> if (line.isNotBlank()) onLog(line) }
+          }
         }
       }
 
-      val progress = markerState.third
-      progress?.let {
-        val normalized = it.coerceIn(0f, 1f)
-        onProgress(0.22f + normalized * 0.78f)
-        onPhase(
-          when {
-            normalized < 0.22f -> ToolchainDeploymentPhase.INSTALLING_JDK
-            normalized < 0.90f -> ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK
-            else -> ToolchainDeploymentPhase.VERIFYING_TOOLCHAIN
-          }
-        )
+      check(result.phase == RuntimeBuildPhase.SUCCEEDED) {
+        result.errorMessage ?: "Runtime toolchain command finished with phase ${result.phase}."
       }
-      delay(POLL_INTERVAL_MILLIS)
-    }
-
-    check(successMarker.isFile) {
-      "Rootfs/toolchain installation timed out. The embedded terminal session remains available for inspection."
+    } catch (cancelled: CancellationException) {
+      runCatching { buildSession.cancel() }
+      throw cancelled
+    } finally {
+      buildSession.close()
     }
 
     val verification = withContext(Dispatchers.IO) {
-      Rootfs.isFilesDownloaded(workingMode) to SdkChecker.verifyRequired()
+      isRootfsInstalled() to SdkChecker.verifyRequired()
     }
     check(verification.first) { "Rootfs bootstrap finished without producing a valid ready marker." }
     check(verification.second) {
@@ -216,20 +262,59 @@ class ToolchainInstallCoordinator(context: Context) {
     onProgress(1f)
     onPhase(ToolchainDeploymentPhase.READY)
     onLog("[done] Rootfs, SDKMAN JDK, Android SDK, NDK and CMake verified")
-    return session
+  }
+
+  private fun ensureDevelopmentEnvironment() {
+    val prefix = appContext.filesDir.parentFile ?: error("Unable to resolve application data directory")
+    val developmentDirectory = File(prefix, "dev-environment")
+    listOf("bin", "jdk", "android-sdk", "rustup", "cargo", "gradle", "sdkman", "env.d", "env.d/sessions")
+      .forEach { name ->
+        val directory = File(developmentDirectory, name)
+        check(directory.isDirectory || directory.mkdirs()) {
+          "Unable to create shared development directory: $directory"
+        }
+      }
+    val bashrc = File(developmentDirectory, "bashrc")
+    if (!bashrc.isFile) {
+      bashrc.writeText(
+        "if [ -f \"\$HOME/.bashrc\" ]; then . \"\$HOME/.bashrc\"; fi\n" +
+          "export SDKMAN_DIR=\"\${SDKMAN_DIR:-/opt/zerostudio/sdkman}\"\n" +
+          "if [ -s \"\$SDKMAN_DIR/bin/sdkman-init.sh\" ]; then . \"\$SDKMAN_DIR/bin/sdkman-init.sh\"; fi\n"
+      )
+    }
+  }
+
+  private class LineDecoder {
+    private val pending = ByteArrayOutputStream()
+
+    fun accept(bytes: ByteArray, onLine: (String) -> Unit) {
+      bytes.forEach { byte ->
+        if (byte == NEWLINE.toByte()) {
+          onLine(pending.toByteArray().decodeToString().trimEnd('\r'))
+          pending.reset()
+        } else {
+          pending.write(byte.toInt())
+        }
+      }
+    }
+
+    fun finish(onLine: (String) -> Unit) {
+      if (pending.size() == 0) return
+      onLine(pending.toByteArray().decodeToString().trimEnd('\r'))
+      pending.reset()
+    }
+
+    private companion object {
+      const val NEWLINE = 10
+    }
   }
 
   private companion object {
-    const val INSTALL_TIMEOUT_MILLIS = 2 * 60 * 60 * 1000L
-    const val SESSION_EXIT_GRACE_MILLIS = 5_000L
-    const val SESSION_START_GRACE_MILLIS = 15_000L
-    const val POLL_INTERVAL_MILLIS = 300L
-
-    val ROOTFS_MODES = setOf(
-      WorkingMode.UBUNTU,
-      WorkingMode.UBUNTU_ROOT,
-      WorkingMode.DEBIAN,
-      WorkingMode.DEBIAN_ROOT
-    )
+    const val INSTALL_TIMEOUT_MILLIS = 90L * 60L * 1000L
+    const val MAX_OUTPUT_BYTES = 64L * 1024L * 1024L
+    const val OUTPUT_DRAIN_TIMEOUT_MILLIS = 5_000L
+    const val PROGRESS_PREFIX = "__ZEROSTUDIO_PROGRESS__:"
+    const val ERROR_PREFIX = "__ZEROSTUDIO_ERROR__:"
+    val SUPPORTED_BACKENDS = setOf("proot", "proroot", "chroot")
   }
 }
