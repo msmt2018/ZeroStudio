@@ -53,6 +53,19 @@ class StartupDestinationResolverTest {
     assertEquals(StartupDestination.RECOVERY, StartupDestinationResolver.resolve(state))
   }
   @Test
+  fun unsupportedIntegrityVersionRequiresRecovery() {
+    val state = InstallationState(
+      phase = InstallationPhase.ONBOARDING_COMPLETED,
+      integrity = InstallationIntegrity(
+        metadataValid = true,
+        requiredComponentsRegistered = true,
+        integrityVersion = InstallationIntegrity.CURRENT_VERSION + 1
+      )
+    )
+    assertEquals(StartupDestination.RECOVERY, StartupDestinationResolver.resolve(state))
+  }
+
+  @Test
   fun olderSchemaRequiresMigration() {
     val state = InstallationState(
       schemaVersion = InstallationState.CURRENT_SCHEMA_VERSION - 1,
