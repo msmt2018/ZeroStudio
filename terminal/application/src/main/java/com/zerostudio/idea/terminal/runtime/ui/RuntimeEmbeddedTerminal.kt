@@ -56,6 +56,7 @@ import java.io.PipedOutputStream
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -197,34 +198,45 @@ class RuntimeEmbeddedTerminalClient(
             }
 
             eventJob = scope.launch {
-                runtime.observeSessionEvents(started.sessionId).collect { event ->
-                    when (event) {
-                        is TerminalRuntimeEvent.Output -> {
-                            pipeOutput.write(event.bytes)
-                            pipeOutput.flush()
-                        }
-                        is TerminalRuntimeEvent.OutputGap -> {
-                            val message = "\r\n[Runtime output gap; next sequence " +
-                                event.firstAvailableSequence + "]\r\n"
-                            pipeOutput.write(message.toByteArray(Charsets.UTF_8))
-                            pipeOutput.flush()
-                        }
-                        is TerminalRuntimeEvent.Exited -> {
-                            runCatching { pipeOutput.close() }
-                            terminalSession.finishExternalSession(event.exitCode)
-                        }
-                        is TerminalRuntimeEvent.Disconnected -> {
-                            val message = "\r\n[Terminal Runtime disconnected: " + event.message + "]\r\n"
-                            runCatching {
+                try {
+                    runtime.observeSessionEvents(started.sessionId).collect { event ->
+                        when (event) {
+                            is TerminalRuntimeEvent.Output -> {
+                                pipeOutput.write(event.bytes)
+                                pipeOutput.flush()
+                            }
+                            is TerminalRuntimeEvent.OutputGap -> {
+                                val message = "\r\n[Runtime output gap; next sequence " +
+                                    event.firstAvailableSequence + "]\r\n"
                                 pipeOutput.write(message.toByteArray(Charsets.UTF_8))
                                 pipeOutput.flush()
                             }
-                            runCatching { pipeOutput.close() }
-                            terminalSession.finishExternalSession(125)
+                            is TerminalRuntimeEvent.Exited -> {
+                                runCatching { pipeOutput.close() }
+                                terminalSession.finishExternalSession(event.exitCode)
+                            }
+                            is TerminalRuntimeEvent.Disconnected -> {
+                                val message = "\r\n[Terminal Runtime disconnected: " + event.message + "]\r\n"
+                                runCatching {
+                                    pipeOutput.write(message.toByteArray(Charsets.UTF_8))
+                                    pipeOutput.flush()
+                                }
+                                runCatching { pipeOutput.close() }
+                                terminalSession.finishExternalSession(125)
+                            }
+                            is TerminalRuntimeEvent.StateChanged,
+                            is TerminalRuntimeEvent.CommandOutput,
+                            is TerminalRuntimeEvent.CommandCompleted -> Unit
                         }
-                        is TerminalRuntimeEvent.StateChanged,
-                        is TerminalRuntimeEvent.CommandOutput,
-                        is TerminalRuntimeEvent.CommandCompleted -> Unit
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Throwable) {
+                    Log.e("RuntimeEmbeddedTerminal", "Runtime session event stream failed", failure)
+                    runCatching { pipeOutput.close() }
+                    terminalSession.finishExternalSession(125)
+                    withContext(NonCancellable) {
+                        runCatching { runtime.stopSession(started.sessionId) }
                     }
                 }
             }
