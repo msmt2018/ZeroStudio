@@ -43,9 +43,7 @@ internal object RuntimeNotificationFactory {
             component = ComponentName(context.packageName, targetActivity)
             action = "com.zerostudio.idea.action.OPEN_DEPLOYMENT"
             addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+                Intent.FLAG_ACTIVITY_CLEAR_TOP,
             )
         }
         val contentIntent = PendingIntent.getActivity(
