@@ -1,6 +1,22 @@
 name: Terminal application APK verification
 
 on:
+  push:
+    branches:
+      - feat/terminal-runtime-core-module
+    paths:
+      - "terminal/application/**"
+      - "terminal/runtime/**"
+      - "terminal/emulator/**"
+      - "terminal/view/**"
+      - "terminal/shared/**"
+      - "terminal/components/**"
+      - "core/rootfs-catalog/**"
+      - "gradle/libs.versions.toml"
+      - "build-logic/**"
+      - "gradle/**"
+      - "settings.gradle.kts"
+      - ".github/workflows/terminal-application-ci.yml"
   pull_request:
     branches:
       - main
