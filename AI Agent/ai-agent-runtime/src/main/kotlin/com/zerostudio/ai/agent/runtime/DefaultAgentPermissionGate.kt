@@ -124,6 +124,9 @@ class DefaultAgentPermissionGate(
     ): Decision {
         val descriptor = request.descriptor
         val requested = request.requestedCapabilities
+        if (requested != descriptor.requiredCapabilities) {
+            return denied("CAPABILITY_REQUEST_MISMATCH", "Requested capabilities do not match the registered tool descriptor")
+        }
         if (profile.allowedWorkspaceIds.isNotEmpty() &&
             request.invocation.workspaceId !in profile.allowedWorkspaceIds
         ) {
