@@ -33,7 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
-import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.ui.screens.settings.TerminalSettingsViewModel
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysConstants
 import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysInfo
@@ -50,12 +50,14 @@ import kotlinx.coroutines.flow.collect
 @Composable
 fun TerminalApplicationScreen(
     viewModel: TerminalApplicationViewModel,
+    settingsViewModel: TerminalSettingsViewModel,
     onOpenSettings: () -> Unit = {},
     onOpenDeployment: () -> Unit = {},
     onExitRequested: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
+    val settings by settingsViewModel.state.collectAsState()
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             if (effect == TerminalUiEffect.ExitRequested) onExitRequested()
@@ -139,10 +141,11 @@ fun TerminalApplicationScreen(
                     )
                     RuntimeEmbeddedTerminalView(
                         session = selectedSession.session,
+                        fontSizeSp = settings.terminalFontSize.toFloat(),
                         client = selectedSession.client,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
-                    if (Settings.virtualKeys) {
+                    if (settings.virtualKeys) {
                         TerminalVirtualKeys(selectedSession.session, selectedSession.client)
                     }
                     selectedSession.exitStatus?.let { status ->
