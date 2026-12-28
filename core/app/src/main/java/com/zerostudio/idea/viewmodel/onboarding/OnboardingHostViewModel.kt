@@ -21,6 +21,8 @@ import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import com.zerostudio.idea.startup.model.InstallationIntegrity
 import com.zerostudio.idea.startup.model.InstallationPhase
+import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
+import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
 import kotlinx.coroutines.flow.first
 import com.zerostudio.idea.terminal.model.WorkingMode
@@ -51,7 +53,8 @@ data class OnboardingHostUiState(
   val warningMessage: String? = null,
   val isCompleting: Boolean = false,
   val navigateToMain: Boolean = false,
-  val currentStepId: String? = null
+  val currentStepId: String? = null,
+  val toolchainSelection: OnboardingToolchainSelection? = null
 )
 
 /**
@@ -84,7 +87,12 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       } else {
         installation
       }
-      _uiState.update { it.copy(currentStepId = activeInstallation.onboarding.currentStepId) }
+      _uiState.update {
+        it.copy(
+          currentStepId = activeInstallation.onboarding.currentStepId,
+          toolchainSelection = activeInstallation.onboarding.toolchainSelection
+        )
+      }
     }
     validateDeviceAndInstallLocation()
   }
@@ -169,6 +177,24 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
         completedStepId = completedStepId
       )
       _uiState.update { it.copy(currentStepId = updated.onboarding.currentStepId) }
+    }
+  }
+
+  fun updateToolchainSelection(options: ToolchainInstallOptions) {
+    val selection = OnboardingToolchainSelection(
+      jdkVersion = options.jdkVersion,
+      sdkApi = options.sdkApi,
+      buildTools = options.buildTools,
+      ndkRevision = options.ndkRevision,
+      cmakeRevision = options.cmakeRevision,
+      installGit = options.installGit,
+      installSsh = options.installSsh,
+      applyNdkFix = options.applyNdkFix,
+      applyCmakePatch = options.applyCmakePatch
+    )
+    viewModelScope.launch(Dispatchers.IO) {
+      val updated = installationRepository.updateToolchainSelection(selection)
+      _uiState.update { it.copy(toolchainSelection = updated.onboarding.toolchainSelection) }
     }
   }
 
