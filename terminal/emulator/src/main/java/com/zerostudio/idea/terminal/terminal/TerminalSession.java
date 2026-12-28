@@ -65,7 +65,9 @@ public final class TerminalSession extends TerminalOutput {
      * The file descriptor referencing the master half of a pseudo-terminal pair, resulting from calling
      * {@link JNI#createSubprocess(String, String, String[], String[], int[], int, int, int, int)}.
      */
-    private int mTerminalFileDescriptor;
+    private volatile int mTerminalFileDescriptor = -1;
+    private volatile FileInputStream mTerminalInputStream;
+    private volatile FileOutputStream mTerminalOutputStream;
 
     /** Set by the application for user identification of session, not by terminal. */
     public String mSessionName;
@@ -125,7 +127,10 @@ public final class TerminalSession extends TerminalOutput {
                 ExternalPtyControl control = mExternalPtyControl;
                 if (control != null) control.resize(columns, rows, cellWidthPixels, cellHeightPixels);
             } else {
-                JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
+                int terminalFileDescriptor = mTerminalFileDescriptor;
+                if (terminalFileDescriptor >= 0) {
+                    JNI.setPtyWindowSize(terminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
+                }
             }
             mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels);
         }
@@ -237,12 +242,16 @@ public final class TerminalSession extends TerminalOutput {
         mClient.setTerminalShellPid(this, mShellPid);
 
         final FileDescriptor terminalFileDescriptorWrapped = wrapFileDescriptor(mTerminalFileDescriptor, mClient);
+        final FileInputStream terminalInput = new FileInputStream(terminalFileDescriptorWrapped);
+        final FileOutputStream terminalOutput = new FileOutputStream(terminalFileDescriptorWrapped);
+        mTerminalInputStream = terminalInput;
+        mTerminalOutputStream = terminalOutput;
         mProcessExitGate.reset();
 
         Thread inputReader = new Thread("TermSessionInputReader[pid=" + mShellPid + "]") {
             @Override
             public void run() {
-                try (InputStream termIn = new FileInputStream(terminalFileDescriptorWrapped)) {
+                try (InputStream termIn = terminalInput) {
                     final byte[] buffer = new byte[4096];
                     while (true) {
                         int read = termIn.read(buffer);
@@ -264,7 +273,7 @@ public final class TerminalSession extends TerminalOutput {
             @Override
             public void run() {
                 final byte[] buffer = new byte[4096];
-                try (FileOutputStream termOut = new FileOutputStream(terminalFileDescriptorWrapped)) {
+                try (FileOutputStream termOut = terminalOutput) {
                     while (true) {
                         int bytesToWrite = mTerminalToProcessIOQueue.read(buffer, true);
                         if (bytesToWrite == -1) return;
@@ -385,7 +394,13 @@ public final class TerminalSession extends TerminalOutput {
             closeQuietly(externalInput);
             mExternalPtyControl = null;
         } else {
-            JNI.close(mTerminalFileDescriptor);
+            FileInputStream terminalInput = mTerminalInputStream;
+            FileOutputStream terminalOutput = mTerminalOutputStream;
+            mTerminalInputStream = null;
+            mTerminalOutputStream = null;
+            mTerminalFileDescriptor = -1;
+            closeQuietly(terminalInput);
+            closeQuietly(terminalOutput);
         }
     }
 
