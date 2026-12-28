@@ -142,13 +142,11 @@ class IDEApplication : BaseApplication() {
         .onFailure { log.warn("Editor EventBus index is unavailable; using reflective subscriber lookup", it) }
     eventBusBuilder.installDefaultEventBus(true)
 
-    flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
-      settingsEventBridge.run(
-        setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
-        onEvent = ::onSettingsEvent,
-      )
+    // Event bridges and optional diagnostics are not part of the first-frame critical path.
+    // Start them on the application background dispatcher through the transactional owner.
+    flowEventScope.launch(Dispatchers.Default) {
+      startFlowEventRuntime()
     }
-    flowEventScope.launch { connectivityEventBridge.run() }
 
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
