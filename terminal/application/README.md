@@ -39,3 +39,10 @@ Convert this module from Android Application to Android Library only after:
 3. APK compilation and unit/instrumentation tests pass.
 4. PRoot, PRORoot and Chroot sessions, keyboard input, multi-session lifecycle and configuration changes are verified on device.
 5. App-only launcher/manifest declarations are moved to the intended host application.
+
+
+## Settings migration status
+
+The standalone Settings UI now routes preference changes through `TerminalSettingsViewModel` and `TerminalSettingsRepository`. The Activity handles status-bar visibility effects (including the landscape preference and the Settings-page visibility override). The terminal Screen consumes persisted font size, custom font, custom background, wallpaper opacity, virtual-key visibility, and background text-contrast preferences. Custom background decoding is performed on the IO dispatcher and downsampled to a bounded pixel budget.
+
+The repository currently preserves the existing preference key namespace through the legacy `Settings` storage facade. Toolbar/layout-mode UI parity, migration of remaining global preference storage, shortcut-binding persistence tests, and device verification remain outstanding. This is not yet complete Settings parity.
