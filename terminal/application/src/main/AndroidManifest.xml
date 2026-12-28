@@ -8,7 +8,7 @@
 
     <application>
         <activity
-            android:name="com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity"
+            android:name="com.zerostudio.idea.terminal.ui.activities.TerminalApplicationActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout">
             <intent-filter>
@@ -16,19 +16,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <service
-            android:name="com.zerostudio.idea.terminal.service.SessionService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Terminal session management and user-requested Rootfs/toolchain deployment" />
-        </service>
-
-        <service
-            android:name="com.zerostudio.idea.terminal.service.RunCommandService"
-            android:exported="false" />
 
         <provider
             android:name="com.zerostudio.idea.terminal.AlpineDocumentProvider"
