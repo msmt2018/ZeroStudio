@@ -8,7 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.Key
-import java.security.KeyGenerator
+import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 class EncryptedCredentialStoreTest {
