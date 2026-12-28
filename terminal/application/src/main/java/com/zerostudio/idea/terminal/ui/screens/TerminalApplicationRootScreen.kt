@@ -25,13 +25,18 @@ private object TerminalApplicationRoutes {
 fun TerminalApplicationRootScreen(
     viewModel: TerminalApplicationViewModel,
     deploymentViewModel: RootfsDeploymentViewModel,
+    openDeploymentOnLaunch: Boolean = false,
     onExitRequested: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
     NavHost(
         navController = navController,
-        startDestination = TerminalApplicationRoutes.TERMINAL,
+        startDestination = if (openDeploymentOnLaunch) {
+            TerminalApplicationRoutes.DEPLOYMENT
+        } else {
+            TerminalApplicationRoutes.TERMINAL
+        },
         modifier = modifier,
     ) {
         composable(TerminalApplicationRoutes.TERMINAL) {
