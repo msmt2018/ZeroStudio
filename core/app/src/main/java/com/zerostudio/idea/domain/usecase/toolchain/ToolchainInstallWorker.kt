@@ -296,6 +296,7 @@ class ToolchainInstallWorker(
     const val KEY_TOTAL_BYTES = "onboarding.toolchain.totalBytes"
     const val KEY_LOGS = "onboarding.toolchain.logs"
     const val KEY_ERROR = "onboarding.toolchain.error"
+    const val KEY_REQUESTED_AT = "onboarding.toolchain.requestedAt"
 
     private const val KEY_TASKS_JSON = "onboarding.toolchain.tasks"
     private const val KEY_OPTIONS_JSON = "onboarding.toolchain.options"
@@ -334,6 +335,7 @@ class ToolchainInstallWorker(
         KEY_ROOTFS_URL to selection.versionUrl,
         KEY_ROOT_MODE to selection.rootMode,
         KEY_ROOT_ACCESS_CONFIRMED to selection.rootAccessConfirmed,
+        KEY_REQUESTED_AT to System.currentTimeMillis(),
       )
       val request = OneTimeWorkRequestBuilder<ToolchainInstallWorker>()
         .setInputData(data)
