@@ -2,6 +2,8 @@ package com.zerostudio.idea.actions.compose.menubar.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -23,8 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusGroup
-import androidx.compose.ui.focus.focusable
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -304,9 +304,9 @@ private fun CascadingMenuNodes(
                 }
             }
             is ResolvedActionTreeNode.Group -> {
-                if (node.title != null) {
+                node.title?.let { groupTitle ->
                     Text(
-                        text = node.title,
+                        text = groupTitle,
                         modifier = Modifier.padding(
                             horizontal = MenuBarGroupHorizontalPadding,
                             vertical = MenuBarGroupVerticalPadding,
