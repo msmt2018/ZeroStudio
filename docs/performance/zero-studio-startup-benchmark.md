@@ -10,7 +10,7 @@
 
 - :core:app:baselineprofile：独立 AndroidX Baseline Profile / Macrobenchmark 测试模块。
 - ZeroStudioBaselineProfile：从 Launcher 启动应用，采集真实启动热路径，并允许纳入 Startup Profile。
-- ZeroStudioStartupBenchmark：使用 StartupTimingMetric 对比无 Profile 与要求 Baseline Profile 的编译模式。
+- ZeroStudioStartupBenchmark：使用 StartupTimingMetric + FrameTimingMetric 测量冷启动（无 Profile / 要求 Baseline Profile）与温启动（无 Profile）。
 - IDEApplication：为 attachBaseContext、BaseApplication、Terminal Runtime、Locale、Koin、QuickJS、EventBus、Flow bridge、Theme、EditorColorScheme 添加稳定 Perfetto trace section。
 - MainActivity：为 Activity 基础初始化和最近项目检查添加 trace section。
 
@@ -40,6 +40,7 @@ Trace section 只暴露同步阶段的耗时边界，不会自动优化该阶段
 ## 指标解释
 
 - StartupTimingMetric 当前用于 TTID（Time To Initial Display）：系统启动流程到应用首帧显示。
+- FrameTimingMetric 记录启动期间的帧时长与帧超时，用于定位首屏期间的掉帧；不能只看平均值，应同时查看 p90/p95 与具体 Perfetto trace。
 - TTFD（Time To Fully Drawn）必须在主界面真正达到可交互状态后调用 reportFullyDrawn() 才能可靠测量。当前先不伪造 TTFD，也不把 startActivityAndWait() 返回时间当成 TTFD。
 - Perfetto trace 中的 App.* 和 MainActivity.* 区段用于分离 Application / Activity 同步执行成本。
 - Baseline Profile 只能减少启动热路径代码的解释执行/JIT 等成本；不能消除同步文件 I/O、目录扫描、子进程启动、Binder 等待、锁竞争、Provider 初始化或人为 Splash 等待。
