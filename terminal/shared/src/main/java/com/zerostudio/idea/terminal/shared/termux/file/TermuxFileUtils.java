@@ -1,6 +1,5 @@
 package com.zerostudio.idea.terminal.shared.termux.file;
 
-import static com.zerostudio.idea.terminal.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR_PATH;
 
 import android.content.Context;
 import android.os.Environment;
@@ -54,10 +53,10 @@ public class TermuxFileUtils {
      */
     public static String getExpandedTermuxPath(String path) {
         if (path != null && !path.isEmpty()) {
-            path = path.replaceAll("^\\$PREFIX$", TermuxConstants.TERMUX_PREFIX_DIR_PATH);
-            path = path.replaceAll("^\\$PREFIX/", TermuxConstants.TERMUX_PREFIX_DIR_PATH + "/");
-            path = path.replaceAll("^~/$", TermuxConstants.TERMUX_HOME_DIR_PATH);
-            path = path.replaceAll("^~/", TermuxConstants.TERMUX_HOME_DIR_PATH + "/");
+            path = path.replaceAll("^\\$PREFIX$", TermuxRuntimePaths.getPrefixDirPath());
+            path = path.replaceAll("^\\$PREFIX/", TermuxRuntimePaths.getPrefixDirPath() + "/");
+            path = path.replaceAll("^~/$", TermuxRuntimePaths.getHomeDirPath());
+            path = path.replaceAll("^~/", TermuxRuntimePaths.getHomeDirPath() + "/");
         }
 
         return path;
@@ -88,8 +87,8 @@ public class TermuxFileUtils {
      */
     public static String getUnExpandedTermuxPath(String path) {
         if (path != null && !path.isEmpty()) {
-            path = path.replaceAll("^" + Pattern.quote(TermuxConstants.TERMUX_PREFIX_DIR_PATH) + "/", "\\$PREFIX/");
-            path = path.replaceAll("^" + Pattern.quote(TermuxConstants.TERMUX_HOME_DIR_PATH) + "/", "~/");
+            path = path.replaceAll("^" + Pattern.quote(TermuxRuntimePaths.getPrefixDirPath()) + "/", "\\$PREFIX/");
+            path = path.replaceAll("^" + Pattern.quote(TermuxRuntimePaths.getHomeDirPath()) + "/", "~/");
         }
 
         return path;
@@ -341,7 +340,7 @@ public class TermuxFileUtils {
      */
     public static boolean isTermuxPrefixDirectoryEmpty() {
         Error error = FileUtils.validateDirectoryFileEmptyOrOnlyContainsSpecificFiles("termux prefix",
-            TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_PREFIX_DIR_IGNORED_SUB_FILES_PATHS_TO_CONSIDER_AS_EMPTY, true);
+            TermuxRuntimePaths.getPrefixDirPath(), TermuxConstants.TERMUX_PREFIX_DIR_IGNORED_SUB_FILES_PATHS_TO_CONSIDER_AS_EMPTY, true);
         if (error == null)
             return true;
 
