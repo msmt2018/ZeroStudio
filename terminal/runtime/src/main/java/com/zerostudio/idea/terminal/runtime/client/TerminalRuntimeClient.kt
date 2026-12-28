@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
+import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeDomainEvent
 import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeEventHub
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
@@ -199,6 +200,10 @@ class TerminalRuntimeClient(context: Context) : Closeable {
 
     suspend fun connect() {
         check(!isClosed) { "TerminalRuntimeClient is closed" }
+        // Bootstrap the Termux-compatible process environment before binding the
+        // isolated service. All runtime entry points pass through connect(), so
+        // callers cannot accidentally start a PTY before environment setup.
+        TerminalRuntimeBootstrap.ensureInitialized(appContext)
         connectionMutex.withLock {
             if (remoteMessenger != null) return
             val ready = connectionReady?.takeUnless { it.isCompleted }
