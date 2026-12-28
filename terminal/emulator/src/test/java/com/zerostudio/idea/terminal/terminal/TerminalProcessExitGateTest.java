@@ -2,6 +2,9 @@ package com.zerostudio.idea.terminal.terminal;
 
 import junit.framework.TestCase;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+
 public final class TerminalProcessExitGateTest extends TestCase {
 
     public void testExitRequestedBeforeReaderEofDispatchesAfterEof() {
@@ -47,4 +50,40 @@ public final class TerminalProcessExitGateTest extends TestCase {
         assertNull(gate.markInputReaderEof());
         assertEquals(Integer.valueOf(8), gate.requestExit(8));
     }
+    public void testConcurrentExitAndReaderEofDispatchExactlyOnce() throws Exception {
+        for (int iteration = 0; iteration < 100; iteration++) {
+            TerminalProcessExitGate gate = new TerminalProcessExitGate();
+            CountDownLatch start = new CountDownLatch(1);
+            AtomicInteger dispatchCount = new AtomicInteger();
+
+            Thread exitThread = new Thread(() -> {
+                try {
+                    start.await();
+                    if (gate.requestExit(31) != null) dispatchCount.incrementAndGet();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }, "TerminalProcessExitGateTest-exit");
+
+            Thread eofThread = new Thread(() -> {
+                try {
+                    start.await();
+                    if (gate.markInputReaderEof() != null) dispatchCount.incrementAndGet();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }, "TerminalProcessExitGateTest-eof");
+
+            exitThread.start();
+            eofThread.start();
+            start.countDown();
+            exitThread.join(1000);
+            eofThread.join(1000);
+
+            assertFalse("Exit thread remained alive", exitThread.isAlive());
+            assertFalse("EOF thread remained alive", eofThread.isAlive());
+            assertEquals("Exit must be dispatched exactly once", 1, dispatchCount.get());
+        }
+    }
+
 }
