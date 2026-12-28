@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalClient
-import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.settings.TerminalSettingsRepository
 import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +64,7 @@ data class TerminalScreenState(
 class TerminalApplicationViewModel(application: Application) :
     AndroidViewModel(application),
     TerminalShortcutActions {
+    private val settingsRepository = TerminalSettingsRepository()
     private val clients = ConcurrentHashMap<String, RuntimeEmbeddedTerminalClient>()
     private val finishedBeforeRegistration = ConcurrentHashMap<String, Int>()
     private var nextSessionNumber = 1
@@ -289,7 +290,7 @@ class TerminalApplicationViewModel(application: Application) :
         val current = _state.value
         val isSelected = current.selectedSessionId == sessionId
         if (isSelected && current.sessions.size <= 1) {
-            if (Settings.close_last_session_behavior == CloseLastSessionBehavior.NEW_SESSION) {
+            if (settingsRepository.snapshot().closeLastSessionBehavior == CloseLastSessionBehavior.NEW_SESSION) {
                 startSession(afterStarted = { removeSession(sessionId) })
             } else {
                 removeSession(sessionId)
