@@ -2,6 +2,8 @@ package com.zerostudio.idea.editorcore.app.actions
 
 import com.zerostudio.idea.editorcore.app.BottomTool
 import com.zerostudio.idea.editorcore.app.IdeState
+import com.zerostudio.idea.editorcore.app.LeftTool
+import com.zerostudio.idea.editorcore.app.RightTool
 
 /** Applies an already-dispatched menu command to the current adaptive Editor App state. */
 internal fun EditorAppMenuCommand.reduceInto(
@@ -10,12 +12,24 @@ internal fun EditorAppMenuCommand.reduceInto(
 ) {
     when (this) {
         EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW -> {
-            if (expanded) state.leftExpanded = !state.leftExpanded
-            else state.leftOpen = !state.leftOpen
+            if (state.leftTool == LeftTool.PROJECT) {
+                if (expanded) state.leftExpanded = !state.leftExpanded
+                else state.leftOpen = !state.leftOpen
+            } else {
+                state.leftTool = LeftTool.PROJECT
+                if (expanded) state.leftExpanded = true
+                else state.leftOpen = true
+            }
         }
         EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW -> {
-            if (expanded) state.rightExpanded = !state.rightExpanded
-            else state.rightOpen = !state.rightOpen
+            if (state.rightTool == RightTool.AI) {
+                if (expanded) state.rightExpanded = !state.rightExpanded
+                else state.rightOpen = !state.rightOpen
+            } else {
+                state.rightTool = RightTool.AI
+                if (expanded) state.rightExpanded = !state.rightExpanded
+                else state.rightOpen = !state.rightOpen
+            }
         }
         EditorAppMenuCommand.TOGGLE_BOTTOM_TOOL_WINDOW -> {
             state.bottomExpanded = !state.bottomExpanded
