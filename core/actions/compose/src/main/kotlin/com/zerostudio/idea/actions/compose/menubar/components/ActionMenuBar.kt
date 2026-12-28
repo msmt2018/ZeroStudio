@@ -1,7 +1,7 @@
 package com.zerostudio.idea.actions.compose.menubar.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -89,10 +89,12 @@ fun ActionMenuBar(
                     text = menu.title,
                     modifier = Modifier
                         .hoverable(interaction)
-                        .clickable(
+                        .combinedClickable(
                             interactionSource = interaction,
                             indication = null,
-                        ) { state = state.toggleMenu(menu.id) }
+                            onClick = { state = state.toggleMenu(menu.id) },
+                            onLongClick = { state = state.openMenu(menu.id) },
+                        )
                         .padding(horizontal = MenuBarHorizontalPadding, vertical = MenuBarVerticalPadding),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (state.activeMenuId == menu.id) {
@@ -106,7 +108,7 @@ fun ActionMenuBar(
                     val snapshot = snapshots[menu]
                     if (snapshot != null) {
                         Popup(
-                            popupPositionProvider = CascadingPopupPositionProvider,
+                            popupPositionProvider = RootMenuPopupPositionProvider,
                             onDismissRequest = { state = state.closed() },
                             properties = PopupProperties(focusable = true),
                         ) {
@@ -328,6 +330,29 @@ private fun CascadingMenuNodes(
                     color = MaterialTheme.colorScheme.primary,
                 )
         }
+    }
+}
+
+/** Places the root menu below its trigger and clamps it to the available window. */
+private object RootMenuPopupPositionProvider : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val x = anchorBounds.left.coerceIn(
+            0,
+            (windowSize.width - popupContentSize.width).coerceAtLeast(0),
+        )
+        val below = anchorBounds.bottom
+        val above = anchorBounds.top - popupContentSize.height
+        val y = if (below + popupContentSize.height <= windowSize.height || above < 0) {
+            below.coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0))
+        } else {
+            above.coerceAtLeast(0)
+        }
+        return IntOffset(x, y)
     }
 }
 
