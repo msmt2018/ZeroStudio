@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -35,8 +36,10 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -187,7 +190,7 @@ fun ActionMenuBar(
                                         .focusRequester(popupFocusRequester)
                                         .focusable()
                                         .focusGroup()
-                                        .onPreviewKeyEvent { event ->
+                                        .onKeyEvent { event ->
                                             if (event.type != KeyEventType.KeyDown) {
                                                 false
                                             } else {
@@ -251,6 +254,10 @@ private fun CascadingMenuNodes(
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     ancestorsEnabled: Boolean = true,
 ) {
+    val layoutDirection = LocalLayoutDirection.current
+    val forwardKey = if (layoutDirection == LayoutDirection.Ltr) Key.DirectionRight else Key.DirectionLeft
+    val reverseKey = if (layoutDirection == LayoutDirection.Ltr) Key.DirectionLeft else Key.DirectionRight
+    val currentState by rememberUpdatedState(state)
     val localEntries = auxiliaryEntries
         .filter { it.parentPath == path }
         .sortedBy(ActionMenuBarAuxiliaryEntry::order)
@@ -350,19 +357,21 @@ private fun CascadingMenuNodes(
                         wasExpanded = expanded
                     }
 
-                    LaunchedEffect(hovered, state, submenuPath) {
-                        if (hovered && ancestorsEnabled && node.enabled && !expanded) {
-                            onStateChange(state.openSubmenu(path, node.id))
+                    LaunchedEffect(hovered, ancestorsEnabled, node.enabled, submenuPath) {
+                        if (hovered && ancestorsEnabled && node.enabled &&
+                            !currentState.isSubmenuOpen(submenuPath)
+                        ) {
+                            onStateChange(currentState.openSubmenu(path, node.id))
                         }
                     }
 
                     Box(
                         modifier = Modifier
                             .hoverable(interaction)
-                            .onPreviewKeyEvent { event ->
-                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            .onKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                                 when (event.key) {
-                                    Key.DirectionRight, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+                                    forwardKey, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
                                         if (!expanded && ancestorsEnabled && node.enabled) {
                                             onStateChange(state.openSubmenu(path, node.id))
                                             true
@@ -370,7 +379,7 @@ private fun CascadingMenuNodes(
                                             false
                                         }
                                     }
-                                    Key.DirectionLeft -> {
+                                    reverseKey -> {
                                         if (expanded) {
                                             onStateChange(state.closeSubmenu(node.id))
                                             true
@@ -425,14 +434,14 @@ private fun CascadingMenuNodes(
                                             .focusRequester(childPopupFocusRequester)
                                             .focusable()
                                             .focusGroup()
-                                            .onPreviewKeyEvent { event ->
+                                            .onKeyEvent { event ->
                                                 if (event.type != KeyEventType.KeyDown) {
-                                                    return@onPreviewKeyEvent false
+                                                    return@onKeyEvent false
                                                 }
                                                 when (event.key) {
                                                     Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
                                                     Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
-                                                    Key.Escape, Key.DirectionLeft -> {
+                                                    Key.Escape, reverseKey -> {
                                                         onStateChange(state.closeDeepestOrMenu())
                                                         true
                                                     }
