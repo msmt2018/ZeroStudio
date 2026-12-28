@@ -9,7 +9,9 @@ import com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalClient
 import com.zerostudio.idea.terminal.settings.TerminalSettingsRepository
 import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
 import com.zerostudio.idea.terminal.terminal.TerminalSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -68,6 +70,9 @@ class TerminalApplicationViewModel(application: Application) :
     private val clients = ConcurrentHashMap<String, RuntimeEmbeddedTerminalClient>()
     private val finishedBeforeRegistration = ConcurrentHashMap<String, Int>()
     private var nextSessionNumber = 1
+    private var startJob: Job? = null
+    @Volatile
+    private var cleared = false
 
     private val _state = MutableStateFlow(TerminalScreenState())
     val state: StateFlow<TerminalScreenState> = _state.asStateFlow()
@@ -81,11 +86,11 @@ class TerminalApplicationViewModel(application: Application) :
     fun refreshRootfs() {
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
-            runCatching {
-                withContext(Dispatchers.IO) {
+            try {
+                val entries = withContext(Dispatchers.IO) {
                     RootfsRegistry(getApplication()).listInstalled()
                 }
-            }.onSuccess { entries ->
+                if (cleared) return@launch
                 _state.update { current ->
                     val retained = current.selectedRootfsId?.takeIf { id ->
                         entries.any { it.rootfsId == id }
@@ -99,12 +104,16 @@ class TerminalApplicationViewModel(application: Application) :
                         } else null,
                     )
                 }
-            }.onFailure { failure ->
-                _state.update {
-                    it.copy(
-                        loading = false,
-                        error = failure.message ?: "Unable to read installed Rootfs entries",
-                    )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                if (!cleared) {
+                    _state.update {
+                        it.copy(
+                            loading = false,
+                            error = failure.message ?: "Unable to read installed Rootfs entries",
+                        )
+                    }
                 }
             }
         }
@@ -155,6 +164,7 @@ class TerminalApplicationViewModel(application: Application) :
                 KeyShortcutHandler.handle(keyCode, event, this)
             },
         ) { exitCode ->
+            if (cleared) return@RuntimeEmbeddedTerminalClient
             _state.update { value ->
                 val index = value.sessions.indexOfFirst { it.id == sessionKey }
                 if (index < 0) {
@@ -175,16 +185,20 @@ class TerminalApplicationViewModel(application: Application) :
         clients[sessionKey] = client
         _state.update { it.copy(starting = true, error = null) }
 
-        viewModelScope.launch {
-            runCatching {
-                client.startSession(
+        startJob = viewModelScope.launch {
+            try {
+                val session = client.startSession(
                     rootfsId = rootfs.rootfsId,
                     backendId = rootfs.backendId,
                     rootAccessConfirmed = requiresConsent && current.rootAccessConfirmed,
                     environment = emptyMap(),
                     workingDirectory = "/",
                 )
-            }.onSuccess { session ->
+                if (cleared) {
+                    clients.remove(sessionKey, client)
+                    client.close()
+                    return@launch
+                }
                 val exitStatus = finishedBeforeRegistration.remove(sessionKey)
                 val uiSession = TerminalUiSession(
                     id = sessionKey,
@@ -207,15 +221,28 @@ class TerminalApplicationViewModel(application: Application) :
                     )
                 }
                 afterStarted()
-            }.onFailure { failure ->
-                clients.remove(sessionKey)
+            } catch (cancelled: CancellationException) {
+                clients.remove(sessionKey, client)
+                finishedBeforeRegistration.remove(sessionKey)
                 client.close()
-                _state.update {
-                    it.copy(
-                        starting = false,
-                        error = failure.message ?: "Unable to start the terminal session",
-                    )
+                throw cancelled
+            } catch (failure: Throwable) {
+                clients.remove(sessionKey, client)
+                finishedBeforeRegistration.remove(sessionKey)
+                client.close()
+                if (!cleared) {
+                    _state.update {
+                        it.copy(
+                            starting = false,
+                            error = failure.message ?: "Unable to start the terminal session",
+                        )
+                    }
                 }
+            } finally {
+                if (!cleared) {
+                    _state.update { it.copy(starting = false) }
+                }
+                startJob = null
             }
         }
     }
@@ -332,6 +359,9 @@ class TerminalApplicationViewModel(application: Application) :
     }
 
     override fun onCleared() {
+        cleared = true
+        startJob?.cancel()
+        startJob = null
         clients.values.forEach(RuntimeEmbeddedTerminalClient::close)
         clients.clear()
         finishedBeforeRegistration.clear()
