@@ -28,6 +28,29 @@ class RootfsEnvironmentSnapshotTest {
     }
 
     @Test
+    fun doesNotExportAndroidLoaderOrApkPathsIntoGuest() {
+        val script = RootfsEnvironmentSnapshot.render(
+            mapOf(
+                "PREFIX" to "/data/user/0/example",
+                "BIN" to "/data/user/0/example/files/local/bin",
+                "NATIVE_LIB_DIR" to "/data/app/example/lib/arm64",
+                "LINKER" to "/system/bin/linker64",
+                "PKG_PATH" to "/data/app/example/base.apk",
+                "PROOT_LOADER" to "/data/user/0/example/files/libloader.so",
+                "TERMIX_ROOTFS_HOME" to "/home/zerostudio",
+            ),
+        )
+
+        assertTrue(script.contains("export PREFIX='/data/user/0/example'"))
+        assertTrue(script.contains("export BIN='/data/user/0/example/files/local/bin'"))
+        assertTrue(script.contains("export TERMIX_ROOTFS_HOME='/home/zerostudio'"))
+        assertFalse(script.contains("NATIVE_LIB_DIR"))
+        assertFalse(script.contains("LINKER="))
+        assertFalse(script.contains("PKG_PATH"))
+        assertFalse(script.contains("PROOT_LOADER"))
+    }
+
+    @Test
     fun shellEscapesValuesBeforeWritingExportAssignments() {
         val script = RootfsEnvironmentSnapshot.render(
             mapOf("CUSTOM_VALUE" to "one'two=three"),
