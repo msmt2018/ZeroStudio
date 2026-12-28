@@ -62,7 +62,7 @@ fun RootfsDeploymentScreen(
             ) {
                 Text("Install Linux Rootfs", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onBack, enabled = !state.isDeploying) {
+                TextButton(onClick = onBack) {
                     Text("Back")
                 }
             }
@@ -132,6 +132,11 @@ fun RootfsDeploymentScreen(
                     Text("Last modified: $it", style = MaterialTheme.typography.labelSmall)
                 }
                 if (state.isDeploying) {
+                    Text(
+                        "Deployment continues in the background if you leave this screen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     DeploymentProgressPanel(state.snapshot)
                     OutlinedButton(
                         onClick = viewModel::cancelDeployment,
