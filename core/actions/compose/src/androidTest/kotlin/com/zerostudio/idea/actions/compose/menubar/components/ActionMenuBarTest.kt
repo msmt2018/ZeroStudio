@@ -300,6 +300,84 @@ class ActionMenuBarTest {
     }
 
     @Test
+    fun arrowDownMovesFocusToNextEntryInCascadingSubmenu() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("file"),
+            title = "File",
+            tree = ActionTreeDefinition(
+                id = ActionTreeId("tests.menu.keyboard.child.vertical"),
+                children = emptyList(),
+            ),
+        )
+        val submenuId = ActionNodeId("file.tools")
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.keyboard.child.vertical"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = listOf(
+                ResolvedActionTreeNode.Submenu(
+                    id = submenuId,
+                    title = "Tools",
+                    enabled = true,
+                    children = listOf(
+                        ResolvedActionTreeNode.Header(
+                            id = ActionNodeId("file.tools.header"),
+                            title = "Tool entries",
+                            order = 0,
+                        ),
+                    ),
+                    order = 0,
+                ),
+            ),
+            failures = emptyList(),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu),
+                    snapshots = mapOf(menu to snapshot),
+                    auxiliaryEntries = mapOf(
+                        menu.id to listOf(
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("file.tools.first.focus"),
+                                parentPath = listOf(submenuId),
+                                content = {
+                                    Box(Modifier.testTag("child-first-focus").focusable()) {
+                                        Text("Child first focus")
+                                    }
+                                },
+                                order = 1,
+                            ),
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("file.tools.second.focus"),
+                                parentPath = listOf(submenuId),
+                                content = {
+                                    Box(Modifier.testTag("child-second-focus").focusable()) {
+                                        Text("Child second focus")
+                                    }
+                                },
+                                order = 2,
+                            ),
+                        ),
+                    ),
+                    onAction = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("File").performClick()
+        composeRule.onNodeWithText("Tools").performClick()
+        composeRule.onNodeWithTag("child-first-focus")
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.onNodeWithTag("child-first-focus").performKeyInput {
+            pressKey(Key.DirectionDown)
+        }
+        composeRule.onNodeWithTag("child-second-focus").assertIsFocused()
+    }
+
+    @Test
     fun clickingTheActiveRootMenuClosesItsPopup() {
         val menu = ActionMenuBarMenuDefinition(
             id = ActionMenuBarMenuId("edit"),
