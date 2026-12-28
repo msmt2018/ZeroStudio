@@ -47,6 +47,12 @@ class ChrootBackend(
 
         validateArchitecture(request.architecture, deviceArchitectures)
         val rootfs = canonicalRootfs(request.rootfsDirectory, request.appFilesDirectory)
+        val appPrefix = request.appFilesDirectory.canonicalFile.parentFile?.canonicalFile
+            ?: throw TerminalBackendException.InvalidRootfs("Application prefix directory is unavailable")
+        if (!appPrefix.isDirectory) {
+            throw TerminalBackendException.InvalidRootfs("Application prefix directory is missing")
+        }
+        prepareGuestMountPoint(rootfs, appPrefix.absolutePath)
         val guestCommand = resolveGuestCommand(rootfs, request.guestCommand)
         val launchWorkingDirectory = canonicalWorkingDirectory(request.workingDirectory)
         val rootGrant = rootAccessCoordinator.requestRootAccess(userConfirmed = true)
@@ -89,7 +95,7 @@ class ChrootBackend(
             throw TerminalBackendException.InvalidArguments("Chroot helper path escaped its private directory")
         }
 
-        val script = createHelperScript(rootfs, guestCommand, request.environment, namespaceMarker)
+        val script = createHelperScript(rootfs, guestCommand, request.environment, namespaceMarker, appPrefix)
         try {
             helper.writeText(script, Charsets.UTF_8)
             if (!helper.setReadable(true, true) || !helper.setExecutable(true, true)) {
@@ -261,6 +267,7 @@ class ChrootBackend(
         guestCommand: List<String>,
         environment: List<String>,
         namespaceMarker: File,
+        appPrefix: File,
     ): String {
         val rootfsPath = shellQuote(rootfs.absolutePath)
         val commandLine = guestCommand.joinToString(" ", transform = ::shellQuote)
@@ -276,6 +283,8 @@ class ChrootBackend(
             appendLine("#!/system/bin/sh")
             appendLine("set -eu")
             appendLine("ROOTFS=$rootfsPath")
+            appendLine("PREFIX_DIR=" + shellQuote(appPrefix.absolutePath))
+            appendLine("PREFIX_MOUNT=\"\$ROOTFS\$PREFIX_DIR\"")
             appendLine("if [ \"\${1:-}\" != \"__zerostudio_private_mount_namespace\" ]; then")
             appendLine("  UNSHARE_BIN=\$(command -v unshare 2>/dev/null || true)")
             appendLine("  if [ -n \"\$UNSHARE_BIN\" ]; then exec \"\$UNSHARE_BIN\" -m \"\$0\" __zerostudio_private_mount_namespace; fi")
@@ -332,6 +341,7 @@ class ChrootBackend(
             ).forEach { relative ->
                 appendLine("  \"\$UMOUNT_BIN\" \"\$ROOTFS/$relative\" 2>/dev/null || true")
             }
+            appendLine("  \"\$UMOUNT_BIN\" \"\$PREFIX_MOUNT\" 2>/dev/null || true")
             appendLine("  rm -f \"\$NAMESPACE_MARKER\"")
             appendLine("}")
             appendLine("trap cleanup EXIT")
@@ -346,6 +356,8 @@ class ChrootBackend(
             appendLine("\"\$MOUNT_BIN\" -t tmpfs -o nosuid,nodev,mode=1777,size=128m tmpfs \"\$ROOTFS/tmp\"")
             appendLine("\"\$MOUNT_BIN\" -o bind,nosuid,noexec /dev/pts \"\$ROOTFS/dev/pts\"")
             appendLine("\"\$MOUNT_BIN\" -t tmpfs -o nosuid,nodev,mode=1777,size=64m tmpfs \"\$ROOTFS/dev/shm\"")
+            appendLine("mkdir -p \"\$PREFIX_MOUNT\"")
+            appendLine("\"\$MOUNT_BIN\" --bind \"\$PREFIX_DIR\" \"\$PREFIX_MOUNT\"")
             appendLine("DEV_ENV_DIR=${shellQuote(File(rootfs.parentFile?.parentFile?.parentFile, "dev-environment").absolutePath)}")
             appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || \"\$MOUNT_BIN\" --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
             appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /sdcard \"\$ROOTFS/sdcard\"; }")
@@ -449,6 +461,33 @@ class ChrootBackend(
             runCatching { process.inputStream.close() }
             runCatching { process.outputStream.close() }
             runCatching { process.errorStream.close() }
+        }
+    }
+
+    private fun prepareGuestMountPoint(rootfs: File, absolutePath: String) {
+        if (!absolutePath.startsWith("/") || '\u0000' in absolutePath ||
+            absolutePath.split('/').any { it == ".." }
+        ) {
+            throw TerminalBackendException.InvalidArguments("Application prefix mount path is unsafe")
+        }
+        var current = rootfs
+        absolutePath.removePrefix("/").split('/').filter(String::isNotBlank).forEach { segment ->
+            current = File(current, segment)
+            if (current.isSymbolicLink()) {
+                throw TerminalBackendException.InvalidRootfs(
+                    "Application prefix mount path contains a symbolic link: $absolutePath",
+                )
+            }
+            if (!current.exists() && !current.mkdirs()) {
+                throw TerminalBackendException.InvalidRootfs(
+                    "Unable to prepare application prefix mount point: $absolutePath",
+                )
+            }
+            if (!current.isDirectory) {
+                throw TerminalBackendException.InvalidRootfs(
+                    "Application prefix mount point is not a directory: $absolutePath",
+                )
+            }
         }
     }
 
