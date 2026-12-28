@@ -32,6 +32,10 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.zerostudio.idea.R
 import com.zerostudio.idea.resources.R as ResourcesR
 import com.zerostudio.idea.activities.editor.EditorActivityKt
@@ -76,39 +80,54 @@ class MainActivity : EdgeToEdgeIDEActivity() {
       val callback = directoryCallback
       directoryCallback = null
       val uri = result.data?.data ?: return@registerForActivityResult
-      val pickedDirectory = DocumentFile.fromTreeUri(this, uri)
-      if (pickedDirectory == null || !pickedDirectory.exists()) {
-        flashError(ResourcesR.string.err_invalid_data_by_intent)
-        return@registerForActivityResult
-      }
 
-      val documentUri = DocumentsContractCompat.buildDocumentUriUsingTree(
-        uri,
-        DocumentsContractCompat.getTreeDocumentId(uri)!!
-      )!!
-      val documentId = DocumentsContractCompat.getDocumentId(documentUri)!!
-      val authority = documentUri.authority
-      val directory = when (authority) {
-        ANDROIDIDE_DOCUMENTS_AUTHORITY -> File(documentId)
-        ANDROID_DOCUMENTS_AUTHORITY -> {
-          val segments = documentId.split(':')
-          if (segments.size < 2 || segments[0] != "primary") {
-            flashError(ResourcesR.string.msg_select_from_primary_storage)
-            return@registerForActivityResult
+      lifecycleScope.launch {
+        val resolution = withContext(Dispatchers.IO) {
+          runCatching {
+            val pickedDirectory = DocumentFile.fromTreeUri(this@MainActivity, uri)
+            check(pickedDirectory != null && pickedDirectory.exists()) {
+              "The selected document tree is unavailable."
+            }
+            val treeDocumentId = DocumentsContractCompat.getTreeDocumentId(uri)
+              ?: error("The selected document tree has no document ID.")
+            val documentUri = DocumentsContractCompat.buildDocumentUriUsingTree(uri, treeDocumentId)
+              ?: error("Unable to resolve the selected document URI.")
+            val documentId = DocumentsContractCompat.getDocumentId(documentUri)
+              ?: error("The selected document has no ID.")
+            when (documentUri.authority) {
+              ANDROIDIDE_DOCUMENTS_AUTHORITY -> File(documentId)
+              ANDROID_DOCUMENTS_AUTHORITY -> {
+                val segments = documentId.split(':')
+                require(segments.size >= 2 && segments[0] == "primary") {
+                  "Select a directory from primary shared storage."
+                }
+                @Suppress("DEPRECATION")
+                File(
+                  Environment.getExternalStorageDirectory(),
+                  segments.drop(1).joinToString(":")
+                )
+              }
+              else -> error(
+                getString(
+                  ResourcesR.string.err_authority_not_allowed,
+                  documentUri.authority.orEmpty()
+                )
+              )
+            }.also { directory ->
+              check(directory.isDirectory) { "The selected path is not a directory." }
+            }
           }
-          File(Environment.getExternalStorageDirectory(), segments.drop(1).joinToString(":"))
         }
-        else -> {
-          flashError(getString(ResourcesR.string.err_authority_not_allowed, authority))
-          return@registerForActivityResult
-        }
-      }
 
-      if (!directory.isDirectory) {
-        flashError(ResourcesR.string.err_invalid_data_by_intent)
-        return@registerForActivityResult
+        resolution.onSuccess { directory ->
+          callback?.invoke(directory)
+        }.onFailure { failure ->
+          flashError(
+            failure.message?.takeIf(String::isNotBlank)
+              ?: getString(ResourcesR.string.err_invalid_data_by_intent)
+          )
+        }
       }
-      callback?.invoke(directory)
     }
 
   private val onBackPressedCallback =
