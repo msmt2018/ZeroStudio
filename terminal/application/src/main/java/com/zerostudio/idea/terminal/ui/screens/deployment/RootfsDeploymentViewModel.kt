@@ -246,6 +246,7 @@ class RootfsDeploymentViewModel(application: Application) : AndroidViewModel(app
                     }
                 }
                 .onFailure { failure ->
+                    deploymentClient.disconnect()
                     _state.update { it.copy(error = failure.message ?: "Unable to recover deployment status.") }
                 }
         }
