@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.provider.DocumentsContractCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.Lifecycle
@@ -147,7 +148,11 @@ class MainActivity : EdgeToEdgeIDEActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    val splashScreen = installSplashScreen()
     super.onCreate(savedInstanceState)
+    splashScreen.setKeepOnScreenCondition {
+      startupViewModel.uiState.value.destination == StartupDestination.BOOTSTRAPPING
+    }
 
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
 
