@@ -70,7 +70,7 @@ fun ActionRuntimePanel(menuRuntime: EditorAppMenuRuntime) {
         Text("Actions Runtime", style = MaterialTheme.typography.titleSmall)
         Text("Registered actions: ${actionSnapshot.actions.size}", style = MaterialTheme.typography.bodySmall)
         Text("Registered menus: ${menus.size}", style = MaterialTheme.typography.bodySmall)
-        Text("Retained tasks: ${tasks.size} / 512", style = MaterialTheme.typography.bodySmall)
+        Text("Retained tasks: ${tasks.size}", style = MaterialTheme.typography.bodySmall)
         menus.forEach { menu ->
             Text("Menu · ${menu.title} · ${menu.tree.id}", style = MaterialTheme.typography.labelSmall)
         }
