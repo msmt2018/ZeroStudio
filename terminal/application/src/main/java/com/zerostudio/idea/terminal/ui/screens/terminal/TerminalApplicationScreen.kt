@@ -279,11 +279,17 @@ private const val DEFAULT_TERMINAL_VIRTUAL_KEYS = """
 @Composable
 private fun TerminalVirtualKeys(session: TerminalSession) {
     val buttonTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    val buttonActiveTextColor = MaterialTheme.colorScheme.onPrimary.toArgb()
+    val buttonBackgroundColor = MaterialTheme.colorScheme.surfaceVariant.toArgb()
+    val buttonActiveBackgroundColor = MaterialTheme.colorScheme.primary.toArgb()
     AndroidView(
         modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp, max = 88.dp),
         factory = { context ->
             VirtualKeysView(context, null).apply {
                 setButtonTextColor(buttonTextColor)
+                setButtonActiveTextColor(buttonActiveTextColor)
+                setButtonBackgroundColor(buttonBackgroundColor)
+                setButtonActiveBackgroundColor(buttonActiveBackgroundColor)
                 setVirtualKeysViewClient(VirtualKeysListener(session))
                 reload(
                     VirtualKeysInfo(
@@ -296,6 +302,9 @@ private fun TerminalVirtualKeys(session: TerminalSession) {
         },
         update = { view ->
             view.setButtonTextColor(buttonTextColor)
+            view.setButtonActiveTextColor(buttonActiveTextColor)
+            view.setButtonBackgroundColor(buttonBackgroundColor)
+            view.setButtonActiveBackgroundColor(buttonActiveBackgroundColor)
             view.setVirtualKeysViewClient(VirtualKeysListener(session))
         },
     )
