@@ -358,10 +358,16 @@ public class TermuxFileUtils {
      */
     public static String getTermuxFilesStatMarkdownString(@NonNull final Context context) {
         Context termuxPackageContext = TermuxUtils.getTermuxPackageContext(context);
-        if (termuxPackageContext == null) return null;
+        if (termuxPackageContext == null) {
+            termuxPackageContext = context.getApplicationContext();
+        }
 
-        // Also ensures that termux files directory is created if it does not already exist
-        String filesDir = termuxPackageContext.getFilesDir().getAbsolutePath();
+        // Resolve the embedded runtime's files directory from its owning application context.
+        String filesDir = TermuxRuntimePaths.getFilesDirPath(termuxPackageContext);
+        String prefixDir = TermuxRuntimePaths.getPrefixDirPath(termuxPackageContext);
+        String homeDir = TermuxRuntimePaths.getHomeDirPath(termuxPackageContext);
+        String stagingPrefixDir = TermuxRuntimePaths.getStagingPrefixDirPath(termuxPackageContext);
+        String binDir = TermuxRuntimePaths.getBinDirPath(termuxPackageContext);
 
         // Build script
         StringBuilder statScript = new StringBuilder();
@@ -370,16 +376,12 @@ public class TermuxFileUtils {
             .append("/system/bin/ls -lhdZ")
             .append(" '/data/data'")
             .append(" '/data/user/0'")
-            .append(" '" + TermuxConstants.TERMUX_INTERNAL_PRIVATE_APP_DATA_DIR_PATH + "'")
-            .append(" '/data/user/0/" + TermuxConstants.TERMUX_PACKAGE_NAME + "'")
-            .append(" '" + TermuxConstants.TERMUX_FILES_DIR_PATH + "'")
+            .append(" '" + termuxPackageContext.getApplicationInfo().dataDir + "'")
             .append(" '" + filesDir + "'")
-            .append(" '/data/user/0/" + TermuxConstants.TERMUX_PACKAGE_NAME + "/files'")
-            .append(" '/data/user/" + TermuxConstants.TERMUX_PACKAGE_NAME + "/files'")
-            .append(" '" + TermuxConstants.TERMUX_STAGING_PREFIX_DIR_PATH + "'")
-            .append(" '" + TermuxConstants.TERMUX_PREFIX_DIR_PATH + "'")
-            .append(" '" + TermuxConstants.TERMUX_HOME_DIR_PATH + "'")
-            .append(" '" + TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/login'")
+            .append(" '" + stagingPrefixDir + "'")
+            .append(" '" + prefixDir + "'")
+            .append(" '" + homeDir + "'")
+            .append(" '" + binDir + "/login'")
             .append(" 2>&1")
             .append("\necho; echo 'mount info:'\n")
             .append("/system/bin/grep -E '( /data )|( /data/data )|( /data/user/[0-9]+ )' /proc/self/mountinfo 2>&1 | /system/bin/grep -v '/data_mirror' 2>&1");
@@ -411,7 +413,7 @@ public class TermuxFileUtils {
         // Build markdown output
         StringBuilder markdownString = new StringBuilder();
         markdownString.append("## ").append(TermuxConstants.TERMUX_APP_NAME).append(" Files Info\n\n");
-        AndroidUtils.appendPropertyToMarkdown(markdownString,"TERMUX_REQUIRED_FILES_DIR_PATH ($PREFIX)", TermuxConstants.TERMUX_FILES_DIR_PATH);
+        AndroidUtils.appendPropertyToMarkdown(markdownString,"TERMUX_REQUIRED_FILES_DIR_PATH ($PREFIX)", filesDir);
         AndroidUtils.appendPropertyToMarkdown(markdownString,"ANDROID_ASSIGNED_FILES_DIR_PATH", filesDir);
         markdownString.append("\n\n").append(MarkdownUtils.getMarkdownCodeForString(statOutput.toString(), true));
         markdownString.append("\n##\n");
