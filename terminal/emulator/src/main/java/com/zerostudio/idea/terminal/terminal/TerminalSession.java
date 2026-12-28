@@ -80,12 +80,12 @@ public final class TerminalSession extends TerminalOutput {
     private final String[] mEnv;
     private final Integer mTranscriptRows;
     private volatile boolean mExternalProcess;
-    private boolean mResourcesCleanedUp;
+    private volatile boolean mResourcesCleanedUp;
     private volatile boolean mStartupRollback;
-    private boolean mStartupFailed;
-    private InputStream mExternalOutput;
-    private OutputStream mExternalInput;
-    private ExternalPtyControl mExternalPtyControl;
+    private volatile boolean mStartupFailed;
+    private volatile InputStream mExternalOutput;
+    private volatile OutputStream mExternalInput;
+    private volatile ExternalPtyControl mExternalPtyControl;
     private volatile Thread mInputReaderThread;
     private volatile Thread mOutputWriterThread;
     private volatile Thread mProcessWaiterThread;
