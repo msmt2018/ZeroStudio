@@ -264,7 +264,7 @@ private fun RootfsSelector(
     }
 }
 
-private const val DEFAULT_TERMINAL_VIRTUAL_KEYS = """
+private val DEFAULT_TERMINAL_VIRTUAL_KEYS = """
 [
   [
     "ESC",
