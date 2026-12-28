@@ -46,7 +46,8 @@ class DataStoreInstallationStateRepository(
   override suspend fun initializeIfAbsent(): InstallationState {
     val existing = state.first()
     if (existing.installationId.isNotBlank()) {
-      if (existing.appVersionCode != appVersionCode) {
+      if (existing.schemaVersion <= InstallationState.CURRENT_SCHEMA_VERSION &&
+        existing.appVersionCode != appVersionCode) {
         store.edit { preferences ->
           preferences[Keys.APP_VERSION_CODE] = appVersionCode
           preferences[Keys.UPDATED_AT] = System.currentTimeMillis()
