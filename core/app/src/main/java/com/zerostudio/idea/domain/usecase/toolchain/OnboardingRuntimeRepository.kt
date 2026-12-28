@@ -16,7 +16,9 @@ import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import me.zerostudio.rootfscatalog.RootfsCatalog
 import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
@@ -133,8 +135,9 @@ class OnboardingRuntimeRepository(
       labels = mapOf("owner" to "onboarding", "profile" to "toolchain-install"),
     )
     val taskId = deploymentClient.start(request)
-    deploymentClient.observe(taskId).collect { snapshot ->
-      val percentage = snapshot.progress?.percentage
+    try {
+      deploymentClient.observe(taskId).collect { snapshot ->
+        val percentage = snapshot.progress?.percentage
       val stage = when (snapshot.phase) {
         DeploymentPhase.DOWNLOADING_ROOTFS -> "DOWNLOADING_ROOTFS"
         DeploymentPhase.VERIFYING_ARCHIVE -> "VERIFYING_ROOTFS"
@@ -165,6 +168,12 @@ class OnboardingRuntimeRepository(
         DeploymentPhase.CANCELLED -> error("Rootfs deployment was cancelled.")
         else -> Unit
       }
+      }
+    } catch (cancelled: CancellationException) {
+      withContext(NonCancellable) {
+        runCatching { deploymentClient.cancel(taskId) }
+      }
+      throw cancelled
     }
 
     check(withContext(Dispatchers.IO) {
