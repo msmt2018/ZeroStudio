@@ -1,0 +1,88 @@
+name: Terminal application APK verification
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "terminal/application/**"
+      - "terminal/runtime/**"
+      - "terminal/emulator/**"
+      - "terminal/view/**"
+      - "terminal/shared/**"
+      - "terminal/components/**"
+      - "core/rootfs-catalog/**"
+      - "gradle/libs.versions.toml"
+      - "build-logic/**"
+      - "gradle/**"
+      - "settings.gradle.kts"
+      - ".github/workflows/terminal-application-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terminal-application-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terminal-application:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+      ZEROSTUDIO_SKIP_MAVEN_SIGNING: "true"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g\\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
+
+    steps:
+      - name: Checkout exact pull request commit
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Install Android SDK platform
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
+          test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
+
+      - name: Grant wrapper permission
+        run: chmod +x ./gradlew
+
+      - name: Compile standalone terminal APK
+        run: |
+          ./gradlew \
+            :terminal:application:compileDebugKotlin \
+            :terminal:application:compileDebugUnitTestKotlin \
+            :terminal:application:assembleDebug \
+            --stacktrace --console=plain --no-daemon --max-workers=2
+
+      - name: Run terminal application unit tests
+        run: |
+          ./gradlew \
+            :terminal:application:testDebugUnitTest \
+            --stacktrace --console=plain --no-daemon --max-workers=2
+
+      - name: Upload terminal application APK and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminal-application-debug-apk
+          path: |
+            terminal/application/build/outputs/apk/debug/
+            terminal/application/build/reports/tests/
+            terminal/application/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
