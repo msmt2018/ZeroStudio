@@ -53,11 +53,35 @@ fun OnboardingFlowScreen(
   hostState: OnboardingHostUiState,
   onFinish: () -> Unit,
   onExit: () -> Unit,
-  onClearCompletionError: () -> Unit
+  onClearCompletionError: () -> Unit,
+  onStepChanged: (String) -> Unit,
+  onStepCompleted: (String) -> Unit
 ) {
   val context = LocalContext.current
   val themeSettings = rememberZeroStudioThemeSettings()
-  val pagerState = rememberPagerState(initialPage = 0, pageCount = { 5 })
+  val initialPage = when (hostState.currentStepId) {
+    "permissions" -> 1
+    "rootfs" -> 2
+    "toolchain" -> 3
+    "installation" -> 4
+    else -> 0
+  }
+  val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { 5 })
+  LaunchedEffect(initialPage) {
+    if (pagerState.currentPage != initialPage) {
+      pagerState.scrollToPage(initialPage)
+    }
+  }
+  LaunchedEffect(pagerState.currentPage) {
+    val stepId = when (pagerState.currentPage) {
+      1 -> "permissions"
+      2 -> "rootfs"
+      3 -> "toolchain"
+      4 -> "installation"
+      else -> "welcome"
+    }
+    onStepChanged(stepId)
+  }
   val rootfsState by terminalViewModel.uiState.collectAsStateWithLifecycle()
   val rootfsDistro = terminalViewModel.distros.first { it.id == rootfsState.selectedDistroId }
   val rootfsSummary = "${rootfsState.selectedBackendId} · ${rootfsDistro.label} ${rootfsDistro.versionLabel(rootfsState.selectedVersion)}"
@@ -157,13 +181,13 @@ fun OnboardingFlowScreen(
                 )
                 1 -> OnboardingPermissionsScreen(
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
-                  onNext = { scope.launch { pagerState.animateScrollToPage(2) } },
+                  onNext = { onStepCompleted("permissions"); scope.launch { pagerState.animateScrollToPage(2) } },
                   onTelemetry = { telemetryLabel = it }
                 )
                 2 -> OnboardingTerminalScreen(
                   viewModel = terminalViewModel,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
-                  onNext = { scope.launch { pagerState.animateScrollToPage(3) } },
+                  onNext = { onStepCompleted("rootfs"); scope.launch { pagerState.animateScrollToPage(3) } },
                   onTelemetry = { telemetryLabel = it }
                 )
                 3 -> OnboardingToolchainScreen(
@@ -171,6 +195,7 @@ fun OnboardingFlowScreen(
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
                   onNext = { options ->
                     selectedToolchainOptions = options
+                    onStepCompleted("toolchain")
                     scope.launch { pagerState.animateScrollToPage(4) }
                   },
                   onTelemetry = { telemetryLabel = it }
