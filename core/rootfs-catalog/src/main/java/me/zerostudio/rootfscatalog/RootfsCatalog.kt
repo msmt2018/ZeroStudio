@@ -111,7 +111,7 @@ object RootfsCatalog {
                 // all reads on the bulk-read API: org.brotli:dec:0.1.2 has a
                 // known data-loss bug when read() fills its internal buffer
                 // and a later bulk read consumes the remaining bytes.
-                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
+                BrotliInputStream(ByteArrayInputStream(payload), 1).use { brotli ->
                     val output = java.io.ByteArrayOutputStream()
                     val buffer = ByteArray(16 * 1024)
                     while (true) {
