@@ -52,7 +52,8 @@ class UbuntuBootstrapper : RuntimeRootfsBootstrapper {
         dpkg --configure -a || true
         apt-get update -o Acquire::Retries=3
         apt-get -f install -y
-        apt-get install -y --no-install-recommends ubuntu-keyring ca-certificates locales tzdata bash coreutils findutils tar gzip xz-utils curl wget git python3 python3-venv build-essential pkg-config cmake ninja-build clang lld libc6 libc-bin libstdc++6 zlib1g
+        apt-get install -y --no-install-recommends ubuntu-keyring ca-certificates locales tzdata bash coreutils findutils tar gzip xz-utils curl wget git python3 python3-venv build-essential pkg-config cmake ninja-build clang lld libc6 libc-bin libstdc++6 zlib1g busybox zsh
+        if [ -x /bin/busybox ] && [ ! -e /bin/ash ]; then ln -s /bin/busybox /bin/ash; fi
         ldconfig
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         test -x /bin/sh && test -d /usr/lib
@@ -96,7 +97,7 @@ class DebianBootstrapper : RuntimeRootfsBootstrapper {
         dpkg --configure -a || true
         apt-get update -o Acquire::Retries=3
         apt-get -f install -y
-        apt-get install -y --no-install-recommends debian-archive-keyring ca-certificates locales tzdata bash coreutils findutils tar gzip xz-utils curl wget git python3 python3-venv build-essential pkg-config cmake ninja-build clang lld libc6 libc-bin libstdc++6 zlib1g
+        apt-get install -y --no-install-recommends debian-archive-keyring ca-certificates locales tzdata bash coreutils findutils tar gzip xz-utils curl wget git python3 python3-venv build-essential pkg-config cmake ninja-build clang lld libc6 libc-bin libstdc++6 zlib1g busybox zsh
         ldconfig
         case "${'$'}ARCH" in
           arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
