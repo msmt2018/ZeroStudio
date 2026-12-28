@@ -277,7 +277,7 @@ class DefaultAgentRuntimeTest {
                         "Approval required",
                         approvalId = "approval-test",
                         expiresAtEpochMillis = System.currentTimeMillis() + 2_000,
-                        grantedCapabilities = toolDescriptor.requiredCapabilities
+                        grantedCapabilities = emptySet()
                     )
                 }
         }
