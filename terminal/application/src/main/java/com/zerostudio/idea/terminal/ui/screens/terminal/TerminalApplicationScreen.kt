@@ -73,8 +73,11 @@ fun TerminalApplicationScreen(
                         Text("Settings")
                     }
                     TextButton(
-                    onClick = viewModel::startSession,
-                    enabled = state.selectedRootfs != null && !state.loading && !state.starting &&\n                        (!state.requiresRootConsent || state.rootAccessConfirmed),
+                        onClick = viewModel::startSession,
+                        enabled = state.selectedRootfs != null &&
+                            !state.loading &&
+                            !state.starting &&
+                            (!state.requiresRootConsent || state.rootAccessConfirmed),
                     ) {
                         Text(if (state.sessions.isEmpty()) "Start session" else "New session +")
                     }
