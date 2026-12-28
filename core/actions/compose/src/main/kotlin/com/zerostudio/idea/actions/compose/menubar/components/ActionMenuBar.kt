@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.focus.focusable
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -415,7 +416,7 @@ private fun CascadingMenuNodes(
                                     shadowElevation = MenuBarPopupElevation,
                                 ) {
                                     val focusManager = LocalFocusManager.current
-                                    LaunchedEffect(submenuPath) {
+                                    LaunchedEffect(expanded) {
                                         childPopupFocusRequester.requestFocus()
                                         focusManager.moveFocus(FocusDirection.Down)
                                     }

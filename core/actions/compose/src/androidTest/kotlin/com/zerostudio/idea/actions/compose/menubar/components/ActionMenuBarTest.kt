@@ -407,6 +407,73 @@ class ActionMenuBarTest {
     }
 
     @Test
+    fun closingCascadingSubmenuRestoresFocusToItsTrigger() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("file"),
+            title = "File",
+            tree = ActionTreeDefinition(
+                id = ActionTreeId("tests.menu.keyboard.focus.restore"),
+                children = emptyList(),
+            ),
+        )
+        val submenuId = ActionNodeId("file.export")
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.keyboard.focus.restore"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = listOf(
+                ResolvedActionTreeNode.Submenu(
+                    id = submenuId,
+                    title = "Export",
+                    enabled = true,
+                    children = listOf(
+                        ResolvedActionTreeNode.Header(
+                            id = ActionNodeId("file.export.header"),
+                            title = "Export options",
+                            order = 0,
+                        ),
+                    ),
+                    order = 0,
+                ),
+            ),
+            failures = emptyList(),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu),
+                    snapshots = mapOf(menu to snapshot),
+                    auxiliaryEntries = mapOf(
+                        menu.id to listOf(
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("file.export.focusable"),
+                                parentPath = listOf(submenuId),
+                                content = {
+                                    Box(Modifier.testTag("export-child-focus").focusable()) {
+                                        Text("Export child focus")
+                                    }
+                                },
+                                order = 1,
+                            ),
+                        ),
+                    ),
+                    onAction = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("File").performClick()
+        composeRule.onNodeWithText("Export").performClick()
+        composeRule.onNodeWithTag("export-child-focus").assertIsFocused()
+        composeRule.onNodeWithTag("export-child-focus").performKeyInput {
+            pressKey(Key.Escape)
+        }
+        composeRule.onNodeWithText("Export").assertIsFocused()
+    }
+
+    @Test
     fun clickingTheActiveRootMenuClosesItsPopup() {
         val menu = ActionMenuBarMenuDefinition(
             id = ActionMenuBarMenuId("edit"),
