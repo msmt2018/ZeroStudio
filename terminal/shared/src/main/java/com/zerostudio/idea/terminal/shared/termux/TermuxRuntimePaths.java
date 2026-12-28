@@ -51,6 +51,16 @@ public final class TermuxRuntimePaths {
         return new File(getFilesDirectory(context), "usr-staging");
     }
 
+    public static boolean isHostApplicationContext(@NonNull Context context) {
+        return isInitialized()
+            && context.getApplicationContext().getPackageName().equals(getHostPackageName());
+    }
+
+    @NonNull
+    public static String getDataDirPath(@NonNull Context context) {
+        return context.getApplicationContext().getApplicationInfo().dataDir;
+    }
+
     @NonNull
     public static String getHostPackageName(@NonNull Context context) {
         return context.getApplicationContext().getPackageName();
