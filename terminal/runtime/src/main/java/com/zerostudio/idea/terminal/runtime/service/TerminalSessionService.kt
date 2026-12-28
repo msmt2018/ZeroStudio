@@ -27,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -118,12 +118,12 @@ class TerminalSessionService : Service() {
             return
         }
         idleMonitorJob = lifecycleScope.launch {
-            supervisor.observeAll().collect { sessions ->
-                if (!hasBoundClients && sessions.isEmpty()) {
-                    idleMonitorJob = null
-                    stopIdleService()
-                    return@launch
-                }
+            while (!hasBoundClients && supervisor.hasActiveProcesses()) {
+                delay(IDLE_CHECK_INTERVAL_MILLIS)
+            }
+            if (!hasBoundClients) {
+                idleMonitorJob = null
+                stopIdleService()
             }
         }
     }
@@ -222,5 +222,6 @@ class TerminalSessionService : Service() {
         const val ACTION_START = "com.zerostudio.idea.terminal.runtime.action.START"
         private const val NOTIFICATION_ID = 7301
         private const val COMMAND_SHUTDOWN_TIMEOUT_MILLIS = 10_000L
+        private const val IDLE_CHECK_INTERVAL_MILLIS = 250L
     }
 }
