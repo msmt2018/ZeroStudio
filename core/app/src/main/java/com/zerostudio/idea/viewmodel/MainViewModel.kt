@@ -144,7 +144,7 @@ class MainViewModel : ViewModel() {
 
     viewModelScope.launch(Dispatchers.Default) {
       val project = File(openedProject)
-      val exists = withContext(Dispatchers.IO) { project.exists() }
+      val exists = withContext(Dispatchers.IO) { project.exists() && project.isDirectory }
 
       if (!exists) {
         _mainEvents.emit(
