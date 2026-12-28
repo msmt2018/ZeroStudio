@@ -100,6 +100,14 @@ fun ActionMenuBar(
 
             Box {
                 val triggerFocusRequester = remember(menu.id) { FocusRequester() }
+                var wasMenuOpen by remember(menu.id) { mutableStateOf(false) }
+                LaunchedEffect(state.activeMenuId) {
+                    if (wasMenuOpen && state.activeMenuId == null) {
+                        triggerFocusRequester.requestFocus()
+                    }
+                    wasMenuOpen = state.activeMenuId == menu.id
+                }
+                val popupFocusRequester = remember(menu.id) { FocusRequester() }
                 Text(
                     text = menu.title,
                     modifier = Modifier
@@ -169,8 +177,14 @@ fun ActionMenuBar(
                                 shadowElevation = MenuBarPopupElevation,
                             ) {
                                 val focusManager = LocalFocusManager.current
+                                LaunchedEffect(menu.id) {
+                                    popupFocusRequester.requestFocus()
+                                    focusManager.moveFocus(FocusDirection.Down)
+                                }
                                 Column(
                                     modifier = Modifier
+                                        .focusRequester(popupFocusRequester)
+                                        .focusable()
                                         .focusGroup()
                                         .onPreviewKeyEvent { event ->
                                             if (event.type != KeyEventType.KeyDown) {
@@ -325,6 +339,7 @@ private fun CascadingMenuNodes(
                     val submenuPath = path + node.id
                     val interaction = remember(node.id, path) { MutableInteractionSource() }
                     val submenuFocusRequester = remember(node.id, path) { FocusRequester() }
+                    val childPopupFocusRequester = remember(node.id, path) { FocusRequester() }
                     var wasExpanded by remember(node.id, path) { mutableStateOf(false) }
                     val hovered by interaction.collectIsHoveredAsState()
                     val expanded = state.isSubmenuOpen(submenuPath)
@@ -400,8 +415,14 @@ private fun CascadingMenuNodes(
                                     shadowElevation = MenuBarPopupElevation,
                                 ) {
                                     val focusManager = LocalFocusManager.current
+                                    LaunchedEffect(submenuPath) {
+                                        childPopupFocusRequester.requestFocus()
+                                        focusManager.moveFocus(FocusDirection.Down)
+                                    }
                                     Column(
                                         modifier = Modifier
+                                            .focusRequester(childPopupFocusRequester)
+                                            .focusable()
                                             .focusGroup()
                                             .onPreviewKeyEvent { event ->
                                                 if (event.type != KeyEventType.KeyDown) {
