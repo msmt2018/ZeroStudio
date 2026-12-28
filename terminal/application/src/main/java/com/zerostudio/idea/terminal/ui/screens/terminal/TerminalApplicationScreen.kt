@@ -41,6 +41,7 @@ import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysL
 import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysView
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalView
+import kotlinx.coroutines.flow.collect
 
 /**
  * Reusable terminal page. The host does not need to be an Activity and the Screen
