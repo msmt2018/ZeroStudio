@@ -356,10 +356,7 @@ public class TermuxFileUtils {
      * @return Returns the markdown {@link String}.
      */
     public static String getTermuxFilesStatMarkdownString(@NonNull final Context context) {
-        Context termuxPackageContext = TermuxUtils.getTermuxPackageContext(context);
-        if (termuxPackageContext == null) {
-            termuxPackageContext = context.getApplicationContext();
-        }
+        Context termuxPackageContext = context.getApplicationContext();
 
         // Resolve the embedded runtime's files directory from its owning application context.
         String filesDir = TermuxRuntimePaths.getFilesDirPath(termuxPackageContext);
