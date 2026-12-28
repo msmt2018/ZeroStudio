@@ -28,3 +28,27 @@ transaction bridge. It must not be used as the large-document editing path. The 
 page validates the Piece Tree storage/window path independently; it does not claim that a complete
 native Compose renderer or bidirectional Piece Tree-to-widget transaction bridge is already
 implemented.
+
+
+## Actions menu bar integration
+
+The top chrome uses the shared `:core:actions:compose` menu host. Editor App owns an
+Activity-scoped `EditorAppMenuRuntime` that composes the existing `ActionRuntime`,
+`ActionTaskOwner`, and `DefaultActionMenuBarRegistry`; it does not implement a second action
+dispatcher or invoke handlers from Compose.
+
+- `EditorAppActionProvider` registers the actual Editor App demo commands in Actions Core.
+- `EditorAppMenuBarProvider` contributes the View, Run, and Help menu trees. Every menu leaf
+  references a registered action ID; unavailable product features are not represented as fake
+  File, Build, Run, Git, or project operations.
+- `EditorAppMenuCommandBus` is a bounded buffered bridge from framework-neutral action handlers
+  to the Compose screen. Handlers retain the command bus only, not an Activity or Compose state.
+- View actions toggle the real project, AI, and bottom tool-window state. Run starts the existing
+  Piece Tree large-document validation. Help opens the Actions Runtime inspector.
+- `EditorCoreActivity.onDestroy()` closes menu registrations, action-provider registration,
+  task owner, menu registry, action runtime, and command channel. `ActionMenuBarHost` borrows these
+  objects and does not own their lifecycle.
+
+The Editor App integration tests verify menu resolution against registered action definitions and
+verify that an invocation dispatched with `ActionSource.MENU` publishes the matching host command.
+The `editor-app-actions-menu-ci.yml` workflow runs those tests and assembles the independent APK.
