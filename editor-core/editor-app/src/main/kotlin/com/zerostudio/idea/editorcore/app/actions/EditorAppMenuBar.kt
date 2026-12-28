@@ -13,6 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.menubar.host.ActionMenuBarHost
+import com.zerostudio.idea.editorcore.app.BottomTool
+import com.zerostudio.idea.editorcore.app.IdeState
 
 @Composable
 fun EditorAppMenuBar(
