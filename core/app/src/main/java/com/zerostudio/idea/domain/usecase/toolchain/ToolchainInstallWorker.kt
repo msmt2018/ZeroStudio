@@ -25,6 +25,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.google.gson.Gson
+import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import com.zerostudio.idea.activities.MainActivity
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
@@ -40,11 +41,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 data class ToolchainInstallTaskSpec(
-  val name: String,
-  val apiLevel: String,
-  val revision: String,
-  val downloadUrl: String,
-  val componentType: String,
+  @SerializedName("name") val name: String,
+  @SerializedName("apiLevel") val apiLevel: String,
+  @SerializedName("revision") val revision: String,
+  @SerializedName("downloadUrl") val downloadUrl: String,
+  @SerializedName("componentType") val componentType: String,
 )
 
 class ToolchainInstallWorker(
