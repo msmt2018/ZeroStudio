@@ -39,12 +39,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import com.zerostudio.idea.activities.MainActivity
 import com.zerostudio.idea.activities.PreferencesActivity
 import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity as TerminalMainActivity
-import com.zerostudio.idea.fragments.main.DeleteDialogState
-import com.zerostudio.idea.fragments.main.DeleteProjectConfirmDialog
-import com.zerostudio.idea.fragments.main.DeleteProjectProgressDialog
-import com.zerostudio.idea.fragments.main.DeleteProjectResultDialog
-import com.zerostudio.idea.fragments.main.ProjectManagerPage
-import com.zerostudio.idea.fragments.main.SwipeableProjectItem
+import com.zerostudio.idea.ui.components.project.DeleteDialogState
+import com.zerostudio.idea.ui.components.project.DeleteProjectConfirmDialog
+import com.zerostudio.idea.ui.components.project.DeleteProjectProgressDialog
+import com.zerostudio.idea.ui.components.project.DeleteProjectResultDialog
+import com.zerostudio.idea.ui.screens.home.ProjectManagerScreen
+import com.zerostudio.idea.ui.components.project.SwipeableProjectItem
 import com.zerostudio.idea.resources.R
 import com.zerostudio.idea.utils.ProjectHistory
 import com.zerostudio.idea.utils.RecentProjectsManager
@@ -167,7 +167,7 @@ class MainHomeScreenState(
     ) { padding ->
       Box(modifier = Modifier.fillMaxSize().padding(padding)) {
         if (selectedNav == 1) {
-          ProjectManagerPage(
+          ProjectManagerScreen(
               onOpenProject = { projectPath ->
                 viewModel.openProject(activity, File(projectPath))
               }
