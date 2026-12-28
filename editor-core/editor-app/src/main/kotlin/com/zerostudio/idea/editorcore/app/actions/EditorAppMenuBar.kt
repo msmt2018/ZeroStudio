@@ -17,7 +17,7 @@ import com.zerostudio.idea.editorcore.app.BottomTool
 import com.zerostudio.idea.editorcore.app.IdeState
 
 @Composable
-fun EditorAppMenuBar(
+internal fun EditorAppMenuBar(
     state: IdeState,
     expanded: Boolean,
     menuRuntime: EditorAppMenuRuntime,
@@ -58,7 +58,7 @@ fun EditorAppMenuBar(
 }
 
 @Composable
-fun ActionRuntimePanel(menuRuntime: EditorAppMenuRuntime) {
+internal fun ActionRuntimePanel(menuRuntime: EditorAppMenuRuntime) {
     val actionSnapshot by menuRuntime.runtime.actionSnapshots.collectAsState()
     val tasks by menuRuntime.runtime.taskSnapshots.collectAsState()
     val menus = menuRuntime.registry.menus.value
