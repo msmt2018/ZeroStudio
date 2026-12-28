@@ -35,7 +35,8 @@ data class OnboardingProgress(
   val completedStepIds: Set<String> = emptySet(),
   val requiredStepIds: Set<String> = emptySet(),
   val workflowVersion: Int = 1,
-  val completedAtEpochMillis: Long? = null
+  val completedAtEpochMillis: Long? = null,
+  val toolchainSelection: OnboardingToolchainSelection? = null
 )
 
 data class InstallationIntegrity(
@@ -52,4 +53,16 @@ data class InstallationFailure(
   val message: String,
   val failedStepId: String?,
   val occurredAtEpochMillis: Long
+)
+
+data class OnboardingToolchainSelection(
+  val jdkVersion: String,
+  val sdkApi: String,
+  val buildTools: String,
+  val ndkRevision: String,
+  val cmakeRevision: String,
+  val installGit: Boolean,
+  val installSsh: Boolean,
+  val applyNdkFix: Boolean,
+  val applyCmakePatch: Boolean
 )
