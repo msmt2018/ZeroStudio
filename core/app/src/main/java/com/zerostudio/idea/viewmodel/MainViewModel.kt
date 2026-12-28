@@ -30,6 +30,7 @@ import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.templates.Template
 import com.zerostudio.idea.utils.RecentProjectsManager
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -75,6 +76,7 @@ class MainViewModel : ViewModel() {
   val mainEvents: SharedFlow<MainEvent> = _mainEvents.asSharedFlow()
 
   private var isOpeningProject = false
+  private val hasCheckedLastProject = AtomicBoolean(false)
 
   fun setScreen(screen: Int) {
     _previousScreen.set(_currentScreen.value ?: SCREEN_MAIN)
@@ -132,6 +134,7 @@ class MainViewModel : ViewModel() {
   }
 
   fun checkAndOpenLastProject() {
+    if (!hasCheckedLastProject.compareAndSet(false, true)) return
     if (!GeneralPreferences.autoOpenProjects) return
     val openedProject = GeneralPreferences.lastOpenedProject
     if (openedProject == GeneralPreferences.NO_OPENED_PROJECT || openedProject.isEmpty()) return
