@@ -14,12 +14,12 @@ Standalone Android application module for the ZeroStudio terminal. It is the mig
 ## Current Runtime-backed UI
 
 - `TerminalApplicationActivity` is the APK launcher and creates the ViewModel plus reusable navigation root.
-- `TerminalApplicationRootScreen` provides reusable terminal/settings navigation.
-- `TerminalApplicationScreen` owns no Android lifecycle component. It exposes Rootfs selection, multi-session tabs, create/select/close session actions, Chroot consent, status/error states and the embedded terminal.
+- `TerminalApplicationRootScreen` provides reusable terminal/settings navigation; the Activity does not own the NavController.
+- `TerminalApplicationScreen` owns no Android lifecycle component. It exposes Rootfs selection, the original `SessionTabBar` component, create/select/close/rename session actions, Chroot consent, status/error states and the embedded terminal.
 - `TerminalApplicationViewModel` loads verified Rootfs records on IO and manages a separate Runtime-backed client for each terminal session. Session state is held in a StateFlow; closing a tab closes its Runtime client, and ViewModel teardown closes all remaining clients.
 - `RuntimeEmbeddedTerminal.kt` bridges Runtime-owned PTY input/output into the existing `TerminalSession`, `TerminalEmulator` and `TerminalView`. It does not launch a local guest process or own Rootfs leases.
-- The existing virtual-key component is mounted from the Screen and writes directly to the selected emulator session.
-- The existing Settings navigation Screen is mounted inside the reusable navigation root rather than being owned by the Activity.
+- The existing `VirtualKeysView` is mounted from the Screen and writes directly to the selected emulator session; its text/background colors use Material 3 color roles.
+- The existing Settings navigation Screen is mounted inside the reusable navigation root rather than being owned by the Activity. It remains the legacy complete settings UI and still needs preference-by-preference verification against Runtime behavior.
 
 ## Migration work still required
 
