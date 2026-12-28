@@ -164,22 +164,14 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   fun updateStepProgress(currentStepId: String, completedStepId: String? = null) {
     viewModelScope.launch(Dispatchers.IO) {
-      val current = installationRepository.state.first()
-      if (current.phase == InstallationPhase.ONBOARDING_COMPLETED) return@launch
-      val completed = if (completedStepId.isNullOrBlank()) {
-        current.onboarding.completedStepIds
-      } else {
-        current.onboarding.completedStepIds + completedStepId
-      }
-      val updated = installationRepository.updateOnboardingProgress(
-        current.onboarding.copy(
-          currentStepId = currentStepId,
-          completedStepIds = completed
-        )
+      val updated = installationRepository.recordOnboardingStep(
+        currentStepId = currentStepId,
+        completedStepId = completedStepId
       )
       _uiState.update { it.copy(currentStepId = updated.onboarding.currentStepId) }
     }
   }
+
   fun clearCompletionError() {
     _uiState.update { it.copy(completionError = null) }
   }
