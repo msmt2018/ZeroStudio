@@ -297,11 +297,12 @@ class GeminiChatModelGateway(
 
     private fun GeminiProviderException.toChatFailure(): ChatModelEvent.Failed {
         val status = statusCode
+        val providerStatus = googleStatus
         val incomplete = status == null && message.contains("without an explicit candidate finishReason")
         return ChatModelEvent.Failed(
             code = when {
                 incomplete -> "GEMINI_INCOMPLETE_STREAM"
-                googleStatus != null -> googleStatus
+                !providerStatus.isNullOrBlank() -> providerStatus
                 status != null -> "HTTP_$status"
                 else -> "GEMINI_PROVIDER_ERROR"
             },
