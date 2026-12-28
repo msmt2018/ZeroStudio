@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalClient
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +18,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import android.content.Context
+import android.content.ClipboardManager
 
 data class TerminalUiSession(
     val id: String,
@@ -50,7 +54,9 @@ data class TerminalScreenState(
         get() = selectedRootfs?.backendId.equals("chroot", ignoreCase = true)
 }
 
-class TerminalApplicationViewModel(application: Application) : AndroidViewModel(application) {
+class TerminalApplicationViewModel(application: Application) :
+    AndroidViewModel(application),
+    TerminalShortcutActions {
     private val clients = ConcurrentHashMap<String, RuntimeEmbeddedTerminalClient>()
     private val finishedBeforeRegistration = ConcurrentHashMap<String, Int>()
     private var nextSessionNumber = 1
@@ -117,6 +123,10 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
     }
 
     fun startSession() {
+        startSession(afterStarted = {})
+    }
+
+    private fun startSession(afterStarted: () -> Unit) {
         val current = _state.value
         val rootfs = current.selectedRootfs ?: return
         if (current.loading || current.starting) return
@@ -129,7 +139,12 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
 
         val sessionKey = UUID.randomUUID().toString()
         val sessionTitle = "Session ${nextSessionNumber++}"
-        val client = RuntimeEmbeddedTerminalClient(getApplication()) { exitCode ->
+        val client = RuntimeEmbeddedTerminalClient(
+            getApplication(),
+            onHardwareKey = { keyCode, event, _ ->
+                KeyShortcutHandler.handle(keyCode, event, this)
+            },
+        ) { exitCode ->
             _state.update { value ->
                 val index = value.sessions.indexOfFirst { it.id == sessionKey }
                 if (index < 0) {
@@ -181,6 +196,7 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
                         error = null,
                     )
                 }
+                afterStarted()
             }.onFailure { failure ->
                 clients.remove(sessionKey)
                 client.close()
@@ -204,6 +220,76 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
                 },
             )
         }
+    }
+
+    override fun dispatch(action: ShortcutAction): Boolean {
+        return when (action) {
+            ShortcutAction.PASTE -> {
+                val clipboard = getApplication<Application>()
+                    .getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val text = clipboard?.primaryClip
+                    ?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)
+                    ?.coerceToText(getApplication())
+                    ?.toString()
+                    .orEmpty()
+                val target = _state.value.selectedSession?.session
+                if (text.isNotEmpty() && target != null) {
+                    val bytes = text.toByteArray(Charsets.UTF_8)
+                    target.write(bytes, 0, bytes.size)
+                }
+                true
+            }
+            ShortcutAction.NEW_SESSION -> {
+                startSession()
+                true
+            }
+            ShortcutAction.CLOSE_SESSION -> {
+                closeSelectedSession()
+                true
+            }
+            ShortcutAction.SWITCH_SESSION_PREV -> switchSelectedSession(forward = false)
+            ShortcutAction.SWITCH_SESSION_NEXT -> switchSelectedSession(forward = true)
+        }
+    }
+
+    override fun switchToSession(index: Int): Boolean {
+        val sessions = _state.value.sessions
+        if (index !in sessions.indices) return true
+        selectSession(sessions[index].id)
+        return true
+    }
+
+    private fun switchSelectedSession(forward: Boolean): Boolean {
+        val current = _state.value
+        val sessions = current.sessions
+        if (sessions.size <= 1) return true
+        val index = sessions.indexOfFirst { it.id == current.selectedSessionId }
+        val next = if (forward) (index + 1) % sessions.size
+        else (index - 1 + sessions.size) % sessions.size
+        selectSession(sessions[next].id)
+        return true
+    }
+
+    private fun closeSelectedSession() {
+        val current = _state.value
+        val selectedId = current.selectedSessionId ?: return
+        if (current.sessions.size <= 1) {
+            if (Settings.close_last_session_behavior == CloseLastSessionBehavior.NEW_SESSION) {
+                startSession(afterStarted = { closeSession(selectedId) })
+            } else {
+                closeSession(selectedId)
+            }
+            return
+        }
+        val index = current.sessions.indexOfFirst { it.id == selectedId }
+        val next = if (index < current.sessions.lastIndex) {
+            current.sessions[index + 1]
+        } else {
+            current.sessions[index - 1]
+        }
+        selectSession(next.id)
+        closeSession(selectedId)
     }
 
     fun closeSession(sessionId: String) {
