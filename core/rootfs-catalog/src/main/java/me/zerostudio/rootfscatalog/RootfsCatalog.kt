@@ -112,25 +112,28 @@ object RootfsCatalog {
                 // on the bulk-read path, including InputStreamReader's reads.
                 BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
                     val bulkReadOnly = object : java.io.FilterInputStream(brotli) {
-                        private val oneByte = ByteArray(1)
+                        private val decodedBuffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        private var decodedOffset = 0
+                        private var decodedLimit = 0
 
                         override fun read(): Int {
-                            val count = super.read(oneByte, 0, 1)
-                            return if (count < 0) -1 else oneByte[0].toInt() and 0xff
+                            if (decodedOffset >= decodedLimit) {
+                                decodedLimit = super.read(decodedBuffer, 0, decodedBuffer.size)
+                                decodedOffset = 0
+                                if (decodedLimit <= 0) return -1
+                            }
+                            return decodedBuffer[decodedOffset++].toInt() and 0xff
                         }
 
                         override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
                             if (length == 0) return 0
-                            var copied = 0
-                            while (copied < length) {
-                                val value = read()
-                                if (value < 0) {
-                                    return if (copied == 0) -1 else copied
-                                }
-                                buffer[offset + copied] = value.toByte()
-                                copied++
+                            if (decodedOffset < decodedLimit) {
+                                val count = minOf(length, decodedLimit - decodedOffset)
+                                System.arraycopy(decodedBuffer, decodedOffset, buffer, offset, count)
+                                decodedOffset += count
+                                return count
                             }
-                            return copied
+                            return super.read(buffer, offset, length)
                         }
                     }
                     BufferedReader(InputStreamReader(bulkReadOnly, Charsets.UTF_8)).readText()
