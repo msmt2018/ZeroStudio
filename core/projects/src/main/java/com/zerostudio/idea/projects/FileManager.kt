@@ -138,9 +138,17 @@ object FileManager {
   }
 
   fun onFileRenamed(event: FileRenameEvent): Unit = synchronized(activeDocumentsLock) {
-    val document = activeDocuments.remove(event.file.toPath().normalize())
+    val oldPath = event.file.toPath().normalize()
+    val newPath = event.newFile.toPath().normalize()
+    val document = activeDocuments.remove(oldPath)
     if (document != null) {
-      activeDocuments[event.newFile.toPath().normalize()] = document
+      // ActiveDocument.file is immutable; create a new value so snapshots report the renamed path.
+      activeDocuments[newPath] = ActiveDocument(
+        file = newPath,
+        version = document.version,
+        modified = document.modified,
+        content = document.content,
+      )
     }
   }
 
