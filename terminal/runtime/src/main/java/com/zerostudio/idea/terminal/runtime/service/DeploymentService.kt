@@ -41,6 +41,7 @@ class DeploymentService : Service() {
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
     private var snapshot = DeploymentSnapshot()
+    private val deploymentLogs = ArrayDeque<String>()
     @Volatile
     private var deploymentJob: Job? = null
     @Volatile
@@ -73,6 +74,12 @@ class DeploymentService : Service() {
             taskStore = taskStore,
             registerInstalledRootfs = registry::registerInstalled,
             onLog = { event ->
+                synchronized(snapshotLock) {
+                    deploymentLogs.addLast(
+                        "[${event.phase.name}] ${event.message}".take(MAX_LOG_LINE_LENGTH),
+                    )
+                    while (deploymentLogs.size > MAX_LOG_LINES) deploymentLogs.removeFirst()
+                }
                 updateForegroundNotification(event.phase, event.message)
             },
             initialSnapshot = snapshot,
@@ -188,6 +195,12 @@ class DeploymentService : Service() {
         bundle.putString(RuntimeIpcProtocol.KEY_MESSAGE, value.message)
         bundle.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, value.errorCode)
         bundle.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, value.errorMessage)
+        synchronized(snapshotLock) {
+            bundle.putStringArrayList(
+                RuntimeIpcProtocol.KEY_DEPLOYMENT_LOG_LINES,
+                ArrayList(deploymentLogs),
+            )
+        }
         value.progress?.let { progress ->
             progress.completedBytes?.let {
                 bundle.putLong(RuntimeIpcProtocol.KEY_PROGRESS_COMPLETED_BYTES, it)
@@ -268,5 +281,7 @@ class DeploymentService : Service() {
     companion object {
         const val ACTION_START = "com.zerostudio.idea.terminal.runtime.action.START_DEPLOYMENT_SERVICE"
         private const val NOTIFICATION_ID = 7310
+        private const val MAX_LOG_LINES = 200
+        private const val MAX_LOG_LINE_LENGTH = 2_048
     }
 }
