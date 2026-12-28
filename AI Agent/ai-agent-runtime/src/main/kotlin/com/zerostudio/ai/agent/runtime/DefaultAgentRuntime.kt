@@ -29,6 +29,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -193,6 +194,15 @@ class DefaultAgentRuntime(
             ?.map { it.toEvent() }?.toMutableList() ?: mutableListOf()
         var restoredAssistantText = restoredCheckpoint?.conversationState?.get("assistantText")
             ?.jsonPrimitive?.contentOrNull.orEmpty()
+        if (
+            restoredCheckpoint != null &&
+            pendingToolCalls.isEmpty() &&
+            restoredCheckpoint.safePoint == AgentRecoverySafePoint.MODEL_TURN_COMMITTED &&
+            restoredAssistantText.isNotBlank()
+        ) {
+            finish(runId, AgentRunStatus.SUCCEEDED, restoredAssistantText)
+            return
+        }
         try {
             awaitResume(runId)
             updateStatus(runId, AgentRunStatus.CONTEXT_LOADING)
