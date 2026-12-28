@@ -40,6 +40,7 @@ import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
 import com.zerostudio.idea.common.compose.theme.rememberZeroStudioThemeSettings
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostUiState
 import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
+import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
@@ -61,13 +62,7 @@ fun OnboardingFlowScreen(
 ) {
   val context = LocalContext.current
   val themeSettings = rememberZeroStudioThemeSettings()
-  val initialPage = when (hostState.currentStepId) {
-    "permissions" -> 1
-    "rootfs" -> 2
-    "toolchain" -> 3
-    "installation" -> 4
-    else -> 0
-  }
+  val initialPage = OnboardingWorkflowContract.pageForStep(hostState.currentStepId)
   val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { 5 })
   LaunchedEffect(initialPage) {
     if (pagerState.currentPage != initialPage) {
@@ -75,13 +70,7 @@ fun OnboardingFlowScreen(
     }
   }
   LaunchedEffect(pagerState.currentPage) {
-    val stepId = when (pagerState.currentPage) {
-      1 -> "permissions"
-      2 -> "rootfs"
-      3 -> "toolchain"
-      4 -> "installation"
-      else -> "welcome"
-    }
+    val stepId = OnboardingWorkflowContract.stepForPage(pagerState.currentPage)
     onStepChanged(stepId)
   }
   val rootfsState by terminalViewModel.uiState.collectAsStateWithLifecycle()
@@ -189,13 +178,13 @@ fun OnboardingFlowScreen(
                 )
                 1 -> OnboardingPermissionsScreen(
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
-                  onNext = { onStepCompleted("permissions"); scope.launch { pagerState.animateScrollToPage(2) } },
+                  onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_PERMISSIONS); scope.launch { pagerState.animateScrollToPage(2) } },
                   onTelemetry = { telemetryLabel = it }
                 )
                 2 -> OnboardingTerminalScreen(
                   viewModel = terminalViewModel,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
-                  onNext = { onStepCompleted("rootfs"); scope.launch { pagerState.animateScrollToPage(3) } },
+                  onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_ROOTFS); scope.launch { pagerState.animateScrollToPage(3) } },
                   onTelemetry = { telemetryLabel = it }
                 )
                 3 -> OnboardingToolchainScreen(
