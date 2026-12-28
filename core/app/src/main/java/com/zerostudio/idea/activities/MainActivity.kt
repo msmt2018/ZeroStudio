@@ -117,6 +117,12 @@ class MainActivity : EdgeToEdgeIDEActivity() {
   private val onBackPressedCallback =
     object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
+        if (startupViewModel.uiState.value.destination != StartupDestination.IDE_HOME) {
+          isEnabled = false
+          onBackPressedDispatcher.onBackPressed()
+          isEnabled = true
+          return
+        }
         if (viewModel.creatingProject.value == true) return
 
         val current = viewModel.currentScreen.value ?: MainViewModel.SCREEN_MAIN
@@ -145,59 +151,105 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
 
-    lifecycleScope.launch {
-      repeatOnLifecycle(Lifecycle.State.STARTED) {
-        viewModel.mainEvents.collect { event ->
-          when (event) {
-            is MainEvent.OpenProjectSuccess -> {
-              val intent = Intent(this@MainActivity, EditorActivityKt::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-              }
-              startActivity(intent)
-            }
-            is MainEvent.ShowMessage -> {
-              if (event.isError) flashError(event.messageResId) else flashInfo(event.messageResId)
-            }
-            is MainEvent.RequestConfirmOpen -> askProjectOpenPermission(event.projectDir)
-          }
-        }
-      }
-    }
 
     setContent {
       val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
-      val currentScreen by viewModel.currentScreen.observeAsState(MainViewModel.SCREEN_MAIN)
-      val legacyContainerId = remember { View.generateViewId() }
-      val homeScreen = remember(this, viewModel) {
-        MainHomeScreenState(
-          activity = this,
-          viewModel = viewModel,
-          onPickDirectory = ::pickDirectory
-        )
-      }
-
-      LaunchedEffect(currentScreen, legacyContainerId) {
-        if (currentScreen == MainViewModel.SCREEN_MAIN && !supportFragmentManager.isStateSaved) {
-          supportFragmentManager.findFragmentById(legacyContainerId)?.let { fragment ->
-            supportFragmentManager.beginTransaction().remove(fragment).commit()
-          }
-        }
-      }
-
-      LaunchedEffect(startup.destination) {
-        if (startup.destination == StartupDestination.IDE_HOME) {
-          if (viewModel.currentScreen.value == -1) {
-            viewModel.setScreen(MainViewModel.SCREEN_MAIN)
-          }
-          if (!didStartIdeHome) {
-            didStartIdeHome = true
-            viewModel.checkAndOpenLastProject()
-          }
-        }
-      }
-
       MaterialTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+          StartupRootScreen(
+            destination = startup.destination,
+            loading = { StartupLoadingScreen() },
+            onboarding = {
+              val hostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
+              OnboardingFlowScreen(
+                setupViewModel = setupViewModel,
+                terminalViewModel = terminalViewModel,
+                hostState = hostState,
+                onFinish = onboardingHostViewModel::completeSetup,
+                onExit = { finish() },
+                onClearCompletionError = onboardingHostViewModel::clearCompletionError,
+                onStepChanged = { step -> onboardingHostViewModel.updateStepProgress(step) },
+                onStepCompleted = { step ->
+                  onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
+                },
+                onToolchainOptionsChanged = onboardingHostViewModel::updateToolchainSelection
+              )
+            },
+            ideHome = {
+              val mainViewModel = viewModel
+              val currentScreen by mainViewModel.currentScreen.observeAsState(MainViewModel.SCREEN_MAIN)
+              val legacyContainerId = remember { View.generateViewId() }
+              val homeScreen = remember(this, mainViewModel) {
+                MainHomeScreenState(
+                  activity = this,
+                  viewModel = mainViewModel,
+                  onPickDirectory = ::pickDirectory
+                )
+              }
+
+              LaunchedEffect(currentScreen, legacyContainerId) {
+                if (currentScreen == MainViewModel.SCREEN_MAIN && !supportFragmentManager.isStateSaved) {
+                  supportFragmentManager.findFragmentById(legacyContainerId)?.let { fragment ->
+                    supportFragmentManager.beginTransaction().remove(fragment).commit()
+                  }
+                }
+              }
+
+              LaunchedEffect(Unit) {
+                if (mainViewModel.currentScreen.value == -1) {
+                  mainViewModel.setScreen(MainViewModel.SCREEN_MAIN)
+                }
+                if (!didStartIdeHome) {
+                  didStartIdeHome = true
+                  mainViewModel.checkAndOpenLastProject()
+                }
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                  mainViewModel.mainEvents.collect { event ->
+                    when (event) {
+                      is MainEvent.OpenProjectSuccess -> {
+                        val intent = Intent(this@MainActivity, EditorActivityKt::class.java).apply {
+                          addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                          addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        }
+                        startActivity(intent)
+                      }
+                      is MainEvent.ShowMessage -> {
+                        if (event.isError) flashError(event.messageResId) else flashInfo(event.messageResId)
+                      }
+                      is MainEvent.RequestConfirmOpen -> askProjectOpenPermission(event.projectDir)
+                    }
+                  }
+                }
+              }
+
+              when (currentScreen) {
+                MainViewModel.SCREEN_MAIN -> homeScreen.Content()
+                MainViewModel.SCREEN_TEMPLATE_LIST,
+                MainViewModel.SCREEN_TEMPLATE_DETAILS -> {
+                  LegacyTemplateScreenHost(
+                    screen = currentScreen,
+                    containerId = legacyContainerId
+                  )
+                }
+                else -> homeScreen.Content()
+              }
+            },
+            recovery = {
+              StartupMessageScreen(
+                title = getString(R.string.app_name),
+                message = startup.initializationFailure
+                  ?: "安装状态或关键组件完整性验证失败。请检查安装状态并执行恢复。"
+              )
+            },
+            migration = {
+              StartupMessageScreen(
+                title = "需要迁移安装数据",
+                message = "当前安装状态版本需要迁移。应用已停止自动进入 IDE，避免使用不兼容的安装元数据。"
+              )
+            }
+          )
+        }
+      }
         Surface(modifier = Modifier.fillMaxSize()) {
           StartupRootScreen(
             destination = startup.destination,
