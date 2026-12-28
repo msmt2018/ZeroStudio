@@ -128,10 +128,12 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
 
         val sessionKey = UUID.randomUUID().toString()
         val client = RuntimeEmbeddedTerminalClient(getApplication()) { exitCode ->
-            val updated = _state.updateAndGet { value ->
+            _state.update { value ->
                 val index = value.sessions.indexOfFirst { it.id == sessionKey }
                 if (index < 0) {
-                    finishedBeforeRegistration[sessionKey] = exitCode
+                    if (clients.containsKey(sessionKey)) {
+                        finishedBeforeRegistration[sessionKey] = exitCode
+                    }
                     value
                 } else {
                     value.copy(
@@ -140,9 +142,6 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
                         },
                     )
                 }
-            }
-            if (updated.sessions.none { it.id == sessionKey }) {
-                // The callback may race session registration; the exit code is retained above.
             }
         }
 
