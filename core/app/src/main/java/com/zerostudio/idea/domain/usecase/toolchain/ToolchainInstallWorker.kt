@@ -188,6 +188,9 @@ class ToolchainInstallWorker(
       updateNotification(ToolchainDeploymentPhase.READY.label, 100)
       Result.success(workDataOf(KEY_PROGRESS to 1f, KEY_PHASE to ToolchainDeploymentPhase.READY.name))
     } catch (cancelled: CancellationException) {
+      synchronized(stateLock) { phase = ToolchainDeploymentPhase.CANCELLED }
+      publishProgress()
+      updateNotification(ToolchainDeploymentPhase.CANCELLED.label)
       throw cancelled
     } catch (failure: Exception) {
       val message = failure.message ?: failure.javaClass.simpleName
