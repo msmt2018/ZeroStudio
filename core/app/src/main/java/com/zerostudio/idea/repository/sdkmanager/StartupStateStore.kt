@@ -20,6 +20,9 @@ object StartupStateStore {
   private const val PREF_SDK_ANCHOR = "startup.environment.sdkAnchor"
   private const val CURRENT_SCHEMA = 1
 
+  fun wasSetupMarkedComplete(context: Context): Boolean =
+    PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_COMPLETED, false)
+
   fun isSetupComplete(context: Context): Boolean {
     val prefs = PreferenceManager.getDefaultSharedPreferences(context)
     if (!prefs.getBoolean(PREF_COMPLETED, false)) return false
