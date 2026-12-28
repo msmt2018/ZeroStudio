@@ -171,8 +171,8 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     var current = installationRepository.state.first()
     if (current.onboarding.requiredStepIds.isEmpty()) {
       current = installationRepository.beginOnboarding(
-        requiredStepIds = REQUIRED_ONBOARDING_STEPS,
-        workflowVersion = ONBOARDING_WORKFLOW_VERSION
+        requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
+        workflowVersion = OnboardingWorkflowContract.VERSION
       )
     }
     installationRepository.updateOnboardingProgress(
