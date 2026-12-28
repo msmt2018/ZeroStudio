@@ -167,15 +167,16 @@ class ToolchainInstallWorker(
           val percentage = if (total > 0L) {
             ((downloaded.toDouble() / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
           } else null
+          val currentPhaseLabel = synchronized(stateLock) { phase.label }
           updateNotification(
-            if (percentage == null) "${phase.label} · ${formatBytes(downloaded)}"
-            else "${phase.label} · ${formatBytes(downloaded)} / ${formatBytes(total)}",
+            if (percentage == null) "$currentPhaseLabel · ${formatBytes(downloaded)}"
+            else "$currentPhaseLabel · ${formatBytes(downloaded)} / ${formatBytes(total)}",
             percentage,
           )
         },
         onLog = { line ->
           synchronized(stateLock) {
-            recentLogs.addLast(line.take(400))
+            recentLogs.addLast(line.take(160))
             while (recentLogs.size > MAX_LOG_LINES) recentLogs.removeFirst()
           }
           publishProgress()
@@ -307,7 +308,7 @@ class ToolchainInstallWorker(
     private const val KEY_ROOT_ACCESS_CONFIRMED = "onboarding.toolchain.rootAccessConfirmed"
     private const val NOTIFICATION_CHANNEL_ID = "zerostudio-toolchain-deployment"
     private const val NOTIFICATION_ID = 7318
-    private const val MAX_LOG_LINES = 24
+    private const val MAX_LOG_LINES = 12
     private const val MAX_RETRIES = 3
 
     fun enqueue(
