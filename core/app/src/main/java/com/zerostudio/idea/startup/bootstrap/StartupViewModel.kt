@@ -66,19 +66,6 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
     }
   }
 
-  private fun InstallationState.toDestination(): StartupDestination {
-    if (schemaVersion != InstallationState.CURRENT_SCHEMA_VERSION) {
-      return StartupDestination.MIGRATION
-    }
-    return when (phase) {
-      InstallationPhase.NOT_INITIALIZED -> StartupDestination.BOOTSTRAPPING
-      InstallationPhase.ONBOARDING_REQUIRED,
-      InstallationPhase.ONBOARDING_IN_PROGRESS,
-      InstallationPhase.ONBOARDING_INTERRUPTED -> StartupDestination.ONBOARDING
-      InstallationPhase.ONBOARDING_COMPLETED ->
-        if (integrity.isValid) StartupDestination.IDE_HOME else StartupDestination.RECOVERY
-      InstallationPhase.RECOVERY_REQUIRED -> StartupDestination.RECOVERY
-      InstallationPhase.MIGRATION_REQUIRED -> StartupDestination.MIGRATION
-    }
-  }
+  private fun InstallationState.toDestination(): StartupDestination =
+    StartupDestinationResolver.resolve(this)
 }
