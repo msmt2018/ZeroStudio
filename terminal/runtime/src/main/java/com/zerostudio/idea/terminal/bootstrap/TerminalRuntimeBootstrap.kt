@@ -3,7 +3,6 @@ package com.zerostudio.idea.terminal.bootstrap
 import android.app.Application
 import android.content.Context
 import com.zerostudio.idea.terminal.libcommons.application as termuxApplication
-import com.zerostudio.idea.terminal.resources.Res as TermuxRes
 import com.zerostudio.idea.terminal.shared.logger.Logger
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import com.zerostudio.idea.terminal.shared.termux.file.TermuxFileUtils
@@ -38,7 +37,6 @@ object TerminalRuntimeBootstrap {
     fun attach(context: Context) {
         val app = context.applicationContext as Application
         termuxApplication = app
-        TermuxRes.application = app
     }
 
     /**
