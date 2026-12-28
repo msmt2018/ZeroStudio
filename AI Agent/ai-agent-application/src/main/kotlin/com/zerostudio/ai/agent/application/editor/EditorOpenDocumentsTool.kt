@@ -58,7 +58,7 @@ class ListOpenEditorDocumentsTool(
         risk = AgentToolRisk.READ_ONLY,
         executionMode = AgentToolExecutionMode.INLINE,
         timeoutMillis = 5_000L,
-        maxOutputBytes = 32L * 1024L,
+        maxOutputBytes = 512L * 1024L,
         requiresApproval = false,
     )
 
