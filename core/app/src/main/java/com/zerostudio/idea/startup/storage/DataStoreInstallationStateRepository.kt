@@ -46,12 +46,22 @@ class DataStoreInstallationStateRepository(
     val existing = state.first()
     if (existing.installationId.isNotBlank()) return existing
 
-    val legacyState = withContext(Dispatchers.IO) {
-      runCatching {
-        val completionMarked = StartupStateStore.wasSetupMarkedComplete(storeContext)
-        val integrityValid = completionMarked && StartupStateStore.isSetupComplete(storeContext)
-        completionMarked to integrityValid
-      }.getOrDefault(true to false)
+    val partialMetadata =
+      existing.schemaVersion > 0 ||
+        existing.phase != InstallationPhase.NOT_INITIALIZED ||
+        existing.onboarding.completedStepIds.isNotEmpty() ||
+        existing.lastFailure != null
+
+    val legacyState = if (partialMetadata) {
+      false to false
+    } else {
+      withContext(Dispatchers.IO) {
+        runCatching {
+          val completionMarked = StartupStateStore.wasSetupMarkedComplete(storeContext)
+          val integrityValid = completionMarked && StartupStateStore.isSetupComplete(storeContext)
+          completionMarked to integrityValid
+        }.getOrDefault(true to false)
+      }
     }
     store.edit { preferences ->
       if (preferences[Keys.INSTALLATION_ID].isNullOrBlank()) {
@@ -60,6 +70,7 @@ class DataStoreInstallationStateRepository(
         preferences[Keys.SCHEMA_VERSION] = InstallationState.CURRENT_SCHEMA_VERSION
         preferences[Keys.INSTALLATION_ID] = UUID.randomUUID().toString()
         preferences[Keys.PHASE] = when {
+          partialMetadata -> InstallationPhase.RECOVERY_REQUIRED.name
           legacySetupCompleted -> InstallationPhase.ONBOARDING_COMPLETED.name
           completionMarked -> InstallationPhase.RECOVERY_REQUIRED.name
           else -> InstallationPhase.ONBOARDING_REQUIRED.name
@@ -73,6 +84,11 @@ class DataStoreInstallationStateRepository(
           preferences[Keys.COMPLETED_AT] = now
           preferences[Keys.COMPLETED_STEPS] = "legacy_migration"
           preferences[Keys.REQUIRED_STEPS] = "legacy_migration"
+        } else if (partialMetadata) {
+          preferences[Keys.FAILURE_CODE] = "INSTALLATION_METADATA_INCOMPLETE"
+          preferences[Keys.FAILURE_MESSAGE] = "安装状态记录不完整，无法安全判断是否已完成引导。"
+          preferences[Keys.FAILURE_STEP] = "metadata_migration"
+          preferences[Keys.FAILURE_AT] = now
         } else if (completionMarked) {
           preferences[Keys.FAILURE_CODE] = "LEGACY_INSTALLATION_INTEGRITY_FAILED"
           preferences[Keys.FAILURE_MESSAGE] = "旧版安装完成标记存在，但关键 JDK 或 Android SDK 完整性锚点已失效。"
