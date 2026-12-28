@@ -40,3 +40,30 @@ are events for the host to handle. Tool permissions remain enforced by
 
 The current screen is the compact chat slice; the complete multi-panel workbench is not yet
 implemented.
+
+
+## Runtime event projection
+
+`AgentWorkbenchEventReducer` is a pure projection from `AgentEventEnvelope` to
+`AgentWorkbenchUiState`. It applies ordered run events, appends assistant deltas into one stable
+message, tracks plan/step status, tool invocations, approval requests, usage, warnings, and terminal
+summaries. Duplicate/out-of-order events are ignored. A sequence gap is fail-closed: the reducer
+marks `hasSequenceGap`, blocks sending, and requires the host to reload a durable run snapshot
+before accepting further events.
+
+The UI state exposes the current run ID and last applied sequence so the host can reconnect without
+guessing event position. Approval cards render decision controls only when the host supplies an
+approval callback; the presentation layer never grants approval itself.
+
+## IDE host integration
+
+- `IdeAgentWorkbenchViewModel` owns a `StateFlow<AgentWorkbenchUiState>`, starts/observes/cancels
+  runs, forwards approval decisions, and reloads snapshots after stream gaps.
+- `IdeAgentWorkbenchSessionOwner` opens and closes one explicit runtime session through the
+  application-level session manager.
+- `IdeAgentWorkbenchRoute` binds the ViewModel callbacks to `AgentWorkbenchScreen`.
+
+The host still supplies `AgentApplicationDependencies` and an `IdeAgentRunRequestFactory` with
+validated workspace, provider, model, and permission-profile identifiers. The ViewModel borrows the
+runtime component and never closes it; the feature owner must close its session when the interaction
+ends. The route is an integration surface and must be mounted by the owning IDE feature screen.
