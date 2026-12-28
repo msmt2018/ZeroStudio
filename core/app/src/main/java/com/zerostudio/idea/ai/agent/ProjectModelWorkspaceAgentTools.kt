@@ -398,7 +398,7 @@ class ProjectModelWorkspaceAgentTools(
             buildJsonObject {
                 put("type", "object")
                 put("properties", properties)
-                put("required", JsonArray(required.map(::JsonPrimitive)))
+                put("required", JsonArray(required.map { JsonPrimitive(it) }))
                 put("additionalProperties", false)
             }
 
