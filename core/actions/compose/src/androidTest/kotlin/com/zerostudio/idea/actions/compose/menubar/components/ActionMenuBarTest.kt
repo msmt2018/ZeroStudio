@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.menubar.components
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.input.key.Key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
@@ -137,6 +139,47 @@ class ActionMenuBarTest {
         composeRule.onNodeWithText("Custom slot").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals("terminal", input.value) }
     }
+    @Test
+    fun arrowDownOpensFocusedRootMenu() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("file"),
+            title = "File",
+            tree = ActionTreeDefinition(
+                id = ActionTreeId("tests.menu.keyboard.file"),
+                children = emptyList(),
+            ),
+        )
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.keyboard.file"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = listOf(
+                com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Header(
+                    id = ActionNodeId("file.keyboard.header"),
+                    title = "Keyboard opened",
+                    order = 0,
+                ),
+            ),
+            failures = emptyList(),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu),
+                    snapshots = mapOf(menu to snapshot),
+                    onAction = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("File").performKeyInput {
+            pressKey(Key.DirectionDown)
+        }
+        composeRule.onNodeWithText("Keyboard opened").assertIsDisplayed()
+    }
+
     @Test
     fun clickingTheActiveRootMenuClosesItsPopup() {
         val menu = ActionMenuBarMenuDefinition(
