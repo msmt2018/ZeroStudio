@@ -6,6 +6,7 @@ import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.agent.runtime.InMemoryAgentPermissionAuditSink
 import com.zerostudio.ai.agent.runtime.InMemoryAgentPermissionProfileStore
+import com.zerostudio.ai.agent.runtime.AgentPermissionProfile
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.cancel
@@ -42,4 +43,36 @@ class AgentRuntimeComponentTest {
         component.close()
         parentScope.cancel()
     }
+    @Test
+    fun createsDurablePermissionStorageWhenHostDoesNotOverrideIt() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val parentScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val databaseName = "agent-application-permissions-test.db"
+        context.deleteDatabase(databaseName)
+
+        val component = AgentRuntimeComponent.create(
+            context = context,
+            parentScope = parentScope,
+            dependencies = AgentApplicationDependencies(
+                gateway = ChatModelGateway { flowOf(ChatModelEvent.Completed()) },
+            ),
+            runDatabaseName = "agent-application-permission-runs-test.db",
+            recoveryDatabaseName = "agent-application-permission-recovery-test.db",
+            permissionDatabaseName = databaseName,
+        )
+        try {
+            val profiles = checkNotNull(component.permissionProfiles)
+            val profile = AgentPermissionProfile(
+                id = "component-read-only",
+                allowedCapabilities = setOf("workspace.read"),
+            )
+            profiles.put(profile)
+            assertTrue(profiles.find(profile.id) == profile)
+        } finally {
+            component.close()
+            parentScope.cancel()
+            context.deleteDatabase(databaseName)
+        }
+    }
+
 }
