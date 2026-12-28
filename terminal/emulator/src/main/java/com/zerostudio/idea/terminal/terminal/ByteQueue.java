@@ -56,7 +56,7 @@ final class ByteQueue {
     /**
      * Attempt to write the specified portion of the provided buffer to the queue.
      * <p/>
-     * Returns whether the output was totally written, false if it was closed before.
+     * Returns whether the output was totally written; false if the queue closed or the writer was interrupted.
      */
     public boolean write(byte[] buffer, int offset, int lengthToWrite) {
         if (offset < 0 || lengthToWrite < 0 || offset > buffer.length - lengthToWrite) {
