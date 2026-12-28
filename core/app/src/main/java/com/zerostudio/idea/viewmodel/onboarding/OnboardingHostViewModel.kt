@@ -19,6 +19,7 @@ import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
+import com.zerostudio.idea.startup.model.InstallationFailure
 import com.zerostudio.idea.startup.model.InstallationIntegrity
 import com.zerostudio.idea.startup.model.InstallationPhase
 import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
@@ -131,18 +132,35 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       }
 
       if (error != null) {
+        persistOnboardingFailure("ONBOARDING_VALIDATION_FAILED", error)
         _uiState.update { it.copy(isCompleting = false, completionError = error) }
         return@launch
       }
 
       val persisted = persistCompletedInstallation()
       if (!persisted) {
+        val message = "无法保存环境完成状态，请检查 JDK 与 Android SDK。"
+        persistOnboardingFailure("ONBOARDING_COMMIT_FAILED", message)
         _uiState.update {
-          it.copy(isCompleting = false, completionError = "无法保存环境完成状态，请检查 JDK 与 Android SDK。")
+          it.copy(isCompleting = false, completionError = message)
         }
         return@launch
       }
       _uiState.update { it.copy(isCompleting = false, completionError = null, navigateToMain = true) }
+    }
+  }
+
+  private suspend fun persistOnboardingFailure(code: String, message: String) {
+    withContext(Dispatchers.IO) {
+      val current = installationRepository.state.first()
+      installationRepository.markOnboardingInterrupted(
+        InstallationFailure(
+          code = code,
+          message = message,
+          failedStepId = current.onboarding.currentStepId,
+          occurredAtEpochMillis = System.currentTimeMillis()
+        )
+      )
     }
   }
 
