@@ -14,64 +14,126 @@ import org.junit.Test
 class StartupDestinationResolverTest {
 
   @Test
-  fun incompleteInstallationResumesOnboarding() {
-    val state = InstallationState(phase = InstallationPhase.ONBOARDING_INTERRUPTED)
-    assertEquals(StartupDestination.ONBOARDING, StartupDestinationResolver.resolve(state))
+  fun uninitializedStateRemainsInBootstrapUntilMetadataIsCreated() {
+    assertEquals(
+      StartupDestination.BOOTSTRAPPING,
+      StartupDestinationResolver.resolve(
+        InstallationState(
+          schemaVersion = InstallationState.CURRENT_SCHEMA_VERSION,
+          phase = InstallationPhase.NOT_INITIALIZED,
+        )
+      )
+    )
+  }
+
+  @Test
+  fun requiredInProgressAndInterruptedInstallationsReturnToOnboarding() {
+    listOf(
+      InstallationPhase.ONBOARDING_REQUIRED,
+      InstallationPhase.ONBOARDING_IN_PROGRESS,
+      InstallationPhase.ONBOARDING_INTERRUPTED,
+    ).forEach { phase ->
+      assertEquals(
+        "Unexpected route for $phase",
+        StartupDestination.ONBOARDING,
+        StartupDestinationResolver.resolve(state(phase)),
+      )
+    }
   }
 
   @Test
   fun completedInstallationWithValidIntegrityOpensIdeHome() {
-    val state = InstallationState(
-      phase = InstallationPhase.ONBOARDING_COMPLETED,
-      integrity = InstallationIntegrity(
-        metadataValid = true,
-        requiredComponentsRegistered = true
+    assertEquals(
+      StartupDestination.IDE_HOME,
+      StartupDestinationResolver.resolve(
+        state(
+          phase = InstallationPhase.ONBOARDING_COMPLETED,
+          integrity = InstallationIntegrity(
+            metadataValid = true,
+            requiredComponentsRegistered = true,
+            integrityVersion = InstallationIntegrity.CURRENT_VERSION,
+          ),
+        )
       )
     )
-    assertEquals(StartupDestination.IDE_HOME, StartupDestinationResolver.resolve(state))
   }
 
   @Test
   fun completedInstallationWithInvalidIntegrityFailsClosed() {
-    val state = InstallationState(
-      phase = InstallationPhase.ONBOARDING_COMPLETED,
-      integrity = InstallationIntegrity(
-        metadataValid = true,
-        requiredComponentsRegistered = false
+    assertEquals(
+      StartupDestination.RECOVERY,
+      StartupDestinationResolver.resolve(
+        state(
+          phase = InstallationPhase.ONBOARDING_COMPLETED,
+          integrity = InstallationIntegrity(
+            metadataValid = true,
+            requiredComponentsRegistered = false,
+          ),
+        )
       )
     )
-    assertEquals(StartupDestination.RECOVERY, StartupDestinationResolver.resolve(state))
   }
 
   @Test
-  fun futureSchemaFailsClosedToRecovery() {
-    val state = InstallationState(
-      schemaVersion = InstallationState.CURRENT_SCHEMA_VERSION + 1,
-      phase = InstallationPhase.ONBOARDING_COMPLETED,
-      integrity = InstallationIntegrity(true, true)
+  fun recoveryAndMigrationPhasesHaveDedicatedDestinations() {
+    assertEquals(
+      StartupDestination.RECOVERY,
+      StartupDestinationResolver.resolve(state(InstallationPhase.RECOVERY_REQUIRED)),
     )
-    assertEquals(StartupDestination.RECOVERY, StartupDestinationResolver.resolve(state))
+    assertEquals(
+      StartupDestination.MIGRATION,
+      StartupDestinationResolver.resolve(state(InstallationPhase.MIGRATION_REQUIRED)),
+    )
   }
+
+  @Test
+  fun schemaVersionTakesPrecedenceOverPersistedPhase() {
+    assertEquals(
+      StartupDestination.MIGRATION,
+      StartupDestinationResolver.resolve(
+        state(
+          phase = InstallationPhase.ONBOARDING_COMPLETED,
+          schemaVersion = InstallationState.CURRENT_SCHEMA_VERSION - 1,
+          integrity = InstallationIntegrity(true, true),
+        )
+      )
+    )
+    assertEquals(
+      StartupDestination.RECOVERY,
+      StartupDestinationResolver.resolve(
+        state(
+          phase = InstallationPhase.ONBOARDING_REQUIRED,
+          schemaVersion = InstallationState.CURRENT_SCHEMA_VERSION + 1,
+        )
+      )
+    )
+  }
+
   @Test
   fun unsupportedIntegrityVersionRequiresRecovery() {
-    val state = InstallationState(
-      phase = InstallationPhase.ONBOARDING_COMPLETED,
-      integrity = InstallationIntegrity(
-        metadataValid = true,
-        requiredComponentsRegistered = true,
-        integrityVersion = InstallationIntegrity.CURRENT_VERSION + 1
+    assertEquals(
+      StartupDestination.RECOVERY,
+      StartupDestinationResolver.resolve(
+        state(
+          phase = InstallationPhase.ONBOARDING_COMPLETED,
+          integrity = InstallationIntegrity(
+            metadataValid = true,
+            requiredComponentsRegistered = true,
+            integrityVersion = InstallationIntegrity.CURRENT_VERSION + 1,
+          ),
+        )
       )
     )
-    assertEquals(StartupDestination.RECOVERY, StartupDestinationResolver.resolve(state))
   }
 
-  @Test
-  fun olderSchemaRequiresMigration() {
-    val state = InstallationState(
-      schemaVersion = InstallationState.CURRENT_SCHEMA_VERSION - 1,
-      phase = InstallationPhase.ONBOARDING_COMPLETED,
-      integrity = InstallationIntegrity(true, true)
-    )
-    assertEquals(StartupDestination.MIGRATION, StartupDestinationResolver.resolve(state))
-  }
+  private fun state(
+    phase: InstallationPhase,
+    schemaVersion: Int = InstallationState.CURRENT_SCHEMA_VERSION,
+    integrity: InstallationIntegrity = InstallationIntegrity(),
+  ) = InstallationState(
+    schemaVersion = schemaVersion,
+    installationId = "test-installation",
+    phase = phase,
+    integrity = integrity,
+  )
 }
