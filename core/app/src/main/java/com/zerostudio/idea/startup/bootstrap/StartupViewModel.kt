@@ -58,8 +58,11 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
     }
   }
 
-  private fun InstallationState.toDestination(): StartupDestination =
-    when (phase) {
+  private fun InstallationState.toDestination(): StartupDestination {
+    if (schemaVersion != InstallationState.CURRENT_SCHEMA_VERSION) {
+      return StartupDestination.MIGRATION
+    }
+    return when (phase) {
       InstallationPhase.NOT_INITIALIZED -> StartupDestination.BOOTSTRAPPING
       InstallationPhase.ONBOARDING_REQUIRED,
       InstallationPhase.ONBOARDING_IN_PROGRESS,
@@ -69,4 +72,5 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
       InstallationPhase.RECOVERY_REQUIRED -> StartupDestination.RECOVERY
       InstallationPhase.MIGRATION_REQUIRED -> StartupDestination.MIGRATION
     }
+  }
 }
