@@ -83,6 +83,11 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
           )
           repository.recordOnboardingStep(currentStepId = "permissions")
         }
+      }.onSuccess { installation ->
+        _uiState.value = StartupUiState(
+          destination = StartupDestinationResolver.resolve(installation),
+          installationState = installation
+        )
       }.onFailure { failure ->
         _uiState.value = _uiState.value.copy(
           destination = StartupDestination.RECOVERY,
