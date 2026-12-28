@@ -17,6 +17,12 @@ extensions.configure<ApplicationExtension> {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
+
     buildFeatures {
         buildConfig = true
         viewBinding = true
@@ -35,6 +41,7 @@ tasks.withType<KotlinCompile>().configureEach {
 }
 
 dependencies {
+    coreLibraryDesugaring(libs.androidx.libDesugaring)
     implementation(projects.terminal.proot)
     implementation(projects.terminal.runtime)
     implementation(project(":core:rootfs-catalog"))
