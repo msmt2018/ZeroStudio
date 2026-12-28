@@ -196,6 +196,20 @@ public class TermuxUtils {
      * {@link TermuxConstants#TERMUX_PREFIX_DIR_PATH} is accessible, otherwise {@code null}.
      */
     public static String isTermuxAppAccessible(@NonNull final Context currentPackageContext) {
+        boolean embeddedRuntime =
+            TermuxRuntimePaths.isInitialized()
+                && currentPackageContext.getPackageName().equals(
+                    TermuxRuntimePaths.getHostPackageName());
+        if (embeddedRuntime) {
+            Error error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(
+                currentPackageContext, false, false);
+            if (error == null) return null;
+            return Error.getMinimalErrorString(error) + " "
+                + currentPackageContext.getString(
+                    R.string.msg_termux_app_required_by_app,
+                    PackageUtils.getAppNameForPackage(currentPackageContext));
+        }
+
         String errmsg = isTermuxAppInstalled(currentPackageContext);
         if (errmsg == null) {
             Context termuxPackageContext = TermuxUtils.getTermuxPackageContext(currentPackageContext);
@@ -484,7 +498,7 @@ public class TermuxUtils {
         Error error;
         error = TermuxFileUtils.isTermuxFilesDirectoryAccessible(context, true, true);
         if (error != null) {
-            AndroidUtils.appendPropertyToMarkdown(markdownString, "TERMUX_FILES_DIR", TermuxConstants.TERMUX_FILES_DIR_PATH);
+            AndroidUtils.appendPropertyToMarkdown(markdownString, "TERMUX_FILES_DIR", TermuxRuntimePaths.getFilesDirPath(context));
             AndroidUtils.appendPropertyToMarkdown(markdownString, "IS_TERMUX_FILES_DIR_ACCESSIBLE", "false - " + Error.getMinimalErrorString(error));
         }
 
@@ -602,10 +616,10 @@ public class TermuxUtils {
             return null;
         }
 
-        aptInfoScript = aptInfoScript.replaceAll(Pattern.quote("@TERMUX_PREFIX@"), TermuxConstants.TERMUX_PREFIX_DIR_PATH);
+        aptInfoScript = aptInfoScript.replaceAll(Pattern.quote("@TERMUX_PREFIX@"), TermuxRuntimePaths.getPrefixDirPath(context));
 
         ExecutionCommand executionCommand = new ExecutionCommand(-1,
-            TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash", null, aptInfoScript,
+            TermuxRuntimePaths.getBinDirPath(context) + "/bash", null, aptInfoScript,
             null, ExecutionCommand.Runner.APP_SHELL.getName(), false);
         executionCommand.commandLabel = "APT Info Command";
         executionCommand.backgroundCustomLogLevel = Logger.LOG_LEVEL_OFF;
