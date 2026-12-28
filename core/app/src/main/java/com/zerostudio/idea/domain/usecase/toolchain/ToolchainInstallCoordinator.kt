@@ -10,6 +10,7 @@ import com.google.gson.annotations.SerializedName
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildPhase
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildTask
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildEvent
@@ -316,6 +317,6 @@ class ToolchainInstallCoordinator(context: Context) {
     const val OUTPUT_DRAIN_TIMEOUT_MILLIS = 5_000L
     const val PROGRESS_PREFIX = "__ZEROSTUDIO_PROGRESS__:"
     const val ERROR_PREFIX = "__ZEROSTUDIO_ERROR__:"
-    val SUPPORTED_BACKENDS = setOf("proot", "proroot", "chroot")
+    val SUPPORTED_BACKENDS = RootfsRuntimeBackend.available().mapTo(linkedSetOf()) { it.id }
   }
 }
