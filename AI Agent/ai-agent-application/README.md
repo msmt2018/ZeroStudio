@@ -19,18 +19,24 @@ and durable Room stores without binding the platform to one provider or one feat
 ## Startup order
 
 1. Build the configured model gateway and permission-profile/audit implementations.
-2. Construct host adapters for the active project, editor, terminal, Gradle, Git, and other
-   capabilities that are actually available.
-3. For the IDE host, call `IdeAgentRuntimeFactory.create(...)`. It adds the project-model
-   workspace tools and uses the same `IdeAgentWorkspaceBindings` for editor document resolution.
-   Additional feature tools remain supplied through `AgentApplicationDependencies.tools`.
-4. Register any remaining feature tools, then call `recoverAfterToolRegistration()` only after
-   the complete tool registry is ready.
-5. Keep the component alive for the application/session owner and call `close()` on teardown.
+2. Construct all host adapters for the active project, editor, terminal, Gradle, Git, and other
+   capabilities that are actually available. Pass these adapters in
+   `AgentApplicationDependencies.tools` before opening a session.
+3. The standard IDE host obtains the lazy application-owned manager from
+   `IDEApplication.agentRuntimeSessionManager` and calls
+   `openSession(sessionId, dependencies, workspaceBindings)`. The manager creates the component
+   through `IdeAgentRuntimeFactory`, registers the IDE workspace tools, and runs recovery only
+   after that complete initial registry has been constructed.
+4. Keep the returned component for the owning IDE interaction session. Call
+   `closeSession(sessionId)` when that session ends; call `closeAll()` when the Agent host scope
+   is being shut down.
+5. The lower-level `IdeAgentRuntimeFactory.create(...)` remains available when a host needs
+   manual ownership. In that case, register any additional tools before calling
+   `recoverAfterToolRegistration()`, and call `close()` on the component during teardown.
 
-Recovery is intentionally not triggered from `IDEApplication.onCreate()`: that lifecycle point
-does not necessarily own the configured provider gateway or all feature tool adapters. The host
-must provide those bindings before startup recovery is enabled.
+The manager is lazy and does not start providers, open databases, or run recovery from
+`IDEApplication.onCreate()`. The application owns only the manager and its parent coroutine
+scope; each runtime component is created and closed by an explicit interaction-session request.
 
 ## Storage
 
@@ -110,8 +116,8 @@ documents read-only: the legacy Sora host does not yet expose an atomic, version
 multi-edit transaction. The `editor.apply_edits` tool therefore rejects edits from this host
 adapter rather than mutating a widget or risking partial writes.
 
-For custom composition, pass one `IdeAgentWorkspaceBindings` instance as
-`AgentApplicationDependencies.editorDocumentResolver`, and pass its `workspaceTools()` result
-through `AgentApplicationDependencies.tools`. The standard IDE path should use
-`IdeAgentRuntimeFactory.create(...)` so the workspace and editor adapters share one binding
-instance and workspace tool IDs cannot be accidentally registered twice.
+For custom composition, pass one `IdeAgentWorkspaceBindings` instance to
+`IdeAgentRuntimeFactory.create(...)`. The factory registers its `workspaceTools()` result and
+uses that same binding instance as the default editor resolver. Do not also pass those reserved
+workspace tools through `AgentApplicationDependencies.tools`; duplicate IDs are rejected before
+the runtime databases are opened.
