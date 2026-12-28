@@ -95,14 +95,18 @@ static int create_subprocess(JNIEnv* env,
         sigprocmask(SIG_UNBLOCK, &signals_to_unblock, 0);
 
         close(ptm);
-        setsid();
+        if (setsid() < 0) _exit(127);
 
         int pts = open(devname, O_RDWR);
         if (pts < 0) _exit(127);
 
-        dup2(pts, 0);
-        dup2(pts, 1);
-        dup2(pts, 2);
+        for (int target_fd = STDIN_FILENO; target_fd <= STDERR_FILENO; ++target_fd) {
+            if (pts != target_fd && dup2(pts, target_fd) < 0) {
+                if (pts > STDERR_FILENO) close(pts);
+                _exit(127);
+            }
+        }
+        if (pts > STDERR_FILENO) close(pts);
 
         DIR* self_dir = opendir("/proc/self/fd");
         if (self_dir != NULL) {
@@ -120,10 +124,10 @@ static int create_subprocess(JNIEnv* env,
 
         if (chdir(cwd) != 0) {
             char* error_message;
-            // No need to free asprintf()-allocated memory since doing execvp() or exit() below.
             if (asprintf(&error_message, "chdir(\"%s\")", cwd) == -1) error_message = "chdir()";
             perror(error_message);
             fflush(stderr);
+            _exit(126);
         }
         execvp(cmd, argv);
         // Show terminal output about failing exec() call:
