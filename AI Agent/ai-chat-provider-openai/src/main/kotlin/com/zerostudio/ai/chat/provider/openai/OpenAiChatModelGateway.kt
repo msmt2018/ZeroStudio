@@ -205,7 +205,7 @@ class OpenAiChatModelGateway private constructor(
                     add(buildJsonObject {
                         put("type", "function")
                         put("function", buildJsonObject {
-                            put("name", request.providerToolName(definition.name))
+                            put("name", providerToolName(definition.name))
                             put("description", definition.description)
                             put("parameters", definition.inputSchema)
                             put("strict", definition.strict && profile.protocol != ProviderProtocol.OPENAI_COMPATIBLE)
@@ -221,7 +221,7 @@ class OpenAiChatModelGateway private constructor(
                 definitions.forEach { definition ->
                     add(buildJsonObject {
                         put("type", "function")
-                        put("name", definition.name)
+                        put("name", providerToolName(definition.name))
                         put("description", definition.description)
                         put("parameters", definition.inputSchema)
                         put("strict", definition.strict)
