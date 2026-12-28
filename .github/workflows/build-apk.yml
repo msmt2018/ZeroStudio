@@ -20,6 +20,7 @@ on:
       - core/actions/**
       - core/shortcuts/**
       - core/resources/**
+      - core/rootfs-catalog/**
       - core/app/**
       - editor-core/**
       - .github/workflows/build-apk.yml
