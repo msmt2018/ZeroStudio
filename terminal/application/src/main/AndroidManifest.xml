@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application>
+        <meta-data
+            android:name="com.zerostudio.idea.terminal.NOTIFICATION_ACTIVITY"
+            android:value="com.zerostudio.idea.terminal.ui.activities.TerminalApplicationActivity" />
         <activity
             android:name="com.zerostudio.idea.terminal.ui.activities.TerminalApplicationActivity"
             android:exported="true"
