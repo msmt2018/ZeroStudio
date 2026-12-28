@@ -134,7 +134,7 @@ class DataStoreInstallationStateRepository(
           preferences[Keys.FAILURE_AT] = System.currentTimeMillis()
         }
         preferences[Keys.SCHEMA_VERSION] = currentVersion
-        preferences[Keys.INTEGRITY_VERSION] = preferences[Keys.INTEGRITY_VERSION] ?: 1
+        preferences[Keys.INTEGRITY_VERSION] = preferences[Keys.INTEGRITY_VERSION] ?: InstallationIntegrity.CURRENT_VERSION
         preferences[Keys.WORKFLOW_VERSION] = preferences[Keys.WORKFLOW_VERSION] ?: 1
         preferences[Keys.UPDATED_AT] = System.currentTimeMillis()
       }
