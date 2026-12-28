@@ -42,7 +42,7 @@ class EditorAppMenuIntegrationTest {
             }
             assertTrue(resolved.values.all { it.failures.isEmpty() })
             val allResolvedActions = resolved.values.flatMap { snapshot ->
-                snapshot.nodes.filterIsInstance<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action>()
+                collectActions(snapshot.nodes)
             }
             assertEquals(5, allResolvedActions.size)
             val viewActions = resolved.getValue("View").nodes
@@ -90,6 +90,19 @@ class EditorAppMenuIntegrationTest {
             runtime.close()
         }
     }
+
+    private fun collectActions(
+        nodes: List<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode>,
+    ): List<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action> =
+        nodes.flatMap { node ->
+            when (node) {
+                is com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action -> listOf(node)
+                is com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Group -> collectActions(node.children)
+                is com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Submenu -> collectActions(node.children)
+                is com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Header,
+                is com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Separator -> emptyList()
+            }
+        }
 
     private fun newRuntime(): ActionRuntime = ActionRuntime(
         dispatchers = ActionExecutionDispatchers(
