@@ -1,0 +1,25 @@
+package com.zerostudio.idea.terminal.ui.activities
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.ViewModelProvider
+import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalApplicationScreen
+import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalApplicationViewModel
+import com.zerostudio.idea.terminal.ui.theme.TermixTheme
+import com.zerostudio.idea.terminal.ui.theme.colorscheme.ColorSchemeManager
+
+/** Thin APK host; terminal state and runtime session ownership live outside this Activity. */
+class TerminalApplicationActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val viewModel = ViewModelProvider(this)[TerminalApplicationViewModel::class.java]
+        setContent {
+            val colorScheme by ColorSchemeManager.currentScheme
+            TermixTheme(terminalColorScheme = colorScheme) {
+                TerminalApplicationScreen(viewModel = viewModel)
+            }
+        }
+    }
+}
