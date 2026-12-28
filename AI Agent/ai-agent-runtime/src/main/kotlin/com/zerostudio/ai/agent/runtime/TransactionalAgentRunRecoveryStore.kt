@@ -219,6 +219,7 @@ class TransactionalAgentRunRecoveryStore(
         require(nowEpochMillis > 0L)
         require(leaseUntilEpochMillis > nowEpochMillis)
         return database.transaction {
+            if (findCheckpointPayload(runId) == null) return@transaction false
             claimRecoveryLease(
                 runId = runId,
                 ownerId = ownerId,
