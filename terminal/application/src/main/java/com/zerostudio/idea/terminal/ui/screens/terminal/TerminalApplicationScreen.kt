@@ -216,33 +216,34 @@ private fun RootfsSelector(
     }
 }
 
-private const val DEFAULT_TERMINAL_VIRTUAL_KEYS =
-    ("["
-        + "\\n  ["
-        + "\\n    \\"ESC\\","
-        + "\\n    {"
-        + "\\n      \\"key\\": \\"/\\","
-        + "\\n      \\"popup\\": \\"\\\\\\\\\\\""
-        + "\\n    },"
-        + "\\n    {"
-        + "\\n      \\"key\\": \\"-\\","
-        + "\\n      \\"popup\\": \\"|\\""
-        + "\\n    },"
-        + "\\n    \\"HOME\\","
-        + "\\n    \\"UP\\","
-        + "\\n    \\"END\\","
-        + "\\n    \\"PGUP\\""
-        + "\\n  ],"
-        + "\\n  ["
-        + "\\n    \\"TAB\\","
-        + "\\n    \\"CTRL\\","
-        + "\\n    \\"ALT\\","
-        + "\\n    \\"LEFT\\","
-        + "\\n    \\"DOWN\\","
-        + "\\n    \\"RIGHT\\","
-        + "\\n    \\"PGDN\\""
-        + "\\n  ]"
-        + "\\n]")
+private const val DEFAULT_TERMINAL_VIRTUAL_KEYS = """
+[
+  [
+    "ESC",
+    {
+      "key": "/",
+      "popup": "\\"
+    },
+    {
+      "key": "-",
+      "popup": "|"
+    },
+    "HOME",
+    "UP",
+    "END",
+    "PGUP"
+  ],
+  [
+    "TAB",
+    "CTRL",
+    "ALT",
+    "LEFT",
+    "DOWN",
+    "RIGHT",
+    "PGDN"
+  ]
+]
+""".trimIndent()
 
 @Composable
 private fun TerminalVirtualKeys(session: TerminalSession) {
