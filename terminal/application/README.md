@@ -1,30 +1,38 @@
 # Terminal Application
 
-Standalone Android application module for the ZeroStudio terminal. This module is the migration target for the deprecated `:terminal:app` module and temporarily produces an independently installable APK.
+Standalone Android application module for the ZeroStudio terminal. It is the migration target for deprecated `:terminal:app` and temporarily produces an independently installable APK.
 
-## Module contracts
+## Architecture contracts
 
-- `:terminal:runtime` is the sole authority for Rootfs-backed process, PTY, backend authorization and terminal-session lifecycle.
-- `:terminal:emulator` and `:terminal:view` provide the existing terminal parser, renderer, input connection, selection and terminal interaction behavior.
-- Compose Screen functions are reusable UI entry points. They must not depend on a concrete Activity, Fragment, Service Binder or NavController.
-- ViewModels own UI state and coordinate Runtime clients. A host may supply a ViewModel and embed a Screen without inheriting the APK Activity.
+- `:terminal:runtime` is the sole authority for Rootfs-backed processes, PTY sessions, backend authorization and session lifecycle.
+- `:terminal:emulator` and `:terminal:view` provide terminal parsing, rendering, input connection, selection and terminal interaction.
+- Compose Screen functions are reusable entry points. They must not depend on a concrete Activity, Fragment, Service Binder or NavController.
+- ViewModels own UI state and coordinate Runtime clients. Hosts may supply a ViewModel and embed a Screen.
 - Activities are platform hosts only. They may forward system permission results, window events and lifecycle events that cannot be represented by a Screen; they must not own PTY/session state.
 - `:terminal:app` is deprecated, unregistered and must not be reintroduced as a dependency.
 
-## Current implementation
+## Current Runtime-backed UI
 
-- `TerminalApplicationActivity` is the standalone APK launcher and only creates the ViewModel and Compose content.
-- `TerminalApplicationScreen` is an independently composable terminal page with Rootfs selection, explicit Chroot consent, startup/error/exit states and terminal rendering.
-- `TerminalApplicationViewModel` loads only verified installed Rootfs records off the main thread and starts sessions through the Runtime-backed terminal client.
-- `RuntimeEmbeddedTerminal.kt` bridges Runtime-owned PTY output/input to the existing `TerminalSession`, `TerminalEmulator` and `TerminalView`. It does not launch a local guest process or own Rootfs leases.
-- The copied legacy screens, settings, migration and utility sources remain in the module as a feature-parity migration baseline. They are not yet fully migrated: the legacy `TerminalScreen` still references the old Activity/SessionService API and must not be used as the new runtime Screen.
+- `TerminalApplicationActivity` is the APK launcher and creates the ViewModel plus reusable navigation root.
+- `TerminalApplicationRootScreen` provides reusable terminal/settings navigation.
+- `TerminalApplicationScreen` owns no Android lifecycle component. It exposes Rootfs selection, multi-session tabs, create/select/close session actions, Chroot consent, status/error states and the embedded terminal.
+- `TerminalApplicationViewModel` loads verified Rootfs records on IO and manages a separate Runtime-backed client for each terminal session. Session state is held in a StateFlow; closing a tab closes its Runtime client, and ViewModel teardown closes all remaining clients.
+- `RuntimeEmbeddedTerminal.kt` bridges Runtime-owned PTY input/output into the existing `TerminalSession`, `TerminalEmulator` and `TerminalView`. It does not launch a local guest process or own Rootfs leases.
+- The existing virtual-key component is mounted from the Screen and writes directly to the selected emulator session.
+- The existing Settings navigation Screen is mounted inside the reusable navigation root rather than being owned by the Activity.
 
-## Required next migration
+## Migration work still required
 
-1. Port all legacy terminal tabs/session actions, toolbar, context menu, virtual keys, copy/paste, terminal preferences and color/background behavior into reusable Screen components.
-2. Replace every legacy UI reference to `MainActivity`, `SessionService` and `SessionBinder` with ViewModel state/actions and Runtime APIs.
-3. Migrate the complete Settings navigation and persistence surface without losing existing settings keys or defaults.
-4. Add tests for Screen state transitions, Rootfs selection, Chroot consent, session attach/detach and ViewModel teardown.
-5. Verify standalone APK installation and PRoot/PRORoot/Chroot sessions on device.
+The legacy source inventory remains as a temporary parity reference. In particular, the old `TerminalScreen.kt`, `TerminalBackEnd.kt`, `MainActivity.kt` and `SessionService` sources still exist and must be audited/removed from the active application source set after all required behavior has been ported.
 
-Only after feature parity, compilation, tests and device verification pass should this module be converted from Android Application to Android Library. Keep the APK launcher and app-only manifest declarations in a separate host application when that conversion occurs.
+Remaining feature parity includes the original session rename/context menus, tab layout modes and appearance, complete shortcut capture and dispatch, virtual-key configuration and styling, background/font controls, terminal selection/copy/paste behavior, audio/bell integration, update/diagnostic flows, and every settings preference/default. Each feature must use Runtime/ViewModel/Screen boundaries instead of the legacy Binder.
+
+## APK to Library conversion gate
+
+Convert this module from Android Application to Android Library only after:
+
+1. All legacy UI and settings features have been migrated with equivalent behavior.
+2. No active application source references the legacy Activity, SessionService or SessionBinder.
+3. APK compilation and unit/instrumentation tests pass.
+4. PRoot, PRORoot and Chroot sessions, keyboard input, multi-session lifecycle and configuration changes are verified on device.
+5. App-only launcher/manifest declarations are moved to the intended host application.
