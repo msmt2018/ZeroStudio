@@ -22,13 +22,13 @@ Standalone Android application module for the ZeroStudio terminal. It is the mig
 - `RuntimeEmbeddedTerminal.kt` bridges Runtime-owned PTY input/output into the existing `TerminalSession`, `TerminalEmulator` and `TerminalView`. It does not launch a local guest process or own Rootfs leases.
 - The existing `VirtualKeysView` is mounted from the Screen and writes directly to the selected emulator session; its text/background colors use Material 3 color roles.
 - The deployment service is bound only while recovering or observing task state; status-only binding does not promote a foreground service. The client disconnects after terminal task state to avoid retaining the deployment process.
-- The existing Settings navigation Screen is mounted inside the reusable navigation root rather than being owned by the Activity. It remains the legacy complete settings UI and still needs preference-by-preference verification against Runtime behavior.
+- Settings is a reusable Compose Screen backed by `TerminalSettingsViewModel` and `TerminalSettingsRepository`. Terminal startup/backend/session preferences, appearance, font/background metadata, wallpaper transparency, layout, input mode, virtual keys, bell/vibration and shortcut enablement are exposed through StateFlow. Shortcut binding serialization remains behind ViewModel methods and the existing preference compatibility layer. The Activity attaches the application context before preference initialization.
 
 ## Migration work still required
 
 The legacy source inventory remains as a temporary parity reference. In particular, the old `TerminalScreen.kt`, `TerminalBackEnd.kt`, `MainActivity.kt` and `SessionService` sources still exist and must be audited/removed from the active application source set after all required behavior has been ported.
 
-Remaining feature parity includes the original session rename/context menus, tab layout modes and appearance, complete shortcut capture and dispatch, virtual-key configuration and styling, background/font controls, terminal selection/copy/paste behavior, audio/bell integration, update/diagnostic flows, and every settings preference/default. Each feature must use Runtime/ViewModel/Screen boundaries instead of the legacy Binder.
+Remaining feature parity includes the original session rename/context menus, tab layout modes and appearance side effects, terminal selection/copy/paste behavior, audio/bell integration, update/diagnostic flows, and verification of every settings default and live effect. The settings repository still uses the existing preference key compatibility surface; the next migration step is to move terminal rendering side effects (font, wallpaper, status/title bars, virtual-key visibility and theme application) behind explicit ViewModel effects instead of screen-level legacy globals.
 
 ## APK to Library conversion gate
 
