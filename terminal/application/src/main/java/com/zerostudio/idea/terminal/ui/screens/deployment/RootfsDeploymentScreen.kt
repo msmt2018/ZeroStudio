@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontFamily
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
 import kotlinx.coroutines.flow.collect
 
@@ -225,6 +226,22 @@ private fun DeploymentProgressPanel(snapshot: DeploymentSnapshot?) {
         }
         snapshot?.errorMessage?.let {
             Text(it, color = MaterialTheme.colorScheme.error)
+        }
+        if (!snapshot?.logs.isNullOrEmpty()) {
+            Text("Deployment log", style = MaterialTheme.typography.titleSmall)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    snapshot?.logs?.takeLast(200)?.joinToString("\\n").orEmpty(),
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
