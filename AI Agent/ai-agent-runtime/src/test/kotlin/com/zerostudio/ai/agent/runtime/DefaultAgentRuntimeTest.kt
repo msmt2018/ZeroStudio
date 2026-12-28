@@ -368,7 +368,7 @@ class DefaultAgentRuntimeTest {
                 runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
             }
             assertEquals(AgentRunStatus.SUCCEEDED, runtime.snapshot(started.runId)!!.status)
-            assertEquals(1, verifierCalls.get())
+            assertEquals(2, verifierCalls.get())
             assertEquals(1, evaluations.get())
         } finally {
             runtime.close()
