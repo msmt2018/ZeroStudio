@@ -41,7 +41,7 @@ class ActionTreeProjectionTest {
         val visible = action("visible", setOf(ActionSurface.DROPDOWN_MENU))
         val hiddenBySurface = action("hidden", setOf(ActionSurface.TOOLBAR))
         val source = listOf(
-            ResolvedActionTreeNode.Separator,
+            ResolvedActionTreeNode.Separator(ActionNodeId("separator.first"), 0),
             ResolvedActionTreeNode.Group(
                 id = ActionNodeId("empty-group"),
                 title = null,
@@ -50,10 +50,10 @@ class ActionTreeProjectionTest {
                 order = 0,
                 continuation = null,
             ),
-            ResolvedActionTreeNode.Separator,
+            ResolvedActionTreeNode.Separator(ActionNodeId("separator.middle"), 2),
             visible,
-            ResolvedActionTreeNode.Separator,
-            ResolvedActionTreeNode.Separator,
+            ResolvedActionTreeNode.Separator(ActionNodeId("separator.trailing.first"), 4),
+            ResolvedActionTreeNode.Separator(ActionNodeId("separator.trailing.second"), 5),
         )
 
         val projected = projectActionTree(source, ActionSurface.DROPDOWN_MENU)
