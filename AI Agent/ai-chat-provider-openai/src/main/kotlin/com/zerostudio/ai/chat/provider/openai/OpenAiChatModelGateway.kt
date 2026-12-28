@@ -23,8 +23,9 @@ import com.zerostudio.ai.provider.openai.OpenAiResponsesProviderException
 import com.zerostudio.ai.provider.openai.OpenAiResponsesRequest
 import com.zerostudio.ai.provider.openai.OpenAiStreamEvent
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -55,7 +56,7 @@ class OpenAiChatModelGateway private constructor(
         require((profile.protocol != ProviderProtocol.OPENAI_RESPONSES) == (chatCompletions != null))
     }
 
-    override fun generate(request: ChatModelRequest): Flow<ChatModelEvent> = flow {
+    override fun generate(request: ChatModelRequest): Flow<ChatModelEvent> = channelFlow {
         require(request.providerId == profile.id.value) { "Chat request provider does not match configured OpenAI profile" }
         require(profile.enabled) { "OpenAI provider is disabled" }
         try {
@@ -68,7 +69,7 @@ class OpenAiChatModelGateway private constructor(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: OpenAiProviderException) {
-            emit(failure.toChatFailure("OPENAI_CHAT_COMPLETIONS"))
+            send(failure.toChatFailure("OPENAI_CHAT_COMPLETIONS"))
         } catch (failure: OpenAiResponsesProviderException) {
             emit(failure.toChatFailure("OPENAI_RESPONSES"))
         } catch (failure: Exception) {
@@ -82,7 +83,7 @@ class OpenAiChatModelGateway private constructor(
         }
     }
 
-    private suspend fun kotlinx.coroutines.flow.FlowCollector<ChatModelEvent>.streamChatCompletions(
+    private suspend fun ProducerScope<ChatModelEvent>.streamChatCompletions(
         request: ChatModelRequest
     ) {
         val provider = checkNotNull(chatCompletions)
@@ -144,7 +145,7 @@ class OpenAiChatModelGateway private constructor(
         }
     }
 
-    private suspend fun kotlinx.coroutines.flow.FlowCollector<ChatModelEvent>.streamResponses(
+    private suspend fun ProducerScope<ChatModelEvent>.streamResponses(
         request: ChatModelRequest
     ) {
         val provider = checkNotNull(responses)
