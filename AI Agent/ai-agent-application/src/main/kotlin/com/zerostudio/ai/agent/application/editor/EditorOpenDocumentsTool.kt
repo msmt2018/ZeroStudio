@@ -12,8 +12,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 data class AgentEditorDocumentInfo(
@@ -70,9 +71,7 @@ class ListOpenEditorDocumentsTool(
         if (CAPABILITY_READ !in context.grantedCapabilities) return failure("CAPABILITY_NOT_GRANTED")
         if (System.currentTimeMillis() > context.deadlineEpochMillis) return failure("DEADLINE_EXCEEDED")
 
-        val maxResults = (invocation.arguments["maxResults"]?.let {
-            runCatching { it.toString().trim('"').toInt() }.getOrNull()
-        } ?: DEFAULT_RESULTS).coerceIn(1, MAX_RESULTS)
+        val maxResults = (invocation.arguments["maxResults"]?.jsonPrimitive?.intOrNull ?: DEFAULT_RESULTS).coerceIn(1, MAX_RESULTS)
 
         return try {
             currentCoroutineContext().ensureActive()
