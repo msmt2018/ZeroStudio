@@ -91,7 +91,7 @@ class EditorAppMenuIntegrationTest {
 
     @Test
     fun activityRuntimeCloseReleasesRegistrationsAndIsIdempotent() {
-        val menuRuntime = EditorAppMenuRuntime("editor-app-lifecycle-test")
+        val menuRuntime = EditorAppMenuRuntime("editor-app-lifecycle-test", newDispatchers())
 
         assertEquals(3, menuRuntime.registry.menus.value.size)
         assertEquals(5, menuRuntime.runtime.actionSnapshots.value.actions.size)
@@ -121,13 +121,13 @@ class EditorAppMenuIntegrationTest {
             }
         }
 
-    private fun newRuntime(): ActionRuntime = ActionRuntime(
-        dispatchers = ActionExecutionDispatchers(
-            main = Dispatchers.Unconfined,
-            cpu = Dispatchers.Unconfined,
-            io = Dispatchers.Unconfined,
-            inherit = Dispatchers.Unconfined,
-        ),
+    private fun newRuntime(): ActionRuntime = ActionRuntime(dispatchers = newDispatchers())
+
+    private fun newDispatchers() = ActionExecutionDispatchers(
+        main = Dispatchers.Unconfined,
+        cpu = Dispatchers.Unconfined,
+        io = Dispatchers.Unconfined,
+        inherit = Dispatchers.Unconfined,
     )
 
     private fun testContext() = ActionContext(
