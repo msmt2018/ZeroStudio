@@ -48,7 +48,7 @@ import com.zerostudio.idea.fragments.TemplateDetailsFragment
 import com.zerostudio.idea.fragments.TemplateListFragment
 import com.zerostudio.idea.startup.bootstrap.StartupDestination
 import com.zerostudio.idea.startup.bootstrap.StartupViewModel
-import com.zerostudio.idea.ui.onboarding.OnboardingFlowScreen
+import com.zerostudio.idea.ui.screens.onboarding.OnboardingFlowScreen
 import com.zerostudio.idea.ui.screens.home.MainHomeScreenState
 import com.zerostudio.idea.ui.screens.startup.StartupRootScreen
 import com.zerostudio.idea.utils.DialogUtils
