@@ -25,6 +25,41 @@ object AgentWorkbenchEventReducer {
             errorMessage = snapshot.failure?.message,
         )
 
+    /**
+     * Starts a full durable event replay for a run. AgentRunStore.observe() guarantees ascending
+     * complete history followed by live events, so replay begins at sequence zero rather than
+     * skipping historical assistant/tool events using the latest snapshot sequence.
+     */
+    fun replayFromSnapshot(
+        snapshot: AgentRunSnapshot,
+        current: AgentWorkbenchUiState,
+    ): AgentWorkbenchUiState {
+        val runKey = snapshot.runId.value
+        val retainedMessages = current.messages.filterNot { message ->
+            message.id == "assistant-$runKey" ||
+                message.id.startsWith("context-$runKey-") ||
+                message.id.startsWith("warning-$runKey-") ||
+                message.id.startsWith("run-summary-$runKey-")
+        }
+        return current.copy(
+            activeRunId = snapshot.runId,
+            lastEventSequence = 0,
+            runStatus = null,
+            plan = emptyList(),
+            pendingApprovals = emptyList(),
+            toolActivities = emptyList(),
+            inputTokens = null,
+            outputTokens = null,
+            totalTokens = null,
+            estimatedCostMicros = null,
+            messages = retainedMessages,
+            isLoading = true,
+            isSending = true,
+            hasSequenceGap = false,
+            errorMessage = null,
+        )
+    }
+
     fun reduce(
         state: AgentWorkbenchUiState,
         envelope: AgentEventEnvelope,
@@ -138,7 +173,7 @@ object AgentWorkbenchEventReducer {
 
             is AgentEvent.ContextSnapshotCreated -> base.copy(
                 messages = base.messages.appendMetadata(
-                    id = "context-${event.snapshotId}",
+                    id = "context-${envelope.runId.value}-${event.snapshotId}",
                     text = "Context prepared · ${event.itemCount} items · ~${event.estimatedTokens} tokens",
                 ),
             )
@@ -152,7 +187,7 @@ object AgentWorkbenchEventReducer {
 
             is AgentEvent.Warning -> base.copy(
                 messages = base.messages.appendMetadata(
-                    id = "warning-${envelope.sequence}",
+                    id = "warning-${envelope.runId.value}-${envelope.sequence}",
                     text = "${event.code}: ${event.message}",
                 ),
             )
@@ -170,7 +205,7 @@ object AgentWorkbenchEventReducer {
                     ?.takeIf(String::isNotBlank)
                     ?.let { summary ->
                         base.messages.appendMetadata(
-                            id = "run-summary-${envelope.sequence}",
+                            id = "run-summary-${envelope.runId.value}-${envelope.sequence}",
                             text = summary,
                         )
                     } ?: base.messages,
