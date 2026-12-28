@@ -393,7 +393,7 @@ class WorkspaceAgentTools(
 
         private suspend fun readForSearch(file: Path, limit: Int): ByteArray? {
             val output = ByteArrayOutputStream(minOf(limit, 8 * 1024))
-            FileManager.getInputStream(file).use { input ->
+            contentReader.openInputStream(file).use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                 var total = 0
                 while (true) {
