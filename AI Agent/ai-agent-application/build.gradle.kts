@@ -5,7 +5,8 @@ plugins {
 
 android {
     namespace = "com.zerostudio.ai.agent.application"
-    compileSdk = 36
+    compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 23
