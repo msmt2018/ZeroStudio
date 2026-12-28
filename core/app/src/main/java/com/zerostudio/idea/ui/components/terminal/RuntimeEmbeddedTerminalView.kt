@@ -143,6 +143,10 @@ class RuntimeEmbeddedTerminalClient(
                         throw cancelled
                     } catch (failure: Throwable) {
                         queuedInput.close(failure)
+                        while (true) {
+                            val queued = queuedInput.tryReceive().getOrNull() ?: break
+                            pendingInputBytes.addAndGet(-queued.size.toLong())
+                        }
                         Log.e("RuntimeEmbeddedTerminal", "Unable to forward terminal input", failure)
                         break
                     } finally {
@@ -159,8 +163,8 @@ class RuntimeEmbeddedTerminalClient(
                 override fun write(bytes: ByteArray, offset: Int, length: Int) {
                     if (length == 0) return
                     if (closed.get()) throw IOException("Terminal runtime client is closed")
-                    require(offset >= 0 && length >= 0 && offset + length <= bytes.size) {
-                        "Invalid terminal input buffer range"
+                    if (offset < 0 || length < 0 || length > bytes.size - offset) {
+                        throw IndexOutOfBoundsException("Invalid terminal input buffer range")
                     }
                     val queuedBytes = pendingInputBytes.addAndGet(length.toLong())
                     if (queuedBytes > MAX_PENDING_INPUT_BYTES) {
@@ -243,6 +247,7 @@ class RuntimeEmbeddedTerminalClient(
         } catch (failure: Throwable) {
             inputChannel?.close()
             inputWriterJob?.cancelAndJoin()
+            inputChannel?.let(::discardQueuedInput)
             inputChannel = null
             inputWriterJob = null
             runCatching { runtime.stopSession(started.sessionId) }
@@ -362,6 +367,7 @@ class RuntimeEmbeddedTerminalClient(
             inputChannel?.close()
             withTimeoutOrNull(INPUT_DRAIN_TIMEOUT_MILLIS) { inputWriterJob?.join() }
             inputWriterJob?.cancelAndJoin()
+            inputChannel?.let(::discardQueuedInput)
             inputChannel = null
             inputWriterJob = null
             if (id != null) {
@@ -384,6 +390,13 @@ class RuntimeEmbeddedTerminalClient(
         }
     }
 }
+
+    private fun discardQueuedInput(channel: Channel<ByteArray>) {
+        while (true) {
+            val queued = channel.tryReceive().getOrNull() ?: return
+            pendingInputBytes.addAndGet(-queued.size.toLong())
+        }
+    }
 
     private companion object {
         const val MAX_PENDING_INPUT_BYTES = 1024L * 1024L
