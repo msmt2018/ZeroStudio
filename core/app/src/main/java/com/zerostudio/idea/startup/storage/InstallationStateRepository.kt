@@ -20,6 +20,8 @@ interface InstallationStateRepository {
 
   suspend fun updateOnboardingProgress(progress: OnboardingProgress): InstallationState
 
+  suspend fun recordOnboardingStep(currentStepId: String, completedStepId: String? = null): InstallationState
+
   suspend fun markOnboardingInterrupted(failure: InstallationFailure): InstallationState
 
   suspend fun completeOnboarding(integrity: InstallationIntegrity): Boolean
