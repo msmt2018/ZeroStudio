@@ -82,21 +82,32 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   init {
     viewModelScope.launch(Dispatchers.IO) {
-      val installation = installationRepository.initializeIfAbsent()
-      val activeInstallation = if (installation.phase != InstallationPhase.ONBOARDING_COMPLETED) {
-        installationRepository.beginOnboarding(
-          requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
-          workflowVersion = OnboardingWorkflowContract.VERSION
-        )
-      } else {
-        installation
-      }
-      _uiState.update {
-        it.copy(
-          currentStepId = activeInstallation.onboarding.currentStepId,
-          toolchainSelection = activeInstallation.onboarding.toolchainSelection,
-          completionError = activeInstallation.lastFailure?.message
-        )
+      try {
+        val installation = installationRepository.initializeIfAbsent()
+        val activeInstallation = if (installation.phase != InstallationPhase.ONBOARDING_COMPLETED) {
+          installationRepository.beginOnboarding(
+            requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
+            workflowVersion = OnboardingWorkflowContract.VERSION
+          )
+        } else {
+          installation
+        }
+        _uiState.update {
+          it.copy(
+            currentStepId = activeInstallation.onboarding.currentStepId,
+            toolchainSelection = activeInstallation.onboarding.toolchainSelection,
+            completionError = activeInstallation.lastFailure?.message
+          )
+        }
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (failure: Exception) {
+        Log.e(TAG, "Unable to initialize onboarding state", failure)
+        _uiState.update {
+          it.copy(
+            completionError = failure.message ?: "无法读取安装状态，请进入恢复流程重试。"
+          )
+        }
       }
     }
     validateDeviceAndInstallLocation()
