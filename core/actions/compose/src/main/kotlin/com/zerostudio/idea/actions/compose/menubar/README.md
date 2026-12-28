@@ -45,15 +45,15 @@ is closed automatically when that scope ends. This avoids central menu registrat
 Implemented: immutable menu contribution model, thread-safe registry, recursive ActionTree DSL,
 feature-owned provider lifecycle contract, registry-backed `ActionMenuBarHost`, action dispatch
 through `ComposeActionHost`, cascading menu renderer, root/child popup placement, RTL-aware
-positioning, hover-based submenu activation, root-menu keyboard activation and horizontal navigation, child
-submenu keyboard activation and reverse navigation, focus restoration to a closed submenu trigger,
+positioning, hover-based submenu activation, root-menu keyboard activation and horizontal navigation, Up/Down focus traversal in root and child
+popups, child submenu keyboard activation and reverse navigation, focus restoration to a closed submenu trigger,
 Back/Escape path handling, and text/status/text-field/custom Compose auxiliary entries. The Editor
 Edit menu is the first feature-owned contribution and reuses canonical Editor Action IDs. The
 existing history, selection and clipboard handlers now declare dropdown-menu surface support.
-Registry, DSL, state, popup-position, provider and initial UI instrumentation tests are present.
+Registry, DSL, state, popup-position, provider, root/child vertical focus traversal and initial UI instrumentation tests are present.
 
-Pending: File/View/Navigate/Code/Build/Run/Git/Tools feature providers, complete vertical keyboard
-focus traversal, editor-app migration, and end-to-end CI verification. The current Editor app
+Pending: File/View/Navigate/Code/Build/Run/Git/Tools feature providers, editor-app migration, and
+end-to-end CI verification. The current Editor app
 prototype hosts Sora directly and does not yet expose an EditorSession to the existing
 EditorActionRuntime; migration must wait for that live session binding rather than fabricate a
 parallel editor state or runtime.
