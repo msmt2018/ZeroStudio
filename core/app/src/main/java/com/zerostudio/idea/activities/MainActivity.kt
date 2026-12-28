@@ -248,9 +248,9 @@ class MainActivity : EdgeToEdgeIDEActivity() {
               )
             },
             migration = {
-              StartupMessageScreen(
-                title = "需要迁移安装数据",
-                message = "当前安装状态版本需要迁移。应用已停止自动进入 IDE，避免使用不兼容的安装元数据。"
+              StartupRecoveryScreen(
+                message = "安装状态需要迁移。请重新执行引导流程以建立当前版本所需的安装状态。",
+                onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery
               )
             }
           )
