@@ -92,7 +92,8 @@ buildscript {
     mavenCentral()
   }
   dependencies {
-  implementation(libs.androidx.datastore.preferences) classpath(libs.logging.logback.core) }
+    classpath(libs.logging.logback.core)
+  }
 }
 
 android {
@@ -229,6 +230,7 @@ configurations.all {
 }
 
 dependencies {
+  implementation(libs.androidx.datastore.preferences)
   baselineProfile(projects.core.app.baselineprofile)
   implementation(libs.androidx.profileinstaller)
   implementation(libs.androidx.work.ktx)
