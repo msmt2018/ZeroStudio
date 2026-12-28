@@ -48,6 +48,7 @@ import java.io.PipedOutputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -138,6 +139,8 @@ class RuntimeEmbeddedTerminalClient(
                 for (chunk in queuedInput) {
                     try {
                         runtime.writeInput(started.sessionId, chunk)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (failure: Throwable) {
                         queuedInput.close(failure)
                         Log.e("RuntimeEmbeddedTerminal", "Unable to forward terminal input", failure)
@@ -379,6 +382,12 @@ class RuntimeEmbeddedTerminalClient(
             runtime.close()
             scope.cancel()
         }
+    }
+}
+
+    private companion object {
+        const val MAX_PENDING_INPUT_BYTES = 1024L * 1024L
+        const val INPUT_DRAIN_TIMEOUT_MILLIS = 750L
     }
 }
 
