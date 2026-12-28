@@ -78,7 +78,7 @@ fun AgentWorkbenchScreen(
         PanelHeader(subtitle = state.modelSubtitle)
 
         when {
-            state.isLoading && state.messages.isEmpty() && state.plan.isEmpty() -> LoadingState(modifier = Modifier.weight(1f))
+            (state.isLoading || state.isSending) && state.messages.isEmpty() && state.plan.isEmpty() -> LoadingState(modifier = Modifier.weight(1f))
             state.errorMessage != null && state.messages.isEmpty() && state.plan.isEmpty() -> ErrorState(
                 message = state.errorMessage,
                 modifier = Modifier.weight(1f),
