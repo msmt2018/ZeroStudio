@@ -81,7 +81,7 @@ class VertexGeminiChatModelGateway(
                     is GeminiStreamEvent.FunctionCall -> Unit
                     is GeminiStreamEvent.Usage -> Unit
                     is GeminiStreamEvent.ProviderEvent -> Unit
-                    is GeminiStreamEvent.Completed -> emitCompleted(event)
+                    is GeminiStreamEvent.Completed -> emitCompleted(request, event)
                 }
             }
         } catch (cancelled: CancellationException) {
@@ -100,7 +100,8 @@ class VertexGeminiChatModelGateway(
     }
 
     private suspend fun kotlinx.coroutines.flow.FlowCollector<ChatModelEvent>.emitCompleted(
-        event: GeminiStreamEvent.Completed
+        request: ChatModelRequest,
+        event: GeminiStreamEvent.Completed,
     ) {
         val candidate = event.result.candidates.firstOrNull {
             it.index == PRIMARY_CANDIDATE_INDEX
@@ -301,12 +302,13 @@ class VertexGeminiChatModelGateway(
 
     private fun VertexAiProviderException.toChatFailure(): ChatModelEvent.Failed {
         val status = statusCode
+        val providerStatus = googleStatus
         val incomplete = status == null &&
             message.contains("without an explicit candidate finishReason")
         return ChatModelEvent.Failed(
             code = when {
                 incomplete -> "VERTEX_INCOMPLETE_STREAM"
-                googleStatus != null -> googleStatus
+                !providerStatus.isNullOrBlank() -> providerStatus
                 status != null -> "HTTP_$status"
                 else -> "VERTEX_PROVIDER_ERROR"
             },
