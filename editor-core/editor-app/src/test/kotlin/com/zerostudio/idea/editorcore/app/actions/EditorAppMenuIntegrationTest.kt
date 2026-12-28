@@ -115,6 +115,7 @@ class EditorAppMenuIntegrationTest {
         assertTrue(!state.leftExpanded)
 
         state.rightTool = RightTool.PULL_REQUESTS
+        state.rightExpanded = true
         EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = true)
         assertEquals(RightTool.AI, state.rightTool)
         assertTrue(state.rightExpanded)
@@ -126,6 +127,7 @@ class EditorAppMenuIntegrationTest {
 
         state.leftTool = LeftTool.BRANCHES
         state.rightTool = RightTool.PIPELINES
+        state.rightOpen = true
         EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW.reduceInto(state, expanded = false)
         EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = false)
         assertEquals(LeftTool.PROJECT, state.leftTool)
