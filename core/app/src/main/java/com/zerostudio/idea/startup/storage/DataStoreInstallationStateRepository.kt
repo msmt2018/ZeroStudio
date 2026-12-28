@@ -42,6 +42,9 @@ class DataStoreInstallationStateRepository(
   override val state: Flow<InstallationState> = store.data.map(::decode)
 
   override suspend fun initializeIfAbsent(): InstallationState {
+    val existing = state.first()
+    if (existing.installationId.isNotBlank()) return existing
+
     val legacySetupCompleted = withContext(Dispatchers.IO) {
       runCatching { StartupStateStore.isSetupComplete(storeContext) }.getOrDefault(false)
     }
