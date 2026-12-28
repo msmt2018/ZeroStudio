@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.viewinterop.AndroidView
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.terminal.TerminalSession
+import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysConstants
+import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysInfo
+import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysListener
+import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysView
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalView
 
@@ -125,6 +134,9 @@ fun TerminalApplicationScreen(
                         client = selectedSession.client,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
+                    if (Settings.virtualKeys) {
+                        TerminalVirtualKeys(selectedSession.session)
+                    }
                     selectedSession.exitStatus?.let { status ->
                         Text(
                             "Session exited with status $status",
@@ -202,4 +214,57 @@ private fun RootfsSelector(
             }
         }
     }
+}
+
+private const val DEFAULT_TERMINAL_VIRTUAL_KEYS =
+    ("["
+        + "\\n  ["
+        + "\\n    \\"ESC\\","
+        + "\\n    {"
+        + "\\n      \\"key\\": \\"/\\","
+        + "\\n      \\"popup\\": \\"\\\\\\\\\\\""
+        + "\\n    },"
+        + "\\n    {"
+        + "\\n      \\"key\\": \\"-\\","
+        + "\\n      \\"popup\\": \\"|\\""
+        + "\\n    },"
+        + "\\n    \\"HOME\\","
+        + "\\n    \\"UP\\","
+        + "\\n    \\"END\\","
+        + "\\n    \\"PGUP\\""
+        + "\\n  ],"
+        + "\\n  ["
+        + "\\n    \\"TAB\\","
+        + "\\n    \\"CTRL\\","
+        + "\\n    \\"ALT\\","
+        + "\\n    \\"LEFT\\","
+        + "\\n    \\"DOWN\\","
+        + "\\n    \\"RIGHT\\","
+        + "\\n    \\"PGDN\\""
+        + "\\n  ]"
+        + "\\n]")
+
+@Composable
+private fun TerminalVirtualKeys(session: TerminalSession) {
+    val buttonTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp, max = 88.dp),
+        factory = { context ->
+            VirtualKeysView(context, null).apply {
+                setButtonTextColor(buttonTextColor)
+                setVirtualKeysViewClient(VirtualKeysListener(session))
+                reload(
+                    VirtualKeysInfo(
+                        DEFAULT_TERMINAL_VIRTUAL_KEYS,
+                        "",
+                        VirtualKeysConstants.CONTROL_CHARS_ALIASES,
+                    ),
+                )
+            }
+        },
+        update = { view ->
+            view.setButtonTextColor(buttonTextColor)
+            view.setVirtualKeysViewClient(VirtualKeysListener(session))
+        },
+    )
 }
