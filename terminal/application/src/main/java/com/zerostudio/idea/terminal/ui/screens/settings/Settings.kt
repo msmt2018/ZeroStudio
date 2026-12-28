@@ -146,13 +146,14 @@ private fun getFileNameFromUri(context: Context, uri: Uri): String? {
 
 
 @Composable
-internal fun AppearanceSettings() {
+internal fun AppearanceSettings(viewModel: TerminalSettingsViewModel) {
+    val settings by viewModel.state.collectAsState()
     val context = LocalContext.current
-    var selectedLayoutMode by remember { mutableIntStateOf(Settings.layout_mode) }
+    var selectedLayoutMode by remember(settings.layoutMode) { mutableIntStateOf(settings.layoutMode) }
 
     PreferenceGroup {
         // -- Text Size --
-        var sliderPosition by remember { mutableFloatStateOf(Settings.terminal_font_size.toFloat()) }
+        var sliderPosition by remember(settings.terminalFontSize) { mutableFloatStateOf(settings.terminalFontSize.toFloat()) }
         PreferenceTemplate(title = { Text(stringResource(strings.text_size)) }) {
             Text(sliderPosition.toInt().toString())
         }
@@ -161,7 +162,7 @@ internal fun AppearanceSettings() {
                 value = sliderPosition,
                 onValueChange = {
                     sliderPosition = it
-                    Settings.terminal_font_size = it.toInt()
+                    viewModel.setTerminalFontSize(it.toInt())
                     terminalView.get()?.setTextSize(dpToPx(it.toFloat(), context))
                 },
                 steps = (max_text_size - min_text_size).toInt() - 1,
@@ -184,7 +185,7 @@ internal fun AppearanceSettings() {
                     tv.invalidate()
                 }
                 darkText.value = if (bitmap.value != null) {
-                    Settings.blackTextColor
+                    settings.blackTextColor
                 } else {
                     ColorSchemeManager.shouldUseDarkUiText(ColorSchemeManager.getCurrentScheme())
                 }
@@ -222,7 +223,7 @@ internal fun AppearanceSettings() {
         var fontName by remember(settings.customFontName, fontExists) { mutableStateOf(if (!fontExists || !font.canRead()){
             noFontSelected
         }else{
-            Settings.custom_font_name
+            settings.customFontName
         }) }
 
         val fontLauncher = rememberLauncherForActivityResult(
@@ -238,7 +239,7 @@ internal fun AppearanceSettings() {
                     }
 
                     val name = getFileNameFromUri(context,uri).toString()
-                    Settings.custom_font_name = name
+                    viewModel.setCustomFontName(name)
                     fontName = name
                     fontExists = font.exists()
                     setFont(Typeface.createFromFile(font))
@@ -265,7 +266,7 @@ internal fun AppearanceSettings() {
                         scope.launch{
                             font.delete()
                             fontName = noFontSelected
-                            Settings.custom_font_name = noFontSelected
+                            viewModel.setCustomFontName(noFontSelected)
                             setFont(Typeface.MONOSPACE)
                             fontExists = font.exists()
                         }
@@ -289,7 +290,7 @@ internal fun AppearanceSettings() {
         var backgroundName by remember(settings.customBackgroundName, imageExists) { mutableStateOf(if (!imageExists || !image.canRead()){
             noImageSelected
         }else{
-            Settings.custom_background_name
+            settings.customBackgroundName
         }) }
 
         val launcher = rememberLauncherForActivityResult(
@@ -305,7 +306,7 @@ internal fun AppearanceSettings() {
                     }
 
                     val name = getFileNameFromUri(context,uri).toString()
-                    Settings.custom_background_name = name
+                    viewModel.setCustomBackgroundName(name)
                     backgroundName = name
 
                     withContext(Dispatchers.IO) {
@@ -321,7 +322,7 @@ internal fun AppearanceSettings() {
                                 val dominantColor = palette?.getDominantColor(android.graphics.Color.WHITE)
                                 val luminance = androidx.core.graphics.ColorUtils.calculateLuminance(dominantColor ?: android.graphics.Color.WHITE)
                                 val blackText = luminance > 0.5f
-                                Settings.blackTextColor = blackText
+                                viewModel.setBlackTextColor(blackText)
                                 darkText.value = blackText
                             }
                         }
@@ -351,7 +352,7 @@ internal fun AppearanceSettings() {
                     IconButton(onClick = {
                         scope.launch{
                             image.delete()
-                            Settings.custom_background_name = noImageSelected
+                            viewModel.setCustomBackgroundName(noImageSelected)
                             backgroundName = noImageSelected
                             darkText.value = ColorSchemeManager.shouldUseDarkUiText(ColorSchemeManager.getCurrentScheme())
                             imageExists = image.exists()
@@ -382,7 +383,7 @@ internal fun AppearanceSettings() {
                     wallAlpha = it
                 },
                 onValueChangeFinished = {
-                    Settings.wallTransparency = wallAlpha
+                    viewModel.setWallTransparency(wallAlpha)
                 }
             )
         }
@@ -403,7 +404,7 @@ internal fun AppearanceSettings() {
             },
             onClick = {
                 selectedLayoutMode = LayoutMode.CLASSIC
-                Settings.layout_mode = selectedLayoutMode
+                viewModel.setLayoutMode(selectedLayoutMode)
             })
 
         SettingsCard(
@@ -415,12 +416,12 @@ internal fun AppearanceSettings() {
                     selected = selectedLayoutMode == LayoutMode.TAB_BAR,
                     onClick = {
                         selectedLayoutMode = LayoutMode.TAB_BAR
-                        Settings.layout_mode = selectedLayoutMode
+                        viewModel.setLayoutMode(selectedLayoutMode)
                     })
             },
             onClick = {
                 selectedLayoutMode = LayoutMode.TAB_BAR
-                Settings.layout_mode = selectedLayoutMode
+                viewModel.setLayoutMode(selectedLayoutMode)
             })
     }
 
@@ -429,8 +430,8 @@ internal fun AppearanceSettings() {
             label = stringResource(strings.statusbar),
             description = stringResource(strings.statusbar_desc),
             showSwitch = true,
-            default = Settings.statusBar, sideEffect = {
-                Settings.statusBar = it
+            default = settings.statusBar, sideEffect = {
+                viewModel.setStatusBar(it)
                 showStatusBar.value = it
             })
 
@@ -438,8 +439,8 @@ internal fun AppearanceSettings() {
             label = stringResource(strings.horizontal_statusbar),
             description = stringResource(strings.horizontal_statusbar_desc),
             showSwitch = true,
-            default = Settings.horizontal_statusBar, sideEffect = {
-                Settings.horizontal_statusBar = it
+            default = settings.horizontalStatusBar, sideEffect = {
+                viewModel.setHorizontalStatusBar(it)
                 horizontal_statusBar.value = it
             })
 
@@ -453,14 +454,14 @@ internal fun AppearanceSettings() {
                     setTitle(attentionTitle)
                     setMessage(toolbarWarning)
                     setPositiveButton("OK"){_,_ ->
-                        Settings.toolbar = it
+                        viewModel.setToolbar(it)
                         showToolbar.value = it
                     }
                     setNegativeButton(cancelStr,null)
                     show()
                 }
             }else{
-                Settings.toolbar = it
+                viewModel.setToolbar(it)
                 showToolbar.value = it
             }
 
@@ -482,16 +483,17 @@ internal fun AppearanceSettings() {
             label = stringResource(strings.horizontal_titlebar),
             description = stringResource(strings.horizontal_titlebar_desc),
             showSwitch = true,
-            default = Settings.toolbar_in_horizontal, sideEffect = {
-                Settings.toolbar_in_horizontal = it
+            default = settings.toolbarInHorizontal, sideEffect = {
+                viewModel.setToolbarInHorizontal(it)
                 showHorizontalToolbar.value = it
             })
     }
 }
 
 @Composable
-internal fun KeyboardSettings() {
-    var selectedInputMode by remember { mutableIntStateOf(Settings.input_mode) }
+internal fun KeyboardSettings(viewModel: TerminalSettingsViewModel) {
+    val settings by viewModel.state.collectAsState()
+    var selectedInputMode by remember(settings.inputMode) { mutableIntStateOf(settings.inputMode) }
 
     PreferenceGroup(heading = stringResource(strings.input_mode)) {
 
@@ -509,7 +511,7 @@ internal fun KeyboardSettings() {
             },
             onClick = {
                 selectedInputMode = InputMode.DEFAULT
-                Settings.input_mode = selectedInputMode
+                viewModel.setInputMode(selectedInputMode)
             })
 
         SettingsCard(
@@ -521,12 +523,12 @@ internal fun KeyboardSettings() {
                     selected = selectedInputMode == InputMode.TYPE_NULL,
                     onClick = {
                         selectedInputMode = InputMode.TYPE_NULL
-                        Settings.input_mode = selectedInputMode
+                        viewModel.setInputMode(selectedInputMode)
                     })
             },
             onClick = {
                 selectedInputMode = InputMode.TYPE_NULL
-                Settings.input_mode = selectedInputMode
+                viewModel.setInputMode(selectedInputMode)
             })
 
         SettingsCard(
@@ -538,12 +540,12 @@ internal fun KeyboardSettings() {
                     selected = selectedInputMode == InputMode.VISIBLE_PASSWORD,
                     onClick = {
                         selectedInputMode = InputMode.VISIBLE_PASSWORD
-                        Settings.input_mode = selectedInputMode
+                        viewModel.setInputMode(selectedInputMode)
                     })
             },
             onClick = {
                 selectedInputMode = InputMode.VISIBLE_PASSWORD
-                Settings.input_mode = selectedInputMode
+                viewModel.setInputMode(selectedInputMode)
             })
     }
 
@@ -552,8 +554,8 @@ internal fun KeyboardSettings() {
             label = stringResource(strings.virtual_keys),
             description = stringResource(strings.virtual_keys_desc),
             showSwitch = true,
-            default = Settings.virtualKeys, sideEffect = {
-                Settings.virtualKeys = it
+            default = settings.virtualKeys, sideEffect = {
+                viewModel.setVirtualKeys(it)
                 showVirtualKeys.value = it
             })
 
@@ -561,33 +563,32 @@ internal fun KeyboardSettings() {
             label = stringResource(strings.hide_soft_keyboard),
             description = stringResource(strings.hide_soft_keyboard_desc),
             showSwitch = true,
-            default = Settings.hide_soft_keyboard_if_hwd, sideEffect = {
-                Settings.hide_soft_keyboard_if_hwd = it
+            default = settings.hideSoftKeyboardIfHardware, sideEffect = {
+                viewModel.setHideSoftKeyboardIfHardware(it)
             })
     }
 
     PreferenceGroup {
-        SettingsToggle(label = stringResource(strings.bell), description = stringResource(strings.bell_desc), showSwitch = true, default = Settings.bell, sideEffect = {
-            Settings.bell = it
+        SettingsToggle(label = stringResource(strings.bell), description = stringResource(strings.bell_desc), showSwitch = true, default = settings.bell, sideEffect = {
+            viewModel.setBell(it)
         })
 
-        SettingsToggle(label = stringResource(strings.vibrate), description = stringResource(strings.vibrate_desc), showSwitch = true, default = Settings.vibrate, sideEffect = {
-            Settings.vibrate = it
+        SettingsToggle(label = stringResource(strings.vibrate), description = stringResource(strings.vibrate_desc), showSwitch = true, default = settings.vibrate, sideEffect = {
+            viewModel.setVibrate(it)
         })
     }
 
     PreferenceGroup(heading = stringResource(strings.keyboard_shortcuts)) {
-        var shortcutsEnabled by remember { mutableStateOf(Settings.shortcuts_enabled) }
+        val shortcutsEnabled = settings.shortcutsEnabled
         var showCaptureFor by remember { mutableStateOf<ShortcutAction?>(null) }
 
         SettingsToggle(
             label = stringResource(strings.keyboard_shortcuts),
             description = stringResource(strings.keyboard_shortcuts_desc),
             showSwitch = true,
-            default = Settings.shortcuts_enabled,
+            default = settings.shortcutsEnabled,
             sideEffect = {
-                Settings.shortcuts_enabled = it
-                shortcutsEnabled = it
+                viewModel.setShortcutsEnabled(it)
             })
 
 
