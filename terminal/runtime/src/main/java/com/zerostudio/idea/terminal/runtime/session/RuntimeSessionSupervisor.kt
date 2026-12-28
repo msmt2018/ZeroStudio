@@ -413,6 +413,14 @@ class RuntimeSessionSupervisor(
 
     override fun observeAll(): Flow<List<RuntimeSessionSnapshot>> = mutableSessions.asStateFlow()
 
+    /**
+     * True while a PTY/command process or deferred cleanup still owns resources.
+     * This intentionally reads the live owner maps rather than persisted history:
+     * terminal records remain in the registry after their processes have exited.
+     */
+    fun hasActiveProcesses(): Boolean =
+        active.isNotEmpty() || pendingCleanup.isNotEmpty()
+
     override fun bindPtyController(controller: RuntimePtyController) {
         check(!closed.get()) { "Terminal runtime supervisor is closed" }
         val current = ptyController
