@@ -142,6 +142,7 @@ fun TerminalApplicationScreen(
                     RuntimeEmbeddedTerminalView(
                         session = selectedSession.session,
                         fontSizeSp = settings.terminalFontSize.toFloat(),
+                        customFontName = settings.customFontName,
                         client = selectedSession.client,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
