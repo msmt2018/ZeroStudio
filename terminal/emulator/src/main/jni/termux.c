@@ -205,7 +205,10 @@ JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_createSubp
             kill(procId, SIGKILL);
             while (waitpid((pid_t) procId, NULL, 0) < 0 && errno == EINTR) { }
         }
-        return throw_runtime_exception(env, "JNI call GetPrimitiveArrayCritical(processIdArray, &isCopy) failed");
+        if (!(*env)->ExceptionCheck(env)) {
+            throw_runtime_exception(env, "JNI call GetPrimitiveArrayCritical(processIdArray, &isCopy) failed");
+        }
+        return -1;
     }
 
     *pProcId = procId;
