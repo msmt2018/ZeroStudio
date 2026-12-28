@@ -214,7 +214,8 @@ class MainActivity : EdgeToEdgeIDEActivity() {
                 onStepChanged = { step -> onboardingHostViewModel.updateStepProgress(step) },
                 onStepCompleted = { step ->
                   onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
-                }
+                },
+                onToolchainOptionsChanged = onboardingHostViewModel::updateToolchainSelection
               )
             },
             ideHome = {
