@@ -64,8 +64,8 @@ class ActionMenuBarMenuScope internal constructor(
             visibilityPolicy = visibilityPolicy,
             enabledPolicy = enabledPolicy,
         ) {
-            ActionMenuBarMenuScope(treeId = treeId).block()
-                .also { nested -> appendScopeChildren(nested) }
+            val nested = ActionMenuBarMenuScope(treeId = treeId).apply(block).build()
+            appendNodes(nested.children)
         }
     }
 
@@ -80,8 +80,8 @@ class ActionMenuBarMenuScope internal constructor(
             title = title,
             order = order,
         ) {
-            ActionMenuBarMenuScope(treeId = treeId).block()
-                .also { nested -> appendScopeChildren(nested) }
+            val nested = ActionMenuBarMenuScope(treeId = treeId).apply(block).build()
+            appendNodes(nested.children)
         }
     }
 
@@ -104,42 +104,6 @@ class ActionMenuBarMenuScope internal constructor(
     }
 
     fun build(): ActionTreeDefinition = builder.build(revision)
-
-    private fun appendScopeChildren(nested: ActionMenuBarMenuScope) {
-        nested.build().children.forEach { node ->
-            when (node) {
-                is com.zerostudio.idea.actions.core.tree.ActionNode ->
-                    builder.action(node.id, node.actionId, node.order)
-                is com.zerostudio.idea.actions.core.tree.SeparatorNode ->
-                    builder.separator(node.id, node.order)
-                is com.zerostudio.idea.actions.core.tree.HeaderNode ->
-                    builder.header(node.id, node.title, node.order)
-                is com.zerostudio.idea.actions.core.tree.GroupNode ->
-                    builder.group(
-                        nodeId = node.id,
-                        title = node.title,
-                        order = node.order,
-                        visibilityPolicy = node.visibilityPolicy,
-                        enabledPolicy = node.enabledPolicy,
-                    ) {
-                        appendNodes(node.children)
-                    }
-                is com.zerostudio.idea.actions.core.tree.SubmenuNode ->
-                    builder.submenu(node.id, node.title, node.order) {
-                        appendNodes(node.children)
-                    }
-                is com.zerostudio.idea.actions.core.tree.DynamicGroupNode ->
-                    builder.dynamicGroup(
-                        nodeId = node.id,
-                        providerId = node.providerId,
-                        groupKey = node.groupKey,
-                        title = node.title,
-                        pageSize = node.pageSize,
-                        order = node.order,
-                    )
-            }
-        }
-    }
 
     private fun ActionMenuBarTreeBuilder.appendNodes(
         nodes: List<com.zerostudio.idea.actions.core.tree.ActionTreeNode>,
