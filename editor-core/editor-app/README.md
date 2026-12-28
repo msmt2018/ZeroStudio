@@ -43,8 +43,11 @@ dispatcher or invoke handlers from Compose.
   File, Build, Run, Git, or project operations.
 - `EditorAppMenuCommandBus` is a bounded buffered bridge from framework-neutral action handlers
   to the Compose screen. Handlers retain the command bus only, not an Activity or Compose state.
-- View actions toggle the real project, AI, and bottom tool-window state. Run starts the existing
-  Piece Tree large-document validation. Help opens the Actions Runtime inspector.
+- View actions select the requested project or AI tool before opening its window, and toggle the
+  window only when that tool is already selected. Run enqueues the existing Piece Tree
+  large-document validation. A screen-lifetime request consumer drains queued runs serially, so
+  hiding and reopening the Engine panel cannot replay a completed request; manual and menu runs
+  share the same mutex. Help opens the Actions Runtime inspector.
 - `EditorCoreActivity.onDestroy()` closes menu registrations, action-provider registration,
   task owner, menu registry, action runtime, and command channel. `ActionMenuBarHost` borrows these
   objects and does not own their lifecycle.
