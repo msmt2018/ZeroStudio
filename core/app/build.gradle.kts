@@ -91,7 +91,8 @@ buildscript {
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     mavenCentral()
   }
-  dependencies { classpath(libs.logging.logback.core) }
+  dependencies {
+  implementation(libs.androidx.datastore.preferences) classpath(libs.logging.logback.core) }
 }
 
 android {
