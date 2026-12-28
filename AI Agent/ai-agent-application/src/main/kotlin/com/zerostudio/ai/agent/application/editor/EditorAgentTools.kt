@@ -8,15 +8,7 @@ import com.zerostudio.ai.agent.api.AgentToolId
 import com.zerostudio.ai.agent.api.AgentToolInvocation
 import com.zerostudio.ai.agent.api.AgentToolResult
 import com.zerostudio.ai.agent.api.AgentToolRisk
-import com.zerostudio.idea.editor.api.document.EditApplyResult
-import com.zerostudio.idea.editor.api.document.EditOrigin
-import com.zerostudio.idea.editor.api.document.EditTransaction
-import com.zerostudio.idea.editor.api.document.EditorDocument
-import com.zerostudio.idea.editor.api.document.TextEdit
-import com.zerostudio.idea.editor.api.model.DocumentId
-import com.zerostudio.idea.editor.api.model.DocumentVersion
-import com.zerostudio.idea.editor.api.model.TextOffset
-import com.zerostudio.idea.editor.api.model.TextRange
+import java.io.Closeable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -24,27 +16,91 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
-/**
- * Host adapter for resolving a currently open document by its stable identity.
- *
- * The resolver must enforce workspace membership and return only documents owned by that
- * workspace. It must not open arbitrary paths or create a document as a side effect.
- */
-fun interface EditorDocumentResolver {
-    fun resolve(workspaceId: String, documentId: DocumentId): EditorDocument?
+@JvmInline
+value class AgentEditorDocumentId(val value: String) {
+    init {
+        require(value.isNotBlank() && value.length <= 256)
+    }
+}
+
+data class AgentEditorTextRange(
+    val startByte: Long,
+    val endByte: Long,
+) {
+    init {
+        require(startByte >= 0L)
+        require(endByte >= startByte)
+    }
+}
+
+data class AgentEditorTextChunk(
+    val range: AgentEditorTextRange,
+    val text: String,
+    val isComplete: Boolean,
+)
+
+data class AgentEditorByteEdit(
+    val range: AgentEditorTextRange,
+    val replacement: String,
+)
+
+interface AgentEditorDocumentSnapshot : Closeable {
+    val documentId: AgentEditorDocumentId
+    val version: Long
+    val byteLength: Long
+
+    /**
+     * Reads UTF-8 content without splitting a UTF-8 code point. Implementations must return
+     * a range contained in [range], no larger than [maxBytes], and report truncation via
+     * [AgentEditorTextChunk.isComplete].
+     */
+    fun readUtf8(range: AgentEditorTextRange, maxBytes: Int): AgentEditorTextChunk
+}
+
+sealed interface AgentEditorEditResult {
+    data class Applied(
+        val documentId: AgentEditorDocumentId,
+        val previousVersion: Long,
+        val newVersion: Long,
+        val changedRangeCount: Int,
+    ) : AgentEditorEditResult
+
+    data class VersionConflict(val currentVersion: Long) : AgentEditorEditResult
+    data class Rejected(val reason: String) : AgentEditorEditResult
+    data class Failed(val reason: String) : AgentEditorEditResult
 }
 
 /**
- * Agent tools that operate on the authoritative editor document model.
- *
- * Reads use immutable, bounded snapshots. Mutations use version-checked EditTransaction commits;
- * there is no direct buffer mutation, filesystem write, or implicit save.
+ * Host-neutral editor boundary. The IDE host owns the concrete editor implementation and must
+ * provide atomic, version-checked edits. The Agent module does not depend on a particular widget.
  */
+interface AgentEditorDocument {
+    val id: AgentEditorDocumentId
+    val isReadOnly: Boolean
+    val version: Long
+
+    fun snapshot(): AgentEditorDocumentSnapshot
+
+    fun applyEdits(
+        expectedVersion: Long,
+        edits: List<AgentEditorByteEdit>,
+        operationId: String,
+    ): AgentEditorEditResult
+}
+
+/**
+ * Resolves only an already-open document belonging to the exact workspace.
+ * Implementations must not open arbitrary paths or create documents as a side effect.
+ */
+fun interface EditorDocumentResolver {
+    fun resolve(workspaceId: String, documentId: AgentEditorDocumentId): AgentEditorDocument?
+}
+
 class EditorAgentTools(
     private val documentResolver: EditorDocumentResolver,
 ) {
@@ -92,15 +148,18 @@ class EditorAgentTools(
 
             val rawId = invocation.arguments["documentId"]?.jsonPrimitive?.contentOrNull
                 ?: return failure("MISSING_ARGUMENT_documentId")
-            if (rawId.isBlank() || rawId.length > MAX_DOCUMENT_ID_LENGTH) {
+            val documentId = try {
+                AgentEditorDocumentId(rawId)
+            } catch (_: IllegalArgumentException) {
                 return failure("INVALID_DOCUMENT_ID")
             }
-            val document = resolver.resolve(context.workspaceId, DocumentId(rawId))
+            val document = resolver.resolve(context.workspaceId, documentId)
                 ?: return failure("DOCUMENT_NOT_OPEN_OR_NOT_IN_WORKSPACE")
+            if (document.id != documentId) return failure("DOCUMENT_ID_MISMATCH")
 
             return try {
                 currentCoroutineContext().ensureActive()
-                executeForDocument(invocation, context, document)
+                executeForDocument(invocation, document)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (invalid: IllegalArgumentException) {
@@ -109,13 +168,14 @@ class EditorAgentTools(
                 failure("DOCUMENT_ACCESS_DENIED")
             } catch (unexpected: IllegalStateException) {
                 failure("DOCUMENT_STATE_UNAVAILABLE")
+            } catch (arithmetic: ArithmeticException) {
+                failure("NUMERIC_OVERFLOW")
             }
         }
 
         protected abstract suspend fun executeForDocument(
             invocation: AgentToolInvocation,
-            context: AgentToolExecutionContext,
-            document: EditorDocument,
+            document: AgentEditorDocument,
         ): AgentToolResult
 
         protected fun failure(code: String, detail: String? = null): AgentToolResult {
@@ -131,10 +191,6 @@ class EditorAgentTools(
 
         protected fun requiredLong(arguments: JsonObject, name: String): Long =
             arguments[name]?.jsonPrimitive?.longOrNull
-                ?: throw IllegalArgumentException("INVALID_ARGUMENT_$name")
-
-        protected fun requiredString(arguments: JsonObject, name: String): String =
-            arguments[name]?.jsonPrimitive?.contentOrNull
                 ?: throw IllegalArgumentException("INVALID_ARGUMENT_$name")
     }
 
@@ -160,8 +216,7 @@ class EditorAgentTools(
     ) {
         override suspend fun executeForDocument(
             invocation: AgentToolInvocation,
-            context: AgentToolExecutionContext,
-            document: EditorDocument,
+            document: AgentEditorDocument,
         ): AgentToolResult {
             val start = requiredLong(invocation.arguments, "startByte")
             val end = requiredLong(invocation.arguments, "endByte")
@@ -174,16 +229,19 @@ class EditorAgentTools(
             try {
                 require(snapshot.documentId == document.id) { "DOCUMENT_ID_CHANGED" }
                 require(end <= snapshot.byteLength) { "RANGE_OUT_OF_BOUNDS" }
-                val chunk = snapshot.read(
-                    range = TextRange(TextOffset(start), TextOffset(end)),
-                    maxBytes = maxBytes,
-                )
+                val chunk = snapshot.readUtf8(AgentEditorTextRange(start, end), maxBytes)
+                require(chunk.range.startByte >= start && chunk.range.endByte <= end) {
+                    "INVALID_SNAPSHOT_RANGE"
+                }
+                require(chunk.text.toByteArray(Charsets.UTF_8).size <= maxBytes) {
+                    "SNAPSHOT_READ_BUDGET_EXCEEDED"
+                }
                 val structured = buildJsonObject {
                     put("documentId", snapshot.documentId.value)
-                    put("version", snapshot.version.value)
-                    put("startByte", chunk.range.start.byteOffset)
-                    put("endByte", chunk.range.end.byteOffset)
-                    put("byteLength", chunk.range.length)
+                    put("version", snapshot.version)
+                    put("startByte", chunk.range.startByte)
+                    put("endByte", chunk.range.endByte)
+                    put("byteLength", chunk.range.endByte - chunk.range.startByte)
                     put("complete", chunk.isComplete)
                     put("text", chunk.text)
                 }
@@ -215,9 +273,9 @@ class EditorAgentTools(
                             put("replacement", stringSchema("Replacement text."))
                         })
                         put("required", JsonArray(listOf(
-                            JsonPrimitive("startByte"),
-                            JsonPrimitive("endByte"),
-                            JsonPrimitive("replacement"),
+                            kotlinx.serialization.json.JsonPrimitive("startByte"),
+                            kotlinx.serialization.json.JsonPrimitive("endByte"),
+                            kotlinx.serialization.json.JsonPrimitive("replacement"),
                         )))
                         put("additionalProperties", false)
                     })
@@ -233,10 +291,9 @@ class EditorAgentTools(
     ) {
         override suspend fun executeForDocument(
             invocation: AgentToolInvocation,
-            context: AgentToolExecutionContext,
-            document: EditorDocument,
+            document: AgentEditorDocument,
         ): AgentToolResult {
-            if (document.metadata.isReadOnly) return failure("DOCUMENT_READ_ONLY")
+            if (document.isReadOnly) return failure("DOCUMENT_READ_ONLY")
             val expectedVersion = requiredLong(invocation.arguments, "expectedVersion")
             require(expectedVersion >= 0L) { "INVALID_EXPECTED_VERSION" }
             val rawEdits = invocation.arguments["edits"] as? JsonArray
@@ -253,51 +310,51 @@ class EditorAgentTools(
                 val replacement = item["replacement"]?.jsonPrimitive?.contentOrNull
                     ?: throw IllegalArgumentException("INVALID_EDIT_replacement")
                 require(start >= 0L && end >= start) { "INVALID_EDIT_RANGE" }
-                replacementBytes = Math.addExact(replacementBytes, replacement.toByteArray(Charsets.UTF_8).size.toLong())
+                replacementBytes = Math.addExact(
+                    replacementBytes,
+                    replacement.toByteArray(Charsets.UTF_8).size.toLong(),
+                )
                 require(replacementBytes <= MAX_REPLACEMENT_BYTES) { "REPLACEMENT_BUDGET_EXCEEDED" }
-                TextEdit(TextRange(TextOffset(start), TextOffset(end)), replacement)
+                AgentEditorByteEdit(AgentEditorTextRange(start, end), replacement)
+            }.sortedBy { it.range.startByte }
+
+            for (index in 1 until edits.size) {
+                require(edits[index - 1].range.endByte <= edits[index].range.startByte) {
+                    "OVERLAPPING_EDITS"
+                }
             }
 
-            val currentVersion = document.version
-            if (currentVersion.value != expectedVersion) {
-                return failure("VERSION_CONFLICT", "expected=$expectedVersion,current=${currentVersion.value}")
-            }
             val snapshot = document.snapshot()
             try {
-                require(snapshot.version.value == expectedVersion) { "VERSION_CONFLICT" }
+                require(snapshot.documentId == document.id) { "DOCUMENT_ID_CHANGED" }
+                require(snapshot.version == expectedVersion) { "VERSION_CONFLICT" }
                 edits.forEach { edit ->
-                    require(edit.range.end.byteOffset <= snapshot.byteLength) { "EDIT_RANGE_OUT_OF_BOUNDS" }
-                    snapshot.coordinateAt(edit.range.start, com.zerostudio.idea.editor.api.model.TextCoordinateEncoding.UTF8)
-                    snapshot.coordinateAt(edit.range.end, com.zerostudio.idea.editor.api.model.TextCoordinateEncoding.UTF8)
+                    require(edit.range.endByte <= snapshot.byteLength) { "EDIT_RANGE_OUT_OF_BOUNDS" }
                 }
             } finally {
                 snapshot.close()
             }
 
-            return when (val result = document.apply(
-                EditTransaction(
-                    expectedVersion = DocumentVersion(expectedVersion),
-                    edits = edits,
-                    label = "AI Agent edit",
-                    origin = EditOrigin.CODE_ACTION,
-                    operationId = invocation.invocationId.value,
-                ),
+            return when (val result = document.applyEdits(
+                expectedVersion = expectedVersion,
+                edits = edits,
+                operationId = invocation.invocationId.value,
             )) {
-                is EditApplyResult.Applied -> success(
+                is AgentEditorEditResult.Applied -> success(
                     "Applied ${edits.size} edit(s).",
                     buildJsonObject {
-                        put("documentId", result.change.documentId.value)
-                        put("previousVersion", result.change.previousVersion.value)
-                        put("newVersion", result.change.newVersion.value)
-                        put("changedRangeCount", result.change.changedRanges.size)
+                        put("documentId", result.documentId.value)
+                        put("previousVersion", result.previousVersion)
+                        put("newVersion", result.newVersion)
+                        put("changedRangeCount", result.changedRangeCount)
                     },
                 )
-                is EditApplyResult.VersionConflict -> failure(
+                is AgentEditorEditResult.VersionConflict -> failure(
                     "VERSION_CONFLICT",
-                    "expected=${result.expectedVersion.value},current=${result.currentVersion.value}",
+                    "expected=$expectedVersion,current=${result.currentVersion}",
                 )
-                is EditApplyResult.Rejected -> failure("EDIT_REJECTED", result.reason)
-                is EditApplyResult.Failed -> failure("EDIT_FAILED", result.cause.javaClass.simpleName)
+                is AgentEditorEditResult.Rejected -> failure("EDIT_REJECTED", result.reason)
+                is AgentEditorEditResult.Failed -> failure("EDIT_FAILED", result.reason)
             }
         }
     }
@@ -305,19 +362,15 @@ class EditorAgentTools(
     private companion object {
         const val CAPABILITY_READ = "editor.read"
         const val CAPABILITY_WRITE = "editor.write"
-        const val MAX_DOCUMENT_ID_LENGTH = 256
         const val DEFAULT_READ_BYTES = 32 * 1024
         const val MAX_READ_BYTES = 64 * 1024
         const val MAX_EDITS = 32
         const val MAX_REPLACEMENT_BYTES = 64 * 1024L
 
-        fun objectSchema(
-            properties: JsonObject,
-            required: List<String>,
-        ): JsonObject = buildJsonObject {
+        fun objectSchema(properties: JsonObject, required: List<String>): JsonObject = buildJsonObject {
             put("type", "object")
             put("properties", properties)
-            put("required", JsonArray(required.map { JsonPrimitive(it) }))
+            put("required", JsonArray(required.map { kotlinx.serialization.json.JsonPrimitive(it) }))
             put("additionalProperties", false)
         }
 
