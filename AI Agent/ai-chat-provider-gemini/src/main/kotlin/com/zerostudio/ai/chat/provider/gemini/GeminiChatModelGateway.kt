@@ -318,7 +318,7 @@ class GeminiChatModelGateway(
         "SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII" -> "content_filter"
         "RECITATION" -> "recitation"
         "OTHER", null -> "unknown"
-        else -> this.lowercase()
+        else -> this?.lowercase() ?: "unknown"
     }
 
     private fun JsonElement.objectOrNull(): JsonObject? = this as? JsonObject
