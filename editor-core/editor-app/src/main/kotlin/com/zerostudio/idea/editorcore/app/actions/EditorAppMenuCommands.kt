@@ -1,9 +1,8 @@
 package com.zerostudio.idea.editorcore.app.actions
 
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /** Commands emitted by registered Editor App actions and consumed by the Compose host. */
 enum class EditorAppMenuCommand {
@@ -15,16 +14,17 @@ enum class EditorAppMenuCommand {
 }
 
 /**
- * Activity-independent command bridge. Action handlers retain this bridge, never an Activity,
- * Compose state holder, View, or editor widget.
+ * Activity-independent command bridge. Buffered commands survive the interval between runtime
+ * creation and the Compose collector starting; action handlers never retain UI objects.
  */
-class EditorAppMenuCommandBus {
-    private val mutableCommands = MutableSharedFlow<EditorAppMenuCommand>(
-        extraBufferCapacity = 32,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST,
-    )
+class EditorAppMenuCommandBus : AutoCloseable {
+    private val channel = Channel<EditorAppMenuCommand>(capacity = Channel.BUFFERED)
 
-    val commands: SharedFlow<EditorAppMenuCommand> = mutableCommands.asSharedFlow()
+    val commands: Flow<EditorAppMenuCommand> = channel.receiveAsFlow()
 
-    fun publish(command: EditorAppMenuCommand): Boolean = mutableCommands.tryEmit(command)
+    fun publish(command: EditorAppMenuCommand): Boolean = channel.trySend(command).isSuccess
+
+    override fun close() {
+        channel.close()
+    }
 }
