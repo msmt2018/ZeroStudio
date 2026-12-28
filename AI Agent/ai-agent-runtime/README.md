@@ -21,3 +21,13 @@ Provider-neutral bounded execution engine for IDE agents.
 - Plan mode and read-only policy are expected to be enforced by the permission gate, not UI controls. Pause is cooperative and takes effect at model event/tool boundaries; it does not forcibly suspend an in-flight provider HTTP request or native tool process.
 
 The runtime owns only child jobs and approval waiters. Its parent scope remains owned by the application.
+
+
+## Planner and evaluator integration
+
+`DefaultAgentRuntime` accepts an `AgentPlanner` and an optional `AgentEvaluator` from `:ai-agent:planner`. The default planner publishes a bounded single-goal plan; applications can inject a task-specific planner. Every proposal is validated for unique IDs, known dependencies, acyclic dependency graphs, and the request's `maxSteps` budget before it is stored in the run snapshot.
+
+Evaluation is opt-in. When an evaluator is configured, the runtime supplies the current plan and evidence returned by the injected `evaluationEvidenceProvider`. Completion is validated fail-closed: all plan steps must be complete and at least one supplied evidence item must be marked verified. The runtime does not automatically mark a successful tool response as verified. The application must provide an evidence provider backed by an actual verifier, such as a build/test result or a domain-specific postcondition check.
+
+`CONTINUE` appends the assistant observation to conversation history and continues within the original run step/time budgets. `REPLAN` requests a newly validated plan with the prior plan and observations. `FAIL` terminates the run. With no evaluator configured, the existing bounded model/tool completion behavior is retained.
+
