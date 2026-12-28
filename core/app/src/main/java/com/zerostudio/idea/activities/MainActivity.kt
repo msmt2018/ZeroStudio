@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
@@ -164,14 +165,27 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
     setContent {
       val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
-      val hostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
+      val hostState = if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
+        onboardingHostViewModel.uiState.collectAsStateWithLifecycle().value
+      } else {
+        null
+      }
       val currentScreen by viewModel.currentScreen.observeAsState(MainViewModel.SCREEN_MAIN)
+      val legacyContainerId = remember { View.generateViewId() }
       val homeScreen = remember(this, viewModel) {
         MainHomeScreenState(
           activity = this,
           viewModel = viewModel,
           onPickDirectory = ::pickDirectory
         )
+      }
+
+      LaunchedEffect(currentScreen, legacyContainerId) {
+        if (currentScreen == MainViewModel.SCREEN_MAIN && !supportFragmentManager.isStateSaved) {
+          supportFragmentManager.findFragmentById(legacyContainerId)?.let { fragment ->
+            supportFragmentManager.beginTransaction().remove(fragment).commit()
+          }
+        }
       }
 
       LaunchedEffect(startup.destination) {
@@ -195,7 +209,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
               OnboardingFlowScreen(
                 setupViewModel = setupViewModel,
                 terminalViewModel = terminalViewModel,
-                hostState = hostState,
+                hostState = hostState ?: return@OnboardingFlowScreen,
                 onFinish = onboardingHostViewModel::completeSetup,
                 onExit = { finish() },
                 onClearCompletionError = onboardingHostViewModel::clearCompletionError
@@ -208,6 +222,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
                 MainViewModel.SCREEN_TEMPLATE_DETAILS -> {
                   LegacyTemplateScreenHost(
                     screen = currentScreen,
+                    containerId = legacyContainerId,
                     onBack = { viewModel.setScreen(MainViewModel.SCREEN_MAIN) }
                   )
                 }
@@ -287,8 +302,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
   }
 
   @Composable
-  private fun LegacyTemplateScreenHost(screen: Int, onBack: () -> Unit) {
-    val containerId = remember { View.generateViewId() }
+  private fun LegacyTemplateScreenHost(screen: Int, containerId: Int)
     val fragment = remember(screen) {
       when (screen) {
         MainViewModel.SCREEN_TEMPLATE_LIST -> TemplateListFragment()
