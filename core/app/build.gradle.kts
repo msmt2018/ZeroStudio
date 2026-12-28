@@ -375,6 +375,7 @@ dependencies {
   implementation(projects.core.indexingApi)
   implementation(projects.core.indexingCore)
   implementation(projects.core.projects)
+  implementation(project(":ai-agent:application"))
   implementation(projects.core.resources)
   implementation(projects.modules.zeroMcpServer)
   implementation(projects.modules.zeroOnboardingGuide)
