@@ -9,8 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * UDF state holder for terminal startup, backend and session preferences.
- * Compose screens render [state] and route every edit through this ViewModel.
+ * UDF state holder for terminal, appearance and input preferences.
+ * Compose screens render [state] and route preference edits through this class.
  */
 class TerminalSettingsViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = TerminalSettingsRepository()
@@ -37,6 +37,32 @@ class TerminalSettingsViewModel(application: Application) : AndroidViewModel(app
     }
     fun setCustomRootfsUrl(value: String) = update {
         repository.setCustomRootfsUrl(value)
+    }
+    fun setTerminalFontSize(value: Int) = update { repository.setTerminalFontSize(value) }
+    fun setWallTransparency(value: Float) = update { repository.setWallTransparency(value) }
+    fun setLayoutMode(value: Int) = update { repository.setLayoutMode(value) }
+    fun setCustomBackgroundName(value: String) = update {
+        repository.setCustomBackgroundName(value)
+    }
+    fun setCustomFontName(value: String) = update { repository.setCustomFontName(value) }
+    fun setBlackTextColor(value: Boolean) = update { repository.setBlackTextColor(value) }
+    fun setStatusBar(value: Boolean) = update { repository.setStatusBar(value) }
+    fun setHorizontalStatusBar(value: Boolean) = update {
+        repository.setHorizontalStatusBar(value)
+    }
+    fun setToolbar(value: Boolean) = update { repository.setToolbar(value) }
+    fun setToolbarInHorizontal(value: Boolean) = update {
+        repository.setToolbarInHorizontal(value)
+    }
+    fun setInputMode(value: Int) = update { repository.setInputMode(value) }
+    fun setVirtualKeys(value: Boolean) = update { repository.setVirtualKeys(value) }
+    fun setHideSoftKeyboardIfHardware(value: Boolean) = update {
+        repository.setHideSoftKeyboardIfHardware(value)
+    }
+    fun setBell(value: Boolean) = update { repository.setBell(value) }
+    fun setVibrate(value: Boolean) = update { repository.setVibrate(value) }
+    fun setShortcutsEnabled(value: Boolean) = update {
+        repository.setShortcutsEnabled(value)
     }
 
     private inline fun update(write: () -> Unit) {
