@@ -22,7 +22,7 @@ dependencies {
     api(project(":ai-agent:agent-runtime"))
     api(project(":ai-agent:agent-storage-android"))
     api(project(":ai-agent:chat-runtime"))
-    implementation(project(":core:projects"))
+    api(project(":core:projects"))
     implementation(libs.kotlinx.coroutines.core)
 
     testImplementation(libs.tests.junit)
