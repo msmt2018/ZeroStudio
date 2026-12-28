@@ -46,7 +46,7 @@ Implemented: immutable menu contribution model, thread-safe registry, recursive 
 feature-owned provider lifecycle contract, registry-backed `ActionMenuBarHost`, action dispatch
 through `ComposeActionHost`, cascading menu renderer, root/child popup placement, RTL-aware
 positioning, hover-based submenu activation, root-menu keyboard activation and horizontal navigation, Up/Down focus traversal in root and child
-popups, child submenu keyboard activation and reverse navigation, focus restoration to a closed submenu trigger,
+popups, child submenu keyboard activation and reverse navigation, automatic focus entry into opened root/child popups, focus restoration to closed submenu/root triggers,
 Back/Escape path handling, and text/status/text-field/custom Compose auxiliary entries. The Editor
 Edit menu is the first feature-owned contribution and reuses canonical Editor Action IDs. The
 existing history, selection and clipboard handlers now declare dropdown-menu surface support.
