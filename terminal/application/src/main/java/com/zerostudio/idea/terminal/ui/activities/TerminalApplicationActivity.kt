@@ -18,7 +18,7 @@ class TerminalApplicationActivity : ComponentActivity() {
         setContent {
             val colorScheme by ColorSchemeManager.currentScheme
             TermixTheme(terminalColorScheme = colorScheme) {
-                TerminalApplicationRootScreen(viewModel = viewModel)
+                TerminalApplicationRootScreen(viewModel = viewModel, onExitRequested = { finish() })
             }
         }
     }
