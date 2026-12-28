@@ -13,6 +13,27 @@ import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
 object KeyShortcutHandler {
 
     /**
+     * Runtime/Screen entry point. It is independent of Activity and SessionService.
+     */
+    fun handle(keyCode: Int, event: KeyEvent, actions: TerminalShortcutActions): Boolean {
+        if (!Settings.shortcuts_enabled) return false
+
+        val numberIndex = getNumberKeyIndex(keyCode)
+        if (numberIndex != null && matchesNumberModifier(event)) {
+            return actions.switchToSession(numberIndex)
+        }
+
+        for (action in ShortcutAction.entries) {
+            if (Settings.getShortcutBinding(action).matches(event)) {
+                return actions.dispatch(action)
+            }
+        }
+        return false
+    }
+
+
+
+    /**
      * Handle a key event. Returns true if the key was consumed by a shortcut.
      */
     fun handle(keyCode: Int, event: KeyEvent, activity: MainActivity): Boolean {
