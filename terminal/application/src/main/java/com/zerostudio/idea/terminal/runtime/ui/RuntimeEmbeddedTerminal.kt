@@ -70,6 +70,7 @@ import kotlinx.coroutines.withContext
  */
 class RuntimeEmbeddedTerminalClient(
     context: Context,
+    private val onHardwareKey: (Int, KeyEvent, TerminalSession) -> Boolean = { _, _, _ -> false },
     private val onSessionFinished: (Int) -> Unit = {},
 ) : TerminalSessionClient, TerminalViewClient, Closeable {
     private val appContext = context.applicationContext
@@ -315,7 +316,8 @@ class RuntimeEmbeddedTerminalClient(
     override fun shouldUseCtrlSpaceWorkaround(): Boolean = false
     override fun isTerminalViewSelected(): Boolean = true
     override fun copyModeChanged(copyMode: Boolean) = Unit
-    override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean = false
+    override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean =
+        onHardwareKey(keyCode, e, session)
     override fun onKeyUp(keyCode: Int, e: KeyEvent): Boolean = false
     override fun onLongPress(event: MotionEvent): Boolean = false
     override fun readControlKey(): Boolean =
