@@ -60,7 +60,7 @@ fun TerminalApplicationScreen(
                 Text("Terminal", style = MaterialTheme.typography.titleLarge)
                 TextButton(
                     onClick = viewModel::startSession,
-                    enabled = state.selectedRootfs != null && !state.loading && !state.starting,
+                    enabled = state.selectedRootfs != null && !state.loading && !state.starting &&\n                        (!state.requiresRootConsent || state.rootAccessConfirmed),
                 ) {
                     Text(if (state.sessions.isEmpty()) "Start session" else "New session +")
                 }
@@ -73,7 +73,7 @@ fun TerminalApplicationScreen(
                 onSelected = viewModel::selectRootfs,
             )
 
-            if (state.requiresRootConsent && state.sessions.isEmpty()) {
+            if (state.requiresRootConsent) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = state.rootAccessConfirmed,
