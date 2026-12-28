@@ -236,7 +236,7 @@ private fun DeploymentProgressPanel(snapshot: DeploymentSnapshot?) {
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
-                    snapshot?.logs?.takeLast(200)?.joinToString("\\n").orEmpty(),
+                    snapshot?.logs?.takeLast(200)?.joinToString("\n").orEmpty(),
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
