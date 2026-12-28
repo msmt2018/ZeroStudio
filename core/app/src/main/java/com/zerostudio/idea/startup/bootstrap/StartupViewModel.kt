@@ -16,6 +16,7 @@ import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -49,12 +50,19 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
           return@launch
         }
 
-      repository.state.collect { installation ->
-        _uiState.value = StartupUiState(
-          destination = installation.toDestination(),
-          installationState = installation
-        )
-      }
+      repository.state
+        .catch { failure ->
+          _uiState.value = StartupUiState(
+            destination = StartupDestination.RECOVERY,
+            initializationFailure = failure.message ?: failure::class.java.simpleName
+          )
+        }
+        .collect { installation ->
+          _uiState.value = StartupUiState(
+            destination = installation.toDestination(),
+            installationState = installation
+          )
+        }
     }
   }
 
