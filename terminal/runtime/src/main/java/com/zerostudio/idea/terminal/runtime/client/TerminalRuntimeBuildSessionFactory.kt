@@ -7,6 +7,7 @@ import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSnapshot
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildTask
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Creates build sessions whose Runtime client lifetime is owned by the returned session.
@@ -34,7 +35,7 @@ private class OwnedRuntimeBuildSession(
     private val delegate: RuntimeBuildSession,
     private val runtimeClient: TerminalRuntimeClient,
 ) : RuntimeBuildSession {
-    override val snapshot: Flow<RuntimeBuildSnapshot> = delegate.snapshot
+    override val snapshot: StateFlow<RuntimeBuildSnapshot> = delegate.snapshot
     override val events: Flow<RuntimeBuildEvent> = delegate.events
 
     override suspend fun run(tasks: List<RuntimeBuildTask>): RuntimeBuildSnapshot =
