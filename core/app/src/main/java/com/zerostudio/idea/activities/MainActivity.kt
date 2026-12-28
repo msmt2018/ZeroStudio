@@ -14,22 +14,15 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.provider.DocumentsContractCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -38,7 +31,6 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.R
 import com.zerostudio.idea.resources.R as ResourcesR
 import com.zerostudio.idea.activities.editor.EditorActivityKt
@@ -61,7 +53,6 @@ import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import java.io.File
-import kotlinx.coroutines.launch
 
 /**
  * The only launcher Activity. Installation onboarding, recovery and IDE home are
