@@ -18,7 +18,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class StartupUiState(
   val destination: StartupDestination = StartupDestination.BOOTSTRAPPING,
@@ -27,6 +29,11 @@ data class StartupUiState(
 )
 
 class StartupViewModel(application: Application) : AndroidViewModel(application) {
+
+  private companion object {
+    const val ONBOARDING_WORKFLOW_VERSION = 1
+    val REQUIRED_ONBOARDING_STEPS = setOf("permissions", "rootfs", "toolchain", "installation")
+  }
 
   private val repository = DataStoreInstallationStateRepository(
     context = application.applicationContext,
@@ -63,6 +70,25 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
             installationState = installation
           )
         }
+    }
+  }
+
+  fun resumeOnboardingFromRecovery() {
+    viewModelScope.launch {
+      runCatching {
+        withContext(Dispatchers.IO) {
+          repository.beginOnboarding(
+            requiredStepIds = REQUIRED_ONBOARDING_STEPS,
+            workflowVersion = ONBOARDING_WORKFLOW_VERSION
+          )
+          repository.recordOnboardingStep(currentStepId = "permissions")
+        }
+      }.onFailure { failure ->
+        _uiState.value = _uiState.value.copy(
+          destination = StartupDestination.RECOVERY,
+          initializationFailure = failure.message ?: failure::class.java.simpleName
+        )
+      }
     }
   }
 
