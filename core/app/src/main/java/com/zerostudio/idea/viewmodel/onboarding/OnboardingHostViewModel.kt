@@ -288,30 +288,33 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     Environment.init(appContext)
     val terminalPreferences = appContext.getSharedPreferences("Settings", android.content.Context.MODE_PRIVATE)
     val workingMode = terminalPreferences.getInt("workingMode", OnboardingWorkingMode.ALPINE)
-    val isDebian = workingMode == OnboardingWorkingMode.DEBIAN ||
-      workingMode == OnboardingWorkingMode.DEBIAN_ROOT
-    val selectedVersion = if (
-      isDebian &&
-      !terminalPreferences.getString("linux_distribution_version", "24.04")
-        .orEmpty().startsWith("https://", ignoreCase = true)
-    ) {
-      terminalPreferences.getString("debian_distribution_version", "bookworm").orEmpty()
+    val rootfsReady = if (workingMode == OnboardingWorkingMode.ANDROID) {
+      true
     } else {
-      terminalPreferences.getString("linux_distribution_version", "24.04").orEmpty()
-    }
-    val selectedEntry = RootfsCatalog.load(appContext).firstOrNull { it.url == selectedVersion }
-      ?: return@withContext false
-    val descriptor = RootfsArchiveResolver.resolve(selectedEntry.url, Build.SUPPORTED_ABIS)
-      ?: return@withContext false
-    if (
-      selectedEntry.distribution != descriptor.distribution ||
-      selectedEntry.release != descriptor.release ||
-      selectedEntry.architecture != descriptor.architecture ||
-      selectedEntry.profile != descriptor.profile
-    ) return@withContext false
+      val isDebian = workingMode == OnboardingWorkingMode.DEBIAN ||
+        workingMode == OnboardingWorkingMode.DEBIAN_ROOT
+      val selectedVersion = if (
+        isDebian &&
+        !terminalPreferences.getString("linux_distribution_version", "24.04")
+          .orEmpty().startsWith("https://", ignoreCase = true)
+      ) {
+        terminalPreferences.getString("debian_distribution_version", "bookworm").orEmpty()
+      } else {
+        terminalPreferences.getString("linux_distribution_version", "24.04").orEmpty()
+      }
+      val selectedEntry = RootfsCatalog.load(appContext).firstOrNull { it.url == selectedVersion }
+        ?: return@withContext false
+      val descriptor = RootfsArchiveResolver.resolve(selectedEntry.url, Build.SUPPORTED_ABIS)
+        ?: return@withContext false
+      if (
+        selectedEntry.distribution != descriptor.distribution ||
+        selectedEntry.release != descriptor.release ||
+        selectedEntry.architecture != descriptor.architecture ||
+        selectedEntry.profile != descriptor.profile
+      ) return@withContext false
 
-    val rootfsReady = workingMode != OnboardingWorkingMode.ANDROID &&
       RootfsRegistry(appContext).findInstalled(descriptor.rootfsId) != null
+    }
     rootfsReady &&
       SdkChecker.verifyRequired() &&
       Environment.SDKMAN_INIT_SCRIPT.isFile &&
