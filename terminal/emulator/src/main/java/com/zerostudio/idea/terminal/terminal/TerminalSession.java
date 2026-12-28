@@ -70,7 +70,7 @@ public final class TerminalSession extends TerminalOutput {
     /** Set by the application for user identification of session, not by terminal. */
     public String mSessionName;
 
-    final Handler mMainThreadHandler = new MainThreadHandler();
+    final Handler mMainThreadHandler = new MainThreadHandler(Looper.getMainLooper());
 
     private final String mShellPath;
     private final String mCwd;
@@ -78,6 +78,7 @@ public final class TerminalSession extends TerminalOutput {
     private final String[] mEnv;
     private final Integer mTranscriptRows;
     private volatile boolean mExternalProcess;
+    private boolean mResourcesCleanedUp;
     private InputStream mExternalOutput;
     private OutputStream mExternalInput;
     private ExternalPtyControl mExternalPtyControl;
@@ -366,6 +367,8 @@ public final class TerminalSession extends TerminalOutput {
     /** Cleanup resources when the process exits. */
     void cleanupResources(int exitStatus) {
         synchronized (this) {
+            if (mResourcesCleanedUp) return;
+            mResourcesCleanedUp = true;
             mShellPid = -1;
             mShellExitStatus = exitStatus;
         }
@@ -392,7 +395,7 @@ public final class TerminalSession extends TerminalOutput {
     }
 
     public synchronized boolean isRunning() {
-        return mShellPid != -1;
+        return mShellPid > 0;
     }
 
     /** Only valid if not {@link #isRunning()}. */
@@ -430,6 +433,25 @@ public final class TerminalSession extends TerminalOutput {
      *
      * @return true when every started I/O worker has terminated before the timeout.
      */
+    public boolean awaitInputReaderTermination(long timeoutMillis) throws InterruptedException {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            throw new IllegalStateException("Terminal I/O workers must not be joined on the main thread");
+        }
+        if (timeoutMillis < 0) throw new IllegalArgumentException("timeoutMillis must not be negative");
+        Thread reader = mInputReaderThread;
+        if (reader == null) return true;
+        if (reader == Thread.currentThread()) return false;
+        if (reader.isAlive()) {
+            if (timeoutMillis == 0) return false;
+            reader.join(timeoutMillis);
+        }
+        if (reader.isAlive()) return false;
+        synchronized (this) {
+            if (mInputReaderThread == reader) mInputReaderThread = null;
+        }
+        return true;
+    }
+
     public boolean awaitIoTermination(long timeoutMillis) throws InterruptedException {
         if (Looper.myLooper() == Looper.getMainLooper()) {
             throw new IllegalStateException("Terminal I/O workers must not be joined on the main thread");
@@ -507,6 +529,10 @@ public final class TerminalSession extends TerminalOutput {
 
     @SuppressLint("HandlerLeak")
     class MainThreadHandler extends Handler {
+
+        MainThreadHandler(Looper looper) {
+            super(looper);
+        }
 
         final byte[] mReceiveBuffer = new byte[64 * 1024];
 
