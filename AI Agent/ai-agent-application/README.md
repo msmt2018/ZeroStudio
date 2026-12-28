@@ -121,3 +121,19 @@ For custom composition, pass one `IdeAgentWorkspaceBindings` instance to
 uses that same binding instance as the default editor resolver. Do not also pass those reserved
 workspace tools through `AgentApplicationDependencies.tools`; duplicate IDs are rejected before
 the runtime databases are opened.
+
+
+## Embedded Workbench session lifecycle
+
+The IDE feature host should create `IdeAgentWorkbenchSessionOwner` with a unique interaction
+session ID and fully prepared `AgentApplicationDependencies`. Call `open()` before constructing
+the Workbench ViewModel; it opens the application-managed runtime, registers IDE workspace/editor
+adapters, and completes recovery. Mount `IdeAgentWorkbenchRoute` with a ViewModel backed by that
+component. On feature-session teardown, call the owner's `close()`; clearing the UI ViewModel only
+stops its event observation and does not close the shared runtime component.
+
+`IdeAgentWorkbenchViewModel` receives an `IdeAgentRunRequestFactory`. This host adapter must
+select a valid workspace ID, agent ID, provider/model IDs, and permission profile; it may translate
+the selected UI mode and thinking depth into request metadata/options, but it must not bypass
+`AgentPermissionGate`. Provider credentials remain encapsulated in the injected
+`ChatModelGateway`.
