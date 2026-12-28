@@ -4,12 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusable
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
@@ -18,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
@@ -321,7 +321,7 @@ class ActionMenuBarTest {
 
         composeRule.onNodeWithText("View").performClick()
         composeRule.onNodeWithTag("first-focus-target")
-            .performSemanticsAction(SemanticsActions.RequestFocus) { action -> action.action?.invoke() }
+            .performSemanticsAction(SemanticsActions.RequestFocus) { action -> action.invoke() }
         composeRule.onNodeWithTag("first-focus-target").performKeyInput {
             pressKey(Key.DirectionDown)
         }
