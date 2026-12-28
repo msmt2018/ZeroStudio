@@ -191,7 +191,7 @@ private class MemoryRecoveryDatabase : AgentRunRecoveryDatabase {
             payload: String,
         ): Boolean {
             val old = checkpoints[runId] ?: return false
-            val oldVersion = Regex("\\"checkpointVersion\\"\\s*:\\s*(\\d+)")
+            val oldVersion = Regex("\"checkpointVersion\"\\s*:\\s*(\\d+)")
                 .find(old)?.groupValues?.get(1)?.toLongOrNull() ?: return false
             if (oldVersion != expectedVersion) return false
             checkpoints[runId] = payload
@@ -222,7 +222,7 @@ private class MemoryRecoveryDatabase : AgentRunRecoveryDatabase {
         ): Boolean {
             val key = runId to invocationId
             val old = invocations[key] ?: return false
-            if (!old.contains("\\"state\\":\\"$expectedState\\"")) return false
+            if (!old.contains("\"state\":\"$expectedState\"")) return false
             invocations[key] = payload
             return true
         }
