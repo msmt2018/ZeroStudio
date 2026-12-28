@@ -5,6 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -130,7 +131,7 @@ class ActionMenuBarTest {
         composeRule.onNodeWithText("View").performClick()
         composeRule.onNodeWithText("Display options").assertIsDisplayed()
         composeRule.onNodeWithText("Renderer ready").assertIsDisplayed()
-        composeRule.onNodeWithText("Search").performTextInput("terminal")
+        composeRule.onNode(hasSetTextAction()).performTextInput("terminal")
         composeRule.onNodeWithText("Custom slot").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals("terminal", input.value) }
     }
