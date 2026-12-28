@@ -23,9 +23,14 @@ class TerminalApplicationActivity : ComponentActivity() {
                 TerminalApplicationRootScreen(
                     viewModel = viewModel,
                     deploymentViewModel = deploymentViewModel,
+                    openDeploymentOnLaunch = intent?.action == ACTION_OPEN_DEPLOYMENT,
                     onExitRequested = { finish() },
                 )
             }
         }
+    }
+
+    companion object {
+        private const val ACTION_OPEN_DEPLOYMENT = "com.zerostudio.idea.action.OPEN_DEPLOYMENT"
     }
 }
