@@ -23,6 +23,7 @@ import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.templates.ITemplateProvider
 import com.zerostudio.idea.templates.Template
 import com.zerostudio.idea.templates.TemplateCategory
+import com.zerostudio.idea.templates.impl.TemplateProviderImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,70 +36,73 @@ import kotlinx.coroutines.withContext
  * @param columns The number of columns in the grid.
  */
 enum class GridLayoutType(val columns: Int) {
-  /** Represents a grid with 2 columns, suitable for a "four-grid" like layout. */
   FOUR_GRID(2),
-  /** Represents a grid with 3 columns, suitable for a "six-grid" like layout. */
   SIX_GRID(3),
 }
 
-/**
- * ViewModel for [com.zerostudio.idea.fragments.TemplateListFragment]. Manages the state for the
- * template selection UI, including categories, templates, and layout configuration.
- *
- * Work Flow:
- * 1. On initialization, it fetches all registered categories and their templates from
- *    [ITemplateProvider].
- * 2. It exposes these as `StateFlow`s for the Compose UI to observe.
- * 3. It holds the current grid layout style, which can be configured programmatically.
- *
- * @property _categories A mutable state flow for the list of template categories.
- * @property categories An immutable state flow exposing the categories to the UI.
- * @property _templatesByCategory A mutable state flow for the map of templates grouped by category.
- * @property templatesByCategory An immutable state flow exposing the categorized templates.
- * @property _gridLayoutType A mutable state flow for the current grid layout style.
- * @property gridLayoutType An immutable state flow for the grid layout style.
- */
+/** Loads the registered template catalog lazily when the template screen is first entered. */
 class TemplateListViewModel : ViewModel() {
 
   private val _categories = MutableStateFlow<List<TemplateCategory>>(emptyList())
   val categories = _categories.asStateFlow()
 
   private val _templatesByCategory =
-      MutableStateFlow<Map<TemplateCategory, List<Template<*>>>>(emptyMap())
+    MutableStateFlow<Map<TemplateCategory, List<Template<*>>>>(emptyMap())
   val templatesByCategory = _templatesByCategory.asStateFlow()
 
-  // Default layout is a 2-column grid. This can be changed programmatically.
+  private val _subCategoriesByCategory =
+    MutableStateFlow<Map<TemplateCategory, List<TemplateCategory.SubCategory>>>(emptyMap())
+  val subCategoriesByCategory = _subCategoriesByCategory.asStateFlow()
+
+  private val _templatesBySubCategory =
+    MutableStateFlow<Map<TemplateCategory.SubCategory, List<Template<*>>>>(emptyMap())
+  val templatesBySubCategory = _templatesBySubCategory.asStateFlow()
+
   private val _gridLayoutType = MutableStateFlow(GridLayoutType.FOUR_GRID)
   val gridLayoutType = _gridLayoutType.asStateFlow()
+
+  private val _isLoading = MutableStateFlow(true)
+  val isLoading = _isLoading.asStateFlow()
+
+  private val _error = MutableStateFlow<String?>(null)
+  val error = _error.asStateFlow()
 
   init {
     loadTemplates()
   }
 
-  /**
-   * Programmatically sets the grid layout type.
-   *
-   * @param gridType The desired [GridLayoutType].
-   */
   fun setGridLayoutType(gridType: GridLayoutType) {
     _gridLayoutType.value = gridType
   }
 
-  /**
-   * Loads categories and templates from the [ITemplateProvider] on a background thread. Updates the
-   * StateFlows, which will trigger a recomposition in the UI.
-   */
   fun loadTemplates() {
+    if (!_isLoading.value && _categories.value.isNotEmpty()) return
     viewModelScope.launch {
-      withContext(Dispatchers.IO) {
-        val provider = ITemplateProvider.getInstance(reload = true)
-        val categories = provider.getRegisteredCategories()
-        val templatesMap = categories.associateWith { provider.getTemplatesFor(it) }
-
-        withContext(Dispatchers.Main) {
-          _categories.value = categories
-          _templatesByCategory.value = templatesMap
+      _isLoading.value = true
+      _error.value = null
+      try {
+        val loaded = withContext(Dispatchers.IO) {
+          val provider = ITemplateProvider.getInstance(reload = true)
+          val categories = provider.getRegisteredCategories()
+          val templates = categories.associateWith(provider::getTemplatesFor)
+          val subCategories = categories.associateWith(TemplateCategory::getSubCategories)
+          val templatesBySubCategory = (provider as? TemplateProviderImpl)
+            ?.let { implementation ->
+              subCategories.values.flatten().associateWith { subCategory ->
+                implementation.getTemplatesForSubCategory(subCategory)
+              }
+            }
+            .orEmpty()
+          Triple(categories, templates, subCategories to templatesBySubCategory)
         }
+        _categories.value = loaded.first
+        _templatesByCategory.value = loaded.second
+        _subCategoriesByCategory.value = loaded.third.first
+        _templatesBySubCategory.value = loaded.third.second
+      } catch (failure: Exception) {
+        _error.value = failure.message ?: "Unable to load project templates"
+      } finally {
+        _isLoading.value = false
       }
     }
   }
