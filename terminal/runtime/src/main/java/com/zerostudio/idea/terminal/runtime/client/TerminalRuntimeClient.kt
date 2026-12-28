@@ -205,6 +205,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         // callers cannot accidentally start a PTY before environment setup.
         TerminalRuntimeBootstrap.ensureInitialized(appContext)
         connectionMutex.withLock {
+            check(!isClosed) { "TerminalRuntimeClient is closed" }
             if (remoteMessenger != null) return
             val ready = connectionReady?.takeUnless { it.isCompleted }
                 ?: CompletableDeferred<Unit>().also { connectionReady = it }
