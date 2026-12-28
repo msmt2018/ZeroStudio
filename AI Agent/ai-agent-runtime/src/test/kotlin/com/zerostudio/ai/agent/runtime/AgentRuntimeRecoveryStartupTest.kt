@@ -60,5 +60,6 @@ class AgentRuntimeRecoveryStartupTest {
         assertThrows(IllegalStateException::class.java) {
             runBlocking { startup.recoverAfterToolRegistration() }
         }
+        Unit
     }
 }
