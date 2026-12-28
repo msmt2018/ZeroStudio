@@ -27,8 +27,8 @@ internal fun EditorAppMenuCommand.reduceInto(
                 else state.rightOpen = !state.rightOpen
             } else {
                 state.rightTool = RightTool.AI
-                if (expanded) state.rightExpanded = !state.rightExpanded
-                else state.rightOpen = !state.rightOpen
+                if (expanded) state.rightExpanded = true
+                else state.rightOpen = true
             }
         }
         EditorAppMenuCommand.TOGGLE_BOTTOM_TOOL_WINDOW -> {
