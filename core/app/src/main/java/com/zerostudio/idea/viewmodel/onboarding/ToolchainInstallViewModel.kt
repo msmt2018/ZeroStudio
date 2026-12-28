@@ -8,11 +8,14 @@ package com.zerostudio.idea.viewmodel.onboarding
 import android.app.Application
 import androidx.compose.ui.state.ToggleableState
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Observer
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import androidx.lifecycle.viewModelScope
 import com.google.gson.Gson
 import com.zerostudio.idea.repository.sdkmanager.models.SdkManifest
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
-import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallCoordinator
+import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallWorker
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainDeploymentPhase
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
@@ -20,7 +23,6 @@ import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.utils.Environment
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,7 +70,16 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
 
   private var currentMirror: String = ""
 
+  private val workManager = WorkManager.getInstance(application.applicationContext)
+  private val toolchainWorkInfos = workManager.getWorkInfosForUniqueWorkLiveData(
+    ToolchainInstallWorker.UNIQUE_WORK_NAME
+  )
+  private val toolchainWorkObserver = Observer<List<WorkInfo>> { infos ->
+    onToolchainWorkInfosChanged(infos)
+  }
+
   init {
+    toolchainWorkInfos.observeForever(toolchainWorkObserver)
     loadData()
     refreshSdkmanState()
   }
@@ -315,130 +326,78 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
     triggerPendingChangesCheck()
     val tasks = getInstallTasks()
     if (tasks.isEmpty()) {
-      _installState.value = ToolchainInstallUiState(error = "SDK manifest returned no installable components.")
+      _installState.value = ToolchainInstallUiState(
+        error = "SDK manifest returned no installable components."
+      )
       return
     }
 
     _installState.value = ToolchainInstallUiState(
       isInstalling = true,
       progress = 0f,
-      phase = ToolchainDeploymentPhase.PREPARING_RUNTIME
+      phase = ToolchainDeploymentPhase.PREPARING_RUNTIME,
     )
-    viewModelScope.launch {
-      try {
-        terminalViewModel.launchBackgroundOperation(
-          title = "ZeroStudio 环境部署",
-          initialText = ToolchainDeploymentPhase.PREPARING_RUNTIME.label
-        ) { reportNotification ->
-          try {
-            ToolchainInstallCoordinator(getApplication()).install(
-              tasks = tasks,
-              options = options,
-              backendId = terminalViewModel.selectedBackendId(),
-              rootAccessConfirmed = terminalViewModel.isChrootRootAccessConfirmed(),
-              prepareRootfs = { command, environment, progress, stage, download, log ->
-                terminalViewModel.prepareRootfs(
-                  rootfsCommand = command,
-                  extraEnvironmentOverrides = environment,
-                  onProgress = progress,
-                  onStage = stage,
-                  onDownloadProgress = download,
-                  onLog = log,
-                )
-              },
-              isRootfsInstalled = terminalViewModel::isSelectedRootfsInstalled,
-              createBuildSession = terminalViewModel::createOnboardingBuildSession,
-              onProgress = { progress ->
-                _installState.update { it.copy(progress = progress.coerceIn(0f, 1f)) }
-              },
-              onPhase = { phase ->
-                _installState.update {
-                  it.copy(
-                    phase = phase,
-                    downloadedBytes = 0L,
-                    totalBytes = -1L
-                  )
-                }
-                reportNotification(phase.label, null)
-              },
-              onDownloadProgress = { downloaded, total ->
-                _installState.update {
-                  it.copy(downloadedBytes = downloaded, totalBytes = total)
-                }
-                val phaseLabel = _installState.value.phase.label
-                val detail = if (total > 0L) {
-                  "$phaseLabel · ${formatBytes(downloaded)} / ${formatBytes(total)}"
-                } else {
-                  "$phaseLabel · 已下载 ${formatBytes(downloaded)}"
-                }
-                val percent = if (total > 0L) {
-                  ((downloaded.toDouble() / total.toDouble()) * 100.0).toInt().coerceIn(0, 100)
-                } else {
-                  null
-                }
-                reportNotification(detail, percent)
-              },
-              onLog = { line ->
-                _installState.update { current ->
-                  current.copy(logLines = (current.logLines + line).takeLast(100))
-                }
-              }
-            )
-            _installState.update {
-              it.copy(
-                isInstalling = false,
-                progress = 1f,
-                phase = ToolchainDeploymentPhase.READY,
-                isComplete = true,
-                error = null
-              )
-            }
-            refreshSdkmanState()
-          } catch (cancelled: CancellationException) {
-            _installState.update {
-              it.copy(
-                isInstalling = false,
-                phase = ToolchainDeploymentPhase.CANCELLED,
-                error = "后台部署任务已暂停"
-              )
-            }
-            throw cancelled
-          } catch (error: Exception) {
-            _installState.update {
-              it.copy(
-                isInstalling = false,
-                phase = ToolchainDeploymentPhase.FAILED,
-                isComplete = false,
-                error = error.message ?: "Toolchain installation failed"
-              )
-            }
-            throw error
-          }
-        }
-      } catch (cancelled: CancellationException) {
-        throw cancelled
-      } catch (error: Exception) {
-        _installState.update {
-          it.copy(
-            isInstalling = false,
-            phase = ToolchainDeploymentPhase.FAILED,
-            isComplete = false,
-            error = error.message ?: "Unable to start background deployment"
-          )
-        }
-      }
+    runCatching {
+      ToolchainInstallWorker.enqueue(
+        context = getApplication(),
+        tasks = tasks,
+        options = options,
+        selection = terminalViewModel.toolchainRuntimeSelection(),
+      )
+    }.onFailure { failure ->
+      _installState.value = ToolchainInstallUiState(
+        phase = ToolchainDeploymentPhase.FAILED,
+        error = failure.message ?: "Unable to enqueue toolchain installation.",
+      )
     }
   }
 
-  private fun formatBytes(bytes: Long): String {
-    val units = arrayOf("B", "KB", "MB", "GB", "TB")
-    var value = bytes.toDouble()
-    var unit = 0
-    while (value >= 1024.0 && unit < units.lastIndex) {
-      value /= 1024.0
-      unit++
+  fun cancelInstall() {
+    if (!_installState.value.isInstalling) return
+    ToolchainInstallWorker.cancel(getApplication())
+  }
+
+  private fun onToolchainWorkInfosChanged(infos: List<WorkInfo>?) {
+    val workInfo = infos
+      ?.firstOrNull {
+        it.state == WorkInfo.State.RUNNING ||
+          it.state == WorkInfo.State.ENQUEUED ||
+          it.state == WorkInfo.State.BLOCKED
+      }
+      ?: infos?.maxByOrNull(WorkInfo::getRunAttemptCount)
+      ?: return
+
+    val active = workInfo.state == WorkInfo.State.RUNNING ||
+      workInfo.state == WorkInfo.State.ENQUEUED ||
+      workInfo.state == WorkInfo.State.BLOCKED
+    val progressData = workInfo.progress
+    val phaseName = progressData.getString(ToolchainInstallWorker.KEY_PHASE)
+    val phase = phaseName
+      ?.let { runCatching { ToolchainDeploymentPhase.valueOf(it) }.getOrNull() }
+      ?: when (workInfo.state) {
+        WorkInfo.State.SUCCEEDED -> ToolchainDeploymentPhase.READY
+        WorkInfo.State.FAILED -> ToolchainDeploymentPhase.FAILED
+        WorkInfo.State.CANCELLED -> ToolchainDeploymentPhase.CANCELLED
+        else -> ToolchainDeploymentPhase.PREPARING_RUNTIME
+      }
+    val completed = workInfo.state == WorkInfo.State.SUCCEEDED
+    val error = when (workInfo.state) {
+      WorkInfo.State.FAILED -> workInfo.outputData.getString(ToolchainInstallWorker.KEY_ERROR)
+        ?: "Toolchain installation failed."
+      WorkInfo.State.CANCELLED -> "后台部署任务已取消"
+      else -> null
     }
-    return String.format(java.util.Locale.ROOT, "%.1f %s", value, units[unit])
+    _installState.value = ToolchainInstallUiState(
+      isInstalling = active,
+      progress = if (completed) 1f else progressData.getFloat(ToolchainInstallWorker.KEY_PROGRESS, 0f),
+      phase = phase,
+      downloadedBytes = progressData.getLong(ToolchainInstallWorker.KEY_DOWNLOADED_BYTES, 0L),
+      totalBytes = progressData.getLong(ToolchainInstallWorker.KEY_TOTAL_BYTES, -1L),
+      logLines = progressData.getStringArray(ToolchainInstallWorker.KEY_LOGS)?.toList().orEmpty(),
+      isComplete = completed,
+      error = error,
+    )
+    if (completed) refreshSdkmanState()
   }
 
   private fun selectSdkNode(component: String, revision: String) {
@@ -466,5 +425,9 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
     }
     _treeNodes.value.forEach(::collect)
     return toInstall
+  }
+  override fun onCleared() {
+    toolchainWorkInfos.removeObserver(toolchainWorkObserver)
+    super.onCleared()
   }
 }
