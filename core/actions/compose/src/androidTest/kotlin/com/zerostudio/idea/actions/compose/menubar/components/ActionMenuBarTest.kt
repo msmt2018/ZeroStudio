@@ -474,6 +474,56 @@ class ActionMenuBarTest {
     }
 
     @Test
+    fun closingRootPopupRestoresFocusToItsMenuBarTrigger() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("view"),
+            title = "View",
+            tree = ActionTreeDefinition(
+                id = ActionTreeId("tests.menu.keyboard.root.focus.restore"),
+                children = emptyList(),
+            ),
+        )
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.keyboard.root.focus.restore"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = emptyList(),
+            failures = emptyList(),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu),
+                    snapshots = mapOf(menu to snapshot),
+                    auxiliaryEntries = mapOf(
+                        menu.id to listOf(
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("view.root.focusable"),
+                                content = {
+                                    Box(Modifier.testTag("root-popup-focus").focusable()) {
+                                        Text("Root popup focus")
+                                    }
+                                },
+                                order = 0,
+                            ),
+                        ),
+                    ),
+                    onAction = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("View").performClick()
+        composeRule.onNodeWithTag("root-popup-focus").assertIsFocused()
+        composeRule.onNodeWithTag("root-popup-focus").performKeyInput {
+            pressKey(Key.Escape)
+        }
+        composeRule.onNodeWithText("View").assertIsFocused()
+    }
+
+    @Test
     fun clickingTheActiveRootMenuClosesItsPopup() {
         val menu = ActionMenuBarMenuDefinition(
             id = ActionMenuBarMenuId("edit"),
