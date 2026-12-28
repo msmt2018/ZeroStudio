@@ -14,33 +14,48 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+data class TerminalUiSession(
+    val id: String,
+    val title: String,
+    val rootfsId: String,
+    val distribution: String,
+    val release: String,
+    val architecture: String,
+    val backendId: String,
+    val session: TerminalSession,
+    val client: RuntimeEmbeddedTerminalClient,
+    val exitStatus: Int? = null,
+)
 
 data class TerminalScreenState(
     val rootfsItems: List<InstalledRootfs> = emptyList(),
     val selectedRootfsId: String? = null,
-    val session: TerminalSession? = null,
+    val sessions: List<TerminalUiSession> = emptyList(),
+    val selectedSessionId: String? = null,
     val loading: Boolean = true,
     val starting: Boolean = false,
     val rootAccessConfirmed: Boolean = false,
     val error: String? = null,
-    val exitStatus: Int? = null,
 ) {
     val selectedRootfs: InstalledRootfs?
         get() = rootfsItems.firstOrNull { it.rootfsId == selectedRootfsId }
+
+    val selectedSession: TerminalUiSession?
+        get() = sessions.firstOrNull { it.id == selectedSessionId }
 
     val requiresRootConsent: Boolean
         get() = selectedRootfs?.backendId.equals("chroot", ignoreCase = true)
 }
 
 class TerminalApplicationViewModel(application: Application) : AndroidViewModel(application) {
-    private val terminalClient = RuntimeEmbeddedTerminalClient(application) { exitCode ->
-        _state.update { it.copy(session = null, starting = false, exitStatus = exitCode) }
-    }
+    private val clients = ConcurrentHashMap<String, RuntimeEmbeddedTerminalClient>()
+    private val finishedBeforeRegistration = ConcurrentHashMap<String, Int>()
 
     private val _state = MutableStateFlow(TerminalScreenState())
     val state: StateFlow<TerminalScreenState> = _state.asStateFlow()
-
-    fun terminalClientForScreen(): RuntimeEmbeddedTerminalClient = terminalClient
 
     init {
         refreshRootfs()
@@ -80,13 +95,19 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
 
     fun selectRootfs(rootfsId: String) {
         _state.update { current ->
-            if (current.session != null || current.starting) current
+            if (current.starting || current.rootfsItems.none { it.rootfsId == rootfsId }) current
             else current.copy(
                 selectedRootfsId = rootfsId,
                 rootAccessConfirmed = false,
                 error = null,
-                exitStatus = null,
             )
+        }
+    }
+
+    fun selectSession(sessionId: String) {
+        _state.update { current ->
+            if (current.sessions.none { it.id == sessionId }) current
+            else current.copy(selectedSessionId = sessionId, error = null)
         }
     }
 
@@ -97,17 +118,40 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
     fun startSession() {
         val current = _state.value
         val rootfs = current.selectedRootfs ?: return
+        if (current.loading || current.starting) return
+
         val requiresConsent = rootfs.backendId.equals("chroot", ignoreCase = true)
         if (requiresConsent && !current.rootAccessConfirmed) {
             _state.update { it.copy(error = "Explicit Chroot root-access consent is required.") }
             return
         }
-        if (current.starting || current.session != null) return
+
+        val sessionKey = UUID.randomUUID().toString()
+        val client = RuntimeEmbeddedTerminalClient(getApplication()) { exitCode ->
+            val updated = _state.updateAndGet { value ->
+                val index = value.sessions.indexOfFirst { it.id == sessionKey }
+                if (index < 0) {
+                    finishedBeforeRegistration[sessionKey] = exitCode
+                    value
+                } else {
+                    value.copy(
+                        sessions = value.sessions.map { session ->
+                            if (session.id == sessionKey) session.copy(exitStatus = exitCode) else session
+                        },
+                    )
+                }
+            }
+            if (updated.sessions.none { it.id == sessionKey }) {
+                // The callback may race session registration; the exit code is retained above.
+            }
+        }
+
+        clients[sessionKey] = client
+        _state.update { it.copy(starting = true, error = null) }
 
         viewModelScope.launch {
-            _state.update { it.copy(starting = true, error = null, exitStatus = null) }
             runCatching {
-                terminalClient.startSession(
+                client.startSession(
                     rootfsId = rootfs.rootfsId,
                     backendId = rootfs.backendId,
                     rootAccessConfirmed = requiresConsent && current.rootAccessConfirmed,
@@ -115,8 +159,30 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
                     workingDirectory = "/",
                 )
             }.onSuccess { session ->
-                _state.update { it.copy(session = session, starting = false) }
+                val exitStatus = finishedBeforeRegistration.remove(sessionKey)
+                val uiSession = TerminalUiSession(
+                    id = sessionKey,
+                    title = "Session ${_state.value.sessions.size + 1}",
+                    rootfsId = rootfs.rootfsId,
+                    distribution = rootfs.distribution,
+                    release = rootfs.release,
+                    architecture = rootfs.architecture,
+                    backendId = rootfs.backendId,
+                    session = session,
+                    client = client,
+                    exitStatus = exitStatus,
+                )
+                _state.update { value ->
+                    value.copy(
+                        sessions = value.sessions + uiSession,
+                        selectedSessionId = sessionKey,
+                        starting = false,
+                        error = null,
+                    )
+                }
             }.onFailure { failure ->
+                clients.remove(sessionKey)
+                client.close()
                 _state.update {
                     it.copy(
                         starting = false,
@@ -127,8 +193,28 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
         }
     }
 
+    fun closeSession(sessionId: String) {
+        val client = clients.remove(sessionId)
+        client?.close()
+        _state.update { current ->
+            val remaining = current.sessions.filterNot { it.id == sessionId }
+            val nextSelected = if (current.selectedSessionId == sessionId) {
+                remaining.lastOrNull()?.id
+            } else {
+                current.selectedSessionId?.takeIf { id -> remaining.any { it.id == id } }
+            }
+            current.copy(
+                sessions = remaining,
+                selectedSessionId = nextSelected,
+                error = null,
+            )
+        }
+    }
+
     override fun onCleared() {
-        terminalClient.close()
+        clients.values.forEach(RuntimeEmbeddedTerminalClient::close)
+        clients.clear()
+        finishedBeforeRegistration.clear()
         super.onCleared()
     }
 }
