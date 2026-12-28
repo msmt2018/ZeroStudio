@@ -387,6 +387,12 @@ static void free_string_array(char** values) {
     free(values);
 }
 
+static void free_pipe_argv(char** values, size_t argument_count) {
+    if (values == NULL) return;
+    for (size_t index = 0; index <= argument_count; ++index) free(values[index]);
+    free(values);
+}
+
 /*
  * Starts a non-interactive child in its own process group. The returned
  * descriptors are stdin-write, stdout-read and stderr-read in the parent.
@@ -437,7 +443,7 @@ JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_creat
     for (size_t index = 0; index < argument_count; ++index) argv[index + 1U] = supplied_args[index];
     free(supplied_args);
     if (argv[0] == NULL) {
-        free(argv);
+        free_pipe_argv(argv, argument_count);
         free_string_array(supplied_env);
         (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
         (*env)->ReleaseStringUTFChars(env, command, command_utf);
@@ -449,25 +455,29 @@ JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_creat
     for (int index = 0; index < 3; ++index) {
         if (pipe(pipes[index]) != 0) {
             close_pipe_set(pipes);
-            free(argv[0]);
-            for (size_t item = 1; item <= argument_count; ++item) free(argv[item]);
-            free(argv);
+            free_pipe_argv(argv, argument_count);
             free_string_array(supplied_env);
             (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
             (*env)->ReleaseStringUTFChars(env, command, command_utf);
             throw_runtime_exception(env, "Unable to create command process pipes");
             return NULL;
         }
-        fcntl(pipes[index][0], F_SETFD, FD_CLOEXEC);
-        fcntl(pipes[index][1], F_SETFD, FD_CLOEXEC);
+        if (fcntl(pipes[index][0], F_SETFD, FD_CLOEXEC) < 0 ||
+            fcntl(pipes[index][1], F_SETFD, FD_CLOEXEC) < 0) {
+            close_pipe_set(pipes);
+            free_pipe_argv(argv, argument_count);
+            free_string_array(supplied_env);
+            (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
+            (*env)->ReleaseStringUTFChars(env, command, command_utf);
+            throw_runtime_exception(env, "Unable to configure command process pipe descriptors");
+            return NULL;
+        }
     }
 
     pid_t pid = fork();
     if (pid < 0) {
         close_pipe_set(pipes);
-        free(argv[0]);
-        for (size_t item = 1; item <= argument_count; ++item) free(argv[item]);
-        free(argv);
+        free_pipe_argv(argv, argument_count);
         free_string_array(supplied_env);
         (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
         (*env)->ReleaseStringUTFChars(env, command, command_utf);
@@ -513,9 +523,7 @@ JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_creat
         kill(pid, SIGKILL);
         while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) { }
         close_pipe_set(pipes);
-        free(argv[0]);
-        for (size_t item = 1; item <= argument_count; ++item) free(argv[item]);
-        free(argv);
+        free_pipe_argv(argv, argument_count);
         free_string_array(supplied_env);
         (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
         (*env)->ReleaseStringUTFChars(env, command, command_utf);
@@ -535,9 +543,7 @@ JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_creat
         close(pipes[1][0]);
         close(pipes[2][0]);
     }
-    free(argv[0]);
-    for (size_t item = 1; item <= argument_count; ++item) free(argv[item]);
-    free(argv);
+    free_pipe_argv(argv, argument_count);
     free_string_array(supplied_env);
     (*env)->ReleaseStringUTFChars(env, working_directory, cwd_utf);
     (*env)->ReleaseStringUTFChars(env, command, command_utf);
