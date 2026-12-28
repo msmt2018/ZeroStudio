@@ -482,6 +482,13 @@ class RuntimeEmbeddedTerminalClient(
                     runtime.releaseSessionEvents(id)
                 }
                 if (!ioWorkersStopped) {
+                    inputReaderStopped = runCatching {
+                        currentSession?.awaitInputReaderTermination(2_000L) ?: true
+                    }.getOrDefault(false)
+                    if (inputReaderStopped && currentSession != null) {
+                        runCatching { currentSession.finishExternalSession(125) }
+                        withContext(Dispatchers.Main.immediate) { Unit }
+                    }
                     val stoppedAfterRuntimeStop = runCatching {
                         currentSession?.awaitIoTermination(2_000L) ?: true
                     }.getOrDefault(false)
