@@ -9,6 +9,7 @@ import com.zerostudio.idea.terminal.shared.data.DataUtils;
 import com.zerostudio.idea.terminal.shared.settings.properties.SharedProperties;
 import com.zerostudio.idea.terminal.shared.settings.properties.SharedPropertiesParser;
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants;
+import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths;
 
 import java.io.File;
 import java.util.HashMap;
@@ -506,13 +507,13 @@ public abstract class TermuxSharedProperties {
      * @return Returns the internal value for value.
      */
     public static String getDefaultWorkingDirectoryInternalPropertyValueFromValue(String path) {
-        if (path == null || path.isEmpty()) return TermuxPropertyConstants.DEFAULT_IVALUE_DEFAULT_WORKING_DIRECTORY;
+        if (path == null || path.isEmpty()) return TermuxRuntimePaths.getHomeDirPath();
         File workDir = new File(path);
         if (!workDir.exists() || !workDir.isDirectory() || !workDir.canRead()) {
             // Fallback to default directory if user configured working directory does not exist,
             // is not a directory or is not readable.
-            Logger.logError(LOG_TAG, "The path \"" + path + "\" for the key \"" + TermuxPropertyConstants.KEY_DEFAULT_WORKING_DIRECTORY + "\" does not exist, is not a directory or is not readable. Using default value \"" + TermuxPropertyConstants.DEFAULT_IVALUE_DEFAULT_WORKING_DIRECTORY + "\" instead.");
-            return TermuxPropertyConstants.DEFAULT_IVALUE_DEFAULT_WORKING_DIRECTORY;
+            Logger.logError(LOG_TAG, "The path \"" + path + "\" for the key \"" + TermuxPropertyConstants.KEY_DEFAULT_WORKING_DIRECTORY + "\" does not exist, is not a directory or is not readable. Using embedded runtime HOME instead.");
+            return TermuxRuntimePaths.getHomeDirPath();
         } else {
             return path;
         }
