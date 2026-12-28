@@ -71,6 +71,8 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
   private val directoryPicker =
     registerForActivityResult(StartActivityForResult()) { result ->
+      val callback = directoryCallback
+      directoryCallback = null
       val uri = result.data?.data ?: return@registerForActivityResult
       val pickedDirectory = DocumentFile.fromTreeUri(this, uri)
       if (pickedDirectory == null || !pickedDirectory.exists()) {
@@ -104,8 +106,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
         flashError(ResourcesR.string.err_invalid_data_by_intent)
         return@registerForActivityResult
       }
-      directoryCallback?.invoke(directory)
-      directoryCallback = null
+      callback?.invoke(directory)
     }
 
   private val onBackPressedCallback =
