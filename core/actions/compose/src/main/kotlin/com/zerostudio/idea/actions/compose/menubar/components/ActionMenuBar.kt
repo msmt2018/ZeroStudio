@@ -21,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.focus.focusRequester
@@ -35,6 +36,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -167,17 +169,23 @@ fun ActionMenuBar(
                                 tonalElevation = MenuBarPopupElevation,
                                 shadowElevation = MenuBarPopupElevation,
                             ) {
+                                val focusManager = LocalFocusManager.current
                                 Column(
                                     modifier = Modifier
                                         .focusGroup()
                                         .onPreviewKeyEvent { event ->
-                                            if (event.type == KeyEventType.KeyDown &&
-                                                event.key == Key.Escape
-                                            ) {
-                                                state = state.closeDeepestOrMenu()
-                                                true
-                                            } else {
+                                            if (event.type != KeyEventType.KeyDown) {
                                                 false
+                                            } else {
+                                                when (event.key) {
+                                                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                                                    Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                                                    Key.Escape -> {
+                                                        state = state.closeDeepestOrMenu()
+                                                        true
+                                                    }
+                                                    else -> false
+                                                }
                                             }
                                         }
                                         .padding(vertical = MenuBarPopupVerticalPadding),
@@ -387,6 +395,7 @@ private fun CascadingMenuNodes(
                                     tonalElevation = MenuBarPopupElevation,
                                     shadowElevation = MenuBarPopupElevation,
                                 ) {
+                                    val focusManager = LocalFocusManager.current
                                     Column(
                                         modifier = Modifier
                                             .focusGroup()
@@ -395,6 +404,8 @@ private fun CascadingMenuNodes(
                                                     return@onPreviewKeyEvent false
                                                 }
                                                 when (event.key) {
+                                                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                                                    Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
                                                     Key.Escape, Key.DirectionLeft -> {
                                                         onStateChange(state.closeDeepestOrMenu())
                                                         true
