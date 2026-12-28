@@ -11,6 +11,7 @@ on:
       - "AI Agent/ai-agent-storage-android/**"
       - "AI Agent/ai-agent-application/**"
       - "AI Agent/ai-agent-ui/**"
+      - "AI Agent/ai-agent-ui/**"
       - "AI Agent/ai-chat-model/**"
       - "AI Agent/ai-chat-runtime/**"
       - "AI Agent/ai-chat-context/**"
