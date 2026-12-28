@@ -155,8 +155,6 @@ class EditorAgentTools(
             }
             val document = resolver.resolve(context.workspaceId, documentId)
                 ?: return failure("DOCUMENT_NOT_OPEN_OR_NOT_IN_WORKSPACE")
-            if (document.id != documentId) return failure("DOCUMENT_ID_MISMATCH")
-
             return try {
                 currentCoroutineContext().ensureActive()
                 executeForDocument(invocation, document)
@@ -201,7 +199,7 @@ class EditorAgentTools(
         description = "Read a bounded UTF-8 byte range from an open editor document snapshot.",
         schema = objectSchema(
             properties = buildJsonObject {
-                put("documentId", stringSchema("Stable ID of an open document."))
+                put("documentId", stringSchema("Workspace-relative file path or canonical ID of an open document."))
                 put("startByte", integerSchema(0))
                 put("endByte", integerSchema(0))
                 put("maxBytes", integerSchema(1, MAX_READ_BYTES))
@@ -259,7 +257,7 @@ class EditorAgentTools(
         description = "Apply a bounded set of non-overlapping UTF-8 byte-range edits using an expected document version.",
         schema = objectSchema(
             properties = buildJsonObject {
-                put("documentId", stringSchema("Stable ID of an open document."))
+                put("documentId", stringSchema("Workspace-relative file path or canonical ID of an open document."))
                 put("expectedVersion", integerSchema(0))
                 put("edits", buildJsonObject {
                     put("type", "array")
