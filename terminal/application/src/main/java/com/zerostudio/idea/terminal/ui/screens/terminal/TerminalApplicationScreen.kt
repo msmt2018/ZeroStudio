@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.zerostudio.idea.terminal.ui.components.SessionTabBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,9 +50,15 @@ import com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalView
 fun TerminalApplicationScreen(
     viewModel: TerminalApplicationViewModel,
     onOpenSettings: () -> Unit = {},
+    onExitRequested: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
+    LaunchedEffect(viewModel) {
+        viewModel.effects.collect { effect ->
+            if (effect == TerminalUiEffect.ExitRequested) onExitRequested()
+        }
+    }
     var renameSessionId by remember { mutableStateOf<String?>(null) }
     var renameSessionTitle by remember { mutableStateOf("") }
 
