@@ -507,6 +507,7 @@ JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_creat
 
     if (setpgid(pid, pid) != 0 && errno != EACCES && errno != ESRCH) {
         kill(pid, SIGKILL);
+        while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) { }
         close_pipe_set(pipes);
         free(argv[0]);
         for (size_t item = 1; item <= argument_count; ++item) free(argv[item]);
@@ -525,6 +526,7 @@ JNIEXPORT jintArray JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_creat
     if (result != NULL) (*env)->SetIntArrayRegion(env, result, 0, 4, descriptors);
     if (result == NULL || (*env)->ExceptionCheck(env)) {
         kill(-pid, SIGKILL);
+        while (waitpid(pid, NULL, 0) < 0 && errno == EINTR) { }
         close(pipes[0][1]);
         close(pipes[1][0]);
         close(pipes[2][0]);
