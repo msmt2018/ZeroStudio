@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.RootfsEnvironmentSnapshot
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallStatus
 import com.zerostudio.idea.terminal.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
@@ -38,7 +39,7 @@ class TerminalSessionEnvironmentFactory(context: Context) {
         defaultShell: Int,
     ): TerminalSessionEnvironment = withContext(Dispatchers.IO) {
         require(sessionId.isNotBlank()) { "Terminal session id cannot be blank" }
-        require(rootfs.verified && rootfs.status.name == "INSTALLED") {
+        require(rootfs.verified && rootfs.status == RootfsInstallStatus.INSTALLED) {
             "Only a verified installed Rootfs can receive a terminal environment"
         }
 
