@@ -3,13 +3,17 @@
  */
 package com.zerostudio.idea.ui.screens.startup
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 
 @Composable
 fun StartupLoadingScreen() {
@@ -23,9 +27,9 @@ fun StartupLoadingScreen() {
 
 @Composable
 fun StartupMessageScreen(title: String, message: String) {
-  androidx.compose.foundation.layout.Column(
-    modifier = Modifier.fillMaxSize().androidxComposePadding(),
-    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+  Column(
+    modifier = Modifier.fillMaxSize().padding(24.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
     horizontalAlignment = Alignment.CenterHorizontally
   ) {
     Text(title, style = MaterialTheme.typography.titleLarge)
