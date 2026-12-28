@@ -61,7 +61,7 @@ class ProotBackend(
                 "/apex", "/odm", "/product", "/system", "/system_ext", "/vendor",
                 "/linkerconfig/ld.config.txt", "/linkerconfig/com.android.art/ld.config.txt",
                 "/plat_property_contexts", "/property_contexts", "/sdcard", "/storage",
-                "/dev", "/data", "/proc", "/sys",
+                "/dev", "/proc", "/sys",
             ).forEach { if (File(it).exists()) args.addAll(listOf("-b", it)) }
             args.addAll(listOf("-b", "/dev/urandom:/dev/random"))
             val devEnvironment = File(prefix, "dev-environment")
