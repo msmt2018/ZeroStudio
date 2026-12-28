@@ -1,0 +1,369 @@
+package com.zerostudio.idea.actions.compose.menubar.components
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import com.zerostudio.idea.actions.compose.ActionIconContent
+import com.zerostudio.idea.actions.compose.components.ActionCheckboxMenuItem
+import com.zerostudio.idea.actions.compose.components.ActionMenuItem
+import com.zerostudio.idea.actions.compose.components.ActionRadioMenuItem
+import com.zerostudio.idea.actions.compose.components.ActionSubmenuItem
+import com.zerostudio.idea.actions.compose.components.ActionSwitchMenuItem
+import com.zerostudio.idea.actions.compose.menubar.interaction.CascadingMenuState
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
+import com.zerostudio.idea.actions.core.model.ActionDefinition
+import com.zerostudio.idea.actions.core.model.ActionNodeId
+import com.zerostudio.idea.actions.core.model.ActionPresentationKind
+import com.zerostudio.idea.actions.core.model.ActionSurface
+import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
+import com.zerostudio.idea.actions.core.tree.DynamicGroupContinuation
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+
+/**
+ * Desktop-style menu bar backed by resolved Actions Core snapshots.
+ *
+ * Root and child popups are independent Popup windows. Every submenu remains rendered alongside
+ * its parent while open; nested navigation is not implemented as a drill-down replacement screen.
+ */
+@Composable
+fun ActionMenuBar(
+    menus: List<ActionMenuBarMenuDefinition>,
+    snapshots: Map<ActionMenuBarMenuDefinition, ActionTreeSnapshot>,
+    onAction: (ActionMenuBarMenuDefinition, ResolvedActionTreeNode.Action) -> Unit,
+    modifier: Modifier = Modifier,
+    iconContent: ActionIconContent? = null,
+    onLoadMore: ((ActionMenuBarMenuDefinition, ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
+    shortcutLabel: ((ActionDefinition) -> String?)? = null,
+    header: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
+    footer: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
+) {
+    var state by remember { mutableStateOf(CascadingMenuState()) }
+    val orderedMenus = remember(menus) { menus.sortedBy(ActionMenuBarMenuDefinition::order) }
+
+    BackHandler(enabled = state.isOpen) {
+        state = state.closeDeepestOrMenu()
+    }
+
+    Row(modifier = modifier.focusGroup()) {
+        orderedMenus.forEach { menu ->
+            val interaction = remember(menu.id) { MutableInteractionSource() }
+            val hovered by interaction.collectIsHoveredAsState()
+            LaunchedEffect(hovered, state.activeMenuId, menu.id) {
+                if (hovered && state.isOpen && state.activeMenuId != menu.id) {
+                    state = state.openMenu(menu.id)
+                }
+            }
+
+            Box {
+                Text(
+                    text = menu.title,
+                    modifier = Modifier
+                        .hoverable(interaction)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                        ) { state = state.toggleMenu(menu.id) }
+                        .padding(horizontal = MenuBarHorizontalPadding, vertical = MenuBarVerticalPadding),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (state.activeMenuId == menu.id) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                )
+
+                if (state.activeMenuId == menu.id) {
+                    val snapshot = snapshots[menu]
+                    if (snapshot != null) {
+                        Popup(
+                            popupPositionProvider = CascadingPopupPositionProvider,
+                            onDismissRequest = { state = state.closed() },
+                            properties = PopupProperties(focusable = true),
+                        ) {
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                tonalElevation = MenuBarPopupElevation,
+                                shadowElevation = MenuBarPopupElevation,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .focusGroup()
+                                        .onPreviewKeyEvent { event ->
+                                            if (event.type == KeyEventType.KeyDown &&
+                                                event.key == Key.Escape
+                                            ) {
+                                                state = state.closeDeepestOrMenu()
+                                                true
+                                            } else {
+                                                false
+                                            }
+                                        }
+                                        .padding(vertical = MenuBarPopupVerticalPadding),
+                                ) {
+                                    header?.invoke(this, menu)
+                                    CascadingMenuNodes(
+                                        nodes = snapshot.nodes,
+                                        path = emptyList(),
+                                        state = state,
+                                        onStateChange = { state = it },
+                                        onAction = { action ->
+                                            onAction(menu, action)
+                                            if (action.definition.presentationKind !=
+                                                ActionPresentationKind.CHECKBOX_MENU_ITEM &&
+                                                action.definition.presentationKind !=
+                                                ActionPresentationKind.SWITCH_MENU_ITEM
+                                            ) {
+                                                state = state.closed()
+                                            }
+                                        },
+                                        iconContent = iconContent,
+                                        shortcutLabel = shortcutLabel,
+                                        onLoadMore = { nodeId, continuation ->
+                                            onLoadMore?.invoke(menu, nodeId, continuation)
+                                        },
+                                    )
+                                    footer?.invoke(this, menu)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CascadingMenuNodes(
+    nodes: List<ResolvedActionTreeNode>,
+    path: List<ActionNodeId>,
+    state: CascadingMenuState,
+    onStateChange: (CascadingMenuState) -> Unit,
+    onAction: (ResolvedActionTreeNode.Action) -> Unit,
+    iconContent: ActionIconContent?,
+    shortcutLabel: ((ActionDefinition) -> String?)?,
+    onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
+    ancestorsEnabled: Boolean = true,
+) {
+    nodes.forEach { node ->
+        when (node) {
+            is ResolvedActionTreeNode.Action -> {
+                if (node.state.visible) {
+                    val dispatch = { onAction(node) }
+                    when (node.definition.presentationKind) {
+                        ActionPresentationKind.CHECKBOX_MENU_ITEM -> ActionCheckboxMenuItem(
+                            node = node,
+                            onClick = dispatch,
+                            ancestorsEnabled = ancestorsEnabled,
+                            surface = ActionSurface.DROPDOWN_MENU,
+                            iconContent = iconContent,
+                            shortcutLabel = shortcutLabel,
+                        )
+                        ActionPresentationKind.RADIO_MENU_ITEM -> ActionRadioMenuItem(
+                            node = node,
+                            onClick = dispatch,
+                            ancestorsEnabled = ancestorsEnabled,
+                            surface = ActionSurface.DROPDOWN_MENU,
+                            iconContent = iconContent,
+                            shortcutLabel = shortcutLabel,
+                        )
+                        ActionPresentationKind.SWITCH_MENU_ITEM -> ActionSwitchMenuItem(
+                            node = node,
+                            onClick = dispatch,
+                            ancestorsEnabled = ancestorsEnabled,
+                            surface = ActionSurface.DROPDOWN_MENU,
+                            iconContent = iconContent,
+                            shortcutLabel = shortcutLabel,
+                        )
+                        else -> ActionMenuItem(
+                            node = node,
+                            onClick = dispatch,
+                            ancestorsEnabled = ancestorsEnabled,
+                            surface = ActionSurface.DROPDOWN_MENU,
+                            iconContent = iconContent,
+                            shortcutLabel = shortcutLabel,
+                        )
+                    }
+                }
+            }
+            is ResolvedActionTreeNode.Group -> {
+                if (node.title != null) {
+                    Text(
+                        text = node.title,
+                        modifier = Modifier.padding(
+                            horizontal = MenuBarGroupHorizontalPadding,
+                            vertical = MenuBarGroupVerticalPadding,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                CascadingMenuNodes(
+                    nodes = node.children,
+                    path = path,
+                    state = state,
+                    onStateChange = onStateChange,
+                    onAction = onAction,
+                    iconContent = iconContent,
+                    shortcutLabel = shortcutLabel,
+                    onLoadMore = onLoadMore,
+                    ancestorsEnabled = ancestorsEnabled && node.enabled,
+                )
+                node.continuation?.let { continuation ->
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Load more") },
+                        onClick = { onLoadMore?.invoke(node.id, continuation) },
+                        enabled = ancestorsEnabled && node.enabled && onLoadMore != null,
+                    )
+                }
+            }
+            is ResolvedActionTreeNode.Submenu -> {
+                if (node.children.isNotEmpty()) {
+                    val submenuPath = path + node.id
+                    val interaction = remember(node.id, path) { MutableInteractionSource() }
+                    val hovered by interaction.collectIsHoveredAsState()
+                    val expanded = state.isSubmenuOpen(submenuPath)
+
+                    LaunchedEffect(hovered, state, submenuPath) {
+                        if (hovered && ancestorsEnabled && node.enabled && !expanded) {
+                            onStateChange(state.openSubmenu(path, node.id))
+                        }
+                    }
+
+                    Box(modifier = Modifier.hoverable(interaction)) {
+                        ActionSubmenuItem(
+                            node = node,
+                            onOpen = {
+                                onStateChange(
+                                    if (expanded) state.closeSubmenu(node.id)
+                                    else state.openSubmenu(path, node.id),
+                                )
+                            },
+                            ancestorsEnabled = ancestorsEnabled,
+                            expanded = expanded,
+                            trailingContent = {
+                                Text(
+                                    text = if (expanded) "›" else "›",
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                        )
+
+                        if (expanded) {
+                            Popup(
+                                popupPositionProvider = CascadingPopupPositionProvider,
+                                onDismissRequest = {
+                                    onStateChange(state.closeSubmenu(node.id))
+                                },
+                                properties = PopupProperties(focusable = false),
+                            ) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    tonalElevation = MenuBarPopupElevation,
+                                    shadowElevation = MenuBarPopupElevation,
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .focusGroup()
+                                            .padding(vertical = MenuBarPopupVerticalPadding),
+                                    ) {
+                                        CascadingMenuNodes(
+                                            nodes = node.children,
+                                            path = submenuPath,
+                                            state = state,
+                                            onStateChange = onStateChange,
+                                            onAction = onAction,
+                                            iconContent = iconContent,
+                                            shortcutLabel = shortcutLabel,
+                                            onLoadMore = onLoadMore,
+                                            ancestorsEnabled = ancestorsEnabled && node.enabled,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            is ResolvedActionTreeNode.Separator ->
+                androidx.compose.material3.HorizontalDivider()
+            is ResolvedActionTreeNode.Header ->
+                Text(
+                    text = node.title,
+                    modifier = Modifier.padding(
+                        horizontal = MenuBarGroupHorizontalPadding,
+                        vertical = MenuBarGroupVerticalPadding,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+        }
+    }
+}
+
+/** Places child menus to the logical forward side and flips when the window edge is reached. */
+private object CascadingPopupPositionProvider : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val forwardX = if (layoutDirection == LayoutDirection.Ltr) {
+            anchorBounds.right
+        } else {
+            anchorBounds.left - popupContentSize.width
+        }
+        val backwardX = if (layoutDirection == LayoutDirection.Ltr) {
+            anchorBounds.left - popupContentSize.width
+        } else {
+            anchorBounds.right
+        }
+        val preferredFits = forwardX >= 0 &&
+            forwardX + popupContentSize.width <= windowSize.width
+        val x = (if (preferredFits) forwardX else backwardX)
+            .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+        val y = anchorBounds.top.coerceIn(
+            0,
+            (windowSize.height - popupContentSize.height).coerceAtLeast(0),
+        )
+        return IntOffset(x, y)
+    }
+}
+
+private val MenuBarHorizontalPadding = androidx.compose.ui.unit.Dp(12f)
+private val MenuBarVerticalPadding = androidx.compose.ui.unit.Dp(8f)
+private val MenuBarGroupHorizontalPadding = androidx.compose.ui.unit.Dp(16f)
+private val MenuBarGroupVerticalPadding = androidx.compose.ui.unit.Dp(6f)
+private val MenuBarPopupVerticalPadding = androidx.compose.ui.unit.Dp(6f)
+private val MenuBarPopupElevation = androidx.compose.ui.unit.Dp(6f)
