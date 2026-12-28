@@ -151,54 +151,123 @@ public final class TerminalSession extends TerminalOutput {
         if (processOutput == null || processInput == null || control == null) {
             throw new IllegalArgumentException("External PTY streams and control must not be null");
         }
-        mExternalProcess = true;
-        mProcessExitGate.reset();
-        mExternalOutput = processOutput;
-        mExternalInput = processInput;
-        mExternalPtyControl = control;
-        mShellPid = processId;
-        mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
-        mClient.setTerminalShellPid(this, mShellPid);
+        if (mStartupFailed || mResourcesCleanedUp) {
+            throw new IllegalStateException("Terminal session startup has already failed or been cleaned up");
+        }
 
-        Thread inputReader = new Thread("TermSessionExternalInputReader[pid=" + processId + "]") {
-            @Override
-            public void run() {
-                try (InputStream input = processOutput) {
+        boolean inputReaderStarted = false;
+        boolean outputWriterStarted = false;
+        try {
+            mExternalProcess = true;
+            mProcessExitGate.reset();
+            mExternalOutput = processOutput;
+            mExternalInput = processInput;
+            mExternalPtyControl = control;
+            mShellPid = processId;
+            TerminalEmulator emulator = new TerminalEmulator(
+                    this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+            mEmulator = emulator;
+            mClient.setTerminalShellPid(this, processId);
+
+            Thread inputReader = new Thread("TermSessionExternalInputReader[pid=" + processId + "]") {
+                @Override
+                public void run() {
+                    try (InputStream input = processOutput) {
+                        byte[] buffer = new byte[4096];
+                        while (true) {
+                            int read = input.read(buffer);
+                            if (read < 0) return;
+                            if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) return;
+                            mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
+                        }
+                    } catch (IOException ignored) {
+                        // Runtime session shutdown closes the stream to unblock this reader.
+                    } finally {
+                        markInputReaderReachedEof();
+                    }
+                }
+            };
+            mInputReaderThread = inputReader;
+            inputReader.start();
+            inputReaderStarted = true;
+
+            Thread outputWriter = new Thread("TermSessionExternalOutputWriter[pid=" + processId + "]") {
+                @Override
+                public void run() {
                     byte[] buffer = new byte[4096];
-                    while (true) {
-                        int read = input.read(buffer);
-                        if (read < 0) return;
-                        if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) return;
-                        mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
+                    try (OutputStream output = processInput) {
+                        while (true) {
+                            int count = mTerminalToProcessIOQueue.read(buffer, true);
+                            if (count < 0) return;
+                            output.write(buffer, 0, count);
+                            output.flush();
+                        }
+                    } catch (IOException ignored) {
+                        // Runtime session shutdown closes the stream and queue.
                     }
-                } catch (IOException ignored) {
-                    // Runtime session shutdown closes the stream to unblock this reader.
-                } finally {
-                    markInputReaderReachedEof();
                 }
-            }
-        };
-        mInputReaderThread = inputReader;
-        inputReader.start();
+            };
+            mOutputWriterThread = outputWriter;
+            outputWriter.start();
+            outputWriterStarted = true;
+        } catch (RuntimeException | Error startupFailure) {
+            rollbackExternalStartup(
+                    processId, processOutput, processInput, control,
+                    inputReaderStarted, outputWriterStarted);
+            throw startupFailure;
+        }
+    }
 
-        Thread outputWriter = new Thread("TermSessionExternalOutputWriter[pid=" + processId + "]") {
+    /**
+     * Rolls back a partially initialized Runtime-owned PTY without joining workers
+     * on the caller thread. The control endpoint remains the process owner.
+     */
+    private void rollbackExternalStartup(
+            int processId,
+            InputStream processOutput,
+            OutputStream processInput,
+            ExternalPtyControl control,
+            boolean inputReaderStarted,
+            boolean outputWriterStarted) {
+        mStartupRollback = true;
+        mStartupFailed = true;
+        mResourcesCleanedUp = true;
+        mShellPid = -1;
+        mShellExitStatus = 127;
+        mEmulator = null;
+        mMainThreadHandler.removeMessages(MSG_NEW_INPUT);
+        mMainThreadHandler.removeMessages(MSG_PROCESS_EXITED);
+
+        mTerminalToProcessIOQueue.close();
+        mProcessToTerminalIOQueue.close();
+        mExternalOutput = null;
+        mExternalInput = null;
+        mExternalPtyControl = null;
+        closeQuietly(processOutput);
+        closeQuietly(processInput);
+        try {
+            control.terminate();
+        } catch (RuntimeException ignored) {
+            // Preserve the original startup failure; the Runtime owner handles process recovery.
+        }
+
+        final Thread inputReader = mInputReaderThread;
+        final Thread outputWriter = mOutputWriterThread;
+        final boolean joinInputReader = inputReaderStarted;
+        final boolean joinOutputWriter = outputWriterStarted;
+        Thread reaper = new Thread("TermSessionExternalStartupRollback[pid=" + processId + "]") {
             @Override
             public void run() {
-                byte[] buffer = new byte[4096];
-                try (OutputStream output = processInput) {
-                    while (true) {
-                        int count = mTerminalToProcessIOQueue.read(buffer, true);
-                        if (count < 0) return;
-                        output.write(buffer, 0, count);
-                        output.flush();
-                    }
-                } catch (IOException ignored) {
-                    // Runtime session shutdown closes the stream and queue.
+                if (joinInputReader && inputReader != null) joinUninterruptibly(inputReader);
+                if (joinOutputWriter && outputWriter != null) joinUninterruptibly(outputWriter);
+                synchronized (TerminalSession.this) {
+                    if (mInputReaderThread == inputReader) mInputReaderThread = null;
+                    if (mOutputWriterThread == outputWriter) mOutputWriterThread = null;
                 }
             }
         };
-        mOutputWriterThread = outputWriter;
-        outputWriter.start();
+        reaper.setDaemon(true);
+        reaper.start();
     }
 
     /** Completes an externally-owned process after all bytes preceding stream EOF are queued. */
