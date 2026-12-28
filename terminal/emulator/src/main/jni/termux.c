@@ -189,6 +189,15 @@ JNIEXPORT jint JNICALL Java_com_zerostudio_idea_terminal_terminal_JNI_createSubp
         free(envp);
     }
 
+    if ((*env)->ExceptionCheck(env)) {
+        if (ptm >= 0) close(ptm);
+        if (procId > 0) {
+            kill(procId, SIGKILL);
+            while (waitpid((pid_t) procId, NULL, 0) < 0 && errno == EINTR) { }
+        }
+        return ptm;
+    }
+
     int* pProcId = (int*) (*env)->GetPrimitiveArrayCritical(env, processIdArray, NULL);
     if (!pProcId) {
         if (ptm >= 0) close(ptm);
