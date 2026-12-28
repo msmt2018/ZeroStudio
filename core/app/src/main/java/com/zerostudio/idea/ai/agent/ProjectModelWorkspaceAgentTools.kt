@@ -13,7 +13,6 @@ import com.zerostudio.idea.projects.GradleProject
 import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.projects.IWorkspace
 import com.zerostudio.idea.projects.ModuleProject
-import com.zerostudio.idea.utils.SourceClassTrie
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -129,7 +128,7 @@ class ProjectModelWorkspaceAgentTools(
             return module.compileJavaSourceClasses.findSource(file) != null
         }
 
-        protected fun readBounded(file: Path, limit: Int): ByteArray? {
+        protected suspend fun readBounded(file: Path, limit: Int): ByteArray? {
             val output = ByteArrayOutputStream(minOf(limit, 16 * 1024))
             FileManager.getInputStream(file).use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -322,14 +321,14 @@ class ProjectModelWorkspaceAgentTools(
             var scannedBytes = 0L
             var truncated = false
 
-            modules(workspace).forEach { module ->
+            modules(workspace).forEach moduleLoop@{ module ->
                 module.compileJavaSourceClasses.allSources().forEach sourceLoop@{ source ->
                     currentCoroutineContext().ensureActive()
                     val file = source.file.toFile().canonicalFile.toPath()
                     if (!file.startsWith(root) || !file.startsWith(searchRoot)) return@sourceLoop
                     if (scannedFiles >= MAX_SEARCH_FILES || scannedBytes >= MAX_SEARCH_TOTAL_BYTES || matches.size >= limit) {
                         truncated = true
-                        return@forEach
+                        return@moduleLoop
                     }
                     scannedFiles++
                     val remaining = (MAX_SEARCH_TOTAL_BYTES - scannedBytes).coerceAtLeast(0L).toInt()
