@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import com.zerostudio.idea.actions.compose.components.ActionRadioMenuItem
 import com.zerostudio.idea.actions.compose.components.ActionSubmenuItem
 import com.zerostudio.idea.actions.compose.components.ActionSwitchMenuItem
 import com.zerostudio.idea.actions.compose.menubar.interaction.CascadingMenuState
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionNodeId
@@ -66,6 +68,7 @@ fun ActionMenuBar(
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
     header: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
     footer: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
+    auxiliaryEntries: Map<ActionMenuBarMenuId, List<ActionMenuBarAuxiliaryEntry>> = emptyMap(),
 ) {
     var state by remember { mutableStateOf(CascadingMenuState()) }
     val orderedMenus = remember(menus) { menus.sortedBy(ActionMenuBarMenuDefinition::order) }
@@ -136,6 +139,7 @@ fun ActionMenuBar(
                                     CascadingMenuNodes(
                                         nodes = snapshot.nodes,
                                         path = emptyList(),
+                                        auxiliaryEntries = auxiliaryEntries[menu.id].orEmpty(),
                                         state = state,
                                         onStateChange = { state = it },
                                         onAction = { action ->
@@ -169,6 +173,7 @@ fun ActionMenuBar(
 private fun CascadingMenuNodes(
     nodes: List<ResolvedActionTreeNode>,
     path: List<ActionNodeId>,
+    auxiliaryEntries: List<ActionMenuBarAuxiliaryEntry>,
     state: CascadingMenuState,
     onStateChange: (CascadingMenuState) -> Unit,
     onAction: (ResolvedActionTreeNode.Action) -> Unit,
@@ -177,7 +182,18 @@ private fun CascadingMenuNodes(
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     ancestorsEnabled: Boolean = true,
 ) {
+    val localEntries = auxiliaryEntries
+        .filter { it.parentPath == path }
+        .sortedBy(ActionMenuBarAuxiliaryEntry::order)
+    var auxiliaryIndex = 0
+
     nodes.forEach { node ->
+        while (auxiliaryIndex < localEntries.size &&
+            localEntries[auxiliaryIndex].order <= node.order
+        ) {
+            RenderAuxiliaryMenuEntry(localEntries[auxiliaryIndex])
+            auxiliaryIndex += 1
+        }
         when (node) {
             is ResolvedActionTreeNode.Action -> {
                 if (node.state.visible) {
@@ -233,6 +249,7 @@ private fun CascadingMenuNodes(
                 CascadingMenuNodes(
                     nodes = node.children,
                     path = path,
+                    auxiliaryEntries = auxiliaryEntries,
                     state = state,
                     onStateChange = onStateChange,
                     onAction = onAction,
@@ -303,6 +320,7 @@ private fun CascadingMenuNodes(
                                         CascadingMenuNodes(
                                             nodes = node.children,
                                             path = submenuPath,
+                                            auxiliaryEntries = auxiliaryEntries,
                                             state = state,
                                             onStateChange = onStateChange,
                                             onAction = onAction,
@@ -331,6 +349,49 @@ private fun CascadingMenuNodes(
                     color = MaterialTheme.colorScheme.primary,
                 )
         }
+    }
+
+    while (auxiliaryIndex < localEntries.size) {
+        RenderAuxiliaryMenuEntry(localEntries[auxiliaryIndex])
+        auxiliaryIndex += 1
+    }
+}
+
+@Composable
+private fun RenderAuxiliaryMenuEntry(entry: ActionMenuBarAuxiliaryEntry) {
+    when (entry) {
+        is ActionMenuBarAuxiliaryEntry.Text -> Text(
+            text = entry.text,
+            modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        is ActionMenuBarAuxiliaryEntry.Status -> Text(
+            text = entry.text,
+            modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = when (entry.tone) {
+                ActionMenuBarAuxiliaryEntry.Status.Tone.NEUTRAL ->
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                ActionMenuBarAuxiliaryEntry.Status.Tone.INFO ->
+                    MaterialTheme.colorScheme.primary
+                ActionMenuBarAuxiliaryEntry.Status.Tone.SUCCESS ->
+                    MaterialTheme.colorScheme.tertiary
+                ActionMenuBarAuxiliaryEntry.Status.Tone.WARNING ->
+                    MaterialTheme.colorScheme.error
+                ActionMenuBarAuxiliaryEntry.Status.Tone.ERROR ->
+                    MaterialTheme.colorScheme.error
+            },
+        )
+        is ActionMenuBarAuxiliaryEntry.TextField -> OutlinedTextField(
+            value = entry.value,
+            onValueChange = entry.onValueChange,
+            modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
+            enabled = entry.enabled,
+            singleLine = entry.singleLine,
+            label = entry.label?.let { value -> { Text(value) } },
+            placeholder = entry.placeholder?.let { value -> { Text(value) } },
+        )
+        is ActionMenuBarAuxiliaryEntry.Custom -> entry.content()
     }
 }
 
