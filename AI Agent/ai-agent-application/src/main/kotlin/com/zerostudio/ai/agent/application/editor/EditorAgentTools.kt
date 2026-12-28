@@ -24,7 +24,7 @@ import kotlinx.serialization.json.put
 @JvmInline
 value class AgentEditorDocumentId(val value: String) {
     init {
-        require(value.isNotBlank() && value.length <= 256)
+        require(value.isNotBlank() && value.length <= 4_096)
     }
 }
 
