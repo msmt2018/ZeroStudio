@@ -39,6 +39,7 @@ import com.zerostudio.idea.common.compose.theme.ZeroStudioOnboardingTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
 import com.zerostudio.idea.common.compose.theme.rememberZeroStudioThemeSettings
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostUiState
+import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
@@ -55,7 +56,8 @@ fun OnboardingFlowScreen(
   onExit: () -> Unit,
   onClearCompletionError: () -> Unit,
   onStepChanged: (String) -> Unit,
-  onStepCompleted: (String) -> Unit
+  onStepCompleted: (String) -> Unit,
+  onToolchainOptionsChanged: (ToolchainInstallOptions) -> Unit
 ) {
   val context = LocalContext.current
   val themeSettings = rememberZeroStudioThemeSettings()
@@ -89,18 +91,24 @@ fun OnboardingFlowScreen(
   val scope = rememberCoroutineScope()
   var selectedToolchainOptions by remember {
     mutableStateOf(
-      ToolchainInstallOptions(
-        jdkVersion = SdkmanJavaCatalog.DEFAULT_IDENTIFIER,
-        sdkApi = "35",
-        buildTools = "35.0.0",
-        ndkRevision = "27.2.12479018",
-        cmakeRevision = "3.30.5",
-        installGit = true,
-        installSsh = true,
-        applyNdkFix = false,
-        applyCmakePatch = false
-      )
+      hostState.toolchainSelection?.toToolchainInstallOptions()
+        ?: ToolchainInstallOptions(
+          jdkVersion = SdkmanJavaCatalog.DEFAULT_IDENTIFIER,
+          sdkApi = "35",
+          buildTools = "35.0.0",
+          ndkRevision = "27.2.12479018",
+          cmakeRevision = "3.30.5",
+          installGit = true,
+          installSsh = true,
+          applyNdkFix = false,
+          applyCmakePatch = false
+        )
     )
+  }
+  LaunchedEffect(hostState.toolchainSelection) {
+    hostState.toolchainSelection?.let { selection ->
+      selectedToolchainOptions = selection.toToolchainInstallOptions()
+    }
   }
   var telemetryLabel by rememberSaveable { mutableStateOf("Haptic Ready") }
   LaunchedEffect(telemetryLabel) {
@@ -195,6 +203,7 @@ fun OnboardingFlowScreen(
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
                   onNext = { options ->
                     selectedToolchainOptions = options
+                    onToolchainOptionsChanged(options)
                     onStepCompleted("toolchain")
                     scope.launch { pagerState.animateScrollToPage(4) }
                   },
@@ -221,3 +230,15 @@ fun OnboardingFlowScreen(
     }
   }
 }
+private fun OnboardingToolchainSelection.toToolchainInstallOptions() =
+  ToolchainInstallOptions(
+    jdkVersion = jdkVersion,
+    sdkApi = sdkApi,
+    buildTools = buildTools,
+    ndkRevision = ndkRevision,
+    cmakeRevision = cmakeRevision,
+    installGit = installGit,
+    installSsh = installSsh,
+    applyNdkFix = applyNdkFix,
+    applyCmakePatch = applyCmakePatch
+  )
