@@ -42,10 +42,16 @@ data class OnboardingProgress(
 data class InstallationIntegrity(
   val metadataValid: Boolean = false,
   val requiredComponentsRegistered: Boolean = false,
-  val integrityVersion: Int = 1
+  val integrityVersion: Int = CURRENT_VERSION
 ) {
   val isValid: Boolean
-    get() = metadataValid && requiredComponentsRegistered
+    get() = metadataValid &&
+      requiredComponentsRegistered &&
+      integrityVersion == CURRENT_VERSION
+
+  companion object {
+    const val CURRENT_VERSION = 1
+  }
 }
 
 data class InstallationFailure(
