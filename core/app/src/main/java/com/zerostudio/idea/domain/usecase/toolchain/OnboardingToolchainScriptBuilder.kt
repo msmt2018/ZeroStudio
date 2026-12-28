@@ -48,7 +48,8 @@ object OnboardingToolchainScriptBuilder {
       appendLine("PROGRESS_MARKER=" + shellQuote(progressMarker))
       appendLine("rm -f \"" + d + "SUCCESS_MARKER\" \"" + d + "ERROR_MARKER\"")
       appendLine("printf '0.05\\n' > \"" + d + "PROGRESS_MARKER\"")
-      appendLine("trap 'status=" + d + "?; printf \"%s\\n\" \"" + d + "status\" > \"" + d + "ERROR_MARKER\"; exit \"" + d + "status\"' ERR")
+      appendLine("printf '__ZEROSTUDIO_PROGRESS__:0.05\\n'")
+      appendLine("trap 'status=" + d + "?; printf \"%s\\n\" \"" + d + "status\" > \"" + d + "ERROR_MARKER\"; printf \"__ZEROSTUDIO_ERROR__:%s\\n\" \"" + d + "status\" >&2; exit \"" + d + "status\"' ERR")
       appendLine("mkdir -p \"" + d + "ANDROID_HOME/.temp\" \"" + d + "ANDROID_HOME/build-tools\" \"" + d + "ANDROID_HOME/ndk\" \"" + d + "ANDROID_HOME/cmake\" \"" + d + "ANDROID_HOME/cmdline-tools\"")
       appendLine("echo '[jdk] Preparing SDKMAN!'")
       appendLine("if [ ! -s \"" + d + "SDKMAN_DIR/bin/sdkman-init.sh\" ]; then curl -fsSL 'https://get.sdkman.io?ci=true&rcupdate=false' | bash; fi")
@@ -59,6 +60,7 @@ object OnboardingToolchainScriptBuilder {
       appendLine("printf '%s\\n' " + shellQuote(options.jdkVersion) + " > \"" + d + "SDKMAN_DIR/java-selected.txt\"")
       appendLine("java -version")
       appendLine("printf '0.20\\n' > \"" + d + "PROGRESS_MARKER\"")
+      appendLine("printf '__ZEROSTUDIO_PROGRESS__:0.20\\n'")
 
       appendLine("install_component() {")
       appendLine("  local component=\"" + d + "1\" revision=\"" + d + "2\" url=\"" + d + "3\"")
@@ -104,6 +106,7 @@ object OnboardingToolchainScriptBuilder {
           "printf '%s\\n' " + shellQuote(String.format(Locale.ROOT, "%.3f", progress)) +
             " > \"" + d + "PROGRESS_MARKER\""
         )
+        appendLine("printf '__ZEROSTUDIO_PROGRESS__:%s\\n' " + shellQuote(String.format(Locale.ROOT, "%.3f", progress)))
       }
 
       if (options.applyNdkFix) {
@@ -146,6 +149,7 @@ object OnboardingToolchainScriptBuilder {
       appendLine("test -d \"" + d + "ANDROID_HOME/cmake/" + options.cmakeRevision + "\"")
       appendLine("test -x \"" + d + "JAVA_HOME/bin/java\"")
       appendLine("printf '1.0\\n' > \"" + d + "PROGRESS_MARKER\"")
+      appendLine("printf '__ZEROSTUDIO_PROGRESS__:1.0\\n'")
       appendLine("touch \"" + d + "SUCCESS_MARKER\"")
       appendLine("echo '[done] RootFS, SDKMAN JDK, Android SDK, NDK and CMake are ready'")
     }
