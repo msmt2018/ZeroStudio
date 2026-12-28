@@ -52,6 +52,7 @@ import javax.inject.Provider
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -163,6 +164,10 @@ class IDEApplication : BaseApplication() {
     flowEventScope.launch(Dispatchers.Default) {
       try {
         startFlowEventRuntime()
+      } catch (cancelled: CancellationException) {
+        closeFlowEventRuntime()
+        flowEventRuntimeStartRequested.set(false)
+        throw cancelled
       } catch (failure: Throwable) {
         closeFlowEventRuntime()
         flowEventRuntimeStartRequested.set(false)
