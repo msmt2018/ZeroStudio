@@ -96,6 +96,8 @@ class TerminalSessionEnvironmentFactory(context: Context) {
         base["TERMIX_ROOTFS_HOME"] = guestHome
         base["TERMIX_SHELL"] = shell
         base["TERMIX_ENV_FILE"] = environmentPath
+        base["ANDROIDIDE_DEV_ENV_HOME"] = "/opt/zerostudio"
+        base["ANDROIDIDE_SDKMAN_DIR"] = "/opt/zerostudio/sdkman"
         base["SDKMAN_DIR"] = "/opt/zerostudio/sdkman"
         base["SDKMAN_INIT_SCRIPT"] = "/opt/zerostudio/sdkman/bin/sdkman-init.sh"
 
