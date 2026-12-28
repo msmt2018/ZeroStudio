@@ -4,6 +4,7 @@
 |---|---|---|
 | `:ai-agent:api` | Stable run, event, tool, permission and model gateway contracts | Pure Kotlin/JVM |
 | `:ai-agent:agent-runtime` | Bounded model/tool loop, permission gate, approvals, run events and persistence SPI | Pure Kotlin/JVM |
+| `:ai-agent:planner` | Validated planning and evidence-based evaluation SPIs | Pure Kotlin/JVM |
 | `:ai-agent:provider-api` | Provider profiles, protocol, model discovery and credential resolver contracts | Pure Kotlin/JVM |
 | `:ai-agent:credential` | Opaque credential references, AES-GCM vault and refresh resolver | Pure Kotlin/JVM |
 | `:ai-agent:credential-android` | Android Keystore key management and AtomicFile ciphertext persistence | Android library |
