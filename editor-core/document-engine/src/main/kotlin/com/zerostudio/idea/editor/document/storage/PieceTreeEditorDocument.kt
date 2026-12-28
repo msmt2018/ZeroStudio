@@ -264,7 +264,7 @@ class PieceTreeEditorDocument(
       }
       val nextVersion = DocumentVersion(Math.addExact(currentVersion.value, 1L))
       val internalStorageVersion = storage.version
-      val receipt = storage.applyByteEdits(
+      storage.applyByteEdits(
         expectedVersion = internalStorageVersion,
         edits = transaction.edits,
       ) ?: return EditApplyResult.VersionConflict(
