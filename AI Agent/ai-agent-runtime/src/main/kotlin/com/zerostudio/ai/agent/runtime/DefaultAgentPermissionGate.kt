@@ -9,6 +9,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 @Serializable
 data class AgentPermissionProfile(
@@ -97,7 +98,11 @@ class DefaultAgentPermissionGate(
     private val approvalIdFactory: () -> String = { UUID.randomUUID().toString() },
 ) : AgentPermissionGate {
 
+    private val pendingApprovals = ConcurrentHashMap<String, PendingApproval>()
+
     override suspend fun evaluate(request: AgentPermissionRequest): AgentPermissionResult {
+        val now = clock().coerceAtLeast(1L)
+        pendingApprovals.entries.removeIf { it.value.expiresAtEpochMillis <= now }
         val profile = profiles.find(request.permissionProfileId)
         val decision = if (profile == null) {
             denied("PROFILE_NOT_FOUND", "Permission profile was not found")
@@ -118,6 +123,30 @@ class DefaultAgentPermissionGate(
             )
         )
         return decision.result
+    }
+
+    override suspend fun recordApproval(approvalId: String, approved: Boolean, reason: String?) {
+        val pending = pendingApprovals.remove(approvalId) ?: return
+        val expired = clock() >= pending.expiresAtEpochMillis
+        val accepted = approved && !expired
+        val request = pending.request
+        audit.record(
+            AgentPermissionAuditRecord(
+                runId = request.runId.value,
+                invocationId = request.invocation.invocationId.value,
+                toolId = request.descriptor.id.value,
+                workspaceId = request.invocation.workspaceId,
+                requestedCapabilities = request.requestedCapabilities.toSortedSet(),
+                risk = request.descriptor.risk,
+                decision = if (accepted) AgentPermissionDecision.ALLOW else AgentPermissionDecision.DENY,
+                reasonCode = when {
+                    expired -> "APPROVAL_EXPIRED"
+                    accepted -> "USER_APPROVED"
+                    else -> "USER_REJECTED"
+                },
+                occurredAtEpochMillis = clock().coerceAtLeast(1L),
+            ),
+        )
     }
 
     private fun evaluateAgainstProfile(
@@ -162,6 +191,7 @@ class DefaultAgentPermissionGate(
             require(it.isNotBlank()) { "Approval ID factory returned a blank ID" }
         }
         val expiresAt = Math.addExact(clock(), profile.approvalTimeoutMillis)
+        pendingApprovals[approvalId] = PendingApproval(request, expiresAt)
         return Decision(
             AgentPermissionResult(
                 decision = AgentPermissionDecision.REQUIRE_APPROVAL,
@@ -177,6 +207,11 @@ class DefaultAgentPermissionGate(
     private fun denied(code: String, message: String) = Decision(
         AgentPermissionResult(AgentPermissionDecision.DENY, message),
         code,
+    )
+
+    private data class PendingApproval(
+        val request: AgentPermissionRequest,
+        val expiresAtEpochMillis: Long,
     )
 
     private data class Decision(
