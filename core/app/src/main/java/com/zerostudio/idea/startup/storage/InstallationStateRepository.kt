@@ -25,7 +25,7 @@ interface InstallationStateRepository {
 
   suspend fun recordOnboardingStep(currentStepId: String, completedStepId: String? = null): InstallationState
 
-  suspend fun updateToolchainSelection(selection: OnboardingToolchainSelection): InstallationState
+  suspend fun confirmToolchainSelection(selection: OnboardingToolchainSelection): InstallationState
 
   suspend fun markOnboardingInterrupted(failure: InstallationFailure): InstallationState
 
