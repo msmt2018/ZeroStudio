@@ -85,8 +85,10 @@ class IdeAgentWorkspaceBindings(
         }
         if (!canonicalFile.startsWith(root) || canonicalFile == root) return null
 
-        val activeDocument = FileManager.getActiveDocument(canonicalFile) ?: return null
-        if (activeDocument.file.toAbsolutePath().normalize() != canonicalFile) return null
+        val activeDocument = FileManager.snapshotActiveDocuments().firstOrNull { document ->
+            runCatching { document.file.toAbsolutePath().normalize().toRealPath() == canonicalFile }
+                .getOrDefault(false)
+        } ?: return null
         return FileManagerAgentEditorDocument(
             documentId = AgentEditorDocumentId(canonicalFile.toString()),
             version = activeDocument.version.toLong(),
