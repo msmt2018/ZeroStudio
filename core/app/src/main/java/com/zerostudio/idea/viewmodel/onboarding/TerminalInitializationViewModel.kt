@@ -31,6 +31,7 @@ import java.util.UUID
 import java.io.File
 import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
 import com.zerostudio.idea.terminal.runtime.api.DeploymentTaskId
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
@@ -74,11 +75,8 @@ data class TerminalInitializationUiState(
 
 class TerminalInitializationViewModel(application: Application) : AndroidViewModel(application) {
 
-  val backends: List<OnboardingRuntimeBackend> = listOf(
-    OnboardingRuntimeBackend("proot"),
-    OnboardingRuntimeBackend("proroot"),
-    OnboardingRuntimeBackend("chroot"),
-  )
+  val backends: List<OnboardingRuntimeBackend> =
+    RootfsRuntimeBackend.available().map { backend -> OnboardingRuntimeBackend(backend.id) }
 
   private val applicationContext = application.applicationContext
   private val catalogEntries = runCatching {
