@@ -61,7 +61,9 @@ public class ByteQueueTest extends TestCase {
 			returned.set(result == -1);
 		}, "ByteQueueTest-reader");
 		reader.start();
-		assertTrue(awaitWaiting(reader));
+		boolean waiting = awaitWaiting(reader);
+		if (!waiting) queue.close();
+		assertTrue(waiting);
 		queue.close();
 		reader.join(1000);
 		assertFalse("Reader remained blocked after close", reader.isAlive());
@@ -76,7 +78,9 @@ public class ByteQueueTest extends TestCase {
 			returned.set(!queue.write(new byte[]{5}, 0, 1));
 		}, "ByteQueueTest-writer");
 		writer.start();
-		assertTrue(awaitWaiting(writer));
+		boolean waiting = awaitWaiting(writer);
+		if (!waiting) queue.close();
+		assertTrue(waiting);
 		queue.close();
 		writer.join(1000);
 		assertFalse("Writer remained blocked after close", writer.isAlive());
