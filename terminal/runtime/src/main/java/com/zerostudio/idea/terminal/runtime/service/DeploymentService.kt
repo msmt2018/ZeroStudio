@@ -11,6 +11,7 @@ import android.os.IBinder
 import android.os.Message
 import android.os.Messenger
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentCoordinator
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentLogStore
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentRequest
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
@@ -20,7 +21,6 @@ import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallationEngine
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import java.io.File
-import java.util.ArrayDeque
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -42,7 +42,7 @@ class DeploymentService : Service() {
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
     private var snapshot = DeploymentSnapshot()
-    private val deploymentLogs = ArrayDeque<String>()
+    private val deploymentLogStore by lazy { DeploymentLogStore(applicationContext) }
     @Volatile
     private var deploymentJob: Job? = null
     @Volatile
@@ -75,12 +75,7 @@ class DeploymentService : Service() {
             taskStore = taskStore,
             registerInstalledRootfs = registry::registerInstalled,
             onLog = { event ->
-                synchronized(snapshotLock) {
-                    deploymentLogs.addLast(
-                        "[${event.phase.name}] ${event.message}".take(MAX_LOG_LINE_LENGTH),
-                    )
-                    while (deploymentLogs.size > MAX_LOG_LINES) deploymentLogs.removeFirst()
-                }
+                runCatching { deploymentLogStore.append(event) }
                 updateForegroundNotification(event.phase, event.message)
             },
             initialSnapshot = snapshot,
@@ -196,10 +191,12 @@ class DeploymentService : Service() {
         bundle.putString(RuntimeIpcProtocol.KEY_MESSAGE, value.message)
         bundle.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, value.errorCode)
         bundle.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, value.errorMessage)
-        synchronized(snapshotLock) {
+        value.taskId?.let { taskId ->
+            val lines = runCatching { deploymentLogStore.readLines(taskId) }
+                .getOrDefault(emptyList())
             bundle.putStringArrayList(
                 RuntimeIpcProtocol.KEY_DEPLOYMENT_LOG_LINES,
-                ArrayList(deploymentLogs),
+                ArrayList(lines),
             )
         }
         value.progress?.let { progress ->
@@ -282,7 +279,5 @@ class DeploymentService : Service() {
     companion object {
         const val ACTION_START = "com.zerostudio.idea.terminal.runtime.action.START_DEPLOYMENT_SERVICE"
         private const val NOTIFICATION_ID = 7310
-        private const val MAX_LOG_LINES = 200
-        private const val MAX_LOG_LINE_LENGTH = 2_048
     }
 }
