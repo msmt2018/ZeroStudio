@@ -29,7 +29,7 @@ import com.google.gson.annotations.SerializedName
 import com.google.gson.reflect.TypeToken
 import com.zerostudio.idea.activities.MainActivity
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
-import com.zerostudio.idea.ui.components.terminal.RuntimeEmbeddedTerminalClient
+import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeBuildSessionFactory
 import java.io.IOException
 import java.net.SocketException
 import java.net.SocketTimeoutException
@@ -87,11 +87,10 @@ class ToolchainInstallWorker(
       rootAccessConfirmed = inputData.getBoolean(KEY_ROOT_ACCESS_CONFIRMED, false),
     )
 
-    val runtimeClient = RuntimeEmbeddedTerminalClient(applicationContext)
+    val buildSessionFactory = TerminalRuntimeBuildSessionFactory(applicationContext)
     val runtimeRepository = try {
-      OnboardingRuntimeRepository(applicationContext, runtimeClient::createBuildSession)
+      OnboardingRuntimeRepository(applicationContext, buildSessionFactory::create)
     } catch (failure: Exception) {
-      runtimeClient.close()
       return failure(failure.message ?: "Unable to initialize onboarding runtime repository.")
     }
 
@@ -209,7 +208,6 @@ class ToolchainInstallWorker(
       withContext(NonCancellable) {
         runCatching { runtimeRepository.close() }
       }
-      runtimeClient.close()
     }
   }
 
