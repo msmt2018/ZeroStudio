@@ -111,7 +111,20 @@ object RootfsCatalog {
                 // its internal single-byte buffer. Keep every decoder access
                 // on the bulk-read path, including InputStreamReader's reads.
                 BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
-                    String(brotli.readBytes(), Charsets.UTF_8)
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        var count = 0
+                        while (count < buffer.size) {
+                            val value = brotli.read()
+                            if (value < 0) break
+                            buffer[count++] = value.toByte()
+                        }
+                        if (count == 0) break
+                        output.write(buffer, 0, count)
+                        if (count < buffer.size) break
+                    }
+                    output.toString(Charsets.UTF_8.name())
                 }
             }
         }
