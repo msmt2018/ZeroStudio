@@ -1,0 +1,449 @@
+package com.zerostudio.ai.agent.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+
+/**
+ * Embedded Agent chat panel. Navigation between IDE tool windows remains the host IDE's
+ * responsibility; this component intentionally contains no drawer or tab navigation.
+ */
+@Composable
+fun AgentWorkbenchScreen(
+    state: AgentWorkbenchUiState,
+    onDraftChange: (String) -> Unit,
+    onModeChange: (AgentWorkbenchMode) -> Unit,
+    onThinkingDepthChange: (AgentThinkingDepth) -> Unit,
+    onSend: () -> Unit,
+    onCollapseEditor: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(state.messages.size) {
+        if (state.messages.isNotEmpty()) {
+            listState.animateScrollToItem(state.messages.lastIndex)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .imePadding(),
+    ) {
+        HostContextBar(state = state, onCollapseEditor = onCollapseEditor)
+        PanelHeader(subtitle = state.modelSubtitle)
+
+        when {
+            state.isLoading && state.messages.isEmpty() -> LoadingState()
+            state.errorMessage != null && state.messages.isEmpty() -> ErrorState(
+                message = state.errorMessage,
+            )
+            state.messages.isEmpty() -> EmptyState()
+            else -> LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                state = listState,
+                contentPadding = PaddingValues(AgentWorkbenchDimensions.contentPadding),
+                verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.itemSpacing),
+            ) {
+                items(state.messages, key = { it.id }) { message ->
+                    MessageItem(message = message)
+                }
+                if (state.isLoading || state.isSending) {
+                    item(key = "agent-streaming-indicator") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Start,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Agent is working",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                state.errorMessage?.let { messageText ->
+                    item(key = "agent-inline-error") {
+                        ErrorBanner(message = messageText)
+                    }
+                }
+            }
+        }
+
+        Composer(
+            state = state,
+            onDraftChange = onDraftChange,
+            onModeChange = onModeChange,
+            onThinkingDepthChange = onThinkingDepthChange,
+            onSend = onSend,
+        )
+    }
+}
+
+@Composable
+private fun HostContextBar(
+    state: AgentWorkbenchUiState,
+    onCollapseEditor: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(AgentWorkbenchDimensions.hostContextBarHeight),
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = AgentWorkbenchDimensions.contentPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val fileLabel = state.activeFileLabel ?: "No active file"
+            val lineLabel = state.cursorLine?.let { " :$it" }.orEmpty()
+            val worktreeLabel = state.worktreeLabel?.let { " · $it" }.orEmpty()
+            Text(
+                text = fileLabel + lineLabel + worktreeLabel,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            TextButton(
+                onClick = onCollapseEditor,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text("v Editor", style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelHeader(subtitle: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(AgentWorkbenchDimensions.panelHeaderHeight)
+            .padding(horizontal = AgentWorkbenchDimensions.contentPadding),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "AI Chat",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun LoadingState() {
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .padding(AgentWorkbenchDimensions.contentPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(AgentWorkbenchDimensions.itemSpacing))
+        Text(
+            text = "Loading Agent session",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun EmptyState() {
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .padding(AgentWorkbenchDimensions.contentPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "Start a task",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "Describe the change or question for your Agent.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ErrorState(message: String) {
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .padding(AgentWorkbenchDimensions.contentPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "Agent unavailable",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.error,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ErrorBanner(message: String) {
+    Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        shape = RoundedCornerShape(AgentWorkbenchDimensions.compactCorner),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Text(
+            text = message,
+            modifier = Modifier.padding(AgentWorkbenchDimensions.contentPadding),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+    }
+}
+
+@Composable
+private fun MessageItem(message: AgentWorkbenchMessage) {
+    when (message) {
+        is AgentWorkbenchMessage.User -> Card(
+            modifier = Modifier.fillMaxWidth(0.88f),
+            shape = RoundedCornerShape(AgentWorkbenchDimensions.standardCorner),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+            Column(Modifier.padding(AgentWorkbenchDimensions.contentPadding)) {
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (message.contextReferences.isNotEmpty()) {
+                    Spacer(Modifier.height(AgentWorkbenchDimensions.itemSpacing))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        message.contextReferences.take(4).forEach { reference ->
+                            AssistChip(
+                                onClick = {},
+                                label = { Text(reference, maxLines = 1) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        is AgentWorkbenchMessage.Assistant -> Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(AgentWorkbenchDimensions.standardCorner),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        ) {
+            Column(Modifier.padding(AgentWorkbenchDimensions.contentPadding)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = message.modelLabel ?: "Agent",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    message.metadataLabel?.let {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(AgentWorkbenchDimensions.itemSpacing))
+                Text(
+                    text = message.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Composer(
+    state: AgentWorkbenchUiState,
+    onDraftChange: (String) -> Unit,
+    onModeChange: (AgentWorkbenchMode) -> Unit,
+    onThinkingDepthChange: (AgentThinkingDepth) -> Unit,
+    onSend: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(AgentWorkbenchDimensions.contentPadding),
+            verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.itemSpacing),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("@Files", "@Past Chats", "@Linter", "@Docs", "@Git").forEach { reference ->
+                    AssistChip(
+                        onClick = { onDraftChange(state.draft + " " + reference + " ") },
+                        label = { Text(reference, maxLines = 1) },
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = state.draft,
+                onValueChange = onDraftChange,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = {
+                    Text("Ask Agent... @file, @linter, /multitask, /automate")
+                },
+                minLines = 1,
+                maxLines = 4,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { if (state.canSend) onSend() }),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ModePicker(selected = state.mode, onSelected = onModeChange)
+                ThinkingPicker(
+                    selected = state.thinkingDepth,
+                    onSelected = onThinkingDepthChange,
+                )
+                Spacer(Modifier.weight(1f))
+                Button(
+                    onClick = onSend,
+                    enabled = state.canSend,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text("Send")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModePicker(
+    selected: AgentWorkbenchMode,
+    onSelected: (AgentWorkbenchMode) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        TextButton(onClick = { expanded = true }) {
+            Text(selected.label, color = MaterialTheme.colorScheme.primary)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            AgentWorkbenchMode.entries.forEach { mode ->
+                DropdownMenuItem(
+                    text = { Text(mode.label) },
+                    onClick = {
+                        expanded = false
+                        onSelected(mode)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThinkingPicker(
+    selected: AgentThinkingDepth,
+    onSelected: (AgentThinkingDepth) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column {
+        TextButton(onClick = { expanded = true }) {
+            Text(
+                selected.label,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            AgentThinkingDepth.entries.forEach { depth ->
+                DropdownMenuItem(
+                    text = { Text(depth.label) },
+                    onClick = {
+                        expanded = false
+                        onSelected(depth)
+                    },
+                )
+            }
+        }
+    }
+}
