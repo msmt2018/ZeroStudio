@@ -46,7 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
-import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
+import com.zerostudio.idea.terminal.runtime.api.RootfsRuntimeBackend
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingRootfsDistro
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 
