@@ -8,6 +8,7 @@ package com.zerostudio.idea.terminal.runtime.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.media.MediaPlayer
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.util.Log
@@ -46,10 +47,12 @@ import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.SpecialButton
 import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysView
 import java.io.Closeable
+import java.io.File
 import java.io.OutputStream
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +80,7 @@ class RuntimeEmbeddedTerminalClient(
     private val runtime = TerminalRuntimeClient(appContext)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val closed = AtomicBoolean(false)
+    private val activeMediaPlayers = ConcurrentHashMap.newKeySet<MediaPlayer>()
 
     @Volatile
     var terminalView: TerminalView? = null
@@ -278,7 +282,46 @@ class RuntimeEmbeddedTerminalClient(
         target.write(bytes, 0, bytes.size)
     }
 
-    override fun onBell(session: TerminalSession) = Unit
+    override fun onBell(session: TerminalSession) {
+        if (!Settings.bell || closed.get()) return
+        scope.launch {
+            runCatching {
+                val bellFile = File(appContext.cacheDir, "terminal-bell.oga")
+                if (!bellFile.isFile || bellFile.length() == 0L) {
+                    appContext.assets.open("bell.oga").use { input ->
+                        bellFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                }
+                withContext(Dispatchers.Main.immediate) {
+                    if (closed.get()) return@withContext
+                    val player = MediaPlayer()
+                    activeMediaPlayers.add(player)
+                    val releasePlayer = {
+                        if (activeMediaPlayers.remove(player)) {
+                            runCatching { player.release() }
+                        }
+                    }
+                    player.setOnCompletionListener { releasePlayer() }
+                    player.setOnErrorListener { _, _, _ ->
+                        releasePlayer()
+                        true
+                    }
+                    player.setOnPreparedListener { prepared ->
+                        if (closed.get()) releasePlayer() else prepared.start()
+                    }
+                    try {
+                        player.setDataSource(bellFile.absolutePath)
+                        player.prepareAsync()
+                    } catch (failure: Throwable) {
+                        releasePlayer()
+                        throw failure
+                    }
+                }
+            }.onFailure { failure ->
+                Log.w("RuntimeEmbeddedTerminal", "Unable to play terminal bell", failure)
+            }
+        }
+    }
     override fun onColorsChanged(session: TerminalSession) { terminalView?.invalidate() }
     override fun onTerminalCursorStateChange(state: Boolean) { terminalView?.invalidate() }
     override fun setTerminalShellPid(session: TerminalSession, pid: Int) = Unit
@@ -363,6 +406,13 @@ class RuntimeEmbeddedTerminalClient(
             }
             // Close the bounded pipe before joining its collector. A collector
             // blocked by backpressure must be released by closing the pipe.
+            withContext(Dispatchers.Main.immediate) {
+                activeMediaPlayers.toList().forEach { player ->
+                    if (activeMediaPlayers.remove(player)) {
+                        runCatching { player.release() }
+                    }
+                }
+            }
             runCatching { outputWriter?.close() }
             runCatching { outputReader?.close() }
             eventJob?.cancelAndJoin()
