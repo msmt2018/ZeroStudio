@@ -75,7 +75,7 @@ fun TerminalApplicationScreen(
         value = withContext(Dispatchers.IO) {
             val imageFile = File(context.filesDir, "background")
             if (imageFile.isFile && imageFile.canRead()) {
-                runCatching { BitmapFactory.decodeFile(imageFile.absolutePath)?.asImageBitmap() }.getOrNull()
+                runCatching { decodeTerminalBackground(imageFile) }.getOrNull()
             } else null
         }
     }
@@ -171,7 +171,7 @@ fun TerminalApplicationScreen(
                     )
                     RuntimeEmbeddedTerminalView(
                         session = selectedSession.session,
-                        fontSizeSp = settings.terminalFontSize.toFloat(),
+                        fontSizeDp = settings.terminalFontSize.toFloat(),
                         customFontName = settings.customFontName,
                         backgroundImageVisible = backgroundImage != null,
                         client = selectedSession.client,
@@ -264,6 +264,19 @@ fun TerminalApplicationScreen(
 }
 
 @Composable
+private fun decodeTerminalBackground(file: File): ImageBitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.absolutePath, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+    var sampleSize = 1
+    while ((bounds.outWidth.toLong() / sampleSize) * (bounds.outHeight.toLong() / sampleSize) > 4_194_304L) {
+        sampleSize *= 2
+    }
+    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    return BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
+}
+
 private fun RootfsSelector(
     items: List<InstalledRootfs>,
     selectedId: String?,
