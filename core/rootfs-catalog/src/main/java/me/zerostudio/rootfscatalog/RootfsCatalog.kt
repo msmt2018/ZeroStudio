@@ -107,11 +107,20 @@ object RootfsCatalog {
                 }
             }
             add { payload ->
-                // The source URL index is stored as a Brotli stream. Read it
-                // directly from the decoder rather than interposing a
-                // FilterInputStream: the wrapper's bulk-read fallback can
-                // desynchronize some Brotli decoder implementations.
-                readBrotliWithoutBulkReads(payload)
+                // org.brotli:dec:0.1.2 has a broken single-byte read path at
+                // the end of its internal buffer. Consume the stream exclusively
+                // through read(byte[], offset, length) to avoid truncated JSON.
+                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = brotli.read(buffer, 0, buffer.size)
+                        if (count < 0) break
+                        if (count == 0) continue
+                        output.write(buffer, 0, count)
+                    }
+                    output.toString(Charsets.UTF_8.name())
+                }
             }
         }
 
@@ -142,21 +151,6 @@ object RootfsCatalog {
 
     private fun isGzip(bytes: ByteArray): Boolean =
         bytes.size >= 18 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
-
-    /**
-     * Read Brotli output through scalar reads. Some decoder bulk-read paths
-     * can report EOF without yielding the decoded payload under Robolectric.
-     */
-    private fun readBrotliWithoutBulkReads(bytes: ByteArray): String =
-        BrotliInputStream(ByteArrayInputStream(bytes)).use { brotli ->
-            val output = java.io.ByteArrayOutputStream()
-            while (true) {
-                val value = brotli.read()
-                if (value < 0) break
-                output.write(value)
-            }
-            output.toByteArray().toString(Charsets.UTF_8)
-        }
 
     /**
      * Android's asset merger validates and expands .gz files before packaging.
