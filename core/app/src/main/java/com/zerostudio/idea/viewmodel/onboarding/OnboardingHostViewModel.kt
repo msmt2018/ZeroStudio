@@ -23,6 +23,7 @@ import com.zerostudio.idea.startup.model.InstallationFailure
 import com.zerostudio.idea.startup.model.InstallationIntegrity
 import com.zerostudio.idea.startup.model.InstallationPhase
 import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
+import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
 import kotlinx.coroutines.flow.first
@@ -82,8 +83,8 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       val installation = installationRepository.initializeIfAbsent()
       val activeInstallation = if (installation.phase != InstallationPhase.ONBOARDING_COMPLETED) {
         installationRepository.beginOnboarding(
-          requiredStepIds = REQUIRED_ONBOARDING_STEPS,
-          workflowVersion = ONBOARDING_WORKFLOW_VERSION
+          requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
+          workflowVersion = OnboardingWorkflowContract.VERSION
         )
       } else {
         installation
