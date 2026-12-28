@@ -22,6 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -99,6 +104,15 @@ fun ActionMenuBar(
                             onClick = { state = state.toggleMenu(menu.id) },
                             onLongClick = { state = state.openMenu(menu.id) },
                         )
+                        .semantics {
+                            contentDescription = menu.accessibilityLabel ?: menu.title
+                            role = Role.Button
+                            stateDescription = if (state.activeMenuId == menu.id) {
+                                "Expanded"
+                            } else {
+                                "Collapsed"
+                            }
+                        }
                         .padding(horizontal = MenuBarHorizontalPadding, vertical = MenuBarVerticalPadding),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (state.activeMenuId == menu.id) {
