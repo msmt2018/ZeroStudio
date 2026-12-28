@@ -199,7 +199,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     }
   }
 
-  fun updateToolchainSelection(options: ToolchainInstallOptions) {
+  suspend fun confirmToolchainSelection(options: ToolchainInstallOptions) {
     val selection = OnboardingToolchainSelection(
       jdkVersion = options.jdkVersion,
       sdkApi = options.sdkApi,
@@ -211,9 +211,14 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       applyNdkFix = options.applyNdkFix,
       applyCmakePatch = options.applyCmakePatch
     )
-    viewModelScope.launch(Dispatchers.IO) {
-      val updated = installationRepository.updateToolchainSelection(selection)
-      _uiState.update { it.copy(toolchainSelection = updated.onboarding.toolchainSelection) }
+    val updated = withContext(Dispatchers.IO) {
+      installationRepository.confirmToolchainSelection(selection)
+    }
+    _uiState.update {
+      it.copy(
+        currentStepId = updated.onboarding.currentStepId,
+        toolchainSelection = updated.onboarding.toolchainSelection
+      )
     }
   }
 
