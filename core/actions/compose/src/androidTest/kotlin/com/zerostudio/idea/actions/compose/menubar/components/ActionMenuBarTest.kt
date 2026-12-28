@@ -329,6 +329,66 @@ class ActionMenuBarTest {
     }
 
     @Test
+    fun arrowUpMovesFocusToPreviousEntryInRootPopup() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("view"),
+            title = "View",
+            tree = ActionTreeDefinition(
+                id = ActionTreeId("tests.menu.keyboard.vertical.up"),
+                children = emptyList(),
+            ),
+        )
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.keyboard.vertical.up"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = emptyList(),
+            failures = emptyList(),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu),
+                    snapshots = mapOf(menu to snapshot),
+                    auxiliaryEntries = mapOf(
+                        menu.id to listOf(
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("view.up.first"),
+                                content = {
+                                    Box(Modifier.testTag("up-first-focus").focusable()) {
+                                        Text("Up first focus")
+                                    }
+                                },
+                                order = 0,
+                            ),
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("view.up.second"),
+                                content = {
+                                    Box(Modifier.testTag("up-second-focus").focusable()) {
+                                        Text("Up second focus")
+                                    }
+                                },
+                                order = 1,
+                            ),
+                        ),
+                    ),
+                    onAction = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("View").performClick()
+        composeRule.onNodeWithTag("up-second-focus")
+            .performSemanticsAction(SemanticsActions.RequestFocus) { action -> action.action?.invoke() }
+        composeRule.onNodeWithTag("up-second-focus").performKeyInput {
+            pressKey(Key.DirectionUp)
+        }
+        composeRule.onNodeWithTag("up-first-focus").assertIsFocused()
+    }
+
+    @Test
     fun arrowDownMovesFocusToNextEntryInCascadingSubmenu() {
         val menu = ActionMenuBarMenuDefinition(
             id = ActionMenuBarMenuId("file"),
