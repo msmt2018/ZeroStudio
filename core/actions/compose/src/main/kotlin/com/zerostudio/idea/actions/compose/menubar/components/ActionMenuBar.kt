@@ -390,6 +390,18 @@ private fun CascadingMenuNodes(
                                     Column(
                                         modifier = Modifier
                                             .focusGroup()
+                                            .onPreviewKeyEvent { event ->
+                                                if (event.type != KeyEventType.KeyDown) {
+                                                    return@onPreviewKeyEvent false
+                                                }
+                                                when (event.key) {
+                                                    Key.Escape, Key.DirectionLeft -> {
+                                                        onStateChange(state.closeDeepestOrMenu())
+                                                        true
+                                                    }
+                                                    else -> false
+                                                }
+                                            }
                                             .padding(vertical = MenuBarPopupVerticalPadding),
                                     ) {
                                         CascadingMenuNodes(
