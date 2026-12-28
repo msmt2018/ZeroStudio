@@ -67,6 +67,9 @@ class ValidatingAgentEvaluator(private val delegate: AgentEvaluator) : AgentEval
             "Evaluator referenced evidence that was not supplied"
         }
         if (evaluation.decision == AgentEvaluationDecision.COMPLETE) {
+            require(context.currentPlan.isNotEmpty()) {
+                "Completion requires a non-empty plan"
+            }
             require(context.evidence.isNotEmpty()) {
                 "Completion requires at least one verification evidence item"
             }
