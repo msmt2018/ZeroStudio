@@ -49,7 +49,6 @@ import com.zerostudio.idea.terminal.resources.strings
 import com.zerostudio.idea.terminal.libcommons.child
 import com.zerostudio.idea.terminal.libcommons.createFileIfNot
 import com.zerostudio.idea.terminal.libcommons.dpToPx
-import com.zerostudio.idea.terminal.settings.Settings
 import com.zerostudio.idea.terminal.ui.components.SettingsToggle
 import com.zerostudio.idea.terminal.ui.navHosts.horizontal_statusBar
 import com.zerostudio.idea.terminal.ui.navHosts.showStatusBar
@@ -593,7 +592,7 @@ internal fun KeyboardSettings(viewModel: TerminalSettingsViewModel) {
 
 
         for (action in ShortcutAction.entries) {
-            val binding = Settings.getShortcutBinding(action)
+            val binding = viewModel.getShortcutBinding(action)
             val labelRes = when (action) {
                 ShortcutAction.PASTE -> strings.shortcut_paste
                 ShortcutAction.NEW_SESSION -> strings.shortcut_new_session
@@ -623,14 +622,14 @@ internal fun KeyboardSettings(viewModel: TerminalSettingsViewModel) {
                 action = showCaptureFor!!,
                 onDismiss = { showCaptureFor = null },
                 onConfirm = { binding ->
-                    Settings.setShortcutBinding(showCaptureFor!!, binding)
+                    viewModel.setShortcutBinding(showCaptureFor!!, binding)
                     showCaptureFor = null
                 },
             )
         }
 
         // Number shortcut modifier — user records a key combo, only modifier flags are used
-        var numberBinding by remember { mutableStateOf(Settings.getNumberShortcutBinding()) }
+        var numberBinding by remember { mutableStateOf(viewModel.getNumberShortcutBinding()) }
         var showNumberCapture by remember { mutableStateOf(false) }
 
         SettingsToggle(
@@ -649,7 +648,7 @@ internal fun KeyboardSettings(viewModel: TerminalSettingsViewModel) {
                 onConfirm = { binding ->
                     // Only store modifier flags; require at least one modifier
                     if (binding.ctrl || binding.shift || binding.alt) {
-                        Settings.setNumberShortcutBinding(binding)
+                        viewModel.setNumberShortcutBinding(binding)
                         numberBinding = binding
                     }
                     showNumberCapture = false
