@@ -2,7 +2,6 @@ package com.zerostudio.idea.actions.compose.menubar.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Checkbox
@@ -17,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntRect
@@ -60,7 +58,8 @@ fun ActionCascadingMenu(
 ) {
     if (!expanded) return
     ActionCascadingPopup(
-        anchorBounds = anchorBounds,
+        anchorBoundsOverride = anchorBounds,
+        placement = CascadingPopupPlacement.Below,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
     ) {
@@ -76,14 +75,15 @@ fun ActionCascadingMenu(
 
 @Composable
 internal fun ActionCascadingPopup(
-    anchorBounds: IntRect,
+    anchorBoundsOverride: IntRect? = null,
+    placement: CascadingPopupPlacement = CascadingPopupPlacement.Side,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val direction = LocalLayoutDirection.current
     Popup(
-        popupPositionProvider = CascadingPopupPositionProvider(direction),
+        popupPositionProvider = CascadingPopupPositionProvider(direction, anchorBoundsOverride, placement),
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true),
     ) {
@@ -120,7 +120,7 @@ private fun CascadingMenuLevel(
                     node = entry.node,
                     onClick = {
                         if (entry.enabled && entry.node.state.isInteractable) {
-                            entry.onInvoke(entry)
+                            entry.onInvoke(entry.node)
                             onDismissRequest()
                         }
                     },
@@ -174,7 +174,7 @@ private fun CascadingMenuLevel(
                     onValueChange = entry.onValueChange,
                     enabled = entry.enabled,
                     label = { Text(entry.label) },
-                    placeholder = entry.placeholder?.let { hint -> ({ Text(hint) }) },
+                    placeholder = { entry.placeholder?.let { Text(it) } },
                     singleLine = entry.singleLine,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
@@ -209,8 +209,12 @@ private fun CascadingMenuLevel(
 }
 
 /** Places child menus on the logical forward side and flips them when the window edge is reached. */
+internal enum class CascadingPopupPlacement { Below, Side }
+
 private class CascadingPopupPositionProvider(
-    private val layoutDirection: LayoutDirection,
+    private val preferredDirection: LayoutDirection,
+    private val anchorOverride: IntRect?,
+    private val placement: CascadingPopupPlacement,
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
@@ -218,23 +222,32 @@ private class CascadingPopupPositionProvider(
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): androidx.compose.ui.unit.IntOffset {
+        val anchor = anchorOverride ?: anchorBounds
         val gap = 2
-        val forwardX = if (this.layoutDirection == LayoutDirection.Ltr) {
-            anchorBounds.right + gap
-        } else {
-            anchorBounds.left - popupContentSize.width - gap
+        if (placement == CascadingPopupPlacement.Below) {
+            val x = anchor.left.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+            val below = anchor.bottom + gap
+            val above = anchor.top - popupContentSize.height - gap
+            val y = if (below + popupContentSize.height <= windowSize.height) below
+            else above.coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0))
+            return androidx.compose.ui.unit.IntOffset(x, y)
         }
-        val backwardX = if (this.layoutDirection == LayoutDirection.Ltr) {
-            anchorBounds.left - popupContentSize.width - gap
+        val forwardX = if (preferredDirection == LayoutDirection.Ltr) {
+            anchor.right + gap
         } else {
-            anchorBounds.right + gap
+            anchor.left - popupContentSize.width - gap
+        }
+        val backwardX = if (preferredDirection == LayoutDirection.Ltr) {
+            anchor.left - popupContentSize.width - gap
+        } else {
+            anchor.right + gap
         }
         val x = when {
             forwardX >= 0 && forwardX + popupContentSize.width <= windowSize.width -> forwardX
             backwardX >= 0 && backwardX + popupContentSize.width <= windowSize.width -> backwardX
             else -> forwardX.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
         }
-        val y = anchorBounds.top.coerceIn(
+        val y = anchor.top.coerceIn(
             0,
             (windowSize.height - popupContentSize.height).coerceAtLeast(0),
         )
