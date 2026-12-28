@@ -8,6 +8,7 @@ package com.zerostudio.idea.terminal.runtime.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Typeface
 import android.media.MediaPlayer
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -448,11 +450,21 @@ fun RuntimeEmbeddedTerminalView(
     session: TerminalSession,
     client: RuntimeEmbeddedTerminalClient,
     fontSizeSp: Float = 12f,
+    customFontName: String = "",
     modifier: Modifier = Modifier,
 ) {
     val background = MaterialTheme.colorScheme.background
     val foreground = MaterialTheme.colorScheme.onBackground
     val textSizePx = with(LocalDensity.current) { fontSizeSp.sp.roundToPx() }
+    val context = LocalContext.current
+    val customTypeface = remember(customFontName) {
+        val fontFile = File(context.filesDir, "font.ttf")
+        if (customFontName.isNotBlank() && fontFile.isFile && fontFile.canRead()) {
+            runCatching { Typeface.createFromFile(fontFile) }.getOrDefault(Typeface.MONOSPACE)
+        } else {
+            Typeface.MONOSPACE
+        }
+    }
     var attachedView by remember { mutableStateOf<TerminalView?>(null) }
     val originalPalette = remember { TerminalColors.COLOR_SCHEME.mDefaultColors.copyOf() }
 
@@ -461,7 +473,12 @@ fun RuntimeEmbeddedTerminalView(
         palette[TextStyle.COLOR_INDEX_BACKGROUND] = background.toArgb()
         palette[TextStyle.COLOR_INDEX_FOREGROUND] = foreground.toArgb()
         TerminalColors.COLOR_SCHEME.setCursorColorForBackground()
-        attachedView?.mEmulator?.mColors?.reset()
+        attachedView?.apply {
+            setTextSize(textSizePx)
+            setTypeface(customTypeface)
+            mEmulator?.mColors?.reset()
+            onScreenUpdated()
+        }
     }
 
     AndroidView(
@@ -469,6 +486,7 @@ fun RuntimeEmbeddedTerminalView(
         factory = { viewContext ->
             TerminalView(viewContext, null).apply {
                 setTextSize(textSizePx)
+                setTypeface(customTypeface)
                 isFocusable = true
                 isFocusableInTouchMode = true
                 setBackgroundColor(background.toArgb())
@@ -479,6 +497,8 @@ fun RuntimeEmbeddedTerminalView(
             }
         },
         update = { view ->
+            view.setTextSize(textSizePx)
+            view.setTypeface(customTypeface)
             view.setBackgroundColor(background.toArgb())
             client.attach(view, session)
             attachedView = view
