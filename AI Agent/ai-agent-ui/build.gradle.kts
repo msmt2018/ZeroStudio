@@ -29,4 +29,6 @@ dependencies {
     implementation(libs.bundles.compose)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.animation)
+
+    testImplementation(libs.tests.junit)
 }
