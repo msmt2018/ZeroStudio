@@ -118,6 +118,20 @@ object RootfsCatalog {
                             val count = super.read(oneByte, 0, 1)
                             return if (count < 0) -1 else oneByte[0].toInt() and 0xff
                         }
+
+                        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                            if (length == 0) return 0
+                            var copied = 0
+                            while (copied < length) {
+                                val value = read()
+                                if (value < 0) {
+                                    return if (copied == 0) -1 else copied
+                                }
+                                buffer[offset + copied] = value.toByte()
+                                copied++
+                            }
+                            return copied
+                        }
                     }
                     BufferedReader(InputStreamReader(bulkReadOnly, Charsets.UTF_8)).readText()
                 }
