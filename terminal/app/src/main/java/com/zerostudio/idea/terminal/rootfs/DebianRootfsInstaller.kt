@@ -1,5 +1,7 @@
 package com.zerostudio.idea.terminal.rootfs
 
+import com.zerostudio.idea.terminal.runtime.api.RootfsRuntimeBackend
+
 import android.content.Context
 import com.zerostudio.idea.utils.Environment
 import org.tukaani.xz.XZInputStream
