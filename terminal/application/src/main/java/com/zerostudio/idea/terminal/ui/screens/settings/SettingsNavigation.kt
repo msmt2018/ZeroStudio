@@ -58,6 +58,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -96,6 +97,13 @@ private enum class SettingsPage(val title: Int, val summary: Int) {
     APPEARANCE(strings.settings_appearance_and_layout, strings.settings_appearance_summary),
     PERMISSIONS(strings.permissions, strings.settings_permissions_summary),
     ABOUT(R.string.about_termix_title, R.string.about_termix_summary),
+}
+
+
+@Composable
+fun Settings(navController: NavController) {
+    val settingsViewModel: TerminalSettingsViewModel = viewModel()
+    Settings(navController = navController, viewModel = settingsViewModel)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
