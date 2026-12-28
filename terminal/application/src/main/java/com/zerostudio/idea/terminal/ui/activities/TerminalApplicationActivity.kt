@@ -27,13 +27,21 @@ class TerminalApplicationActivity : ComponentActivity() {
         val viewModel = ViewModelProvider(this)[TerminalApplicationViewModel::class.java]
         val deploymentViewModel = ViewModelProvider(this)[RootfsDeploymentViewModel::class.java]
         val settingsViewModel = ViewModelProvider(this)[TerminalSettingsViewModel::class.java]
-        applyStatusBarVisibility(settingsViewModel.state.value.statusBar)
+        applyStatusBarVisibility(
+            statusBarVisible = settingsViewModel.state.value.statusBar,
+            horizontalStatusBar = settingsViewModel.state.value.horizontalStatusBar,
+            forceVisible = false,
+        )
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 settingsViewModel.effects.collect { effect ->
                     when (effect) {
                         is com.zerostudio.idea.terminal.ui.screens.settings.TerminalSettingsEffect.WindowChromeChanged -> {
-                            applyStatusBarVisibility(effect.statusBarVisible)
+                            applyStatusBarVisibility(
+                                statusBarVisible = effect.statusBarVisible,
+                                horizontalStatusBar = effect.horizontalStatusBar,
+                                forceVisible = effect.forceStatusBarVisible,
+                            )
                         }
                         com.zerostudio.idea.terminal.ui.screens.settings.TerminalSettingsEffect.TerminalAppearanceChanged -> Unit
                     }
@@ -54,10 +62,21 @@ class TerminalApplicationActivity : ComponentActivity() {
         }
     }
 
-    private fun applyStatusBarVisibility(visible: Boolean) {
+    private fun applyStatusBarVisibility(
+        statusBarVisible: Boolean,
+        horizontalStatusBar: Boolean,
+        forceVisible: Boolean,
+    ) {
+        val isLandscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val visible = forceVisible || if (isLandscape) horizontalStatusBar else statusBarVisible
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        if (visible) controller.show(WindowInsetsCompat.Type.statusBars())
-        else controller.hide(WindowInsetsCompat.Type.statusBars())
+        if (visible) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        }
     }
 
     companion object {
