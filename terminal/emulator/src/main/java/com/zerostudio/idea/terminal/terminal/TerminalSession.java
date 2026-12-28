@@ -81,6 +81,8 @@ public final class TerminalSession extends TerminalOutput {
     private final Integer mTranscriptRows;
     private volatile boolean mExternalProcess;
     private boolean mResourcesCleanedUp;
+    private volatile boolean mStartupRollback;
+    private boolean mStartupFailed;
     private InputStream mExternalOutput;
     private OutputStream mExternalInput;
     private ExternalPtyControl mExternalPtyControl;
@@ -208,12 +210,13 @@ public final class TerminalSession extends TerminalOutput {
     }
 
     private void markInputReaderReachedEof() {
+        if (mStartupRollback) return;
         Integer readyExitStatus = mProcessExitGate.markInputReaderEof();
         if (readyExitStatus != null) dispatchProcessExit(readyExitStatus);
     }
 
     private void requestProcessExit(int exitStatus) {
-        if (mShellPid == -1) return;
+        if (mStartupRollback || mShellPid == -1) return;
         Integer readyExitStatus = mProcessExitGate.requestExit(exitStatus);
         if (readyExitStatus != null) dispatchProcessExit(readyExitStatus);
     }
@@ -234,69 +237,195 @@ public final class TerminalSession extends TerminalOutput {
      * @param rows    The number of rows in the terminal window.
      */
     public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
-        mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+        if (mEmulator != null) {
+            throw new IllegalStateException("Terminal emulator is already initialized");
+        }
+        if (mStartupFailed || mResourcesCleanedUp) {
+            throw new IllegalStateException("Terminal session startup has already failed or been cleaned up");
+        }
 
-        int[] processId = new int[1];
-        mTerminalFileDescriptor = JNI.createSubprocess(mShellPath, mCwd, mArgs, mEnv, processId, rows, columns, cellWidthPixels, cellHeightPixels);
-        mShellPid = processId[0];
-        mClient.setTerminalShellPid(this, mShellPid);
+        int processId = 0;
+        int terminalFileDescriptor = -1;
+        FileInputStream terminalInput = null;
+        FileOutputStream terminalOutput = null;
+        boolean inputReaderStarted = false;
+        boolean outputWriterStarted = false;
+        boolean processWaiterStarted = false;
 
-        final FileDescriptor terminalFileDescriptorWrapped = wrapFileDescriptor(mTerminalFileDescriptor, mClient);
-        final FileInputStream terminalInput = new FileInputStream(terminalFileDescriptorWrapped);
-        final FileOutputStream terminalOutput = new FileOutputStream(terminalFileDescriptorWrapped);
-        mTerminalInputStream = terminalInput;
-        mTerminalOutputStream = terminalOutput;
-        mProcessExitGate.reset();
+        try {
+            int[] processIdArray = new int[1];
+            terminalFileDescriptor = JNI.createSubprocess(
+                    mShellPath, mCwd, mArgs, mEnv, processIdArray,
+                    rows, columns, cellWidthPixels, cellHeightPixels);
+            processId = processIdArray[0];
+            if (terminalFileDescriptor < 0 || processId <= 0) {
+                throw new IllegalStateException("Native PTY creation returned an invalid descriptor or process ID");
+            }
 
-        Thread inputReader = new Thread("TermSessionInputReader[pid=" + mShellPid + "]") {
-            @Override
-            public void run() {
-                try (InputStream termIn = terminalInput) {
+            FileDescriptor wrappedDescriptor = wrapFileDescriptor(terminalFileDescriptor, mClient);
+            terminalInput = new FileInputStream(wrappedDescriptor);
+            mTerminalFileDescriptor = terminalFileDescriptor;
+            mTerminalInputStream = terminalInput;
+
+            terminalOutput = new FileOutputStream(wrappedDescriptor);
+            mTerminalOutputStream = terminalOutput;
+
+            TerminalEmulator emulator = new TerminalEmulator(
+                    this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+
+            final int sessionProcessId = processId;
+            final FileInputStream inputStream = terminalInput;
+            final FileOutputStream outputStream = terminalOutput;
+
+            mShellPid = sessionProcessId;
+            mProcessExitGate.reset();
+            mClient.setTerminalShellPid(this, sessionProcessId);
+
+            Thread inputReader = new Thread("TermSessionInputReader[pid=" + sessionProcessId + "]") {
+                @Override
+                public void run() {
+                    try (InputStream termIn = inputStream) {
+                        final byte[] buffer = new byte[4096];
+                        while (true) {
+                            int read = termIn.read(buffer);
+                            if (read == -1) return;
+                            if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) return;
+                            mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
+                        }
+                    } catch (Exception ignored) {
+                        // Stream closure is part of normal session teardown.
+                    } finally {
+                        markInputReaderReachedEof();
+                    }
+                }
+            };
+
+            Thread outputWriter = new Thread("TermSessionOutputWriter[pid=" + sessionProcessId + "]") {
+                @Override
+                public void run() {
                     final byte[] buffer = new byte[4096];
-                    while (true) {
-                        int read = termIn.read(buffer);
-                        if (read == -1) return;
-                        if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) return;
-                        mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
+                    try (FileOutputStream termOut = outputStream) {
+                        while (true) {
+                            int bytesToWrite = mTerminalToProcessIOQueue.read(buffer, true);
+                            if (bytesToWrite == -1) return;
+                            termOut.write(buffer, 0, bytesToWrite);
+                        }
+                    } catch (IOException ignored) {
+                        // Stream closure is part of normal session teardown.
                     }
-                } catch (Exception e) {
-                    // Ignore, just shutting down.
-                } finally {
-                    markInputReaderReachedEof();
+                }
+            };
+
+            Thread processWaiter = new Thread("TermSessionWaiter[pid=" + sessionProcessId + "]") {
+                @Override
+                public void run() {
+                    int processExitCode = JNI.waitFor(sessionProcessId);
+                    requestProcessExit(processExitCode);
+                }
+            };
+
+            mInputReaderThread = inputReader;
+            mOutputWriterThread = outputWriter;
+            mProcessWaiterThread = processWaiter;
+            mEmulator = emulator;
+
+            inputReader.start();
+            inputReaderStarted = true;
+
+            outputWriter.start();
+            outputWriterStarted = true;
+
+            processWaiter.start();
+            processWaiterStarted = true;
+        } catch (RuntimeException | Error startupFailure) {
+            rollbackNativeStartup(
+                    processId,
+                    terminalFileDescriptor,
+                    terminalInput,
+                    terminalOutput,
+                    inputReaderStarted,
+                    outputWriterStarted,
+                    processWaiterStarted);
+            throw startupFailure;
+        }
+    }
+
+    /**
+     * Rolls back a partially initialized native PTY without blocking the caller.
+     * A dedicated reaper owns the final wait/join operations.
+     */
+    private void rollbackNativeStartup(
+            int processId,
+            int terminalFileDescriptor,
+            FileInputStream terminalInput,
+            FileOutputStream terminalOutput,
+            boolean inputReaderStarted,
+            boolean outputWriterStarted,
+            boolean processWaiterStarted) {
+        mStartupRollback = true;
+        mStartupFailed = true;
+        mResourcesCleanedUp = true;
+        mShellPid = -1;
+        mShellExitStatus = 127;
+        mEmulator = null;
+        mMainThreadHandler.removeMessages(MSG_PROCESS_EXITED);
+
+        mTerminalToProcessIOQueue.close();
+        mProcessToTerminalIOQueue.close();
+
+        mTerminalInputStream = null;
+        mTerminalOutputStream = null;
+        mTerminalFileDescriptor = -1;
+        closeQuietly(terminalInput);
+        closeQuietly(terminalOutput);
+
+        if (processId > 0) {
+            try {
+                Os.kill(processId, OsConstants.SIGKILL);
+            } catch (ErrnoException ignored) {
+                // The child may have exited between startup failure and rollback.
+            }
+        } else if (terminalFileDescriptor >= 0 && terminalInput == null) {
+            // No Java stream took ownership of the raw descriptor.
+            JNI.close(terminalFileDescriptor);
+        }
+
+        final Thread inputReader = inputReaderStarted ? mInputReaderThread : null;
+        final Thread outputWriter = outputWriterStarted ? mOutputWriterThread : null;
+        final Thread processWaiter = processWaiterStarted ? mProcessWaiterThread : null;
+        final int childPid = processId;
+        Thread reaper = new Thread("TermSessionStartupRollback[pid=" + childPid + "]") {
+            @Override
+            public void run() {
+                if (processWaiter != null) {
+                    joinUninterruptibly(processWaiter);
+                } else if (childPid > 0) {
+                    JNI.waitFor(childPid);
+                }
+                if (inputReader != null) joinUninterruptibly(inputReader);
+                if (outputWriter != null) joinUninterruptibly(outputWriter);
+
+                synchronized (TerminalSession.this) {
+                    if (mInputReaderThread == inputReader) mInputReaderThread = null;
+                    if (mOutputWriterThread == outputWriter) mOutputWriterThread = null;
+                    if (mProcessWaiterThread == processWaiter) mProcessWaiterThread = null;
                 }
             }
         };
-        mInputReaderThread = inputReader;
-        inputReader.start();
+        reaper.setDaemon(true);
+        reaper.start();
+    }
 
-        Thread outputWriter = new Thread("TermSessionOutputWriter[pid=" + mShellPid + "]") {
-            @Override
-            public void run() {
-                final byte[] buffer = new byte[4096];
-                try (FileOutputStream termOut = terminalOutput) {
-                    while (true) {
-                        int bytesToWrite = mTerminalToProcessIOQueue.read(buffer, true);
-                        if (bytesToWrite == -1) return;
-                        termOut.write(buffer, 0, bytesToWrite);
-                    }
-                } catch (IOException e) {
-                    // Ignore.
-                }
+    private static void joinUninterruptibly(Thread thread) {
+        boolean interrupted = false;
+        while (thread.isAlive()) {
+            try {
+                thread.join();
+            } catch (InterruptedException ignored) {
+                interrupted = true;
             }
-        };
-        mOutputWriterThread = outputWriter;
-        outputWriter.start();
-
-        Thread processWaiter = new Thread("TermSessionWaiter[pid=" + mShellPid + "]") {
-            @Override
-            public void run() {
-                int processExitCode = JNI.waitFor(mShellPid);
-                requestProcessExit(processExitCode);
-            }
-        };
-        mProcessWaiterThread = processWaiter;
-        processWaiter.start();
-
+        }
+        if (interrupted) Thread.currentThread().interrupt();
     }
 
     /** Write data to the shell process. */
@@ -537,7 +666,7 @@ public final class TerminalSession extends TerminalOutput {
             descriptorField.set(result, fileDescriptor);
         } catch (NoSuchFieldException | IllegalAccessException | IllegalArgumentException e) {
             Logger.logStackTraceWithMessage(client, LOG_TAG, "Error accessing FileDescriptor#descriptor private field", e);
-            System.exit(1);
+            throw new IllegalStateException("Unable to wrap native PTY file descriptor", e);
         }
         return result;
     }
