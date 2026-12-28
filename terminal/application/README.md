@@ -46,3 +46,24 @@ Convert this module from Android Application to Android Library only after:
 The standalone Settings UI now routes preference changes through `TerminalSettingsViewModel` and `TerminalSettingsRepository`. The Activity handles status-bar visibility effects (including the landscape preference and the Settings-page visibility override). The terminal Screen consumes persisted font size, custom font, custom background, wallpaper opacity, virtual-key visibility, and background text-contrast preferences. Custom background decoding is performed on the IO dispatcher and downsampled to a bounded pixel budget.
 
 The repository currently preserves the existing preference key namespace through the legacy `Settings` storage facade. Classic drawer/toolbar and tab-bar layout selection are now rendered from persisted settings, including landscape toolbar visibility. Migration of remaining global preference storage, shortcut-binding persistence tests, visual regression coverage, and device verification remain outstanding. This is not yet complete Settings parity.
+
+## Standalone APK build
+
+Build the independently installable debug APK from the repository root:
+
+```bash
+./gradlew :terminal:application:assembleDebug
+```
+
+The APK is produced under `terminal/application/build/outputs/apk/debug/`.
+
+The `Terminal application APK verification` workflow runs on pushes to `feat/terminal-runtime-core-module` and relevant pull-request changes. It compiles the application and unit-test Kotlin sources, assembles the debug APK, runs `:terminal:application:testDebugUnitTest`, and uploads the APK plus reports as `terminal-application-debug-apk`.
+
+## Runtime process and idle-service contract
+
+- `TerminalSessionService` owns Runtime process and PTY sessions through `RuntimeSessionSupervisor`; it does not duplicate the process/session registry.
+- A session client can disconnect while a service-owned guest continues running. The service remains foreground while the supervisor still owns a PTY/command process or deferred cleanup.
+- When the final Binder client disconnects, the service waits for `RuntimeSessionSupervisor.hasActiveProcesses()` to become false. It then removes its foreground notification and stops itself.
+- Terminal session teardown closes the emulator's local I/O workers, stops the Runtime process, and allows the supervisor to release the Rootfs shared lease only after process/backend cleanup is confirmed.
+- Rootfs deployment remains a separate service and process. It holds an exclusive Rootfs lease through download, checksum verification, extraction, bootstrap, final layout verification and registry activation.
+
