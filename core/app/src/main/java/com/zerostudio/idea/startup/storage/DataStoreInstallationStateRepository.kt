@@ -84,6 +84,42 @@ class DataStoreInstallationStateRepository(
     return state.first()
   }
 
+  override suspend fun migrateSchemaToCurrent(): InstallationState {
+    store.edit { preferences ->
+      val storedVersion = preferences[Keys.SCHEMA_VERSION] ?: 0
+      val currentVersion = InstallationState.CURRENT_SCHEMA_VERSION
+      if (storedVersion > currentVersion) {
+        throw IllegalStateException(
+          "Installation metadata schema $storedVersion is newer than supported schema $currentVersion"
+        )
+      }
+      if (storedVersion < currentVersion) {
+        val phase = runCatching {
+          InstallationPhase.valueOf(
+            preferences[Keys.PHASE] ?: InstallationPhase.ONBOARDING_REQUIRED.name
+          )
+        }.getOrDefault(InstallationPhase.RECOVERY_REQUIRED)
+        val integrityValid =
+          (preferences[Keys.INTEGRITY_METADATA_VALID] ?: false) &&
+            (preferences[Keys.INTEGRITY_COMPONENTS_VALID] ?: false)
+
+        if (phase == InstallationPhase.ONBOARDING_COMPLETED && !integrityValid) {
+          preferences[Keys.PHASE] = InstallationPhase.RECOVERY_REQUIRED.name
+          preferences[Keys.FAILURE_CODE] = "INSTALLATION_SCHEMA_MIGRATION_INTEGRITY_FAILED"
+          preferences[Keys.FAILURE_MESSAGE] =
+            "旧版安装状态缺少有效的完整性记录，需要重新验证关键组件。"
+          preferences[Keys.FAILURE_STEP] = "schema_migration"
+          preferences[Keys.FAILURE_AT] = System.currentTimeMillis()
+        }
+        preferences[Keys.SCHEMA_VERSION] = currentVersion
+        preferences[Keys.INTEGRITY_VERSION] = preferences[Keys.INTEGRITY_VERSION] ?: 1
+        preferences[Keys.WORKFLOW_VERSION] = preferences[Keys.WORKFLOW_VERSION] ?: 1
+        preferences[Keys.UPDATED_AT] = System.currentTimeMillis()
+      }
+    }
+    return state.first()
+  }
+
   override suspend fun beginOnboarding(
     requiredStepIds: Set<String>,
     workflowVersion: Int
