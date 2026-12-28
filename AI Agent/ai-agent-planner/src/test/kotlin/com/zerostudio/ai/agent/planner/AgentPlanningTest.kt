@@ -52,6 +52,17 @@ class AgentPlanningTest {
     }
 
     @Test
+    fun rejectsForwardDependenciesThatWouldExecuteOutOfOrder() {
+        val planner = planner(
+            step("first", listOf("second")),
+            step("second"),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { planner.createPlan(request, AgentPlanningContext(null, emptyList())) }
+        }
+    }
+
+    @Test
     fun rejectsDependencyCycles() {
         val planner = planner(step("first", listOf("second")), step("second", listOf("first")))
         assertThrows(IllegalArgumentException::class.java) {
