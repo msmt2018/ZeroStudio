@@ -211,8 +211,7 @@ private fun LoadingState(modifier: Modifier = Modifier) {
 @Composable
 private fun EmptyState(modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .fillMaxWidth()
             .padding(AgentWorkbenchDimensions.contentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -235,8 +234,7 @@ private fun EmptyState(modifier: Modifier = Modifier) {
 @Composable
 private fun ErrorState(message: String, modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .fillMaxWidth()
             .padding(AgentWorkbenchDimensions.contentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
