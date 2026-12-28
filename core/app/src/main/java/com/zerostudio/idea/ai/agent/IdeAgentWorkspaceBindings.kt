@@ -19,7 +19,6 @@ import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.time.Instant
 
 /**
  * Adapts the currently active ZeroStudio project and FileManager document cache to Agent tools.
@@ -39,6 +38,30 @@ class IdeAgentWorkspaceBindings(
     }
 
     override fun openInputStream(path: Path): InputStream = FileManager.getInputStream(path)
+
+    override fun listOpenDocuments(workspaceId: String): List<AgentEditorDocumentInfo> {
+        val root = canonicalWorkspaceRoot() ?: return emptyList()
+        if (root.toString() != workspaceId) return emptyList()
+
+        return FileManager.snapshotActiveDocuments().mapNotNull { document ->
+            val canonicalFile = try {
+                document.file.toAbsolutePath().normalize().toRealPath()
+            } catch (_: IOException) {
+                return@mapNotNull null
+            } catch (_: SecurityException) {
+                return@mapNotNull null
+            }
+            if (!canonicalFile.startsWith(root) || canonicalFile == root) return@mapNotNull null
+
+            val relativePath = root.relativize(canonicalFile).toString().replace('\\\\', '/')
+            AgentEditorDocumentInfo(
+                documentId = AgentEditorDocumentId(relativePath),
+                displayName = canonicalFile.fileName?.toString() ?: relativePath,
+                version = document.version.toLong(),
+                modifiedAtEpochMillis = document.modified.toEpochMilli(),
+            )
+        }.sortedBy { it.documentId.value }.take(MAX_OPEN_DOCUMENTS)
+    }
 
     override fun resolve(
         workspaceId: String,
@@ -133,6 +156,8 @@ class IdeAgentWorkspaceBindings(
     }
 
     private companion object {
+        const val MAX_OPEN_DOCUMENTS = 100
+
         fun isUtf8Boundary(bytes: ByteArray, offset: Int): Boolean {
             if (offset == 0 || offset == bytes.size) return true
             if (offset !in 0 until bytes.size) return false
