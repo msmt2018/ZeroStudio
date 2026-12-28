@@ -2,6 +2,7 @@ package com.zerostudio.idea.ai.agent
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.zerostudio.ai.agent.api.AgentEvent
 import com.zerostudio.ai.agent.api.AgentRunId
 import com.zerostudio.ai.agent.api.AgentRunRequest
 import com.zerostudio.ai.agent.application.AgentRuntimeComponent
@@ -121,15 +122,18 @@ class IdeAgentWorkbenchViewModel(
                     AgentWorkbenchEventReducer.replayFromSnapshot(snapshot, currentState)
                 }
 
+                var receivedRunFinished = false
                 runtimeComponent.runtime.observe(snapshot.runId)
                     .onEach { envelope ->
                         _uiState.update { currentState ->
                             AgentWorkbenchEventReducer.reduce(currentState, envelope)
                         }
+                        if (envelope.event is AgentEvent.RunFinished) {
+                            receivedRunFinished = true
+                        }
                     }
                     .takeWhile {
-                        _uiState.value.runStatus?.isTerminal != true &&
-                            !_uiState.value.hasSequenceGap
+                        !receivedRunFinished && !_uiState.value.hasSequenceGap
                     }
                     .collect { }
             } catch (cancelled: CancellationException) {
@@ -204,15 +208,18 @@ class IdeAgentWorkbenchViewModel(
                 _uiState.update { current ->
                     AgentWorkbenchEventReducer.replayFromSnapshot(snapshot, current)
                 }
+                var receivedRunFinished = false
                 runtimeComponent.runtime.observe(runId)
                     .onEach { envelope ->
                         _uiState.update { current ->
                             AgentWorkbenchEventReducer.reduce(current, envelope)
                         }
+                        if (envelope.event is AgentEvent.RunFinished) {
+                            receivedRunFinished = true
+                        }
                     }
                     .takeWhile {
-                        _uiState.value.runStatus?.isTerminal != true &&
-                            !_uiState.value.hasSequenceGap
+                        !receivedRunFinished && !_uiState.value.hasSequenceGap
                     }
                     .collect { }
             } catch (cancelled: CancellationException) {
