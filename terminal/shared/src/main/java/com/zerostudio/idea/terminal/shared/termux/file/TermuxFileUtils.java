@@ -292,10 +292,35 @@ public class TermuxFileUtils {
      * or validating permissions failed, otherwise {@code null}.
      */
     public static Error isTermuxPrefixDirectoryAccessible(boolean createDirectoryIfMissing, boolean setMissingPermissions) {
-           return FileUtils.validateDirectoryFileExistenceAndPermissions("termux prefix directory", TermuxRuntimePaths.getPrefixDirPath(),
-                null, createDirectoryIfMissing,
-                FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS, setMissingPermissions, true,
-                false, false);
+        return FileUtils.validateDirectoryFileExistenceAndPermissions(
+            "termux prefix directory",
+            TermuxRuntimePaths.getPrefixDirPath(),
+            null,
+            createDirectoryIfMissing,
+            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS,
+            setMissingPermissions,
+            true,
+            false,
+            false
+        );
+    }
+
+    public static Error isTermuxPrefixDirectoryAccessible(
+        @NonNull Context context,
+        boolean createDirectoryIfMissing,
+        boolean setMissingPermissions
+    ) {
+        return FileUtils.validateDirectoryFileExistenceAndPermissions(
+            "termux prefix directory",
+            TermuxRuntimePaths.getPrefixDirPath(context),
+            null,
+            createDirectoryIfMissing,
+            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS,
+            setMissingPermissions,
+            true,
+            false,
+            false
+        );
     }
 
     /**
@@ -310,10 +335,35 @@ public class TermuxFileUtils {
      * or validating permissions failed, otherwise {@code null}.
      */
     public static Error isTermuxPrefixStagingDirectoryAccessible(boolean createDirectoryIfMissing, boolean setMissingPermissions) {
-        return FileUtils.validateDirectoryFileExistenceAndPermissions("termux prefix staging directory", TermuxRuntimePaths.getStagingPrefixDirPath(),
-            null, createDirectoryIfMissing,
-            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS, setMissingPermissions, true,
-            false, false);
+        return FileUtils.validateDirectoryFileExistenceAndPermissions(
+            "termux prefix staging directory",
+            TermuxRuntimePaths.getStagingPrefixDirPath(),
+            null,
+            createDirectoryIfMissing,
+            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS,
+            setMissingPermissions,
+            true,
+            false,
+            false
+        );
+    }
+
+    public static Error isTermuxPrefixStagingDirectoryAccessible(
+        @NonNull Context context,
+        boolean createDirectoryIfMissing,
+        boolean setMissingPermissions
+    ) {
+        return FileUtils.validateDirectoryFileExistenceAndPermissions(
+            "termux prefix staging directory",
+            TermuxRuntimePaths.getStagingPrefixDirPath(context),
+            null,
+            createDirectoryIfMissing,
+            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS,
+            setMissingPermissions,
+            true,
+            false,
+            false
+        );
     }
 
     /**
