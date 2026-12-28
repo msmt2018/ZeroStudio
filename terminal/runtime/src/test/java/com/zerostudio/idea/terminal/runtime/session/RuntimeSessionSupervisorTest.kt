@@ -21,6 +21,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -44,6 +45,23 @@ class RuntimeSessionSupervisorTest {
         assertEquals(1, fixture.leases.closedCount)
         assertTrue(fixture.factory.processes.single().closed)
         assertEquals(TerminalSessionPhase.TERMINATED, fixture.supervisor.inspect(handle.sessionId)?.phase)
+        fixture.supervisor.close()
+        runCurrent()
+    }
+
+    @Test
+    fun activeProcessQueryIgnoresTerminalHistoryAfterCleanup() = runTest {
+        val fixture = Fixture(testScheduler)
+        assertFalse(fixture.supervisor.hasActiveProcesses())
+
+        val handle = fixture.supervisor.create(fixture.request())
+        assertTrue(fixture.supervisor.hasActiveProcesses())
+
+        handle.cancel()
+        advanceUntilIdle()
+
+        assertFalse(fixture.supervisor.hasActiveProcesses())
+        assertEquals(TerminalSessionPhase.TERMINATED, fixture.store.get(handle.sessionId)?.phase)
         fixture.supervisor.close()
         runCurrent()
     }
