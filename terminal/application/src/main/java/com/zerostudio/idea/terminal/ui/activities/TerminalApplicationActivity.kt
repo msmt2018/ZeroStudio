@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModelProvider
 import com.zerostudio.idea.terminal.ui.screens.TerminalApplicationRootScreen
+import com.zerostudio.idea.terminal.ui.screens.deployment.RootfsDeploymentViewModel
 import com.zerostudio.idea.terminal.ui.screens.terminal.TerminalApplicationViewModel
 import com.zerostudio.idea.terminal.ui.theme.TermixTheme
 import com.zerostudio.idea.terminal.ui.theme.colorscheme.ColorSchemeManager
@@ -15,10 +16,15 @@ class TerminalApplicationActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val viewModel = ViewModelProvider(this)[TerminalApplicationViewModel::class.java]
+        val deploymentViewModel = ViewModelProvider(this)[RootfsDeploymentViewModel::class.java]
         setContent {
             val colorScheme by ColorSchemeManager.currentScheme
             TermixTheme(terminalColorScheme = colorScheme) {
-                TerminalApplicationRootScreen(viewModel = viewModel, onExitRequested = { finish() })
+                TerminalApplicationRootScreen(
+                    viewModel = viewModel,
+                    deploymentViewModel = deploymentViewModel,
+                    onExitRequested = { finish() },
+                )
             }
         }
     }
