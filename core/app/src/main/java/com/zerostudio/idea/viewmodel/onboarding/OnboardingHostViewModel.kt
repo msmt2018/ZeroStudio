@@ -28,10 +28,9 @@ import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
 import kotlinx.coroutines.flow.first
-import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import me.zerostudio.rootfscatalog.RootfsCatalog
-import java.security.MessageDigest
+import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths
@@ -279,7 +278,6 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     val workingMode = terminalPreferences.getInt("workingMode", OnboardingWorkingMode.ALPINE)
     val isDebian = workingMode == OnboardingWorkingMode.DEBIAN ||
       workingMode == OnboardingWorkingMode.DEBIAN_ROOT
-    val distribution = if (isDebian) "debian" else "ubuntu"
     val selectedVersion = if (
       isDebian &&
       !terminalPreferences.getString("linux_distribution_version", "24.04")
@@ -290,31 +288,18 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       terminalPreferences.getString("linux_distribution_version", "24.04").orEmpty()
     }
     val selectedEntry = RootfsCatalog.load(appContext).firstOrNull { it.url == selectedVersion }
-    val expectedArchitecture = Build.SUPPORTED_ABIS.firstNotNullOfOrNull(
-      RootfsCatalog::archiveArchitecture
-    )
-    val registry = RootfsRegistry(appContext)
-    val selectedRootfsId = selectedEntry?.let { entry ->
-      val digest = MessageDigest.getInstance("SHA-256")
-        .digest(entry.url.toByteArray(Charsets.UTF_8))
-        .take(6)
-        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
-      runCatching {
-        RootfsId(
-          "${entry.distribution}-${entry.release}-${entry.profile}-${entry.architecture}-$digest"
-        ).value
-      }.getOrNull()
-    }
+      ?: return@withContext false
+    val descriptor = RootfsArchiveResolver.resolve(selectedEntry.url, Build.SUPPORTED_ABIS)
+      ?: return@withContext false
+    if (
+      selectedEntry.distribution != descriptor.distribution ||
+      selectedEntry.release != descriptor.release ||
+      selectedEntry.architecture != descriptor.architecture ||
+      selectedEntry.profile != descriptor.profile
+    ) return@withContext false
+
     val rootfsReady = workingMode != OnboardingWorkingMode.ANDROID &&
-      expectedArchitecture != null &&
-      if (selectedRootfsId != null) {
-        registry.findInstalled(selectedRootfsId) != null
-      } else {
-        registry.listInstalled().any { installed ->
-          installed.distribution == distribution &&
-            installed.architecture == expectedArchitecture
-        }
-      }
+      RootfsRegistry(appContext).findInstalled(descriptor.rootfsId) != null
     rootfsReady &&
       SdkChecker.verifyRequired() &&
       Environment.SDKMAN_INIT_SCRIPT.isFile &&
