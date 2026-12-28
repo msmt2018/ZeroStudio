@@ -761,10 +761,14 @@ public final class TerminalSession extends TerminalOutput {
         public void handleMessage(Message msg) {
             int bytesRead;
             boolean screenChanged = false;
+            TerminalEmulator activeEmulator;
+            synchronized (TerminalSession.this) {
+                // Do not drain output while a startup transaction is publishing its emulator.
+                activeEmulator = mEmulator;
+            }
             while ((bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false)) > 0) {
-                TerminalEmulator emulator = mEmulator;
-                if (emulator != null) {
-                    emulator.append(mReceiveBuffer, bytesRead);
+                if (activeEmulator != null) {
+                    activeEmulator.append(mReceiveBuffer, bytesRead);
                     screenChanged = true;
                 }
             }
