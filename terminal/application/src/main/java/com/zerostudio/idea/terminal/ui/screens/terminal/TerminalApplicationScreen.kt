@@ -1,6 +1,36 @@
 package com.zerostudio.idea.terminal.ui.screens.terminal
 
 import android.graphics.BitmapFactory
+import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.style.TextOverflow
+import com.zerostudio.idea.terminal.ui.screens.settings.LayoutMode
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,6 +89,7 @@ import java.io.File
  * Reusable terminal page. The host does not need to be an Activity and the Screen
  * has no dependency on a legacy Service Binder or the legacy terminal MainActivity.
  */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun TerminalApplicationScreen(
     viewModel: TerminalApplicationViewModel,
@@ -90,7 +121,99 @@ fun TerminalApplicationScreen(
     }
     var renameSessionId by remember { mutableStateOf<String?>(null) }
     var renameSessionTitle by remember { mutableStateOf("") }
+    val configuration = LocalConfiguration.current
+    val isTabBarLayout = settings.layoutMode == LayoutMode.TAB_BAR
+    val showToolbar = settings.toolbar &&
+        (configuration.orientation != Configuration.ORIENTATION_LANDSCAPE || settings.toolbarInHorizontal)
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val drawerScope = rememberCoroutineScope()
 
+    BackHandler(enabled = !isTabBarLayout && drawerState.isOpen) {
+        drawerScope.launch { drawerState.close() }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        gesturesEnabled = !isTabBarLayout && (drawerState.isOpen || !showToolbar),
+        drawerContent = {
+            if (!isTabBarLayout) {
+                ModalDrawerSheet {
+                    Column(Modifier.fillMaxHeight()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text("Sessions", style = MaterialTheme.typography.titleLarge)
+                            Row {
+                                IconButton(
+                                    onClick = {
+                                        drawerScope.launch { drawerState.close() }
+                                        onOpenSettings()
+                                    },
+                                ) {
+                                    Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+                                }
+                                IconButton(
+                                    onClick = {
+                                        viewModel.startSession()
+                                        drawerScope.launch { drawerState.close() }
+                                    },
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = "New session")
+                                }
+                            }
+                        }
+                        LazyColumn {
+                            itemsIndexed(state.sessions, key = { _, session -> session.id }) { index, session ->
+                                val selected = session.id == state.selectedSessionId
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            if (selected) MaterialTheme.colorScheme.secondaryContainer
+                                            else Color.Transparent,
+                                        )
+                                        .combinedClickable(
+                                            onClick = {
+                                                viewModel.selectSession(session.id)
+                                                drawerScope.launch { drawerState.close() }
+                                            },
+                                            onLongClick = {
+                                                renameSessionId = session.id
+                                                renameSessionTitle = session.title
+                                            },
+                                        )
+                                        .padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = "${index + 1}. ${session.title}",
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                    )
+                                    IconButton(onClick = { viewModel.closeSession(session.id) }) {
+                                        Icon(Icons.Default.Close, contentDescription = "Close session")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                ModalDrawerSheet {}
+            }
+        },
+    ) {
     Surface(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -108,18 +231,51 @@ fun TerminalApplicationScreen(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("Terminal", style = MaterialTheme.typography.titleLarge)
-                if (state.sessions.isEmpty()) {
-                    Row {
-                        TextButton(onClick = onOpenSettings) { Text("Settings") }
-                        TextButton(onClick = onOpenDeployment) { Text("Install Rootfs") }
-                    }
-                }
+            if (isTabBarLayout) {
+                SessionTabBar(
+                    sessions = state.sessions.map { it.id },
+                    currentSessionId = state.selectedSessionId.orEmpty(),
+                    getDisplayTitle = { id -> state.sessions.firstOrNull { it.id == id }?.title.orEmpty() },
+                    getWorkingMode = { null },
+                    onSelectSession = viewModel::selectSession,
+                    onCloseSession = viewModel::closeSession,
+                    onAddSession = viewModel::startSession,
+                    onRenameSession = { id ->
+                        renameSessionId = id
+                        renameSessionTitle = state.sessions.firstOrNull { it.id == id }?.title.orEmpty()
+                    },
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            } else if (showToolbar) {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                    title = {
+                        Column {
+                            Text("Termix")
+                            state.selectedSession?.let { session ->
+                                Text(
+                                    session.title,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { drawerScope.launch { drawerState.open() } }) {
+                            Icon(Icons.Default.Menu, contentDescription = "Open sessions")
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = viewModel::startSession) {
+                            Icon(Icons.Default.Add, contentDescription = "New session")
+                        }
+                    },
+                )
             }
 
             RootfsSelector(
@@ -143,22 +299,14 @@ fun TerminalApplicationScreen(
                 }
             }
 
-            if (state.sessions.isNotEmpty()) {
-                SessionTabBar(
-                    sessions = state.sessions.map { it.id },
-                    currentSessionId = state.selectedSessionId.orEmpty(),
-                    getDisplayTitle = { id -> state.sessions.firstOrNull { it.id == id }?.title.orEmpty() },
-                    getWorkingMode = { null },
-                    onSelectSession = viewModel::selectSession,
-                    onCloseSession = viewModel::closeSession,
-                    onAddSession = viewModel::startSession,
-                    onRenameSession = { id ->
-                        renameSessionId = id
-                        renameSessionTitle = state.sessions.firstOrNull { it.id == id }?.title.orEmpty()
-                    },
-                    onOpenSettings = onOpenSettings,
+            if (state.sessions.isEmpty()) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onOpenSettings) { Text("Settings") }
+                    TextButton(onClick = onOpenDeployment) { Text("Install Rootfs") }
+                }
             }
 
             if (state.loading) {
@@ -232,6 +380,7 @@ fun TerminalApplicationScreen(
             }
             }
         }
+    }
     }
     val renameId = renameSessionId
     if (renameId != null) {
