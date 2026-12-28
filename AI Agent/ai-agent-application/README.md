@@ -62,17 +62,22 @@ a provider adapter rather than coercing a document URI into a filesystem path.
 
 When the host can resolve open editor documents, it can provide
 `EditorDocumentResolver` through `AgentApplicationDependencies.editorDocumentResolver`.
-The component registers two tools:
+The Agent application defines a host-neutral SPI rather than depending on the current Editor API
+module, whose implementation sources are not yet available on this branch:
 
-- `editor.read_document`: reads a bounded UTF-8 byte range from an immutable document snapshot
+- `editor.read_document`: reads a bounded UTF-8 byte range from an immutable host snapshot
   (64 KiB maximum per call); the snapshot is always closed after the read.
-- `editor.apply_edits`: submits at most 32 non-overlapping edits and 64 KiB of replacement
-  UTF-8 data through `EditorDocument.apply(EditTransaction)`. The caller must supply the exact
-  expected document version. The tool requires `editor.write`, is classified as a local mutation,
-  and requires approval. Version conflicts are returned without retrying or overwriting newer
-  user edits.
+- `editor.apply_edits`: submits at most 32 non-overlapping byte-range edits and 64 KiB of
+  replacement UTF-8 data using an expected document version. It requires `editor.write`, is
+  classified as a local mutation, and requires approval.
 
-The resolver must enforce exact workspace membership and return only already-open documents.
-The tools never open arbitrary paths, directly mutate editor buffers, or save files implicitly.
-A successful edit is an in-memory document transaction; persistence remains the editor host's
+The host implementation of `AgentEditorDocument.applyEdits` must atomically validate the
+expected version and UTF-8 boundaries before committing all edits or none. The resolver must
+enforce exact workspace membership and return only already-open documents. The Agent layer
+never opens arbitrary paths, directly mutates editor widgets, or saves files implicitly. A
+successful edit changes the host's in-memory document; persistence remains the host editor's
 normal save responsibility.
+
+The concrete IDE host adapter is a separate integration task. Do not wire a best-effort Sora
+widget mutation as an atomic transaction until the host can provide versioned, all-or-nothing
+edit semantics.
