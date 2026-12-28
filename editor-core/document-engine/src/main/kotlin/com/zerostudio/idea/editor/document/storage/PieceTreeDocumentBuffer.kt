@@ -203,10 +203,12 @@ class PieceTreeDocumentBuffer private constructor(
     documentId: com.zerostudio.idea.editor.api.model.DocumentId,
     metadata: com.zerostudio.idea.editor.api.model.DocumentMetadata =
       com.zerostudio.idea.editor.api.model.DocumentMetadata(),
+    documentVersion: com.zerostudio.idea.editor.api.model.DocumentVersion? = null,
   ): PieceTreeDocumentSnapshot = PieceTreeDocumentSnapshot(
     documentId = documentId,
     indexedSnapshot = snapshotWithCoordinateIndex(),
     metadata = metadata,
+    documentVersion = documentVersion,
   )
 
   /**
