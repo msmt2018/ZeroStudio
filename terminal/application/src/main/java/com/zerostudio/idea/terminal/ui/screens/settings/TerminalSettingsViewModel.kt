@@ -15,7 +15,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 sealed interface TerminalSettingsEffect {
-    data class WindowChromeChanged(val statusBarVisible: Boolean, val horizontalStatusBar: Boolean) : TerminalSettingsEffect
+    data class WindowChromeChanged(
+        val statusBarVisible: Boolean,
+        val horizontalStatusBar: Boolean,
+        val forceStatusBarVisible: Boolean,
+    ) : TerminalSettingsEffect
     data object TerminalAppearanceChanged : TerminalSettingsEffect
 }
 
@@ -28,6 +32,7 @@ class TerminalSettingsViewModel(application: Application) : AndroidViewModel(app
     private val _state = MutableStateFlow(repository.snapshot())
     val state: StateFlow<TerminalSettingsState> = _state.asStateFlow()
     private val _effects = MutableSharedFlow<TerminalSettingsEffect>(extraBufferCapacity = 8)
+    private var settingsPageVisible = false
     val effects: SharedFlow<TerminalSettingsEffect> = _effects.asSharedFlow()
 
     fun setWorkingMode(value: Int) = update { repository.setWorkingMode(value) }
@@ -112,9 +117,20 @@ class TerminalSettingsViewModel(application: Application) : AndroidViewModel(app
         _effects.tryEmit(TerminalSettingsEffect.TerminalAppearanceChanged)
     }
 
+    fun setSettingsPageVisible(visible: Boolean) {
+        settingsPageVisible = visible
+        emitWindowChromeChanged()
+    }
+
     private fun emitWindowChromeChanged() {
         val current = _state.value
-        _effects.tryEmit(TerminalSettingsEffect.WindowChromeChanged(current.statusBar, current.horizontalStatusBar))
+        _effects.tryEmit(
+            TerminalSettingsEffect.WindowChromeChanged(
+                statusBarVisible = current.statusBar,
+                horizontalStatusBar = current.horizontalStatusBar,
+                forceStatusBarVisible = settingsPageVisible,
+            ),
+        )
     }
 
     private inline fun update(write: () -> Unit) {
