@@ -116,7 +116,17 @@ sealed interface TextEncodingResolution {
 class PlatformCharsetProvider : TextEncodingProvider {
   override val providerId: String = "platform-charsets"
 
-  override fun charsets(): Collection<Charset> = Charset.availableCharsets().values.toList()
+  override fun charsets(): Collection<Charset> = try {
+    Charset.availableCharsets().values.toList()
+  } catch (_: UnsupportedOperationException) {
+    // A broken optional charset provider must not prevent opening documents with core encodings.
+    listOf(
+      Charset.forName("UTF-8"),
+      Charset.forName("UTF-16"),
+      Charset.forName("ISO-8859-1"),
+      Charset.forName("US-ASCII"),
+    )
+  }
 }
 
 /**
