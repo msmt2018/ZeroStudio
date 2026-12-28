@@ -1,0 +1,153 @@
+package com.zerostudio.ai.agent.application
+
+import android.content.Context
+import com.zerostudio.ai.agent.api.AgentTool
+import com.zerostudio.ai.agent.runtime.AgentPermissionAuditSink
+import com.zerostudio.ai.agent.runtime.AgentPermissionGate
+import com.zerostudio.ai.agent.runtime.AgentPermissionProfileStore
+import com.zerostudio.ai.agent.runtime.AgentRuntimeRecoveryStartup
+import com.zerostudio.ai.agent.runtime.AgentRunRecoveryCoordinatorResult
+import com.zerostudio.ai.agent.runtime.DefaultAgentPermissionGate
+import com.zerostudio.ai.agent.runtime.DefaultAgentRuntime
+import com.zerostudio.ai.agent.runtime.DefaultAgentToolRegistry
+import com.zerostudio.ai.agent.runtime.AgentContextSource
+import com.zerostudio.ai.agent.runtime.AgentEvidenceCandidate
+import com.zerostudio.ai.agent.runtime.AgentEvaluationEvidence
+import com.zerostudio.ai.agent.api.AgentPlanStep
+import com.zerostudio.ai.agent.api.AgentRunRequest
+import com.zerostudio.ai.agent.storage.android.AgentRecoveryStorage
+import com.zerostudio.ai.agent.storage.android.AgentRunStorage
+import com.zerostudio.ai.chat.runtime.ChatModelGateway
+import kotlinx.coroutines.CoroutineScope
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Inputs owned by the host application. Credentials and provider-specific configuration remain
+ * inside the injected ChatModelGateway; the Agent application layer never reads raw secrets.
+ */
+data class AgentApplicationDependencies(
+    val gateway: ChatModelGateway,
+    val permissionProfiles: AgentPermissionProfileStore,
+    val permissionAudit: AgentPermissionAuditSink,
+    val tools: List<AgentTool> = emptyList(),
+    val contextSourceProvider: suspend (
+        AgentRunRequest,
+        List<AgentPlanStep>,
+    ) -> List<AgentContextSource> = { _, _ -> emptyList() },
+    val evaluationEvidenceProvider: suspend (
+        AgentRunRequest,
+        List<AgentPlanStep>,
+    ) -> List<AgentEvaluationEvidence> = { _, _ -> emptyList() },
+    val evidenceCandidateProvider: suspend (
+        AgentRunRequest,
+        List<AgentPlanStep>,
+    ) -> List<AgentEvidenceCandidate> = { _, _ -> emptyList() },
+)
+
+/**
+ * Application-scoped owner of the Agent runtime, tool registry, and durable Room stores.
+ *
+ * The host must register every persisted tool adapter before calling
+ * [recoverAfterToolRegistration]. Recovery is deliberately not started from Application.onCreate:
+ * provider authentication and feature-specific tools may not be ready at that point.
+ */
+class AgentRuntimeComponent private constructor(
+    val runtime: DefaultAgentRuntime,
+    val toolRegistry: DefaultAgentToolRegistry,
+    private val runStorage: AgentRunStorage,
+    private val recoveryStorage: AgentRecoveryStorage,
+    private val recoveryStartup: AgentRuntimeRecoveryStartup,
+) : AutoCloseable {
+    private val closed = AtomicBoolean(false)
+
+    suspend fun registerTool(tool: AgentTool) {
+        check(!closed.get()) { "Agent runtime component is closed" }
+        toolRegistry.register(tool)
+    }
+
+    suspend fun unregisterTool(toolId: com.zerostudio.ai.agent.api.AgentToolId) {
+        check(!closed.get()) { "Agent runtime component is closed" }
+        toolRegistry.unregister(toolId)
+    }
+
+    /**
+     * Call only after provider gateway, permission policy, and all persisted tool adapters are
+     * ready. Concurrent calls share one recovery pass; a failed pass can be retried.
+     */
+    suspend fun recoverAfterToolRegistration(): List<AgentRunRecoveryCoordinatorResult> {
+        check(!closed.get()) { "Agent runtime component is closed" }
+        return recoveryStartup.recoverAfterToolRegistration()
+    }
+
+    override fun close() {
+        if (!closed.compareAndSet(false, true)) return
+        recoveryStartup.close()
+        runtime.close()
+        try {
+            recoveryStorage.close()
+        } finally {
+            runStorage.close()
+        }
+    }
+
+    companion object {
+        /**
+         * Creates a fully durable runtime. If initialization fails, already-opened databases are
+         * closed before the original failure is rethrown.
+         */
+        suspend fun create(
+            context: Context,
+            parentScope: CoroutineScope,
+            dependencies: AgentApplicationDependencies,
+            runDatabaseName: String = "zerostudio-agent-runs.db",
+            recoveryDatabaseName: String = "zerostudio-agent-recovery.db",
+        ): AgentRuntimeComponent {
+            val appContext = context.applicationContext
+            val runStorage = AgentRunStorage.open(appContext, runDatabaseName)
+            var recoveryStorage: AgentRecoveryStorage? = null
+            var runtime: DefaultAgentRuntime? = null
+            var recoveryStartup: AgentRuntimeRecoveryStartup? = null
+            try {
+                recoveryStorage = AgentRecoveryStorage.open(appContext, recoveryDatabaseName)
+                val registry = DefaultAgentToolRegistry()
+                dependencies.tools.forEach { tool -> registry.register(tool) }
+                val permissionGate: AgentPermissionGate = DefaultAgentPermissionGate(
+                    profiles = dependencies.permissionProfiles,
+                    audit = dependencies.permissionAudit,
+                )
+                val createdRuntime = DefaultAgentRuntime(
+                    parentScope = parentScope,
+                    gateway = dependencies.gateway,
+                    tools = registry,
+                    permissions = permissionGate,
+                    store = runStorage.store,
+                    recoveryStore = recoveryStorage.store,
+                    contextSourceProvider = dependencies.contextSourceProvider,
+                    evaluationEvidenceProvider = dependencies.evaluationEvidenceProvider,
+                    evidenceCandidateProvider = dependencies.evidenceCandidateProvider,
+                )
+                runtime = createdRuntime
+                val startup = AgentRuntimeRecoveryStartup {
+                    createdRuntime.recoverUnfinishedRuns()
+                }
+                recoveryStartup = startup
+                return AgentRuntimeComponent(
+                    runtime = createdRuntime,
+                    toolRegistry = registry,
+                    runStorage = runStorage,
+                    recoveryStorage = recoveryStorage,
+                    recoveryStartup = startup,
+                )
+            } catch (failure: Throwable) {
+                recoveryStartup?.close()
+                runtime?.close()
+                try {
+                    recoveryStorage?.close()
+                } finally {
+                    runStorage.close()
+                }
+                throw failure
+            }
+        }
+    }
+}
