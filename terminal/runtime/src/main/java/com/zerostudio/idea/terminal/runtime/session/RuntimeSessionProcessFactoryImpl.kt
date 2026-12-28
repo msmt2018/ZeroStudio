@@ -148,10 +148,10 @@ class RuntimeSessionProcessFactoryImpl(
      * installed Rootfs before the runtime service owns that lease.
      */
     private fun ensureGuestHomeDirectory(rootfs: InstalledRootfs, guestHome: String) {
-        if (!guestHome.startsWith("/") || '\u0000' in guestHome ||
-            guestHome.split('/').any { it == ".." }
-        ) {
-            throw TerminalBackendException.InvalidArguments("Guest HOME must be a safe absolute path")
+        if (guestHome !in setOf("/root", "/home/zerostudio")) {
+            throw TerminalBackendException.InvalidArguments(
+                "Guest HOME must be /root or /home/zerostudio",
+            )
         }
         val root = java.io.File(rootfs.absolutePath).canonicalFile
         val home = java.io.File(root, guestHome.removePrefix("/")).canonicalFile
