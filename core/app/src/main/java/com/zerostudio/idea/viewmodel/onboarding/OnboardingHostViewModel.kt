@@ -91,7 +91,8 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       _uiState.update {
         it.copy(
           currentStepId = activeInstallation.onboarding.currentStepId,
-          toolchainSelection = activeInstallation.onboarding.toolchainSelection
+          toolchainSelection = activeInstallation.onboarding.toolchainSelection,
+          completionError = activeInstallation.lastFailure?.message
         )
       }
     }
