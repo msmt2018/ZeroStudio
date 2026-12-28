@@ -1,6 +1,5 @@
 package com.zerostudio.ai.agent.runtime
 
-import com.zerostudio.ai.agent.api.AgentId
 import com.zerostudio.ai.agent.api.AgentInvocationId
 import com.zerostudio.ai.agent.api.AgentPermissionDecision
 import com.zerostudio.ai.agent.api.AgentPermissionRequest
@@ -14,8 +13,6 @@ import com.zerostudio.ai.agent.api.AgentToolRisk
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DefaultAgentPermissionGateApprovalTest {
