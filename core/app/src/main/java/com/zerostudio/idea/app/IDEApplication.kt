@@ -49,6 +49,7 @@ import dagger.hilt.android.HiltAndroidApp
 import kotlin.system.exitProcess
 import javax.inject.Inject
 import javax.inject.Provider
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -86,6 +87,7 @@ class IDEApplication : BaseApplication() {
   @Inject lateinit var flowEventRuntimeProvider: Provider<ApplicationEventRuntime>
 
   private val activeFlowEventRuntime = AtomicReference<ApplicationEventRuntime?>(null)
+  private val flowEventRuntimeStartRequested = AtomicBoolean(false)
 
   @Inject lateinit var diagnosticsControllerProvider: Provider<ApplicationDiagnosticsController>
 
@@ -150,12 +152,22 @@ class IDEApplication : BaseApplication() {
 
     // Event bridges and optional diagnostics are not part of the first-frame critical path.
     // Start them on the application background dispatcher through the transactional owner.
-    flowEventScope.launch(Dispatchers.Default) {
-      startFlowEventRuntime()
-    }
+    // Long-lived event infrastructure is started by MainActivity after its first frame.
 
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
+  }
+
+  fun startDeferredRuntime() {
+    if (!flowEventRuntimeStartRequested.compareAndSet(false, true)) return
+    flowEventScope.launch(Dispatchers.Default) {
+      try {
+        startFlowEventRuntime()
+      } catch (failure: Throwable) {
+        flowEventRuntimeStartRequested.set(false)
+        log.error("Unable to start the deferred Flow Event runtime", failure)
+      }
+    }
   }
 
   fun showChangelog() {
