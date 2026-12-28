@@ -50,10 +50,9 @@ class IdeAgentWorkspaceBindings(
         } catch (_: InvalidPathException) {
             return null
         }
-        if (!requested.isAbsolute) return null
-
+        val candidate = if (requested.isAbsolute) requested else root.resolve(requested)
         val canonicalFile = try {
-            requested.toRealPath()
+            candidate.normalize().toRealPath()
         } catch (_: IOException) {
             return null
         } catch (_: SecurityException) {
