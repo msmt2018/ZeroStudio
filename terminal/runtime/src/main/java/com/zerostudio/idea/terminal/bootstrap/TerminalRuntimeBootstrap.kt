@@ -74,7 +74,7 @@ object TerminalRuntimeBootstrap {
                     val appsError = TermuxFileUtils.isAppsTermuxAppDirectoryAccessible(true, true)
                     if (appsError != null) {
                         val message =
-                            "Unable to prepare apps/termux-app directory\\n$appsError"
+                            "Unable to prepare apps/termux-app directory\n$appsError"
                         Logger.logErrorExtended(TermuxConstants.TERMUX_APP_NAME, message)
                         throw IllegalStateException(message)
                     }
@@ -83,7 +83,7 @@ object TerminalRuntimeBootstrap {
                 } else {
                     Logger.logErrorExtended(
                         TermuxConstants.TERMUX_APP_NAME,
-                        "Termux files directory is not accessible\\n$filesError",
+                        "Termux files directory is not accessible\n$filesError",
                     )
                 }
 
