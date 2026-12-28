@@ -3,7 +3,6 @@ package com.zerostudio.idea.terminal.ui.screens.settings
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
