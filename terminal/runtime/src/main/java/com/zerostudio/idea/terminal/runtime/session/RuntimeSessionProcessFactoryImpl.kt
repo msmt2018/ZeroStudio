@@ -113,6 +113,9 @@ class RuntimeSessionProcessFactoryImpl(
             val backendSessionId = sessionId.value
             val environment = LinkedHashMap<String, String>()
             request.environment.forEach { (key, value) -> environment[key] = value }
+            environment["TERMIX_ROOTFS_HOME"]?.let { guestHome ->
+                ensureGuestHomeDirectory(rootfs, guestHome)
+            }
             if (!environment.containsKey("TERM")) environment["TERM"] = "xterm-256color"
             if (!environment.containsKey("LANG")) environment["LANG"] = "C.UTF-8"
             environment["TERMIX_ROOTFS_WORKDIR"] = request.workingDirectory
@@ -138,6 +141,30 @@ class RuntimeSessionProcessFactoryImpl(
             val plan = backend.createLaunchPlan(launchRequest)
             startPty(plan, backendSessionId, size?.rows ?: DEFAULT_ROWS, size?.columns ?: DEFAULT_COLUMNS)
         }
+
+    /**
+     * Create the guest home only after RuntimeSessionSupervisor has acquired
+     * the shared Rootfs lease. The application/UI process must never mutate an
+     * installed Rootfs before the runtime service owns that lease.
+     */
+    private fun ensureGuestHomeDirectory(rootfs: InstalledRootfs, guestHome: String) {
+        if (!guestHome.startsWith("/") || '\u0000' in guestHome ||
+            guestHome.split('/').any { it == ".." }
+        ) {
+            throw TerminalBackendException.InvalidArguments("Guest HOME must be a safe absolute path")
+        }
+        val root = java.io.File(rootfs.absolutePath).canonicalFile
+        val home = java.io.File(root, guestHome.removePrefix("/")).canonicalFile
+        if (home != root && !home.path.startsWith(root.path + java.io.File.separator)) {
+            throw TerminalBackendException.InvalidArguments("Guest HOME escapes the selected Rootfs")
+        }
+        if (!home.isDirectory && !home.mkdirs() && !home.isDirectory) {
+            throw TerminalBackendException.InvalidRootfs("Unable to create guest HOME directory: $guestHome")
+        }
+        home.setReadable(true, false)
+        home.setWritable(true, true)
+        home.setExecutable(true, false)
+    }
 
     /**
      * A PTY master FD is process-local and is not recoverable from /proc PID
