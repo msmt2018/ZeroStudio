@@ -80,6 +80,12 @@ class DataStoreInstallationStateRepository(
   ): InstallationState {
     store.edit { preferences ->
       val now = System.currentTimeMillis()
+      val previousWorkflowVersion = preferences[Keys.WORKFLOW_VERSION] ?: workflowVersion
+      if (previousWorkflowVersion != workflowVersion) {
+        preferences.remove(Keys.CURRENT_STEP)
+        preferences.remove(Keys.COMPLETED_STEPS)
+        preferences.remove(Keys.COMPLETED_AT)
+      }
       preferences[Keys.PHASE] = InstallationPhase.ONBOARDING_IN_PROGRESS.name
       preferences[Keys.REQUIRED_STEPS] = encodeSet(requiredStepIds)
       preferences[Keys.WORKFLOW_VERSION] = workflowVersion
