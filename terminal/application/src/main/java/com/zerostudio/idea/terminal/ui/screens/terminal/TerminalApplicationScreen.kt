@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.collect
 fun TerminalApplicationScreen(
     viewModel: TerminalApplicationViewModel,
     onOpenSettings: () -> Unit = {},
+    onOpenDeployment: () -> Unit = {},
     onExitRequested: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -78,8 +79,9 @@ fun TerminalApplicationScreen(
             ) {
                 Text("Terminal", style = MaterialTheme.typography.titleLarge)
                 if (state.sessions.isEmpty()) {
-                    TextButton(onClick = onOpenSettings) {
-                        Text("Settings")
+                    Row {
+                        TextButton(onClick = onOpenSettings) { Text("Settings") }
+                        TextButton(onClick = onOpenDeployment) { Text("Install Rootfs") }
                     }
                 }
             }
@@ -155,10 +157,18 @@ fun TerminalApplicationScreen(
                     if (state.starting) {
                         CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                     } else if (state.rootfsItems.isEmpty()) {
-                        Text(
-                            "No verified Rootfs is installed. Complete Rootfs setup first.",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                "No verified Rootfs is installed. Install a Linux environment to start the terminal.",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Button(
+                                onClick = onOpenDeployment,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Install Linux Rootfs")
+                            }
+                        }
                     } else {
                         Button(
                             onClick = viewModel::startSession,
