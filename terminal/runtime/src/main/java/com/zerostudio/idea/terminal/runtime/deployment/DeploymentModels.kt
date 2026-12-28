@@ -59,6 +59,7 @@ data class DeploymentSnapshot(
     val errorMessage: String? = null,
     val startedAtEpochMillis: Long? = null,
     val updatedAtEpochMillis: Long = System.currentTimeMillis(),
+    val logs: List<String> = emptyList(),
 ) {
     val isActive: Boolean
         get() = phase in ACTIVE_PHASES
