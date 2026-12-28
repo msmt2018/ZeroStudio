@@ -19,6 +19,7 @@ import com.zerostudio.idea.startup.model.InstallationIntegrity
 import com.zerostudio.idea.startup.model.InstallationPhase
 import com.zerostudio.idea.startup.model.InstallationState
 import com.zerostudio.idea.startup.model.OnboardingProgress
+import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
 import java.util.UUID
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,7 @@ class DataStoreInstallationStateRepository(
       preferences[Keys.COMPLETED_STEPS] = encodeSet(progress.completedStepIds)
       preferences[Keys.REQUIRED_STEPS] = encodeSet(progress.requiredStepIds)
       preferences[Keys.WORKFLOW_VERSION] = progress.workflowVersion
+      progress.toolchainSelection?.let { writeToolchainSelection(preferences, it) }
       preferences[Keys.UPDATED_AT] = System.currentTimeMillis()
     }
     return state.first()
@@ -114,6 +116,17 @@ class DataStoreInstallationStateRepository(
       preferences[Keys.COMPLETED_STEPS] = encodeSet(completed)
       preferences[Keys.UPDATED_AT] = System.currentTimeMillis()
       preferences[Keys.APP_VERSION_CODE] = appVersionCode
+    }
+    return state.first()
+  }
+
+  override suspend fun updateToolchainSelection(
+    selection: OnboardingToolchainSelection
+  ): InstallationState {
+    store.edit { preferences ->
+      if (preferences[Keys.PHASE] == InstallationPhase.ONBOARDING_COMPLETED.name) return@edit
+      writeToolchainSelection(preferences, selection)
+      preferences[Keys.UPDATED_AT] = System.currentTimeMillis()
     }
     return state.first()
   }
@@ -175,6 +188,37 @@ class DataStoreInstallationStateRepository(
     preferences[Keys.FAILURE_AT] = failure.occurredAtEpochMillis
   }
 
+  private fun writeToolchainSelection(
+    preferences: androidx.datastore.preferences.core.MutablePreferences,
+    selection: OnboardingToolchainSelection
+  ) {
+    preferences[Keys.TOOLCHAIN_JDK] = selection.jdkVersion
+    preferences[Keys.TOOLCHAIN_SDK_API] = selection.sdkApi
+    preferences[Keys.TOOLCHAIN_BUILD_TOOLS] = selection.buildTools
+    preferences[Keys.TOOLCHAIN_NDK] = selection.ndkRevision
+    preferences[Keys.TOOLCHAIN_CMAKE] = selection.cmakeRevision
+    preferences[Keys.TOOLCHAIN_GIT] = selection.installGit
+    preferences[Keys.TOOLCHAIN_SSH] = selection.installSsh
+    preferences[Keys.TOOLCHAIN_NDK_FIX] = selection.applyNdkFix
+    preferences[Keys.TOOLCHAIN_CMAKE_PATCH] = selection.applyCmakePatch
+  }
+
+  private fun decodeToolchainSelection(preferences: Preferences): OnboardingToolchainSelection? {
+    val jdkVersion = preferences[Keys.TOOLCHAIN_JDK] ?: return null
+    val sdkApi = preferences[Keys.TOOLCHAIN_SDK_API] ?: return null
+    return OnboardingToolchainSelection(
+      jdkVersion = jdkVersion,
+      sdkApi = sdkApi,
+      buildTools = preferences[Keys.TOOLCHAIN_BUILD_TOOLS].orEmpty(),
+      ndkRevision = preferences[Keys.TOOLCHAIN_NDK].orEmpty(),
+      cmakeRevision = preferences[Keys.TOOLCHAIN_CMAKE].orEmpty(),
+      installGit = preferences[Keys.TOOLCHAIN_GIT] ?: true,
+      installSsh = preferences[Keys.TOOLCHAIN_SSH] ?: true,
+      applyNdkFix = preferences[Keys.TOOLCHAIN_NDK_FIX] ?: false,
+      applyCmakePatch = preferences[Keys.TOOLCHAIN_CMAKE_PATCH] ?: false
+    )
+  }
+
   private fun decode(preferences: Preferences): InstallationState {
     val phase = runCatching {
       InstallationPhase.valueOf(preferences[Keys.PHASE] ?: InstallationPhase.NOT_INITIALIZED.name)
@@ -197,7 +241,8 @@ class DataStoreInstallationStateRepository(
         completedStepIds = decodeSet(preferences[Keys.COMPLETED_STEPS].orEmpty()),
         requiredStepIds = decodeSet(preferences[Keys.REQUIRED_STEPS].orEmpty()),
         workflowVersion = preferences[Keys.WORKFLOW_VERSION] ?: 1,
-        completedAtEpochMillis = preferences[Keys.COMPLETED_AT]
+        completedAtEpochMillis = preferences[Keys.COMPLETED_AT],
+        toolchainSelection = decodeToolchainSelection(preferences)
       ),
       integrity = InstallationIntegrity(
         metadataValid = preferences[Keys.INTEGRITY_METADATA_VALID] ?: false,
@@ -234,5 +279,14 @@ class DataStoreInstallationStateRepository(
     val APP_VERSION_CODE = longPreferencesKey("app_version_code")
     val UPDATED_AT = longPreferencesKey("updated_at")
     val COMPLETED_AT = longPreferencesKey("completed_at")
+    val TOOLCHAIN_JDK = stringPreferencesKey("toolchain_jdk")
+    val TOOLCHAIN_SDK_API = stringPreferencesKey("toolchain_sdk_api")
+    val TOOLCHAIN_BUILD_TOOLS = stringPreferencesKey("toolchain_build_tools")
+    val TOOLCHAIN_NDK = stringPreferencesKey("toolchain_ndk")
+    val TOOLCHAIN_CMAKE = stringPreferencesKey("toolchain_cmake")
+    val TOOLCHAIN_GIT = booleanPreferencesKey("toolchain_git")
+    val TOOLCHAIN_SSH = booleanPreferencesKey("toolchain_ssh")
+    val TOOLCHAIN_NDK_FIX = booleanPreferencesKey("toolchain_ndk_fix")
+    val TOOLCHAIN_CMAKE_PATCH = booleanPreferencesKey("toolchain_cmake_patch")
   }
 }
