@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -240,10 +241,10 @@ class MainActivity : EdgeToEdgeIDEActivity() {
               }
             },
             recovery = {
-              StartupMessageScreen(
-                title = getString(R.string.app_name),
+              StartupRecoveryScreen(
                 message = startup.initializationFailure
-                  ?: "安装状态或关键组件完整性验证失败。请检查安装状态并执行恢复。"
+                  ?: "安装状态或关键组件完整性验证失败。请重新执行环境检查与修复流程。",
+                onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery
               )
             },
             migration = {
@@ -308,6 +309,21 @@ class MainActivity : EdgeToEdgeIDEActivity() {
     ) {
       Text(title, style = MaterialTheme.typography.titleLarge)
       Text(message, style = MaterialTheme.typography.bodyMedium)
+    }
+  }
+
+  @Composable
+  private fun StartupRecoveryScreen(message: String, onResumeOnboarding: () -> Unit) {
+    Column(
+      modifier = Modifier.fillMaxSize().padding(24.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+      Text("ZeroStudio 需要恢复", style = MaterialTheme.typography.titleLarge)
+      Text(message, style = MaterialTheme.typography.bodyMedium)
+      Button(onClick = onResumeOnboarding) {
+        Text("重新执行环境修复流程")
+      }
     }
   }
 
