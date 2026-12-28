@@ -5,10 +5,8 @@ import android.content.pm.ApplicationInfo
 import com.zerostudio.idea.terminal.model.WorkingMode
 import com.zerostudio.idea.terminal.rootfs.RootfsEnvironmentSnapshot
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallStatus
-import com.zerostudio.idea.terminal.rootfs.InstalledRootfs
-import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.ui.screens.settings.ShellType
-import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.utils.Environment
 import java.io.File
 import java.util.LinkedHashMap
