@@ -250,55 +250,6 @@ class MainActivity : EdgeToEdgeIDEActivity() {
           )
         }
       }
-        Surface(modifier = Modifier.fillMaxSize()) {
-          StartupRootScreen(
-            destination = startup.destination,
-            loading = { StartupLoadingScreen() },
-            onboarding = {
-              val hostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
-              OnboardingFlowScreen(
-                setupViewModel = setupViewModel,
-                terminalViewModel = terminalViewModel,
-                hostState = hostState,
-                onFinish = onboardingHostViewModel::completeSetup,
-                onExit = { finish() },
-                onClearCompletionError = onboardingHostViewModel::clearCompletionError,
-                onStepChanged = { step -> onboardingHostViewModel.updateStepProgress(step) },
-                onStepCompleted = { step ->
-                  onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
-                },
-                onToolchainOptionsChanged = onboardingHostViewModel::updateToolchainSelection
-              )
-            },
-            ideHome = {
-              when (currentScreen) {
-                MainViewModel.SCREEN_MAIN -> homeScreen.Content()
-                MainViewModel.SCREEN_TEMPLATE_LIST,
-                MainViewModel.SCREEN_TEMPLATE_DETAILS -> {
-                  LegacyTemplateScreenHost(
-                    screen = currentScreen,
-                    containerId = legacyContainerId
-                  )
-                }
-                else -> homeScreen.Content()
-              }
-            },
-            recovery = {
-              StartupMessageScreen(
-                title = getString(R.string.app_name),
-                message = startup.initializationFailure
-                  ?: "安装状态或关键组件完整性验证失败。请检查安装状态并执行恢复。"
-              )
-            },
-            migration = {
-              StartupMessageScreen(
-                title = "需要迁移安装数据",
-                message = "当前安装状态版本需要迁移。应用已停止自动进入 IDE，避免使用不兼容的安装元数据。"
-              )
-            }
-          )
-        }
-      }
     }
   }
 
@@ -356,7 +307,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
   }
 
   @Composable
-  private fun LegacyTemplateScreenHost(screen: Int, containerId: Int)
+  private fun LegacyTemplateScreenHost(screen: Int, containerId: Int) {
     val fragment = remember(screen) {
       when (screen) {
         MainViewModel.SCREEN_TEMPLATE_LIST -> TemplateListFragment()
