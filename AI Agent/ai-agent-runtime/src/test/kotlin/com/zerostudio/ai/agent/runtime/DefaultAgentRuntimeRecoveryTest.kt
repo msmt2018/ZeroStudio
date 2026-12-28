@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -68,14 +68,14 @@ class DefaultAgentRuntimeRecoveryTest {
                 )
             ),
         )
-        val descriptor = AgentToolDescriptor(
+        val toolDescriptor = AgentToolDescriptor(
             id = toolId,
             version = "1",
             title = "Read workspace file",
             description = "Reads a workspace file",
             inputSchema = buildJsonObject {
                 put("type", "object")
-                put("required", buildJsonArray { add("path") })
+                put("required", buildJsonArray { add(JsonPrimitive("path")) })
                 put("properties", buildJsonObject {
                     put("path", buildJsonObject { put("type", "string") })
                 })
@@ -89,7 +89,7 @@ class DefaultAgentRuntimeRecoveryTest {
             requiresApproval = false,
         )
         val tool = object : AgentTool {
-            override val descriptor = descriptor
+            override val descriptor: AgentToolDescriptor = toolDescriptor
 
             override suspend fun execute(
                 invocation: AgentToolInvocation,
@@ -100,7 +100,7 @@ class DefaultAgentRuntimeRecoveryTest {
             }
         }
         val registry = object : AgentToolRegistry {
-            override fun descriptors() = listOf(descriptor)
+            override fun descriptors() = listOf(toolDescriptor)
             override fun find(toolId: AgentToolId) = tool.takeIf { it.descriptor.id == toolId }
             override suspend fun register(tool: AgentTool) = Unit
             override suspend fun unregister(toolId: AgentToolId) = Unit
@@ -109,7 +109,7 @@ class DefaultAgentRuntimeRecoveryTest {
             override suspend fun evaluate(request: AgentPermissionRequest) = AgentPermissionResult(
                 decision = AgentPermissionDecision.ALLOW,
                 reason = "Allowed after recovery",
-                grantedCapabilities = setOf("workspace.read"),
+                grantedCapabilities = toolDescriptor.requiredCapabilities,
             )
         }
         val gateway = ChatModelGateway {
