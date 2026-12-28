@@ -86,8 +86,12 @@ object AgentWorkbenchEventReducer {
         return when (val event = envelope.event) {
             is AgentEvent.RunStatusChanged -> base.copy(
                 runStatus = event.current,
-                isLoading = event.current == AgentRunStatus.CONTEXT_LOADING,
-                isSending = !event.current.isTerminal,
+                isLoading = event.current == AgentRunStatus.CREATED ||
+                    event.current == AgentRunStatus.CONTEXT_LOADING ||
+                    event.current == AgentRunStatus.PLANNING,
+                // RunFinished follows the terminal status event and carries the final summary.
+                // Keep the composer locked until that final envelope has been projected.
+                isSending = true,
                 errorMessage = if (event.current == AgentRunStatus.FAILED) {
                     event.reason ?: base.errorMessage ?: "Agent run failed"
                 } else {
