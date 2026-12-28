@@ -142,7 +142,7 @@ public final class TerminalSession extends TerminalOutput {
      * Initializes emulator I/O for a PTY owned by Terminal Runtime in another process.
      * The supplied streams carry raw PTY bytes between the emulator and Runtime IPC.
      */
-    public void initializeExternalEmulator(
+    public synchronized void initializeExternalEmulator(
             int columns, int rows, int cellWidthPixels, int cellHeightPixels,
             int processId, InputStream processOutput, OutputStream processInput,
             ExternalPtyControl control) {
@@ -305,7 +305,7 @@ public final class TerminalSession extends TerminalOutput {
      * @param columns The number of columns in the terminal window.
      * @param rows    The number of rows in the terminal window.
      */
-    public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
+    public synchronized void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
         if (mEmulator != null) {
             throw new IllegalStateException("Terminal emulator is already initialized");
         }
