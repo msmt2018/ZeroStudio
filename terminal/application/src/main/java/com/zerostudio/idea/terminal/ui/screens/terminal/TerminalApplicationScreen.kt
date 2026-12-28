@@ -1,5 +1,6 @@
 package com.zerostudio.idea.terminal.ui.screens.terminal
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -7,15 +8,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,66 +33,135 @@ import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalView
 
-/** Reusable Screen; no Activity, Fragment, Service Binder or NavController dependency. */
+/**
+ * Reusable terminal page. The host does not need to be an Activity and the Screen
+ * has no dependency on a legacy Service Binder or the legacy terminal MainActivity.
+ */
 @Composable
 fun TerminalApplicationScreen(
     viewModel: TerminalApplicationViewModel,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+
+    Surface(
+        modifier = modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Terminal", style = MaterialTheme.typography.headlineSmall)
-            val session = state.session
-            if (session != null) {
-                Text(
-                    text = state.selectedRootfs?.let {
-                        "${it.distribution} ${it.release} · ${it.architecture}"
-                    }.orEmpty(),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                RuntimeEmbeddedTerminalView(
-                    session = session,
-                    client = viewModel.terminalClientForScreen(),
-                    modifier = Modifier.fillMaxWidth().weight(1f),
-                )
-            } else if (state.loading) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("Terminal", style = MaterialTheme.typography.titleLarge)
+                TextButton(
+                    onClick = viewModel::startSession,
+                    enabled = state.selectedRootfs != null && !state.loading && !state.starting,
+                ) {
+                    Text(if (state.sessions.isEmpty()) "Start session" else "New session +")
+                }
+            }
+
+            RootfsSelector(
+                items = state.rootfsItems,
+                selectedId = state.selectedRootfsId,
+                enabled = !state.starting && !state.loading,
+                onSelected = viewModel::selectRootfs,
+            )
+
+            if (state.requiresRootConsent && state.sessions.isEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = state.rootAccessConfirmed,
+                        onCheckedChange = viewModel::setRootAccessConfirmed,
+                    )
+                    Text(
+                        "I understand Chroot requires root access and can modify the host system.",
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+
+            if (state.sessions.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    state.sessions.forEach { item ->
+                        FilterChip(
+                            selected = item.id == state.selectedSessionId,
+                            onClick = { viewModel.selectSession(item.id) },
+                            label = { Text(item.title) },
+                        )
+                        if (item.id == state.selectedSessionId) {
+                            TextButton(onClick = { viewModel.closeSession(item.id) }) {
+                                Text("Close")
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (state.loading) {
                 Spacer(Modifier.weight(1f))
                 CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                 Spacer(Modifier.weight(1f))
             } else {
-                RootfsSelector(
-                    items = state.rootfsItems,
-                    selectedId = state.selectedRootfsId,
-                    enabled = !state.starting,
-                    onSelected = viewModel::selectRootfs,
-                )
-                if (state.requiresRootConsent) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = state.rootAccessConfirmed,
-                            onCheckedChange = viewModel::setRootAccessConfirmed,
-                        )
+                val selectedSession = state.selectedSession
+                if (selectedSession != null) {
+                    Text(
+                        "${selectedSession.distribution} ${selectedSession.release} · " +
+                            "${selectedSession.architecture} · ${selectedSession.backendId}",
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    RuntimeEmbeddedTerminalView(
+                        session = selectedSession.session,
+                        client = selectedSession.client,
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                    )
+                    selectedSession.exitStatus?.let { status ->
                         Text(
-                            "I understand Chroot requires root access and can modify the host system.",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
+                            "Session exited with status $status",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.labelSmall,
                         )
                     }
+                } else if (state.sessions.isEmpty()) {
+                    Spacer(Modifier.weight(1f))
+                    if (state.starting) {
+                        CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    } else if (state.rootfsItems.isEmpty()) {
+                        Text(
+                            "No verified Rootfs is installed. Complete Rootfs setup first.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Button(
+                            onClick = viewModel::startSession,
+                            enabled = state.selectedRootfs != null &&
+                                (!state.requiresRootConsent || state.rootAccessConfirmed),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Start Linux shell")
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    Text(
+                        "Select a terminal session or create a new one.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                Button(
-                    onClick = viewModel::startSession,
-                    enabled = state.selectedRootfs != null && !state.starting &&
-                        (!state.requiresRootConsent || state.rootAccessConfirmed),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    if (state.starting) CircularProgressIndicator() else Text("Start Linux shell")
-                }
-                state.exitStatus?.let { Text("Shell exited with status $it") }
-                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+
+            state.error?.let { error ->
+                Text(error, color = MaterialTheme.colorScheme.error)
             }
         }
     }
@@ -117,7 +191,9 @@ private fun RootfsSelector(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             items.forEach { item ->
                 DropdownMenuItem(
-                    text = { Text("${item.distribution} ${item.release} · ${item.backendId}") },
+                    text = {
+                        Text("${item.distribution} ${item.release} · ${item.backendId}")
+                    },
                     onClick = {
                         expanded = false
                         onSelected(item.rootfsId)
