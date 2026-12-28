@@ -343,8 +343,6 @@ private fun CascadingMenuNodes(
 
                     Box(
                         modifier = Modifier
-                            .focusRequester(submenuFocusRequester)
-                            .focusable()
                             .hoverable(interaction)
                             .onPreviewKeyEvent { event ->
                                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -352,12 +350,18 @@ private fun CascadingMenuNodes(
                                     Key.DirectionRight, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
                                         if (!expanded && ancestorsEnabled && node.enabled) {
                                             onStateChange(state.openSubmenu(path, node.id))
+                                            true
+                                        } else {
+                                            false
                                         }
-                                        true
                                     }
                                     Key.DirectionLeft -> {
-                                        if (expanded) onStateChange(state.closeSubmenu(node.id))
-                                        true
+                                        if (expanded) {
+                                            onStateChange(state.closeSubmenu(node.id))
+                                            true
+                                        } else {
+                                            false
+                                        }
                                     }
                                     else -> false
                                 }
@@ -365,6 +369,7 @@ private fun CascadingMenuNodes(
                     ) {
                         ActionSubmenuItem(
                             node = node,
+                            modifier = Modifier.focusRequester(submenuFocusRequester),
                             onOpen = {
                                 onStateChange(
                                     if (expanded) state.closeSubmenu(node.id)
