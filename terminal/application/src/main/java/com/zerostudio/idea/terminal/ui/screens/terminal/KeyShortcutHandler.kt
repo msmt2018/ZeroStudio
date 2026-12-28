@@ -10,6 +10,11 @@ import com.zerostudio.idea.terminal.ui.screens.settings.CloseLastSessionBehavior
  * Centralized keyboard shortcut handler for the terminal.
  * Reads configurable bindings from Settings and dispatches actions.
  */
+interface TerminalShortcutActions {
+    fun dispatch(action: ShortcutAction): Boolean
+    fun switchToSession(index: Int): Boolean
+}
+
 object KeyShortcutHandler {
 
     /**
