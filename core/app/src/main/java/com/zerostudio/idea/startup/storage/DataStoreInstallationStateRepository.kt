@@ -20,6 +20,7 @@ import com.zerostudio.idea.startup.model.InstallationPhase
 import com.zerostudio.idea.startup.model.InstallationState
 import com.zerostudio.idea.startup.model.OnboardingProgress
 import com.zerostudio.idea.startup.model.OnboardingToolchainSelection
+import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
 import java.util.UUID
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import kotlinx.coroutines.Dispatchers
@@ -203,9 +204,9 @@ class DataStoreInstallationStateRepository(
       if (preferences[Keys.PHASE] == InstallationPhase.ONBOARDING_COMPLETED.name) return@edit
       writeToolchainSelection(preferences, selection)
       val completed = decodeSet(preferences[Keys.COMPLETED_STEPS].orEmpty()).toMutableSet()
-      completed.add("toolchain")
+      completed.add(OnboardingWorkflowContract.STEP_TOOLCHAIN)
       preferences[Keys.COMPLETED_STEPS] = encodeSet(completed)
-      preferences[Keys.CURRENT_STEP] = "installation"
+      preferences[Keys.CURRENT_STEP] = OnboardingWorkflowContract.STEP_INSTALLATION
       preferences[Keys.PHASE] = InstallationPhase.ONBOARDING_IN_PROGRESS.name
       preferences[Keys.UPDATED_AT] = System.currentTimeMillis()
     }
