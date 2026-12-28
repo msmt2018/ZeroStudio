@@ -142,7 +142,9 @@ class DefaultAgentPermissionGate(
                 reasonCode = when {
                     expired -> "APPROVAL_EXPIRED"
                     accepted -> "USER_APPROVED"
-                    else -> "USER_REJECTED"
+                    reason == "APPROVAL_EXPIRED_OR_CANCELLED" -> "APPROVAL_EXPIRED_OR_CANCELLED"
+                    reason.isNullOrBlank() -> "USER_REJECTED"
+                    else -> "USER_REJECTED_WITH_REASON"
                 },
                 occurredAtEpochMillis = clock().coerceAtLeast(1L),
             ),
