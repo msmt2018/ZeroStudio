@@ -1,16 +1,24 @@
 package com.zerostudio.idea.actions.compose.menubar.components
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusable
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
@@ -229,6 +237,66 @@ class ActionMenuBarTest {
         }
         composeRule.onNodeWithText("Export").assertIsDisplayed()
         composeRule.onNodeWithText("Export formats").assertIsDisplayed()
+    }
+
+    @Test
+    fun arrowDownMovesFocusToNextEntryInRootPopup() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("view"),
+            title = "View",
+            tree = ActionTreeDefinition(
+                id = ActionTreeId("tests.menu.keyboard.vertical"),
+                children = emptyList(),
+            ),
+        )
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.keyboard.vertical"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = emptyList(),
+            failures = emptyList(),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu),
+                    snapshots = mapOf(menu to snapshot),
+                    auxiliaryEntries = mapOf(
+                        menu.id to listOf(
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("view.first.focus"),
+                                content = {
+                                    Box(Modifier.testTag("first-focus-target").focusable()) {
+                                        Text("First focus target")
+                                    }
+                                },
+                                order = 0,
+                            ),
+                            ActionMenuBarAuxiliaryEntry.Custom(
+                                nodeId = ActionNodeId("view.second.focus"),
+                                content = {
+                                    Box(Modifier.testTag("second-focus-target").focusable()) {
+                                        Text("Second focus target")
+                                    }
+                                },
+                                order = 1,
+                            ),
+                        ),
+                    ),
+                    onAction = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("View").performClick()
+        composeRule.onNodeWithTag("first-focus-target")
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        composeRule.onNodeWithTag("first-focus-target").performKeyInput {
+            pressKey(Key.DirectionDown)
+        }
+        composeRule.onNodeWithTag("second-focus-target").assertIsFocused()
     }
 
     @Test
