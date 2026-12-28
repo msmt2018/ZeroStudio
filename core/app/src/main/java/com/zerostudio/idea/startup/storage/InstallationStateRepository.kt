@@ -17,6 +17,8 @@ interface InstallationStateRepository {
 
   suspend fun initializeIfAbsent(): InstallationState
 
+  suspend fun migrateSchemaToCurrent(): InstallationState
+
   suspend fun beginOnboarding(requiredStepIds: Set<String>, workflowVersion: Int): InstallationState
 
   suspend fun updateOnboardingProgress(progress: OnboardingProgress): InstallationState
