@@ -68,6 +68,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
 
         override fun onServiceDisconnected(name: ComponentName?) {
             remoteMessenger = null
+            isStarted = false
             connectionReady = CompletableDeferred()
         }
 
@@ -91,18 +92,19 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
             val ready = connectionReady?.takeUnless { it.isCompleted }
                 ?: CompletableDeferred<Unit>().also { connectionReady = it }
             withContext(Dispatchers.Main.immediate) {
-                val intent = Intent(appContext, DeploymentService::class.java)
+                val startIntent = Intent(appContext, DeploymentService::class.java)
                     .setAction(DeploymentService.ACTION_START)
                 if (startForeground && !isStarted) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        appContext.startForegroundService(intent)
+                        appContext.startForegroundService(startIntent)
                     } else {
-                        appContext.startService(intent)
+                        appContext.startService(startIntent)
                     }
                     isStarted = true
                 }
                 if (!isBound) {
-                    if (!appContext.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)) {
+                    val bindIntent = Intent(appContext, DeploymentService::class.java)
+                    if (!appContext.bindService(bindIntent, serviceConnection, Context.BIND_AUTO_CREATE)) {
                         connectionReady?.completeExceptionally(IOException("Unable to bind Rootfs deployment service"))
                         throw IOException("Unable to bind Rootfs deployment service")
                     }
