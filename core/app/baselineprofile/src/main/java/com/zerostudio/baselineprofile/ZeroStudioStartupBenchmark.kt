@@ -1,9 +1,11 @@
 package com.zerostudio.baselineprofile
 
 import androidx.benchmark.macro.BaselineProfileMode
+import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.StartupTimingMetric
+import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
@@ -23,22 +25,25 @@ class ZeroStudioStartupBenchmark {
   val benchmarkRule = MacrobenchmarkRule()
 
   @Test
-  fun coldStartupWithoutProfile() = measure(CompilationMode.None())
+  fun coldStartupWithoutProfile() = measure(CompilationMode.None(), StartupMode.COLD)
 
   @Test
   fun coldStartupWithBaselineProfile() =
-    measure(CompilationMode.Partial(BaselineProfileMode.Require))
+    measure(CompilationMode.Partial(BaselineProfileMode.Require), StartupMode.COLD)
 
-  private fun measure(compilationMode: CompilationMode) {
+  @Test
+  fun warmStartupWithoutProfile() = measure(CompilationMode.None(), StartupMode.WARM)
+
+  private fun measure(compilationMode: CompilationMode, startupMode: StartupMode) {
     val targetPackage =
       InstrumentationRegistry.getArguments().getString("targetAppId")
         ?: error("targetAppId instrumentation argument was not supplied")
 
     benchmarkRule.measureRepeated(
       packageName = targetPackage,
-      metrics = listOf(StartupTimingMetric()),
+      metrics = listOf(StartupTimingMetric(), FrameTimingMetric()),
       compilationMode = compilationMode,
-      startupMode = StartupMode.COLD,
+      startupMode = startupMode,
       iterations = 10,
       setupBlock = { pressHome() },
       measureBlock = { startActivityAndWait() },
