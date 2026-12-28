@@ -59,5 +59,6 @@ class AgentEvidencePipelineTest {
             },
             clock = { 1_100L },
         ).verify(listOf(candidate(), candidate()))
+        Unit
     }
 }
