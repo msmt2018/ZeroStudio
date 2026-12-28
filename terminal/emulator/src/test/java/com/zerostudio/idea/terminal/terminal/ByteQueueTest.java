@@ -95,7 +95,9 @@ public class ByteQueueTest extends TestCase {
 			interrupted.set(result == -1 && Thread.currentThread().isInterrupted());
 		}, "ByteQueueTest-interrupted-reader");
 		reader.start();
-		assertTrue(awaitWaiting(reader));
+		boolean waiting = awaitWaiting(reader);
+		if (!waiting) queue.close();
+		assertTrue(waiting);
 		reader.interrupt();
 		reader.join(1000);
 		assertFalse("Interrupted reader remained blocked", reader.isAlive());
@@ -111,7 +113,9 @@ public class ByteQueueTest extends TestCase {
 			interrupted.set(!result && Thread.currentThread().isInterrupted());
 		}, "ByteQueueTest-interrupted-writer");
 		writer.start();
-		assertTrue(awaitWaiting(writer));
+		boolean waiting = awaitWaiting(writer);
+		if (!waiting) queue.close();
+		assertTrue(waiting);
 		writer.interrupt();
 		writer.join(1000);
 		assertFalse("Interrupted writer remained blocked", writer.isAlive());
