@@ -8,6 +8,7 @@ import com.zerostudio.ai.agent.runtime.InMemoryAgentPermissionAuditSink
 import com.zerostudio.ai.agent.runtime.InMemoryAgentPermissionProfileStore
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +40,6 @@ class AgentRuntimeComponentTest {
         assertTrue(component.recoverAfterToolRegistration().isEmpty())
         component.close()
         component.close()
-        parentScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        parentScope.cancel()
     }
 }
