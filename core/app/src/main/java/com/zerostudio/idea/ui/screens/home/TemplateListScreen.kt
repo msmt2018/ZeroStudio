@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +44,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.zerostudio.idea.templates.Template
 import com.zerostudio.idea.templates.TemplateCategory
 import com.zerostudio.idea.viewmodel.GridLayoutType
 import com.zerostudio.idea.viewmodel.MainViewModel
@@ -193,7 +191,7 @@ fun TemplateListScreen(
           horizontalArrangement = Arrangement.spacedBy(12.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-          items(templates, key = Template<*>::templateId) { template ->
+          items(templates, key = { template -> template.templateId }) { template ->
             TemplateCard(template = template) {
               mainViewModel.template.value = template
               mainViewModel.setScreen(MainViewModel.SCREEN_TEMPLATE_DETAILS)
