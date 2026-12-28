@@ -166,9 +166,10 @@ class EditorAgentToolsTest {
     )
 
     private class FakeDocument(
-        override val id: String,
+        documentId: String,
         private val text: String,
     ) : AgentEditorDocument {
+        override val id = AgentEditorDocumentId(documentId)
         override val isReadOnly: Boolean = false
         override val version: Long = 7L
         var snapshotClosed = false
@@ -179,7 +180,7 @@ class EditorAgentToolsTest {
 
         override fun snapshot(): AgentEditorDocumentSnapshot =
             object : AgentEditorDocumentSnapshot {
-                override val documentId = AgentEditorDocumentId(id)
+                override val documentId = this@FakeDocument.id
                 override val version = this@FakeDocument.version
                 override val byteLength = text.toByteArray(Charsets.UTF_8).size.toLong()
 
@@ -211,7 +212,7 @@ class EditorAgentToolsTest {
             appliedExpectedVersion = expectedVersion
             appliedEdits = edits
             return AgentEditorEditResult.Applied(
-                documentId = AgentEditorDocumentId(id),
+                documentId = id,
                 previousVersion = expectedVersion,
                 newVersion = expectedVersion + 1,
                 changedRangeCount = edits.size,
