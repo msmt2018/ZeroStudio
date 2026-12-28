@@ -6,6 +6,7 @@ on:
       - feat/ai-agent-platform
     paths:
       - "AI Agent/ai-agent-api/**"
+      - "AI Agent/ai-credential/**"
       - "AI Agent/ai-agent-runtime/**"
       - "AI Agent/ai-agent-planner/**"
       - "AI Agent/ai-agent-storage-android/**"
@@ -72,6 +73,14 @@ jobs:
           distribution: zulu
           java-version: "21"
           cache: gradle
+
+      - name: Install Android SDK platform 37 and extension support
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android API 37 platform
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-37"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
