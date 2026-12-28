@@ -175,12 +175,17 @@ class DataStoreInstallationStateRepository(
     return state.first()
   }
 
-  override suspend fun updateToolchainSelection(
+  override suspend fun confirmToolchainSelection(
     selection: OnboardingToolchainSelection
   ): InstallationState {
     store.edit { preferences ->
       if (preferences[Keys.PHASE] == InstallationPhase.ONBOARDING_COMPLETED.name) return@edit
       writeToolchainSelection(preferences, selection)
+      val completed = decodeSet(preferences[Keys.COMPLETED_STEPS].orEmpty()).toMutableSet()
+      completed.add("toolchain")
+      preferences[Keys.COMPLETED_STEPS] = encodeSet(completed)
+      preferences[Keys.CURRENT_STEP] = "installation"
+      preferences[Keys.PHASE] = InstallationPhase.ONBOARDING_IN_PROGRESS.name
       preferences[Keys.UPDATED_AT] = System.currentTimeMillis()
     }
     return state.first()
