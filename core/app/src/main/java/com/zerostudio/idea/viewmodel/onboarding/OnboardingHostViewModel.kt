@@ -324,7 +324,5 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   private companion object {
     const val KEY_ARCHCONFIG_WARNING_IS_SHOWN = "ide.archConfig.experimentalWarning.isShown"
-    const val ONBOARDING_WORKFLOW_VERSION = 1
-    val REQUIRED_ONBOARDING_STEPS = setOf("permissions", "rootfs", "toolchain", "installation")
   }
 }
