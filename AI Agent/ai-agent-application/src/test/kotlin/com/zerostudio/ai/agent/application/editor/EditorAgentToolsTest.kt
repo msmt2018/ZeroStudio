@@ -143,6 +143,50 @@ class EditorAgentToolsTest {
         assertEquals(0, document.applyCount)
     }
 
+    @Test
+    fun openDocumentListingIsReadOnlyBoundedAndCapabilityGated() = runBlocking {
+        var requestedWorkspace: String? = null
+        val resolver = object : OpenEditorDocumentsResolver {
+            override fun resolve(
+                workspaceId: String,
+                documentId: AgentEditorDocumentId,
+            ): AgentEditorDocument? = null
+
+            override fun listOpenDocuments(workspaceId: String): List<AgentEditorDocumentInfo> {
+                requestedWorkspace = workspaceId
+                return listOf(
+                    AgentEditorDocumentInfo(
+                        documentId = AgentEditorDocumentId("src/Main.kt"),
+                        displayName = "Main.kt",
+                        version = 12L,
+                        modifiedAtEpochMillis = 1234L,
+                    ),
+                )
+            }
+        }
+        val tool = EditorAgentTools(resolver).all().single {
+            it.descriptor.id == AgentToolId("editor.list_open_documents")
+        }
+        assertEquals(AgentToolRisk.READ_ONLY, tool.descriptor.risk)
+        assertFalse(tool.descriptor.requiresApproval)
+
+        val denied = tool.execute(
+            invocation("editor.list_open_documents", buildJsonObject {}),
+            context(emptySet()),
+        )
+        assertTrue(denied.isError)
+        assertEquals("CAPABILITY_NOT_GRANTED", denied.content)
+
+        val result = tool.execute(
+            invocation("editor.list_open_documents", buildJsonObject {}),
+            context(setOf("editor.read")),
+        )
+        assertFalse(result.isError)
+        assertEquals("workspace-7", requestedWorkspace)
+        assertTrue(result.content.contains("src/Main.kt"))
+        assertTrue(result.content.contains("1234"))
+    }
+
     private fun invocation(
         toolId: String,
         arguments: kotlinx.serialization.json.JsonObject,
