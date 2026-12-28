@@ -7,7 +7,6 @@ package com.zerostudio.idea.domain.usecase.toolchain
 
 import android.content.Context
 import android.os.Build
-import com.zerostudio.idea.terminal.runtime.api.DeploymentTaskId
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
@@ -49,7 +48,6 @@ class OnboardingRuntimeRepository(
     val distribution: String,
     val release: String,
     val architecture: String,
-    val profile: String,
     val archiveUrl: String,
     val archiveFileName: String,
   )
@@ -82,7 +80,6 @@ class OnboardingRuntimeRepository(
       distribution = descriptor.distribution,
       release = descriptor.release,
       architecture = descriptor.architecture,
-      profile = descriptor.profile,
       archiveUrl = descriptor.archiveUrl,
       archiveFileName = descriptor.archiveFileName,
     )
