@@ -60,7 +60,7 @@ class IdeAgentWorkspaceBindings(
                 version = document.version.toLong(),
                 modifiedAtEpochMillis = document.modified.toEpochMilli(),
             )
-        }.sortedBy { it.documentId.value }.take(MAX_OPEN_DOCUMENTS)
+        }.sortedBy { it.documentId.value }.take(MAX_OPEN_DOCUMENTS + 1)
     }
 
     override fun resolve(
