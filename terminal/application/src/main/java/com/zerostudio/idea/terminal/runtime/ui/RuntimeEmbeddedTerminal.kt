@@ -447,11 +447,12 @@ private class OwnedRuntimeBuildSession(
 fun RuntimeEmbeddedTerminalView(
     session: TerminalSession,
     client: RuntimeEmbeddedTerminalClient,
+    fontSizeSp: Float = 12f,
     modifier: Modifier = Modifier,
 ) {
     val background = MaterialTheme.colorScheme.background
     val foreground = MaterialTheme.colorScheme.onBackground
-    val textSizePx = with(LocalDensity.current) { 12.sp.roundToPx() }
+    val textSizePx = with(LocalDensity.current) { fontSizeSp.sp.roundToPx() }
     var attachedView by remember { mutableStateOf<TerminalView?>(null) }
     val originalPalette = remember { TerminalColors.COLOR_SCHEME.mDefaultColors.copyOf() }
 
