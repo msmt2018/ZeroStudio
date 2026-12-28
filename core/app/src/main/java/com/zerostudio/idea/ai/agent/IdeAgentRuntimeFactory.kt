@@ -21,15 +21,10 @@ object IdeAgentRuntimeFactory {
      * A host must not register another implementation of the reserved workspace tool IDs.
      * Failing fast here avoids silently selecting an arbitrary adapter during registry startup.
      */
-    suspend fun create(
-        context: Context,
-        parentScope: CoroutineScope,
+    internal fun composeDependencies(
         dependencies: AgentApplicationDependencies,
-        workspaceBindings: IdeAgentWorkspaceBindings = IdeAgentWorkspaceBindings(),
-        runDatabaseName: String = DEFAULT_RUN_DATABASE,
-        recoveryDatabaseName: String = DEFAULT_RECOVERY_DATABASE,
-        permissionDatabaseName: String = DEFAULT_PERMISSION_DATABASE,
-    ): AgentRuntimeComponent {
+        workspaceBindings: IdeAgentWorkspaceBindings,
+    ): AgentApplicationDependencies {
         val workspaceTools = workspaceBindings.workspaceTools()
         val workspaceToolIds = workspaceTools.mapTo(linkedSetOf()) { it.descriptor.id }
         val collisions = dependencies.tools
@@ -43,11 +38,22 @@ object IdeAgentRuntimeFactory {
                 collisions.joinToString { it.value }
         }
 
-        val composedDependencies = dependencies.copy(
+        return dependencies.copy(
             tools = dependencies.tools + workspaceTools,
             editorDocumentResolver = dependencies.editorDocumentResolver ?: workspaceBindings,
         )
+    }
 
+    suspend fun create(
+        context: Context,
+        parentScope: CoroutineScope,
+        dependencies: AgentApplicationDependencies,
+        workspaceBindings: IdeAgentWorkspaceBindings = IdeAgentWorkspaceBindings(),
+        runDatabaseName: String = DEFAULT_RUN_DATABASE,
+        recoveryDatabaseName: String = DEFAULT_RECOVERY_DATABASE,
+        permissionDatabaseName: String = DEFAULT_PERMISSION_DATABASE,
+    ): AgentRuntimeComponent {
+        val composedDependencies = composeDependencies(dependencies, workspaceBindings)
         return AgentRuntimeComponent.create(
             context = context,
             parentScope = parentScope,
