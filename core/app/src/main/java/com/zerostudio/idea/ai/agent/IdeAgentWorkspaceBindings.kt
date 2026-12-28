@@ -11,6 +11,7 @@ import com.zerostudio.ai.agent.application.editor.AgentEditorDocumentInfo
 import com.zerostudio.ai.agent.application.editor.OpenEditorDocumentsResolver
 import com.zerostudio.idea.projects.FileManager
 import com.zerostudio.idea.projects.IProjectManager
+import java.io.File
 import java.io.IOException
 import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
@@ -46,7 +47,7 @@ class IdeAgentWorkspaceBindings(
             }
             if (!canonicalFile.startsWith(root) || canonicalFile == root) return@mapNotNull null
 
-            val relativePath = root.relativize(canonicalFile).toString().replace('\\\\', '/')
+            val relativePath = root.relativize(canonicalFile).toString().replace(File.separatorChar, '/')
             AgentEditorDocumentInfo(
                 documentId = AgentEditorDocumentId(relativePath),
                 displayName = canonicalFile.fileName?.toString() ?: relativePath,
@@ -83,7 +84,7 @@ class IdeAgentWorkspaceBindings(
                 .getOrDefault(false)
         } ?: return null
         return FileManagerAgentEditorDocument(
-            documentId = AgentEditorDocumentId(canonicalFile.toString()),
+            id = AgentEditorDocumentId(canonicalFile.toString()),
             version = activeDocument.version.toLong(),
             text = activeDocument.content,
         )
