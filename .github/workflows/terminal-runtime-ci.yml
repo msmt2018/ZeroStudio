@@ -1,6 +1,15 @@
 name: Terminal runtime verification
 
 on:
+  push:
+    branches:
+      - feat/terminal-runtime-core-module
+    paths:
+      - "terminal/emulator/**"
+      - "terminal/runtime/**"
+      - "core/rootfs-catalog/**"
+      - "flow-event/flow-event-core/**"
+      - ".github/workflows/terminal-runtime-ci.yml"
   pull_request:
     branches:
       - main
