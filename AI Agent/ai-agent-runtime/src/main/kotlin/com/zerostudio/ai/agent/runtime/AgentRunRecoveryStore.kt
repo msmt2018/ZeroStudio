@@ -42,6 +42,19 @@ interface AgentRunRecoveryStore {
         leaseUntilEpochMillis: Long,
     ): Boolean
 
+    /**
+     * Extends an unexpired lease owned by [ownerId]. Implementations must update it atomically
+     * only when the stored owner matches and the previous lease has not expired.
+     * The default keeps source compatibility for adapters that do not yet support renewal;
+     * a coordinator will fail closed if a long-running handler needs renewal and it returns false.
+     */
+    suspend fun renewRecovery(
+        runId: AgentRunId,
+        ownerId: String,
+        nowEpochMillis: Long,
+        leaseUntilEpochMillis: Long,
+    ): Boolean = false
+
     /** Releases only a lease currently owned by [ownerId]. */
     suspend fun releaseRecovery(runId: AgentRunId, ownerId: String): Boolean
 }
