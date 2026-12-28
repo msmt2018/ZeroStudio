@@ -107,18 +107,19 @@ object RootfsCatalog {
                 }
             }
             add { payload ->
-                // org.brotli:dec:0.1.2 loses buffered bytes if callers mix
-                // read() and read(byte[], ...). Its read() method uses the
-                // internal buffer consistently, so keep this decoder on the
-                // single-byte API for the entire stream.
+                // org.brotli:dec:0.1.2 can return EOF after copying bytes from
+                // its internal single-byte buffer. Keep every decoder access
+                // on the bulk-read path, including InputStreamReader's reads.
                 BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
-                    val output = java.io.ByteArrayOutputStream()
-                    while (true) {
-                        val next = brotli.read()
-                        if (next < 0) break
-                        output.write(next)
+                    val bulkReadOnly = object : java.io.FilterInputStream(brotli) {
+                        private val oneByte = ByteArray(1)
+
+                        override fun read(): Int {
+                            val count = super.read(oneByte, 0, 1)
+                            return if (count < 0) -1 else oneByte[0].toInt() and 0xff
+                        }
                     }
-                    output.toByteArray().toString(Charsets.UTF_8)
+                    BufferedReader(InputStreamReader(bulkReadOnly, Charsets.UTF_8)).readText()
                 }
             }
         }
