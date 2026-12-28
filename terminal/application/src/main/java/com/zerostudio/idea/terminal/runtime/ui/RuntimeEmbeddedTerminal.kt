@@ -8,6 +8,8 @@ package com.zerostudio.idea.terminal.runtime.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -40,6 +42,9 @@ import com.zerostudio.idea.terminal.terminal.TerminalColors
 import com.zerostudio.idea.terminal.terminal.TextStyle
 import com.zerostudio.idea.terminal.view.TerminalView
 import com.zerostudio.idea.terminal.view.TerminalViewClient
+import com.zerostudio.idea.terminal.settings.Settings
+import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.SpecialButton
+import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysView
 import java.io.Closeable
 import java.io.OutputStream
 import java.io.PipedInputStream
@@ -78,6 +83,9 @@ class RuntimeEmbeddedTerminalClient(
 
     @Volatile
     private var session: TerminalSession? = null
+
+    @Volatile
+    private var virtualKeysView: VirtualKeysView? = null
 
     @Volatile
     private var sessionId: String? = null
@@ -283,9 +291,17 @@ class RuntimeEmbeddedTerminalClient(
     override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) { Log.e(tag, message, e) }
     override fun logStackTrace(tag: String, e: Exception) { Log.e(tag, "Terminal session error", e) }
 
-    override fun onScale(scale: Float): Float = scale.coerceIn(0.8f, 1.25f)
+    override fun onScale(scale: Float): Float {
+        val fontScale = scale.coerceIn(11f, 45f)
+        terminalView?.setTextSize(fontScale.toInt())
+        return fontScale
+    }
+
+    private val isHardwareKeyboardConnected: Boolean
+        get() = Resources.getSystem().configuration.keyboard != Configuration.KEYBOARD_NOKEYS
 
     override fun onSingleTapUp(e: MotionEvent) {
+        if (isHardwareKeyboardConnected && Settings.hide_soft_keyboard_if_hwd) return
         val view = terminalView ?: return
         val inputManager = appContext.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
         view.post {
@@ -302,12 +318,25 @@ class RuntimeEmbeddedTerminalClient(
     override fun onKeyDown(keyCode: Int, e: KeyEvent, session: TerminalSession): Boolean = false
     override fun onKeyUp(keyCode: Int, e: KeyEvent): Boolean = false
     override fun onLongPress(event: MotionEvent): Boolean = false
-    override fun readControlKey(): Boolean = false
-    override fun readAltKey(): Boolean = false
-    override fun readShiftKey(): Boolean = false
-    override fun readFnKey(): Boolean = false
+    override fun readControlKey(): Boolean =
+        virtualKeysView?.readSpecialButton(SpecialButton.CTRL, true) == true
+
+    override fun readAltKey(): Boolean =
+        virtualKeysView?.readSpecialButton(SpecialButton.ALT, true) == true
+
+    override fun readShiftKey(): Boolean =
+        virtualKeysView?.readSpecialButton(SpecialButton.SHIFT, true) == true
+
+    override fun readFnKey(): Boolean =
+        virtualKeysView?.readSpecialButton(SpecialButton.FN, true) == true
     override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession): Boolean = false
-    override fun onEmulatorSet() = Unit
+    override fun onEmulatorSet() {
+        terminalView?.setTerminalCursorBlinkerState(true, true)
+    }
+
+    fun attachVirtualKeys(view: VirtualKeysView?) {
+        virtualKeysView = view
+    }
 
     fun attach(view: TerminalView, currentSession: TerminalSession) {
         terminalView = view
