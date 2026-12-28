@@ -7,7 +7,7 @@ import com.zerostudio.idea.editor.api.language.SymbolKind
 import com.zerostudio.idea.editor.api.model.TextOffset
 import com.zerostudio.idea.editor.api.model.TextRange
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,7 +61,7 @@ class EditorLanguageContractTest {
 
         assertEquals(1, parent.children.size)
         assertEquals("main", parent.children.single().name)
-        assertNotSame(child, parent.children.single())
+        assertSame(child, parent.children.single())
         assertThrows(UnsupportedOperationException::class.java) {
             (parent.children as MutableList<DocumentSymbol>).clear()
         }
