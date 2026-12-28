@@ -104,10 +104,11 @@ fun interface EditorDocumentResolver {
 class EditorAgentTools(
     private val documentResolver: EditorDocumentResolver,
 ) {
-    fun all(): List<AgentTool> = listOf(
-        ReadEditorDocumentTool(documentResolver),
-        ApplyEditorEditsTool(documentResolver),
-    )
+    fun all(): List<AgentTool> = buildList {
+        add(ReadEditorDocumentTool(documentResolver))
+        add(ApplyEditorEditsTool(documentResolver))
+        (documentResolver as? OpenEditorDocumentsResolver)?.let { add(ListOpenEditorDocumentsTool(it)) }
+    }
 
     private abstract class EditorDocumentTool(
         private val resolver: EditorDocumentResolver,
