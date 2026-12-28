@@ -24,6 +24,7 @@ import com.zerostudio.ai.chat.runtime.ChatModelRequest
 import com.zerostudio.ai.chat.runtime.ChatModelContext
 import com.zerostudio.ai.chat.model.ConversationId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -516,11 +517,13 @@ class DefaultAgentRuntime(
                                 } ?: false
                             } finally {
                                 if (approvals.remove(approvalId) != null) {
-                                    permissions.recordApproval(
-                                        approvalId = approvalId,
-                                        approved = false,
-                                        reason = "APPROVAL_EXPIRED_OR_CANCELLED",
-                                    )
+                                    withContext(NonCancellable) {
+                                        permissions.recordApproval(
+                                            approvalId = approvalId,
+                                            approved = false,
+                                            reason = "APPROVAL_EXPIRED_OR_CANCELLED",
+                                        )
+                                    }
                                 }
                             }
                             if (!approved) {
