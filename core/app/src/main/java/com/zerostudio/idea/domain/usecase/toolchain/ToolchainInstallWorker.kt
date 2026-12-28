@@ -26,10 +26,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
-import com.zerostudio.idea.R
 import com.zerostudio.idea.activities.MainActivity
 import com.zerostudio.idea.repository.sdkmanager.models.SdkTreeNode
-import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
 import com.zerostudio.idea.ui.components.terminal.RuntimeEmbeddedTerminalClient
 import java.io.IOException
 import java.net.SocketException
@@ -38,6 +36,8 @@ import java.net.UnknownHostException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 data class ToolchainInstallTaskSpec(
   val name: String,
@@ -89,7 +89,7 @@ class ToolchainInstallWorker(
     val runtimeClient = RuntimeEmbeddedTerminalClient(applicationContext)
     val runtimeRepository = try {
       OnboardingRuntimeRepository(applicationContext, runtimeClient::createBuildSession)
-    } catch (failure: Throwable) {
+    } catch (failure: Exception) {
       runtimeClient.close()
       return failure(failure.message ?: "Unable to initialize onboarding runtime repository.")
     }
@@ -189,7 +189,7 @@ class ToolchainInstallWorker(
       Result.success(workDataOf(KEY_PROGRESS to 1f, KEY_PHASE to ToolchainDeploymentPhase.READY.name))
     } catch (cancelled: CancellationException) {
       throw cancelled
-    } catch (failure: Throwable) {
+    } catch (failure: Exception) {
       val message = failure.message ?: failure.javaClass.simpleName
       if (failure.isTransientNetworkFailure() && runAttemptCount < MAX_RETRIES) {
         updateNotification("网络中断，等待自动重试")
@@ -201,7 +201,9 @@ class ToolchainInstallWorker(
         Result.failure(workDataOf(KEY_ERROR to message))
       }
     } finally {
-      runCatching { runtimeRepository.close() }
+      withContext(NonCancellable) {
+        runCatching { runtimeRepository.close() }
+      }
       runtimeClient.close()
     }
   }
