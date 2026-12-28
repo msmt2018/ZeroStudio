@@ -82,7 +82,7 @@ import com.zerostudio.idea.domain.usecase.toolchain.ToolchainDeploymentPhase
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
-import com.zerostudio.idea.terminal.ui.components.EmbeddedTerminalView
+import com.zerostudio.idea.ui.components.terminal.RuntimeEmbeddedTerminalView
 import kotlinx.coroutines.delay
 
 @Composable
@@ -398,7 +398,7 @@ fun OnboardingInstallScreen(
       }
       HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
       if (terminalSession != null) {
-        EmbeddedTerminalView(
+        RuntimeEmbeddedTerminalView(
           session = terminalSession!!,
           client = terminalViewModel.terminalClient,
           modifier = Modifier.fillMaxWidth().height(112.dp)
@@ -581,6 +581,11 @@ fun OnboardingInstallScreen(
             }
           }
         }
+        if (isInstalling) {
+          androidx.compose.material3.TextButton(onClick = setupViewModel::cancelInstall) {
+            Text("取消部署")
+          }
+        }
       } else {
         SquircleProgressButton(
           currentStep = 4,
@@ -597,8 +602,8 @@ fun OnboardingInstallScreen(
           },
           contentDescriptionText = when {
             isComplete -> "安装完成，进入主界面"
-            installState.error != null || rootfsUiState.error != null -> "重新下载或校验 Rootfs，并通过 terminal:app PTY 安装开发工具链"
-            else -> "先安装并校验 Rootfs，再通过 terminal:app PTY 安装 SDKMAN JDK 与 Android 工具链"
+            installState.error != null || rootfsUiState.error != null -> "重新执行 Runtime Rootfs 部署并安装开发工具链"
+            else -> "先安装并校验 Rootfs，再通过 Terminal Runtime 后台命令会话安装 SDKMAN JDK 与 Android 工具链"
           },
           enabled = !isCompleting && (isComplete || sdkmanSelected?.isNotBlank() == true),
           onClick = {
