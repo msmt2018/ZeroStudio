@@ -107,22 +107,17 @@ object RootfsCatalog {
                 }
             }
             add { payload ->
-                // org.brotli:dec:0.1.2 can return EOF after copying bytes from
-                // its internal single-byte buffer. Keep every decoder access
-                // on the bulk-read path, including InputStreamReader's reads.
+                // org.brotli:dec:0.1.2 has a broken single-byte read path at
+                // the end of its internal buffer. Consume the stream exclusively
+                // through read(byte[], offset, length) to avoid truncated JSON.
                 BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
                     val output = java.io.ByteArrayOutputStream()
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
-                        var count = 0
-                        while (count < buffer.size) {
-                            val value = brotli.read()
-                            if (value < 0) break
-                            buffer[count++] = value.toByte()
-                        }
-                        if (count == 0) break
+                        val count = brotli.read(buffer, 0, buffer.size)
+                        if (count < 0) break
+                        if (count == 0) continue
                         output.write(buffer, 0, count)
-                        if (count < buffer.size) break
                     }
                     output.toString(Charsets.UTF_8.name())
                 }
