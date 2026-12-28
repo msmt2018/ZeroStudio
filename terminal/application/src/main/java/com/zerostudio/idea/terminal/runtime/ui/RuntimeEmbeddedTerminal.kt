@@ -442,6 +442,17 @@ class RuntimeEmbeddedTerminalClient(
                     runCatching { currentSession.finishExternalSession(125) }
                 }
 
+                // finishExternalSession posts its cleanup message to the main looper.
+                // Cross the main-dispatch barrier before joining workers so cleanup
+                // has closed both queues and streams without blocking the UI thread.
+                withContext(Dispatchers.Main.immediate) { Unit }
+                val ioWorkersStopped = runCatching {
+                    currentSession?.awaitIoTermination(2_000L) ?: true
+                }.getOrDefault(false)
+                if (!ioWorkersStopped) {
+                    Log.w("RuntimeEmbeddedTerminal", "Terminal I/O workers did not stop within the shutdown timeout")
+                }
+
                 withContext(Dispatchers.Main.immediate) {
                     activeMediaPlayers.toList().forEach { player ->
                         if (activeMediaPlayers.remove(player)) {
