@@ -49,7 +49,7 @@ internal fun ActionRuntimePanel(menuRuntime: EditorAppMenuRuntime) {
         Text("Registered actions: ${actionSnapshot.actions.size}", style = MaterialTheme.typography.bodySmall)
         Text("Registered menus: ${menus.size}", style = MaterialTheme.typography.bodySmall)
         Text(
-            "Retained tasks: ${tasks.size} / ${menuRuntime.runtime.maxActiveTasks}",
+            "Retained tasks: ${tasks.size}",
             style = MaterialTheme.typography.bodySmall,
         )
         Text(
