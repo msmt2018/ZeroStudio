@@ -231,9 +231,11 @@ class DefaultAgentRuntimeTest {
 
     @Test
     fun publishesValidatedPlannerPlanToRunSnapshot() = runBlocking {
+        val modelCalls = AtomicInteger()
         val gateway = ChatModelGateway {
+            modelCalls.incrementAndGet()
             flow {
-                emit(ChatModelEvent.TextDelta("Feature inspected."))
+                emit(ChatModelEvent.TextDelta("Plan step advanced."))
                 emit(ChatModelEvent.Completed("stop"))
             }
         }
@@ -256,8 +258,8 @@ class DefaultAgentRuntimeTest {
             }
             val plan = runtime.snapshot(started.runId)!!.plan
             assertEquals(listOf("inspect", "implement"), plan.map { it.id.value })
-            assertEquals(AgentStepStatus.SUCCEEDED, plan.first().status)
-            assertEquals(AgentStepStatus.PENDING, plan.last().status)
+            assertTrue(plan.all { it.status == AgentStepStatus.SUCCEEDED })
+            assertEquals(2, modelCalls.get())
         } finally {
             runtime.close()
         }
