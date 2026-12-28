@@ -73,6 +73,7 @@
 <activity
                android:exported="true"
                android:name=".activities.MainActivity"
+               android:launchMode="singleTop"
                android:theme="@style/Theme.AndroidIDE">
                <intent-filter>
                     <action android:name="android.intent.action.MAIN" />

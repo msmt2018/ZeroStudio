@@ -386,6 +386,7 @@ dependencies {
   implementation(projects.logging.idestats)
   implementation(projects.logging.logsender)
   implementation(projects.terminal.view)
+  implementation(projects.terminal.runtime)
   implementation(projects.terminal.shared)
   implementation(projects.terminal.emulator)
   implementation(projects.terminal.shell)

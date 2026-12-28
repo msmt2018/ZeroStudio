@@ -252,6 +252,7 @@ include(
     ":terminal:view",
     ":terminal:shell",
     ":terminal:proot",
+    ":terminal:runtime",
     ":testing:androidTest",
     ":testing:benchmarks",
     ":testing:commonTest",

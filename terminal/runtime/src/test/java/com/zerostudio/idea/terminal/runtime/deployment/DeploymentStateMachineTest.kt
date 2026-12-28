@@ -1,0 +1,109 @@
+package com.zerostudio.idea.terminal.runtime.deployment
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DeploymentStateMachineTest {
+    @Test
+    fun duplicateBeginReturnsExistingTaskInsteadOfStartingAnother() {
+        val machine = DeploymentStateMachine()
+        val first = machine.begin("task-1") as DeploymentStartResult.Started
+        val second = machine.begin("task-2")
+
+        assertEquals("task-1", first.snapshot.taskId)
+        assertTrue(second is DeploymentStartResult.AlreadyRunning)
+        assertEquals("task-1", (second as DeploymentStartResult.AlreadyRunning).snapshot.taskId)
+    }
+
+    @Test
+    fun progressDoesNotInventPercentageWhenTotalIsUnknown() {
+        val progress = DeploymentProgress(completedBytes = 4096L, totalBytes = null)
+
+        assertNull(progress.percentage)
+    }
+
+    @Test
+    fun byteProgressProducesPercentageFromActualByteCounts() {
+        val progress = DeploymentProgress(completedBytes = 25L, totalBytes = 100L)
+
+        assertEquals(25, progress.percentage)
+    }
+
+    @Test
+    fun completedTaskCanBeResetAndStartedAgain() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+        machine.transition("task-1", DeploymentPhase.DOWNLOADING_ROOTFS, "Downloading")
+        machine.complete("task-1")
+
+        assertEquals(DeploymentPhase.COMPLETED, machine.snapshot.value.phase)
+        machine.reset()
+        val next = machine.begin("task-2") as DeploymentStartResult.Started
+
+        assertEquals("task-2", next.snapshot.taskId)
+        assertEquals(DeploymentPhase.PREPARING, next.snapshot.phase)
+    }
+
+    @Test
+    fun failedTaskRetainsErrorDetails() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+        val failed = machine.fail("task-1", "ROOTFS_INSTALL_FAILED", "Install failed")
+
+        assertEquals(DeploymentPhase.FAILED, failed.phase)
+        assertEquals("ROOTFS_INSTALL_FAILED", failed.errorCode)
+        assertEquals("Install failed", failed.errorMessage)
+        assertNotNull(failed.startedAtEpochMillis)
+    }
+
+    @Test
+    fun transitionCannotSkipRequiredDeploymentStages() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            machine.transition("task-1", DeploymentPhase.EXTRACTING_ROOTFS, "Skip download")
+        }
+    }
+
+    @Test
+    fun completedPhaseCannotBeEnteredThroughGenericTransition() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            machine.transition("task-1", DeploymentPhase.COMPLETED, "Premature completion")
+        }
+    }
+
+    @Test
+    fun completeDeploymentFollowsTheFullLegalPhaseGraph() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+        machine.transition("task-1", DeploymentPhase.PREPARING, "Prepared")
+        machine.transition("task-1", DeploymentPhase.DOWNLOADING_ROOTFS, "Downloaded")
+        machine.transition("task-1", DeploymentPhase.VERIFYING_ARCHIVE, "Verified archive")
+        machine.transition("task-1", DeploymentPhase.EXTRACTING_ROOTFS, "Extracted")
+        machine.transition("task-1", DeploymentPhase.INSTALLING_ROOTFS, "Installing")
+        machine.transition("task-1", DeploymentPhase.INITIALIZING_ENVIRONMENT, "Initialized")
+        machine.transition("task-1", DeploymentPhase.VERIFYING_ROOTFS, "Verified rootfs")
+        machine.transition("task-1", DeploymentPhase.REGISTERING_ROOTFS, "Registering")
+
+        assertEquals(DeploymentPhase.COMPLETED, machine.complete("task-1").phase)
+    }
+
+    @Test
+    fun cancelledTaskIsTerminal() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+        val cancelled = machine.cancel("task-1")
+
+        assertEquals(DeploymentPhase.CANCELLED, cancelled.phase)
+        assertFalse(cancelled.isActive)
+        assertTrue(cancelled.isTerminal)
+    }
+}

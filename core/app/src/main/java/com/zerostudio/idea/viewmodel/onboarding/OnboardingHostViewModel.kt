@@ -28,9 +28,10 @@ import com.zerostudio.idea.onboarding.workflow.OnboardingWorkflowContract
 import com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions
 import com.zerostudio.idea.startup.storage.DataStoreInstallationStateRepository
 import kotlinx.coroutines.flow.first
-import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
-import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
+import me.zerostudio.rootfscatalog.RootfsCatalog
+import java.security.MessageDigest
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths
@@ -190,7 +191,6 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       .getOrDefault(false)
 
   private suspend fun persistCompletedInstallation(): Boolean = withContext(Dispatchers.IO) {
-    if (!StartupStateStore.markSetupComplete(appContext)) return@withContext false
     var current = installationRepository.state.first()
     if (current.onboarding.requiredStepIds.isEmpty()) {
       current = installationRepository.beginOnboarding(
@@ -204,13 +204,18 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
         completedStepIds = current.onboarding.requiredStepIds
       )
     )
-    installationRepository.completeOnboarding(
+    val committed = installationRepository.completeOnboarding(
       InstallationIntegrity(
         metadataValid = true,
         requiredComponentsRegistered = true,
-        integrityVersion = 1
+        integrityVersion = InstallationIntegrity.CURRENT_VERSION
       )
     )
+    if (committed) {
+      runCatching { StartupStateStore.markSetupComplete(appContext) }
+        .onFailure { Log.w(TAG, "Unable to update the legacy setup marker", it) }
+    }
+    committed
   }
 
   fun updateStepProgress(currentStepId: String, completedStepId: String? = null) {
@@ -270,9 +275,47 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   private suspend fun verifySetupReady(): Boolean = withContext(Dispatchers.IO) {
     Environment.init(appContext)
-    val workingMode = TerminalSettings.working_Mode
-    workingMode != WorkingMode.ANDROID &&
-      Rootfs.isFilesDownloaded(workingMode) &&
+    val terminalPreferences = appContext.getSharedPreferences("Settings", android.content.Context.MODE_PRIVATE)
+    val workingMode = terminalPreferences.getInt("workingMode", OnboardingWorkingMode.ALPINE)
+    val isDebian = workingMode == OnboardingWorkingMode.DEBIAN ||
+      workingMode == OnboardingWorkingMode.DEBIAN_ROOT
+    val distribution = if (isDebian) "debian" else "ubuntu"
+    val selectedVersion = if (
+      isDebian &&
+      !terminalPreferences.getString("linux_distribution_version", "24.04")
+        .orEmpty().startsWith("https://", ignoreCase = true)
+    ) {
+      terminalPreferences.getString("debian_distribution_version", "bookworm").orEmpty()
+    } else {
+      terminalPreferences.getString("linux_distribution_version", "24.04").orEmpty()
+    }
+    val selectedEntry = RootfsCatalog.load(appContext).firstOrNull { it.url == selectedVersion }
+    val expectedArchitecture = Build.SUPPORTED_ABIS.firstNotNullOfOrNull(
+      RootfsCatalog::archiveArchitecture
+    )
+    val registry = RootfsRegistry(appContext)
+    val selectedRootfsId = selectedEntry?.let { entry ->
+      val digest = MessageDigest.getInstance("SHA-256")
+        .digest(entry.url.toByteArray(Charsets.UTF_8))
+        .take(6)
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+      runCatching {
+        RootfsId(
+          "${entry.distribution}-${entry.release}-${entry.profile}-${entry.architecture}-$digest"
+        ).value
+      }.getOrNull()
+    }
+    val rootfsReady = workingMode != OnboardingWorkingMode.ANDROID &&
+      expectedArchitecture != null &&
+      if (selectedRootfsId != null) {
+        registry.findInstalled(selectedRootfsId) != null
+      } else {
+        registry.listInstalled().any { installed ->
+          installed.distribution == distribution &&
+            installed.architecture == expectedArchitecture
+        }
+      }
+    rootfsReady &&
       SdkChecker.verifyRequired() &&
       Environment.SDKMAN_INIT_SCRIPT.isFile &&
       java.io.File(Environment.SDKMAN_DIR, "java-selected.txt").let { selected ->
