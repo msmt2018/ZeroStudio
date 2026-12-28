@@ -13,6 +13,7 @@ import com.zerostudio.idea.terminal.shared.shell.command.environment.ShellEnviro
 import com.zerostudio.idea.terminal.shared.shell.command.environment.ShellCommandShellEnvironment;
 import com.zerostudio.idea.terminal.shared.termux.TermuxBootstrap;
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants;
+import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths;
 import com.zerostudio.idea.terminal.shared.termux.shell.TermuxShellUtils;
 
 import java.nio.charset.Charset;
@@ -75,19 +76,19 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
         if (termuxApiAppEnvironment != null)
             environment.putAll(termuxApiAppEnvironment);
 
-        environment.put(ENV_HOME, TermuxConstants.TERMUX_HOME_DIR_PATH);
-        environment.put(ENV_PREFIX, TermuxConstants.TERMUX_PREFIX_DIR_PATH);
+        environment.put(ENV_HOME, TermuxRuntimePaths.getHomeDirPath(currentPackageContext));
+        environment.put(ENV_PREFIX, TermuxRuntimePaths.getPrefixDirPath(currentPackageContext));
 
         // If failsafe is not enabled, then we keep default PATH and TMPDIR so that system binaries can be used
         if (!isFailSafe) {
-            environment.put(ENV_TMPDIR, TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH);
+            environment.put(ENV_TMPDIR, TermuxRuntimePaths.getTmpDirPath(currentPackageContext));
             if (TermuxBootstrap.isAppPackageVariantAPTAndroid5()) {
                 // Termux in android 5/6 era shipped busybox binaries in applets directory
-                environment.put(ENV_PATH, TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + ":" + TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/applets");
-                environment.put(ENV_LD_LIBRARY_PATH, TermuxConstants.TERMUX_LIB_PREFIX_DIR_PATH);
+                environment.put(ENV_PATH, TermuxRuntimePaths.getBinDirPath(currentPackageContext) + ":" + TermuxRuntimePaths.getBinDirPath(currentPackageContext) + "/applets");
+                environment.put(ENV_LD_LIBRARY_PATH, TermuxRuntimePaths.getLibDirPath(currentPackageContext));
             } else {
                 // Termux binaries on Android 7+ rely on DT_RUNPATH, so LD_LIBRARY_PATH should be unset by default
-                environment.put(ENV_PATH, TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH);
+                environment.put(ENV_PATH, TermuxRuntimePaths.getBinDirPath(currentPackageContext));
                 environment.remove(ENV_LD_LIBRARY_PATH);
             }
         }
@@ -99,13 +100,13 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
     @NonNull
     @Override
     public String getDefaultWorkingDirectoryPath() {
-        return TermuxConstants.TERMUX_HOME_DIR_PATH;
+        return TermuxRuntimePaths.getHomeDirPath();
     }
 
     @NonNull
     @Override
     public String getDefaultBinPath() {
-        return TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH;
+        return TermuxRuntimePaths.getBinDirPath();
     }
 
     @NonNull
