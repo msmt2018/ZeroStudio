@@ -45,6 +45,11 @@ class DataStoreInstallationStateRepository(
 
   override suspend fun initializeIfAbsent(): InstallationState {
     val existing = state.first()
+    if (existing.schemaVersion > InstallationState.CURRENT_SCHEMA_VERSION) {
+      throw IllegalStateException(
+        "Installation metadata schema ${existing.schemaVersion} is newer than this app supports"
+      )
+    }
     if (existing.installationId.isNotBlank()) {
       if (existing.schemaVersion <= InstallationState.CURRENT_SCHEMA_VERSION &&
         existing.appVersionCode != appVersionCode) {
