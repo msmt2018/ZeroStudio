@@ -31,8 +31,8 @@ fun interface IdeAgentRunRequestFactory {
 /**
  * State owner for one Agent Workbench interaction.
  *
- * The runtime component is borrowed from IdeAgentRuntimeSessionManager. This ViewModel never
- * closes it: the feature/session host must call closeSession(sessionId) when the owning
+ * The AgentRuntime instance is borrowed from the IDE-owned AgentRuntimeComponent. This ViewModel
+ * never closes it: the feature/session host must call closeSession(sessionId) when the owning
  * interaction ends. Clearing this ViewModel cancels UI observation but does not destroy a
  * runtime that may be shared with an explicit host session.
  */
@@ -120,7 +120,7 @@ class IdeAgentWorkbenchViewModel(
                 }
 
                 var receivedRunFinished = false
-                runtimeComponent.runtime.observe(snapshot.runId)
+                runtime.observe(snapshot.runId)
                     .onEach { envelope ->
                         _uiState.update { currentState ->
                             AgentWorkbenchEventReducer.reduce(currentState, envelope)
@@ -150,7 +150,7 @@ class IdeAgentWorkbenchViewModel(
     fun approve(approvalId: String, approved: Boolean, reason: String? = null) {
         viewModelScope.launch {
             runCatching {
-                runtimeComponent.runtime.submitApproval(
+                runtime.submitApproval(
                     approvalId = approvalId,
                     approved = approved,
                     reason = reason,
@@ -168,7 +168,7 @@ class IdeAgentWorkbenchViewModel(
         val runId = _uiState.value.activeRunId ?: return
         viewModelScope.launch {
             runCatching {
-                runtimeComponent.runtime.cancel(runId, reason)
+                runtime.cancel(runId, reason)
             }.onFailure { failure ->
                 if (failure is CancellationException) throw failure
                 _uiState.update {
@@ -180,12 +180,12 @@ class IdeAgentWorkbenchViewModel(
 
     fun pauseRun() {
         val runId = _uiState.value.activeRunId ?: return
-        viewModelScope.launch { runtimeComponent.runtime.pause(runId) }
+        viewModelScope.launch { runtime.pause(runId) }
     }
 
     fun resumeRun() {
         val runId = _uiState.value.activeRunId ?: return
-        viewModelScope.launch { runtimeComponent.runtime.resume(runId) }
+        viewModelScope.launch { runtime.resume(runId) }
     }
 
     /**
@@ -201,12 +201,12 @@ class IdeAgentWorkbenchViewModel(
         observationJob?.cancel()
         observationJob = viewModelScope.launch {
             try {
-                val snapshot = runtimeComponent.runtime.snapshot(runId) ?: return@launch
+                val snapshot = runtime.snapshot(runId) ?: return@launch
                 _uiState.update { current ->
                     AgentWorkbenchEventReducer.replayFromSnapshot(snapshot, current)
                 }
                 var receivedRunFinished = false
-                runtimeComponent.runtime.observe(runId)
+                runtime.observe(runId)
                     .onEach { envelope ->
                         _uiState.update { current ->
                             AgentWorkbenchEventReducer.reduce(current, envelope)
