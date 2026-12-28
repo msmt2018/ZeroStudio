@@ -58,3 +58,22 @@ escaping paths, canonicalize existing targets, and skip symbolic links. They are
 write/patch operations are not registered because the current project/file APIs do not expose a
 verified document transaction contract. SAF-backed workspace resolution must be supplied by a
 future provider adapter rather than coercing a document URI into a filesystem path.
+
+## Editor document tools
+
+When the host can resolve open editor documents, it can provide
+`EditorDocumentResolver` through `AgentApplicationDependencies.editorDocumentResolver`.
+The component registers two tools:
+
+- `editor.read_document`: reads a bounded UTF-8 byte range from an immutable document snapshot
+  (64 KiB maximum per call); the snapshot is always closed after the read.
+- `editor.apply_edits`: submits at most 32 non-overlapping edits and 64 KiB of replacement
+  UTF-8 data through `EditorDocument.apply(EditTransaction)`. The caller must supply the exact
+  expected document version. The tool requires `editor.write`, is classified as a local mutation,
+  and requires approval. Version conflicts are returned without retrying or overwriting newer
+  user edits.
+
+The resolver must enforce exact workspace membership and return only already-open documents.
+The tools never open arbitrary paths, directly mutate editor buffers, or save files implicitly.
+A successful edit is an in-memory document transaction; persistence remains the editor host's
+normal save responsibility.
