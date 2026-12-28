@@ -60,6 +60,17 @@ interface AgentRunRecoveryDatabaseTransaction {
         leaseUntilEpochMillis: Long,
     ): Boolean
 
+    /**
+     * Extend an unexpired lease only when its owner matches [ownerId]. The database must
+     * perform this as one conditional update using [nowEpochMillis] as the expiry guard.
+     */
+    suspend fun renewRecoveryLease(
+        runId: AgentRunId,
+        ownerId: String,
+        nowEpochMillis: Long,
+        leaseUntilEpochMillis: Long,
+    ): Boolean = false
+
     /** Delete a lease only when its owner matches [ownerId]. */
     suspend fun releaseRecoveryLease(runId: AgentRunId, ownerId: String): Boolean
 }
@@ -221,6 +232,25 @@ class TransactionalAgentRunRecoveryStore(
         return database.transaction {
             if (findCheckpointPayload(runId) == null) return@transaction false
             claimRecoveryLease(
+                runId = runId,
+                ownerId = ownerId,
+                nowEpochMillis = nowEpochMillis,
+                leaseUntilEpochMillis = leaseUntilEpochMillis,
+            )
+        }
+    }
+
+    override suspend fun renewRecovery(
+        runId: AgentRunId,
+        ownerId: String,
+        nowEpochMillis: Long,
+        leaseUntilEpochMillis: Long,
+    ): Boolean {
+        require(ownerId.isNotBlank())
+        require(nowEpochMillis > 0L)
+        require(leaseUntilEpochMillis > nowEpochMillis)
+        return database.transaction {
+            renewRecoveryLease(
                 runId = runId,
                 ownerId = ownerId,
                 nowEpochMillis = nowEpochMillis,
