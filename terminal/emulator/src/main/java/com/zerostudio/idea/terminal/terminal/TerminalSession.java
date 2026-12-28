@@ -82,6 +82,11 @@ public final class TerminalSession extends TerminalOutput {
     private OutputStream mExternalInput;
     private ExternalPtyControl mExternalPtyControl;
     private final AtomicBoolean mExternalFinishRequested = new AtomicBoolean(false);
+    private volatile Thread mInputReaderThread;
+    private volatile Thread mOutputWriterThread;
+    private volatile Thread mProcessWaiterThread;
+    private Integer mPendingExternalExitStatus;
+    private boolean mExternalOutputReachedEof;
 
     /** Control callbacks for a PTY whose process is owned by Terminal Runtime. */
     public interface ExternalPtyControl {
@@ -142,6 +147,8 @@ public final class TerminalSession extends TerminalOutput {
         }
         mExternalProcess = true;
         mExternalFinishRequested.set(false);
+        mPendingExternalExitStatus = null;
+        mExternalOutputReachedEof = false;
         mExternalOutput = processOutput;
         mExternalInput = processInput;
         mExternalPtyControl = control;
@@ -149,7 +156,7 @@ public final class TerminalSession extends TerminalOutput {
         mEmulator = new TerminalEmulator(this, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
         mClient.setTerminalShellPid(this, mShellPid);
 
-        new Thread("TermSessionExternalInputReader[pid=" + processId + "]") {
+        Thread inputReader = new Thread("TermSessionExternalInputReader[pid=" + processId + "]") {
             @Override
             public void run() {
                 try (InputStream input = mExternalOutput) {
@@ -162,11 +169,15 @@ public final class TerminalSession extends TerminalOutput {
                     }
                 } catch (IOException ignored) {
                     // Runtime session shutdown closes the stream to unblock this reader.
+                } finally {
+                    markExternalOutputReachedEof();
                 }
             }
-        }.start();
+        };
+        mInputReaderThread = inputReader;
+        inputReader.start();
 
-        new Thread("TermSessionExternalOutputWriter[pid=" + processId + "]") {
+        Thread outputWriter = new Thread("TermSessionExternalOutputWriter[pid=" + processId + "]") {
             @Override
             public void run() {
                 byte[] buffer = new byte[4096];
@@ -181,15 +192,33 @@ public final class TerminalSession extends TerminalOutput {
                     // Runtime session shutdown closes the stream and queue.
                 }
             }
-        }.start();
+        };
+        mOutputWriterThread = outputWriter;
+        outputWriter.start();
     }
 
-    /** Completes an externally-owned process without touching the local JNI PTY. */
+    /** Completes an externally-owned process after all bytes preceding stream EOF are queued. */
     public void finishExternalSession(int exitStatus) {
         if (!mExternalProcess) throw new IllegalStateException("This is not an external PTY session");
+        boolean dispatchExit;
         synchronized (this) {
             if (mShellPid == -1 || !mExternalFinishRequested.compareAndSet(false, true)) return;
+            mPendingExternalExitStatus = exitStatus;
+            dispatchExit = mExternalOutputReachedEof;
         }
+        if (dispatchExit) dispatchExternalExit(exitStatus);
+    }
+
+    private void markExternalOutputReachedEof() {
+        Integer exitStatus;
+        synchronized (this) {
+            mExternalOutputReachedEof = true;
+            exitStatus = mPendingExternalExitStatus;
+        }
+        if (exitStatus != null) dispatchExternalExit(exitStatus);
+    }
+
+    private void dispatchExternalExit(int exitStatus) {
         mMainThreadHandler.sendMessage(mMainThreadHandler.obtainMessage(MSG_PROCESS_EXITED, exitStatus));
     }
 
@@ -214,7 +243,7 @@ public final class TerminalSession extends TerminalOutput {
 
         final FileDescriptor terminalFileDescriptorWrapped = wrapFileDescriptor(mTerminalFileDescriptor, mClient);
 
-        new Thread("TermSessionInputReader[pid=" + mShellPid + "]") {
+        Thread inputReader = new Thread("TermSessionInputReader[pid=" + mShellPid + "]") {
             @Override
             public void run() {
                 try (InputStream termIn = new FileInputStream(terminalFileDescriptorWrapped)) {
@@ -229,9 +258,11 @@ public final class TerminalSession extends TerminalOutput {
                     // Ignore, just shutting down.
                 }
             }
-        }.start();
+        };
+        mInputReaderThread = inputReader;
+        inputReader.start();
 
-        new Thread("TermSessionOutputWriter[pid=" + mShellPid + "]") {
+        Thread outputWriter = new Thread("TermSessionOutputWriter[pid=" + mShellPid + "]") {
             @Override
             public void run() {
                 final byte[] buffer = new byte[4096];
@@ -245,15 +276,19 @@ public final class TerminalSession extends TerminalOutput {
                     // Ignore.
                 }
             }
-        }.start();
+        };
+        mOutputWriterThread = outputWriter;
+        outputWriter.start();
 
-        new Thread("TermSessionWaiter[pid=" + mShellPid + "]") {
+        Thread processWaiter = new Thread("TermSessionWaiter[pid=" + mShellPid + "]") {
             @Override
             public void run() {
                 int processExitCode = JNI.waitFor(mShellPid);
                 mMainThreadHandler.sendMessage(mMainThreadHandler.obtainMessage(MSG_PROCESS_EXITED, processExitCode));
             }
-        }.start();
+        };
+        mProcessWaiterThread = processWaiter;
+        processWaiter.start();
 
     }
 
@@ -386,6 +421,29 @@ public final class TerminalSession extends TerminalOutput {
 
     public int getPid() {
         return mShellPid;
+    }
+
+    /**
+     * Waits for the terminal's I/O workers to exit after session cleanup.
+     * Must be called from a background thread, never from the main thread.
+     *
+     * @return true when every started I/O worker has terminated before the timeout.
+     */
+    public boolean awaitIoTermination(long timeoutMillis) throws InterruptedException {
+        if (timeoutMillis < 0) throw new IllegalArgumentException("timeoutMillis must not be negative");
+        long deadlineNanos = System.nanoTime() + timeoutMillis * 1_000_000L;
+        Thread current = Thread.currentThread();
+        Thread[] workers = {mInputReaderThread, mOutputWriterThread, mProcessWaiterThread};
+        for (Thread worker : workers) {
+            if (worker == null || worker == current) continue;
+            while (worker.isAlive()) {
+                long remainingNanos = deadlineNanos - System.nanoTime();
+                if (remainingNanos <= 0) return false;
+                long waitMillis = Math.max(1L, remainingNanos / 1_000_000L);
+                worker.join(waitMillis);
+            }
+        }
+        return true;
     }
 
     /** Returns the shell's working directory or null if it was unavailable. */
