@@ -8,6 +8,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.Key
+import java.util.Arrays
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
@@ -34,7 +35,7 @@ class EncryptedCredentialStoreTest {
         val store = EncryptedCredentialStore(backend, TestKeyProvider(), clock = { now })
         val id = CredentialId.create()
         val first = store.put("Token", "oauth", "first", id = id)
-        val firstBlob = backend.read(id)!!.copyOf()
+        val firstBlob = backend.read(id)!!.let { Arrays.copyOf(it, it.size) }
         now = 200L
         val second = store.put("Token", "oauth", "second", id = id)
 
