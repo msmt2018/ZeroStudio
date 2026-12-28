@@ -17,18 +17,15 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.provider.DocumentsContractCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.documentfile.provider.DocumentFile
-import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -41,10 +38,10 @@ import com.zerostudio.idea.resources.R as ResourcesR
 import com.zerostudio.idea.activities.editor.EditorActivityKt
 import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
 import com.zerostudio.idea.app.IDEApplication
-import com.zerostudio.idea.fragments.TemplateDetailsFragment
-import com.zerostudio.idea.fragments.TemplateListFragment
 import com.zerostudio.idea.startup.bootstrap.StartupDestination
 import com.zerostudio.idea.startup.bootstrap.StartupViewModel
+import com.zerostudio.idea.ui.screens.home.TemplateDetailsScreen
+import com.zerostudio.idea.ui.screens.home.TemplateListScreen
 import com.zerostudio.idea.ui.screens.onboarding.OnboardingFlowScreen
 import com.zerostudio.idea.ui.screens.home.MainHomeScreenState
 import com.zerostudio.idea.ui.screens.startup.StartupRootScreen
@@ -53,6 +50,7 @@ import com.zerostudio.idea.ui.screens.recovery.RecoveryScreen
 import com.zerostudio.idea.utils.DialogUtils
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.flashInfo
+import com.zerostudio.idea.utils.flashSuccess
 import com.zerostudio.idea.viewmodel.MainEvent
 import com.zerostudio.idea.viewmodel.MainViewModel
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostViewModel
@@ -171,7 +169,6 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
 
-
     setContent {
       val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
       MaterialTheme {
@@ -198,21 +195,12 @@ class MainActivity : EdgeToEdgeIDEActivity() {
             ideHome = {
               val mainViewModel = viewModel
               val currentScreen by mainViewModel.currentScreen.observeAsState(MainViewModel.SCREEN_MAIN)
-              val legacyContainerId = remember { View.generateViewId() }
               val homeScreen = remember(this, mainViewModel) {
                 MainHomeScreenState(
                   activity = this,
                   viewModel = mainViewModel,
                   onPickDirectory = ::pickDirectory
                 )
-              }
-
-              LaunchedEffect(currentScreen, legacyContainerId) {
-                if (currentScreen == MainViewModel.SCREEN_MAIN && !supportFragmentManager.isStateSaved) {
-                  supportFragmentManager.findFragmentById(legacyContainerId)?.let { fragment ->
-                    supportFragmentManager.beginTransaction().remove(fragment).commit()
-                  }
-                }
               }
 
               LaunchedEffect(Unit) {
@@ -246,11 +234,20 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
               when (currentScreen) {
                 MainViewModel.SCREEN_MAIN -> homeScreen.Content()
-                MainViewModel.SCREEN_TEMPLATE_LIST,
+                MainViewModel.SCREEN_TEMPLATE_LIST -> {
+                  TemplateListScreen(
+                    mainViewModel = mainViewModel,
+                    onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_MAIN) },
+                  )
+                }
                 MainViewModel.SCREEN_TEMPLATE_DETAILS -> {
-                  LegacyTemplateScreenHost(
-                    screen = currentScreen,
-                    containerId = legacyContainerId
+                  TemplateDetailsScreen(
+                    mainViewModel = mainViewModel,
+                    onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_TEMPLATE_LIST) },
+                    onProjectCreated = { projectDir ->
+                      openProject(projectDir)
+                      flashSuccess(R.string.project_created_successfully)
+                    },
                   )
                 }
                 else -> homeScreen.Content()
@@ -304,34 +301,6 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
   fun openProject(root: File) {
     viewModel.openProject(this, root)
-  }
-
-  @Composable
-  private fun LegacyTemplateScreenHost(screen: Int, containerId: Int) {
-    val fragment = remember(screen) {
-      when (screen) {
-        MainViewModel.SCREEN_TEMPLATE_LIST -> TemplateListFragment()
-        MainViewModel.SCREEN_TEMPLATE_DETAILS -> TemplateDetailsFragment()
-        else -> TemplateListFragment()
-      }
-    }
-
-    AndroidView(
-      factory = { context ->
-        FragmentContainerView(context).apply { id = containerId }
-      },
-      modifier = Modifier.fillMaxSize()
-    )
-
-    LaunchedEffect(screen, containerId) {
-      val manager = supportFragmentManager
-      if (!manager.isStateSaved) {
-        manager.beginTransaction()
-          .setReorderingAllowed(true)
-          .replace(containerId, fragment, "legacy-template-screen-$screen")
-          .commit()
-      }
-    }
   }
 
   private companion object {
