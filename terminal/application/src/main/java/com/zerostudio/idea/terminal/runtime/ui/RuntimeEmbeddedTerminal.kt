@@ -124,21 +124,21 @@ class RuntimeEmbeddedTerminalClient(
         check(!closed.get()) { "RuntimeEmbeddedTerminalClient is closed" }
         check(session == null) { "An onboarding Runtime PTY session is already active" }
         val id = "onboarding-" + UUID.randomUUID().toString().replace("-", "")
-        val started = runtime.startSession(
-            TerminalSessionStartRequest(
-                sessionId = id,
-                rootfsId = rootfsId,
-                arguments = emptyList(),
-                environment = environment.map { (key, value) -> "$key=$value" },
-                workingDirectory = workingDirectory,
-                rows = rows,
-                columns = columns,
-                backendId = backendId,
-                rootAccessConfirmed = rootAccessConfirmed,
-            )
-        )
-        sessionId = started.sessionId
         try {
+            val started = runtime.startSession(
+                TerminalSessionStartRequest(
+                    sessionId = id,
+                    rootfsId = rootfsId,
+                    arguments = emptyList(),
+                    environment = environment.map { (key, value) -> "$key=$value" },
+                    workingDirectory = workingDirectory,
+                    rows = rows,
+                    columns = columns,
+                    backendId = backendId,
+                    rootAccessConfirmed = rootAccessConfirmed,
+                )
+            )
+            sessionId = started.sessionId
             check(!closed.get()) { "RuntimeEmbeddedTerminalClient was closed while starting the session" }
             runtime.subscribe(started.sessionId, 0L)
             val pipeInput = PipedInputStream(256 * 1024)
@@ -231,8 +231,8 @@ class RuntimeEmbeddedTerminalClient(
             return terminalSession
         } catch (failure: Throwable) {
             withContext(NonCancellable) {
-                runCatching { runtime.stopSession(started.sessionId) }
-                runCatching { runtime.unsubscribe(started.sessionId) }
+                runCatching { runtime.stopSession(id) }
+                runCatching { runtime.unsubscribe(id) }
                 runCatching { outputWriter?.close() }
                 runCatching { outputReader?.close() }
                 session = null
