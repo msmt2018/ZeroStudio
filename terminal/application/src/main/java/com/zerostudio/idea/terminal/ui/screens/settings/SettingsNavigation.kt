@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -109,6 +110,10 @@ fun Settings(navController: NavController) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Settings(navController: NavController, viewModel: TerminalSettingsViewModel) {
+    DisposableEffect(viewModel) {
+        viewModel.setSettingsPageVisible(true)
+        onDispose { viewModel.setSettingsPageVisible(false) }
+    }
     var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val context = LocalContext.current
     val updater = remember(context) { GitHubAppUpdater.from(context) }
