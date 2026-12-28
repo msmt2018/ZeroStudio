@@ -37,5 +37,17 @@ object RootfsEnvironmentSnapshot {
         appendLine("export PATH")
     }
 
-    private val HOST_ONLY_VARIABLES = setOf("HOME", "TMPDIR", "LD_LIBRARY_PATH", "PATH")
+    private val HOST_ONLY_VARIABLES = setOf(
+        "HOME",
+        "TMPDIR",
+        "LD_LIBRARY_PATH",
+        "PATH",
+        "LINKER",
+        "NATIVE_LIB_DIR",
+        "PKG_PATH",
+        "PROOT_LOADER",
+        "PROOT_LOADER_32",
+        "PROOT_TMP_DIR",
+        "PROROOT_TMP_DIR",
+    )
 }
