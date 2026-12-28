@@ -78,6 +78,11 @@ never opens arbitrary paths, directly mutates editor widgets, or saves files imp
 successful edit changes the host's in-memory document; persistence remains the host editor's
 normal save responsibility.
 
-The concrete IDE host adapter is a separate integration task. Do not wire a best-effort Sora
-widget mutation as an atomic transaction until the host can provide versioned, all-or-nothing
-edit semantics.
+The initial IDE host adapter is `core/app/src/main/java/com/zerostudio/idea/ai/agent/IdeAgentWorkspaceBindings.kt`.
+It resolves the active project by canonical root path, reads active editor content from `FileManager`,
+and exposes immutable UTF-8 snapshots. It intentionally marks current editor documents read-only:
+the legacy Sora host does not yet expose an atomic, version-checked multi-edit transaction. The
+`editor.apply_edits` tool therefore rejects edits from this host adapter rather than mutating a
+widget or risking partial writes. Pass one `IdeAgentWorkspaceBindings` instance as the workspace
+root resolver, workspace content reader, and editor document resolver when constructing
+`AgentApplicationDependencies`.
