@@ -104,23 +104,25 @@ class ActionMenuBarTest {
             nodes = emptyList(),
             failures = emptyList(),
         )
-        val entries = listOf(
-            ActionMenuBarAuxiliaryEntry.Text(
-                nodeId = ActionNodeId("view.text"), text = "Display options", order = 10,
-            ),
-            ActionMenuBarAuxiliaryEntry.Status(
-                nodeId = ActionNodeId("view.status"), text = "Renderer ready",
-                tone = ActionMenuBarAuxiliaryEntry.Status.Tone.SUCCESS, order = 20,
-            ),
-            ActionMenuBarAuxiliaryEntry.TextField(
-                nodeId = ActionNodeId("view.filter"), value = input.value,
-                onValueChange = { input.value = it }, label = "Search", order = 30,
-            ),
-            ActionMenuBarAuxiliaryEntry.Custom(
-                nodeId = ActionNodeId("view.custom"), content = { Text("Custom slot") }, order = 40,
-            ),
-        )
         composeRule.setContent {
+            val entries = listOf(
+                ActionMenuBarAuxiliaryEntry.Text(
+                    nodeId = ActionNodeId("view.text"), text = "Display options", order = 10,
+                ),
+                ActionMenuBarAuxiliaryEntry.Status(
+                    nodeId = ActionNodeId("view.status"), text = "Renderer ready",
+                    tone = ActionMenuBarAuxiliaryEntry.Status.Tone.SUCCESS, order = 20,
+                ),
+                ActionMenuBarAuxiliaryEntry.TextField(
+                    nodeId = ActionNodeId("view.filter"), value = input.value,
+                    onValueChange = { input.value = it }, label = "Search", order = 30,
+                ),
+                ActionMenuBarAuxiliaryEntry.Custom(
+                    nodeId = ActionNodeId("view.custom"),
+                    content = { Text("Custom slot") },
+                    order = 40,
+                ),
+            )
             MaterialTheme {
                 ActionMenuBar(
                     menus = listOf(menu), snapshots = mapOf(menu to snapshot),
