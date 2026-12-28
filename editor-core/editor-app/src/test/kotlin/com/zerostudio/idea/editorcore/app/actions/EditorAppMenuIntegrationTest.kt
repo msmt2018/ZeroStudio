@@ -1,6 +1,8 @@
 package com.zerostudio.idea.editorcore.app.actions
 
 import com.zerostudio.idea.actions.core.context.ActionContext
+import com.zerostudio.idea.editorcore.app.BottomTool
+import com.zerostudio.idea.editorcore.app.IdeState
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
 import com.zerostudio.idea.actions.core.execution.ActionSource
@@ -87,6 +89,40 @@ class EditorAppMenuIntegrationTest {
             registration?.close()
             runtime.close()
         }
+    }
+
+    @Test
+    fun viewCommandsToggleAdaptiveToolWindows() {
+        val state = IdeState()
+
+        EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW.reduceInto(state, expanded = true)
+        assertTrue(!state.leftExpanded)
+        EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = true)
+        assertTrue(state.rightExpanded)
+        EditorAppMenuCommand.TOGGLE_BOTTOM_TOOL_WINDOW.reduceInto(state, expanded = true)
+        assertTrue(state.bottomExpanded)
+
+        EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW.reduceInto(state, expanded = false)
+        EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = false)
+        assertTrue(state.leftOpen)
+        assertTrue(state.rightOpen)
+    }
+
+    @Test
+    fun runAndHelpCommandsSelectTheirDemoPanels() {
+        val state = IdeState()
+
+        EditorAppMenuCommand.RUN_PIECE_TREE_BENCHMARK.reduceInto(state, expanded = true)
+        assertEquals(BottomTool.ENGINE, state.bottomTool)
+        assertTrue(state.bottomExpanded)
+        assertEquals(1, state.engineRunRequest)
+
+        EditorAppMenuCommand.RUN_PIECE_TREE_BENCHMARK.reduceInto(state, expanded = true)
+        assertEquals(2, state.engineRunRequest)
+
+        EditorAppMenuCommand.SHOW_ACTION_RUNTIME_STATUS.reduceInto(state, expanded = true)
+        assertEquals(BottomTool.ACTIONS, state.bottomTool)
+        assertTrue(state.bottomExpanded)
     }
 
     @Test
