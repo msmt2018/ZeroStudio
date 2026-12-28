@@ -101,7 +101,7 @@ fun AgentWorkbenchScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(1AgentWorkbenchDimensions.space6),
+                                modifier = Modifier.size(AgentWorkbenchDimensions.space16),
                                 strokeWidth = AgentWorkbenchDimensions.space2,
                             )
                             Spacer(Modifier.width(AgentWorkbenchDimensions.space8))
@@ -392,7 +392,7 @@ private fun Composer(
                 Button(
                     onClick = onSend,
                     enabled = state.canSend,
-                    contentPadding = PaddingValues(horizontal = 1AgentWorkbenchDimensions.space4, vertical = AgentWorkbenchDimensions.space8),
+                    contentPadding = PaddingValues(horizontal = AgentWorkbenchDimensions.space14, vertical = AgentWorkbenchDimensions.space8),
                 ) {
                     Text("Send")
                 }
