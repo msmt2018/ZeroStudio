@@ -24,6 +24,7 @@ import com.zerostudio.idea.eventbus.events.file.FileDeletionEvent
 import com.zerostudio.idea.eventbus.events.file.FileRenameEvent
 import com.zerostudio.idea.progress.ProgressManager
 import com.zerostudio.idea.projects.models.ActiveDocument
+import com.zerostudio.idea.projects.models.ActiveDocumentSnapshot
 import java.io.BufferedReader
 import java.io.InputStream
 import java.net.URI
