@@ -259,6 +259,7 @@ class DefaultAgentRuntime(
                         description = "Ask the configured model to advance the requested goal",
                         status = AgentStepStatus.RUNNING,
                     )
+                val stepId = step.id
                 if (activePlan.none { it.id == step.id }) {
                     activePlan = activePlan + step
                 } else {
