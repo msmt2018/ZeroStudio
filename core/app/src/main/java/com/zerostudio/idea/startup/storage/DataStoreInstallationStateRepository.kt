@@ -329,7 +329,7 @@ class DataStoreInstallationStateRepository(
       integrity = InstallationIntegrity(
         metadataValid = preferences[Keys.INTEGRITY_METADATA_VALID] ?: false,
         requiredComponentsRegistered = preferences[Keys.INTEGRITY_COMPONENTS_VALID] ?: false,
-        integrityVersion = preferences[Keys.INTEGRITY_VERSION] ?: 1
+        integrityVersion = preferences[Keys.INTEGRITY_VERSION] ?: InstallationIntegrity.CURRENT_VERSION
       ),
       lastFailure = failure,
       appVersionCode = preferences[Keys.APP_VERSION_CODE] ?: 0L,
