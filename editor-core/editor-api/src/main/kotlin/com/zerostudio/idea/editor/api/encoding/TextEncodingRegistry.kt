@@ -147,7 +147,17 @@ class CompositeTextEncodingRegistry(
     }
 
     val descriptors = charsets.mapValues { (id, charset) ->
-      val aliases = charset.aliases().toSortedSet(String.CASE_INSENSITIVE_ORDER)
+      // Some Android/JVM charset providers expose aliases through unsupported provider hooks.
+      // Canonical names remain authoritative; an unavailable alias set must not disable the
+      // entire registry.
+      val aliases = java.util.TreeSet(String.CASE_INSENSITIVE_ORDER).apply {
+        val providerAliases = try {
+          charset.aliases()
+        } catch (_: UnsupportedOperationException) {
+          emptySet()
+        }
+        providerAliases.forEach { add(it) }
+      }
       val canonical = id.canonicalName.uppercase()
       val unicode = canonical.startsWith("UTF-") || canonical.startsWith("UTF")
       val stateful = canonical.contains("2022") || canonical.contains("HZ-")
