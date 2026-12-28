@@ -18,7 +18,9 @@ Implemented initial `:ai-agent:agent-runtime` execution slice:
 - Pause/resume/cancel API and `AgentRunStore` persistence SPI; in-memory reference store for tests.
 - Focused fake model/tool tests for tool continuation, denial, approval and schema rejection.
 
-Remaining Phase 1 work: durable Room-backed store, atomic event/snapshot commits, startup recovery/checkpoint restore, idempotent start keys, planner/evaluator SPIs and broader cancellation/race tests.
+Implemented planner/evaluator contracts in `:ai-agent:planner`: bounded DAG plan validation, deterministic single-goal fallback, evidence-reference validation and fail-closed completion validation. The module is not yet wired into the runtime loop; the current execution loop retains its existing bounded model-turn behavior.
+
+Remaining Phase 1 work: atomic event/snapshot commits, idempotent start keys, runtime-loop planner/evaluator integration and broader cancellation/race tests.
 
 Acceptance: complete testable plan -> tool -> observation -> evaluation loop, including approval pause, cancellation, timeout, failure and step budget.
 
