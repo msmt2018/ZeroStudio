@@ -116,8 +116,16 @@ class ProjectModelWorkspaceAgentTools(
             return resolved
         }
 
+        /**
+         * Include the root project as well as subprojects. A workspace may itself be a single
+         * Android/Java module, in which case getSubProjects() is empty and excluding the root
+         * silently hides every source from list/search.
+         */
         protected fun modules(workspace: IWorkspace): List<ModuleProject> =
-            workspace.getSubProjects().filterIsInstance<ModuleProject>()
+            (sequenceOf(workspace.getRootProject()) + workspace.getSubProjects().asSequence())
+                .filterIsInstance<ModuleProject>()
+                .distinctBy { it.projectDir.absoluteFile.normalize().path }
+                .toList()
 
         protected fun allProjectModels(workspace: IWorkspace): List<GradleProject> =
             listOf(workspace.getRootProject()) + workspace.getSubProjects()
