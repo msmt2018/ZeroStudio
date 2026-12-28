@@ -80,11 +80,6 @@
                </intent-filter>
           </activity>
 
-          <activity
-               android:exported="false"
-               android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density"
-               android:name=".activities.OnboardingActivity"/>
-          
 
           <activity
                android:configChanges="orientation|screenSize"
