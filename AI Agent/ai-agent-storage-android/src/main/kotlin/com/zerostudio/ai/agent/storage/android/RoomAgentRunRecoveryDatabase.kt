@@ -5,6 +5,9 @@ import com.zerostudio.ai.agent.api.AgentRunId
 import com.zerostudio.ai.agent.runtime.AgentRunRecoveryDatabase
 import com.zerostudio.ai.agent.runtime.AgentRunRecoveryDatabaseTransaction
 import com.zerostudio.ai.agent.runtime.AgentToolInvocationRecoveryState
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * Room implementation of the runtime-owned transactional recovery database port.
@@ -14,15 +17,20 @@ import com.zerostudio.ai.agent.runtime.AgentToolInvocationRecoveryState
  */
 class RoomAgentRunRecoveryDatabase(
     private val database: AgentRecoveryDatabase,
+    private val json: Json = Json {
+        ignoreUnknownKeys = false
+        explicitNulls = true
+    },
 ) : AgentRunRecoveryDatabase {
     override suspend fun <T> transaction(
         block: suspend AgentRunRecoveryDatabaseTransaction.() -> T,
     ): T = database.withTransaction {
-        block(RoomTransaction(database.recoveryDao()))
+        block(RoomTransaction(database.recoveryDao(), json))
     }
 
     private class RoomTransaction(
         private val dao: AgentRecoveryDao,
+        private val json: Json,
     ) : AgentRunRecoveryDatabaseTransaction {
         override suspend fun findCheckpointPayload(runId: AgentRunId): String? =
             dao.findCheckpoint(runId.value)?.payload
@@ -31,13 +39,12 @@ class RoomAgentRunRecoveryDatabase(
             runId: AgentRunId,
             payload: String,
         ): Boolean {
-            val version = extractCheckpointVersion(payload)
-            val updatedAt = extractCheckpointUpdatedAt(payload)
+            val fields = payload.jsonFields()
             return dao.insertCheckpoint(
                 AgentRecoveryCheckpointEntity(
                     runId = runId.value,
-                    checkpointVersion = version,
-                    updatedAtEpochMillis = updatedAt,
+                    checkpointVersion = fields.long("checkpointVersion"),
+                    updatedAtEpochMillis = fields.long("updatedAtEpochMillis"),
                     payload = payload,
                 ),
             ) != -1L
@@ -47,13 +54,16 @@ class RoomAgentRunRecoveryDatabase(
             runId: AgentRunId,
             expectedVersion: Long,
             payload: String,
-        ): Boolean = dao.replaceCheckpoint(
-            runId = runId.value,
-            expectedVersion = expectedVersion,
-            checkpointVersion = extractCheckpointVersion(payload),
-            updatedAtEpochMillis = extractCheckpointUpdatedAt(payload),
-            payload = payload,
-        ) == 1
+        ): Boolean {
+            val fields = payload.jsonFields()
+            return dao.replaceCheckpoint(
+                runId = runId.value,
+                expectedVersion = expectedVersion,
+                checkpointVersion = fields.long("checkpointVersion"),
+                updatedAtEpochMillis = fields.long("updatedAtEpochMillis"),
+                payload = payload,
+            ) == 1
+        }
 
         override suspend fun allCheckpointPayloads(): List<String> =
             dao.allCheckpointPayloads()
@@ -68,14 +78,13 @@ class RoomAgentRunRecoveryDatabase(
             invocationId: String,
             payload: String,
         ): Boolean {
-            val state = extractInvocationState(payload)
-            val updatedAt = extractInvocationUpdatedAt(payload)
+            val fields = payload.jsonFields()
             return dao.insertInvocation(
                 AgentToolInvocationEntity(
                     runId = runId.value,
                     invocationId = invocationId,
-                    state = state,
-                    updatedAtEpochMillis = updatedAt,
+                    state = fields.string("state"),
+                    updatedAtEpochMillis = fields.long("updatedAtEpochMillis"),
                     payload = payload,
                 ),
             ) != -1L
@@ -86,14 +95,17 @@ class RoomAgentRunRecoveryDatabase(
             invocationId: String,
             expectedState: AgentToolInvocationRecoveryState,
             payload: String,
-        ): Boolean = dao.replaceInvocation(
-            runId = runId.value,
-            invocationId = invocationId,
-            expectedState = expectedState.name,
-            updatedState = extractInvocationState(payload),
-            updatedAtEpochMillis = extractInvocationUpdatedAt(payload),
-            payload = payload,
-        ) == 1
+        ): Boolean {
+            val fields = payload.jsonFields()
+            return dao.replaceInvocation(
+                runId = runId.value,
+                invocationId = invocationId,
+                expectedState = expectedState.name,
+                updatedState = fields.string("state"),
+                updatedAtEpochMillis = fields.long("updatedAtEpochMillis"),
+                payload = payload,
+            ) == 1
+        }
 
         override suspend fun invocationPayloads(runId: AgentRunId): List<String> =
             dao.invocationPayloads(runId.value)
@@ -137,28 +149,13 @@ class RoomAgentRunRecoveryDatabase(
             ownerId: String,
         ): Boolean = dao.releaseLease(runId.value, ownerId) == 1
 
-        private fun extractCheckpointVersion(payload: String): Long =
-            payload.readLongField("checkpointVersion")
+        private fun String.jsonFields() = json.parseToJsonElement(this).jsonObject
 
-        private fun extractCheckpointUpdatedAt(payload: String): Long =
-            payload.readLongField("updatedAtEpochMillis")
+        private fun kotlinx.serialization.json.JsonObject.long(name: String): Long =
+            getValue(name).jsonPrimitive.content.toLongOrNull()
+                ?: error("Serialized recovery payload field '$name' is not a valid Long")
 
-        private fun extractInvocationUpdatedAt(payload: String): Long =
-            payload.readLongField("updatedAtEpochMillis")
-
-        private fun extractInvocationState(payload: String): String =
-            payload.readStringField("state")
-
-        private fun String.readLongField(field: String): Long {
-            val regex = Regex("\"$field\"\\s*:\\s*(\\d+)")
-            return regex.find(this)?.groupValues?.get(1)?.toLongOrNull()
-                ?: error("Serialized recovery payload is missing numeric field '$field'")
-        }
-
-        private fun String.readStringField(field: String): String {
-            val regex = Regex("\"$field\"\\s*:\\s*\"([^\"]+)\"")
-            return regex.find(this)?.groupValues?.get(1)
-                ?: error("Serialized recovery payload is missing string field '$field'")
-        }
+        private fun kotlinx.serialization.json.JsonObject.string(name: String): String =
+            getValue(name).jsonPrimitive.content
     }
 }
