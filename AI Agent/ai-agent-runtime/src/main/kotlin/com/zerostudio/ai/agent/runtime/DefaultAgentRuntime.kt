@@ -28,8 +28,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.util.UUID
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
@@ -46,7 +57,9 @@ class DefaultAgentRuntime(
     private val permissions: AgentPermissionGate,
     private val store: AgentRunStore,
     private val clock: () -> Long = System::currentTimeMillis,
-    private val defaultApprovalTimeoutMillis: Long = 5 * 60 * 1_000L
+    private val defaultApprovalTimeoutMillis: Long = 5 * 60 * 1_000L,
+    private val recoveryStore: AgentRunRecoveryStore? = null,
+    private val recoveryLeaseMillis: Long = 60_000L,
 ) : AgentRuntime, AutoCloseable {
     private val runtimeJob = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + runtimeJob)
@@ -71,6 +84,25 @@ class DefaultAgentRuntime(
         )
         store.create(snapshot)
         controls[runId] = RunControl()
+        recoveryStore?.let { recovery ->
+            val checkpoint = AgentRunRecoveryCheckpoint(
+                runId = runId,
+                request = request,
+                checkpointVersion = 1L,
+                createdAtEpochMillis = now.coerceAtLeast(1L),
+                updatedAtEpochMillis = now.coerceAtLeast(1L),
+                deadlineEpochMillis = Math.addExact(now.coerceAtLeast(1L), request.maxDurationMillis),
+                completedSteps = 0,
+                completedToolCalls = 0,
+                modelTurnIndex = 0,
+                conversationStateSchema = RECOVERY_CONVERSATION_SCHEMA,
+                conversationState = emptyRecoveryState(),
+                safePoint = AgentRecoverySafePoint.MODEL_TURN_COMMITTED,
+            )
+            check(recovery.saveCheckpoint(checkpoint, expectedVersion = null)) {
+                "Could not persist initial Agent recovery checkpoint"
+            }
+        }
         emit(runId, AgentEvent.RunStatusChanged(null, AgentRunStatus.CREATED))
         val job = scope.launch { execute(runId, request) }
         jobs[runId] = job
@@ -119,11 +151,48 @@ class DefaultAgentRuntime(
         return true
     }
 
-    private suspend fun execute(runId: AgentRunId, request: AgentRunRequest) {
-        val deadline = clock() + request.maxDurationMillis
-        val history = mutableListOf<ChatMessage>()
-        var completedToolCalls = 0
-        var stepCount = 0
+    /**
+     * Restores all unfinished runs that have a durable checkpoint. Runs with ambiguous tool
+     * outcomes or changed tool descriptors are reported as blocked and are never replayed.
+     */
+    suspend fun recoverUnfinishedRuns(): List<AgentRunRecoveryCoordinatorResult> {
+        check(!closed.get()) { "Agent runtime is closed" }
+        val recovery = recoveryStore ?: return emptyList()
+        val coordinator = AgentRunRecoveryCoordinator(
+            recoveryStore = recovery,
+            tools = tools,
+            leaseDurationMillis = recoveryLeaseMillis,
+            handler = AgentRunRecoveryHandler { checkpoint, _ ->
+                val existing = store.get(checkpoint.runId)
+                    ?: error("Cannot recover a run without its durable AgentRunSnapshot")
+                require(!existing.status.isTerminal) { "Cannot recover a terminal Agent run" }
+                controls[checkpoint.runId] = RunControl()
+                execute(checkpoint.runId, checkpoint.request, checkpoint)
+            },
+        )
+        return recovery.checkpoints()
+            .filter { checkpoint -> store.get(checkpoint.runId)?.status?.isTerminal == false }
+            .sortedBy { it.createdAtEpochMillis }
+            .map { checkpoint -> coordinator.recover(checkpoint.runId) }
+    }
+
+    private suspend fun execute(
+        runId: AgentRunId,
+        request: AgentRunRequest,
+        restoredCheckpoint: AgentRunRecoveryCheckpoint? = null,
+    ) {
+        val deadline = restoredCheckpoint?.deadlineEpochMillis
+            ?: Math.addExact(clock(), request.maxDurationMillis)
+        val history = restoredCheckpoint?.conversationState?.get("history")
+            ?.let { Json.decodeFromJsonElement(ListSerializer(ChatMessage.serializer()), it) }
+            ?.toMutableList() ?: mutableListOf()
+        var completedToolCalls = restoredCheckpoint?.completedToolCalls ?: 0
+        var stepCount = restoredCheckpoint?.completedSteps ?: 0
+        var pendingToolCalls = restoredCheckpoint?.conversationState?.get("pendingToolCalls")
+            ?.let { Json.decodeFromJsonElement(ListSerializer(RecoveryPendingToolCall.serializer()), it) }
+            ?.map { it.toEvent() }?.toMutableList() ?: mutableListOf()
+        var restoredAssistantText = restoredCheckpoint?.conversationState?.get("assistantText")
+            ?.jsonPrimitive?.contentOrNull.orEmpty()
         try {
             awaitResume(runId)
             updateStatus(runId, AgentRunStatus.CONTEXT_LOADING)
@@ -149,6 +218,13 @@ class DefaultAgentRuntime(
                 val requestedCalls = mutableListOf<ChatModelEvent.ToolCall>()
                 var completed = false
                 var finishReason: String? = null
+                if (pendingToolCalls.isNotEmpty()) {
+                    requestedCalls += pendingToolCalls
+                    if (restoredAssistantText.isNotBlank()) {
+                        assistantParts += ChatMessagePart.Text(restoredAssistantText)
+                    }
+                    completed = true
+                }
                 val inlineTools = tools.descriptors()
                     .filter { it.executionMode == AgentToolExecutionMode.INLINE }
                 val modelRequest = ChatModelRequest(
@@ -172,7 +248,8 @@ class DefaultAgentRuntime(
                         },
                     toolChoice = if (inlineTools.isNotEmpty()) ChatToolChoice.AUTO else ChatToolChoice.NONE
                 )
-                withTimeout((deadline - clock()).coerceAtLeast(1L)) {
+                if (pendingToolCalls.isEmpty()) {
+                    withTimeout((deadline - clock()).coerceAtLeast(1L)) {
                     gateway.generate(modelRequest).collect { event ->
                         ensureActiveAndWithinLimits(runId, deadline)
                     awaitResume(runId)
@@ -207,6 +284,7 @@ class DefaultAgentRuntime(
                         )
                     }
                     }
+                    }
                 }
                 if (!completed) {
                     throw AgentModelException(
@@ -218,19 +296,47 @@ class DefaultAgentRuntime(
                     )
                 }
                 if (requestedCalls.isNotEmpty()) {
-                    requestedCalls.forEach { call ->
-                        assistantParts += ChatMessagePart.ToolCall(
-                            callId = call.callId,
-                            name = call.name,
-                            arguments = call.arguments,
-                            providerCallId = call.providerCallId
+                    if (pendingToolCalls.isEmpty()) {
+                        requestedCalls.forEach { call ->
+                            assistantParts += ChatMessagePart.ToolCall(
+                                callId = call.callId,
+                                name = call.name,
+                                arguments = call.arguments,
+                                providerCallId = call.providerCallId
+                            )
+                        }
+                        history += ChatMessage(
+                            conversationId = ConversationId(runId.value),
+                            role = ChatMessageRole.ASSISTANT,
+                            parts = assistantParts.toList(),
+                            createdAtEpochMillis = clock()
                         )
                     }
-                    history += ChatMessage(
-                        conversationId = ConversationId(runId.value),
-                        role = ChatMessageRole.ASSISTANT,
-                        parts = assistantParts.toList(),
-                        createdAtEpochMillis = clock()
+                    pendingToolCalls = requestedCalls.toMutableList()
+                    persistRecoveryCheckpoint(
+                        runId = runId,
+                        request = request,
+                        deadline = deadline,
+                        completedSteps = stepCount,
+                        completedToolCalls = completedToolCalls,
+                        modelTurnIndex = stepCount,
+                        history = history,
+                        pendingCalls = pendingToolCalls,
+                        assistantText = assistantParts.filterIsInstance<ChatMessagePart.Text>().joinToString("") { it.text },
+                        safePoint = AgentRecoverySafePoint.TOOL_BATCH_PENDING,
+                    )
+                } else {
+                    persistRecoveryCheckpoint(
+                        runId = runId,
+                        request = request,
+                        deadline = deadline,
+                        completedSteps = stepCount,
+                        completedToolCalls = completedToolCalls,
+                        modelTurnIndex = stepCount,
+                        history = history,
+                        pendingCalls = emptyList(),
+                        assistantText = assistantParts.filterIsInstance<ChatMessagePart.Text>().joinToString("") { it.text },
+                        safePoint = AgentRecoverySafePoint.MODEL_TURN_COMMITTED,
                     )
                 }
                 requestedCalls.forEach { call ->
@@ -263,6 +369,26 @@ class DefaultAgentRuntime(
                         workspaceId = request.workspaceId,
                         requestedAtEpochMillis = clock()
                     )
+                    val priorInvocation = recoveryStore?.invocations(runId)
+                        ?.firstOrNull { it.invocationId == invocationId.value }
+                    if (priorInvocation?.state == AgentToolInvocationRecoveryState.COMPLETED) {
+                        val persisted = priorInvocation.result
+                            ?: throw AgentExecutionException("RECOVERY_RESULT_MISSING", "Completed tool invocation has no durable result")
+                        val restoredResult = decodeToolResult(persisted)
+                        completedToolCalls++
+                        updateToolCallCount(runId, completedToolCalls)
+                        history += toolResultMessage(runId, call, restoredResult)
+                        pendingToolCalls.removeAll { it.callId == call.callId }
+                        persistRecoveryCheckpoint(
+                            runId, request, deadline, stepCount, completedToolCalls, stepCount,
+                            history, pendingToolCalls, restoredAssistantText,
+                            AgentRecoverySafePoint.TOOL_RESULT_COMMITTED,
+                        )
+                        return@forEach
+                    }
+                    if (priorInvocation != null && priorInvocation.state != AgentToolInvocationRecoveryState.PREPARED) {
+                        throw AgentExecutionException("RECOVERY_INVOCATION_NOT_REPLAYABLE", "Tool invocation is not in a replay-safe PREPARED state")
+                    }
                     val permission = permissions.evaluate(AgentPermissionRequest(
                         runId = runId,
                         permissionProfileId = request.permissionProfileId,
@@ -336,6 +462,30 @@ class DefaultAgentRuntime(
                         permission.decision == AgentPermissionDecision.ALLOW -> Unit
                     }
                     ensureActiveAndWithinLimits(runId, deadline)
+                    val ledger = recoveryStore
+                    if (ledger != null) {
+                        val prepared = priorInvocation ?: AgentToolInvocationRecoveryRecord(
+                            runId = runId,
+                            invocationId = invocationId.value,
+                            toolId = descriptorId,
+                            toolDescriptorVersion = tool.descriptor.version,
+                            state = AgentToolInvocationRecoveryState.PREPARED,
+                            arguments = call.arguments,
+                            updatedAtEpochMillis = clock().coerceAtLeast(1L),
+                        )
+                        if (priorInvocation == null) {
+                            check(ledger.insertInvocation(prepared)) {
+                                "Tool invocation ledger identity already exists"
+                            }
+                        }
+                        val started = prepared.copy(
+                            state = AgentToolInvocationRecoveryState.STARTED,
+                            updatedAtEpochMillis = clock().coerceAtLeast(prepared.updatedAtEpochMillis),
+                        )
+                        check(ledger.transitionInvocation(
+                            runId, invocationId.value, AgentToolInvocationRecoveryState.PREPARED, started
+                        )) { "Could not durably mark tool invocation STARTED" }
+                    }
                     emit(runId, AgentEvent.ToolCallStarted(invocationId, descriptorId))
                     val remainingRunMillis = (deadline - clock()).coerceAtLeast(1L)
                     val toolTimeoutMillis = minOf(tool.descriptor.timeoutMillis, remainingRunMillis)
@@ -358,21 +508,30 @@ class DefaultAgentRuntime(
                         throw AgentExecutionException(code, "Tool '${descriptorId.value}' exceeded its execution deadline")
                     }
                     awaitResume(runId)
+                    if (ledger != null) {
+                        val started = ledger.invocations(runId).firstOrNull { it.invocationId == invocationId.value }
+                            ?: error("Started tool invocation ledger record disappeared")
+                        val completedRecord = started.copy(
+                            state = AgentToolInvocationRecoveryState.COMPLETED,
+                            result = encodeToolResult(result),
+                            updatedAtEpochMillis = clock().coerceAtLeast(started.updatedAtEpochMillis),
+                        )
+                        check(ledger.transitionInvocation(
+                            runId, invocationId.value, AgentToolInvocationRecoveryState.STARTED, completedRecord
+                        )) { "Could not durably commit tool invocation result" }
+                    }
                     completedToolCalls++
                     updateToolCallCount(runId, completedToolCalls)
                     emit(runId, AgentEvent.ToolCallCompleted(invocationId, result))
-                    history += ChatMessage(
-                        conversationId = ConversationId(runId.value),
-                        role = ChatMessageRole.TOOL,
-                        parts = listOf(ChatMessagePart.ToolResult(
-                            callId = call.callId,
-                            name = call.name,
-                            content = result.content,
-                            isError = result.isError
-                        )),
-                        createdAtEpochMillis = clock()
+                    history += toolResultMessage(runId, call, result)
+                    pendingToolCalls.removeAll { it.callId == call.callId }
+                    persistRecoveryCheckpoint(
+                        runId, request, deadline, stepCount, completedToolCalls, stepCount,
+                        history, pendingToolCalls, restoredAssistantText,
+                        AgentRecoverySafePoint.TOOL_RESULT_COMMITTED,
                     )
                 }
+                restoredAssistantText = ""
                 updatePlan(runId, listOf(step.copy(status = AgentStepStatus.SUCCEEDED)))
                 awaitResume(runId)
                 updateStatus(runId, AgentRunStatus.OBSERVING)
@@ -409,6 +568,90 @@ class DefaultAgentRuntime(
             }
         }
     }
+
+    private suspend fun persistRecoveryCheckpoint(
+        runId: AgentRunId,
+        request: AgentRunRequest,
+        deadline: Long,
+        completedSteps: Int,
+        completedToolCalls: Int,
+        modelTurnIndex: Int,
+        history: List<ChatMessage>,
+        pendingCalls: List<ChatModelEvent.ToolCall>,
+        assistantText: String,
+        safePoint: AgentRecoverySafePoint,
+    ) {
+        val recovery = recoveryStore ?: return
+        val previous = recovery.checkpoint(runId)
+        val now = clock().coerceAtLeast(previous?.updatedAtEpochMillis ?: 1L)
+        val state = buildJsonObject {
+            put("history", Json.encodeToJsonElement(ListSerializer(ChatMessage.serializer()), history))
+            put("pendingToolCalls", Json.encodeToJsonElement(
+                ListSerializer(RecoveryPendingToolCall.serializer()),
+                pendingCalls.map { RecoveryPendingToolCall.from(it) },
+            ))
+            put("assistantText", assistantText)
+        }
+        val checkpoint = AgentRunRecoveryCheckpoint(
+            runId = runId,
+            request = request,
+            checkpointVersion = (previous?.checkpointVersion ?: 0L) + 1L,
+            createdAtEpochMillis = previous?.createdAtEpochMillis ?: now,
+            updatedAtEpochMillis = now,
+            deadlineEpochMillis = deadline,
+            completedSteps = completedSteps,
+            completedToolCalls = completedToolCalls,
+            modelTurnIndex = modelTurnIndex,
+            conversationStateSchema = RECOVERY_CONVERSATION_SCHEMA,
+            conversationState = state,
+            safePoint = safePoint,
+        )
+        check(recovery.saveCheckpoint(checkpoint, previous?.checkpointVersion)) {
+            "Recovery checkpoint compare-and-set failed; execution stopped to prevent divergent runs"
+        }
+    }
+
+    private fun emptyRecoveryState() = buildJsonObject {
+        put("history", JsonArray(emptyList()))
+        put("pendingToolCalls", JsonArray(emptyList()))
+        put("assistantText", "")
+    }
+
+    private fun encodeToolResult(result: AgentToolResult): JsonObject = buildJsonObject {
+        put("isError", result.isError)
+        put("content", result.content)
+        put("structuredContent", result.structuredContent)
+        result.exitCode?.let { put("exitCode", it) }
+        put("truncated", result.truncated)
+        put("artifactIds", Json.encodeToJsonElement(ListSerializer(String.serializer()), result.artifactIds))
+    }
+
+    private fun decodeToolResult(value: JsonObject): AgentToolResult = AgentToolResult(
+        isError = value["isError"]?.jsonPrimitive?.content == "true",
+        content = value["content"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+        structuredContent = value["structuredContent"]?.jsonObject ?: JsonObject(emptyMap()),
+        exitCode = value["exitCode"]?.jsonPrimitive?.contentOrNull?.toIntOrNull(),
+        truncated = value["truncated"]?.jsonPrimitive?.content == "true",
+        artifactIds = value["artifactIds"]?.let {
+            Json.decodeFromJsonElement(ListSerializer(String.serializer()), it)
+        } ?: emptyList(),
+    )
+
+    private fun toolResultMessage(
+        runId: AgentRunId,
+        call: ChatModelEvent.ToolCall,
+        result: AgentToolResult,
+    ) = ChatMessage(
+        conversationId = ConversationId(runId.value),
+        role = ChatMessageRole.TOOL,
+        parts = listOf(ChatMessagePart.ToolResult(
+            callId = call.callId,
+            name = call.name,
+            content = result.content,
+            isError = result.isError,
+        )),
+        createdAtEpochMillis = clock().coerceAtLeast(1L),
+    )
 
     private suspend fun ensureActiveAndWithinLimits(runId: AgentRunId, deadline: Long) {
         currentCoroutineContext().ensureActive()
@@ -606,6 +849,22 @@ class DefaultAgentRuntime(
         }
     }
 
+    @kotlinx.serialization.Serializable
+    private data class RecoveryPendingToolCall(
+        val callId: String,
+        val name: String,
+        val arguments: JsonObject,
+        val providerCallId: String? = null,
+    ) {
+        fun toEvent() = ChatModelEvent.ToolCall(callId, name, arguments, providerCallId)
+
+        companion object {
+            fun from(event: ChatModelEvent.ToolCall) = RecoveryPendingToolCall(
+                event.callId, event.name, event.arguments, event.providerCallId,
+            )
+        }
+    }
+
     private data class ApprovalWaiter(
         val runId: AgentRunId,
         val deferred: CompletableDeferred<Boolean>
@@ -618,5 +877,9 @@ class DefaultAgentRuntime(
     }
 
     private class AgentModelException(val failure: AgentFailure) : RuntimeException(failure.message)
+
+    private companion object {
+        const val RECOVERY_CONVERSATION_SCHEMA = "zerostudio.agent.conversation.v1"
+    }
     private class AgentExecutionException(val code: String, message: String) : RuntimeException(message)
 }
