@@ -28,6 +28,7 @@ class DefaultAgentRuntimeRecoveryTest {
         val runId = AgentRunId("recoverable-run")
         val toolExecutions = AtomicInteger()
         val modelCalls = AtomicInteger()
+        val contextReads = AtomicInteger()
         val toolId = AgentToolId("workspace.read")
         val arguments = buildJsonObject { put("path", "README.md") }
         val checkpointStore = FakeRecoveryStore(
@@ -112,8 +113,10 @@ class DefaultAgentRuntimeRecoveryTest {
                 grantedCapabilities = toolDescriptor.requiredCapabilities,
             )
         }
-        val gateway = ChatModelGateway {
+        val gateway = ChatModelGateway { modelRequest ->
             modelCalls.incrementAndGet()
+            assertEquals("workspace", modelRequest.context.single { it.sourceKind == "workspace" }.sourceKind)
+            contextReads.incrementAndGet()
             flow {
                 emit(ChatModelEvent.TextDelta("Recovered and completed"))
                 emit(ChatModelEvent.Completed("stop"))
@@ -139,6 +142,17 @@ class DefaultAgentRuntimeRecoveryTest {
             store = runStore,
             recoveryStore = checkpointStore,
             recoveryLeaseMillis = 30_000L,
+            contextSourceProvider = { _, _ ->
+                listOf(
+                    AgentContextSource(
+                        sourceId = "workspace:README.md",
+                        content = "Recovered workspace source",
+                        kind = AgentContextSourceKind.WORKSPACE,
+                        trust = AgentContextTrust.WORKSPACE_UNTRUSTED,
+                        revision = "commit-recovery-1",
+                    ),
+                )
+            },
         )
         try {
             val results = runtime.recoverUnfinishedRuns()
@@ -150,6 +164,7 @@ class DefaultAgentRuntimeRecoveryTest {
             assertEquals(AgentRunStatus.SUCCEEDED, runtime.snapshot(runId)?.status)
             assertEquals(1, toolExecutions.get())
             assertEquals(1, modelCalls.get())
+            assertEquals(1, contextReads.get())
             assertEquals(
                 AgentToolInvocationRecoveryState.COMPLETED,
                 checkpointStore.invocations(runId).single().state,
