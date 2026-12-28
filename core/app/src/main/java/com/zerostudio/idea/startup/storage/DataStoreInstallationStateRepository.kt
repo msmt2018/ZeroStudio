@@ -90,6 +90,7 @@ class DataStoreInstallationStateRepository(
 
   override suspend fun updateOnboardingProgress(progress: OnboardingProgress): InstallationState {
     store.edit { preferences ->
+      if (preferences[Keys.PHASE] == InstallationPhase.ONBOARDING_COMPLETED.name) return@edit
       preferences[Keys.PHASE] = InstallationPhase.ONBOARDING_IN_PROGRESS.name
       preferences[Keys.CURRENT_STEP] = progress.currentStepId.orEmpty()
       preferences[Keys.COMPLETED_STEPS] = encodeSet(progress.completedStepIds)
@@ -105,6 +106,7 @@ class DataStoreInstallationStateRepository(
     completedStepId: String?
   ): InstallationState {
     store.edit { preferences ->
+      if (preferences[Keys.PHASE] == InstallationPhase.ONBOARDING_COMPLETED.name) return@edit
       val completed = decodeSet(preferences[Keys.COMPLETED_STEPS].orEmpty()).toMutableSet()
       completedStepId?.trim()?.takeIf(String::isNotEmpty)?.let(completed::add)
       preferences[Keys.PHASE] = InstallationPhase.ONBOARDING_IN_PROGRESS.name
