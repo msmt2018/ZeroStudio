@@ -259,7 +259,7 @@ class AnthropicChatModelGateway(
             val arguments = call?.arguments()
                 ?: block.input.asJsonObject()
                 ?: error("Anthropic tool_use input is not a complete JSON object")
-            emit(ChatModelEvent.ToolCall(id, request.agentToolName(name), arguments, id))
+            emit(ChatModelEvent.ToolCall(id, agentToolName(name), arguments, id))
         }
         result.usage?.let { usage ->
             emit(
