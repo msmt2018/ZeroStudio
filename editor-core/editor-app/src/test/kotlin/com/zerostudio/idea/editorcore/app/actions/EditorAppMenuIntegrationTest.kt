@@ -1,6 +1,7 @@
 package com.zerostudio.idea.editorcore.app.actions
 
 import com.zerostudio.idea.actions.core.context.ActionContext
+import com.zerostudio.idea.actions.compose.menubar.registry.DefaultActionMenuBarRegistry
 import com.zerostudio.idea.editorcore.app.BottomTool
 import com.zerostudio.idea.editorcore.app.IdeState
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
