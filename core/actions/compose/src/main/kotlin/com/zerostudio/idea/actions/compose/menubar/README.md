@@ -6,27 +6,32 @@ It does not define a second action registry, handler system, or execution lifecy
 ## Contracts
 
 - Each top-level menu is an independent `ActionMenuBarMenuDefinition`.
-- The menu's contents are an `ActionTreeDefinition`; action identity, state, visibility,
-  enablement, grouping and nested hierarchy stay in Actions Core.
-- `ActionMenuBarRegistry` aggregates contributions from feature-owned providers.
-- A registration handle removes only the contribution that created it.
-- Duplicate menu IDs are rejected. Ordering is deterministic by explicit order and then
-  registration sequence.
+- Menu contents are canonical `ActionTreeDefinition` values.
+- `ActionMenuBarRegistry` aggregates independent feature-owned contributions.
+- Registration handles remove only the contribution that created them.
+- Ordering is deterministic by explicit order and then registration sequence.
 - Definitions contain no Composable lambdas, Activity references, callbacks or runtime objects.
+- `ActionMenuBarMenuScope` and `actionMenuBarMenu` provide a recursive DSL over the existing
+  ActionTree node model; no parallel action or submenu node hierarchy is introduced.
 
 ## Runtime boundary
 
-A rendered menu must be bound to a `ComposeActionHost` using the application's existing
-`ActionRuntime`, `ActionTaskOwner` and `ActionContext`. Menu rows dispatch through the host
-scope with `ActionSource.MENU`. The menu renderer must not call business handlers directly or
-mutate ActionState.
+`ActionMenuBar` consumes resolved `ActionTreeSnapshot` instances and forwards selected action
+nodes to its caller. The caller must bind those callbacks to `ComposeActionHost` using the
+application's existing `ActionRuntime`, `ActionTaskOwner` and `ActionContext`. Dispatch must
+use `ActionSource.MENU`. The renderer must not call business handlers directly or mutate
+`ActionState`.
 
-## Menu hierarchy
+## Cascading behavior
 
-The menu tree is recursive and has no UI-imposed two- or three-level limit. The desktop cascading
-renderer is a separate interaction surface from the existing `ActionMenuTemplateKind.NESTED`
-drill-down template. It must keep parent and child popups open while the pointer traverses between
-them, support RTL and edge-aware placement, and restore focus when a submenu closes.
+The renderer uses independently anchored root and child Popups. Parent popups remain mounted while
+child popups are open. The interaction state tracks a recursive submenu path, sibling hover replaces
+only the active descendant branch, Back/Escape closes the deepest branch first, and child placement
+flips to the opposite side when the preferred side does not fit. Root popup placement is below its
+menu-bar trigger and clamped to the window. Placement respects LTR/RTL.
+
+The existing `ActionMenuTemplateKind.NESTED` remains a drill-down template and is not reused as
+the desktop cascade implementation.
 
 ## Contribution lifecycle
 
@@ -36,9 +41,13 @@ application composition root and is closed by that owner.
 
 ## Status
 
-The immutable menu contribution contract and registry are implemented. The menu DSL now builds
-canonical `ActionTreeNode` values, including recursive groups and submenus, and the initial DSL
-instrumentation tests cover node shape, duplicate identities and revision validation. The
-cascading renderer, Action Host integration, editor-app migration, registry lifecycle tests and
-complete UI/instrumented test coverage remain pending. No compile or instrumentation result is
-claimed until CI verifies the exact branch head.
+Implemented: immutable menu contribution model, registry, recursive ActionTree DSL, cascading menu
+renderer, root/child popup placement, hover-based submenu activation, Back/Escape path handling,
+and initial registry/DSL/state/UI instrumentation tests.
+
+Pending: direct `ComposeActionHost` integration in a registry-backed host composable, focus
+restoration and keyboard-navigation hardening, all requested menu entry presentation variants
+(including editable text and custom Compose slots), feature-owned menu providers, editor-app
+migration, and end-to-end CI verification.
+
+No compile or instrumentation result is claimed until CI verifies the exact branch head.
