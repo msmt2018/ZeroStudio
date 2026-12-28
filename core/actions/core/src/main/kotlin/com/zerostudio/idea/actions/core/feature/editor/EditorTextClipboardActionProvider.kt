@@ -232,6 +232,7 @@ class EditorTextClipboardActionProvider(
       keywords = keywords,
       surfaces = setOf(
         ActionSurface.SELECTION_TOOLBAR,
+        ActionSurface.DROPDOWN_MENU,
         ActionSurface.CONTEXT_MENU,
         ActionSurface.COMMAND_PALETTE,
       ),
