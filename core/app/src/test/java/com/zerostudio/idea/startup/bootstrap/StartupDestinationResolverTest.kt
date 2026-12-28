@@ -44,12 +44,22 @@ class StartupDestinationResolverTest {
   }
 
   @Test
-  fun unsupportedSchemaRequiresMigration() {
+  fun futureSchemaFailsClosedToRecovery() {
     val state = InstallationState(
       schemaVersion = InstallationState.CURRENT_SCHEMA_VERSION + 1,
       phase = InstallationPhase.ONBOARDING_COMPLETED,
       integrity = InstallationIntegrity(true, true)
     )
-    assertEquals(StartupDestination.MIGRATION, StartupDestinationResolver.resolve(state))
+    assertEquals(StartupDestination.RECOVERY, StartupDestinationResolver.resolve(state))
   }
 }
+
+  @Test
+  fun olderSchemaRequiresMigration() {
+    val state = InstallationState(
+      schemaVersion = InstallationState.CURRENT_SCHEMA_VERSION - 1,
+      phase = InstallationPhase.ONBOARDING_COMPLETED,
+      integrity = InstallationIntegrity(true, true)
+    )
+    assertEquals(StartupDestination.MIGRATION, StartupDestinationResolver.resolve(state))
+  }
