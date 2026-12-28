@@ -75,6 +75,10 @@ class DefaultAgentRuntime(
     private val planner: AgentPlanner = SingleGoalAgentPlanner(),
     private val evaluator: AgentEvaluator? = null,
     private val evaluationEvidenceProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentEvaluationEvidence> = { _, _ -> emptyList() },
+    private val contextSourceProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentContextSource> = { _, _ -> emptyList() },
+    private val contextAssembly: AgentContextAssembly = AgentContextAssembly(),
+    private val evidencePipeline: AgentEvidencePipeline? = null,
+    private val evidenceCandidateProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentEvidenceCandidate> = { _, _ -> emptyList() },
 ) : AgentRuntime, AutoCloseable {
     private val runtimeJob = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + runtimeJob)
@@ -280,13 +284,25 @@ class DefaultAgentRuntime(
                 }
                 val inlineTools = tools.descriptors()
                     .filter { it.executionMode == AgentToolExecutionMode.INLINE }
+                val assembledContext = contextAssembly.assemble(
+                    contextSourceProvider(request, activePlan) + AgentContextSource(
+                        sourceId = "agent-plan",
+                        content = activePlan.joinToString("\\n") { stepItem ->
+                            "${stepItem.id.value}: ${stepItem.title} — ${stepItem.description} [${stepItem.status}]"
+                        },
+                        kind = AgentContextSourceKind.PLAN,
+                        trust = AgentContextTrust.TRUSTED,
+                        revision = activePlan.joinToString(",") { "${it.id.value}:${it.status}" },
+                        priority = 100,
+                    ),
+                )
                 val modelRequest = ChatModelRequest(
                     conversationId = ConversationId(runId.value),
                     providerId = request.providerId,
                     modelId = request.modelId,
                     systemPrompt = request.metadata["systemPrompt"]?.jsonPrimitive?.contentOrNull ?: "You are an IDE agent. Follow the user's goal and request tools only when needed. Goal: ${request.goal}",
                     messages = history.toList(),
-                    context = emptyList<ChatModelContext>(),
+                    context = assembledContext.contexts,
                     options = ChatGenerationOptions(
                         temperature = request.metadata["temperature"]?.jsonPrimitive?.contentOrNull?.toDoubleOrNull(),
                         maxOutputTokens = request.metadata["maxOutputTokens"]?.jsonPrimitive?.contentOrNull?.toLongOrNull()
@@ -617,7 +633,9 @@ class DefaultAgentRuntime(
                         return
                     }
 
-                    val evidence = evaluationEvidenceProvider(request, activePlan)
+                    val evidence = evidencePipeline?.verify(
+                        evidenceCandidateProvider(request, activePlan),
+                    )?.accepted ?: evaluationEvidenceProvider(request, activePlan)
                     val evaluation = ValidatingAgentEvaluator(configuredEvaluator).evaluate(
                         request,
                         AgentEvaluationContext(
