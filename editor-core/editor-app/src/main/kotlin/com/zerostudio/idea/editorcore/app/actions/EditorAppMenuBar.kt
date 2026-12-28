@@ -60,7 +60,7 @@ internal fun EditorAppMenuBar(
 @Composable
 internal fun ActionRuntimePanel(menuRuntime: EditorAppMenuRuntime) {
     val actionSnapshot by menuRuntime.runtime.actionSnapshots.collectAsState()
-    val tasks by menuRuntime.runtime.taskSnapshots.collectAsState()
+    val activeTaskCount = menuRuntime.runtime.activeTaskCount
     val menus = menuRuntime.registry.menus.value
 
     Column(
@@ -70,9 +70,28 @@ internal fun ActionRuntimePanel(menuRuntime: EditorAppMenuRuntime) {
         Text("Actions Runtime", style = MaterialTheme.typography.titleSmall)
         Text("Registered actions: ${actionSnapshot.actions.size}", style = MaterialTheme.typography.bodySmall)
         Text("Registered menus: ${menus.size}", style = MaterialTheme.typography.bodySmall)
-        Text("Retained tasks: ${tasks.size}", style = MaterialTheme.typography.bodySmall)
+        Text(
+            "Active tasks: $activeTaskCount / ${menuRuntime.runtime.maxActiveTasks}",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Text(
+            "Runtime: ${if (menuRuntime.runtime.isClosed) "closed" else "running"}",
+            style = MaterialTheme.typography.bodySmall,
+        )
         menus.forEach { menu ->
-            Text("Menu · ${menu.title} · ${menu.tree.id}", style = MaterialTheme.typography.labelSmall)
+            Text("Menu · ${menu.title}", style = MaterialTheme.typography.labelMedium)
+            Text(menu.tree.id.value, style = MaterialTheme.typography.labelSmall)
+        }
+        Text("Registered actions", style = MaterialTheme.typography.labelMedium)
+        actionSnapshot.actions.forEach { action ->
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(action.definition.title, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    action.definition.id.value,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
