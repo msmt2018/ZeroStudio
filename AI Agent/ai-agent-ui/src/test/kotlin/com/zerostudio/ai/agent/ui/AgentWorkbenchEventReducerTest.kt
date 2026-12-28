@@ -127,6 +127,29 @@ class AgentWorkbenchEventReducerTest {
     }
 
     @Test
+    fun terminalStatusDoesNotFinishProjectionBeforeRunSummary() {
+        val initial = AgentWorkbenchEventReducer.fromSnapshot(snapshot(sequence = 0))
+        val status = AgentWorkbenchEventReducer.reduce(
+            initial,
+            envelope(
+                1,
+                AgentEvent.RunStatusChanged(
+                    previous = AgentRunStatus.EXECUTING,
+                    current = AgentRunStatus.SUCCEEDED,
+                ),
+            ),
+        )
+        val finished = AgentWorkbenchEventReducer.reduce(
+            status,
+            envelope(2, AgentEvent.RunFinished(AgentRunStatus.SUCCEEDED, "Completed successfully")),
+        )
+
+        assertTrue(status.isSending)
+        assertFalse(finished.isSending)
+        assertEquals("Completed successfully", (finished.messages.single() as AgentWorkbenchMessage.Assistant).text)
+    }
+
+    @Test
     fun snapshotReconnectReplaysFromSequenceOneAndPreservesUserPrompts() {
         val runSnapshot = snapshot(sequence = 8)
         val current = AgentWorkbenchUiState(
