@@ -33,7 +33,8 @@ class InMemoryChatRepositoryTest {
         assertEquals("hello", repository.getMessage(response.id)!!.plainText())
         val page = repository.pageMessages(conversationId, MessageQuery(limit = 1))
         assertEquals(1, page.messages.size)
-        assertEquals(1L, page.messages.single().sequence)
+        assertEquals(2L, page.messages.single().sequence)
+        assertEquals(2L, page.nextBeforeSequence)
         assertTrue(page.hasMore)
     }
 
