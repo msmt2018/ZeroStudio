@@ -29,7 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeClient
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
@@ -449,14 +449,14 @@ private class OwnedRuntimeBuildSession(
 fun RuntimeEmbeddedTerminalView(
     session: TerminalSession,
     client: RuntimeEmbeddedTerminalClient,
-    fontSizeSp: Float = 12f,
+    fontSizeDp: Float = 12f,
     customFontName: String = "",
     backgroundImageVisible: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val background = MaterialTheme.colorScheme.background
     val foreground = MaterialTheme.colorScheme.onBackground
-    val textSizePx = with(LocalDensity.current) { fontSizeSp.sp.roundToPx() }
+    val textSizePx = with(LocalDensity.current) { fontSizeDp.dp.roundToPx() }
     val context = LocalContext.current
     val customTypeface = remember(customFontName) {
         val fontFile = File(context.filesDir, "font.ttf")
