@@ -216,6 +216,7 @@ class DefaultAgentRuntime(
         var restoredAssistantText = restoredCheckpoint?.conversationState?.get("assistantText")
             ?.jsonPrimitive?.contentOrNull.orEmpty()
         var activePlan: List<AgentPlanStep> = emptyList()
+        var planStepCursor = 0
         var evaluationCount = 0
         if (
             restoredCheckpoint != null &&
@@ -239,6 +240,8 @@ class DefaultAgentRuntime(
                     AgentPlanningContext(contextSnapshotId = null, observations = emptyList()),
                 ).steps
             }
+            planStepCursor = activePlan.indexOfFirst { it.status != AgentStepStatus.SUCCEEDED }
+                .let { if (it < 0) activePlan.size else it }
             updatePlan(runId, activePlan)
             while (true) {
                 ensureActiveAndWithinLimits(runId, deadline)
@@ -248,7 +251,8 @@ class DefaultAgentRuntime(
                     return
                 }
                 stepCount++
-                val step = activePlan.getOrNull(stepCount - 1)?.copy(status = AgentStepStatus.RUNNING)
+                val plannedStep = activePlan.getOrNull(planStepCursor)
+                val step = plannedStep?.copy(status = AgentStepStatus.RUNNING)
                     ?: AgentPlanStep(
                         id = AgentStepId("turn-$stepCount"),
                         title = "Model turn $stepCount",
@@ -580,9 +584,14 @@ class DefaultAgentRuntime(
                     )
                 }
                 restoredAssistantText = ""
-                activePlan = activePlan.map { existing ->
-                    if (existing.id == step.id) step.copy(status = AgentStepStatus.SUCCEEDED) else existing
+                activePlan = if (activePlan.any { it.id == step.id }) {
+                    activePlan.map { existing ->
+                        if (existing.id == step.id) step.copy(status = AgentStepStatus.SUCCEEDED) else existing
+                    }
+                } else {
+                    activePlan + step.copy(status = AgentStepStatus.SUCCEEDED)
                 }
+                if (plannedStep != null) planStepCursor++
                 updatePlan(runId, activePlan)
                 awaitResume(runId)
                 updateStatus(runId, AgentRunStatus.OBSERVING)
@@ -672,6 +681,7 @@ class DefaultAgentRuntime(
                                 ),
                             )
                             activePlan = proposal.steps
+                            planStepCursor = 0
                             updatePlan(runId, activePlan)
                             updateStatus(runId, AgentRunStatus.PLANNING, evaluation.rationale)
                         }
