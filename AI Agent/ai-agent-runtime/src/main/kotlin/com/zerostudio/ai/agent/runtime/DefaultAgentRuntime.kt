@@ -1,5 +1,17 @@
 package com.zerostudio.ai.agent.runtime
 
+import com.zerostudio.ai.agent.planner.AgentEvaluationContext
+import com.zerostudio.ai.agent.planner.AgentEvaluationDecision
+import com.zerostudio.ai.agent.planner.AgentEvaluationEvidence
+import com.zerostudio.ai.agent.planner.AgentEvaluator
+import com.zerostudio.ai.agent.planner.AgentPlanner
+import com.zerostudio.ai.agent.planner.AgentPlanningContext
+import com.zerostudio.ai.agent.planner.AgentPlanningObservation
+import com.zerostudio.ai.agent.planner.ConservativeAgentEvaluator
+import com.zerostudio.ai.agent.planner.SingleGoalAgentPlanner
+import com.zerostudio.ai.agent.planner.ValidatingAgentEvaluator
+import com.zerostudio.ai.agent.planner.ValidatingAgentPlanner
+
 import com.zerostudio.ai.agent.api.*
 import com.zerostudio.ai.chat.model.ChatMessage
 import com.zerostudio.ai.chat.model.ChatMessagePart
@@ -61,6 +73,9 @@ class DefaultAgentRuntime(
     private val defaultApprovalTimeoutMillis: Long = 5 * 60 * 1_000L,
     private val recoveryStore: AgentRunRecoveryStore? = null,
     private val recoveryLeaseMillis: Long = 60_000L,
+    private val planner: AgentPlanner = SingleGoalAgentPlanner(),
+    private val evaluator: AgentEvaluator? = null,
+    private val evaluationEvidenceProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentEvaluationEvidence> = { _, _ -> emptyList() },
 ) : AgentRuntime, AutoCloseable {
     private val runtimeJob = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + runtimeJob)
@@ -201,6 +216,8 @@ class DefaultAgentRuntime(
         ) { "Unsupported Agent recovery conversation-state schema" }
         var restoredAssistantText = restoredCheckpoint?.conversationState?.get("assistantText")
             ?.jsonPrimitive?.contentOrNull.orEmpty()
+        var activePlan: List<AgentPlanStep> = emptyList()
+        var evaluationCount = 0
         if (
             restoredCheckpoint != null &&
             pendingToolCalls.isEmpty() &&
@@ -214,6 +231,16 @@ class DefaultAgentRuntime(
             awaitResume(runId)
             updateStatus(runId, AgentRunStatus.CONTEXT_LOADING)
             updateStatus(runId, AgentRunStatus.PLANNING)
+            val persistedPlan = store.get(runId)?.plan.orEmpty()
+            activePlan = if (persistedPlan.isNotEmpty()) {
+                persistedPlan
+            } else {
+                ValidatingAgentPlanner(planner).createPlan(
+                    request,
+                    AgentPlanningContext(contextSnapshotId = null, observations = emptyList()),
+                ).steps
+            }
+            updatePlan(runId, activePlan)
             while (true) {
                 ensureActiveAndWithinLimits(runId, deadline)
                 awaitResume(runId)
@@ -222,14 +249,19 @@ class DefaultAgentRuntime(
                     return
                 }
                 stepCount++
-                val stepId = AgentStepId("turn-$stepCount")
-                val step = AgentPlanStep(
-                    id = stepId,
-                    title = "Model turn $stepCount",
-                    description = "Ask the configured model to advance the requested goal",
-                    status = AgentStepStatus.RUNNING
-                )
-                updatePlan(runId, listOf(step))
+                val step = activePlan.getOrNull(stepCount - 1)?.copy(status = AgentStepStatus.RUNNING)
+                    ?: AgentPlanStep(
+                        id = AgentStepId("turn-$stepCount"),
+                        title = "Model turn $stepCount",
+                        description = "Ask the configured model to advance the requested goal",
+                        status = AgentStepStatus.RUNNING,
+                    )
+                if (activePlan.none { it.id == step.id }) {
+                    activePlan = activePlan + step
+                } else {
+                    activePlan = activePlan.map { existing -> if (existing.id == step.id) step else existing }
+                }
+                updatePlan(runId, activePlan)
                 updateStatus(runId, AgentRunStatus.EXECUTING)
                 val assistantParts = mutableListOf<ChatMessagePart>()
                 val requestedCalls = mutableListOf<ChatModelEvent.ToolCall>()
@@ -549,14 +581,93 @@ class DefaultAgentRuntime(
                     )
                 }
                 restoredAssistantText = ""
-                updatePlan(runId, listOf(step.copy(status = AgentStepStatus.SUCCEEDED)))
+                activePlan = activePlan.map { existing ->
+                    if (existing.id == step.id) step.copy(status = AgentStepStatus.SUCCEEDED) else existing
+                }
+                updatePlan(runId, activePlan)
                 awaitResume(runId)
                 updateStatus(runId, AgentRunStatus.OBSERVING)
                 if (requestedCalls.isEmpty()) {
-                    finish(runId, AgentRunStatus.SUCCEEDED, assistantParts
-                        .filterIsInstance<ChatMessagePart.Text>().joinToString("") { it.text }
-                        .takeIf(String::isNotBlank))
-                    return
+                    val assistantSummary = assistantParts
+                        .filterIsInstance<ChatMessagePart.Text>()
+                        .joinToString("") { it.text }
+                        .takeIf(String::isNotBlank)
+                    val configuredEvaluator = evaluator
+                    if (configuredEvaluator == null) {
+                        finish(runId, AgentRunStatus.SUCCEEDED, assistantSummary)
+                        return
+                    }
+
+                    val evidence = evaluationEvidenceProvider(request, activePlan)
+                    val evaluation = ValidatingAgentEvaluator(configuredEvaluator).evaluate(
+                        request,
+                        AgentEvaluationContext(
+                            currentPlan = activePlan,
+                            completedStepIds = activePlan
+                                .filter { it.status == AgentStepStatus.SUCCEEDED }
+                                .map { it.id.value }
+                                .toSet(),
+                            evidence = evidence,
+                            previousEvaluationCount = evaluationCount++,
+                        ),
+                    )
+                    when (evaluation.decision) {
+                        AgentEvaluationDecision.COMPLETE -> {
+                            finish(runId, AgentRunStatus.SUCCEEDED, evaluation.summary)
+                            return
+                        }
+                        AgentEvaluationDecision.FAIL -> {
+                            finishFailure(
+                                runId,
+                                AgentFailure(
+                                    code = "AGENT_EVALUATION_FAILED",
+                                    message = evaluation.rationale,
+                                    retryable = false,
+                                ),
+                            )
+                            return
+                        }
+                        AgentEvaluationDecision.CONTINUE -> {
+                            history += ChatMessage(
+                                conversationId = ConversationId(runId.value),
+                                role = ChatMessageRole.ASSISTANT,
+                                parts = assistantParts.toList(),
+                                createdAtEpochMillis = clock().coerceAtLeast(1L),
+                            )
+                            updateStatus(runId, AgentRunStatus.EVALUATING, evaluation.rationale)
+                        }
+                        AgentEvaluationDecision.REPLAN -> {
+                            history += ChatMessage(
+                                conversationId = ConversationId(runId.value),
+                                role = ChatMessageRole.ASSISTANT,
+                                parts = assistantParts.toList(),
+                                createdAtEpochMillis = clock().coerceAtLeast(1L),
+                            )
+                            val completedIds = activePlan
+                                .filter { it.status == AgentStepStatus.SUCCEEDED }
+                                .map { it.id.value }
+                                .toSet()
+                            val proposal = ValidatingAgentPlanner(planner).createPlan(
+                                request,
+                                AgentPlanningContext(
+                                    contextSnapshotId = null,
+                                    observations = evidence.map { item ->
+                                        AgentPlanningObservation(
+                                            sourceId = item.evidenceId,
+                                            content = item.description,
+                                            trustLabel = if (item.verified) "verified" else "unverified",
+                                        )
+                                    },
+                                    previousPlan = activePlan,
+                                    completedStepIds = completedIds,
+                                ),
+                            )
+                            activePlan = proposal.steps
+                            updatePlan(runId, activePlan)
+                            updateStatus(runId, AgentRunStatus.PLANNING, evaluation.rationale)
+                        }
+                    }
+                    continue
                 }
                 updateStatus(runId, AgentRunStatus.EVALUATING, finishReason)
             }
