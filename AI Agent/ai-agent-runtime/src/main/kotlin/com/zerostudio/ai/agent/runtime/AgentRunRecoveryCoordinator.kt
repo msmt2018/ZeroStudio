@@ -2,6 +2,10 @@ package com.zerostudio.ai.agent.runtime
 
 import com.zerostudio.ai.agent.api.AgentRunId
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
@@ -23,6 +27,7 @@ enum class AgentRunRecoveryCoordinatorStatus {
     BLOCKED,
     MISSING_CHECKPOINT,
     LEASE_NOT_ACQUIRED,
+    LEASE_LOST,
     HANDLER_FAILED,
 }
 
@@ -109,11 +114,41 @@ class AgentRunRecoveryCoordinator(
                 )
             }
 
-            handler.resume(checkpoint, ledger)
+            coroutineScope {
+                val renewalInterval = (leaseDurationMillis / 3L).coerceAtLeast(1L)
+                val renewalJob = launch {
+                    while (true) {
+                        delay(renewalInterval)
+                        val renewalNow = clock()
+                        val renewed = recoveryStore.renewRecovery(
+                            runId = runId,
+                            ownerId = ownerId,
+                            nowEpochMillis = renewalNow,
+                            leaseUntilEpochMillis = Math.addExact(renewalNow, leaseDurationMillis),
+                        )
+                        if (!renewed) {
+                            throw RecoveryLeaseLostException(
+                                "Recovery lease expired or was transferred to another worker",
+                            )
+                        }
+                    }
+                }
+                try {
+                    handler.resume(checkpoint, ledger)
+                } finally {
+                    renewalJob.cancelAndJoin()
+                }
+            }
             return AgentRunRecoveryCoordinatorResult(
                 runId = runId,
                 status = AgentRunRecoveryCoordinatorStatus.RESUMED,
                 assessment = assessment,
+            )
+        } catch (leaseLost: RecoveryLeaseLostException) {
+            return AgentRunRecoveryCoordinatorResult(
+                runId = runId,
+                status = AgentRunRecoveryCoordinatorStatus.LEASE_LOST,
+                detail = leaseLost.message,
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -128,3 +163,5 @@ class AgentRunRecoveryCoordinator(
         }
     }
 }
+
+private class RecoveryLeaseLostException(message: String) : IllegalStateException(message)
