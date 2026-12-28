@@ -63,8 +63,9 @@ class ValidatingAgentPlanner(private val delegate: AgentPlanner) : AgentPlanner 
             require(ids.all(String::isNotBlank)) { "Plan step IDs must not be blank" }
             require(ids.distinct().size == ids.size) { "Plan step IDs must be unique" }
             val knownIds = ids.toSet()
+            val positionById = ids.withIndex().associate { it.value to it.index }
 
-            steps.forEach { step ->
+            steps.forEachIndexed { index, step ->
                 require(step.title.isNotBlank()) { "Plan step titles must not be blank" }
                 require(step.description.isNotBlank()) { "Plan step descriptions must not be blank" }
                 require(step.dependsOn.distinct().size == step.dependsOn.size) {
@@ -73,6 +74,11 @@ class ValidatingAgentPlanner(private val delegate: AgentPlanner) : AgentPlanner 
                 val unknown = step.dependsOn.map { it.value }.filterNot(knownIds::contains)
                 require(unknown.isEmpty()) {
                     "Plan step ${step.id.value} depends on unknown steps: ${unknown.joinToString()}"
+                }
+                val forwardDependencies = step.dependsOn
+                    .filter { positionById.getValue(it.value) >= index }
+                require(forwardDependencies.isEmpty()) {
+                    "Plan steps must be ordered after their dependencies; step ${step.id.value} has forward dependencies"
                 }
             }
 
