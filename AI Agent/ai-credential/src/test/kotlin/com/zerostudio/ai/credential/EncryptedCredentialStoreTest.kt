@@ -34,7 +34,7 @@ class EncryptedCredentialStoreTest {
         val store = EncryptedCredentialStore(backend, TestKeyProvider(), clock = { now })
         val id = CredentialId.create()
         val first = store.put("Token", "oauth", "first", id = id)
-        val firstBlob = backend.read(id)!!.copy()
+        val firstBlob = backend.read(id)!!.copyOf()
         now = 200L
         val second = store.put("Token", "oauth", "second", id = id)
 
