@@ -132,6 +132,11 @@ class TransactionalAgentRunStoreTest {
     private class FakeAgentRunDatabase(
         private val failSnapshotReplace: Boolean = false,
     ) : AgentRunDatabase {
+        private val codec = Json {
+            classDiscriminator = "eventType"
+            encodeDefaults = true
+            explicitNulls = true
+        }
         private val mutex = Mutex()
         private var snapshots = linkedMapOf<AgentRunId, String>()
         private var events = linkedMapOf<AgentRunId, MutableList<String>>()
@@ -158,7 +163,7 @@ class TransactionalAgentRunStoreTest {
                 ): Boolean {
                     if (failSnapshotReplace) return false
                     val current = workingSnapshots[runId] ?: return false
-                    val currentSnapshot = json.decodeFromString<AgentRunSnapshot>(current)
+                    val currentSnapshot = codec.decodeFromString<AgentRunSnapshot>(current)
                     if (currentSnapshot.sequence != expectedSequence) return false
                     workingSnapshots[runId] = payload
                     return true
@@ -172,7 +177,7 @@ class TransactionalAgentRunStoreTest {
                 ): Boolean {
                     val runEvents = workingEvents.getOrPut(runId) { mutableListOf() }
                     if (runEvents.any {
-                            json.decodeFromString<AgentEventEnvelope>(it).sequence == sequence
+                            codec.decodeFromString<AgentEventEnvelope>(it).sequence == sequence
                         }
                     ) return false
                     runEvents += payload
@@ -181,7 +186,7 @@ class TransactionalAgentRunStoreTest {
 
                 override suspend fun unfinishedSnapshotPayloads(): List<String> =
                     workingSnapshots.values.filter {
-                        !json.decodeFromString<AgentRunSnapshot>(it).status.isTerminal
+                        !codec.decodeFromString<AgentRunSnapshot>(it).status.isTerminal
                     }
             }
             val result = transaction.block()
