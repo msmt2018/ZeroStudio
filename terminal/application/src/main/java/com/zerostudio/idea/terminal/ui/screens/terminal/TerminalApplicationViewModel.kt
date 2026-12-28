@@ -167,19 +167,19 @@ class TerminalApplicationViewModel(application: Application) :
         ) { exitCode ->
             if (!cleared) {
                 _state.update { value ->
-                val index = value.sessions.indexOfFirst { it.id == sessionKey }
-                if (index < 0) {
-                    if (clients.containsKey(sessionKey)) {
-                        finishedBeforeRegistration[sessionKey] = exitCode
+                    val index = value.sessions.indexOfFirst { it.id == sessionKey }
+                    if (index < 0) {
+                        if (clients.containsKey(sessionKey)) {
+                            finishedBeforeRegistration[sessionKey] = exitCode
+                        }
+                        value
+                    } else {
+                        value.copy(
+                            sessions = value.sessions.map { session ->
+                                if (session.id == sessionKey) session.copy(exitStatus = exitCode) else session
+                            },
+                        )
                     }
-                    value
-                } else {
-                    value.copy(
-                        sessions = value.sessions.map { session ->
-                            if (session.id == sessionKey) session.copy(exitStatus = exitCode) else session
-                        },
-                    )
-                }
                 }
             }
         }
