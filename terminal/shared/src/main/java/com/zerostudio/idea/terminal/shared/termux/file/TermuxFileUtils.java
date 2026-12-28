@@ -17,6 +17,7 @@ import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.Term
 import com.zerostudio.idea.terminal.shared.shell.command.runner.app.AppShell;
 import com.zerostudio.idea.terminal.shared.android.AndroidUtils;
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants;
+import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths;
 import com.zerostudio.idea.terminal.shared.termux.TermuxUtils;
 
 import java.io.File;
@@ -125,7 +126,7 @@ public class TermuxFileUtils {
      * @return Returns the allowed path if it {@code path} is under it, otherwise {@link TermuxConstants#TERMUX_FILES_DIR_PATH}.
      */
     public static String getMatchedAllowedTermuxWorkingDirectoryParentPathForPath(String path) {
-        if (path == null || path.isEmpty()) return TermuxConstants.TERMUX_FILES_DIR_PATH;
+        if (path == null || path.isEmpty()) return TermuxRuntimePaths.getFilesDirPath();
 
         if (path.startsWith(TermuxConstants.TERMUX_STORAGE_HOME_DIR_PATH + "/")) {
             return TermuxConstants.TERMUX_STORAGE_HOME_DIR_PATH;
@@ -134,7 +135,7 @@ public class TermuxFileUtils {
         } else if (path.startsWith("/sdcard/")) {
             return "/sdcard";
         } else {
-            return TermuxConstants.TERMUX_FILES_DIR_PATH;
+            return TermuxRuntimePaths.getFilesDirPath();
         }
     }
 
@@ -255,17 +256,24 @@ public class TermuxFileUtils {
      * or validating permissions failed, otherwise {@code null}.
      */
     public static Error isTermuxFilesDirectoryAccessible(@NonNull final Context context, boolean createDirectoryIfMissing, boolean setMissingPermissions) {
-        if (createDirectoryIfMissing)
-            context.getFilesDir();
+        final String filesDirPath = TermuxRuntimePaths.getFilesDirPath(context);
+        final java.io.File filesDirectory = TermuxRuntimePaths.getFilesDirectory(context);
 
-        if (!FileUtils.directoryFileExists(TermuxConstants.TERMUX_FILES_DIR_PATH, true))
-            return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError("termux files directory", TermuxConstants.TERMUX_FILES_DIR_PATH);
+        if (createDirectoryIfMissing && !filesDirectory.isDirectory()
+            && !filesDirectory.mkdirs() && !filesDirectory.isDirectory()) {
+            return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(
+                "termux files directory", filesDirPath);
+        }
+
+        if (!FileUtils.directoryFileExists(filesDirPath, true))
+            return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(
+                "termux files directory", filesDirPath);
 
         if (setMissingPermissions)
-            FileUtils.setMissingFilePermissions("termux files directory", TermuxConstants.TERMUX_FILES_DIR_PATH,
+            FileUtils.setMissingFilePermissions("termux files directory", filesDirPath,
                 FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS);
 
-        return FileUtils.checkMissingFilePermissions("termux files directory", TermuxConstants.TERMUX_FILES_DIR_PATH,
+        return FileUtils.checkMissingFilePermissions("termux files directory", filesDirPath,
             FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS, false);
     }
 
@@ -285,7 +293,7 @@ public class TermuxFileUtils {
      * or validating permissions failed, otherwise {@code null}.
      */
     public static Error isTermuxPrefixDirectoryAccessible(boolean createDirectoryIfMissing, boolean setMissingPermissions) {
-           return FileUtils.validateDirectoryFileExistenceAndPermissions("termux prefix directory", TermuxConstants.TERMUX_PREFIX_DIR_PATH,
+           return FileUtils.validateDirectoryFileExistenceAndPermissions("termux prefix directory", TermuxRuntimePaths.getPrefixDirPath(),
                 null, createDirectoryIfMissing,
                 FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS, setMissingPermissions, true,
                 false, false);
@@ -303,7 +311,7 @@ public class TermuxFileUtils {
      * or validating permissions failed, otherwise {@code null}.
      */
     public static Error isTermuxPrefixStagingDirectoryAccessible(boolean createDirectoryIfMissing, boolean setMissingPermissions) {
-        return FileUtils.validateDirectoryFileExistenceAndPermissions("termux prefix staging directory", TermuxConstants.TERMUX_STAGING_PREFIX_DIR_PATH,
+        return FileUtils.validateDirectoryFileExistenceAndPermissions("termux prefix staging directory", TermuxRuntimePaths.getStagingPrefixDirPath(),
             null, createDirectoryIfMissing,
             FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS, setMissingPermissions, true,
             false, false);
