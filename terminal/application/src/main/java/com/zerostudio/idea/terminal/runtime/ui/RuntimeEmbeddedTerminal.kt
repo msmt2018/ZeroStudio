@@ -438,14 +438,29 @@ class RuntimeEmbeddedTerminalClient(
                 eventJob = null
 
                 val currentSession = session
-                if (currentSession?.isRunning == true) {
-                    runCatching { currentSession.finishExternalSession(125) }
+                var inputReaderStopped = runCatching {
+                    currentSession?.awaitInputReaderTermination(2_000L) ?: true
+                }.getOrDefault(false)
+                if (!inputReaderStopped) {
+                    Log.w("RuntimeEmbeddedTerminal", "Terminal input reader did not stop after pipe closure; stopping Runtime session")
+                    if (id != null) runCatching { runtime.stopSession(id) }
+                    runCatching { outputReader?.close() }
+                    inputReaderStopped = runCatching {
+                        currentSession?.awaitInputReaderTermination(2_000L) ?: true
+                    }.getOrDefault(false)
                 }
 
-                // finishExternalSession posts its cleanup message to the main looper.
-                // Cross the main-dispatch barrier before joining workers so cleanup
-                // has closed both queues and streams without blocking the UI thread.
-                withContext(Dispatchers.Main.immediate) { Unit }
+                // The exit gate dispatches only after the input reader's finally
+                // block has recorded EOF. Join that reader first so the exit message
+                // is guaranteed to be enqueued before crossing the main-looper barrier.
+                if (currentSession != null) {
+                    runCatching { currentSession.finishExternalSession(125) }
+                }
+                if (inputReaderStopped) {
+                    withContext(Dispatchers.Main.immediate) { Unit }
+                } else {
+                    Log.w("RuntimeEmbeddedTerminal", "Terminal cleanup message is deferred because the input reader is still alive")
+                }
                 val ioWorkersStopped = runCatching {
                     currentSession?.awaitIoTermination(2_000L) ?: true
                 }.getOrDefault(false)
