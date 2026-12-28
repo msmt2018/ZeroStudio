@@ -276,13 +276,24 @@ class DefaultAgentRuntime(
                             "TOOL_PERMISSION_DENIED", permission.reason.ifBlank { "Tool execution denied" }
                         )
                     }
-                    val effectiveGrantedCapabilities =
-                        permission.grantedCapabilities.intersect(tool.descriptor.requiredCapabilities)
-                    if (!effectiveGrantedCapabilities.containsAll(tool.descriptor.requiredCapabilities)) {
-                        throw AgentExecutionException(
-                            "TOOL_CAPABILITY_NOT_GRANTED",
-                            "Permission gate did not grant every capability required by tool '${descriptorId.value}'"
-                        )
+                    var effectiveGrantedCapabilities: Set<String> = emptySet()
+                    when (permission.decision) {
+                        AgentPermissionDecision.ALLOW -> {
+                            effectiveGrantedCapabilities =
+                                permission.grantedCapabilities.intersect(tool.descriptor.requiredCapabilities)
+                            if (!effectiveGrantedCapabilities.containsAll(tool.descriptor.requiredCapabilities)) {
+                                throw AgentExecutionException(
+                                    "TOOL_CAPABILITY_NOT_GRANTED",
+                                    "Permission gate did not grant every capability required by tool '${descriptorId.value}'"
+                                )
+                            }
+                        }
+                        AgentPermissionDecision.REQUIRE_APPROVAL -> {
+                            require(permission.grantedCapabilities.isEmpty()) {
+                                "Permission gate must not grant capabilities before approval"
+                            }
+                        }
+                        AgentPermissionDecision.DENY -> error("Denied permission must be handled before capability evaluation")
                     }
                     val requiresApproval = tool.descriptor.requiresApproval ||
                         permission.decision == AgentPermissionDecision.REQUIRE_APPROVAL
@@ -319,6 +330,7 @@ class DefaultAgentRuntime(
                                 )
                             }
                             awaitResume(runId)
+                            effectiveGrantedCapabilities = tool.descriptor.requiredCapabilities
                             updateStatus(runId, AgentRunStatus.EXECUTING)
                         }
                         permission.decision == AgentPermissionDecision.ALLOW -> Unit
