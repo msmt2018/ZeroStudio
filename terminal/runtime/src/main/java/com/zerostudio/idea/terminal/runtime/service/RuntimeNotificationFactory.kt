@@ -12,6 +12,7 @@ import android.os.Build
 internal object RuntimeNotificationFactory {
     const val DEPLOYMENT_CHANNEL_ID = "zerostudio_deployment_runtime"
     const val SESSION_CHANNEL_ID = "zerostudio_terminal_runtime"
+    private const val NOTIFICATION_ACTIVITY_META_DATA = "com.zerostudio.idea.terminal.NOTIFICATION_ACTIVITY"
 
     fun ensureChannel(context: Context, channelId: String, name: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -31,12 +32,16 @@ internal object RuntimeNotificationFactory {
         text: String,
         notificationId: Int,
     ): Notification {
+        val targetActivity = runCatching {
+            context.packageManager
+                .getApplicationInfo(context.packageName, android.content.pm.PackageManager.GET_META_DATA)
+                .metaData
+                ?.getString(NOTIFICATION_ACTIVITY_META_DATA)
+                ?.takeIf(String::isNotBlank)
+        }.getOrNull() ?: "com.zerostudio.idea.activities.OnboardingActivity"
         val openGuideIntent = Intent().apply {
-            component = ComponentName(
-                context.packageName,
-                "com.zerostudio.idea.activities.OnboardingActivity",
-            )
-            action = "com.zerostudio.idea.action.OPEN_ONBOARDING"
+            component = ComponentName(context.packageName, targetActivity)
+            action = "com.zerostudio.idea.action.OPEN_DEPLOYMENT"
             addFlags(
                 Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
