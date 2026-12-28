@@ -20,17 +20,16 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class EditorAppMenuRuntime(
     ownerId: String,
+    dispatchers: ActionExecutionDispatchers = ActionExecutionDispatchers(
+        main = Dispatchers.Main.immediate,
+        cpu = Dispatchers.Default,
+        io = Dispatchers.IO,
+        inherit = Dispatchers.Default,
+    ),
 ) : AutoCloseable {
     val commandBus = EditorAppMenuCommandBus()
     val registry = DefaultActionMenuBarRegistry()
-    val runtime = ActionRuntime(
-        dispatchers = ActionExecutionDispatchers(
-            main = Dispatchers.Main.immediate,
-            cpu = Dispatchers.Default,
-            io = Dispatchers.IO,
-            inherit = Dispatchers.Default,
-        ),
-    )
+    val runtime = ActionRuntime(dispatchers = dispatchers)
     val taskOwner = ActionTaskOwner(ownerId)
     val context = ActionContext(
         id = ActionContextId("editor-app.main"),
