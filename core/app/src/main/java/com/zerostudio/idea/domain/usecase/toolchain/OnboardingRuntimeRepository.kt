@@ -139,36 +139,36 @@ class OnboardingRuntimeRepository(
     try {
       deploymentClient.observe(taskId).collect { snapshot ->
         val percentage = snapshot.progress?.percentage
-      val stage = when (snapshot.phase) {
-        DeploymentPhase.DOWNLOADING_ROOTFS -> "DOWNLOADING_ROOTFS"
-        DeploymentPhase.VERIFYING_ARCHIVE -> "VERIFYING_ROOTFS"
-        DeploymentPhase.EXTRACTING_ROOTFS -> "EXTRACTING_ROOTFS"
-        DeploymentPhase.INSTALLING_ROOTFS -> "ACTIVATING_ROOTFS"
-        DeploymentPhase.INITIALIZING_ENVIRONMENT -> "INITIALIZING_ROOTFS"
-        DeploymentPhase.VERIFYING_ROOTFS -> "VERIFYING_ROOTFS_RUNTIME"
-        DeploymentPhase.REGISTERING_ROOTFS -> "REGISTERING_ENVIRONMENT"
-        DeploymentPhase.COMPLETED -> "ROOTFS_READY"
-        DeploymentPhase.FAILED -> "FAILED"
-        DeploymentPhase.CANCELLED -> "CANCELLED"
-        else -> "PREPARING_RUNTIME"
-      }
-      callbacks.onStage(stage)
-      if (percentage != null) callbacks.onProgress((percentage / 100f).coerceIn(0f, 1f))
-      if (snapshot.phase == DeploymentPhase.DOWNLOADING_ROOTFS) {
-        val progress = snapshot.progress
-        callbacks.onDownloadProgress(
-          progress?.completedBytes ?: 0L,
-          progress?.totalBytes ?: -1L,
-        )
-      }
-      if (snapshot.message.isNotBlank()) callbacks.onLog(snapshot.message)
-      when (snapshot.phase) {
-        DeploymentPhase.FAILED -> error(
-          snapshot.errorMessage ?: snapshot.message.ifBlank { "Rootfs deployment failed." }
-        )
-        DeploymentPhase.CANCELLED -> error("Rootfs deployment was cancelled.")
-        else -> Unit
-      }
+        val stage = when (snapshot.phase) {
+          DeploymentPhase.DOWNLOADING_ROOTFS -> "DOWNLOADING_ROOTFS"
+          DeploymentPhase.VERIFYING_ARCHIVE -> "VERIFYING_ROOTFS"
+          DeploymentPhase.EXTRACTING_ROOTFS -> "EXTRACTING_ROOTFS"
+          DeploymentPhase.INSTALLING_ROOTFS -> "ACTIVATING_ROOTFS"
+          DeploymentPhase.INITIALIZING_ENVIRONMENT -> "INITIALIZING_ROOTFS"
+          DeploymentPhase.VERIFYING_ROOTFS -> "VERIFYING_ROOTFS_RUNTIME"
+          DeploymentPhase.REGISTERING_ROOTFS -> "REGISTERING_ENVIRONMENT"
+          DeploymentPhase.COMPLETED -> "ROOTFS_READY"
+          DeploymentPhase.FAILED -> "FAILED"
+          DeploymentPhase.CANCELLED -> "CANCELLED"
+          else -> "PREPARING_RUNTIME"
+        }
+        callbacks.onStage(stage)
+        if (percentage != null) callbacks.onProgress((percentage / 100f).coerceIn(0f, 1f))
+        if (snapshot.phase == DeploymentPhase.DOWNLOADING_ROOTFS) {
+          val progress = snapshot.progress
+          callbacks.onDownloadProgress(
+            progress?.completedBytes ?: 0L,
+            progress?.totalBytes ?: -1L,
+          )
+        }
+        if (snapshot.message.isNotBlank()) callbacks.onLog(snapshot.message)
+        when (snapshot.phase) {
+          DeploymentPhase.FAILED -> error(
+            snapshot.errorMessage ?: snapshot.message.ifBlank { "Rootfs deployment failed." }
+          )
+          DeploymentPhase.CANCELLED -> error("Rootfs deployment was cancelled.")
+          else -> Unit
+        }
       }
     } catch (cancelled: CancellationException) {
       withContext(NonCancellable) {
