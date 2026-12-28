@@ -52,8 +52,6 @@ class StartupDestinationResolverTest {
     )
     assertEquals(StartupDestination.RECOVERY, StartupDestinationResolver.resolve(state))
   }
-}
-
   @Test
   fun olderSchemaRequiresMigration() {
     val state = InstallationState(
@@ -63,3 +61,4 @@ class StartupDestinationResolverTest {
     )
     assertEquals(StartupDestination.MIGRATION, StartupDestinationResolver.resolve(state))
   }
+}
