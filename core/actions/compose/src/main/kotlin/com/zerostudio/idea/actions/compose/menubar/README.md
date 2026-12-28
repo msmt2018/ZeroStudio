@@ -16,19 +16,18 @@ It does not define a second action registry, handler system, or execution lifecy
 
 ## Runtime boundary
 
-`ActionMenuBar` consumes resolved `ActionTreeSnapshot` instances and forwards selected action
-nodes to its caller. The caller must bind those callbacks to `ComposeActionHost` using the
-application's existing `ActionRuntime`, `ActionTaskOwner` and `ActionContext`. Dispatch must
-use `ActionSource.MENU`. The renderer must not call business handlers directly or mutate
-`ActionState`.
+`ActionMenuBarHost` observes the registry and creates one existing `ComposeActionHost` binding
+per registered menu tree. Resolved snapshots feed the renderer and selected actions are dispatched
+through the host scope with `ActionSource.MENU`. The host component does not own or close the
+application's `ActionRuntime` or `ActionTaskOwner`, and it never calls business handlers directly.
 
 ## Cascading behavior
 
-The renderer uses independently anchored root and child Popups. Parent popups remain mounted while
-child popups are open. The interaction state tracks a recursive submenu path, sibling hover replaces
-only the active descendant branch, Back/Escape closes the deepest branch first, and child placement
-flips to the opposite side when the preferred side does not fit. Root popup placement is below its
-menu-bar trigger and clamped to the window. Placement respects LTR/RTL.
+`ActionMenuBar` uses independently anchored root and child Popups. Parent popups remain mounted
+while child popups are open. The interaction state tracks a recursive submenu path, sibling hover
+replaces only the active descendant branch, Back/Escape closes the deepest branch first, and child
+placement flips to the opposite side when the preferred side does not fit. Root popup placement is
+below its menu-bar trigger and clamped to the window. Placement respects LTR/RTL.
 
 The existing `ActionMenuTemplateKind.NESTED` remains a drill-down template and is not reused as
 the desktop cascade implementation.
@@ -41,13 +40,13 @@ application composition root and is closed by that owner.
 
 ## Status
 
-Implemented: immutable menu contribution model, registry, recursive ActionTree DSL, cascading menu
-renderer, root/child popup placement, hover-based submenu activation, Back/Escape path handling,
-and initial registry/DSL/state/UI instrumentation tests.
+Implemented: immutable menu contribution model, thread-safe registry, recursive ActionTree DSL,
+registry-backed `ActionMenuBarHost`, cascading menu renderer, root/child popup placement,
+hover-based submenu activation, Back/Escape path handling, and initial registry/DSL/state/UI
+instrumentation tests.
 
-Pending: direct `ComposeActionHost` integration in a registry-backed host composable, focus
-restoration and keyboard-navigation hardening, all requested menu entry presentation variants
-(including editable text and custom Compose slots), feature-owned menu providers, editor-app
-migration, and end-to-end CI verification.
+Pending: feature-owned menu provider implementations, all requested auxiliary menu entry
+presentation variants (editable text, text/status and custom Compose content), focus restoration
+and keyboard-navigation hardening, editor-app migration, and end-to-end CI verification.
 
 No compile or instrumentation result is claimed until CI verifies the exact branch head.
