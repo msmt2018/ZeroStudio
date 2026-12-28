@@ -12,8 +12,32 @@ val recoveryStorage = AgentRecoveryStorage.open(applicationContext)
 val recoveryStore = recoveryStorage.store
 ```
 
-Pass `recoveryStore` to `DefaultAgentRuntime` as its `recoveryStore` dependency. Keep the
-storage owner alive for the process lifetime and close it when that owner is disposed.
+Inject `recoveryStore` into `DefaultAgentRuntime` through its `recoveryStore` constructor
+parameter. Keep the storage owner alive for the process lifetime and close it when that owner is
+disposed.
+
+## Startup ordering
+
+Recovery must begin only after the application has registered all persisted Agent tool adapters.
+A temporarily incomplete registry can make valid checkpoints appear incompatible because tool
+descriptor-version validation is intentionally fail-closed.
+
+The application composition root should own an `AgentRuntimeRecoveryStartup` and invoke it once
+after tool registration:
+
+```kotlin
+val recoveryStartup = AgentRuntimeRecoveryStartup(runtime::recoverUnfinishedRuns)
+
+// Call from the application startup coroutine after all tool adapters are registered.
+val recoveryResults = recoveryStartup.recoverAfterToolRegistration()
+```
+
+The startup gate serializes concurrent calls and caches the first completed result. If recovery
+throws an exception, the exception is propagated and a later call may retry. Per-run blocked or
+lease-conflict results are ordinary results and are not retried automatically.
+
+The composition root owns both `recoveryStartup` and `recoveryStorage`; close them when that
+owner is disposed. Closing the startup gate does not close the runtime or database.
 
 ## Durability and concurrency
 
@@ -33,7 +57,7 @@ changes must add and test explicit Room migrations before incrementing the datab
 
 ## Recovery behavior boundary
 
-This module implements persistence only. Application startup must explicitly call
-`DefaultAgentRuntime.recoverUnfinishedRuns()` after the runtime and its tool registry are ready.
-Recovery remains conservative: a tool invocation persisted as `STARTED` is not replayed
-automatically because its external side effect may have completed before process death.
+This module implements persistence only. Recovery policy is owned by Agent Runtime. A tool
+invocation persisted as `STARTED` is not replayed automatically because its external side effect
+may have completed before process death. Permission is evaluated again when a recoverable run
+resumes; approval decisions are not restored from disk.
