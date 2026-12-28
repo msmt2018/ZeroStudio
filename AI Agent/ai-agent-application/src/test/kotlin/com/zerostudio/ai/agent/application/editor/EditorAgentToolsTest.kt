@@ -2,7 +2,6 @@ package com.zerostudio.ai.agent.application.editor
 
 import com.zerostudio.ai.agent.api.AgentToolId
 import com.zerostudio.ai.agent.api.AgentToolRisk
-import com.zerostudio.idea.editor.api.model.DocumentId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,8 +30,8 @@ class EditorAgentToolsTest {
     @Test
     fun resolverReceivesExactWorkspaceAndDocumentIdentity() {
         var resolvedWorkspace: String? = null
-        var resolvedDocument: DocumentId? = null
-        val expected = DocumentId("document-42")
+        var resolvedDocument: AgentEditorDocumentId? = null
+        val expected = AgentEditorDocumentId("document-42")
         val resolver = EditorDocumentResolver { workspaceId, documentId ->
             resolvedWorkspace = workspaceId
             resolvedDocument = documentId
