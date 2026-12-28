@@ -13,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.menubar.host.ActionMenuBarHost
-import com.zerostudio.idea.editorcore.app.BottomTool
 import com.zerostudio.idea.editorcore.app.IdeState
 
 @Composable
@@ -24,29 +23,8 @@ internal fun EditorAppMenuBar(
 ) {
     LaunchedEffect(menuRuntime, state, expanded) {
         menuRuntime.commandBus.commands.collect { command ->
-            when (command) {
-                EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW -> {
-                    if (expanded) state.leftExpanded = !state.leftExpanded
-                    else state.leftOpen = !state.leftOpen
-                }
-                EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW -> {
-                    if (expanded) state.rightExpanded = !state.rightExpanded
-                    else state.rightOpen = !state.rightOpen
-                }
-                EditorAppMenuCommand.TOGGLE_BOTTOM_TOOL_WINDOW -> {
-                    state.bottomExpanded = !state.bottomExpanded
-                }
-                EditorAppMenuCommand.RUN_PIECE_TREE_BENCHMARK -> {
-                    state.bottomTool = BottomTool.ENGINE
-                    state.bottomExpanded = true
-                    state.engineRunRequest = Math.incrementExact(state.engineRunRequest)
-                }
-                EditorAppMenuCommand.SHOW_ACTION_RUNTIME_STATUS -> {
-                    state.bottomTool = BottomTool.ACTIONS
-                    state.bottomExpanded = true
-                }
-            }
-        }
+            command.reduceInto(state, expanded)
+
     }
 
     ActionMenuBarHost(
