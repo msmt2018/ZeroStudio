@@ -91,6 +91,7 @@ tasks.withType<KotlinCompile>().configureEach {
 dependencies {
     api(project(":flow-event:flow-event-core"))
     implementation(projects.terminal.emulator)
+    implementation(projects.terminal.shared)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.common.kotlin.coroutines.android)
     implementation(libs.androidx.annotation)
