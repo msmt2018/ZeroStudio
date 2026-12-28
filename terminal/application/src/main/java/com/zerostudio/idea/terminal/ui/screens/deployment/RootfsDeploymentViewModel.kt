@@ -228,14 +228,21 @@ class RootfsDeploymentViewModel(application: Application) : AndroidViewModel(app
         viewModelScope.launch {
             runCatching { deploymentClient.recover() }
                 .onSuccess { snapshots ->
-                    val snapshot = snapshots.lastOrNull() ?: return@onSuccess
+                    val snapshot = snapshots.lastOrNull()
+                    if (snapshot == null) {
+                        deploymentClient.disconnect()
+                        return@onSuccess
+                    }
                     _state.update {
                         it.copy(snapshot = snapshot, taskId = snapshot.taskId)
                     }
                     if (snapshot.isActive && !snapshot.taskId.isNullOrBlank()) {
                         observeTask(DeploymentTaskId(snapshot.taskId))
-                    } else if (snapshot.phase == DeploymentPhase.COMPLETED) {
-                        _effects.tryEmit(RootfsDeploymentEffect.Completed)
+                    } else {
+                        if (snapshot.phase == DeploymentPhase.COMPLETED) {
+                            _effects.tryEmit(RootfsDeploymentEffect.Completed)
+                        }
+                        deploymentClient.disconnect()
                     }
                 }
                 .onFailure { failure ->
@@ -257,6 +264,7 @@ class RootfsDeploymentViewModel(application: Application) : AndroidViewModel(app
             }.onFailure { failure ->
                 _state.update { it.copy(error = failure.message ?: "Lost connection to the deployment service.") }
             }
+            deploymentClient.disconnect()
         }
     }
 
