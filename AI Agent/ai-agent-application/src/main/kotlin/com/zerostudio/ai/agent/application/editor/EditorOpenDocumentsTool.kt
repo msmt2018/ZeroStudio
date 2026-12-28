@@ -9,8 +9,10 @@ import com.zerostudio.ai.agent.api.AgentToolInvocation
 import com.zerostudio.ai.agent.api.AgentToolResult
 import com.zerostudio.ai.agent.api.AgentToolRisk
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
@@ -75,7 +77,9 @@ class ListOpenEditorDocumentsTool(
 
         return try {
             currentCoroutineContext().ensureActive()
-            val documents = resolver.listOpenDocuments(context.workspaceId)
+            val documents = withContext(Dispatchers.IO) {
+                resolver.listOpenDocuments(context.workspaceId)
+            }
             val selected = documents
                 .distinctBy { it.documentId }
                 .sortedBy { it.documentId.value }
