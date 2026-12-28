@@ -13,6 +13,8 @@ It does not define a second action registry, handler system, or execution lifecy
 - Definitions contain no Composable lambdas, Activity references, callbacks or runtime objects.
 - `ActionMenuBarMenuScope` and `actionMenuBarMenu` provide a recursive DSL over the existing
   ActionTree node model; no parallel action or submenu node hierarchy is introduced.
+- Compose-only auxiliary entries provide text, status, editable text fields and custom content
+  without adding UI callbacks or Composable values to Actions Core.
 
 ## Runtime boundary
 
@@ -34,19 +36,20 @@ the desktop cascade implementation.
 
 ## Contribution lifecycle
 
-A feature provider registers its menu when its owning scope becomes active and closes the returned
-`ActionMenuBarRegistration` when that scope ends. The registry itself is owned by the screen or
-application composition root and is closed by that owner.
+Each feature implements its own `ActionMenuBarMenuProvider` and mounts
+`RegisterActionMenuBarProvider` in its owning composition scope. The returned registration handle
+is closed automatically when that scope ends. This avoids central menu registration in an Activity.
 
 ## Status
 
 Implemented: immutable menu contribution model, thread-safe registry, recursive ActionTree DSL,
-registry-backed `ActionMenuBarHost`, cascading menu renderer, root/child popup placement,
-hover-based submenu activation, Back/Escape path handling, and initial registry/DSL/state/UI
-instrumentation tests.
+feature-owned provider lifecycle contract, registry-backed `ActionMenuBarHost`, action dispatch
+through `ComposeActionHost`, cascading menu renderer, root/child popup placement, RTL-aware
+positioning, hover-based submenu activation, Back/Escape path handling, and text/status/text-field/
+custom Compose auxiliary entries. Registry, DSL, state, popup-position and initial UI instrumentation
+tests are present.
 
-Pending: feature-owned menu provider implementations, all requested auxiliary menu entry
-presentation variants (editable text, text/status and custom Compose content), focus restoration
-and keyboard-navigation hardening, editor-app migration, and end-to-end CI verification.
+Pending: feature-specific File/Edit/View/Build/Run/Git provider definitions, focus restoration and
+complete keyboard-navigation hardening, editor-app migration, and end-to-end CI verification.
 
 No compile or instrumentation result is claimed until CI verifies the exact branch head.
