@@ -49,6 +49,7 @@ import com.zerostudio.idea.actions.compose.components.ActionSwitchMenuItem
 import com.zerostudio.idea.actions.compose.menubar.interaction.CascadingMenuState
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuId
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
