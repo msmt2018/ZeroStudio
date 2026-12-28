@@ -34,7 +34,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.provider.DocumentsContractCompat
 import androidx.documentfile.provider.DocumentFile
 import androidx.fragment.app.FragmentContainerView
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.R
 import com.zerostudio.idea.resources.R as ResourcesR
@@ -144,19 +146,21 @@ class MainActivity : EdgeToEdgeIDEActivity() {
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
 
     lifecycleScope.launch {
-      viewModel.mainEvents.collect { event ->
-        when (event) {
-          is MainEvent.OpenProjectSuccess -> {
-            val intent = Intent(this@MainActivity, EditorActivityKt::class.java).apply {
-              addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-              addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+      repeatOnLifecycle(Lifecycle.State.STARTED) {
+        viewModel.mainEvents.collect { event ->
+          when (event) {
+            is MainEvent.OpenProjectSuccess -> {
+              val intent = Intent(this@MainActivity, EditorActivityKt::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+              }
+              startActivity(intent)
             }
-            startActivity(intent)
+            is MainEvent.ShowMessage -> {
+              if (event.isError) flashError(event.messageResId) else flashInfo(event.messageResId)
+            }
+            is MainEvent.RequestConfirmOpen -> askProjectOpenPermission(event.projectDir)
           }
-          is MainEvent.ShowMessage -> {
-            if (event.isError) flashError(event.messageResId) else flashInfo(event.messageResId)
-          }
-          is MainEvent.RequestConfirmOpen -> askProjectOpenPermission(event.projectDir)
         }
       }
     }
