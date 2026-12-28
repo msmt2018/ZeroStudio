@@ -15,10 +15,13 @@ Standalone Android application module for the ZeroStudio terminal. It is the mig
 
 - `TerminalApplicationActivity` is the APK launcher and creates the ViewModel plus reusable navigation root.
 - `TerminalApplicationRootScreen` provides reusable terminal/settings navigation; the Activity does not own the NavController.
+- `RootfsDeploymentScreen` and `RootfsDeploymentViewModel` load the bundled `RootfsCatalog`, select compatible source/release/archive/backend entries, start and observe `TerminalDeploymentClient` tasks, support cancellation and recover persisted deployment status.
+- The deployment notification target is selected through application manifest metadata, so the standalone APK returns to `TerminalApplicationActivity` instead of the IDE onboarding Activity.
 - `TerminalApplicationScreen` owns no Android lifecycle component. It exposes Rootfs selection, the original `SessionTabBar` component, create/select/close/rename session actions, Chroot consent, status/error states and the embedded terminal.
 - `TerminalApplicationViewModel` loads verified Rootfs records on IO and manages a separate Runtime-backed client for each terminal session. Session state is held in a StateFlow; closing a tab closes its Runtime client, and ViewModel teardown closes all remaining clients.
 - `RuntimeEmbeddedTerminal.kt` bridges Runtime-owned PTY input/output into the existing `TerminalSession`, `TerminalEmulator` and `TerminalView`. It does not launch a local guest process or own Rootfs leases.
 - The existing `VirtualKeysView` is mounted from the Screen and writes directly to the selected emulator session; its text/background colors use Material 3 color roles.
+- The deployment service is bound only while recovering or observing task state; status-only binding does not promote a foreground service. The client disconnects after terminal task state to avoid retaining the deployment process.
 - The existing Settings navigation Screen is mounted inside the reusable navigation root rather than being owned by the Activity. It remains the legacy complete settings UI and still needs preference-by-preference verification against Runtime behavior.
 
 ## Migration work still required
