@@ -113,6 +113,7 @@ jobs:
             :ai-agent:planner:test \
             :ai-agent:agent-storage-android:testDebugUnitTest \
             :ai-agent:application:testDebugUnitTest \
+            :ai-agent:ui:testDebugUnitTest \
             :core:app:testDebugUnitTest \
             :ai-agent:chat-provider-openai:test \
             :ai-agent:chat-provider-anthropic:test \
