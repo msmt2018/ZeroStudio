@@ -150,12 +150,12 @@ class TransactionalAgentRunStore(
 
     override suspend fun get(runId: AgentRunId): AgentRunSnapshot? =
         database.transaction {
-            findSnapshotPayload(runId)?.let(json::decodeFromString<AgentRunSnapshot>)
+            findSnapshotPayload(runId)?.let { json.decodeFromString<AgentRunSnapshot>(it) }
         }
 
     override suspend fun unfinished(): List<AgentRunSnapshot> =
         database.transaction {
-            unfinishedSnapshotPayloads().map(json::decodeFromString<AgentRunSnapshot>)
+            unfinishedSnapshotPayloads().map { json.decodeFromString<AgentRunSnapshot>(it) }
                 .filterNot { it.status.isTerminal }
                 .sortedWith(compareBy<AgentRunSnapshot> { it.createdAtEpochMillis }.thenBy { it.runId.value })
         }
