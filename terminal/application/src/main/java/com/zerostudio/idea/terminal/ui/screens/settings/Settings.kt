@@ -219,7 +219,7 @@ internal fun AppearanceSettings() {
         var fontExists by remember { mutableStateOf(font.exists()) }
 
         val noFontSelected = stringResource(strings.no_font_selected)
-        var fontName by remember { mutableStateOf(if (!fontExists || !font.canRead()){
+        var fontName by remember(settings.customFontName, fontExists) { mutableStateOf(if (!fontExists || !font.canRead()){
             noFontSelected
         }else{
             Settings.custom_font_name
@@ -286,7 +286,7 @@ internal fun AppearanceSettings() {
         var imageExists by remember { mutableStateOf(image.exists()) }
 
         val noImageSelected = stringResource(strings.no_image_selected)
-        var backgroundName by remember { mutableStateOf(if (!imageExists || !image.canRead()){
+        var backgroundName by remember(settings.customBackgroundName, imageExists) { mutableStateOf(if (!imageExists || !image.canRead()){
             noImageSelected
         }else{
             Settings.custom_background_name
@@ -398,7 +398,7 @@ internal fun AppearanceSettings() {
                     selected = selectedLayoutMode == LayoutMode.CLASSIC,
                     onClick = {
                         selectedLayoutMode = LayoutMode.CLASSIC
-                        Settings.layout_mode = selectedLayoutMode
+                        viewModel.setLayoutMode(selectedLayoutMode)
                     })
             },
             onClick = {
@@ -504,7 +504,7 @@ internal fun KeyboardSettings() {
                     selected = selectedInputMode == InputMode.DEFAULT,
                     onClick = {
                         selectedInputMode = InputMode.DEFAULT
-                        Settings.input_mode = selectedInputMode
+                        viewModel.setInputMode(selectedInputMode)
                     })
             },
             onClick = {
