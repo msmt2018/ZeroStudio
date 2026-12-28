@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -44,7 +45,7 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
 
   init {
     viewModelScope.launch {
-      runCatching {
+      try {
         val initial = repository.initializeIfAbsent()
         when {
           initial.schemaVersion < InstallationState.CURRENT_SCHEMA_VERSION ->
@@ -55,7 +56,9 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
             )
           else -> initial
         }
-      }.onFailure { failure ->
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (failure: Exception) {
         _uiState.value = StartupUiState(
           destination = StartupDestination.RECOVERY,
           initializationFailure = failure.message ?: failure::class.java.simpleName
@@ -91,20 +94,21 @@ class StartupViewModel(application: Application) : AndroidViewModel(application)
 
   fun resumeOnboardingFromRecovery() {
     viewModelScope.launch {
-      runCatching {
-        withContext(Dispatchers.IO) {
+      try {
+        val installation = withContext(Dispatchers.IO) {
           repository.beginOnboarding(
             requiredStepIds = OnboardingWorkflowContract.REQUIRED_STEP_IDS,
             workflowVersion = OnboardingWorkflowContract.VERSION
           )
           repository.recordOnboardingStep(currentStepId = "permissions")
         }
-      }.onSuccess { installation ->
         _uiState.value = StartupUiState(
           destination = StartupDestinationResolver.resolve(installation),
           installationState = installation
         )
-      }.onFailure { failure ->
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (failure: Exception) {
         _uiState.value = _uiState.value.copy(
           destination = StartupDestination.RECOVERY,
           initializationFailure = failure.message ?: failure::class.java.simpleName
