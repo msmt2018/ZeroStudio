@@ -8,6 +8,7 @@ package com.zerostudio.idea.domain.usecase.toolchain
 import android.content.Context
 import android.os.Build
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
@@ -55,7 +56,7 @@ class OnboardingRuntimeRepository(
   )
 
   private fun resolve(selection: OnboardingRuntimeSelection): ResolvedArtifact {
-    require(selection.backendId in SUPPORTED_BACKENDS) {
+    require(SUPPORTED_BACKENDS.contains(selection.backendId)) {
       "Unsupported terminal backend: ${selection.backendId}"
     }
     require(selection.backendId != "chroot" || selection.rootAccessConfirmed) {
@@ -240,6 +241,6 @@ class OnboardingRuntimeRepository(
   }
 
   private companion object {
-    val SUPPORTED_BACKENDS = setOf("proot", "proroot", "chroot")
+    val SUPPORTED_BACKENDS = RootfsRuntimeBackend.available().mapTo(linkedSetOf()) { it.id }
   }
 }
