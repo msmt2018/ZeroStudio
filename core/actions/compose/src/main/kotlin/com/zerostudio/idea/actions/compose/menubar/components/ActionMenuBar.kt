@@ -21,7 +21,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -95,9 +98,37 @@ fun ActionMenuBar(
             }
 
             Box {
+                val triggerFocusRequester = remember(menu.id) { FocusRequester() }
                 Text(
                     text = menu.title,
                     modifier = Modifier
+                        .focusRequester(triggerFocusRequester)
+                        .onPreviewKeyEvent { event ->
+                            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (event.key) {
+                                Key.DirectionDown, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+                                    state = state.openMenu(menu.id)
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    val index = orderedMenus.indexOfFirst { it.id == menu.id }
+                                    val next = orderedMenus.getOrNull(index + 1)
+                                    if (next != null) {
+                                        state = state.openMenu(next.id)
+                                        true
+                                    } else false
+                                }
+                                Key.DirectionLeft -> {
+                                    val index = orderedMenus.indexOfFirst { it.id == menu.id }
+                                    val previous = orderedMenus.getOrNull(index - 1)
+                                    if (previous != null) {
+                                        state = state.openMenu(previous.id)
+                                        true
+                                    } else false
+                                }
+                                else -> false
+                            }
+                        }
                         .hoverable(interaction)
                         .combinedClickable(
                             interactionSource = interaction,
@@ -286,8 +317,15 @@ private fun CascadingMenuNodes(
                 if (node.children.isNotEmpty()) {
                     val submenuPath = path + node.id
                     val interaction = remember(node.id, path) { MutableInteractionSource() }
+                    val submenuFocusRequester = remember(node.id, path) { FocusRequester() }
+                    var wasExpanded by remember(node.id, path) { mutableStateOf(false) }
                     val hovered by interaction.collectIsHoveredAsState()
                     val expanded = state.isSubmenuOpen(submenuPath)
+
+                    LaunchedEffect(expanded) {
+                        if (wasExpanded && !expanded) submenuFocusRequester.requestFocus()
+                        wasExpanded = expanded
+                    }
 
                     LaunchedEffect(hovered, state, submenuPath) {
                         if (hovered && ancestorsEnabled && node.enabled && !expanded) {
@@ -295,7 +333,28 @@ private fun CascadingMenuNodes(
                         }
                     }
 
-                    Box(modifier = Modifier.hoverable(interaction)) {
+                    Box(
+                        modifier = Modifier
+                            .focusRequester(submenuFocusRequester)
+                            .focusable()
+                            .hoverable(interaction)
+                            .onPreviewKeyEvent { event ->
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                when (event.key) {
+                                    Key.DirectionRight, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+                                        if (!expanded && ancestorsEnabled && node.enabled) {
+                                            onStateChange(state.openSubmenu(path, node.id))
+                                        }
+                                        true
+                                    }
+                                    Key.DirectionLeft -> {
+                                        if (expanded) onStateChange(state.closeSubmenu(node.id))
+                                        true
+                                    }
+                                    else -> false
+                                }
+                            },
+                    ) {
                         ActionSubmenuItem(
                             node = node,
                             onOpen = {
@@ -321,7 +380,7 @@ private fun CascadingMenuNodes(
                                 onDismissRequest = {
                                     onStateChange(state.closeSubmenu(node.id))
                                 },
-                                properties = PopupProperties(focusable = false),
+                                properties = PopupProperties(focusable = true),
                             ) {
                                 Surface(
                                     shape = MaterialTheme.shapes.small,
