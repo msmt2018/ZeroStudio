@@ -4,8 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.zerostudio.idea.editorcore.app.BottomTool
-import com.zerostudio.idea.editorcore.app.IdeState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.menubar.host.ActionMenuBarHost
 
 @Composable
@@ -55,33 +61,16 @@ fun ActionRuntimePanel(menuRuntime: EditorAppMenuRuntime) {
     val tasks by menuRuntime.runtime.taskSnapshots.collectAsState()
     val menus = menuRuntime.registry.menus.value
 
-    androidx.compose.foundation.layout.Column(
-        modifier = androidx.compose.ui.Modifier
-            .fillMaxWidth()
-            .padding(12.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(5.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        androidx.compose.material3.Text(
-            "Actions Runtime",
-            style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
-        )
-        androidx.compose.material3.Text(
-            "Registered actions: ${actionSnapshot.actions.size}",
-            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        )
-        androidx.compose.material3.Text(
-            "Registered menus: ${menus.size}",
-            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        )
-        androidx.compose.material3.Text(
-            "Active tasks: ${tasks.count { it.isActive }} / ${menuRuntime.runtime.maxActiveTasks}",
-            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-        )
+        Text("Actions Runtime", style = MaterialTheme.typography.titleSmall)
+        Text("Registered actions: ${actionSnapshot.actions.size}", style = MaterialTheme.typography.bodySmall)
+        Text("Registered menus: ${menus.size}", style = MaterialTheme.typography.bodySmall)
+        Text("Retained tasks: ${tasks.size} / 512", style = MaterialTheme.typography.bodySmall)
         menus.forEach { menu ->
-            androidx.compose.material3.Text(
-                "Menu · ${menu.title} · ${menu.tree.id}",
-                style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-            )
+            Text("Menu · ${menu.title} · ${menu.tree.id}", style = MaterialTheme.typography.labelSmall)
         }
     }
 }
