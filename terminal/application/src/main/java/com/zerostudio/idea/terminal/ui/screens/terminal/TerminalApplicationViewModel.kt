@@ -53,6 +53,7 @@ data class TerminalScreenState(
 class TerminalApplicationViewModel(application: Application) : AndroidViewModel(application) {
     private val clients = ConcurrentHashMap<String, RuntimeEmbeddedTerminalClient>()
     private val finishedBeforeRegistration = ConcurrentHashMap<String, Int>()
+    private var nextSessionNumber = 1
 
     private val _state = MutableStateFlow(TerminalScreenState())
     val state: StateFlow<TerminalScreenState> = _state.asStateFlow()
@@ -127,6 +128,7 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
         }
 
         val sessionKey = UUID.randomUUID().toString()
+        val sessionTitle = "Session ${nextSessionNumber++}"
         val client = RuntimeEmbeddedTerminalClient(getApplication()) { exitCode ->
             _state.update { value ->
                 val index = value.sessions.indexOfFirst { it.id == sessionKey }
@@ -161,7 +163,7 @@ class TerminalApplicationViewModel(application: Application) : AndroidViewModel(
                 val exitStatus = finishedBeforeRegistration.remove(sessionKey)
                 val uiSession = TerminalUiSession(
                     id = sessionKey,
-                    title = "Session ${_state.value.sessions.size + 1}",
+                    title = sessionTitle,
                     rootfsId = rootfs.rootfsId,
                     distribution = rootfs.distribution,
                     release = rootfs.release,
