@@ -44,6 +44,7 @@ fun TerminalApplicationRootScreen(
         composable(TerminalApplicationRoutes.TERMINAL) {
             TerminalApplicationScreen(
                 viewModel = viewModel,
+                settingsViewModel = settingsViewModel,
                 onExitRequested = onExitRequested,
                 onOpenSettings = {
                     navController.navigate(TerminalApplicationRoutes.SETTINGS) {
