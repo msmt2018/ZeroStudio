@@ -164,6 +164,7 @@ class IDEApplication : BaseApplication() {
       try {
         startFlowEventRuntime()
       } catch (failure: Throwable) {
+        closeFlowEventRuntime()
         flowEventRuntimeStartRequested.set(false)
         log.error("Unable to start the deferred Flow Event runtime", failure)
       }
@@ -225,7 +226,12 @@ class IDEApplication : BaseApplication() {
   }
 
   private fun closeFlowEventRuntime() {
-    activeFlowEventRuntime.getAndSet(null)?.close()
+    val runtime = activeFlowEventRuntime.getAndSet(null) ?: return
+    try {
+      runtime.close()
+    } finally {
+      flowEventRuntimeStartRequested.set(false)
+    }
   }
 
   /**
