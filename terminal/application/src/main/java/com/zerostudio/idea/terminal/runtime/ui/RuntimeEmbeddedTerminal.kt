@@ -417,7 +417,6 @@ class RuntimeEmbeddedTerminalClient(
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        val id = sessionId
         terminalView = null
         virtualKeysView = null
 
@@ -428,6 +427,9 @@ class RuntimeEmbeddedTerminalClient(
         runCatching { outputReader?.close() }
         scope.launch {
             lifecycleMutex.withLock {
+                // Resolve the session ID after acquiring the lifecycle lock: a start
+                // operation may have completed while close() was waiting for it.
+                val activeSessionId = sessionId
                 // A start operation may have installed its pipes after close()
                 // first observed null references. Repeat the idempotent close
                 // while holding the lifecycle lock before joining the collector.
@@ -443,7 +445,7 @@ class RuntimeEmbeddedTerminalClient(
                 }.getOrDefault(false)
                 if (!inputReaderStopped) {
                     Log.w("RuntimeEmbeddedTerminal", "Terminal input reader did not stop after pipe closure; stopping Runtime session")
-                    if (id != null) runCatching { runtime.stopSession(id) }
+                    if (activeSessionId != null) runCatching { runtime.stopSession(activeSessionId) }
                     runCatching { outputReader?.close() }
                     inputReaderStopped = runCatching {
                         currentSession?.awaitInputReaderTermination(2_000L) ?: true
@@ -476,10 +478,10 @@ class RuntimeEmbeddedTerminalClient(
                     }
                 }
 
-                if (id != null) {
-                    runCatching { runtime.stopSession(id) }
-                    runCatching { runtime.unsubscribe(id) }
-                    runtime.releaseSessionEvents(id)
+                if (activeSessionId != null) {
+                    runCatching { runtime.stopSession(activeSessionId) }
+                    runCatching { runtime.unsubscribe(activeSessionId) }
+                    runtime.releaseSessionEvents(activeSessionId)
                 }
                 if (!ioWorkersStopped) {
                     inputReaderStopped = runCatching {
