@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
@@ -35,6 +36,7 @@ import com.zerostudio.idea.R
 import com.zerostudio.idea.resources.R as ResourcesR
 import com.zerostudio.idea.activities.editor.EditorActivityKt
 import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
+import com.zerostudio.idea.app.IDEApplication
 import com.zerostudio.idea.fragments.TemplateDetailsFragment
 import com.zerostudio.idea.fragments.TemplateListFragment
 import com.zerostudio.idea.startup.bootstrap.StartupDestination
@@ -152,6 +154,11 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
 
     setContent {
+      LaunchedEffect(Unit) {
+        withFrameNanos { }
+        (application as? IDEApplication)?.startDeferredRuntime()
+      }
+
       val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
       MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
