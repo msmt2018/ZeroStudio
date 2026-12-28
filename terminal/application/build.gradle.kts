@@ -15,7 +15,6 @@ extensions.configure<ApplicationExtension> {
     defaultConfig {
         applicationId = "com.zerostudio.idea.terminal.standalone"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        consumerProguardFiles("consumer-rules.pro")
     }
 
     buildFeatures {
