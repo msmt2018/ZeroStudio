@@ -10,8 +10,10 @@ import com.zerostudio.ai.agent.api.AgentToolResult
 import com.zerostudio.ai.agent.api.AgentToolRisk
 import java.io.Closeable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -154,8 +156,9 @@ class EditorAgentTools(
             } catch (_: IllegalArgumentException) {
                 return failure("INVALID_DOCUMENT_ID")
             }
-            val document = resolver.resolve(context.workspaceId, documentId)
-                ?: return failure("DOCUMENT_NOT_OPEN_OR_NOT_IN_WORKSPACE")
+            val document = withContext(Dispatchers.IO) {
+                resolver.resolve(context.workspaceId, documentId)
+            } ?: return failure("DOCUMENT_NOT_OPEN_OR_NOT_IN_WORKSPACE")
             return try {
                 currentCoroutineContext().ensureActive()
                 executeForDocument(invocation, document)
