@@ -54,7 +54,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.6.0"
+          gradle-version: "9.9.4"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -94,7 +94,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.6.0"
+          gradle-version: "9.9.4"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
