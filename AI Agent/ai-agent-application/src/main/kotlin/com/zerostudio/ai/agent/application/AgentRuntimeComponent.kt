@@ -108,7 +108,8 @@ class AgentRuntimeComponent private constructor(
             var runtime: DefaultAgentRuntime? = null
             var recoveryStartup: AgentRuntimeRecoveryStartup? = null
             try {
-                recoveryStorage = AgentRecoveryStorage.open(appContext, recoveryDatabaseName)
+                val openedRecoveryStorage = AgentRecoveryStorage.open(appContext, recoveryDatabaseName)
+                recoveryStorage = openedRecoveryStorage
                 val registry = DefaultAgentToolRegistry()
                 dependencies.tools.forEach { tool -> registry.register(tool) }
                 val permissionGate: AgentPermissionGate = DefaultAgentPermissionGate(
@@ -121,7 +122,7 @@ class AgentRuntimeComponent private constructor(
                     tools = registry,
                     permissions = permissionGate,
                     store = runStorage.store,
-                    recoveryStore = recoveryStorage.store,
+                    recoveryStore = openedRecoveryStorage.store,
                     contextSourceProvider = dependencies.contextSourceProvider,
                     evaluationEvidenceProvider = dependencies.evaluationEvidenceProvider,
                     evidenceCandidateProvider = dependencies.evidenceCandidateProvider,
@@ -135,7 +136,7 @@ class AgentRuntimeComponent private constructor(
                     runtime = createdRuntime,
                     toolRegistry = registry,
                     runStorage = runStorage,
-                    recoveryStorage = recoveryStorage,
+                    recoveryStorage = openedRecoveryStorage,
                     recoveryStartup = startup,
                 )
             } catch (failure: Throwable) {
