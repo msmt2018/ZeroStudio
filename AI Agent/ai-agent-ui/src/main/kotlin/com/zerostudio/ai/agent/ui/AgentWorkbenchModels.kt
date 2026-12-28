@@ -1,5 +1,10 @@
 package com.zerostudio.ai.agent.ui
 
+import com.zerostudio.ai.agent.api.AgentPlanStep
+import com.zerostudio.ai.agent.api.AgentRunId
+import com.zerostudio.ai.agent.api.AgentRunStatus
+import com.zerostudio.ai.agent.api.AgentStepStatus
+
 /**
  * Presentation-only mode selection. Runtime policy must still be enforced by the host and
  * AgentPermissionGate; selecting a mode here never grants tool capabilities.
@@ -35,25 +40,56 @@ sealed interface AgentWorkbenchMessage {
     ) : AgentWorkbenchMessage
 }
 
+data class AgentWorkbenchApproval(
+    val approvalId: String,
+    val invocationId: String,
+    val toolId: String,
+    val summary: String,
+    val expiresAtEpochMillis: Long,
+)
+
+enum class AgentWorkbenchToolPhase {
+    REQUESTED,
+    RUNNING,
+    SUCCEEDED,
+    FAILED,
+}
+
+data class AgentWorkbenchToolActivity(
+    val invocationId: String,
+    val toolId: String,
+    val phase: AgentWorkbenchToolPhase,
+    val outputSummary: String? = null,
+)
+
 /**
- * Immutable state contract for the embedded Agent panel.
- *
- * Provider credentials, workspace access, tool permissions, and runtime instances are
- * intentionally absent. The host maps Agent API events into this presentation model.
+ * Immutable presentation state. It deliberately contains no provider credentials, runtime
+ * instances, workspace services, or permission grants.
  */
 data class AgentWorkbenchUiState(
     val activeFileLabel: String? = null,
     val cursorLine: Int? = null,
     val worktreeLabel: String? = null,
     val modelSubtitle: String = "No model selected",
+    val activeRunId: AgentRunId? = null,
+    val lastEventSequence: Long = 0,
+    val runStatus: AgentRunStatus? = null,
+    val plan: List<AgentPlanStep> = emptyList(),
+    val pendingApprovals: List<AgentWorkbenchApproval> = emptyList(),
+    val toolActivities: List<AgentWorkbenchToolActivity> = emptyList(),
+    val inputTokens: Long? = null,
+    val outputTokens: Long? = null,
+    val totalTokens: Long? = null,
+    val estimatedCostMicros: Long? = null,
     val messages: List<AgentWorkbenchMessage> = emptyList(),
     val draft: String = "",
     val mode: AgentWorkbenchMode = AgentWorkbenchMode.AGENT,
     val thinkingDepth: AgentThinkingDepth = AgentThinkingDepth.HIGH,
     val isLoading: Boolean = false,
     val isSending: Boolean = false,
+    val hasSequenceGap: Boolean = false,
     val errorMessage: String? = null,
 ) {
     val canSend: Boolean
-        get() = draft.isNotBlank() && !isSending && !isLoading
+        get() = draft.isNotBlank() && !isSending && !isLoading && !hasSequenceGap
 }
