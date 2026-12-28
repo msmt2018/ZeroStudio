@@ -26,31 +26,37 @@ object IoBenchmarkFixtures {
     private val block: ByteArray,
     repetitions: Long,
   ) : InputStream() {
-    private var remainingBlocks = repetitions
-    private var offset = 0
+    private val totalBytes = Math.multiplyExact(block.size.toLong(), repetitions)
+    private var position = 0L
 
     override fun read(): Int {
-      while (offset >= block.size) {
-        if (remainingBlocks <= 0L || block.isEmpty()) return -1
-        remainingBlocks--
-        offset = 0
-      }
-      return block[offset++].toInt() and 0xFF
+      if (position >= totalBytes || block.isEmpty()) return -1
+      val value = block[(position % block.size.toLong()).toInt()].toInt() and 0xFF
+      position++
+      return value
     }
 
     override fun read(buffer: ByteArray, off: Int, len: Int): Int {
-      require(off >= 0 && len >= 0 && off + len <= buffer.size)
+      if (off < 0 || len < 0 || len > buffer.size - off) {
+        throw IndexOutOfBoundsException("off=$off len=$len size=${buffer.size}")
+      }
       if (len == 0) return 0
-      val first = read()
-      if (first < 0) return -1
-      buffer[off] = first.toByte()
-      var count = 1
-      while (count < len) {
-        val next = read()
-        if (next < 0) break
-        buffer[off + count++] = next.toByte()
+      if (position >= totalBytes || block.isEmpty()) return -1
+
+      val count = minOf(len.toLong(), totalBytes - position).toInt()
+      var copied = 0
+      while (copied < count) {
+        val blockOffset = (position % block.size.toLong()).toInt()
+        val chunk = minOf(count - copied, block.size - blockOffset)
+        block.copyInto(
+          destination = buffer,
+          destinationOffset = off + copied,
+          startIndex = blockOffset,
+          endIndex = blockOffset + chunk,
+        )
+        copied += chunk
+        position += chunk.toLong()
       }
       return count
     }
   }
-}
