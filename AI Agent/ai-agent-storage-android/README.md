@@ -85,3 +85,24 @@ This module implements persistence only. Recovery policy is owned by Agent Runti
 invocation persisted as `STARTED` is not replayed automatically because its external side effect
 may have completed before process death. Permission is evaluated again when a recoverable run
 resumes; approval decisions are not restored from disk.
+
+## Permission profiles and audit trail
+
+The application composition root opens [AgentPermissionStorage] when production profile or audit
+adapters are not explicitly injected. It owns a separate
+`zerostudio-agent-permissions.db` database and exposes:
+
+- `AgentPermissionProfileRepository`: durable profile lookup, insert/update, removal and listing.
+- `AgentPermissionAuditSink`: append-only permission decision recording.
+- `AgentPermissionAuditRepository`: bounded recent and per-run audit queries.
+
+Profiles are stored as version-tolerant JSON payloads keyed by profile ID. Audit rows retain run,
+invocation, tool, workspace, requested capabilities, risk, decision, reason code and timestamp.
+Audit writes and retention trimming share a Room transaction. The audit table is capped at 50,000
+records; oldest rows are removed first. No allow-all profile is created automatically, so an
+unknown profile remains denied by the runtime permission gate.
+
+The runtime's `AgentRuntime.submitApproval` remains the explicit user-decision entry point.
+Pending approval waiters are currently process-local; this storage layer persists the initial
+`REQUIRE_APPROVAL` decision but does not restore an outstanding approval prompt after process
+death. A host approval UI and durable approval lifecycle are still required.
