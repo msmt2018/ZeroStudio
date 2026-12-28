@@ -82,12 +82,10 @@ public final class TerminalSession extends TerminalOutput {
     private InputStream mExternalOutput;
     private OutputStream mExternalInput;
     private ExternalPtyControl mExternalPtyControl;
-    private final AtomicBoolean mExternalFinishRequested = new AtomicBoolean(false);
     private volatile Thread mInputReaderThread;
     private volatile Thread mOutputWriterThread;
     private volatile Thread mProcessWaiterThread;
-    private Integer mPendingExitStatus;
-    private boolean mInputReaderReachedEof;
+    private final TerminalProcessExitGate mProcessExitGate = new TerminalProcessExitGate();
 
     /** Control callbacks for a PTY whose process is owned by Terminal Runtime. */
     public interface ExternalPtyControl {
@@ -147,9 +145,7 @@ public final class TerminalSession extends TerminalOutput {
             throw new IllegalArgumentException("External PTY streams and control must not be null");
         }
         mExternalProcess = true;
-        mExternalFinishRequested.set(false);
-        mPendingExitStatus = null;
-        mInputReaderReachedEof = false;
+        mProcessExitGate.reset();
         mExternalOutput = processOutput;
         mExternalInput = processInput;
         mExternalPtyControl = control;
@@ -201,32 +197,20 @@ public final class TerminalSession extends TerminalOutput {
     /** Completes an externally-owned process after all bytes preceding stream EOF are queued. */
     public void finishExternalSession(int exitStatus) {
         if (!mExternalProcess) throw new IllegalStateException("This is not an external PTY session");
-        boolean dispatchExit;
-        synchronized (this) {
-            if (mShellPid == -1 || !mExternalFinishRequested.compareAndSet(false, true)) return;
-            mPendingExitStatus = exitStatus;
-            dispatchExit = mInputReaderReachedEof;
-        }
-        if (dispatchExit) dispatchProcessExit(exitStatus);
+        if (mShellPid == -1) return;
+        Integer readyExitStatus = mProcessExitGate.requestExit(exitStatus);
+        if (readyExitStatus != null) dispatchProcessExit(readyExitStatus);
     }
 
     private void markInputReaderReachedEof() {
-        Integer exitStatus;
-        synchronized (this) {
-            mInputReaderReachedEof = true;
-            exitStatus = mPendingExitStatus;
-        }
-        if (exitStatus != null) dispatchProcessExit(exitStatus);
+        Integer readyExitStatus = mProcessExitGate.markInputReaderEof();
+        if (readyExitStatus != null) dispatchProcessExit(readyExitStatus);
     }
 
     private void requestProcessExit(int exitStatus) {
-        boolean dispatchExit;
-        synchronized (this) {
-            if (mShellPid == -1 || mPendingExitStatus != null) return;
-            mPendingExitStatus = exitStatus;
-            dispatchExit = mInputReaderReachedEof;
-        }
-        if (dispatchExit) dispatchProcessExit(exitStatus);
+        if (mShellPid == -1) return;
+        Integer readyExitStatus = mProcessExitGate.requestExit(exitStatus);
+        if (readyExitStatus != null) dispatchProcessExit(readyExitStatus);
     }
 
     private void dispatchProcessExit(int exitStatus) {
@@ -253,8 +237,7 @@ public final class TerminalSession extends TerminalOutput {
         mClient.setTerminalShellPid(this, mShellPid);
 
         final FileDescriptor terminalFileDescriptorWrapped = wrapFileDescriptor(mTerminalFileDescriptor, mClient);
-        mInputReaderReachedEof = false;
-        mPendingExitStatus = null;
+        mProcessExitGate.reset();
 
         Thread inputReader = new Thread("TermSessionInputReader[pid=" + mShellPid + "]") {
             @Override
