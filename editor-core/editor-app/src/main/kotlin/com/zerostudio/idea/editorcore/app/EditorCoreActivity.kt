@@ -62,7 +62,6 @@ internal class IdeState {
   var search by mutableStateOf("")
   var commitMessage by mutableStateOf("")
   var aiPrompt by mutableStateOf("")
-  var menu by mutableStateOf<String?>(null)
   var engineRunning by mutableStateOf(false)
   var engineRunRequest by mutableIntStateOf(0)
   var engineReport by mutableStateOf("尚未执行大文本测试。")
@@ -90,8 +89,11 @@ class EditorCoreActivity : androidx.activity.ComponentActivity() {
   }
 
   override fun onDestroy() {
-    if (::menuRuntime.isInitialized) menuRuntime.close()
-    super.onDestroy()
+    try {
+      if (::menuRuntime.isInitialized) menuRuntime.close()
+    } finally {
+      super.onDestroy()
+    }
   }
 }
 
