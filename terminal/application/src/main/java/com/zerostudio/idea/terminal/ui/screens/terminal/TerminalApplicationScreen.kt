@@ -1,6 +1,5 @@
 package com.zerostudio.idea.terminal.ui.screens.terminal
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,14 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.weight
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -73,18 +70,9 @@ fun TerminalApplicationScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("Terminal", style = MaterialTheme.typography.titleLarge)
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (state.sessions.isEmpty()) {
                     TextButton(onClick = onOpenSettings) {
                         Text("Settings")
-                    }
-                    TextButton(
-                        onClick = viewModel::startSession,
-                        enabled = state.selectedRootfs != null &&
-                            !state.loading &&
-                            !state.starting &&
-                            (!state.requiresRootConsent || state.rootAccessConfirmed),
-                    ) {
-                        Text(if (state.sessions.isEmpty()) "Start session" else "New session +")
                     }
                 }
             }
