@@ -5,6 +5,7 @@
  */
 package com.zerostudio.idea.ui.screens.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -80,6 +81,9 @@ fun OnboardingFlowScreen(
   } ?: "尚未选择 Linux Rootfs"
   val hazeState = rememberZeroStudioHazeState()
   val scope = rememberCoroutineScope()
+  BackHandler(enabled = pagerState.currentPage > 0) {
+    scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+  }
   var selectedToolchainOptions by remember {
     mutableStateOf(
       hostState.toolchainSelection?.toToolchainInstallOptions()
