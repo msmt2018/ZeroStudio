@@ -38,7 +38,7 @@ internal fun EditorAppMenuBar(
 @Composable
 internal fun ActionRuntimePanel(menuRuntime: EditorAppMenuRuntime) {
     val actionSnapshot by menuRuntime.runtime.actionSnapshots.collectAsState()
-    val activeTaskCount = menuRuntime.runtime.activeTaskCount
+    val tasks by menuRuntime.runtime.taskSnapshots.collectAsState()
     val menus = menuRuntime.registry.menus.value
 
     Column(
@@ -49,7 +49,7 @@ internal fun ActionRuntimePanel(menuRuntime: EditorAppMenuRuntime) {
         Text("Registered actions: ${actionSnapshot.actions.size}", style = MaterialTheme.typography.bodySmall)
         Text("Registered menus: ${menus.size}", style = MaterialTheme.typography.bodySmall)
         Text(
-            "Active tasks: $activeTaskCount / ${menuRuntime.runtime.maxActiveTasks}",
+            "Retained tasks: ${tasks.size} / ${menuRuntime.runtime.maxActiveTasks}",
             style = MaterialTheme.typography.bodySmall,
         )
         Text(
