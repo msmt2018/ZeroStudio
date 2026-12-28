@@ -32,7 +32,6 @@ import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuEntry
 @Composable
 fun ActionCascadingMenuItem(
     entry: ActionMenuEntry,
-    onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -99,10 +98,7 @@ fun ActionCascadingMenuItem(
             ActionCascadingPopup(
                 anchorBoundsOverride = null,
                 placement = CascadingPopupPlacement.Side,
-                onDismissRequest = {
-                    expanded = false
-                    onDismissRequest()
-                },
+                onDismissRequest = { expanded = false },
                 content = content,
             )
         }
