@@ -7,6 +7,7 @@ package com.zerostudio.idea.viewmodel.onboarding
 
 import android.Manifest
 import android.app.Application
+import android.util.Log
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationManagerCompat
@@ -117,9 +118,19 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     ) return
 
     validationJob = viewModelScope.launch {
-      if (!checkAllPermissionsGranted() || !verifySetupReady()) return@launch
-      val persisted = persistCompletedInstallation()
-      if (persisted) _uiState.update { it.copy(navigateToMain = true) }
+      val ready = runCatching {
+        checkAllPermissionsGranted() && verifySetupReady()
+      }.onFailure { Log.e(TAG, "Unable to validate onboarding readiness", it) }
+        .getOrDefault(false)
+      if (!ready) return@launch
+      val persisted = persistCompletedInstallationSafely()
+      if (persisted) {
+        _uiState.update { it.copy(navigateToMain = true) }
+      } else {
+        _uiState.update {
+          it.copy(completionError = "环境已就绪，但无法持久化安装完成状态。请重试。")
+        }
+      }
     }
   }
 
@@ -127,11 +138,14 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     if (_uiState.value.isCompleting || _uiState.value.navigateToMain) return
     _uiState.update { it.copy(isCompleting = true, completionError = null) }
     viewModelScope.launch {
-      val error = when {
-        !checkAllPermissionsGranted() -> "请完成全部系统权限授权。"
-        !verifySetupReady() -> "RootFS、SDKMAN JDK 或 Android SDK 工具链尚未通过完整校验。"
-        else -> null
-      }
+      val error = runCatching {
+        when {
+          !checkAllPermissionsGranted() -> "请完成全部系统权限授权。"
+          !verifySetupReady() -> "RootFS、SDKMAN JDK 或 Android SDK 工具链尚未通过完整校验。"
+          else -> null
+        }
+      }.onFailure { Log.e(TAG, "Onboarding completion validation failed", it) }
+        .getOrElse { it.message ?: "安装环境校验发生异常，请检查日志后重试。" }
 
       if (error != null) {
         persistOnboardingFailure("ONBOARDING_VALIDATION_FAILED", error)
@@ -139,7 +153,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
         return@launch
       }
 
-      val persisted = persistCompletedInstallation()
+      val persisted = persistCompletedInstallationSafely()
       if (!persisted) {
         val message = "无法保存环境完成状态，请检查 JDK 与 Android SDK。"
         persistOnboardingFailure("ONBOARDING_COMMIT_FAILED", message)
@@ -153,18 +167,27 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   }
 
   private suspend fun persistOnboardingFailure(code: String, message: String) {
-    withContext(Dispatchers.IO) {
-      val current = installationRepository.state.first()
-      installationRepository.markOnboardingInterrupted(
-        InstallationFailure(
-          code = code,
-          message = message,
-          failedStepId = current.onboarding.currentStepId,
-          occurredAtEpochMillis = System.currentTimeMillis()
+    runCatching {
+      withContext(Dispatchers.IO) {
+        val current = installationRepository.state.first()
+        installationRepository.markOnboardingInterrupted(
+          InstallationFailure(
+            code = code,
+            message = message,
+            failedStepId = current.onboarding.currentStepId,
+            occurredAtEpochMillis = System.currentTimeMillis()
+          )
         )
-      )
+      }
+    }.onFailure {
+      Log.e(TAG, "Unable to persist onboarding failure $code", it)
     }
   }
+
+  private suspend fun persistCompletedInstallationSafely(): Boolean =
+    runCatching { persistCompletedInstallation() }
+      .onFailure { Log.e(TAG, "Unable to persist completed installation", it) }
+      .getOrDefault(false)
 
   private suspend fun persistCompletedInstallation(): Boolean = withContext(Dispatchers.IO) {
     if (!StartupStateStore.markSetupComplete(appContext)) return@withContext false
@@ -192,11 +215,19 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   fun updateStepProgress(currentStepId: String, completedStepId: String? = null) {
     viewModelScope.launch(Dispatchers.IO) {
-      val updated = installationRepository.recordOnboardingStep(
-        currentStepId = currentStepId,
-        completedStepId = completedStepId
-      )
-      _uiState.update { it.copy(currentStepId = updated.onboarding.currentStepId) }
+      runCatching {
+        installationRepository.recordOnboardingStep(
+          currentStepId = currentStepId,
+          completedStepId = completedStepId
+        )
+      }.onSuccess { updated ->
+        _uiState.update { it.copy(currentStepId = updated.onboarding.currentStepId) }
+      }.onFailure { failure ->
+        Log.e(TAG, "Unable to persist onboarding step progress", failure)
+        _uiState.update {
+          it.copy(completionError = failure.message ?: "无法保存引导进度，请重试。")
+        }
+      }
     }
   }
 
@@ -323,6 +354,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
   }
 
   private companion object {
+    const val TAG = "OnboardingHostViewModel"
     const val KEY_ARCHCONFIG_WARNING_IS_SHOWN = "ide.archConfig.experimentalWarning.isShown"
   }
 }
