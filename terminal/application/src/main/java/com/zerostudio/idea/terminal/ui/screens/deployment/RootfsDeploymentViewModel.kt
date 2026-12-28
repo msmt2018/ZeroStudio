@@ -236,8 +236,9 @@ class RootfsDeploymentViewModel(application: Application) : AndroidViewModel(app
                     _state.update {
                         it.copy(snapshot = snapshot, taskId = snapshot.taskId)
                     }
-                    if (snapshot.isActive && !snapshot.taskId.isNullOrBlank()) {
-                        observeTask(DeploymentTaskId(snapshot.taskId))
+                    val recoveredTaskId = snapshot.taskId
+                    if (snapshot.isActive && !recoveredTaskId.isNullOrBlank()) {
+                        observeTask(DeploymentTaskId(recoveredTaskId))
                     } else {
                         if (snapshot.phase == DeploymentPhase.COMPLETED) {
                             _effects.tryEmit(RootfsDeploymentEffect.Completed)
