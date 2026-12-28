@@ -21,7 +21,6 @@ import java.nio.file.InvalidPathException
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.nio.file.StandardOpenOption
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +33,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 fun interface WorkspaceRootResolver {
@@ -264,7 +264,7 @@ class WorkspaceAgentTools(
             return success(text, structured)
         }
 
-        private fun readBounded(file: Path, limit: Int): ByteArray? {
+        private suspend fun readBounded(file: Path, limit: Int): ByteArray? {
             val output = ByteArrayOutputStream(minOf(limit, 16 * 1024))
             FileManager.getInputStream(file).use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -338,7 +338,8 @@ class WorkspaceAgentTools(
                         break
                     }
                     val perFileLimit = minOf(MAX_SEARCH_FILE_BYTES, remainingBudget)
-                    val contentBytes = readForSearch(real, perFileLimit) ?: run {
+                    val contentBytes = readForSearch(real, perFileLimit)
+                    if (contentBytes == null) {
                         truncated = true
                         continue
                     }
@@ -382,7 +383,7 @@ class WorkspaceAgentTools(
             return success(structured.toString(), structured, truncated)
         }
 
-        private fun readForSearch(file: Path, limit: Int): ByteArray? {
+        private suspend fun readForSearch(file: Path, limit: Int): ByteArray? {
             val output = ByteArrayOutputStream(minOf(limit, 8 * 1024))
             FileManager.getInputStream(file).use { input ->
                 val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
