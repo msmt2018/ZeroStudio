@@ -75,11 +75,12 @@ fun AgentWorkbenchScreen(
         PanelHeader(subtitle = state.modelSubtitle)
 
         when {
-            state.isLoading && state.messages.isEmpty() -> LoadingState()
+            state.isLoading && state.messages.isEmpty() -> LoadingState(modifier = Modifier.weight(1f))
             state.errorMessage != null && state.messages.isEmpty() -> ErrorState(
                 message = state.errorMessage,
+                modifier = Modifier.weight(1f),
             )
-            state.messages.isEmpty() -> EmptyState()
+            state.messages.isEmpty() -> EmptyState(modifier = Modifier.weight(1f))
             else -> LazyColumn(
                 modifier = Modifier
                     .weight(1f)
@@ -189,10 +190,9 @@ private fun PanelHeader(subtitle: String) {
 }
 
 @Composable
-private fun LoadingState() {
+private fun LoadingState(modifier: Modifier = Modifier) {
     Column(
-        modifier = Modifier
-            .weight(1f)
+        modifier = modifier
             .fillMaxWidth()
             .padding(AgentWorkbenchDimensions.contentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -209,7 +209,7 @@ private fun LoadingState() {
 }
 
 @Composable
-private fun EmptyState() {
+private fun EmptyState(modifier: Modifier = Modifier) {
     Column(
         modifier = Modifier
             .weight(1f)
@@ -233,7 +233,7 @@ private fun EmptyState() {
 }
 
 @Composable
-private fun ErrorState(message: String) {
+private fun ErrorState(message: String, modifier: Modifier = Modifier) {
     Column(
         modifier = Modifier
             .weight(1f)
