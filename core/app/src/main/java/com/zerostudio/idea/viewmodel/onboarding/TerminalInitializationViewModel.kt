@@ -13,6 +13,7 @@ import androidx.lifecycle.viewModelScope
 import com.zerostudio.idea.ui.components.terminal.RuntimeEmbeddedTerminalClient
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRootfsLaunchConfig
+import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRuntimeSelection
 import me.zerostudio.rootfscatalog.RootfsCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -296,6 +297,17 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   fun selectedBackendId(): String = _uiState.value.selectedBackendId
+
+  fun toolchainRuntimeSelection(): OnboardingRuntimeSelection {
+    val state = _uiState.value
+    return OnboardingRuntimeSelection(
+      backendId = state.selectedBackendId,
+      distroId = state.selectedDistroId,
+      versionUrl = state.selectedVersion,
+      rootMode = state.rootMode,
+      rootAccessConfirmed = state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed,
+    )
+  }
 
   fun isChrootRootAccessConfirmed(): Boolean {
     val state = _uiState.value
