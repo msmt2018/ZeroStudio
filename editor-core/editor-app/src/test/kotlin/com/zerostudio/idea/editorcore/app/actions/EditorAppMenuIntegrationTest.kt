@@ -1,0 +1,103 @@
+package com.zerostudio.idea.editorcore.app.actions
+
+import com.zerostudio.idea.actions.core.context.ActionContext
+import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
+import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
+import com.zerostudio.idea.actions.core.execution.ActionSource
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.model.ActionTaskId
+import com.zerostudio.idea.actions.core.provider.ActionProviderRegistration
+import com.zerostudio.idea.actions.core.runtime.ActionRuntime
+import com.zerostudio.idea.actions.core.result.ActionResult
+import com.zerostudio.idea.actions.compose.menubar.registry.DefaultActionMenuBarRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EditorAppMenuIntegrationTest {
+    @Test
+    fun registeredMenusResolveOnlyRegisteredEditorAppActions() = runBlocking {
+        val bus = EditorAppMenuCommandBus()
+        val runtime = newRuntime()
+        val registry = DefaultActionMenuBarRegistry()
+        var actionRegistration: ActionProviderRegistration? = null
+        var menuRegistration: AutoCloseable? = null
+        try {
+            actionRegistration = runtime.registerProvider(EditorAppActionProvider(bus))
+            menuRegistration = EditorAppMenuBarProvider.register(registry)
+
+            val context = testContext()
+            val menus = registry.menus.value
+            assertEquals(listOf("View", "Run", "Help"), menus.map { it.title })
+
+            val resolved = menus.associate { menu ->
+                menu.title to runtime.resolveTree(menu.tree, context)
+            }
+            val viewActions = resolved.getValue("View").nodes
+                .filterIsInstance<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Group>()
+                .flatMap { it.children }
+                .filterIsInstance<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action>()
+
+            assertEquals(3, viewActions.size)
+            assertTrue(viewActions.all { it.state.visible && it.state.enabled })
+            assertNotNull(runtime.actionSnapshots.value[EditorAppActionIds.RUN_PIECE_TREE_BENCHMARK])
+        } finally {
+            menuRegistration?.close()
+            actionRegistration?.close()
+            registry.close()
+            runtime.close()
+        }
+    }
+
+    @Test
+    fun menuInvocationPublishesTheCorrespondingHostCommand() = runBlocking {
+        val bus = EditorAppMenuCommandBus()
+        val runtime = newRuntime()
+        var registration: ActionProviderRegistration? = null
+        try {
+            registration = runtime.registerProvider(EditorAppActionProvider(bus))
+            val handler = runtime.actionSnapshots.value[
+                EditorAppActionIds.TOGGLE_PROJECT_TOOL_WINDOW
+            ]?.handler
+            assertNotNull(handler)
+
+            val received = async { bus.commands.first() }
+            val result = handler!!.execute(
+                ActionExecutionRequest(
+                    actionId = EditorAppActionIds.TOGGLE_PROJECT_TOOL_WINDOW,
+                    taskId = ActionTaskId("editor-app-menu-test"),
+                    context = testContext(),
+                    source = ActionSource.MENU,
+                ),
+            )
+
+            assertTrue(result is ActionResult.Success)
+            assertEquals(EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW, received.await())
+        } finally {
+            registration?.close()
+            runtime.close()
+        }
+    }
+
+    private fun newRuntime(): ActionRuntime = ActionRuntime(
+        dispatchers = ActionExecutionDispatchers(
+            main = Dispatchers.Unconfined,
+            cpu = Dispatchers.Unconfined,
+            io = Dispatchers.Unconfined,
+            inherit = Dispatchers.Unconfined,
+        ),
+    )
+
+    private fun testContext() = ActionContext(
+        id = ActionContextId("editor-app.menu.test"),
+        revision = ActionRevision.ZERO,
+        windowId = "editor-app-test-window",
+    )
+}
