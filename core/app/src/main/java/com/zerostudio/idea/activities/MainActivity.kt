@@ -25,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
@@ -34,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.provider.DocumentsContractCompat
 import androidx.documentfile.provider.DocumentFile
-import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -218,8 +216,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
                 MainViewModel.SCREEN_TEMPLATE_DETAILS -> {
                   LegacyTemplateScreenHost(
                     screen = currentScreen,
-                    containerId = legacyContainerId,
-                    onBack = { viewModel.setScreen(MainViewModel.SCREEN_MAIN) }
+                    containerId = legacyContainerId
                   )
                 }
                 else -> homeScreen.Content()
