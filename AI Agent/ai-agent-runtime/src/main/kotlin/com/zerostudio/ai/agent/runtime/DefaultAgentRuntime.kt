@@ -165,9 +165,10 @@ class DefaultAgentRuntime(
         approved: Boolean,
         reason: String?
     ): Boolean {
-        val waiter = approvals.remove(approvalId) ?: return false
-        waiter.deferred.complete(approved)
-        return true
+        val waiter = approvals[approvalId] ?: return false
+        permissions.recordApproval(approvalId, approved, reason)
+        if (!approvals.remove(approvalId, waiter)) return false
+        return waiter.deferred.complete(approved)
     }
 
     /**
@@ -514,7 +515,13 @@ class DefaultAgentRuntime(
                                     approval.await()
                                 } ?: false
                             } finally {
-                                approvals.remove(approvalId)
+                                if (approvals.remove(approvalId) != null) {
+                                    permissions.recordApproval(
+                                        approvalId = approvalId,
+                                        approved = false,
+                                        reason = "APPROVAL_EXPIRED_OR_CANCELLED",
+                                    )
+                                }
                             }
                             if (!approved) {
                                 if (clock() >= deadline) {
