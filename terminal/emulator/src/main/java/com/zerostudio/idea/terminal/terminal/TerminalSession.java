@@ -85,8 +85,8 @@ public final class TerminalSession extends TerminalOutput {
     private volatile Thread mInputReaderThread;
     private volatile Thread mOutputWriterThread;
     private volatile Thread mProcessWaiterThread;
-    private Integer mPendingExternalExitStatus;
-    private boolean mExternalOutputReachedEof;
+    private Integer mPendingExitStatus;
+    private boolean mInputReaderReachedEof;
 
     /** Control callbacks for a PTY whose process is owned by Terminal Runtime. */
     public interface ExternalPtyControl {
@@ -147,8 +147,8 @@ public final class TerminalSession extends TerminalOutput {
         }
         mExternalProcess = true;
         mExternalFinishRequested.set(false);
-        mPendingExternalExitStatus = null;
-        mExternalOutputReachedEof = false;
+        mPendingExitStatus = null;
+        mInputReaderReachedEof = false;
         mExternalOutput = processOutput;
         mExternalInput = processInput;
         mExternalPtyControl = control;
@@ -170,7 +170,7 @@ public final class TerminalSession extends TerminalOutput {
                 } catch (IOException ignored) {
                     // Runtime session shutdown closes the stream to unblock this reader.
                 } finally {
-                    markExternalOutputReachedEof();
+                    markInputReaderReachedEof();
                 }
             }
         };
@@ -203,22 +203,32 @@ public final class TerminalSession extends TerminalOutput {
         boolean dispatchExit;
         synchronized (this) {
             if (mShellPid == -1 || !mExternalFinishRequested.compareAndSet(false, true)) return;
-            mPendingExternalExitStatus = exitStatus;
-            dispatchExit = mExternalOutputReachedEof;
+            mPendingExitStatus = exitStatus;
+            dispatchExit = mInputReaderReachedEof;
         }
-        if (dispatchExit) dispatchExternalExit(exitStatus);
+        if (dispatchExit) dispatchProcessExit(exitStatus);
     }
 
-    private void markExternalOutputReachedEof() {
+    private void markInputReaderReachedEof() {
         Integer exitStatus;
         synchronized (this) {
-            mExternalOutputReachedEof = true;
-            exitStatus = mPendingExternalExitStatus;
+            mInputReaderReachedEof = true;
+            exitStatus = mPendingExitStatus;
         }
-        if (exitStatus != null) dispatchExternalExit(exitStatus);
+        if (exitStatus != null) dispatchProcessExit(exitStatus);
     }
 
-    private void dispatchExternalExit(int exitStatus) {
+    private void requestProcessExit(int exitStatus) {
+        boolean dispatchExit;
+        synchronized (this) {
+            if (mShellPid == -1 || mPendingExitStatus != null) return;
+            mPendingExitStatus = exitStatus;
+            dispatchExit = mInputReaderReachedEof;
+        }
+        if (dispatchExit) dispatchProcessExit(exitStatus);
+    }
+
+    private void dispatchProcessExit(int exitStatus) {
         mMainThreadHandler.sendMessage(mMainThreadHandler.obtainMessage(MSG_PROCESS_EXITED, exitStatus));
     }
 
@@ -242,6 +252,8 @@ public final class TerminalSession extends TerminalOutput {
         mClient.setTerminalShellPid(this, mShellPid);
 
         final FileDescriptor terminalFileDescriptorWrapped = wrapFileDescriptor(mTerminalFileDescriptor, mClient);
+        mInputReaderReachedEof = false;
+        mPendingExitStatus = null;
 
         Thread inputReader = new Thread("TermSessionInputReader[pid=" + mShellPid + "]") {
             @Override
@@ -256,6 +268,8 @@ public final class TerminalSession extends TerminalOutput {
                     }
                 } catch (Exception e) {
                     // Ignore, just shutting down.
+                } finally {
+                    markInputReaderReachedEof();
                 }
             }
         };
@@ -284,7 +298,7 @@ public final class TerminalSession extends TerminalOutput {
             @Override
             public void run() {
                 int processExitCode = JNI.waitFor(mShellPid);
-                mMainThreadHandler.sendMessage(mMainThreadHandler.obtainMessage(MSG_PROCESS_EXITED, processExitCode));
+                requestProcessExit(processExitCode);
             }
         };
         mProcessWaiterThread = processWaiter;
