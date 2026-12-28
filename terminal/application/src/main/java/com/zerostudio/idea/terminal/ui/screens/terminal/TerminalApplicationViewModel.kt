@@ -281,28 +281,38 @@ class TerminalApplicationViewModel(application: Application) :
     }
 
     private fun closeSelectedSession() {
-        val current = _state.value
-        val selectedId = current.selectedSessionId ?: return
-        if (current.sessions.size <= 1) {
-            if (Settings.close_last_session_behavior == CloseLastSessionBehavior.NEW_SESSION) {
-                startSession(afterStarted = { closeSession(selectedId) })
-            } else {
-                closeSession(selectedId)
-                _effects.tryEmit(TerminalUiEffect.ExitRequested)
-            }
-            return
-        }
-        val index = current.sessions.indexOfFirst { it.id == selectedId }
-        val next = if (index < current.sessions.lastIndex) {
-            current.sessions[index + 1]
-        } else {
-            current.sessions[index - 1]
-        }
-        selectSession(next.id)
+        val selectedId = _state.value.selectedSessionId ?: return
         closeSession(selectedId)
     }
 
     fun closeSession(sessionId: String) {
+        val current = _state.value
+        val isSelected = current.selectedSessionId == sessionId
+        if (isSelected && current.sessions.size <= 1) {
+            if (Settings.close_last_session_behavior == CloseLastSessionBehavior.NEW_SESSION) {
+                startSession(afterStarted = { removeSession(sessionId) })
+            } else {
+                removeSession(sessionId)
+                _effects.tryEmit(TerminalUiEffect.ExitRequested)
+            }
+            return
+        }
+
+        if (isSelected) {
+            val index = current.sessions.indexOfFirst { it.id == sessionId }
+            if (index >= 0 && current.sessions.size > 1) {
+                val next = if (index < current.sessions.lastIndex) {
+                    current.sessions[index + 1]
+                } else {
+                    current.sessions[index - 1]
+                }
+                selectSession(next.id)
+            }
+        }
+        removeSession(sessionId)
+    }
+
+    private fun removeSession(sessionId: String) {
         val client = clients.remove(sessionId)
         client?.close()
         _state.update { current ->
