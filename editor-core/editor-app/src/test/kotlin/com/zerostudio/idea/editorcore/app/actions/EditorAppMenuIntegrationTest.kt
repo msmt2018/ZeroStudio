@@ -5,13 +5,11 @@ import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
 import com.zerostudio.idea.actions.core.execution.ActionSource
 import com.zerostudio.idea.actions.core.model.ActionContextId
-import com.zerostudio.idea.actions.core.model.ActionId
 import com.zerostudio.idea.actions.core.model.ActionRevision
 import com.zerostudio.idea.actions.core.model.ActionTaskId
 import com.zerostudio.idea.actions.core.provider.ActionProviderRegistration
 import com.zerostudio.idea.actions.core.runtime.ActionRuntime
 import com.zerostudio.idea.actions.core.result.ActionResult
-import com.zerostudio.idea.actions.compose.menubar.registry.DefaultActionMenuBarRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
@@ -91,6 +89,25 @@ class EditorAppMenuIntegrationTest {
         }
     }
 
+    @Test
+    fun activityRuntimeCloseReleasesRegistrationsAndIsIdempotent() {
+        val menuRuntime = EditorAppMenuRuntime("editor-app-lifecycle-test")
+
+        assertEquals(3, menuRuntime.registry.menus.value.size)
+        assertEquals(5, menuRuntime.runtime.actionSnapshots.value.actions.size)
+        assertTrue(!menuRuntime.runtime.isClosed)
+
+        menuRuntime.close()
+        menuRuntime.close()
+
+        assertTrue(menuRuntime.runtime.isClosed)
+        assertTrue(menuRuntime.registry.menus.value.isEmpty())
+        assertTrue(
+            !menuRuntime.commandBus.publish(
+                EditorAppMenuCommand.SHOW_ACTION_RUNTIME_STATUS,
+            ),
+        )
+    }
     private fun collectActions(
         nodes: List<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode>,
     ): List<com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode.Action> =
