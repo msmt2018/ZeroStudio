@@ -49,5 +49,6 @@ object RootfsEnvironmentSnapshot {
         "PROOT_LOADER_32",
         "PROOT_TMP_DIR",
         "PROROOT_TMP_DIR",
+        "PROROOT_RUNTIME_DIR",
     )
 }
