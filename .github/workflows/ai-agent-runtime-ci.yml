@@ -29,6 +29,7 @@ on:
       - main
     paths:
       - "AI Agent/ai-agent-api/**"
+      - "AI Agent/ai-credential/**"
       - "AI Agent/ai-agent-runtime/**"
       - "AI Agent/ai-agent-planner/**"
       - "AI Agent/ai-agent-storage-android/**"
@@ -94,6 +95,7 @@ jobs:
         run: |
           ./gradlew \
             :ai-agent:api:compileKotlin \
+            :ai-agent:credential:compileTestKotlin \
             :ai-agent:chat-model:compileKotlin \
             :ai-agent:chat-runtime:compileKotlin \
             :ai-agent:agent-runtime:compileKotlin \
@@ -115,6 +117,7 @@ jobs:
         run: |
           ./gradlew \
             :ai-agent:api:test \
+            :ai-agent:credential:test \
             :ai-agent:chat-model:test \
             :ai-agent:chat-runtime:test \
             :ai-agent:agent-runtime:test \
