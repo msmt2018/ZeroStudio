@@ -71,9 +71,9 @@ class OpenAiChatModelGateway private constructor(
         } catch (failure: OpenAiProviderException) {
             send(failure.toChatFailure("OPENAI_CHAT_COMPLETIONS"))
         } catch (failure: OpenAiResponsesProviderException) {
-            emit(failure.toChatFailure("OPENAI_RESPONSES"))
+            send(failure.toChatFailure("OPENAI_RESPONSES"))
         } catch (failure: Exception) {
-            emit(
+            send(
                 ChatModelEvent.Failed(
                     code = "OPENAI_ADAPTER_ERROR",
                     message = failure.message ?: "OpenAI adapter failed",
@@ -107,8 +107,8 @@ class OpenAiChatModelGateway private constructor(
         )
         provider.stream(profile, nativeRequest) { event ->
             when (event) {
-                is OpenAiStreamEvent.TextDelta -> emit(ChatModelEvent.TextDelta(event.text))
-                is OpenAiStreamEvent.ReasoningDelta -> emit(ChatModelEvent.ReasoningDelta(event.text))
+                is OpenAiStreamEvent.TextDelta -> send(ChatModelEvent.TextDelta(event.text))
+                is OpenAiStreamEvent.ReasoningDelta -> send(ChatModelEvent.ReasoningDelta(event.text))
                 is OpenAiStreamEvent.ToolCallDelta -> {
                     val state = calls.getOrPut(event.index) { MutableToolCall() }
                     event.id?.let { state.id = it }
@@ -126,10 +126,10 @@ class OpenAiChatModelGateway private constructor(
                         val name = call.name.toString()
                         require(name.isNotBlank()) { "OpenAI streamed a tool call without a function name" }
                         val arguments = parseArguments(call.arguments.toString())
-                        emit(ChatModelEvent.ToolCall(callId, request.agentToolName(name), arguments, callId))
+                        send(ChatModelEvent.ToolCall(callId, request.agentToolName(name), arguments, callId))
                     }
                     usage?.let {
-                        emit(
+                        send(
                             ChatModelEvent.Usage(
                                 inputTokens = it.promptTokens,
                                 outputTokens = it.completionTokens,
@@ -139,7 +139,7 @@ class OpenAiChatModelGateway private constructor(
                             )
                         )
                     }
-                    emit(ChatModelEvent.Completed(finishReason))
+                    send(ChatModelEvent.Completed(finishReason))
                 }
             }
         }
@@ -164,8 +164,8 @@ class OpenAiChatModelGateway private constructor(
         )
         provider.stream(profile, nativeRequest) { event ->
             when (event) {
-                is OpenAiResponsesEvent.TextDelta -> emit(ChatModelEvent.TextDelta(event.text))
-                is OpenAiResponsesEvent.ReasoningDelta -> emit(ChatModelEvent.ReasoningDelta(event.text))
+                is OpenAiResponsesEvent.TextDelta -> send(ChatModelEvent.TextDelta(event.text))
+                is OpenAiResponsesEvent.ReasoningDelta -> send(ChatModelEvent.ReasoningDelta(event.text))
                 is OpenAiResponsesEvent.FunctionCallCompleted -> {
                     completedCalls[event.call.callId] = event.call
                 }
@@ -176,10 +176,10 @@ class OpenAiChatModelGateway private constructor(
                         require(call.callId.isNotBlank() && call.name.isNotBlank()) {
                             "OpenAI Responses returned an incomplete function call"
                         }
-                        emit(ChatModelEvent.ToolCall(call.callId, request.agentToolName(call.name), parseArguments(call.arguments), call.id))
+                        send(ChatModelEvent.ToolCall(call.callId, request.agentToolName(call.name), parseArguments(call.arguments), call.id))
                     }
                     result?.usage?.let {
-                        emit(
+                        send(
                             ChatModelEvent.Usage(
                                 inputTokens = it.inputTokens,
                                 outputTokens = it.outputTokens,
@@ -189,7 +189,7 @@ class OpenAiChatModelGateway private constructor(
                             )
                         )
                     }
-                    emit(ChatModelEvent.Completed(result?.let(::responsesFinishReason)))
+                    send(ChatModelEvent.Completed(result?.let(::responsesFinishReason)))
                 }
                 is OpenAiResponsesEvent.FunctionCallStarted,
                 is OpenAiResponsesEvent.FunctionArgumentsDelta,
