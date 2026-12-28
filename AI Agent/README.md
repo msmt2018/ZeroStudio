@@ -56,3 +56,8 @@ The initial public Kotlin/JVM contracts are in `:ai-agent:api` and `:ai-agent:pr
 - Do not run arbitrary model-generated shell text directly in the Android host process.
 - Do not place provider secrets in prompts, tool outputs, logs or persisted run events.
 - Do not couple core agent execution to Compose, Activity, ViewModel or a specific chat screen.
+
+
+## Native Compose UI
+
+The `:ai-agent:ui` module (`AI Agent/ai-agent-ui`) contains the embedded Material 3 Agent Workbench presentation layer. It depends on presentation contracts and Compose only; the IDE host owns runtime sessions, provider gateways, workspace adapters, and permission policy. See [ai-agent-ui/README.md](ai-agent-ui/README.md) for the current compact chat slice and host integration boundary.
