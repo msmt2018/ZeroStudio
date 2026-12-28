@@ -41,7 +41,10 @@ object TerminalRuntimeBootstrap {
 
     /**
      * Initializes Termux process services exactly once per process.
-     * All blocking filesystem preparation is dispatched to IO.
+     *
+     * Filesystem preparation runs on IO. A failure to prepare the required
+     * apps/termux-app directory is propagated so a later invocation can retry;
+     * the process is never marked initialized after a partial bootstrap.
      */
     suspend fun ensureInitialized(context: Context) {
         if (initialized) return
@@ -69,18 +72,18 @@ object TerminalRuntimeBootstrap {
 
                 if (filesAccessible) {
                     val appsError = TermuxFileUtils.isAppsTermuxAppDirectoryAccessible(true, true)
-                    if (appsError == null) {
-                        TermuxAmSocketServer.setupTermuxAmSocketServer(app)
-                    } else {
-                        Logger.logErrorExtended(
-                            TermuxConstants.TERMUX_APP_NAME,
-                            "Unable to prepare apps/termux-app directory\n$appsError",
-                        )
+                    if (appsError != null) {
+                        val message =
+                            "Unable to prepare apps/termux-app directory\\n$appsError"
+                        Logger.logErrorExtended(TermuxConstants.TERMUX_APP_NAME, message)
+                        throw IllegalStateException(message)
                     }
+
+                    TermuxAmSocketServer.setupTermuxAmSocketServer(app)
                 } else {
                     Logger.logErrorExtended(
                         TermuxConstants.TERMUX_APP_NAME,
-                        "Termux files directory is not accessible\n$filesError",
+                        "Termux files directory is not accessible\\n$filesError",
                     )
                 }
 
