@@ -2,6 +2,8 @@ package com.zerostudio.ai.agent.application
 
 import android.content.Context
 import com.zerostudio.ai.agent.api.AgentTool
+import com.zerostudio.ai.agent.application.workspace.WorkspaceAgentTools
+import com.zerostudio.ai.agent.application.workspace.WorkspaceRootResolver
 import com.zerostudio.ai.agent.api.AgentPermissionGate
 import com.zerostudio.ai.agent.runtime.AgentPermissionAuditSink
 import com.zerostudio.ai.agent.runtime.AgentPermissionProfileStore
@@ -30,6 +32,7 @@ data class AgentApplicationDependencies(
     val permissionProfiles: AgentPermissionProfileStore,
     val permissionAudit: AgentPermissionAuditSink,
     val tools: List<AgentTool> = emptyList(),
+    val workspaceRootResolver: WorkspaceRootResolver? = null,
     val contextSourceProvider: suspend (
         AgentRunRequest,
         List<AgentPlanStep>,
@@ -111,7 +114,9 @@ class AgentRuntimeComponent private constructor(
                 val openedRecoveryStorage = AgentRecoveryStorage.open(appContext, recoveryDatabaseName)
                 recoveryStorage = openedRecoveryStorage
                 val registry = DefaultAgentToolRegistry()
-                dependencies.tools.forEach { tool -> registry.register(tool) }
+                val initialTools = dependencies.tools +
+                    dependencies.workspaceRootResolver?.let { WorkspaceAgentTools(it).all() }.orEmpty()
+                initialTools.forEach { tool -> registry.register(tool) }
                 val permissionGate: AgentPermissionGate = DefaultAgentPermissionGate(
                     profiles = dependencies.permissionProfiles,
                     audit = dependencies.permissionAudit,
