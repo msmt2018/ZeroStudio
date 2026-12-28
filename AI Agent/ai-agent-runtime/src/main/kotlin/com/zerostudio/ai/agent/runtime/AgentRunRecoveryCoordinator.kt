@@ -1,6 +1,7 @@
 package com.zerostudio.ai.agent.runtime
 
 import com.zerostudio.ai.agent.api.AgentRunId
+import com.zerostudio.ai.agent.api.AgentToolRegistry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -99,7 +100,9 @@ class AgentRunRecoveryCoordinator(
             }
 
             val ledger = recoveryStore.invocations(runId)
-            val installedVersions = tools.descriptors().associate { it.id to it.version }
+            val installedVersions = tools.descriptors().associate { descriptor ->
+                descriptor.id to descriptor.version
+            }
             val assessment = AgentRunRecoveryPolicy.assess(
                 checkpoint = checkpoint,
                 invocations = ledger,
