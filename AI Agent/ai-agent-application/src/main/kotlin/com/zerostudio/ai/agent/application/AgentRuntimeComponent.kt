@@ -12,7 +12,7 @@ import com.zerostudio.ai.agent.runtime.DefaultAgentRuntime
 import com.zerostudio.ai.agent.runtime.DefaultAgentToolRegistry
 import com.zerostudio.ai.agent.runtime.AgentContextSource
 import com.zerostudio.ai.agent.runtime.AgentEvidenceCandidate
-import com.zerostudio.ai.agent.runtime.AgentEvaluationEvidence
+import com.zerostudio.ai.agent.planner.AgentEvaluationEvidence
 import com.zerostudio.ai.agent.api.AgentPlanStep
 import com.zerostudio.ai.agent.api.AgentRunRequest
 import com.zerostudio.ai.agent.storage.android.AgentRecoveryStorage
