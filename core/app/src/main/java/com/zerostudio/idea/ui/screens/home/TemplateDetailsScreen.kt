@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -39,7 +38,6 @@ import com.zerostudio.idea.templates.ITemplateWidgetViewProvider
 import com.zerostudio.idea.templates.ProjectTemplate
 import com.zerostudio.idea.templates.ProjectTemplateRecipeResult
 import com.zerostudio.idea.templates.StringParameter
-import com.zerostudio.idea.templates.Template
 import com.zerostudio.idea.templates.impl.ConstraintVerifier
 import com.zerostudio.idea.utils.TemplateRecipeExecutor
 import com.zerostudio.idea.viewmodel.MainViewModel
@@ -72,7 +70,8 @@ fun TemplateDetailsScreen(
       Spacer(Modifier.height(1.dp))
     }
 
-    if (template == null) {
+    val selectedTemplate = template
+    if (selectedTemplate == null) {
       Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -84,7 +83,6 @@ fun TemplateDetailsScreen(
       return@Column
     }
 
-    val selectedTemplate = template
     if (selectedTemplate !is ProjectTemplate) {
       Text(
         "当前模板类型暂不支持项目创建。",
