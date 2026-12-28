@@ -88,6 +88,8 @@ jobs:
           path: |
             terminal/runtime/build/reports/tests/
             terminal/runtime/build/test-results/
+            terminal/emulator/build/reports/tests/
+            terminal/emulator/build/test-results/
             core/rootfs-catalog/build/reports/tests/
             core/rootfs-catalog/build/test-results/
           if-no-files-found: warn
