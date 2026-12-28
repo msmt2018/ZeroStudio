@@ -1,7 +1,10 @@
 package com.zerostudio.idea.terminal.ui.screens.terminal
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.zerostudio.idea.terminal.ui.components.SessionTabBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zerostudio.idea.terminal.ui.screens.settings.TerminalSettingsViewModel
 import com.zerostudio.idea.terminal.terminal.TerminalSession
@@ -41,7 +50,10 @@ import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysL
 import com.zerostudio.idea.terminal.ui.screens.terminal.virtualkeys.VirtualKeysView
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Reusable terminal page. The host does not need to be an Activity and the Screen
@@ -58,6 +70,15 @@ fun TerminalApplicationScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val settings by settingsViewModel.state.collectAsState()
+    val context = LocalContext.current
+    val backgroundImage by produceState<ImageBitmap?>(null, settings.customBackgroundName) {
+        value = withContext(Dispatchers.IO) {
+            val imageFile = File(context.filesDir, "background")
+            if (imageFile.isFile && imageFile.canRead()) {
+                runCatching { BitmapFactory.decodeFile(imageFile.absolutePath)?.asImageBitmap() }.getOrNull()
+            } else null
+        }
+    }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             if (effect == TerminalUiEffect.ExitRequested) onExitRequested()
@@ -70,7 +91,16 @@ fun TerminalApplicationScreen(
         modifier = modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        Column(
+        Box(Modifier.fillMaxSize()) {
+            backgroundImage?.let { image ->
+                Image(
+                    bitmap = image,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().alpha(settings.wallTransparency),
+                )
+            }
+            Column(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -143,11 +173,12 @@ fun TerminalApplicationScreen(
                         session = selectedSession.session,
                         fontSizeSp = settings.terminalFontSize.toFloat(),
                         customFontName = settings.customFontName,
+                        backgroundImageVisible = backgroundImage != null,
                         client = selectedSession.client,
                         modifier = Modifier.fillMaxWidth().weight(1f),
                     )
                     if (settings.virtualKeys) {
-                        TerminalVirtualKeys(selectedSession.session, selectedSession.client)
+                        TerminalVirtualKeys(selectedSession.session, selectedSession.client, settings.blackTextColor)
                     }
                     selectedSession.exitStatus?.let { status ->
                         Text(
@@ -194,6 +225,7 @@ fun TerminalApplicationScreen(
 
             state.error?.let { error ->
                 Text(error, color = MaterialTheme.colorScheme.error)
+            }
             }
         }
     }
@@ -301,8 +333,9 @@ private val DEFAULT_TERMINAL_VIRTUAL_KEYS = """
 private fun TerminalVirtualKeys(
     session: TerminalSession,
     client: com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalClient,
+    blackTextColor: Boolean,
 ) {
-    val buttonTextColor = MaterialTheme.colorScheme.onSurface.toArgb()
+    val buttonTextColor = (if (blackTextColor) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White).toArgb()
     val buttonActiveTextColor = MaterialTheme.colorScheme.onPrimaryContainer.toArgb()
     val buttonBackgroundColor = MaterialTheme.colorScheme.surfaceContainer.toArgb()
     val buttonActiveBackgroundColor = MaterialTheme.colorScheme.primaryContainer.toArgb()
