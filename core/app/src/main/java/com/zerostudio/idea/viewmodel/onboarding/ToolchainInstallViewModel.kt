@@ -364,7 +364,7 @@ class ToolchainInstallViewModel(application: Application) : AndroidViewModel(app
           it.state == WorkInfo.State.ENQUEUED ||
           it.state == WorkInfo.State.BLOCKED
       }
-      ?: infos?.maxByOrNull(WorkInfo::getRunAttemptCount)
+      ?: infos?.maxByOrNull { it.runAttemptCount }
       ?: return
 
     val active = workInfo.state == WorkInfo.State.RUNNING ||
