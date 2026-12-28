@@ -92,18 +92,33 @@ public final class TermuxRuntimePaths {
     }
 
     @NonNull
+    public static String getTmpDirPath(@NonNull Context context) {
+        return new File(getPrefixDirPath(context), "tmp").getAbsolutePath();
+    }
+
+    @NonNull
+    public static String getBinDirPath(@NonNull Context context) {
+        return new File(getPrefixDirPath(context), "bin").getAbsolutePath();
+    }
+
+    @NonNull
+    public static String getLibDirPath(@NonNull Context context) {
+        return new File(getPrefixDirPath(context), "lib").getAbsolutePath();
+    }
+
+    @NonNull
     public static String getTmpDirPath() {
-        return new File(getPrefixDirPath(), "tmp").getAbsolutePath();
+        return getTmpDirPath(requireContext());
     }
 
     @NonNull
     public static String getBinDirPath() {
-        return new File(getPrefixDirPath(), "bin").getAbsolutePath();
+        return getBinDirPath(requireContext());
     }
 
     @NonNull
     public static String getLibDirPath() {
-        return new File(getPrefixDirPath(), "lib").getAbsolutePath();
+        return getLibDirPath(requireContext());
     }
 
     @NonNull
