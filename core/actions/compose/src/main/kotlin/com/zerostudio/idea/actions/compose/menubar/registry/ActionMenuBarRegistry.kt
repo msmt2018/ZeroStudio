@@ -41,7 +41,7 @@ class DefaultActionMenuBarRegistry : ActionMenuBarRegistry {
         val token: Long
         synchronized(lock) {
             check(!closed) { "ActionMenuBarRegistry is closed" }
-            require(definition.id !in entries) {
+            check(definition.id !in entries) {
                 "A menu with ID '${definition.id}' is already registered"
             }
             token = Math.incrementExact(nextToken).also { nextToken = it }

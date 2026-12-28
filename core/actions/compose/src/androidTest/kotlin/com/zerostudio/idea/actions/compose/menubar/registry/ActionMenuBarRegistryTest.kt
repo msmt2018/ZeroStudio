@@ -63,6 +63,20 @@ class ActionMenuBarRegistryTest {
     }
 
     @Test
+    fun staleRegistrationHandleCannotRemoveLaterContributionWithSameId() {
+        val registry = DefaultActionMenuBarRegistry()
+        val originalHandle = registry.register(definition("file", title = "Original"))
+        assertTrue(registry.unregister(ActionMenuBarMenuId("file")))
+
+        val replacement = definition("file", title = "Replacement")
+        registry.register(replacement)
+        originalHandle.close()
+
+        assertEquals(replacement, registry.find(replacement.id))
+        registry.close()
+    }
+
+    @Test
     fun unregisterReturnsWhetherAnEntryWasRemoved() {
         val registry = DefaultActionMenuBarRegistry()
         val menu = definition("file")
