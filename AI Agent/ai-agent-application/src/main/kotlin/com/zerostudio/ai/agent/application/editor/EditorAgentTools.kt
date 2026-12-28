@@ -28,6 +28,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
@@ -319,7 +321,7 @@ class EditorAgentTools(
         ): JsonObject = buildJsonObject {
             put("type", "object")
             put("properties", properties)
-            put("required", JsonArray(required.map(::JsonPrimitive)))
+            put("required", JsonArray(required.map { JsonPrimitive(it) }))
             put("additionalProperties", false)
         }
 
