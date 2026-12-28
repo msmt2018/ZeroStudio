@@ -1,11 +1,15 @@
 package com.zerostudio.idea.actions.compose.menubar.components
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuId
 import com.zerostudio.idea.actions.core.model.ActionContextId
@@ -83,6 +87,53 @@ class ActionMenuBarTest {
         composeRule.onNodeWithText("Deep menu content").assertIsDisplayed()
     }
 
+    @Test
+    fun rendersTextStatusTextFieldAndCustomComposeEntries() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("view"),
+            title = "View",
+            tree = ActionTreeDefinition(id = ActionTreeId("tests.menu.view"), children = emptyList()),
+        )
+        val input = mutableStateOf("")
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.view"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = emptyList(),
+            failures = emptyList(),
+        )
+        val entries = listOf(
+            ActionMenuBarAuxiliaryEntry.Text(
+                nodeId = ActionNodeId("view.text"), text = "Display options", order = 10,
+            ),
+            ActionMenuBarAuxiliaryEntry.Status(
+                nodeId = ActionNodeId("view.status"), text = "Renderer ready",
+                tone = ActionMenuBarAuxiliaryEntry.Status.Tone.SUCCESS, order = 20,
+            ),
+            ActionMenuBarAuxiliaryEntry.TextField(
+                nodeId = ActionNodeId("view.filter"), value = input.value,
+                onValueChange = { input.value = it }, label = "Search", order = 30,
+            ),
+            ActionMenuBarAuxiliaryEntry.Custom(
+                nodeId = ActionNodeId("view.custom"), content = { Text("Custom slot") }, order = 40,
+            ),
+        )
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu), snapshots = mapOf(menu to snapshot),
+                    auxiliaryEntries = mapOf(menu.id to entries), onAction = { _, _ -> },
+                )
+            }
+        }
+        composeRule.onNodeWithText("View").performClick()
+        composeRule.onNodeWithText("Display options").assertIsDisplayed()
+        composeRule.onNodeWithText("Renderer ready").assertIsDisplayed()
+        composeRule.onNodeWithText("Search").performTextInput("terminal")
+        composeRule.onNodeWithText("Custom slot").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals("terminal", input.value) }
+    }
     @Test
     fun clickingTheActiveRootMenuClosesItsPopup() {
         val menu = ActionMenuBarMenuDefinition(
