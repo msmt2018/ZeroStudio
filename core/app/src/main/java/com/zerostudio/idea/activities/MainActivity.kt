@@ -165,11 +165,6 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
     setContent {
       val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
-      val hostState = if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
-        onboardingHostViewModel.uiState.collectAsStateWithLifecycle().value
-      } else {
-        null
-      }
       val currentScreen by viewModel.currentScreen.observeAsState(MainViewModel.SCREEN_MAIN)
       val legacyContainerId = remember { View.generateViewId() }
       val homeScreen = remember(this, viewModel) {
@@ -206,10 +201,11 @@ class MainActivity : EdgeToEdgeIDEActivity() {
             destination = startup.destination,
             loading = { StartupLoadingScreen() },
             onboarding = {
+              val hostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
               OnboardingFlowScreen(
                 setupViewModel = setupViewModel,
                 terminalViewModel = terminalViewModel,
-                hostState = hostState ?: return@OnboardingFlowScreen,
+                hostState = hostState,
                 onFinish = onboardingHostViewModel::completeSetup,
                 onExit = { finish() },
                 onClearCompletionError = onboardingHostViewModel::clearCompletionError
