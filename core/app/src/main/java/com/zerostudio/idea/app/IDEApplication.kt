@@ -43,6 +43,7 @@ import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.resources.localization.LocaleProvider
 import com.zerostudio.idea.utils.RecyclableObjectPool
+import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths
 import com.zerostudio.idea.utils.flashError
 import dagger.hilt.android.HiltAndroidApp
 import kotlin.system.exitProcess
@@ -98,6 +99,7 @@ class IDEApplication : BaseApplication() {
 
     instance = this
     super.onCreate()
+    TermuxRuntimePaths.initialize(applicationContext)
 
     // ChatAI's Koin graph and QuickJS native runtime are owned by
     // RikkaHubRuntime and are started when a ChatAI entry point is opened.
