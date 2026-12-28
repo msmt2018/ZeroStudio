@@ -40,3 +40,21 @@ Tool side effects remain behind `AgentPermissionGate`; this module does not bypa
 expose provider secrets, or run tools itself. Close is idempotent and releases the runtime before
 closing its backing databases. The host must not close the component while runs are expected to
 continue.
+
+## Workspace read tools
+
+When the host has an active workspace identity, it can provide
+`WorkspaceRootResolver` through `AgentApplicationDependencies.workspaceRootResolver`.
+The component then registers three read-only tools before runtime recovery:
+
+- `workspace.list`: bounded directory listing (maximum 100 entries).
+- `workspace.read_file`: reads UTF-8 content through the IDE `FileManager`, so an open editor
+  buffer is preferred over stale disk contents; maximum 256 KiB.
+- `workspace.search`: case-insensitive literal search with depth, file-count, per-file byte,
+  aggregate byte, and result limits.
+
+All tools require `workspace.read`, validate the exact workspace identity, reject absolute and
+escaping paths, canonicalize existing targets, and skip symbolic links. They are read-only:
+write/patch operations are not registered because the current project/file APIs do not expose a
+verified document transaction contract. SAF-backed workspace resolution must be supplied by a
+future provider adapter rather than coercing a document URI into a filesystem path.
