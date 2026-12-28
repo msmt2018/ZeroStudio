@@ -49,7 +49,12 @@ class DataStoreInstallationStateRepository(
     val partialMetadata =
       existing.schemaVersion > 0 ||
         existing.phase != InstallationPhase.NOT_INITIALIZED ||
+        existing.onboarding.currentStepId != null ||
+        existing.onboarding.requiredStepIds.isNotEmpty() ||
         existing.onboarding.completedStepIds.isNotEmpty() ||
+        existing.onboarding.toolchainSelection != null ||
+        existing.integrity.metadataValid ||
+        existing.integrity.requiredComponentsRegistered ||
         existing.lastFailure != null
 
     val legacyState = if (partialMetadata) {
