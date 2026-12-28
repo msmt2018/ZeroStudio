@@ -185,7 +185,9 @@ class ProotBackend(
         const val LINKER_32 = "/system/bin/linker"
         val RESERVED = setOf(
             "TERMIX_PREFIX", "TERMIX_ROOTFS_ID", "TERMIX_ROOTFS_RUNTIME", "NATIVE_LIB_DIR",
-            "LINKER", "PROOT_LOADER", "PROOT_TMP_DIR", "TERMIX_GUEST_SHELL", "TERMIX_ROOTFS_WORKDIR",
+            "LINKER", "NATIVE_LIB_DIR", "PKG_PATH", "PROOT_LOADER", "PROOT_LOADER_32",
+            "PROOT_TMP_DIR", "PROROOT_TMP_DIR", "PROROOT_RUNTIME_DIR",
+            "TERMIX_GUEST_SHELL", "TERMIX_ROOTFS_WORKDIR",
         )
     }
 }
