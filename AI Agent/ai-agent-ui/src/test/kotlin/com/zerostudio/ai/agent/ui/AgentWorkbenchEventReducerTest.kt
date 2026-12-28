@@ -127,6 +127,36 @@ class AgentWorkbenchEventReducerTest {
     }
 
     @Test
+    fun snapshotReconnectReplaysFromSequenceOneAndPreservesUserPrompts() {
+        val runSnapshot = snapshot(sequence = 8)
+        val current = AgentWorkbenchUiState(
+            activeRunId = runSnapshot.runId,
+            lastEventSequence = 8,
+            hasSequenceGap = true,
+            messages = listOf(
+                AgentWorkbenchMessage.User(id = "user-1", text = "Inspect this project"),
+                AgentWorkbenchMessage.Assistant(id = "assistant-run-1", text = "partial output"),
+                AgentWorkbenchMessage.Assistant(id = "warning-run-1-4", text = "old warning"),
+            ),
+        )
+
+        val replay = AgentWorkbenchEventReducer.replayFromSnapshot(runSnapshot, current)
+        val firstEvent = AgentWorkbenchEventReducer.reduce(
+            replay,
+            envelope(1, AgentEvent.AssistantDelta("replayed output")),
+        )
+
+        assertEquals(0L, replay.lastEventSequence)
+        assertFalse(replay.hasSequenceGap)
+        assertEquals(listOf("user-1"), replay.messages.map { it.id })
+        assertEquals(1L, firstEvent.lastEventSequence)
+        assertEquals(
+            "replayed output",
+            (firstEvent.messages.last() as AgentWorkbenchMessage.Assistant).text,
+        )
+    }
+
+    @Test
     fun eventsFromAnotherRunAreIgnored() {
         val initial = AgentWorkbenchEventReducer.fromSnapshot(snapshot(sequence = 0))
         val foreign = AgentEventEnvelope(
