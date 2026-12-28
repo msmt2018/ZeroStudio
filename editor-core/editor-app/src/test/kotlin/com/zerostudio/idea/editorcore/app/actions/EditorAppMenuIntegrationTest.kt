@@ -4,6 +4,8 @@ import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.compose.menubar.registry.DefaultActionMenuBarRegistry
 import com.zerostudio.idea.editorcore.app.BottomTool
 import com.zerostudio.idea.editorcore.app.IdeState
+import com.zerostudio.idea.editorcore.app.LeftTool
+import com.zerostudio.idea.editorcore.app.RightTool
 import com.zerostudio.idea.actions.core.execution.ActionDispatchResult
 import com.zerostudio.idea.actions.core.execution.ActionExecutionDispatchers
 import com.zerostudio.idea.actions.core.execution.ActionExecutionRequest
@@ -102,18 +104,32 @@ class EditorAppMenuIntegrationTest {
     }
 
     @Test
-    fun viewCommandsToggleAdaptiveToolWindows() {
+    fun viewCommandsSelectRequestedToolBeforeOpeningAndToggleWhenAlreadySelected() {
         val state = IdeState()
 
+        state.leftTool = LeftTool.COMMIT
+        EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW.reduceInto(state, expanded = true)
+        assertEquals(LeftTool.PROJECT, state.leftTool)
+        assertTrue(state.leftExpanded)
         EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW.reduceInto(state, expanded = true)
         assertTrue(!state.leftExpanded)
+
+        state.rightTool = RightTool.PULL_REQUESTS
         EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = true)
+        assertEquals(RightTool.AI, state.rightTool)
         assertTrue(state.rightExpanded)
+        EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = true)
+        assertTrue(!state.rightExpanded)
+
         EditorAppMenuCommand.TOGGLE_BOTTOM_TOOL_WINDOW.reduceInto(state, expanded = true)
         assertTrue(state.bottomExpanded)
 
+        state.leftTool = LeftTool.BRANCHES
+        state.rightTool = RightTool.PIPELINES
         EditorAppMenuCommand.TOGGLE_PROJECT_TOOL_WINDOW.reduceInto(state, expanded = false)
         EditorAppMenuCommand.TOGGLE_AI_TOOL_WINDOW.reduceInto(state, expanded = false)
+        assertEquals(LeftTool.PROJECT, state.leftTool)
+        assertEquals(RightTool.AI, state.rightTool)
         assertTrue(state.leftOpen)
         assertTrue(state.rightOpen)
     }
