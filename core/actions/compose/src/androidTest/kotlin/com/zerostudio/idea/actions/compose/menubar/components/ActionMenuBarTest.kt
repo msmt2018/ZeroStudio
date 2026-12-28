@@ -1,0 +1,124 @@
+package com.zerostudio.idea.actions.compose.menubar.components
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuId
+import com.zerostudio.idea.actions.core.model.ActionContextId
+import com.zerostudio.idea.actions.core.model.ActionNodeId
+import com.zerostudio.idea.actions.core.model.ActionRevision
+import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
+import com.zerostudio.idea.actions.core.tree.ActionTreeSnapshot
+import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+
+class ActionMenuBarTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun nestedSubmenusCascadeWithoutReplacingTheirParentMenu() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("file"),
+            title = "File",
+            tree = ActionTreeDefinition(
+                id = ActionTreeId("tests.menu.file"),
+                children = emptyList(),
+            ),
+        )
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.file"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = listOf(
+                ResolvedActionTreeNode.Submenu(
+                    id = ActionNodeId("file.export"),
+                    title = "Export",
+                    enabled = true,
+                    children = listOf(
+                        ResolvedActionTreeNode.Submenu(
+                            id = ActionNodeId("file.export.formats"),
+                            title = "Formats",
+                            enabled = true,
+                            children = listOf(
+                                ResolvedActionTreeNode.Header(
+                                    id = ActionNodeId("file.export.formats.header"),
+                                    title = "Deep menu content",
+                                    order = 0,
+                                ),
+                            ),
+                            order = 0,
+                        ),
+                    ),
+                    order = 0,
+                ),
+            ),
+            failures = emptyList(),
+        )
+
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu),
+                    snapshots = mapOf(menu to snapshot),
+                    onAction = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("File").performClick()
+        composeRule.onNodeWithText("Export").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("Formats").assertIsDisplayed().performClick()
+
+        composeRule.onNodeWithText("Export").assertIsDisplayed()
+        composeRule.onNodeWithText("Formats").assertIsDisplayed()
+        composeRule.onNodeWithText("Deep menu content").assertIsDisplayed()
+    }
+
+    @Test
+    fun clickingTheActiveRootMenuClosesItsPopup() {
+        val menu = ActionMenuBarMenuDefinition(
+            id = ActionMenuBarMenuId("edit"),
+            title = "Edit",
+            tree = ActionTreeDefinition(
+                id = ActionTreeId("tests.menu.edit"),
+                children = emptyList(),
+            ),
+        )
+        val snapshot = ActionTreeSnapshot(
+            treeId = ActionTreeId("tests.menu.edit"),
+            contextId = ActionContextId("tests.context"),
+            contextRevision = ActionRevision(0L),
+            registryVersion = 0L,
+            nodes = listOf(
+                ResolvedActionTreeNode.Header(
+                    id = ActionNodeId("edit.header"),
+                    title = "Edit actions",
+                    order = 0,
+                ),
+            ),
+            failures = emptyList(),
+        )
+        composeRule.setContent {
+            MaterialTheme {
+                ActionMenuBar(
+                    menus = listOf(menu),
+                    snapshots = mapOf(menu to snapshot),
+                    onAction = { _, _ -> },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Edit").performClick()
+        composeRule.onNodeWithText("Edit actions").assertIsDisplayed()
+        composeRule.onNodeWithText("Edit").performClick()
+        composeRule.onNodeWithText("Edit actions").assertDoesNotExist()
+    }
+}
