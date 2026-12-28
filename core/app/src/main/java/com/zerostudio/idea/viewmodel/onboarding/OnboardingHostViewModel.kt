@@ -199,7 +199,7 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
     }
   }
 
-  suspend fun confirmToolchainSelection(options: ToolchainInstallOptions) {
+  suspend fun confirmToolchainSelection(options: ToolchainInstallOptions): Boolean {
     val selection = OnboardingToolchainSelection(
       jdkVersion = options.jdkVersion,
       sdkApi = options.sdkApi,
@@ -211,15 +211,25 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
       applyNdkFix = options.applyNdkFix,
       applyCmakePatch = options.applyCmakePatch
     )
-    val updated = withContext(Dispatchers.IO) {
-      installationRepository.confirmToolchainSelection(selection)
-    }
-    _uiState.update {
-      it.copy(
-        currentStepId = updated.onboarding.currentStepId,
-        toolchainSelection = updated.onboarding.toolchainSelection
-      )
-    }
+    return runCatching {
+      withContext(Dispatchers.IO) {
+        installationRepository.confirmToolchainSelection(selection)
+      }
+    }.onSuccess { updated ->
+      _uiState.update {
+        it.copy(
+          currentStepId = updated.onboarding.currentStepId,
+          toolchainSelection = updated.onboarding.toolchainSelection,
+          completionError = null
+        )
+      }
+    }.onFailure { failure ->
+      _uiState.update {
+        it.copy(
+          completionError = failure.message ?: "无法保存工具链配置，请重试。"
+        )
+      }
+    }.isSuccess
   }
 
   fun clearCompletionError() {
