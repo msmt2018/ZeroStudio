@@ -119,7 +119,7 @@ class TerminalSessionEnvironmentFactory(context: Context) {
         base["RISH_APPLICATION_ID"] = appContext.packageName
         base["PKG_PATH"] = appContext.applicationInfo.sourceDir
 
-        val guestEnvironment = mapGuestEnvironment(
+        val guestEnvironment = mapTerminalGuestEnvironmentPaths(
             environment = base,
             appFilesDirectory = appFilesDirectory,
             appPrefixDirectory = appPrefixDirectory,
@@ -133,48 +133,6 @@ class TerminalSessionEnvironmentFactory(context: Context) {
             workingDirectory = guestHome,
             environmentFile = environmentFile,
         )
-    }
-
-    private fun mapGuestEnvironment(
-        environment: Map<String, String>,
-        appFilesDirectory: File,
-        appPrefixDirectory: File,
-        developmentEnvironmentDirectory: File,
-        localDirectory: File,
-    ): Map<String, String> {
-        val mappings = listOf(
-            developmentEnvironmentDirectory to "/opt/zerostudio",
-            localDirectory to "/opt/zerostudio/local",
-            appFilesDirectory to "/opt/zerostudio/prefix",
-            appPrefixDirectory to "/opt/zerostudio",
-        )
-        val mapped = LinkedHashMap<String, String>(environment.size)
-        environment.forEach { (key, value) ->
-            mapped[key] = value.split(File.pathSeparator).joinToString(File.pathSeparator) { segment ->
-                val mapping = mappings.firstOrNull { (host, _) ->
-                    segment == host.absolutePath ||
-                        segment.startsWith(host.absolutePath + File.separator)
-                }
-                if (mapping == null) {
-                    segment
-                } else {
-                    mapping.second + segment.removePrefix(mapping.first.absolutePath)
-                        .replace(File.separatorChar, '/')
-                }
-            }
-        }
-        mapped["TERMIX_PREFIX"] = "/opt/zerostudio"
-        mapped["ANDROIDIDE_TERMINAL_PREFIX"] = "/opt/zerostudio"
-        mapped["ANDROIDIDE_TERMINAL_BIN_DIR"] = "/opt/zerostudio/local/bin"
-        mapped["ANDROIDIDE_TERMINAL_LIB_DIR"] = "/opt/zerostudio/local/lib"
-        mapped["ANDROIDIDE_TERMINAL_LD_LIBRARY_PATH"] = "/opt/zerostudio/local/lib"
-        mapped["ANDROIDIDE_TERMINAL_INSTALLER_LD_LIBRARY_PATH"] =
-            "/opt/zerostudio/prefix:/opt/zerostudio/local/lib"
-        mapped["ANDROIDIDE_DEV_ENV_HOME"] = "/opt/zerostudio"
-        mapped["ANDROIDIDE_SDKMAN_DIR"] = "/opt/zerostudio/sdkman"
-        mapped["SDKMAN_DIR"] = "/opt/zerostudio/sdkman"
-        mapped["SDKMAN_INIT_SCRIPT"] = "/opt/zerostudio/sdkman/bin/sdkman-init.sh"
-        return mapped
     }
 
     private fun resolveShell(defaultShell: Int): String {
@@ -209,3 +167,46 @@ class TerminalSessionEnvironmentFactory(context: Context) {
             }
     }
 }
+
+internal fun mapTerminalGuestEnvironmentPaths(
+    environment: Map<String, String>,
+    appFilesDirectory: File,
+    appPrefixDirectory: File,
+    developmentEnvironmentDirectory: File,
+    localDirectory: File,
+): Map<String, String> {
+    val mappings = listOf(
+        developmentEnvironmentDirectory to "/opt/zerostudio",
+        localDirectory to "/opt/zerostudio/local",
+        appFilesDirectory to "/opt/zerostudio/prefix",
+        appPrefixDirectory to "/opt/zerostudio",
+    )
+    val mapped = LinkedHashMap<String, String>(environment.size)
+    environment.forEach { (key, value) ->
+        mapped[key] = value.split(File.pathSeparator).joinToString(File.pathSeparator) { segment ->
+            val mapping = mappings.firstOrNull { (host, _) ->
+                segment == host.absolutePath ||
+                    segment.startsWith(host.absolutePath + File.separator)
+            }
+            if (mapping == null) {
+                segment
+            } else {
+                mapping.second + segment.removePrefix(mapping.first.absolutePath)
+                    .replace(File.separatorChar, '/')
+            }
+        }
+    }
+    mapped["TERMIX_PREFIX"] = "/opt/zerostudio"
+    mapped["ANDROIDIDE_TERMINAL_PREFIX"] = "/opt/zerostudio"
+    mapped["ANDROIDIDE_TERMINAL_BIN_DIR"] = "/opt/zerostudio/local/bin"
+    mapped["ANDROIDIDE_TERMINAL_LIB_DIR"] = "/opt/zerostudio/local/lib"
+    mapped["ANDROIDIDE_TERMINAL_LD_LIBRARY_PATH"] = "/opt/zerostudio/local/lib"
+    mapped["ANDROIDIDE_TERMINAL_INSTALLER_LD_LIBRARY_PATH"] =
+        "/opt/zerostudio/prefix:/opt/zerostudio/local/lib"
+    mapped["ANDROIDIDE_DEV_ENV_HOME"] = "/opt/zerostudio"
+    mapped["ANDROIDIDE_SDKMAN_DIR"] = "/opt/zerostudio/sdkman"
+    mapped["SDKMAN_DIR"] = "/opt/zerostudio/sdkman"
+    mapped["SDKMAN_INIT_SCRIPT"] = "/opt/zerostudio/sdkman/bin/sdkman-init.sh"
+    return mapped
+}
+
