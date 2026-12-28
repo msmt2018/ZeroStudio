@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -37,11 +38,11 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.R
+import com.zerostudio.idea.resources.R as ResourcesR
 import com.zerostudio.idea.activities.editor.EditorActivityKt
 import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
 import com.zerostudio.idea.fragments.TemplateDetailsFragment
 import com.zerostudio.idea.fragments.TemplateListFragment
-import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
 import com.zerostudio.idea.startup.bootstrap.StartupDestination
 import com.zerostudio.idea.startup.bootstrap.StartupViewModel
 import com.zerostudio.idea.ui.onboarding.OnboardingFlowScreen
@@ -78,7 +79,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
       val uri = result.data?.data ?: return@registerForActivityResult
       val pickedDirectory = DocumentFile.fromTreeUri(this, uri)
       if (pickedDirectory == null || !pickedDirectory.exists()) {
-        flashError(R.string.err_invalid_data_by_intent)
+        flashError(ResourcesR.string.err_invalid_data_by_intent)
         return@registerForActivityResult
       }
 
@@ -93,19 +94,19 @@ class MainActivity : EdgeToEdgeIDEActivity() {
         ANDROID_DOCUMENTS_AUTHORITY -> {
           val segments = documentId.split(':')
           if (segments.size < 2 || segments[0] != "primary") {
-            flashError(R.string.msg_select_from_primary_storage)
+            flashError(ResourcesR.string.msg_select_from_primary_storage)
             return@registerForActivityResult
           }
           File(Environment.getExternalStorageDirectory(), segments.drop(1).joinToString(":"))
         }
         else -> {
-          flashError(getString(R.string.err_authority_not_allowed, authority))
+          flashError(getString(ResourcesR.string.err_authority_not_allowed, authority))
           return@registerForActivityResult
         }
       }
 
       if (!directory.isDirectory) {
-        flashError(R.string.err_invalid_data_by_intent)
+        flashError(ResourcesR.string.err_invalid_data_by_intent)
         return@registerForActivityResult
       }
       directoryCallback?.invoke(directory)
@@ -245,7 +246,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
       directoryPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
     } catch (failure: Exception) {
       directoryCallback = null
-      flashError(getString(R.string.msg_dir_picker_failed, failure.message))
+      flashError(getString(ResourcesR.string.msg_dir_picker_failed, failure.message))
     }
   }
 
