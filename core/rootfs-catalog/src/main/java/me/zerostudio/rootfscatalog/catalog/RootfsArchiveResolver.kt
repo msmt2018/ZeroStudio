@@ -22,6 +22,29 @@ data class RootfsArchiveDescriptor(
 )
 
 object RootfsArchiveResolver {
+    /**
+     * Resolves a SHA-256 entry from a standard GNU/BSD-style checksum manifest.
+     * Only an exact archive basename match is accepted; a digest for another
+     * archive in the same directory must never be reused.
+     */
+    fun resolveSha256(manifest: String, archiveFileName: String): String? {
+        if (archiveFileName.isBlank()) return null
+        return manifest.lineSequence()
+            .mapNotNull { rawLine ->
+                val line = rawLine.trim()
+                if (line.isEmpty() || line.startsWith("#")) return@mapNotNull null
+                val parts = line.split(Regex("\\s+"), limit = 2)
+                if (parts.size != 2) return@mapNotNull null
+                val listedName = parts[1].trim().removePrefix("*").substringAfterLast('/')
+                val digest = parts[0].trim()
+                digest.takeIf {
+                    listedName == archiveFileName &&
+                        it.matches(Regex("[a-fA-F0-9]{64}"))
+                }
+            }
+            .firstOrNull()
+    }
+
     private val architecturePattern =
         Regex("(?i)(?:^|[^a-z0-9])(arm64|armhf|amd64|i386|riscv64|loong64|ppc64el|powerpc|s390x)(?:[^a-z0-9]|$)")
 
