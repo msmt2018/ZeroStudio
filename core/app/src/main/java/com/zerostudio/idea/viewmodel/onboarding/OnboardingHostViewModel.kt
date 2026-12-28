@@ -28,7 +28,7 @@ import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
 import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
-import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
+import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import kotlinx.coroutines.Dispatchers
@@ -201,22 +201,18 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
         title = appContext.getString(R.string.title_unsupported_user),
         message = appContext.getString(
           com.zerostudio.idea.resources.R.string.bootstrap_error_not_primary_user_message,
-          MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false)
+          MarkdownUtils.getMarkdownCodeForString(TermuxRuntimePaths.getPrefixDirPath(appContext), false)
         )
       )
     }
 
-    val expectedFilesDir = TermuxConstants.TERMUX_FILES_DIR_PATH
-    val actualFilesDir = appContext.filesDir.absolutePath.replace(
-      "^/data/user/0/".toRegex(),
-      "/data/data/"
-    )
-    if (PackageUtils.isAppInstalledOnExternalStorage(appContext) && expectedFilesDir != actualFilesDir) {
+    val runtimeFilesDir = TermuxRuntimePaths.getFilesDirectory(appContext)
+    if (!runtimeFilesDir.isDirectory || !runtimeFilesDir.canRead() || !runtimeFilesDir.canWrite()) {
       return OnboardingBlockingError(
-        title = appContext.getString(com.zerostudio.idea.resources.R.string.title_install_location_error),
+        title = appContext.getString(R.string.title_unsupported_install_location),
         message = appContext.getString(
           com.zerostudio.idea.resources.R.string.bootstrap_error_installed_on_portable_sd,
-          MarkdownUtils.getMarkdownCodeForString(TermuxConstants.TERMUX_PREFIX_DIR_PATH, false)
+          MarkdownUtils.getMarkdownCodeForString(runtimeFilesDir.absolutePath, false)
         )
       )
     }
