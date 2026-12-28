@@ -35,6 +35,10 @@ dependencies {
   implementation(project(":editor-core:sora-editor"))
   implementation(project(":editor-core:editor-core"))
 
+  // Editor App menu contributions reuse the shared Actions Core runtime and Compose host.
+  implementation(project(":core:actions:core"))
+  implementation(project(":core:actions:compose"))
+
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.bundles.compose)
   implementation(libs.androidx.compose.foundation)
