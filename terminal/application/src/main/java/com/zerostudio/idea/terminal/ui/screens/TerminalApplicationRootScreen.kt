@@ -21,6 +21,7 @@ private object TerminalApplicationRoutes {
 @Composable
 fun TerminalApplicationRootScreen(
     viewModel: TerminalApplicationViewModel,
+    onExitRequested: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
@@ -32,6 +33,7 @@ fun TerminalApplicationRootScreen(
         composable(TerminalApplicationRoutes.TERMINAL) {
             TerminalApplicationScreen(
                 viewModel = viewModel,
+                onExitRequested = onExitRequested,
                 onOpenSettings = {
                     navController.navigate(TerminalApplicationRoutes.SETTINGS) {
                         launchSingleTop = true
