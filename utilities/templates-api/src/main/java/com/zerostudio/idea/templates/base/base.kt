@@ -69,40 +69,63 @@ internal const val ANDROIDIDE_KEY_LAST_SAVE_LOCATION = "last_save_location"
 @PublishedApi
 internal fun getLastSaveLocation(context: Context?): String {
   val androidideFile = Environment.ANDROIDIDE
-  if (androidideFile?.exists() == true) {
+  if (androidideFile?.isFile == true) {
     try {
       val props = java.util.Properties()
       androidideFile.inputStream().use { props.load(it) }
       val savedLocation = props.getProperty(ANDROIDIDE_KEY_LAST_SAVE_LOCATION)
-      if (savedLocation != null && File(savedLocation).exists()) {
+      if (savedLocation != null && File(savedLocation).isDirectory) {
         return savedLocation
       }
-    } catch (e: Exception) {
-      e.printStackTrace()
+    } catch (failure: Exception) {
+      Log.w("TemplatePreferences", "Unable to read the last project location", failure)
     }
   }
   return Environment.PROJECTS_DIR.absolutePath
 }
 
-/** Save the last save location to androidide.properties */
+/**
+ * Persist the last project location only when a project-creation recipe is prepared.
+ * Template catalog construction must not perform filesystem writes.
+ */
 @PublishedApi
 internal fun saveLastSaveLocation(context: Context?, location: String) {
   val androidideFile = Environment.ANDROIDIDE ?: return
+  val parent = androidideFile.parentFile ?: return
+  val temporaryFile = File(parent, androidideFile.name + ".tmp")
   try {
-    val props = java.util.Properties()
-
-    // Load existing properties if file exists
-    if (androidideFile.exists()) {
-      androidideFile.inputStream().use { props.load(it) }
+    if (!parent.exists() && !parent.mkdirs() && !parent.isDirectory) {
+      throw java.io.IOException(
+        "Unable to create template configuration directory: ${parent.absolutePath}"
+      )
     }
 
-    // Update the location
+    val props = java.util.Properties()
+    if (androidideFile.isFile) {
+      androidideFile.inputStream().use { props.load(it) }
+    }
     props.setProperty(ANDROIDIDE_KEY_LAST_SAVE_LOCATION, location)
 
-    // Save back to file
-    androidideFile.outputStream().use { props.store(it, "AndroidCS Configuration") }
-  } catch (e: Exception) {
-    e.printStackTrace()
+    temporaryFile.outputStream().buffered().use { output ->
+      props.store(output, "ZeroStudio Project Configuration")
+      output.flush()
+    }
+
+    if (!temporaryFile.renameTo(androidideFile)) {
+      androidideFile.outputStream().buffered().use { output ->
+        temporaryFile.inputStream().buffered().use { input -> input.copyTo(output) }
+        output.flush()
+      }
+      if (!temporaryFile.delete()) {
+        Log.w(
+          "TemplatePreferences",
+          "Unable to remove temporary configuration file: ${temporaryFile.absolutePath}"
+        )
+      }
+    }
+  } catch (failure: Exception) {
+    temporaryFile.delete()
+    Log.w("TemplatePreferences", "Unable to persist the last project location", failure)
   }
 }
 
@@ -224,7 +247,8 @@ inline fun baseProject(
             SpinnerWidget(cmakeVersion),
         )
 
-        saveLastSaveLocation(context, saveLocation.value)
+        // Persist the selected path only when the project recipe is prepared.
+        
 
         // Setup the required properties before executing the recipe
         preRecipe = {
