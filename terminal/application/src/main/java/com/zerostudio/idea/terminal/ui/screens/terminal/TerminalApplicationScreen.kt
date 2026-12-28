@@ -75,7 +75,11 @@ fun TerminalApplicationScreen(
         value = withContext(Dispatchers.IO) {
             val imageFile = File(context.filesDir, "background")
             if (imageFile.isFile && imageFile.canRead()) {
-                runCatching { decodeTerminalBackground(imageFile) }.getOrNull()
+                try {
+                    decodeTerminalBackground(imageFile)
+                } catch (_: Exception) {
+                    null
+                }
             } else null
         }
     }
@@ -263,7 +267,6 @@ fun TerminalApplicationScreen(
 
 }
 
-@Composable
 private fun decodeTerminalBackground(file: File): ImageBitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.absolutePath, bounds)
