@@ -771,7 +771,13 @@ public final class TerminalSession extends TerminalOutput {
             if (screenChanged) notifyScreenUpdate();
 
             if (msg.what == MSG_PROCESS_EXITED) {
-                TerminalEmulator emulator = mEmulator;
+                TerminalEmulator emulator;
+                synchronized (TerminalSession.this) {
+                    // Startup and rollback are serialized on this monitor. Waiting here
+                    // prevents an early process-exit callback from being lost while the
+                    // emulator and its I/O workers are still being published.
+                    emulator = mEmulator;
+                }
                 if (emulator == null) return;
                 int exitCode = (Integer) msg.obj;
                 cleanupResources(exitCode);
