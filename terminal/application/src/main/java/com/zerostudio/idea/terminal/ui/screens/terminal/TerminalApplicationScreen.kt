@@ -429,6 +429,7 @@ private fun decodeTerminalBackground(file: File): ImageBitmap? {
     return BitmapFactory.decodeFile(file.absolutePath, options)?.asImageBitmap()
 }
 
+@Composable
 private fun RootfsSelector(
     items: List<InstalledRootfs>,
     selectedId: String?,
