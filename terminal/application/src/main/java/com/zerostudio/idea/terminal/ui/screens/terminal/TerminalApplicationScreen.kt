@@ -49,6 +49,7 @@ import com.zerostudio.idea.terminal.runtime.ui.RuntimeEmbeddedTerminalView
 @Composable
 fun TerminalApplicationScreen(
     viewModel: TerminalApplicationViewModel,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.state.collectAsState()
@@ -67,11 +68,16 @@ fun TerminalApplicationScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text("Terminal", style = MaterialTheme.typography.titleLarge)
-                TextButton(
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onOpenSettings) {
+                        Text("Settings")
+                    }
+                    TextButton(
                     onClick = viewModel::startSession,
                     enabled = state.selectedRootfs != null && !state.loading && !state.starting &&\n                        (!state.requiresRootConsent || state.rootAccessConfirmed),
-                ) {
-                    Text(if (state.sessions.isEmpty()) "Start session" else "New session +")
+                    ) {
+                        Text(if (state.sessions.isEmpty()) "Start session" else "New session +")
+                    }
                 }
             }
 
