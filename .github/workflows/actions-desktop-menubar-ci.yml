@@ -83,6 +83,7 @@ jobs:
     env:
       ZEROSTUDIO_SKIP_NYX: "true"
       GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx5g"
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
