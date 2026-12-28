@@ -66,6 +66,8 @@ jobs:
           ./gradlew \
             :terminal:runtime:compileDebugKotlin \
             :terminal:runtime:compileDebugUnitTestKotlin \
+            :terminal:emulator:compileDebugJavaWithJavac \
+            :terminal:emulator:compileDebugUnitTestJavaWithJavac \
             :core:rootfs-catalog:compileDebugKotlin \
             :core:rootfs-catalog:compileDebugUnitTestKotlin \
             --stacktrace --console=plain --no-daemon --max-workers=2
@@ -74,6 +76,7 @@ jobs:
         run: |
           ./gradlew \
             :terminal:runtime:testDebugUnitTest \
+            :terminal:emulator:testDebugUnitTest \
             :core:rootfs-catalog:testDebugUnitTest \
             --stacktrace --console=plain --no-daemon --max-workers=2
 
