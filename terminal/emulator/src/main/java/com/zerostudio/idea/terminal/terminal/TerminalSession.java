@@ -368,6 +368,7 @@ public final class TerminalSession extends TerminalOutput {
         mShellPid = -1;
         mShellExitStatus = 127;
         mEmulator = null;
+        mMainThreadHandler.removeMessages(MSG_NEW_INPUT);
         mMainThreadHandler.removeMessages(MSG_PROCESS_EXITED);
 
         mTerminalToProcessIOQueue.close();
@@ -692,12 +693,17 @@ public final class TerminalSession extends TerminalOutput {
             int bytesRead;
             boolean screenChanged = false;
             while ((bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false)) > 0) {
-                mEmulator.append(mReceiveBuffer, bytesRead);
-                screenChanged = true;
+                TerminalEmulator emulator = mEmulator;
+                if (emulator != null) {
+                    emulator.append(mReceiveBuffer, bytesRead);
+                    screenChanged = true;
+                }
             }
             if (screenChanged) notifyScreenUpdate();
 
             if (msg.what == MSG_PROCESS_EXITED) {
+                TerminalEmulator emulator = mEmulator;
+                if (emulator == null) return;
                 int exitCode = (Integer) msg.obj;
                 cleanupResources(exitCode);
 
