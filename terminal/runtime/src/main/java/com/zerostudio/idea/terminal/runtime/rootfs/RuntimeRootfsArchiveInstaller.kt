@@ -5,7 +5,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
-import android.system.Os
+import java.nio.file.StandardCopyOption
 
 enum class RuntimeRootfsInstallStage { DOWNLOADING, DOWNLOADING_CHECKSUM, VERIFYING, EXTRACTING, INITIALIZING, INSTALLED }
 
@@ -326,7 +326,12 @@ class RuntimeRootfsArchiveInstaller(
             // Replace the journal atomically so a crash observes either the old
             // PREPARED state or the new COMMITTED state, never an absent journal.
             try {
-                Os.rename(temporary.absolutePath, marker.absolutePath)
+                Files.move(
+                    temporary.toPath(),
+                    marker.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             } catch (failure: Exception) {
                 throw IOException("Unable to atomically persist Rootfs activation journal", failure)
             }
