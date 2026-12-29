@@ -13,7 +13,7 @@ The manager deliberately does not store bearer tokens in serialized configuratio
 
 ## Official SDK integration
 
-McpSdkProtocolConnector uses io.modelcontextprotocol:kotlin-sdk:0.16.0. The SDK owns JSON-RPC framing, initialize/initialized handshake, protocol-version negotiation, capability checks, request correlation, and transport message processing.
+McpSdkProtocolConnector uses io.modelcontextprotocol:kotlin-sdk:0.16.0. The SDK owns JSON-RPC framing, initialize/initialized handshake, protocol-version compatibility validation, capability checks, request correlation, and transport message processing. SDK 0.16.0 does not expose the server-selected protocol version after the handshake, so the Agent snapshot leaves that field null instead of incorrectly reporting the client-requested version.
 
 Implemented transports:
 
