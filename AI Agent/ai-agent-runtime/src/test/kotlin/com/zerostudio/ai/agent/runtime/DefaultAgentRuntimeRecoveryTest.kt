@@ -1,6 +1,8 @@
 package com.zerostudio.ai.agent.runtime
 
 import com.zerostudio.ai.agent.api.*
+import com.zerostudio.ai.agent.planner.AgentEvaluationEvidence
+import com.zerostudio.ai.agent.planner.ConservativeAgentEvaluator
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import kotlinx.coroutines.CoroutineScope
@@ -142,6 +144,15 @@ class DefaultAgentRuntimeRecoveryTest {
             store = runStore,
             recoveryStore = checkpointStore,
             recoveryLeaseMillis = 30_000L,
+            evaluator = ConservativeAgentEvaluator(),
+            evaluationEvidenceProvider = { _, _ ->
+                listOf(AgentEvaluationEvidence(
+                    evidenceId = "recovery-build-verification",
+                    description = "Recovery test verification passed",
+                    verified = true,
+                    source = "recovery-test-verifier",
+                ))
+            },
             contextSourceProvider = { _, _ ->
                 listOf(
                     AgentContextSource(
