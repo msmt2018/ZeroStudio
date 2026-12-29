@@ -166,8 +166,10 @@ class RuntimeRootfsArchiveInstaller(
                     check(backupDirectory.renameTo(linuxDirectory)) {
                         "Committed Rootfs is missing and the previous Rootfs could not be restored"
                     }
-                } else if (linuxDirectory.exists()) {
-                    backupDirectory.deleteRecursively()
+                } else if (linuxDirectory.exists() && backupDirectory.exists()) {
+                    check(backupDirectory.deleteRecursively() || !backupDirectory.exists()) {
+                        "Committed Rootfs is active but its previous backup could not be cleaned"
+                    }
                 }
             }
 
@@ -197,9 +199,8 @@ class RuntimeRootfsArchiveInstaller(
                 output.write(state.toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
-            if (marker.exists()) check(marker.delete()) {
-                "Unable to replace Rootfs activation journal"
-            }
+            // Replace the journal atomically so a crash observes either the old
+            // PREPARED state or the new COMMITTED state, never an absent journal.
             check(temporary.renameTo(marker)) {
                 "Unable to persist Rootfs activation journal"
             }
@@ -224,9 +225,8 @@ class RuntimeRootfsArchiveInstaller(
                 output.write("$sourceKey:${archive.length()}".toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
-            if (marker.exists()) check(marker.delete()) {
-                "Unable to replace Rootfs download completion marker"
-            }
+            // renameTo maps to an atomic same-filesystem rename on Android/Linux;
+            // do not delete the previous marker first, or a process death would leave a gap.
             check(temporary.renameTo(marker)) {
                 "Unable to persist Rootfs download completion marker"
             }
