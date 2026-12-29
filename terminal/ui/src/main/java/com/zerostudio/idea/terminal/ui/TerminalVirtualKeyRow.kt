@@ -15,12 +15,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.zerostudio.idea.terminal.emulator.adapter.RuntimeTerminalViewClient
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 
 @Composable
 internal fun TerminalVirtualKeyRow(
     session: TerminalSession,
-    viewClient: TerminalUiViewClient,
+    viewClient: RuntimeTerminalViewClient,
     modifier: Modifier = Modifier,
 ) {
     var control by remember(session) { mutableStateOf(false) }
