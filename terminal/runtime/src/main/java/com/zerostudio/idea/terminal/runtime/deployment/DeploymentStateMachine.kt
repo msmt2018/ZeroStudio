@@ -149,6 +149,7 @@ class DeploymentStateMachine(
             DeploymentPhase.PREPARING to setOf(
                 DeploymentPhase.PREPARING,
                 DeploymentPhase.DOWNLOADING_ROOTFS,
+                DeploymentPhase.VERIFYING_ROOTFS,
             ),
             DeploymentPhase.DOWNLOADING_ROOTFS to setOf(
                 DeploymentPhase.DOWNLOADING_ROOTFS,
