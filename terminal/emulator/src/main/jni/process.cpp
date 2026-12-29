@@ -203,6 +203,11 @@ Java_com_zerostudio_idea_terminal_terminal_ProcessJNI_createPipeSubprocess(
         return nullptr;
     }
 
+    const long configuredMaxFd = sysconf(_SC_OPEN_MAX);
+    const int closeFdLimit = configuredMaxFd > 0 && configuredMaxFd < 65536
+        ? static_cast<int>(configuredMaxFd)
+        : 65536;
+
     const pid_t pid = fork();
     if (pid < 0) {
         const int error = errno;
@@ -232,6 +237,9 @@ Java_com_zerostudio_idea_terminal_terminal_ProcessJNI_createPipeSubprocess(
         }
 
         childCloseAfterDup(inputPipe, outputPipe, errorPipe, readyPipe);
+        for (int descriptor = STDERR_FILENO + 1; descriptor < closeFdLimit; ++descriptor) {
+            close(descriptor);
+        }
 
         if (chdir(workingDirectory.get()) != 0) {
             dprintf(STDERR_FILENO, "chdir(%s) failed: %s\n", workingDirectory.get(), strerror(errno));
