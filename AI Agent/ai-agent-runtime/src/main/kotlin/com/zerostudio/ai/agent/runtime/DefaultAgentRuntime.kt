@@ -629,10 +629,6 @@ class DefaultAgentRuntime(
                 awaitResume(runId)
                 updateStatus(runId, AgentRunStatus.OBSERVING)
                 if (requestedCalls.isEmpty()) {
-                    val assistantSummary = assistantParts
-                        .filterIsInstance<ChatMessagePart.Text>()
-                        .joinToString("") { it.text }
-                        .takeIf(String::isNotBlank)
                     val evidence = evidencePipeline?.verify(
                         evidenceCandidateProvider(request, activePlan),
                     )?.accepted ?: evaluationEvidenceProvider(request, activePlan)
