@@ -104,7 +104,7 @@ class TerminalUiController(context: Context) : Closeable {
                     installed to options
                 }
                 runtime.connect()
-                val backends = runtime.listBackends().map { it.id.value }.ifEmpty { listOf("proot") }
+                val backends = runtime.listBackends().map { it.id.persistedValue }.ifEmpty { listOf("proot") }
                 mutableState.value = mutableState.value.copy(
                     isLoading = false,
                     installedRootfs = data.first,
