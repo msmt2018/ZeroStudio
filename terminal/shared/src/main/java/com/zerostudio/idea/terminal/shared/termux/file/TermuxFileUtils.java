@@ -1,5 +1,6 @@
 package com.zerostudio.idea.terminal.shared.termux.file;
 
+import static com.zerostudio.idea.terminal.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR_PATH;
 
 import android.content.Context;
 import android.os.Environment;
@@ -16,7 +17,6 @@ import com.zerostudio.idea.terminal.shared.termux.shell.command.environment.Term
 import com.zerostudio.idea.terminal.shared.shell.command.runner.app.AppShell;
 import com.zerostudio.idea.terminal.shared.android.AndroidUtils;
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants;
-import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths;
 import com.zerostudio.idea.terminal.shared.termux.TermuxUtils;
 
 import java.io.File;
@@ -53,10 +53,10 @@ public class TermuxFileUtils {
      */
     public static String getExpandedTermuxPath(String path) {
         if (path != null && !path.isEmpty()) {
-            path = path.replaceAll("^\\$PREFIX$", TermuxRuntimePaths.getPrefixDirPath());
-            path = path.replaceAll("^\\$PREFIX/", TermuxRuntimePaths.getPrefixDirPath() + "/");
-            path = path.replaceAll("^~/$", TermuxRuntimePaths.getHomeDirPath());
-            path = path.replaceAll("^~/", TermuxRuntimePaths.getHomeDirPath() + "/");
+            path = path.replaceAll("^\\$PREFIX$", TermuxConstants.TERMUX_PREFIX_DIR_PATH);
+            path = path.replaceAll("^\\$PREFIX/", TermuxConstants.TERMUX_PREFIX_DIR_PATH + "/");
+            path = path.replaceAll("^~/$", TermuxConstants.TERMUX_HOME_DIR_PATH);
+            path = path.replaceAll("^~/", TermuxConstants.TERMUX_HOME_DIR_PATH + "/");
         }
 
         return path;
@@ -87,8 +87,8 @@ public class TermuxFileUtils {
      */
     public static String getUnExpandedTermuxPath(String path) {
         if (path != null && !path.isEmpty()) {
-            path = path.replaceAll("^" + Pattern.quote(TermuxRuntimePaths.getPrefixDirPath()) + "/", "\\$PREFIX/");
-            path = path.replaceAll("^" + Pattern.quote(TermuxRuntimePaths.getHomeDirPath()) + "/", "~/");
+            path = path.replaceAll("^" + Pattern.quote(TermuxConstants.TERMUX_PREFIX_DIR_PATH) + "/", "\\$PREFIX/");
+            path = path.replaceAll("^" + Pattern.quote(TermuxConstants.TERMUX_HOME_DIR_PATH) + "/", "~/");
         }
 
         return path;
@@ -125,7 +125,7 @@ public class TermuxFileUtils {
      * @return Returns the allowed path if it {@code path} is under it, otherwise {@link TermuxConstants#TERMUX_FILES_DIR_PATH}.
      */
     public static String getMatchedAllowedTermuxWorkingDirectoryParentPathForPath(String path) {
-        if (path == null || path.isEmpty()) return TermuxRuntimePaths.getFilesDirPath();
+        if (path == null || path.isEmpty()) return TermuxConstants.TERMUX_FILES_DIR_PATH;
 
         if (path.startsWith(TermuxConstants.TERMUX_STORAGE_HOME_DIR_PATH + "/")) {
             return TermuxConstants.TERMUX_STORAGE_HOME_DIR_PATH;
@@ -134,7 +134,7 @@ public class TermuxFileUtils {
         } else if (path.startsWith("/sdcard/")) {
             return "/sdcard";
         } else {
-            return TermuxRuntimePaths.getFilesDirPath();
+            return TermuxConstants.TERMUX_FILES_DIR_PATH;
         }
     }
 
@@ -255,24 +255,17 @@ public class TermuxFileUtils {
      * or validating permissions failed, otherwise {@code null}.
      */
     public static Error isTermuxFilesDirectoryAccessible(@NonNull final Context context, boolean createDirectoryIfMissing, boolean setMissingPermissions) {
-        final String filesDirPath = TermuxRuntimePaths.getFilesDirPath(context);
-        final java.io.File filesDirectory = TermuxRuntimePaths.getFilesDirectory(context);
+        if (createDirectoryIfMissing)
+            context.getFilesDir();
 
-        if (createDirectoryIfMissing && !filesDirectory.isDirectory()
-            && !filesDirectory.mkdirs() && !filesDirectory.isDirectory()) {
-            return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(
-                "termux files directory", filesDirPath);
-        }
-
-        if (!FileUtils.directoryFileExists(filesDirPath, true))
-            return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError(
-                "termux files directory", filesDirPath);
+        if (!FileUtils.directoryFileExists(TermuxConstants.TERMUX_FILES_DIR_PATH, true))
+            return FileUtilsErrno.ERRNO_FILE_NOT_FOUND_AT_PATH.getError("termux files directory", TermuxConstants.TERMUX_FILES_DIR_PATH);
 
         if (setMissingPermissions)
-            FileUtils.setMissingFilePermissions("termux files directory", filesDirPath,
+            FileUtils.setMissingFilePermissions("termux files directory", TermuxConstants.TERMUX_FILES_DIR_PATH,
                 FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS);
 
-        return FileUtils.checkMissingFilePermissions("termux files directory", filesDirPath,
+        return FileUtils.checkMissingFilePermissions("termux files directory", TermuxConstants.TERMUX_FILES_DIR_PATH,
             FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS, false);
     }
 
@@ -292,35 +285,10 @@ public class TermuxFileUtils {
      * or validating permissions failed, otherwise {@code null}.
      */
     public static Error isTermuxPrefixDirectoryAccessible(boolean createDirectoryIfMissing, boolean setMissingPermissions) {
-        return FileUtils.validateDirectoryFileExistenceAndPermissions(
-            "termux prefix directory",
-            TermuxRuntimePaths.getPrefixDirPath(),
-            null,
-            createDirectoryIfMissing,
-            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS,
-            setMissingPermissions,
-            true,
-            false,
-            false
-        );
-    }
-
-    public static Error isTermuxPrefixDirectoryAccessible(
-        @NonNull Context context,
-        boolean createDirectoryIfMissing,
-        boolean setMissingPermissions
-    ) {
-        return FileUtils.validateDirectoryFileExistenceAndPermissions(
-            "termux prefix directory",
-            TermuxRuntimePaths.getPrefixDirPath(context),
-            null,
-            createDirectoryIfMissing,
-            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS,
-            setMissingPermissions,
-            true,
-            false,
-            false
-        );
+           return FileUtils.validateDirectoryFileExistenceAndPermissions("termux prefix directory", TermuxConstants.TERMUX_PREFIX_DIR_PATH,
+                null, createDirectoryIfMissing,
+                FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS, setMissingPermissions, true,
+                false, false);
     }
 
     /**
@@ -335,35 +303,10 @@ public class TermuxFileUtils {
      * or validating permissions failed, otherwise {@code null}.
      */
     public static Error isTermuxPrefixStagingDirectoryAccessible(boolean createDirectoryIfMissing, boolean setMissingPermissions) {
-        return FileUtils.validateDirectoryFileExistenceAndPermissions(
-            "termux prefix staging directory",
-            TermuxRuntimePaths.getStagingPrefixDirPath(),
-            null,
-            createDirectoryIfMissing,
-            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS,
-            setMissingPermissions,
-            true,
-            false,
-            false
-        );
-    }
-
-    public static Error isTermuxPrefixStagingDirectoryAccessible(
-        @NonNull Context context,
-        boolean createDirectoryIfMissing,
-        boolean setMissingPermissions
-    ) {
-        return FileUtils.validateDirectoryFileExistenceAndPermissions(
-            "termux prefix staging directory",
-            TermuxRuntimePaths.getStagingPrefixDirPath(context),
-            null,
-            createDirectoryIfMissing,
-            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS,
-            setMissingPermissions,
-            true,
-            false,
-            false
-        );
+        return FileUtils.validateDirectoryFileExistenceAndPermissions("termux prefix staging directory", TermuxConstants.TERMUX_STAGING_PREFIX_DIR_PATH,
+            null, createDirectoryIfMissing,
+            FileUtils.APP_WORKING_DIRECTORY_PERMISSIONS, setMissingPermissions, true,
+            false, false);
     }
 
     /**
@@ -390,7 +333,7 @@ public class TermuxFileUtils {
      */
     public static boolean isTermuxPrefixDirectoryEmpty() {
         Error error = FileUtils.validateDirectoryFileEmptyOrOnlyContainsSpecificFiles("termux prefix",
-            TermuxRuntimePaths.getPrefixDirPath(), TermuxConstants.TERMUX_PREFIX_DIR_IGNORED_SUB_FILES_PATHS_TO_CONSIDER_AS_EMPTY, true);
+            TERMUX_PREFIX_DIR_PATH, TermuxConstants.TERMUX_PREFIX_DIR_IGNORED_SUB_FILES_PATHS_TO_CONSIDER_AS_EMPTY, true);
         if (error == null)
             return true;
 
@@ -406,14 +349,11 @@ public class TermuxFileUtils {
      * @return Returns the markdown {@link String}.
      */
     public static String getTermuxFilesStatMarkdownString(@NonNull final Context context) {
-        Context termuxPackageContext = context.getApplicationContext();
+        Context termuxPackageContext = TermuxUtils.getTermuxPackageContext(context);
+        if (termuxPackageContext == null) return null;
 
-        // Resolve the embedded runtime's files directory from its owning application context.
-        String filesDir = TermuxRuntimePaths.getFilesDirPath(termuxPackageContext);
-        String prefixDir = TermuxRuntimePaths.getPrefixDirPath(termuxPackageContext);
-        String homeDir = TermuxRuntimePaths.getHomeDirPath(termuxPackageContext);
-        String stagingPrefixDir = TermuxRuntimePaths.getStagingPrefixDirPath(termuxPackageContext);
-        String binDir = TermuxRuntimePaths.getBinDirPath(termuxPackageContext);
+        // Also ensures that termux files directory is created if it does not already exist
+        String filesDir = termuxPackageContext.getFilesDir().getAbsolutePath();
 
         // Build script
         StringBuilder statScript = new StringBuilder();
@@ -422,12 +362,16 @@ public class TermuxFileUtils {
             .append("/system/bin/ls -lhdZ")
             .append(" '/data/data'")
             .append(" '/data/user/0'")
-            .append(" '" + termuxPackageContext.getApplicationInfo().dataDir + "'")
+            .append(" '" + TermuxConstants.TERMUX_INTERNAL_PRIVATE_APP_DATA_DIR_PATH + "'")
+            .append(" '/data/user/0/" + TermuxConstants.TERMUX_PACKAGE_NAME + "'")
+            .append(" '" + TermuxConstants.TERMUX_FILES_DIR_PATH + "'")
             .append(" '" + filesDir + "'")
-            .append(" '" + stagingPrefixDir + "'")
-            .append(" '" + prefixDir + "'")
-            .append(" '" + homeDir + "'")
-            .append(" '" + binDir + "/login'")
+            .append(" '/data/user/0/" + TermuxConstants.TERMUX_PACKAGE_NAME + "/files'")
+            .append(" '/data/user/" + TermuxConstants.TERMUX_PACKAGE_NAME + "/files'")
+            .append(" '" + TermuxConstants.TERMUX_STAGING_PREFIX_DIR_PATH + "'")
+            .append(" '" + TermuxConstants.TERMUX_PREFIX_DIR_PATH + "'")
+            .append(" '" + TermuxConstants.TERMUX_HOME_DIR_PATH + "'")
+            .append(" '" + TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/login'")
             .append(" 2>&1")
             .append("\necho; echo 'mount info:'\n")
             .append("/system/bin/grep -E '( /data )|( /data/data )|( /data/user/[0-9]+ )' /proc/self/mountinfo 2>&1 | /system/bin/grep -v '/data_mirror' 2>&1");
@@ -459,7 +403,7 @@ public class TermuxFileUtils {
         // Build markdown output
         StringBuilder markdownString = new StringBuilder();
         markdownString.append("## ").append(TermuxConstants.TERMUX_APP_NAME).append(" Files Info\n\n");
-        AndroidUtils.appendPropertyToMarkdown(markdownString,"TERMUX_REQUIRED_FILES_DIR_PATH ($PREFIX)", filesDir);
+        AndroidUtils.appendPropertyToMarkdown(markdownString,"TERMUX_REQUIRED_FILES_DIR_PATH ($PREFIX)", TermuxConstants.TERMUX_FILES_DIR_PATH);
         AndroidUtils.appendPropertyToMarkdown(markdownString,"ANDROID_ASSIGNED_FILES_DIR_PATH", filesDir);
         markdownString.append("\n\n").append(MarkdownUtils.getMarkdownCodeForString(statOutput.toString(), true));
         markdownString.append("\n##\n");

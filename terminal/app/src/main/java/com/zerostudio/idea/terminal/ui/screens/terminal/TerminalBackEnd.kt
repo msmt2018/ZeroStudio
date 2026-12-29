@@ -7,9 +7,8 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.lifecycle.lifecycleScope
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import com.blankj.utilcode.util.ClipboardUtils
+import com.blankj.utilcode.util.KeyboardUtils
 import com.zerostudio.idea.terminal.crashhandler.CrashHandler
 import com.zerostudio.idea.terminal.libcommons.child
 import com.zerostudio.idea.terminal.libcommons.createFileIfNot
@@ -253,7 +252,7 @@ class TerminalBackEnd(val terminal: TerminalView,val activity: MainActivity) : T
     
     private fun showSoftInput() {
         terminal.requestFocus()
-        WindowInsetsControllerCompat(activity.window, terminal).show(WindowInsetsCompat.Type.ime())
+        KeyboardUtils.showSoftInput(terminal)
     }
 
     private fun generateUniqueSessionId(existingIds: List<String>): String {

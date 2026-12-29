@@ -91,9 +91,7 @@ buildscript {
     maven("https://maven-central.storage-download.googleapis.com/maven2/")
     mavenCentral()
   }
-  dependencies {
-    classpath(libs.logging.logback.core)
-  }
+  dependencies { classpath(libs.logging.logback.core) }
 }
 
 android {
@@ -230,7 +228,6 @@ configurations.all {
 }
 
 dependencies {
-  implementation(libs.androidx.datastore.preferences)
   baselineProfile(projects.core.app.baselineprofile)
   implementation(libs.androidx.profileinstaller)
   implementation(libs.androidx.work.ktx)
@@ -413,7 +410,6 @@ dependencies {
   implementation(projects.modules.zeroSymbolInputV2Compose)
   implementation(projects.core.git)
   implementation(projects.core.layoutEditor)
-  implementation(project(":terminal:app"))
   implementation(projects.core.chatai.app)
   // QuickJS 原生库 —— IDEApplication.onCreate() 调用 QuickJSLoader.init() 加载 .so,
   // chatai 模块 (highlight/common/search) 虽然用 api(libs.quickjs) 声明,

@@ -30,8 +30,8 @@ import androidx.lifecycle.lifecycleScope
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import com.zerostudio.idea.terminal.terminal.TerminalSession
-import com.zerostudio.idea.ui.components.terminal.RuntimeEmbeddedTerminalClient
-import com.zerostudio.idea.ui.components.terminal.RuntimeEmbeddedTerminalView
+import com.zerostudio.idea.ui.onboarding.RuntimeEmbeddedTerminalClient
+import com.zerostudio.idea.ui.onboarding.RuntimeEmbeddedTerminalView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

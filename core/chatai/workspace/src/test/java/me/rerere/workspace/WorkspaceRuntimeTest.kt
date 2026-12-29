@@ -8,6 +8,44 @@ import org.junit.Test
 
 class WorkspaceRuntimeTest {
     @Test
+    fun workspaceCanUseTheExistingTerminalRootfsCatalogDirectory() {
+        val base = Files.createTempDirectory("workspace-deployment").toFile()
+        val linuxSystem = File(base, "LinuxSystem")
+        val deploymentWorkspaces = File(linuxSystem, ".deployment-workspaces")
+        val manager = WorkspaceManager(
+            baseDir = deploymentWorkspaces,
+            linuxRootProvider = { rootfsId, _ -> File(linuxSystem, rootfsId) },
+        )
+
+        val rootfsId = "ubuntu-noble-arm64"
+        manager.ensureWorkspace(rootfsId)
+
+        assertEquals(
+            File(linuxSystem, rootfsId).canonicalFile,
+            manager.linuxDir(rootfsId).canonicalFile,
+        )
+        assertEquals(
+            File(deploymentWorkspaces, "$rootfsId/files").canonicalFile,
+            manager.filesDir(rootfsId).canonicalFile,
+        )
+        assertEquals(
+            File(deploymentWorkspaces, "$rootfsId/tmp").canonicalFile,
+            manager.tempDir(rootfsId).canonicalFile,
+        )
+    }
+
+    @Test
+    fun defaultWorkspaceKeepsTheNestedLinuxDirectory() {
+        val base = Files.createTempDirectory("workspace-default").toFile()
+        val manager = WorkspaceManager(baseDir = base)
+
+        assertEquals(
+            File(base, "ubuntu-noble-arm64/linux").canonicalFile,
+            manager.linuxDir("ubuntu-noble-arm64").canonicalFile,
+        )
+    }
+
+    @Test
     fun chrootLaunchContainsSharedMountsEnvironmentAndCleanup() {
         val temp = Files.createTempDirectory("workspace-runtime").toFile()
         try {

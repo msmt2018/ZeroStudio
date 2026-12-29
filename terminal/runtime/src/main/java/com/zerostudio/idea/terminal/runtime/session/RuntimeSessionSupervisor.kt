@@ -97,6 +97,7 @@ class RuntimeSessionSupervisor(
     private val pendingCleanup = ConcurrentHashMap.newKeySet<String>()
     private val mutableSessions = MutableStateFlow<List<RuntimeSessionSnapshot>>(emptyList())
     private val closed = AtomicBoolean(false)
+    private val shutdownCompletion = kotlinx.coroutines.CompletableDeferred<Unit>()
     @Volatile private var ptyController: RuntimePtyController? = null
 
     override suspend fun start(
@@ -790,20 +791,35 @@ class RuntimeSessionSupervisor(
         mutableSessions.value = recordStore.list().map(RuntimeSessionRecord::toSnapshot)
     }
 
+    /**
+     * Starts shutdown once and exposes its completion to Android Service owners.
+     * The Rootfs lease is retained until every process exit and resource close is confirmed.
+     */
+    suspend fun closeAndJoin() {
+        close()
+        shutdownCompletion.await()
+    }
+
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         scope.launch {
-            operationMutex.withLock {
-                active.values.toList().forEach { session ->
-                    runCatching { stop(session, "Runtime supervisor is shutting down") }
+            try {
+                operationMutex.withLock {
+                    active.values.toList().forEach { session ->
+                        runCatching { stop(session, "Runtime supervisor is shutting down") }
+                    }
                 }
+                // Do not tear down the supervisor while a guest process may still
+                // access its Rootfs. Monitors release leases only after confirmed exit.
+                while (active.isNotEmpty() || pendingCleanup.isNotEmpty()) {
+                    delay(100L)
+                }
+                shutdownCompletion.complete(Unit)
+                scope.cancel()
+            } catch (error: Throwable) {
+                shutdownCompletion.completeExceptionally(error)
+                throw error
             }
-            // Do not tear down the supervisor while a guest process may still
-            // access its Rootfs. Monitors release leases only after confirmed exit.
-            while (active.isNotEmpty() || pendingCleanup.isNotEmpty()) {
-                delay(100L)
-            }
-            scope.cancel()
         }
     }
 

@@ -12,7 +12,7 @@ import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.UbuntuRootfsCatalog
 import com.zerostudio.idea.terminal.rootfs.RootfsArtifact
 import com.zerostudio.idea.terminal.rootfs.RootfsInstaller
-import com.zerostudio.idea.terminal.runtime.api.RootfsRuntimeBackend
+import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.settings.Settings
 import java.io.File
 

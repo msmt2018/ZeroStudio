@@ -15,6 +15,8 @@ class ProotShellRunner(
     private val nativeLibraryDir: File,
     private val extraBindMounts: List<WorkspaceBindMount> = emptyList(),
     private val patcher: RootfsPatcher = RootfsPatcher(),
+    private val prootExecutableName: String = PROOT_EXEC,
+    private val loaderName: String = PROOT_LOADER,
 ) : WorkspaceShellRunner {
     override fun execute(context: WorkspaceShellContext): WorkspaceCommandResult {
         if (!context.linuxDir.hasUsableRootfs()) {
@@ -25,8 +27,8 @@ class ProotShellRunner(
             )
         }
 
-        val proot = File(nativeLibraryDir, PROOT_EXEC)
-        val loader = File(nativeLibraryDir, PROOT_LOADER)
+        val proot = File(nativeLibraryDir, prootExecutableName)
+        val loader = File(nativeLibraryDir, loaderName)
         if (!proot.isFile) {
             return WorkspaceCommandResult(
                 exitCode = 127,

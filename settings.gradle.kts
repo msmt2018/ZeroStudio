@@ -245,7 +245,7 @@ include(
     ":logging:logsender",
     ":logging:logger-bundle",
     ":terminal:am",
-    ":terminal:app",
+    ":terminal:application",
     ":terminal:components",
     ":terminal:emulator",
     ":terminal:shared",

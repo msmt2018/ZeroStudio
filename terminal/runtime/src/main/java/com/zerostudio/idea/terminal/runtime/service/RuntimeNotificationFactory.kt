@@ -39,22 +39,18 @@ internal object RuntimeNotificationFactory {
                 ?.getString(NOTIFICATION_ACTIVITY_META_DATA)
                 ?.takeIf(String::isNotBlank)
         }.getOrNull()
-        val defaultActivity = if (channelId == DEPLOYMENT_CHANNEL_ID) {
-            "com.zerostudio.idea.activities.MainActivity"
-        } else {
-            "com.zerostudio.idea.activities.TerminalRuntimeActivity"
-        }
-        val targetActivity = configuredActivity ?: defaultActivity
-        val action = if (channelId == DEPLOYMENT_CHANNEL_ID) {
-            "com.zerostudio.idea.action.OPEN_DEPLOYMENT"
-        } else {
-            "com.zerostudio.idea.action.OPEN_TERMINAL"
+        val targetActivity = configuredActivity
+            ?: "com.zerostudio.idea.activities.OnboardingActivity"
+        val action = when {
+            configuredActivity == null -> "com.zerostudio.idea.action.OPEN_ONBOARDING"
+            channelId == DEPLOYMENT_CHANNEL_ID -> "com.zerostudio.idea.action.OPEN_DEPLOYMENT"
+            else -> "com.zerostudio.idea.action.OPEN_TERMINAL"
         }
         val openGuideIntent = Intent().apply {
             component = ComponentName(context.packageName, targetActivity)
             this.action = action
             addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+                Intent.FLAG_ACTIVITY_CLEAR_TOP,
             )
         }
         val contentIntent = PendingIntent.getActivity(

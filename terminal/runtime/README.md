@@ -41,8 +41,6 @@ PRoot and PRORoot are unprivileged userspace backends. Chroot is privileged; it 
 - The UI process owns Compose state and a reconnectable runtime client only.
 - Cross-process communication uses versioned primitive IPC contracts. Process-local Kotlin objects, StateFlow instances and native handles never cross Binder.
 
-Runtime process adapters live under `terminal/runtime/.../terminal/` and are not sourced from the legacy terminal app. Interactive PTY processes use the emulator JNI forkpty entry point; the native parent/child handshake returns only after `setsid()` has established the child process group. Headless commands use the separate native pipe launcher in `terminal/emulator/src/main/jni/process.cpp`, which creates independent stdin/stdout/stderr descriptors and a dedicated session leader. Runtime closes inherited child descriptors before exec, and each Java stream owner invalidates its own descriptor during cleanup. The Android instrumentation suite verifies stream separation, process exit and reader/waiter cleanup.
-
 A backend change normally replaces the underlying Linux session while retaining the UI surface. It cannot promise migration of arbitrary running Linux processes or shell memory. A switch is blocked until the previous backend's processes, PTY and resources are confirmed cleaned up.
 
 ## Current implementation and migration boundary

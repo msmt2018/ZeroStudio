@@ -1,7 +1,5 @@
 package com.zerostudio.idea.terminal.rootfs
 
-import com.zerostudio.idea.terminal.runtime.api.RootfsRuntimeBackend
-
 import android.content.Context
 import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.model.WorkingMode

@@ -60,7 +60,6 @@ public class TermuxUtils {
      * @return Returns the {@link Context}. This will {@code null} if an exception is raised.
      */
     public static Context getTermuxPackageContext(@NonNull Context context) {
-        if (TermuxRuntimePaths.isHostApplicationContext(context)) return context.getApplicationContext();
         return PackageUtils.getContextForPackage(context, TermuxConstants.TERMUX_PACKAGE_NAME);
     }
 
@@ -72,7 +71,6 @@ public class TermuxUtils {
      * @return Returns the {@link Context}. This will {@code null} if an exception is raised.
      */
     public static Context getTermuxPackageContextWithCode(@NonNull Context context) {
-        if (TermuxRuntimePaths.isHostApplicationContext(context)) return context.getApplicationContext();
         return PackageUtils.getContextForPackage(context, TermuxConstants.TERMUX_PACKAGE_NAME, Context.CONTEXT_INCLUDE_CODE);
     }
 
@@ -198,20 +196,6 @@ public class TermuxUtils {
      * {@link TermuxConstants#TERMUX_PREFIX_DIR_PATH} is accessible, otherwise {@code null}.
      */
     public static String isTermuxAppAccessible(@NonNull final Context currentPackageContext) {
-        boolean embeddedRuntime =
-            TermuxRuntimePaths.isInitialized()
-                && currentPackageContext.getPackageName().equals(
-                    TermuxRuntimePaths.getHostPackageName());
-        if (embeddedRuntime) {
-            Error error = TermuxFileUtils.isTermuxPrefixDirectoryAccessible(
-                currentPackageContext, false, false);
-            if (error == null) return null;
-            return Error.getMinimalErrorString(error) + " "
-                + currentPackageContext.getString(
-                    R.string.msg_termux_app_required_by_app,
-                    PackageUtils.getAppNameForPackage(currentPackageContext));
-        }
-
         String errmsg = isTermuxAppInstalled(currentPackageContext);
         if (errmsg == null) {
             Context termuxPackageContext = TermuxUtils.getTermuxPackageContext(currentPackageContext);
@@ -492,8 +476,7 @@ public class TermuxUtils {
 
         markdownString.append((AndroidUtils.getAppInfoMarkdownString(context)));
 
-        if (context.getPackageName().equals(TermuxConstants.TERMUX_PACKAGE_NAME)
-            || TermuxRuntimePaths.isHostApplicationContext(context)) {
+        if (context.getPackageName().equals(TermuxConstants.TERMUX_PACKAGE_NAME)) {
             AndroidUtils.appendPropertyToMarkdown(markdownString, "TERMUX_APP_PACKAGE_MANAGER", TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER);
             AndroidUtils.appendPropertyToMarkdown(markdownString, "TERMUX_APP_PACKAGE_VARIANT", TermuxBootstrap.TERMUX_APP_PACKAGE_VARIANT);
         }
@@ -501,7 +484,7 @@ public class TermuxUtils {
         Error error;
         error = TermuxFileUtils.isTermuxFilesDirectoryAccessible(context, true, true);
         if (error != null) {
-            AndroidUtils.appendPropertyToMarkdown(markdownString, "TERMUX_FILES_DIR", TermuxRuntimePaths.getFilesDirPath(context));
+            AndroidUtils.appendPropertyToMarkdown(markdownString, "TERMUX_FILES_DIR", TermuxConstants.TERMUX_FILES_DIR_PATH);
             AndroidUtils.appendPropertyToMarkdown(markdownString, "IS_TERMUX_FILES_DIR_ACCESSIBLE", "false - " + Error.getMinimalErrorString(error));
         }
 
@@ -619,10 +602,10 @@ public class TermuxUtils {
             return null;
         }
 
-        aptInfoScript = aptInfoScript.replaceAll(Pattern.quote("@TERMUX_PREFIX@"), TermuxRuntimePaths.getPrefixDirPath(context));
+        aptInfoScript = aptInfoScript.replaceAll(Pattern.quote("@TERMUX_PREFIX@"), TermuxConstants.TERMUX_PREFIX_DIR_PATH);
 
         ExecutionCommand executionCommand = new ExecutionCommand(-1,
-            TermuxRuntimePaths.getBinDirPath(context) + "/bash", null, aptInfoScript,
+            TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/bash", null, aptInfoScript,
             null, ExecutionCommand.Runner.APP_SHELL.getName(), false);
         executionCommand.commandLabel = "APT Info Command";
         executionCommand.backgroundCustomLogLevel = Logger.LOG_LEVEL_OFF;
@@ -741,9 +724,6 @@ public class TermuxUtils {
      * @return Returns the process if found and running, otherwise {@code null}.
      */
     public static String getTermuxAppPID(final Context context) {
-        if (TermuxRuntimePaths.isHostApplicationContext(context)) {
-            return String.valueOf(android.os.Process.myPid());
-        }
         return PackageUtils.getPackagePID(context, TermuxConstants.TERMUX_PACKAGE_NAME);
     }
 

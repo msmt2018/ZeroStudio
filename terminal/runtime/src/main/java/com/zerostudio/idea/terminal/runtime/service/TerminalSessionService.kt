@@ -29,8 +29,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 
 /**
  * Isolated terminal runtime service.
@@ -43,6 +41,7 @@ class TerminalSessionService : Service() {
     private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
     private val closed = AtomicBoolean(false)
     private val lifecycleScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val shutdownScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var hasBoundClients = false
     private var idleMonitorJob: Job? = null
 
@@ -147,38 +146,31 @@ class TerminalSessionService : Service() {
 
     override fun onDestroy() {
         if (closed.compareAndSet(false, true)) {
-            if (commandIpcAdapterDelegate.isInitialized()) {
-                runCatching {
-                    runBlocking {
-                        withContext(Dispatchers.IO) {
-                            commandIpcAdapter.closeAndJoin()
-                        }
-                    }
-                }
-            }
-            if (commandExecutorDelegate.isInitialized()) {
-                runCatching {
-                    runBlocking {
-                        withContext(Dispatchers.IO) {
-                            commandExecutor.shutdown(timeoutMillis = COMMAND_SHUTDOWN_TIMEOUT_MILLIS)
-                        }
-                    }
-                }
-            }
-            if (ipcAdapterInitialized()) {
-                runCatching {
-                    runBlocking {
-                        withContext(Dispatchers.IO) {
-                            ipcAdapter.closeAndJoin()
-                        }
-                    }
-                }
-            }
-            if (ptyControllerInitialized()) runCatching { ptyController.close() }
-            if (supervisorInitialized()) runCatching { supervisor.close() }
-            if (authorizationProviderDelegate.isInitialized()) runCatching { authorizationProvider.close() }
             lifecycleScope.cancel()
             ipcThread.quitSafely()
+            shutdownScope.launch {
+                if (commandIpcAdapterDelegate.isInitialized()) {
+                    runCatching { commandIpcAdapter.closeAndJoin() }
+                }
+                if (commandExecutorDelegate.isInitialized()) {
+                    runCatching {
+                        commandExecutor.shutdown(timeoutMillis = COMMAND_SHUTDOWN_TIMEOUT_MILLIS)
+                    }
+                }
+                if (ipcAdapterInitialized()) {
+                    runCatching { ipcAdapter.closeAndJoin() }
+                }
+                if (ptyControllerInitialized()) {
+                    runCatching { ptyController.close() }
+                }
+                if (supervisorInitialized()) {
+                    runCatching { supervisor.closeAndJoin() }
+                }
+                if (authorizationProviderDelegate.isInitialized()) {
+                    runCatching { authorizationProvider.close() }
+                }
+                shutdownScope.cancel()
+            }
         }
         super.onDestroy()
     }
