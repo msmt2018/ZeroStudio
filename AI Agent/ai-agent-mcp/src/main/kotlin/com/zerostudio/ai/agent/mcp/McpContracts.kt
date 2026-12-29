@@ -220,6 +220,14 @@ interface McpProtocolConnection {
     suspend fun close()
 }
 
+/**
+ * Host allowlist for MCP STDIO processes. The default connector denies all commands unless the
+ * host explicitly approves the executable and its argument vector.
+ */
+fun interface McpStdioCommandPolicy {
+    fun isAllowed(executable: String, arguments: List<String>): Boolean
+}
+
 fun interface McpProtocolConnector {
     suspend fun connect(config: McpServerConfig): McpProtocolConnection
 }
