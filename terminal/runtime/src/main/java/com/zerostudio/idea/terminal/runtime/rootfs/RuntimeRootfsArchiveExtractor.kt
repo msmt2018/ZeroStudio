@@ -227,7 +227,7 @@ internal class RuntimeRootfsArchiveExtractor {
                 }
                 .take(MAX_UNRESOLVED_HARD_LINK_DETAILS)
                 .joinToString()
-            val remainingCount = pendingBySource.values.sumOf(List<PendingHardLink>::size)
+            val remainingCount = pendingBySource.values.sumOf { it.size }
             throw IOException(
                 "Rootfs archive contains $remainingCount unresolved hard links: $unresolvedNames"
             )
