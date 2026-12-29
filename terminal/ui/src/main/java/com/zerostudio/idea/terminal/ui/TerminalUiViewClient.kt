@@ -14,7 +14,7 @@ import com.zerostudio.idea.terminal.view.TerminalView
 import com.zerostudio.idea.terminal.view.TerminalViewClient
 import java.io.Closeable
 
-internal class TerminalUiViewClient(
+class TerminalUiViewClient(
     private val context: Context,
     private val onExit: (Int) -> Unit = {},
 ) : TerminalSessionClient, TerminalViewClient, Closeable {
