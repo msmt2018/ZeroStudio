@@ -126,6 +126,28 @@ fun TerminalProductScreen(
                     onSelect = controller::selectSession,
                     onClose = controller::closeSession,
                 )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        RootfsDropdown(
+                            label = "New session Rootfs",
+                            values = state.installedRootfs.map {
+                                it.rootfsId to "${it.distribution} ${it.release} · ${it.architecture}"
+                            },
+                            selected = state.selectedRootfsId,
+                            onSelected = controller::selectInstalledRootfs,
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        BackendDropdown(
+                            values = state.backends,
+                            selected = state.selectedBackendId,
+                            onSelected = controller::selectBackend,
+                        )
+                    }
+                }
                 TerminalEmulatorSurface(
                     session = selectedSession.attachment.terminalSession,
                     viewClient = selectedSession.viewClient,
