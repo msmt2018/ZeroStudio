@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/terminal-runtime-core-module
+      - refactor/rootfs-download-pipeline
     paths:
       - "terminal/application/**"
       - "terminal/runtime/**"
