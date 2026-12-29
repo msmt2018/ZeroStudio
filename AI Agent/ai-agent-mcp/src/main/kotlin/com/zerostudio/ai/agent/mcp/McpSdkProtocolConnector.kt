@@ -9,6 +9,7 @@ import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.SseClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StdioClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
+import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpError
 import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
@@ -89,6 +90,7 @@ class McpSdkProtocolConnector(
         registerNotificationHandlers(client, mutableEvents)
         var httpClient: HttpClient? = null
         var process: Process? = null
+        var streamableHttpTransport: StreamableHttpClientTransport? = null
 
         try {
             val transport = when (config.transport) {
@@ -103,7 +105,7 @@ class McpSdkProtocolConnector(
                                 authorizationValue?.let { append(HttpHeaders.Authorization, it) }
                             }
                         },
-                    )
+                    ).also { streamableHttpTransport = it }
                 }
 
                 McpTransportKind.SSE -> {
@@ -143,6 +145,28 @@ class McpSdkProtocolConnector(
                 }
             }
 
+            streamableHttpTransport?.onError { failure ->
+                val httpFailure = failure as? StreamableHttpError
+                val statusCode = httpFailure?.code
+                if (statusCode == 404 && streamableHttpTransport?.sessionId != null) {
+                    mutableEvents.tryEmit(McpProtocolEvent.SessionExpired)
+                } else {
+                    val ioCause = generateSequence(failure) { it.cause }
+                        .take(16)
+                        .firstOrNull { it is java.io.IOException }
+                    mutableEvents.tryEmit(
+                        McpProtocolEvent.TransportFailure(
+                            statusCode = statusCode,
+                            failureType = ioCause?.javaClass?.name ?: failure.javaClass.name,
+                            message = when {
+                                statusCode != null -> "MCP HTTP transport returned status $statusCode"
+                                ioCause != null -> "MCP transport I/O failure"
+                                else -> "MCP transport failure"
+                            },
+                        )
+                    )
+                }
+            }
             withTimeout(config.requestTimeoutMillis) {
                 client.connect(transport)
             }
