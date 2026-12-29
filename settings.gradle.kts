@@ -280,6 +280,7 @@ include(
     ":terminal:runtime",
     ":terminal:shared",
     ":terminal:shell",
+    ":terminal:standalone",
     ":terminal:ui",
     ":terminal:view",
     ":testing:androidTest",
