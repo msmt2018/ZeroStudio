@@ -8,16 +8,10 @@ import com.zerostudio.ai.agent.api.AgentToolId
 import com.zerostudio.ai.agent.api.AgentToolInvocation
 import com.zerostudio.ai.agent.api.AgentToolResult
 import com.zerostudio.ai.agent.api.AgentToolRisk
-import com.zerostudio.idea.projects.FileManager
-import com.zerostudio.idea.projects.GradleProject
 import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.projects.IWorkspace
-import com.zerostudio.idea.projects.ModuleProject
 import com.zerostudio.idea.projects.WorkspaceFileAccessLimits
-import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.IOException
-import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -38,9 +32,9 @@ import kotlinx.serialization.json.put
 /**
  * Agent workspace tools backed exclusively by the active core/projects model.
  *
- * Directory entries and searchable files come from IWorkspace/ModuleProject source indexes.
- * File contents are read through FileManager so open, unsaved editor buffers remain authoritative.
- * This adapter intentionally does not walk the filesystem or open arbitrary paths.
+ * Directory listing, bounded reads, text search, filtering and path containment are implemented
+ * by IWorkspaceFileAccess in core/projects. This class only translates those results into
+ * Agent tool contracts; it does not maintain an independent scanner or file-access policy.
  */
 class ProjectModelWorkspaceAgentTools(
     private val projectManager: IProjectManager = IProjectManager.getInstance(),
@@ -107,53 +101,6 @@ class ProjectModelWorkspaceAgentTools(
             root: Path,
         ): AgentToolResult
 
-        protected fun resolveModelPath(root: Path, relative: String): Path {
-            require(relative.length <= MAX_PATH_LENGTH) { "PATH_TOO_LONG" }
-            require('\u0000' !in relative) { "INVALID_PATH" }
-            val supplied = File(relative)
-            require(!supplied.isAbsolute) { "ABSOLUTE_PATH_NOT_ALLOWED" }
-            val resolved = root.resolve(relative).toFile().canonicalFile.toPath()
-            require(resolved.startsWith(root)) { "PATH_OUTSIDE_WORKSPACE" }
-            return resolved
-        }
-
-        /**
-         * Include the root project as well as subprojects. A workspace may itself be a single
-         * Android/Java module, in which case getSubProjects() is empty and excluding the root
-         * silently hides every source from list/search.
-         */
-        protected fun modules(workspace: IWorkspace): List<ModuleProject> =
-            (sequenceOf(workspace.getRootProject()) + workspace.getSubProjects().asSequence())
-                .filterIsInstance<ModuleProject>()
-                .distinctBy { it.projectDir.absoluteFile.normalize().path }
-                .toList()
-
-        protected fun allProjectModels(workspace: IWorkspace): List<GradleProject> =
-            listOf(workspace.getRootProject()) + workspace.getSubProjects()
-
-        protected fun isModelFile(file: Path, workspace: IWorkspace): Boolean {
-            if (allProjectModels(workspace).any { it.buildScript.canonicalFile.toPath() == file }) return true
-            val module = workspace.findModuleForFile(file, false) ?: return false
-            return module.compileJavaSourceClasses.findSource(file) != null
-        }
-
-        protected suspend fun readBounded(file: Path, limit: Int): ByteArray? {
-            val output = ByteArrayOutputStream(minOf(limit, 16 * 1024))
-            FileManager.getInputStream(file).use { input ->
-                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                var total = 0
-                while (true) {
-                    currentCoroutineContext().ensureActive()
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    if (total > limit) return null
-                    output.write(buffer, 0, count)
-                }
-            }
-            return output.toByteArray()
-        }
-
         protected fun failure(code: String): AgentToolResult = AgentToolResult(
             isError = true,
             content = code,
@@ -171,8 +118,8 @@ class ProjectModelWorkspaceAgentTools(
 
     private inner class ListTool : WorkspaceTool(
         name = "list",
-        title = "List project model entries",
-        description = "List Gradle projects, module source roots, and indexed source entries from the active project model.",
+        title = "List workspace files",
+        description = "List bounded workspace-relative files and directories, excluding generated and dependency trees.",
         schema = objectSchema(
             properties = buildJsonObject {
                 put("path", stringSchema("Workspace-relative path; empty lists project and module model entries."))
@@ -194,7 +141,7 @@ class ProjectModelWorkspaceAgentTools(
             val depth = intArgument(invocation.arguments, "maxDepth", 3).coerceIn(0, MAX_DIRECTORY_DEPTH)
             val listing = workspace.getFileAccess().listDirectory(
                 relativePath = relative,
-                limits = com.zerostudio.idea.projects.WorkspaceFileAccessLimits(
+                limits = WorkspaceFileAccessLimits(
                     maxDepth = depth,
                     maxEntries = limit,
                 ),
@@ -221,8 +168,8 @@ class ProjectModelWorkspaceAgentTools(
 
     private inner class ReadFileTool : WorkspaceTool(
         name = "read_file",
-        title = "Read project model file",
-        description = "Read a source-indexed file or Gradle build script through FileManager, preferring unsaved editor content.",
+        title = "Read workspace file",
+        description = "Read a bounded UTF-8 workspace file, preferring the active unsaved editor buffer.",
         schema = objectSchema(
             properties = buildJsonObject {
                 put("path", stringSchema("Workspace-relative source file or Gradle build script path."))
@@ -255,8 +202,8 @@ class ProjectModelWorkspaceAgentTools(
 
     private inner class SearchTool : WorkspaceTool(
         name = "search",
-        title = "Search indexed project sources",
-        description = "Search source files already indexed by ModuleProject; no filesystem traversal is performed.",
+        title = "Search workspace text",
+        description = "Search bounded UTF-8 text across project source, resource, documentation and configuration files.",
         schema = objectSchema(
             properties = buildJsonObject {
                 put("query", stringSchema("Case-insensitive literal text to find."))
@@ -308,29 +255,17 @@ class ProjectModelWorkspaceAgentTools(
         }
     }
 
-    private data class ProjectEntry(
-        val name: String,
-        val path: String,
-        val type: String,
-        val sizeBytes: Long?,
-    )
-
-    private data class SearchMatch(val path: String, val line: Int, val preview: String)
-
     private companion object {
         const val CAPABILITY_READ = "workspace.read"
-        const val MAX_PATH_LENGTH = 4_096
         const val MAX_LIST_ENTRIES = 100
         const val MAX_DIRECTORY_DEPTH = 8
         const val DEFAULT_LIST_ENTRIES = 50
         const val MAX_FILE_BYTES = 256 * 1024
-        const val MAX_QUERY_LENGTH = 200
         const val MAX_SEARCH_RESULTS = 40
         const val DEFAULT_SEARCH_RESULTS = 20
         const val MAX_SEARCH_FILES = 500
         const val MAX_SEARCH_FILE_BYTES = 64 * 1024
         const val MAX_SEARCH_TOTAL_BYTES = 8L * 1024L * 1024L
-        const val MAX_PREVIEW_LENGTH = 500
 
         fun objectSchema(properties: JsonObject, required: List<String> = emptyList()): JsonObject =
             buildJsonObject {
