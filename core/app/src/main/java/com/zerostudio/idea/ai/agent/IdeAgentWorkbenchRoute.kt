@@ -27,10 +27,11 @@ fun IdeAgentWorkbenchRoute(
         onThinkingDepthChange = viewModel::setThinkingDepth,
         onSend = viewModel::send,
         onCollapseEditor = onCollapseEditor,
-        onApprovalDecision = { approvalId, approved ->
+        onApprovalDecision = { approvalId, approved, invocationDigest ->
             viewModel.approve(
                 approvalId = approvalId,
                 approved = approved,
+                invocationDigest = invocationDigest,
                 reason = if (approved) "Approved in IDE Workbench" else "Denied in IDE Workbench",
             )
         },
