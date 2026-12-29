@@ -97,6 +97,9 @@ class RuntimeTerminalViewClient(
 
     override fun close() {
         closed = true
+        controlPressed = false
+        altPressed = false
+        shiftPressed = false
         terminalView = null
     }
 }
