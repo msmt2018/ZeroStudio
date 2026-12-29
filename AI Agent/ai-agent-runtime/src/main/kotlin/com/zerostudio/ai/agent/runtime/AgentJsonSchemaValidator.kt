@@ -52,7 +52,7 @@ class AgentJsonSchemaValidator(
         if (instance.toString().toByteArray(Charsets.UTF_8).size > maxInstanceBytes) {
             throw AgentJsonSchemaException("INVALID_TOOL_ARGUMENTS", "Tool arguments exceed the validation size limit")
         }
-        val budget = Budget()
+        val budget = Budget(maxDepth, maxNodes)
         return validateNode(
             instance = instance,
             schemaElement = schema,
@@ -91,7 +91,7 @@ class AgentJsonSchemaValidator(
             }
             try {
                 val target = resolveReference(reference, rootSchema)
-                errors += validateNode(targetInstance = instance, schemaElement = target,
+                errors += validateNode(instance = instance, schemaElement = target,
                     rootSchema = rootSchema, path = path, depth = depth + 1,
                     budget = budget, activeReferences = activeReferences)
             } finally {
@@ -310,7 +310,7 @@ class AgentJsonSchemaValidator(
             if (value > it) errors += path + ": number is above maximum"
         }
         val exclusiveMinimum = schema["exclusiveMinimum"]
-        if (exclusiveMinimum is JsonPrimitive && exclusiveMinimum.content.toBigDecimalOrNull() != null) {
+        if (exclusiveMinimum is JsonPrimitive && !exclusiveMinimum.isString && exclusiveMinimum.booleanOrNull == null && exclusiveMinimum.content.toBigDecimalOrNull() != null) {
             if (value <= exclusiveMinimum.content.toBigDecimal()) errors += path + ": number is not above exclusiveMinimum"
         } else if (exclusiveMinimum?.booleanOrNull == true) {
             numberKeyword(schema, "minimum", path)?.let {
@@ -320,7 +320,7 @@ class AgentJsonSchemaValidator(
             invalidSchema("exclusiveMinimum at " + path + " must be a number or boolean")
         }
         val exclusiveMaximum = schema["exclusiveMaximum"]
-        if (exclusiveMaximum is JsonPrimitive && exclusiveMaximum.content.toBigDecimalOrNull() != null) {
+        if (exclusiveMaximum is JsonPrimitive && !exclusiveMaximum.isString && exclusiveMaximum.booleanOrNull == null && exclusiveMaximum.content.toBigDecimalOrNull() != null) {
             if (value >= exclusiveMaximum.content.toBigDecimal()) errors += path + ": number is not below exclusiveMaximum"
         } else if (exclusiveMaximum?.booleanOrNull == true) {
             numberKeyword(schema, "maximum", path)?.let {
@@ -356,7 +356,7 @@ class AgentJsonSchemaValidator(
 
     private fun rejectUnsupportedKeywords(schema: JsonObject, path: String) {
         val unsupported = setOf(
-            "$dynamicRef", "$dynamicAnchor", "unevaluatedItems", "unevaluatedProperties",
+            "\$dynamicRef", "\$dynamicAnchor", "unevaluatedItems", "unevaluatedProperties",
             "contentSchema", "contentEncoding", "contentMediaType",
         )
         val found = unsupported.firstOrNull { it in schema }
@@ -403,7 +403,7 @@ class AgentJsonSchemaValidator(
         "uuid" -> runCatching { UUID.fromString(value) }.isSuccess
         "email" -> EMAIL_PATTERN.matcher(value).matches()
         "ipv4" -> value.split(".").size == 4 && value.split(".").all {
-            it.isNotEmpty() && it.length <= 3 && it.all(Char::isDigit) && it.toIntOrNull() in 0..255
+            it.isNotEmpty() && it.length <= 3 && it.all(Char::isDigit) && (it.toIntOrNull()?.let { octet -> octet in 0..255 } == true)
         }
         "hostname" -> value.length <= 253 && HOSTNAME_PATTERN.matcher(value).matches()
         "regex" -> runCatching { Pattern.compile(value) }.isSuccess
@@ -485,15 +485,18 @@ class AgentJsonSchemaValidator(
     private fun invalidSchema(message: String): Nothing =
         throw AgentJsonSchemaException("INVALID_TOOL_SCHEMA", message)
 
-    private class Budget {
+    private class Budget(
+        private val maxDepth: Int,
+        private val maxNodes: Int,
+    ) {
         private var nodes = 0
 
         fun visit(depth: Int) {
-            if (depth > 64) {
+            if (depth > maxDepth) {
                 throw AgentJsonSchemaException("INVALID_TOOL_SCHEMA", "Schema/instance nesting exceeds the maximum depth")
             }
             nodes++
-            if (nodes > 20_000) {
+            if (nodes > maxNodes) {
                 throw AgentJsonSchemaException("INVALID_TOOL_ARGUMENTS", "Tool arguments exceed the validation complexity limit")
             }
         }
