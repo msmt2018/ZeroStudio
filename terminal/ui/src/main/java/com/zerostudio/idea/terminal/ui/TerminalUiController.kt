@@ -169,10 +169,13 @@ class TerminalUiController(context: Context) : Closeable {
                 )
                 deploymentObserver?.cancel()
                 deploymentObserver = launch {
+                    var startedLinuxSession = false
                     deploymentClient.observe(taskId).collect { snapshot ->
                         mutableState.value = mutableState.value.copy(deployment = snapshot, error = null)
-                        if (snapshot.phase == DeploymentPhase.COMPLETED) {
+                        if (snapshot.phase == DeploymentPhase.COMPLETED && !startedLinuxSession) {
+                            startedLinuxSession = true
                             refreshInstalledRootfs(option.rootfsId)
+                            startSession()
                         }
                     }
                 }
@@ -409,6 +412,11 @@ class TerminalUiController(context: Context) : Closeable {
             selectedRootfsId = preferredId?.takeIf { id -> installed.any { it.rootfsId == id } }
                 ?: mutableState.value.selectedRootfsId?.takeIf { id -> installed.any { it.rootfsId == id } }
                 ?: installed.firstOrNull()?.rootfsId,
+            selectedBackendId = if (preferredId != null && installed.any { it.rootfsId == preferredId }) {
+                "proot"
+            } else {
+                mutableState.value.selectedBackendId
+            },
         )
     }
 
