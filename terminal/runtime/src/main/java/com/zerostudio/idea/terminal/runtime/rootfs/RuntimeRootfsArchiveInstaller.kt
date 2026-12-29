@@ -86,7 +86,7 @@ class RuntimeRootfsArchiveInstaller(
             }
 
             try {
-                archiveVerifier(archiveUrl, archive, expectedSha256)
+                verifyArchiveWithRetry(archiveUrl, archive, expectedSha256)
             } catch (failure: IllegalStateException) {
                 if (failure.message.orEmpty().contains("SHA-256 mismatch")) {
                     archive.delete()
@@ -276,6 +276,27 @@ class RuntimeRootfsArchiveInstaller(
      * or by the source-published SHA256SUMS manifest. A missing manifest is
      * treated as an integrity failure.
      */
+    private fun verifyArchiveWithRetry(
+        archiveUrl: String,
+        archive: File,
+        expectedSha256: String?,
+    ) {
+        var retry = 0
+        var delayMillis = INITIAL_RETRY_DELAY_MS
+        while (true) {
+            checkInterrupted()
+            try {
+                archiveVerifier(archiveUrl, archive, expectedSha256)
+                return
+            } catch (failure: IOException) {
+                if (retry >= MAX_DOWNLOAD_RETRIES) throw failure
+                retry++
+                Thread.sleep(delayMillis)
+                delayMillis = (delayMillis * 2L).coerceAtMost(MAX_RETRY_DELAY_MS)
+            }
+        }
+    }
+
     private fun verifyChecksumIfAvailable(
         archiveUrl: String,
         archive: File,
@@ -309,8 +330,11 @@ class RuntimeRootfsArchiveInstaller(
                     "Required Rootfs SHA256SUMS manifest is missing: $checksumUrl"
                 )
             }
-            require(responseCode in 200..299) {
-                "Unable to retrieve Rootfs SHA256SUMS: HTTP $responseCode"
+            if (responseCode == 408 || responseCode == 429 || responseCode in 500..599) {
+                throw IOException("Transient Rootfs checksum-manifest failure: HTTP $responseCode")
+            }
+            if (responseCode !in 200..299) {
+                throw IllegalStateException("Unable to retrieve Rootfs SHA256SUMS: HTTP $responseCode")
             }
             val manifest = connection.inputStream.bufferedReader().use { it.readText() }
             val archiveName = URL(cleanUrl).path.substringAfterLast('/')
