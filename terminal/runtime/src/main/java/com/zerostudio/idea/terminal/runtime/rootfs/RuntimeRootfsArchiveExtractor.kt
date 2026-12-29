@@ -186,19 +186,12 @@ internal class RuntimeRootfsArchiveExtractor {
                     Files.deleteIfExists(hardLink.target.toPath())
                     try {
                         Files.createLink(hardLink.target.toPath(), source.toPath())
-                    } catch (error: Throwable) {
-                        if (error !is IOException &&
-                            error !is UnsupportedOperationException &&
-                            error !is SecurityException
-                        ) {
-                            throw error
-                        }
-                        // Some Android filesystems or runtime providers do not expose
-                        // hard-link creation. Preserve the guest file and its basic mode.
-                        source.copyTo(hardLink.target, overwrite = true)
-                        hardLink.target.setReadable(source.canRead(), false)
-                        hardLink.target.setWritable(source.canWrite(), true)
-                        hardLink.target.setExecutable(source.canExecute(), false)
+                    } catch (_: IOException) {
+                        copyHardLinkFallback(source, hardLink.target)
+                    } catch (_: UnsupportedOperationException) {
+                        copyHardLinkFallback(source, hardLink.target)
+                    } catch (_: SecurityException) {
+                        copyHardLinkFallback(source, hardLink.target)
                     }
                     resolvedAny = true
                 } else {
@@ -214,6 +207,15 @@ internal class RuntimeRootfsArchiveExtractor {
             unresolved = remaining
         }
         links.clear()
+    }
+
+    // Android filesystems and providers may not support hard links. In that case
+    // preserve file contents and basic access flags without swallowing fatal Errors.
+    private fun copyHardLinkFallback(source: File, target: File) {
+        source.copyTo(target, overwrite = true)
+        target.setReadable(source.canRead(), false)
+        target.setWritable(source.canWrite(), true)
+        target.setExecutable(source.canExecute(), false)
     }
 
     private fun safeResolve(root: File, path: String): File {
