@@ -146,12 +146,22 @@ class CompositeTextEncodingRegistry(
       }
     }
 
-    val descriptors = charsets.mapValues { (id, charset) ->
+    val usableCharsets = linkedMapOf<TextEncodingId, Charset>()
+    val descriptors = linkedMapOf<TextEncodingId, TextEncodingDescriptor>()
+    charsets.forEach { (id, charset) ->
+      // Some platform charset providers advertise names whose encoder or decoder is
+      // deliberately unavailable (for example ISO-2022-CN on the JDK runtime used by
+      // CI). Such a charset is not usable by a bidirectional document I/O pipeline.
+      val encoder = try {
+        charset.newEncoder().also { charset.newDecoder() }
+      } catch (_: UnsupportedOperationException) {
+        return@forEach
+      }
+      usableCharsets[id] = charset
       val aliases = charset.aliases().toSortedSet(String.CASE_INSENSITIVE_ORDER)
       val canonical = id.canonicalName.uppercase()
       val unicode = canonical.startsWith("UTF-") || canonical.startsWith("UTF")
       val stateful = canonical.contains("2022") || canonical.contains("HZ-")
-      val encoder = charset.newEncoder()
       val averageBytesPerCharacter = encoder.averageBytesPerChar()
       val maximumBytesPerCharacter = encoder.maxBytesPerChar()
       val family = when {
@@ -160,7 +170,7 @@ class CompositeTextEncodingRegistry(
         maximumBytesPerCharacter <= 1f -> TextEncodingFamily.LEGACY_SINGLE_BYTE
         else -> TextEncodingFamily.LEGACY_MULTIBYTE
       }
-      TextEncodingDescriptor(
+      descriptors[id] = TextEncodingDescriptor(
         id = id,
         displayName = id.canonicalName,
         aliases = aliases,
@@ -172,8 +182,8 @@ class CompositeTextEncodingRegistry(
       )
     }
 
-    charsetById = charsets.toMap()
-    descriptorById = descriptors
+    charsetById = usableCharsets.toMap()
+    descriptorById = descriptors.toMap()
     val mutableNames = linkedMapOf<String, MutableList<TextEncodingDescriptor>>()
     descriptors.values.forEach { descriptor ->
       (descriptor.aliases + descriptor.id.canonicalName).forEach { name ->

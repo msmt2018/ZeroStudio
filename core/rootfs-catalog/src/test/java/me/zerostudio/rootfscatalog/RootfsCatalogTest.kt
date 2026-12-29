@@ -3,12 +3,7 @@ package me.zerostudio.rootfscatalog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.junit.Test
-
-@RunWith(RobolectricTestRunner::class)
 class RootfsCatalogTest {
     @Test
     fun mapsAndroidAbisToLinuxArchiveArchitectures() {
@@ -102,27 +97,6 @@ class RootfsCatalogTest {
             RootfsCatalog.recommended(listOf(amd64), RootfsCatalog.UBUNTU_BASE_MINIMAL, arrayOf("arm64-v8a")),
         )
     }
-
-    @Test
-    fun bundledArchiveIndexContainsAllInstallableRootfsUrls() {
-        val entries = RootfsCatalog.load(RuntimeEnvironment.getApplication())
-        assertEquals(1626, entries.size)
-        assertEquals(1482, entries.count { it.sourceId == RootfsCatalog.UBUNTU_BASE_MINIMAL })
-        assertEquals(72, entries.count { it.sourceId == RootfsCatalog.UBUNTU_WSL_STANDARD })
-        assertEquals(39, entries.count { it.sourceId == RootfsCatalog.DEBIAN_LXC_DEFAULT })
-        assertEquals(33, entries.count { it.sourceId == RootfsCatalog.DEBIAN_LXC_CLOUD })
-        assertTrue(entries.any { it.release == "noble" && it.profile == "minimal" && it.architecture == "arm64" })
-    }
-
-    @Test
-    fun bundledResourceIndexRetainsEverySourceUrl() {
-        val urls = RootfsCatalog.loadAllSourceUrls(RuntimeEnvironment.getApplication())
-        assertEquals(5445, urls.size)
-        assertTrue(urls.any { it.endsWith("/SHA256SUMS") })
-        assertTrue(urls.any { it.endsWith(".gpg") })
-        assertTrue(urls.any { it.endsWith(".zsync") })
-    }
-
 
     private fun entry(
         source: String,

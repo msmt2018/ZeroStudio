@@ -1,0 +1,264 @@
+package com.zerostudio.idea.terminal.runtime.rootfs
+
+import android.content.Context
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendPaths
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentEngine
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentEngineEvent
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentEngineResult
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentLogLevel
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentProgress
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentRequest
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
+
+/**
+ * Owns the complete Rootfs deployment pipeline inside terminal:runtime.
+ *
+ * Archive download/resume, checksum verification, safe tar extraction,
+ * transactional activation, filesystem patching, distro bootstrap and final
+ * integrity verification are runtime-owned. Bootstrap commands are launched
+ * through the selected PRoot, PRORoot or explicitly authorized Chroot backend.
+ *
+ * An exclusive Rootfs lease covers installation, activation and final integrity
+ * verification. Session processes use shared leases for their complete process
+ * lifetimes, preventing replacement while a guest is running.
+ */
+class RootfsInstallationEngine(
+    context: Context,
+    private val integrityVerifier: RootfsIntegrityVerifier = RootfsIntegrityVerifier(),
+) : DeploymentEngine {
+    private val applicationContext = context.applicationContext
+    private val linuxSystemDirectory = File(applicationContext.filesDir, "LinuxSystem")
+    private val leaseManager = RootfsLeaseManager(linuxSystemDirectory)
+    private val deploymentWorkspaceDirectory = File(linuxSystemDirectory, ".deployment-workspaces")
+    private val bootstrapCoordinator = RuntimeRootfsBootstrapCoordinator(applicationContext)
+    private val installer = RuntimeRootfsArchiveInstaller(
+        rootfsBaseDirectory = linuxSystemDirectory,
+        deploymentWorkspaceDirectory = deploymentWorkspaceDirectory,
+        initializeRootfs = { rootfsId, rootfsDirectory, backendId, architecture, rootAccessConfirmed, onProgress ->
+            bootstrapCoordinator.initialize(
+                rootfsId = rootfsId,
+                rootfsDirectory = rootfsDirectory,
+                backendId = backendId,
+                architecture = architecture,
+                rootAccessConfirmed = rootAccessConfirmed,
+                onProgress = onProgress,
+            )
+        },
+    )
+
+    override suspend fun execute(
+        request: DeploymentRequest,
+        emit: suspend (DeploymentEngineEvent) -> Unit,
+    ): DeploymentEngineResult = coroutineScope {
+        validateRequest(request)
+
+        val orphanedChrootMarkers = File(File(applicationContext.filesDir, "files"), TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS)
+            .listFiles()
+            .orEmpty()
+            .filter { it.isFile && it.name.endsWith(".mntns") }
+        check(orphanedChrootMarkers.isEmpty()) {
+            "Rootfs installation is blocked by an orphaned Chroot mount namespace. Start Chroot and confirm root access to recover it first."
+        }
+
+        val rootfsDirectory = File(linuxSystemDirectory, request.rootfsId).canonicalFile
+        val requestedDirectory = request.installationDirectory.canonicalFile
+        require(rootfsDirectory == requestedDirectory) {
+            "Installation path must be the managed Rootfs path: ${rootfsDirectory.absolutePath}"
+        }
+
+        val writeLease = withContext(Dispatchers.IO) {
+            runInterruptible {
+                leaseManager.acquireExclusive(request.rootfsId)
+            }
+        }
+
+        try {
+            emit(
+                DeploymentEngineEvent.PhaseChanged(
+                    DeploymentPhase.PREPARING,
+                    "Preparing ${request.distribution} ${request.release} Rootfs",
+                ),
+            )
+            emit(
+                DeploymentEngineEvent.PhaseChanged(
+                    DeploymentPhase.DOWNLOADING_ROOTFS,
+                    "Downloading Rootfs archive",
+                ),
+            )
+
+            val progressEvents = Channel<DeploymentEngineEvent>(Channel.UNLIMITED)
+            val worker = async(Dispatchers.IO) {
+                var previousStage: RuntimeRootfsInstallStage? = RuntimeRootfsInstallStage.DOWNLOADING
+                try {
+                    runInterruptible {
+                        installer.install(
+                            root = request.rootfsId,
+                            url = request.archiveUrl,
+                            onProgress = { progress ->
+                                val stageChanged = previousStage != progress.stage
+                                if (stageChanged) {
+                                    when (progress.stage) {
+                                        RuntimeRootfsInstallStage.DOWNLOADING -> Unit
+                                        RuntimeRootfsInstallStage.EXTRACTING -> {
+                                            progressEvents.trySend(
+                                                DeploymentEngineEvent.PhaseChanged(
+                                                    DeploymentPhase.VERIFYING_ARCHIVE,
+                                                    "Verifying Rootfs archive checksum",
+                                                ),
+                                            )
+                                        }
+                                        RuntimeRootfsInstallStage.INITIALIZING -> {
+                                            progressEvents.trySend(
+                                                DeploymentEngineEvent.PhaseChanged(
+                                                    DeploymentPhase.INSTALLING_ROOTFS,
+                                                    "Activating and preparing Rootfs filesystem",
+                                                ),
+                                            )
+                                        }
+                                        RuntimeRootfsInstallStage.INSTALLED -> Unit
+                                    }
+
+                                    val phase = when (progress.stage) {
+                                        RuntimeRootfsInstallStage.DOWNLOADING -> DeploymentPhase.DOWNLOADING_ROOTFS
+                                        RuntimeRootfsInstallStage.EXTRACTING -> DeploymentPhase.EXTRACTING_ROOTFS
+                                        RuntimeRootfsInstallStage.INITIALIZING -> DeploymentPhase.INITIALIZING_ENVIRONMENT
+                                        RuntimeRootfsInstallStage.INSTALLED -> DeploymentPhase.VERIFYING_ROOTFS
+                                    }
+                                    val message = when (progress.stage) {
+                                        RuntimeRootfsInstallStage.DOWNLOADING -> "Downloading Rootfs archive"
+                                        RuntimeRootfsInstallStage.EXTRACTING -> "Extracting Rootfs archive"
+                                        RuntimeRootfsInstallStage.INITIALIZING -> progress.currentEntry
+                                            ?: "Initializing Linux environment"
+                                        RuntimeRootfsInstallStage.INSTALLED ->
+                                            "Rootfs installation completed; verifying guest layout"
+                                    }
+                                    progressEvents.trySend(
+                                        DeploymentEngineEvent.PhaseChanged(phase, message),
+                                    )
+                                    previousStage = progress.stage
+                                }
+
+                                val shouldPublishProgress = when (progress.stage) {
+                                    RuntimeRootfsInstallStage.DOWNLOADING -> true
+                                    RuntimeRootfsInstallStage.EXTRACTING ->
+                                        progress.entriesExtracted == 1 || progress.entriesExtracted % 32 == 0
+                                    RuntimeRootfsInstallStage.INITIALIZING,
+                                    RuntimeRootfsInstallStage.INSTALLED -> true
+                                }
+
+                                if (shouldPublishProgress) {
+                                    // Bootstrap and final integrity verification do not expose
+                                    // measurable sub-step counts. Do not reuse extraction entry
+                                    // counts or report 100% before integrity verification finishes.
+                                    val deploymentProgress = when (progress.stage) {
+                                        RuntimeRootfsInstallStage.DOWNLOADING -> DeploymentProgress(
+                                            completedBytes = progress.bytesRead,
+                                            totalBytes = progress.totalBytes,
+                                        )
+                                        RuntimeRootfsInstallStage.EXTRACTING -> DeploymentProgress(
+                                            completedSteps = progress.entriesExtracted,
+                                        )
+                                        RuntimeRootfsInstallStage.INITIALIZING,
+                                        RuntimeRootfsInstallStage.INSTALLED -> DeploymentProgress()
+                                    }
+                                    val message = when (progress.stage) {
+                                        RuntimeRootfsInstallStage.DOWNLOADING -> {
+                                            val total = progress.totalBytes?.let { " / $it bytes" }.orEmpty()
+                                            "Downloaded ${progress.bytesRead}$total"
+                                        }
+                                        RuntimeRootfsInstallStage.EXTRACTING -> progress.currentEntry
+                                            ?: "Extracted ${progress.entriesExtracted} entries"
+                                        RuntimeRootfsInstallStage.INITIALIZING ->
+                                            progress.currentEntry ?: "Initializing Linux environment"
+                                        RuntimeRootfsInstallStage.INSTALLED ->
+                                            "Rootfs layout prepared; running final integrity verification"
+                                    }
+                                    progressEvents.trySend(
+                                        DeploymentEngineEvent.ProgressChanged(
+                                            progress = deploymentProgress,
+                                            message = message,
+                                        ),
+                                    )
+                                }
+                            },
+                            expectedSha256 = request.expectedSha256,
+                            backendId = request.backendId,
+                            architecture = request.architecture,
+                            rootAccessConfirmed = request.rootAccessConfirmed,
+                        )
+                    }
+                } catch (interrupted: InterruptedException) {
+                    // The Runtime archive installer checks the worker interrupt flag in
+                    // download/extraction loops. Translate that signal back to coroutine
+                    // cancellation instead of persisting it as an installation failure.
+                    currentCoroutineContext().ensureActive()
+                    throw interrupted
+                } finally {
+                    progressEvents.close()
+                }
+            }
+
+            try {
+                for (event in progressEvents) {
+                    emit(event)
+                }
+                worker.await()
+            } catch (error: Throwable) {
+                withContext(NonCancellable) {
+                    worker.cancelAndJoin()
+                }
+                throw error
+            }
+
+            val installedDirectory = File(linuxSystemDirectory, request.rootfsId).canonicalFile
+            integrityVerifier.verify(installedDirectory, request)
+            emit(
+                DeploymentEngineEvent.Log(
+                    DeploymentLogLevel.INFO,
+                    "Verified ${request.distribution} ${request.release} (${request.architecture}) Rootfs",
+                ),
+            )
+            DeploymentEngineResult.Installed(
+                rootfsPath = installedDirectory.absolutePath,
+                verified = true,
+            )
+        } finally {
+            writeLease.close()
+        }
+    }
+
+    private fun validateRequest(request: DeploymentRequest) {
+        require(request.rootfsId.matches(Regex("[A-Za-z0-9._-]{1,128}"))) {
+            "Rootfs id contains unsupported characters"
+        }
+        require(request.archiveUrl.startsWith("https://", ignoreCase = true)) { "Rootfs archive URL must use HTTPS" }
+        require(
+            request.expectedSha256 == null ||
+                request.expectedSha256.matches(Regex("[a-fA-F0-9]{64}")),
+        ) {
+            "Rootfs SHA-256 digest is malformed"
+        }
+        require(request.backendId.lowercase() in SUPPORTED_SESSION_BACKENDS) {
+            "Unsupported Rootfs session backend: ${request.backendId}"
+        }
+        bootstrapCoordinator.preflight(request.backendId, request.rootAccessConfirmed)
+        check(linuxSystemDirectory.isDirectory || linuxSystemDirectory.mkdirs()) {
+            "Unable to create managed LinuxSystem directory"
+        }
+    }
+    
+    private companion object {
+        val SUPPORTED_SESSION_BACKENDS = setOf("proot", "proroot", "chroot")
+    }
+}
