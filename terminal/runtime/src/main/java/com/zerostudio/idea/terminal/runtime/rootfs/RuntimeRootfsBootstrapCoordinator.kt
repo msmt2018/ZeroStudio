@@ -155,7 +155,7 @@ class RuntimeRootfsBootstrapCoordinator(
                         synchronized(output) {
                             if (output.length < MAX_OUTPUT_CHARS) {
                                 val remaining = MAX_OUTPUT_CHARS - output.length
-                                output.append(line.take(remaining)).append('\\n')
+                                output.append(line.take(remaining)).append('\n')
                             }
                         }
                         try {
@@ -224,7 +224,7 @@ class RuntimeRootfsBootstrapCoordinator(
             if (count < 0) break
             for (index in 0 until count) {
                 val character = readBuffer[index]
-                if (character == '\\n' || character == '\\r') {
+                if (character == '\n' || character == '\r') {
                     if (lineHasContent || lineBuffer.isNotEmpty()) {
                         onLine(lineBuffer.toString())
                     }
