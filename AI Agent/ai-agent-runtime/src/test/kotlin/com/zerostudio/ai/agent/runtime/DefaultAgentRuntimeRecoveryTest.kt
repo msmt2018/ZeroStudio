@@ -24,6 +24,81 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class DefaultAgentRuntimeRecoveryTest {
     @Test
+    fun committedAssistantTextIsNotTreatedAsVerifiedCompletion() = runBlocking {
+        val now = System.currentTimeMillis().coerceAtLeast(1L)
+        val runRequest = request().copy(maxSteps = 1)
+        val runId = AgentRunId("recovery-needs-verification")
+        val modelCalls = AtomicInteger()
+        val recoveryStore = FakeRecoveryStore(
+            checkpoint = AgentRunRecoveryCheckpoint(
+                runId = runId,
+                request = runRequest,
+                checkpointVersion = 1L,
+                createdAtEpochMillis = now,
+                updatedAtEpochMillis = now,
+                deadlineEpochMillis = now + 60_000L,
+                completedSteps = 0,
+                completedToolCalls = 0,
+                modelTurnIndex = 0,
+                conversationStateSchema = "zerostudio.agent.conversation.v1",
+                conversationState = buildJsonObject {
+                    put("history", JsonArray(emptyList()))
+                    put("pendingToolCalls", JsonArray(emptyList()))
+                    put("assistantText", "The task is complete.")
+                },
+                safePoint = AgentRecoverySafePoint.MODEL_TURN_COMMITTED,
+            ),
+        )
+        val runStore = InMemoryAgentRunStore()
+        runStore.create(
+            AgentRunSnapshot(
+                runId = runId,
+                agentId = runRequest.agentId,
+                workspaceId = runRequest.workspaceId,
+                status = AgentRunStatus.EXECUTING,
+                createdAtEpochMillis = now,
+                updatedAtEpochMillis = now,
+                sequence = 0L,
+            ),
+        )
+        val registry = object : AgentToolRegistry {
+            override fun descriptors() = emptyList<AgentToolDescriptor>()
+            override fun find(toolId: AgentToolId): AgentTool? = null
+            override suspend fun register(tool: AgentTool) = Unit
+            override suspend fun unregister(toolId: AgentToolId) = Unit
+        }
+        val permissionGate = object : AgentPermissionGate {
+            override suspend fun evaluate(request: AgentPermissionRequest) =
+                AgentPermissionResult(AgentPermissionDecision.DENY, "No tools are registered")
+        }
+        val gateway = ChatModelGateway {
+            modelCalls.incrementAndGet()
+            flow {
+                emit(ChatModelEvent.TextDelta("I will verify before claiming completion."))
+                emit(ChatModelEvent.Completed("stop"))
+            }
+        }
+        val runtime = DefaultAgentRuntime(
+            parentScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            gateway = gateway,
+            tools = registry,
+            permissions = permissionGate,
+            store = runStore,
+            recoveryStore = recoveryStore,
+        )
+        try {
+            runtime.recoverUnfinishedRuns()
+            withTimeout(3_000L) {
+                runtime.observe(runId).first { it.event is AgentEvent.RunFinished }
+            }
+            assertEquals(AgentRunStatus.LIMIT_REACHED, runtime.snapshot(runId)?.status)
+            assertEquals(1, modelCalls.get())
+        } finally {
+            runtime.closeAndJoin()
+        }
+    }
+
+    @Test
     fun resumesPreparedToolInvocationWithoutRepeatingCommittedModelTurn() = runBlocking {
         val now = System.currentTimeMillis().coerceAtLeast(1L)
         val request = request()
