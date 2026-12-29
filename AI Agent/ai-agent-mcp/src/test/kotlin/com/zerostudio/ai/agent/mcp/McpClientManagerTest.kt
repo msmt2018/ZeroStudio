@@ -170,6 +170,9 @@ class McpClientManagerTest {
         val config = config()
         manager.connect(config)
         val expired = connector.connections.single()
+        // Ensure the manager's event collector is subscribed before emitting into the
+        // non-replaying fake transport flow.
+        yield()
 
         expired.events.emit(McpProtocolEvent.SessionExpired)
         repeat(20) { yield() }
