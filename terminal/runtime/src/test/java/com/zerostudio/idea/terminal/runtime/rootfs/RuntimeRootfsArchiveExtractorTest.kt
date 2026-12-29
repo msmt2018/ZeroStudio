@@ -61,7 +61,7 @@ class RuntimeRootfsArchiveExtractorTest {
         try {
             val archive = File(workspace, "rootfs.tar.gz")
             val root = File(workspace, "root")
-            archive.outputStream().buffered().let(::GzipCompressorOutputStream).use { compressed ->
+            GzipCompressorOutputStream(archive.outputStream().buffered()).use { compressed ->
                 TarArchiveOutputStream(compressed).use { tar ->
                     val firstLink = TarArchiveEntry("usr/bin/tool-chain", TarArchiveEntry.LF_LINK)
                     firstLink.linkName = "usr/bin/tool-link"
