@@ -31,6 +31,10 @@ internal object RuntimeNotificationFactory {
         title: String,
         text: String,
         notificationId: Int,
+        progressPercent: Int? = null,
+        indeterminate: Boolean = false,
+        cancelActionIntent: Intent? = null,
+        cancelLabel: String = "Cancel",
     ): Notification {
         val configuredActivity = runCatching {
             context.packageManager
@@ -39,40 +43,53 @@ internal object RuntimeNotificationFactory {
                 ?.getString(NOTIFICATION_ACTIVITY_META_DATA)
                 ?.takeIf(String::isNotBlank)
         }.getOrNull()
-        val targetActivity = configuredActivity
-            ?: "com.zerostudio.idea.activities.OnboardingActivity"
+        val targetActivity = configuredActivity ?: "com.zerostudio.idea.activities.OnboardingActivity"
         val action = when {
             configuredActivity == null -> "com.zerostudio.idea.action.OPEN_ONBOARDING"
             channelId == DEPLOYMENT_CHANNEL_ID -> "com.zerostudio.idea.action.OPEN_DEPLOYMENT"
             else -> "com.zerostudio.idea.action.OPEN_TERMINAL"
         }
-        val openGuideIntent = Intent().apply {
-            component = ComponentName(context.packageName, targetActivity)
-            this.action = action
-            addFlags(
-                Intent.FLAG_ACTIVITY_CLEAR_TOP,
-            )
-        }
         val contentIntent = PendingIntent.getActivity(
             context,
             notificationId,
-            openGuideIntent,
+            Intent().apply {
+                component = ComponentName(context.packageName, targetActivity)
+                this.action = action
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val icon = if (channelId == DEPLOYMENT_CHANNEL_ID) {
+            android.R.drawable.stat_sys_download
+        } else {
+            android.R.drawable.ic_menu_manage
+        }
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, channelId)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(context)
         }
-        return builder
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+        builder
+            .setSmallIcon(icon)
             .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_SERVICE)
-            .build()
+        if (progressPercent != null || indeterminate) {
+            builder.setProgress(100, progressPercent?.coerceIn(0, 100) ?: 0, indeterminate)
+        }
+        if (cancelActionIntent != null) {
+            val cancelPendingIntent = PendingIntent.getService(
+                context,
+                notificationId + 1,
+                cancelActionIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            builder.addAction(Notification.Action.Builder(null, cancelLabel, cancelPendingIntent).build())
+        }
+        return builder.build()
     }
 }

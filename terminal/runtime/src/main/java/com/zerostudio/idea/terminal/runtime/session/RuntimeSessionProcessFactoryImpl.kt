@@ -5,35 +5,43 @@ import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
-import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
+import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSessionRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeSignal
 import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
-import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendPaths
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
+import com.zerostudio.idea.terminal.runtime.backend.proroot.RuntimeProRootInstaller
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsEnvironmentSnapshot
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallStatus
 import com.zerostudio.idea.terminal.terminal.PipeProcess
 import com.zerostudio.idea.terminal.terminal.PtyProcess
 import com.zerostudio.idea.terminal.terminal.PtyProcessListener
+import java.io.Closeable
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.runBlocking
-import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
 
 fun interface RuntimeBackendAuthorizationVerifier {
     fun isAuthorized(token: String, request: RuntimeSessionRequest, rootfs: InstalledRootfs): Boolean
@@ -75,101 +83,91 @@ interface RuntimePtySessionProcess : RuntimeSessionProcess {
 }
 
 /**
- * Bridges the registered execution backend implementations to the native PTY.
- * It owns the backend launch plan until process-group death and backend cleanup
- * have both been confirmed.
+ * Runtime-side bridge over :terminal:emulator's PtyProcess / PipeProcess without
+ * modifying :terminal:emulator:
+ * - Forks exclusively on one dedicated long-lived thread so Linux PR_SET_PDEATHSIG
+ *   tracks service lifetime instead of ephemeral Dispatchers.IO workers.
+ * - Retries /proc/<pid>/stat briefly in PTY onProcessStarted to handle the
+ *   fork() -> setsid() race.
+ * - Uses DROP_OLDEST on a large PTY event buffer instead of SIGKILLing live sessions.
+ * - Completes exit deferreds even if emulator reports "reader did not terminate".
  */
 class RuntimeSessionProcessFactoryImpl(
     context: Context,
     private val backendRegistry: TerminalBackendRegistry,
     private val authorizationVerifier: RuntimeBackendAuthorizationVerifier = DenyRuntimeBackendAuthorization,
-) : RuntimeSessionProcessFactory {
+) : RuntimeSessionProcessFactory, Closeable {
     private val appContext = context.applicationContext
+    private val launcherExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "terminal-process-launcher").apply { isDaemon = true }
+    }
+    private val launcherDispatcher = launcherExecutor.asCoroutineDispatcher()
 
-    override suspend fun launch(sessionId: RuntimeSessionId, request: RuntimeSessionRequest, rootfs: InstalledRootfs): RuntimeSessionProcess =
-        withContext(Dispatchers.IO) {
-            require(rootfs.status == RootfsInstallStatus.INSTALLED && rootfs.verified) {
-                "Only an integrity-verified installed Rootfs can be launched"
-            }
-            val backendValue = request.backendId ?: rootfs.backendId
-            val backendId = TerminalBackendId.fromPersistedValue(backendValue)
-                ?: throw TerminalBackendException.UnsupportedBackend(backendValue)
-            val backend = backendRegistry.require(backendId)
-            if (!backend.capabilities.supportsInteractiveSessions) {
-                throw TerminalBackendException.RuntimeUnavailable(
-                    "Backend " + backendId.persistedValue + " does not support PTY sessions",
-                )
-            }
-
-            val rootConfirmed = if (backendId.requiresRoot) {
-                val token = request.backendAuthorizationToken
-                    ?: throw TerminalBackendException.PermissionRequired("Chroot requires a verified user-consent token")
-                if (!authorizationVerifier.isAuthorized(token, request, rootfs)) {
-                    throw TerminalBackendException.PermissionRequired("Chroot authorization token is invalid or expired")
-                }
-                true
-            } else false
-
-            val backendSessionId = sessionId.value
-            val environment = LinkedHashMap<String, String>()
-            request.environment.forEach { (key, value) -> environment[key] = value }
-            environment["TERMIX_ROOTFS_HOME"]?.let { guestHome ->
-                ensureGuestHomeDirectory(rootfs, guestHome)
-            }
-            if (!environment.containsKey("TERM")) environment["TERM"] = "xterm-256color"
-            if (!environment.containsKey("LANG")) environment["LANG"] = "C.UTF-8"
-            environment["TERMIX_ROOTFS_WORKDIR"] = request.workingDirectory
-
-            val size = request.ptySize
-            val launchRequest = RootfsBackendLaunchRequest(
-                sessionId = backendSessionId,
-                rootfsId = rootfs.rootfsId,
-                rootfsDirectory = java.io.File(rootfs.absolutePath),
-                appFilesDirectory = appContext.filesDir,
-                nativeLibraryDirectory = java.io.File(appContext.applicationInfo.nativeLibraryDir),
-                workingDirectory = appContext.filesDir,
-                guestWorkingDirectory = request.workingDirectory,
-                arguments = emptyList(),
-                environment = environment.map { entry -> entry.key + "=" + entry.value },
-                rows = size?.rows ?: DEFAULT_ROWS,
-                columns = size?.columns ?: DEFAULT_COLUMNS,
-                architecture = rootfs.architecture,
-                rootAccessConfirmed = rootConfirmed,
-                guestCommand = request.command,
-                launcherScript = null,
+    override suspend fun launch(
+        sessionId: RuntimeSessionId,
+        request: RuntimeSessionRequest,
+        rootfs: InstalledRootfs,
+    ): RuntimeSessionProcess = withContext(Dispatchers.IO) {
+        require(rootfs.status == RootfsInstallStatus.INSTALLED && rootfs.verified) {
+            "Only an integrity-verified installed Rootfs can be launched"
+        }
+        val backendValue = request.backendId ?: rootfs.backendId
+        val backendId = TerminalBackendId.fromPersistedValue(backendValue)
+            ?: throw TerminalBackendException.UnsupportedBackend(backendValue)
+        val backend = backendRegistry.require(backendId)
+        if (!backend.capabilities.supportsInteractiveSessions) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "Backend ${backendId.persistedValue} does not support PTY sessions",
             )
-            val plan = backend.createLaunchPlan(launchRequest)
+        }
+        ensureProrootAvailableIfNeeded(backendId)
+
+        val rootConfirmed = if (backendId.requiresRoot) {
+            val token = request.backendAuthorizationToken
+                ?: throw TerminalBackendException.PermissionRequired("Chroot requires a verified user-consent token")
+            if (!authorizationVerifier.isAuthorized(token, request, rootfs)) {
+                throw TerminalBackendException.PermissionRequired("Chroot authorization token is invalid or expired")
+            }
+            true
+        } else false
+
+        val backendSessionId = sessionId.value
+        val environment = LinkedHashMap<String, String>()
+        environment.putAll(RootfsEnvironmentSnapshot.filterGuestEnvironment(request.environment))
+        environment["TERMIX_ROOTFS_HOME"]?.let { guestHome ->
+            ensureGuestHomeDirectory(rootfs, guestHome)
+        }
+        if (!environment.containsKey("TERM")) environment["TERM"] = "xterm-256color"
+        if (!environment.containsKey("LANG")) environment["LANG"] = "C.UTF-8"
+        environment["TERMIX_ROOTFS_WORKDIR"] = request.workingDirectory
+        writeSessionEnvironmentSnapshot(backendSessionId, environment)
+
+        val size = request.ptySize
+        val launchRequest = RootfsBackendLaunchRequest(
+            sessionId = backendSessionId,
+            rootfsId = rootfs.rootfsId,
+            rootfsDirectory = File(rootfs.absolutePath),
+            appFilesDirectory = appContext.filesDir,
+            nativeLibraryDirectory = File(appContext.applicationInfo.nativeLibraryDir),
+            workingDirectory = appContext.filesDir,
+            guestWorkingDirectory = request.workingDirectory,
+            arguments = emptyList(),
+            environment = environment.map { (key, value) -> "$key=$value" },
+            rows = size?.rows ?: DEFAULT_ROWS,
+            columns = size?.columns ?: DEFAULT_COLUMNS,
+            architecture = rootfs.architecture,
+            rootAccessConfirmed = rootConfirmed,
+            guestCommand = request.command,
+            launcherScript = null,
+        )
+        val plan = backend.createLaunchPlan(launchRequest)
+        // Fork on the dedicated long-lived launcher thread to avoid PR_SET_PDEATHSIG killing
+        // the child when a Dispatchers.IO worker thread is retired after idle timeout.
+        withContext(launcherDispatcher) {
             startPty(plan, backendSessionId, size?.rows ?: DEFAULT_ROWS, size?.columns ?: DEFAULT_COLUMNS)
         }
-
-    /**
-     * Create the guest home only after RuntimeSessionSupervisor has acquired
-     * the shared Rootfs lease. The application/UI process must never mutate an
-     * installed Rootfs before the runtime service owns that lease.
-     */
-    private fun ensureGuestHomeDirectory(rootfs: InstalledRootfs, guestHome: String) {
-        if (guestHome !in setOf("/root", "/home/zerostudio")) {
-            throw TerminalBackendException.InvalidArguments(
-                "Guest HOME must be /root or /home/zerostudio",
-            )
-        }
-        val root = java.io.File(rootfs.absolutePath).canonicalFile
-        val home = java.io.File(root, guestHome.removePrefix("/")).canonicalFile
-        if (home != root && !home.path.startsWith(root.path + java.io.File.separator)) {
-            throw TerminalBackendException.InvalidArguments("Guest HOME escapes the selected Rootfs")
-        }
-        if (!home.isDirectory && !home.mkdirs() && !home.isDirectory) {
-            throw TerminalBackendException.InvalidRootfs("Unable to create guest HOME directory: $guestHome")
-        }
-        home.setReadable(true, false)
-        home.setWritable(true, true)
-        home.setExecutable(true, false)
     }
 
-    /**
-     * A PTY master FD is process-local and is not recoverable from /proc PID
-     * metadata. A matching live process is not sufficient to restore its stream.
-     */
     override suspend fun launchCommand(
         commandId: RuntimeCommandId,
         request: RuntimeCommandRequest,
@@ -182,6 +180,8 @@ class RuntimeSessionProcessFactoryImpl(
         val backendId = TerminalBackendId.fromPersistedValue(backendValue)
             ?: throw TerminalBackendException.UnsupportedBackend(backendValue)
         val backend = backendRegistry.require(backendId)
+        ensureProrootAvailableIfNeeded(backendId)
+
         val rootConfirmed = if (backendId.requiresRoot) {
             val token = request.backendAuthorizationToken
                 ?: throw TerminalBackendException.PermissionRequired("Chroot command requires a verified authorization token")
@@ -190,18 +190,23 @@ class RuntimeSessionProcessFactoryImpl(
             }
             true
         } else false
+
         val commandSessionId = "cmd_" + commandId.value.replace('-', '_')
         val environment = LinkedHashMap<String, String>()
-        if (request.environmentInherit) System.getenv().forEach { (key, value) -> environment[key] = value }
-        request.environment.forEach { (key, value) -> environment[key] = value }
+        if (request.environmentInherit) {
+            environment.putAll(RootfsEnvironmentSnapshot.filterGuestEnvironment(System.getenv()))
+        }
+        environment.putAll(RootfsEnvironmentSnapshot.filterGuestEnvironment(request.environment))
         if (!environment.containsKey("LANG")) environment["LANG"] = "C.UTF-8"
         environment["TERMIX_ROOTFS_WORKDIR"] = request.workingDirectory
+        writeSessionEnvironmentSnapshot(commandSessionId, environment)
+
         val launchRequest = RootfsBackendLaunchRequest(
             sessionId = commandSessionId,
             rootfsId = rootfs.rootfsId,
-            rootfsDirectory = java.io.File(rootfs.absolutePath),
+            rootfsDirectory = File(rootfs.absolutePath),
             appFilesDirectory = appContext.filesDir,
-            nativeLibraryDirectory = java.io.File(appContext.applicationInfo.nativeLibraryDir),
+            nativeLibraryDirectory = File(appContext.applicationInfo.nativeLibraryDir),
             workingDirectory = appContext.filesDir,
             guestWorkingDirectory = request.workingDirectory,
             arguments = emptyList(),
@@ -215,7 +220,9 @@ class RuntimeSessionProcessFactoryImpl(
         )
         val plan = backend.createLaunchPlan(launchRequest)
         try {
-            startPipe(plan, commandSessionId)
+            withContext(launcherDispatcher) {
+                startPipe(plan, commandSessionId)
+            }
         } catch (error: Throwable) {
             runCatching { plan.cleanupResources() }.onFailure(error::addSuppressed)
             throw error
@@ -241,8 +248,6 @@ class RuntimeSessionProcessFactoryImpl(
         if (processGroupId != pid) return@withContext false
 
         val isChroot = record.backendId?.let { TerminalBackendId.fromPersistedValue(it) } == TerminalBackendId.CHROOT
-        // A missing process group proves that the old process tree is gone,
-        // even if the numeric PID has since been reused by an unrelated process.
         if (!isProcessGroupAlive(processGroupId)) {
             return@withContext !isChrootNamespaceMarkerPresent(record.sessionId)
         }
@@ -256,9 +261,6 @@ class RuntimeSessionProcessFactoryImpl(
             return@withContext false
         }
 
-        // If the leader has exited but descendants remain, the group ID is still
-        // allocated to those descendants and can be terminated as one process tree.
-
         runCatching { Os.kill(-processGroupId, OsConstants.SIGTERM) }
         val termDeadline = SystemClock.elapsedRealtime() + ORPHAN_TERM_GRACE_MILLIS
         while (SystemClock.elapsedRealtime() < termDeadline) {
@@ -268,9 +270,6 @@ class RuntimeSessionProcessFactoryImpl(
             Thread.sleep(PROCESS_GROUP_POLL_MILLIS)
         }
 
-        // Chroot's TERM trap owns private mount-namespace teardown. Never SIGKILL
-        // that helper and then release its Rootfs lease while a namespace marker
-        // remains; a later explicitly authorized Chroot launch can recover it.
         if (isChroot) return@withContext false
 
         runCatching { Os.kill(-processGroupId, OsConstants.SIGKILL) }
@@ -282,34 +281,62 @@ class RuntimeSessionProcessFactoryImpl(
         !isProcessGroupAlive(processGroupId)
     }
 
+    private fun ensureProrootAvailableIfNeeded(backendId: TerminalBackendId) {
+        if (backendId != TerminalBackendId.PROROOT) return
+        val nativeProroot = File(appContext.applicationInfo.nativeLibraryDir, "libproroot.so")
+        if (!(nativeProroot.isFile && nativeProroot.canExecute())) {
+            RuntimeProRootInstaller.installFromPackage(appContext)
+        }
+    }
+
+    private fun writeSessionEnvironmentSnapshot(sessionId: String, environment: MutableMap<String, String>) {
+        val prefix = runCatching { appContext.filesDir.parentFile?.canonicalFile }.getOrNull() ?: return
+        val devEnv = File(prefix, "dev-environment")
+        if (!devEnv.isDirectory && !devEnv.mkdirs()) return
+        val safeSessionId = sessionId.replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val envFile = File(devEnv, "env.d/sessions/$safeSessionId.sh")
+        runCatching {
+            RootfsEnvironmentSnapshot.writeAtomic(envFile, environment)
+            environment["TERMIX_ENV_FILE"] = "/opt/zerostudio/env.d/sessions/$safeSessionId.sh"
+        }
+    }
+
+    private fun ensureGuestHomeDirectory(rootfs: InstalledRootfs, guestHome: String) {
+        if (guestHome !in setOf("/root", "/home/zerostudio")) {
+            throw TerminalBackendException.InvalidArguments("Guest HOME must be /root or /home/zerostudio")
+        }
+        val root = File(rootfs.absolutePath).canonicalFile
+        val home = File(root, guestHome.removePrefix("/")).canonicalFile
+        if (home != root && !home.path.startsWith(root.path + File.separator)) {
+            throw TerminalBackendException.InvalidArguments("Guest HOME escapes the selected Rootfs")
+        }
+        if (!home.isDirectory && !home.mkdirs() && !home.isDirectory) {
+            throw TerminalBackendException.InvalidRootfs("Unable to create guest HOME directory: $guestHome")
+        }
+        home.setReadable(true, false)
+        home.setWritable(true, true)
+        home.setExecutable(true, false)
+    }
+
     private fun isChrootNamespaceMarkerPresent(sessionId: String): Boolean {
-        val marker = java.io.File(
+        val marker = File(
             appContext.filesDir,
             TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS + "/" + sessionId + ".mntns",
         )
         if (!marker.isFile) return false
-        val namespaceId = runCatching { marker.readText().trim() }.getOrNull()
-            ?: return true
+        val namespaceId = runCatching { marker.readText().trim() }.getOrNull() ?: return true
         if (namespaceId.isBlank()) return true
-
-        val procEntries = java.io.File("/proc").listFiles() ?: return true
+        val procEntries = File("/proc").listFiles() ?: return true
         for (entry in procEntries) {
             if (entry.name.isEmpty() || entry.name.any { !it.isDigit() }) continue
             try {
-                if (Os.readlink(java.io.File(entry, "ns/mnt").absolutePath) == namespaceId) {
-                    return true
-                }
+                if (Os.readlink(File(entry, "ns/mnt").absolutePath) == namespaceId) return true
             } catch (error: ErrnoException) {
-                if (error.errno != OsConstants.ENOENT && error.errno != OsConstants.ESRCH) {
-                    return true
-                }
+                if (error.errno != OsConstants.ENOENT && error.errno != OsConstants.ESRCH) return true
             } catch (_: Throwable) {
                 return true
             }
         }
-
-        // No process can still reference this mount namespace. Remove only its
-        // stale app-private marker; the kernel has already released its mounts.
         if (marker.exists() && !marker.delete()) return true
         return false
     }
@@ -325,6 +352,29 @@ class RuntimeSessionProcessFactoryImpl(
             }
         }
 
+    /**
+     * termux.c create_subprocess() relies on the child calling setsid(), so right after
+     * fork() returns /proc/<pid>/stat may still show the parent's process group briefly.
+     */
+    private fun awaitProcessGroupIdentity(processId: Int, expectedProcessGroupId: Int): LinuxProcessIdentity {
+        val deadline = SystemClock.elapsedRealtime() + IDENTITY_WAIT_TIMEOUT_MILLIS
+        var lastIdentity: LinuxProcessIdentity? = null
+        while (true) {
+            val identity = LinuxProcessIdentityReader.read(processId)
+            if (identity != null) {
+                lastIdentity = identity
+                if (identity.processGroupId == expectedProcessGroupId) return identity
+            }
+            if (SystemClock.elapsedRealtime() >= deadline) {
+                throw IllegalStateException(
+                    "PTY process group did not match /proc identity in time: " +
+                        "pid=$processId expected=$expectedProcessGroupId actual=${lastIdentity?.processGroupId}",
+                )
+            }
+            Thread.sleep(IDENTITY_POLL_INTERVAL_MILLIS)
+        }
+    }
+
     private fun startPty(
         plan: BackendLaunchPlan,
         backendSessionId: String,
@@ -332,8 +382,13 @@ class RuntimeSessionProcessFactoryImpl(
         columns: Int,
     ): RuntimeSessionProcess {
         val identityRef = AtomicReference<LinuxProcessIdentity?>()
+        val ptyRef = AtomicReference<PtyProcess?>()
         val leaderExit = CompletableDeferred<Int>()
-        val events = MutableSharedFlow<RuntimeSessionProcessEvent>(replay = OUTPUT_REPLAY_FRAMES, extraBufferCapacity = OUTPUT_BUFFER_FRAMES)
+        val events = MutableSharedFlow<RuntimeSessionProcessEvent>(
+            replay = OUTPUT_REPLAY_FRAMES,
+            extraBufferCapacity = OUTPUT_BUFFER_FRAMES,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
         var startedPty: PtyProcess? = null
         try {
             val pty = PtyProcess.start(
@@ -345,18 +400,14 @@ class RuntimeSessionProcessFactoryImpl(
                 columns,
                 object : PtyProcessListener {
                     override fun onProcessStarted(processId: Int, processGroupId: Int) {
-                        val identity = LinuxProcessIdentityReader.read(processId)
-                            ?: throw IllegalStateException("Unable to read Linux process identity after forkpty")
-                        require(identity.processGroupId == processGroupId) { "PTY process group does not match /proc identity" }
-                        identityRef.set(identity)
+                        identityRef.set(awaitProcessGroupIdentity(processId, processGroupId))
                     }
 
                     override fun onOutput(data: ByteArray, length: Int) {
                         if (length <= 0 || length > data.size) return
-                        if (!events.tryEmit(RuntimeSessionProcessEvent.Output(data.copyOf(length)))) {
-                            events.tryEmit(RuntimeSessionProcessEvent.Error("PTY output backpressure limit exceeded"))
-                            identityRef.get()?.let { runCatching { Os.kill(-it.processGroupId, OsConstants.SIGKILL) } }
-                        }
+                        // PtyProcess.readLoop already copies into a fresh array when length == data.size.
+                        val payload = if (length == data.size) data else data.copyOf(length)
+                        events.tryEmit(RuntimeSessionProcessEvent.Output(payload))
                     }
 
                     override fun onProcessExited(processId: Int, exitCode: Int) {
@@ -365,11 +416,18 @@ class RuntimeSessionProcessFactoryImpl(
 
                     override fun onProcessError(processId: Int, message: String, cause: Throwable?) {
                         events.tryEmit(RuntimeSessionProcessEvent.Error(message))
-                        runCatching { Os.kill(-processId, OsConstants.SIGKILL) }
+                        // PtyProcess suppresses onProcessExited when the reader thread stays alive after EOF.
+                        if (message.contains("reader did not terminate", ignoreCase = true) ||
+                            ptyRef.get()?.isAlive == false
+                        ) {
+                            val code = ptyRef.get()?.exitCode?.takeIf { it != Int.MIN_VALUE } ?: -1
+                            leaderExit.complete(code)
+                        }
                     }
                 },
             )
             startedPty = pty
+            ptyRef.set(pty)
             val identity = identityRef.get()
                 ?: throw IllegalStateException("PTY started without a verifiable Linux process identity")
             return PtyBackedRuntimeSessionProcess(pty, identity, plan, leaderExit, events, backendSessionId)
@@ -382,6 +440,7 @@ class RuntimeSessionProcessFactoryImpl(
 
     private fun startPipe(plan: BackendLaunchPlan, commandSessionId: String): RuntimeCommandSessionProcess {
         val identityRef = AtomicReference<LinuxProcessIdentity?>()
+        val pipeRef = AtomicReference<PipeProcess?>()
         val exit = CompletableDeferred<Int>()
         val events = Channel<RuntimeCommandProcessEvent>(capacity = COMMAND_OUTPUT_BUFFER)
         var started: PipeProcess? = null
@@ -394,21 +453,23 @@ class RuntimeSessionProcessFactoryImpl(
                 object : PipeProcess.Listener {
                     override fun onOutput(stream: PipeProcess.Stream, bytes: ByteArray, length: Int) {
                         if (length <= 0 || length > bytes.size) return
-                        val mapped = if (stream == PipeProcess.Stream.STDOUT) RuntimeOutputStream.STDOUT else RuntimeOutputStream.STDERR
-                        runBlocking {
-                            events.send(RuntimeCommandProcessEvent.Output(mapped, bytes.copyOf(length)))
+                        val mapped = if (stream == PipeProcess.Stream.STDOUT) {
+                            RuntimeOutputStream.STDOUT
+                        } else {
+                            RuntimeOutputStream.STDERR
                         }
+                        val payload = if (length == bytes.size) bytes else bytes.copyOf(length)
+                        sendPipeEventSafely(events, RuntimeCommandProcessEvent.Output(mapped, payload))
                     }
 
                     override fun onStarted(processId: Int, processGroupId: Int) {
                         val identity = LinuxProcessIdentityReader.read(processId)
                         if (identity == null) {
-                            // A very short command may exit before /proc is sampled.
-                            // The active native waiter still owns it; zero start time
-                            // deliberately prevents unsafe reattachment after restart.
                             identityRef.set(LinuxProcessIdentity(processId, 0, processGroupId, 0L))
                         } else {
-                            require(identity.processGroupId == processGroupId) { "Pipe process group does not match /proc identity" }
+                            require(identity.processGroupId == processGroupId) {
+                                "Pipe process group does not match /proc identity"
+                            }
                             identityRef.set(identity)
                         }
                     }
@@ -419,27 +480,70 @@ class RuntimeSessionProcessFactoryImpl(
                     }
 
                     override fun onError(processId: Int, message: String, cause: Throwable?) {
-                        runBlocking { events.send(RuntimeCommandProcessEvent.Error(message)) }
+                        sendPipeEventSafely(events, RuntimeCommandProcessEvent.Error(message))
+                        // PipeProcess suppresses onExited if readers did not terminate after process death.
+                        if (message.contains("readers did not terminate", ignoreCase = true) ||
+                            message.contains("exit remains unconfirmed", ignoreCase = true)
+                        ) {
+                            events.close()
+                            val code = pipeRef.get()?.exitCode?.takeIf { it != Int.MIN_VALUE } ?: -1
+                            exit.complete(code)
+                        }
                     }
                 },
             )
             started = pipe
+            pipeRef.set(pipe)
             val identity = identityRef.get()
                 ?: throw IllegalStateException("Pipe process started without a verifiable Linux process identity")
             return PipeBackedRuntimeCommandProcess(pipe, identity, plan, exit, events, commandSessionId)
         } catch (error: Throwable) {
+            events.close()
             runCatching { started?.terminate(false) }.onFailure(error::addSuppressed)
             runCatching { started?.close() }.onFailure(error::addSuppressed)
             throw error
         }
     }
 
+    private fun sendPipeEventSafely(
+        channel: Channel<RuntimeCommandProcessEvent>,
+        event: RuntimeCommandProcessEvent,
+    ) {
+        if (channel.isClosedForSend) return
+        if (channel.trySend(event).isSuccess) return
+        var waitedMillis = 0L
+        while (!channel.isClosedForSend &&
+            !Thread.currentThread().isInterrupted &&
+            waitedMillis < PIPE_BACKPRESSURE_TIMEOUT_MILLIS
+        ) {
+            if (channel.trySend(event).isSuccess) return
+            try {
+                Thread.sleep(5L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return
+            }
+            waitedMillis += 5L
+        }
+        channel.trySend(
+            RuntimeCommandProcessEvent.Error("Command output pipe consumer timed out under backpressure"),
+        )
+    }
+
+    override fun close() {
+        launcherDispatcher.close()
+        launcherExecutor.shutdown()
+    }
+
     private companion object {
-        const val COMMAND_OUTPUT_BUFFER = 112
+        const val COMMAND_OUTPUT_BUFFER = 512
+        const val PIPE_BACKPRESSURE_TIMEOUT_MILLIS = 3_000L
         const val DEFAULT_ROWS = 24
         const val DEFAULT_COLUMNS = 80
         const val OUTPUT_REPLAY_FRAMES = 16
-        const val OUTPUT_BUFFER_FRAMES = 112
+        const val OUTPUT_BUFFER_FRAMES = 2_048
+        const val IDENTITY_WAIT_TIMEOUT_MILLIS = 250L
+        const val IDENTITY_POLL_INTERVAL_MILLIS = 2L
         const val ORPHAN_TERM_GRACE_MILLIS = 5_000L
         const val PROCESS_GROUP_POLL_MILLIS = 100L
         const val PROCESS_GROUP_CLEANUP_TIMEOUT_MILLIS = 5_000L
@@ -478,6 +582,7 @@ private class PipeBackedRuntimeCommandProcess(
     }
 
     override suspend fun terminate(graceful: Boolean) = withContext(Dispatchers.IO) {
+        // PipeProcess.terminate() does not acquire stdinLock, so it safely unblocks a stuck writeStdin().
         pipe.terminate(graceful)
     }
 
@@ -501,6 +606,7 @@ private class PtyBackedRuntimeSessionProcess(
     private val backendSessionId: String,
 ) : RuntimePtySessionProcess {
     private val cleanupLock = Any()
+    private val writeMutex = Mutex()
     private val backendCleanupConfirmed = AtomicBoolean(false)
 
     override val events: Flow<RuntimeSessionProcessEvent> = eventBus.asSharedFlow()
@@ -523,22 +629,28 @@ private class PtyBackedRuntimeSessionProcess(
         }
     }
 
-    override suspend fun terminate(graceful: Boolean) {
-        withContext(Dispatchers.IO) {
-            if (pty.isAlive) {
-                val signal = if (graceful) OsConstants.SIGTERM else OsConstants.SIGKILL
-                if (!pty.signal(signal) && pty.isAlive) {
-                    throw IOException("Unable to signal PTY process group " + identity.processGroupId)
-                }
+    override suspend fun terminate(graceful: Boolean) = withContext(Dispatchers.IO) {
+        if (pty.isAlive) {
+            val signal = if (graceful) OsConstants.SIGTERM else OsConstants.SIGKILL
+            // PtyProcess.signal() does not acquire writeLock, so it can safely kill a blocked writer.
+            if (!pty.signal(signal) && pty.isAlive) {
+                throw IOException("Unable to signal PTY process group ${identity.processGroupId}")
             }
         }
     }
 
     override suspend fun write(bytes: ByteArray) {
         require(bytes.size <= MAX_INPUT_BYTES) { "PTY input frame exceeds the configured limit" }
-        withContext(Dispatchers.IO) {
-            if (!pty.isAlive) throw IOException("PTY process is not running")
-            pty.write(bytes, 0, bytes.size)
+        writeMutex.withLock {
+            withContext(Dispatchers.IO) {
+                if (!pty.isAlive) throw IOException("PTY process is not running")
+                var offset = 0
+                while (offset < bytes.size) {
+                    val chunk = minOf(WRITE_CHUNK_BYTES, bytes.size - offset)
+                    pty.write(bytes, offset, chunk)
+                    offset += chunk
+                }
+            }
         }
     }
 
@@ -573,7 +685,7 @@ private class PtyBackedRuntimeSessionProcess(
             "PTY descriptor or reader/waiter thread remains active; Rootfs lease must be retained"
         }
         check(backendCleanupConfirmed.get()) {
-            "Backend cleanup was not confirmed for session " + backendSessionId
+            "Backend cleanup was not confirmed for session $backendSessionId"
         }
     }
 
@@ -589,7 +701,7 @@ private class PtyBackedRuntimeSessionProcess(
             if (!alive) return
             runCatching { Os.kill(-identity.processGroupId, OsConstants.SIGKILL) }
             if (SystemClock.elapsedRealtime() >= deadline) {
-                throw IllegalStateException("Unable to confirm process group exit: " + identity.processGroupId)
+                throw IllegalStateException("Unable to confirm process group exit: ${identity.processGroupId}")
             }
             try {
                 Thread.sleep(PROCESS_GROUP_POLL_MILLIS)
@@ -602,6 +714,7 @@ private class PtyBackedRuntimeSessionProcess(
 
     private companion object {
         const val MAX_INPUT_BYTES = 64 * 1024
+        const val WRITE_CHUNK_BYTES = 4 * 1024
         const val PROCESS_GROUP_CLEANUP_TIMEOUT_MILLIS = 15_000L
         const val PROCESS_GROUP_POLL_MILLIS = 50L
     }

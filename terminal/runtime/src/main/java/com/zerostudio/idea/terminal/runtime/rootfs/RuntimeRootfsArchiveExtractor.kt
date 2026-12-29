@@ -1,19 +1,25 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
+import java.io.BufferedInputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.StandardCopyOption
 import java.nio.file.attribute.PosixFilePermission
+import java.util.ArrayDeque
 import java.util.EnumSet
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream
+import org.apache.commons.compress.compressors.xz.XZCompressorInputStream
 
 /**
- * Extracts TAR payloads using Apache Commons Compress.
- *
- * TAR framing, GNU long-name records and PAX metadata are parsed by the library.
- * This class contains only Rootfs-specific filesystem policy: path confinement,
- * guest-absolute symlink translation, hard-link resolution and /dev exclusion.
+ * Extracts minimal, standard and .wsl Linux Rootfs TAR archives.
+ * - Detects gzip / xz / plain tar by magic bytes (handles .wsl regardless of suffix).
+ * - Defers directory permissions and applies them bottom-up (deepest first) so
+ *   read-only parent directories never block child extraction or hard-link creation.
+ * - Confines guest-absolute symlinks inside Rootfs and resolves hard-link chains.
  */
 internal class RuntimeRootfsArchiveExtractor {
 
@@ -30,22 +36,20 @@ internal class RuntimeRootfsArchiveExtractor {
 
         val directoryModes = linkedMapOf<File, Int>()
         val pendingHardLinks = mutableListOf<PendingHardLink>()
-        format.wrapStream(archive.inputStream().buffered()).use { decoded ->
+
+        openDecodedStream(archive, format).use { decoded ->
             TarArchiveInputStream(decoded).use { tar ->
                 var count = 0
                 while (true) {
                     checkInterrupted()
                     val entry = tar.nextEntry ?: break
-                    require(tar.canReadEntryData(entry)) {
-                        "Unsupported TAR entry encoding: ${entry.name}"
-                    }
+                    require(tar.canReadEntryData(entry)) { "Unsupported TAR entry encoding: ${entry.name}" }
 
                     val entryPath = normalizeArchivePath(entry.name)
                     if (entryPath.isEmpty()) {
                         drainEntry(tar)
                         continue
                     }
-
                     if (entryPath == "dev" || entryPath.startsWith("dev/")) {
                         drainEntry(tar)
                         count++
@@ -59,21 +63,20 @@ internal class RuntimeRootfsArchiveExtractor {
                             check(target.isDirectory || target.mkdirs()) {
                                 "Unable to create Rootfs directory: ${target.absolutePath}"
                             }
+                            // Keep writable during extraction; restore exact mode bottom-up afterwards.
+                            runCatching {
+                                target.setReadable(true, true)
+                                target.setWritable(true, true)
+                                target.setExecutable(true, true)
+                            }
                             directoryModes[target] = entry.mode
                         }
-
-                        entry.isSymbolicLink -> {
-                            createGuestSymlink(root, target, entry.linkName)
-                        }
-
+                        entry.isSymbolicLink -> createGuestSymlink(root, target, entry.linkName)
                         entry.isLink -> {
                             val linkPath = normalizeArchivePath(entry.linkName)
-                            require(linkPath.isNotEmpty()) {
-                                "Rootfs hard-link target is blank: ${entry.name}"
-                            }
+                            require(linkPath.isNotEmpty()) { "Rootfs hard-link target is blank: ${entry.name}" }
                             pendingHardLinks += PendingHardLink(target, linkPath)
                         }
-
                         entry.isFile -> {
                             target.parentFile?.let { parent ->
                                 check(parent.isDirectory || parent.mkdirs()) {
@@ -86,23 +89,14 @@ internal class RuntimeRootfsArchiveExtractor {
                             ) {
                                 throw IOException(
                                     "Insufficient storage to extract ${entry.name}: " +
-                                        "${entry.size} bytes required, ${availableBytes} bytes available " +
-                                        "with a ${MIN_FREE_SPACE_RESERVE_BYTES}-byte safety reserve"
+                                        "${entry.size} bytes required, $availableBytes bytes available",
                                 )
                             }
-                            target.outputStream().use { output ->
-                                copyCurrentEntry(tar, output)
-                            }
+                            target.outputStream().use { output -> copyCurrentEntry(tar, output) }
                             applyMode(target, entry.mode)
                         }
-
-                        else -> {
-                            // Device nodes, FIFOs and unsupported special entries are
-                            // intentionally not materialized inside Android app storage.
-                            drainEntry(tar)
-                        }
+                        else -> drainEntry(tar)
                     }
-
                     count++
                     onEntry(count, entryPath)
                 }
@@ -110,21 +104,53 @@ internal class RuntimeRootfsArchiveExtractor {
         }
 
         resolvePendingHardLinks(root, pendingHardLinks)
-        directoryModes.forEach { (directory, mode) -> applyMode(directory, mode) }
+        // Apply directory modes deepest-first so read-only parents never block child chmod.
+        directoryModes.entries
+            .sortedByDescending { it.key.path.length }
+            .forEach { (directory, mode) -> applyMode(directory, mode) }
 
-        // The selected terminal backend provides /dev at session startup.
-        listOf("dev/pts", "dev/shm").forEach { relative ->
-            val mountPoint = File(root, relative)
-            check(mountPoint.isDirectory || mountPoint.mkdirs()) {
-                "Unable to create Rootfs device mount point: ${mountPoint.absolutePath}"
+        listOf("dev/pts", "dev/shm", "proc", "sys", "run", "tmp", "var/tmp", "root", "etc/profile.d").forEach { relative ->
+            val dir = File(root, relative)
+            if (!Files.isSymbolicLink(dir.toPath())) {
+                check(dir.isDirectory || dir.mkdirs()) {
+                    "Unable to create Rootfs runtime directory: ${dir.absolutePath}"
+                }
             }
         }
     }
 
-    private fun copyCurrentEntry(
-        input: TarArchiveInputStream,
-        output: java.io.OutputStream,
-    ) {
+    /** Detects gzip / xz / plain tar by magic bytes so .wsl packages work regardless of suffix. */
+    private fun openDecodedStream(
+        archive: File,
+        hint: RuntimeRootfsArchiveInstaller.ArchiveFormat,
+    ): InputStream {
+        val buffered = BufferedInputStream(archive.inputStream(), COPY_BUFFER_SIZE)
+        buffered.mark(8)
+        val header = ByteArray(6)
+        val read = buffered.read(header)
+        buffered.reset()
+        return when {
+            read >= 2 && header[0] == 0x1F.toByte() && header[1] == 0x8B.toByte() ->
+                GzipCompressorInputStream(buffered)
+            read >= 6 &&
+                header[0] == 0xFD.toByte() &&
+                header[1] == 0x37.toByte() &&
+                header[2] == 0x7A.toByte() &&
+                header[3] == 0x58.toByte() &&
+                header[4] == 0x5A.toByte() &&
+                header[5] == 0x00.toByte() ->
+                XZCompressorInputStream.builder()
+                    .setInputStream(buffered)
+                    .setMemoryLimitKiB(XZ_MEMORY_LIMIT_KIB)
+                    .get()
+            else -> runCatching { hint.wrapStream(buffered) }.getOrElse {
+                buffered.close()
+                throw it
+            }
+        }
+    }
+
+    private fun copyCurrentEntry(input: TarArchiveInputStream, output: java.io.OutputStream) {
         val buffer = ByteArray(COPY_BUFFER_SIZE)
         while (true) {
             checkInterrupted()
@@ -144,53 +170,42 @@ internal class RuntimeRootfsArchiveExtractor {
 
     private fun createGuestSymlink(root: File, link: File, linkName: String) {
         require(linkName.isNotBlank()) { "Rootfs symlink target is blank: ${link.path}" }
-        require(!linkName.contains('\u0000')) {
-            "Rootfs symlink target contains an invalid character"
+        require(!linkName.contains('\u0000')) { "Rootfs symlink target contains an invalid character" }
+        link.parentFile?.let { parent ->
+            check(parent.isDirectory || parent.mkdirs()) {
+                "Unable to create symlink parent directory: ${parent.absolutePath}"
+            }
         }
-
         val rootPath = root.toPath().toAbsolutePath().normalize()
         val linkPath = link.toPath().toAbsolutePath().normalize()
-        val parent = requireNotNull(linkPath.parent) {
-            "Rootfs symlink has no parent directory: ${link.path}"
-        }
+        val parent = requireNotNull(linkPath.parent) { "Rootfs symlink has no parent directory: ${link.path}" }
         val resolved = if (linkName.startsWith('/')) {
             rootPath.resolve(linkName.removePrefix("/")).normalize()
         } else {
             parent.resolve(linkName).normalize()
         }
-        require(resolved.startsWith(rootPath)) {
-            "Symlink escapes Rootfs: ${link.name} -> $linkName"
-        }
-
+        require(resolved.startsWith(rootPath)) { "Symlink escapes Rootfs: ${link.name} -> $linkName" }
         Files.deleteIfExists(link.toPath())
         Files.createSymbolicLink(link.toPath(), parent.relativize(resolved))
     }
 
-    private fun resolvePendingHardLinks(
-        root: File,
-        links: MutableList<PendingHardLink>,
-    ) {
+    private fun resolvePendingHardLinks(root: File, links: MutableList<PendingHardLink>) {
         if (links.isEmpty()) return
-
         val pendingBySource = links
             .groupBy(PendingHardLink::sourcePath)
             .mapValuesTo(linkedMapOf()) { (_, pending) -> pending.toMutableList() }
-        val resolvableSources = java.util.ArrayDeque<String>()
-
+        val resolvableSources = ArrayDeque<String>()
         pendingBySource.keys.forEach { sourcePath ->
             checkInterrupted()
-            val source = safeResolve(root, sourcePath)
-            if (Files.exists(source.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+            if (Files.exists(safeResolve(root, sourcePath).toPath(), LinkOption.NOFOLLOW_LINKS)) {
                 resolvableSources.addLast(sourcePath)
             }
         }
-
         while (resolvableSources.isNotEmpty()) {
             checkInterrupted()
             val sourcePath = resolvableSources.removeFirst()
             val dependents = pendingBySource.remove(sourcePath) ?: continue
             val source = safeResolve(root, sourcePath)
-
             dependents.forEach { hardLink ->
                 checkInterrupted()
                 hardLink.target.parentFile?.let { parent ->
@@ -208,67 +223,27 @@ internal class RuntimeRootfsArchiveExtractor {
                 } catch (_: SecurityException) {
                     copyHardLinkFallback(source, hardLink.target)
                 }
-
-                val targetRelativePath = root.toPath()
-                    .relativize(hardLink.target.toPath())
-                    .toString()
-                    .replace(File.separatorChar, '/')
-                if (pendingBySource.containsKey(targetRelativePath)) {
-                    resolvableSources.addLast(targetRelativePath)
-                }
+                val relative = root.toPath().relativize(hardLink.target.toPath()).toString().replace(File.separatorChar, '/')
+                if (pendingBySource.containsKey(relative)) resolvableSources.addLast(relative)
             }
         }
-
         if (pendingBySource.isNotEmpty()) {
-            val unresolvedNames = pendingBySource.entries
-                .asSequence()
-                .flatMap { (sourcePath, pending) ->
-                    pending.asSequence().map { "${it.target.name} -> $sourcePath" }
-                }
+            val details = pendingBySource.entries.asSequence()
+                .flatMap { (src, pending) -> pending.asSequence().map { "${it.target.name} -> $src" } }
                 .take(MAX_UNRESOLVED_HARD_LINK_DETAILS)
                 .joinToString()
-            val remainingCount = pendingBySource.values.sumOf { it.size }
-            throw IOException(
-                "Rootfs archive contains $remainingCount unresolved hard links: $unresolvedNames"
-            )
+            throw IOException("Rootfs archive contains ${pendingBySource.values.sumOf { it.size }} unresolved hard links: $details")
         }
         links.clear()
     }
 
-    // Android filesystems and providers may not support hard links. In that case
-    // preserve file contents and basic access flags without swallowing fatal Errors.
     private fun copyHardLinkFallback(source: File, target: File) {
-        target.parentFile?.let { parent ->
-            check(parent.isDirectory || parent.mkdirs()) {
-                "Unable to create Rootfs hard-link fallback directory: $parent"
-            }
-        }
         try {
-            Files.copy(
-                source.toPath(),
-                target.toPath(),
-                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                java.nio.file.StandardCopyOption.COPY_ATTRIBUTES,
-            )
-        } catch (failure: UnsupportedOperationException) {
+            Files.copy(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
+        } catch (_: Exception) {
             source.copyTo(target, overwrite = true)
-            preserveFallbackAccessBits(source, target)
-        } catch (failure: IOException) {
-            source.copyTo(target, overwrite = true)
-            preserveFallbackAccessBits(source, target)
-        }
-    }
-
-    private fun preserveFallbackAccessBits(source: File, target: File) {
-        val sourcePermissions = try {
-            Files.getPosixFilePermissions(source.toPath())
-        } catch (failure: Exception) {
-            throw IOException("Unable to read exact permissions for Rootfs hard-link fallback: $source", failure)
-        }
-        try {
-            Files.setPosixFilePermissions(target.toPath(), sourcePermissions)
-        } catch (failure: Exception) {
-            throw IOException("Unable to preserve exact permissions for Rootfs hard-link fallback: $target", failure)
+            val perms = Files.getPosixFilePermissions(source.toPath())
+            Files.setPosixFilePermissions(target.toPath(), perms)
         }
     }
 
@@ -286,13 +261,9 @@ internal class RuntimeRootfsArchiveExtractor {
         require(path.isNotBlank()) { "Rootfs archive entry path is blank" }
         require(!path.contains('\u0000')) { "Rootfs archive entry path contains NUL" }
         val portable = path.replace('\\', '/')
-        require(!portable.startsWith('/')) {
-            "Absolute Rootfs archive entry is not allowed: $path"
-        }
+        require(!portable.startsWith('/')) { "Absolute Rootfs archive entry is not allowed: $path" }
         val segments = portable.split('/').filter { it.isNotEmpty() && it != "." }
-        require(segments.none { it == ".." }) {
-            "Rootfs archive entry escapes target directory: $path"
-        }
+        require(segments.none { it == ".." }) { "Rootfs archive entry escapes target directory: $path" }
         return segments.joinToString("/")
     }
 
@@ -316,18 +287,14 @@ internal class RuntimeRootfsArchiveExtractor {
     }
 
     private fun checkInterrupted() {
-        if (Thread.currentThread().isInterrupted) {
-            throw InterruptedException("Rootfs extraction cancelled")
-        }
+        if (Thread.currentThread().isInterrupted) throw InterruptedException("Rootfs extraction cancelled")
     }
 
-    private data class PendingHardLink(
-        val target: File,
-        val sourcePath: String,
-    )
+    private data class PendingHardLink(val target: File, val sourcePath: String)
 
     private companion object {
-        const val COPY_BUFFER_SIZE = 64 * 1024
+        const val COPY_BUFFER_SIZE = 128 * 1024
+        const val XZ_MEMORY_LIMIT_KIB = 128 * 1024
         const val MIN_FREE_SPACE_RESERVE_BYTES = 128L * 1024L * 1024L
         const val MAX_UNRESOLVED_HARD_LINK_DETAILS = 32
     }

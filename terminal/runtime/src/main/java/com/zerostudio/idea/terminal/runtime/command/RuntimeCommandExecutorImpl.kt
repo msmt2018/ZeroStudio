@@ -8,61 +8,63 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandResult
 import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
+import java.io.Closeable
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.Closeable
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Applies command-level quotas and result semantics to a process lease owned by
- * RuntimeSessionSupervisor. This class is not a process or Rootfs lifecycle owner.
+ * Applies command-level quotas, per-Rootfs concurrency queuing and result semantics
+ * over a process lease owned by RuntimeSessionSupervisor.
  */
 class RuntimeCommandExecutorImpl(
     private val coordinator: RuntimeCommandExecutionCoordinator,
-    dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.IO,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : RuntimeCommandExecutor, Closeable {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val active = ConcurrentHashMap<String, CommandRun>()
     private val completed = ConcurrentHashMap<String, RuntimeCommandResult>()
-    private val completedOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
-    private val activeByRootfs = ConcurrentHashMap<String, AtomicInteger>()
+    private val completedOrder = ConcurrentLinkedQueue<String>()
+    private val rootfsGates = ConcurrentHashMap<String, ConcurrencyGate>()
     private val closed = AtomicBoolean(false)
     private val starting = AtomicInteger(0)
     private val lifecycleLock = Any()
 
     override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle {
         val commandId = request.commandId ?: RuntimeCommandId.new()
-        val rootfsCounter = activeByRootfs.computeIfAbsent(request.rootfsId.value) { AtomicInteger(0) }
-        while (true) {
-            val current = rootfsCounter.get()
-            check(current < request.resourcePolicy.maxConcurrentProcesses) {
-                "Rootfs command concurrency limit has been reached"
-            }
-            if (rootfsCounter.compareAndSet(current, current + 1)) break
-        }
+        val limit = request.resourcePolicy.maxConcurrentProcesses
+        val gate = rootfsGates.compute(request.rootfsId.value) { _, existing ->
+            if (existing != null && existing.limit == limit) existing else ConcurrencyGate(limit)
+        }!!
+        gate.semaphore.acquire()
         synchronized(lifecycleLock) {
             if (closed.get()) {
-                rootfsCounter.decrementAndGet()
+                gate.semaphore.release()
                 throw IllegalStateException("Runtime command executor is closed")
             }
             starting.incrementAndGet()
@@ -71,23 +73,21 @@ class RuntimeCommandExecutorImpl(
             val process = try {
                 coordinator.start(commandId, request)
             } catch (error: Throwable) {
-                rootfsCounter.decrementAndGet()
+                gate.semaphore.release()
                 throw error
             }
-            val run = CommandRun(commandId, request, process, rootfsCounter)
+            val run = CommandRun(commandId, request, process, gate)
             try {
                 synchronized(lifecycleLock) {
                     check(!closed.get()) { "Runtime command executor is closed" }
-                    check(active.putIfAbsent(commandId.value, run) == null) {
-                        "Duplicate runtime command id"
-                    }
+                    check(active.putIfAbsent(commandId.value, run) == null) { "Duplicate runtime command id" }
                     run.job = scope.launch { supervise(run) }
                 }
             } catch (error: Throwable) {
                 runCatching { coordinator.cancel(commandId) }
                 runCatching { process.terminate(false) }
                 runCatching { process.close() }
-                rootfsCounter.decrementAndGet()
+                gate.semaphore.release()
                 throw error
             }
             return run.handle
@@ -104,16 +104,15 @@ class RuntimeCommandExecutorImpl(
     }
 
     override fun observeOutput(commandId: RuntimeCommandId): Flow<RuntimeOutputEvent> =
-        active[commandId.value]?.output?.receiveAsFlow()
-            ?: kotlinx.coroutines.flow.emptyFlow()
+        active[commandId.value]?.output?.receiveAsFlow() ?: emptyFlow()
 
     override fun observeResult(commandId: RuntimeCommandId): Flow<RuntimeCommandResult> =
         active[commandId.value]?.result?.asSharedFlow()
-            ?: completed[commandId.value]?.let { kotlinx.coroutines.flow.flowOf(it) }
-            ?: kotlinx.coroutines.flow.emptyFlow()
+            ?: completed[commandId.value]?.let(::flowOf)
+            ?: emptyFlow()
 
     private suspend fun supervise(run: CommandRun) {
-        var startedAt: Long? = clock()
+        val startedAt: Long = clock()
         var stdoutBytes = 0L
         var stderrBytes = 0L
         var sequence = 0L
@@ -143,16 +142,8 @@ class RuntimeCommandExecutorImpl(
                     val accepted = minOf(frame.bytes.size.toLong(), remaining).toInt()
                     if (accepted > 0) {
                         val bytes = frame.bytes.copyOf(accepted)
-                        if (stream == RuntimeOutputStream.STDOUT) stdoutBytes += accepted
-                        else stderrBytes += accepted
-                        val event = RuntimeOutputEvent(
-                            commandId = run.commandId,
-                            sequence = sequence++,
-                            stream = stream,
-                            bytes = bytes,
-                            timestampEpochMillis = clock(),
-                        )
-                        run.output.send(event)
+                        if (stream == RuntimeOutputStream.STDOUT) stdoutBytes += accepted else stderrBytes += accepted
+                        run.output.send(RuntimeOutputEvent(run.commandId, sequence++, stream, bytes, clock()))
                     }
                     if (accepted < frame.bytes.size) {
                         truncated = true
@@ -165,17 +156,13 @@ class RuntimeCommandExecutorImpl(
             }
         }
         try {
-            run.request.stdin?.let { input ->
-                if (input.isNotEmpty()) run.process.writeStdin(input)
-            }
+            run.request.stdin?.let { if (it.isNotEmpty()) run.process.writeStdin(it) }
             run.process.closeStdin()
             val timeout = minOf(
                 run.request.timeoutMillis ?: run.request.resourcePolicy.maxExecutionDurationMillis,
                 run.request.resourcePolicy.maxExecutionDurationMillis,
             )
-            val completedExit = withTimeoutOrNull(timeout) {
-                run.process.awaitExit()
-            }
+            val completedExit = withTimeoutOrNull(timeout) { run.process.awaitExit() }
             if (completedExit == null) {
                 terminalPhase = RuntimeExecutionPhase.TIMED_OUT
                 errorCode = "COMMAND_TIMEOUT"
@@ -255,21 +242,14 @@ class RuntimeCommandExecutorImpl(
                     completed.remove(completedOrder.poll())
                 }
                 active.remove(run.commandId.value, run)
-                run.rootfsCounter.decrementAndGet()
+                run.gate.semaphore.release()
             }
         }
     }
 
-    /**
-     * Stops accepting commands, requests process-tree termination and waits for
-     * every command lease to complete supervisor-owned cleanup. Android service
-     * owners should call this before closing RuntimeSessionSupervisor.
-     */
     suspend fun shutdown(timeoutMillis: Long = 10_000L): Boolean {
         require(timeoutMillis > 0L)
-        synchronized(lifecycleLock) {
-            closed.set(true)
-        }
+        synchronized(lifecycleLock) { closed.set(true) }
         active.values.toList().forEach { run ->
             run.cancelRequested.set(true)
             runCatching { coordinator.cancel(run.commandId) }
@@ -284,20 +264,20 @@ class RuntimeCommandExecutorImpl(
     }
 
     override fun close() {
-        val shouldStart = synchronized(lifecycleLock) {
-            closed.compareAndSet(false, true)
-        }
+        val shouldStart = synchronized(lifecycleLock) { closed.compareAndSet(false, true) }
         if (!shouldStart) return
-        scope.launch {
-            shutdown()
-        }
+        scope.launch { shutdown() }
+    }
+
+    private class ConcurrencyGate(val limit: Int) {
+        val semaphore = Semaphore(limit)
     }
 
     private inner class CommandRun(
         val commandId: RuntimeCommandId,
         val request: RuntimeCommandRequest,
         val process: RuntimeCommandProcessLease,
-        val rootfsCounter: AtomicInteger,
+        val gate: ConcurrencyGate,
     ) {
         val cancelRequested = AtomicBoolean(false)
         val output = Channel<RuntimeOutputEvent>(capacity = OUTPUT_BUFFER_CAPACITY)

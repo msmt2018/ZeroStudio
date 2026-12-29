@@ -13,59 +13,56 @@ import android.os.Looper
 import android.os.Message
 import android.os.Messenger
 import android.os.RemoteException
-import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
-import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeDomainEvent
-import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeEventHub
 import com.zerostudio.idea.flow.event.core.delivery.DeliveryResult
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
-import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendDescriptor
-import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
-import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
+import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
-import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
-import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSessionImpl
-import com.zerostudio.idea.terminal.runtime.shell.RuntimeShellProvider
-import com.zerostudio.idea.terminal.runtime.shell.TerminalRuntimeShellTransport
-import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandExecutor
-import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandHandle
-import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId
+import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandResult
 import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
+import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendDescriptor
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
+import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSessionImpl
+import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeDomainEvent
+import com.zerostudio.idea.terminal.runtime.events.TerminalRuntimeEventHub
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.service.TerminalSessionService
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionPhase
 import com.zerostudio.idea.terminal.runtime.session.TerminalSessionSnapshot
+import com.zerostudio.idea.terminal.runtime.shell.RuntimeShellProvider
+import com.zerostudio.idea.terminal.runtime.shell.TerminalRuntimeShellTransport
 import java.io.Closeable
 import java.io.IOException
+import java.util.LinkedHashMap
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
-import java.util.LinkedHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.selects.select
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.buffer
-import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -74,7 +71,6 @@ import kotlinx.coroutines.withTimeout
 data class TerminalSessionStartRequest(
     val sessionId: String,
     val rootfsId: String,
-    /** Reserved for backend-owned arguments; callers currently must pass an empty list. */
     val arguments: List<String>,
     val environment: List<String>,
     val workingDirectory: String,
@@ -89,6 +85,11 @@ data class TerminalSessionStartResult(
     val sessionId: String,
     val processId: Int,
     val processGroupId: Int,
+)
+
+data class BackendAuthorizationResult(
+    val token: String,
+    val expiresAtEpochMillis: Long,
 )
 
 sealed interface TerminalRuntimeEvent {
@@ -106,31 +107,32 @@ sealed interface TerminalRuntimeEvent {
     data class CommandCompleted(val result: RuntimeCommandResult) : TerminalRuntimeEvent
 }
 
-/** An IPC error returned by TerminalSessionService. */
 class TerminalRuntimeException(
     val errorCode: String,
     message: String,
-) : IOException(errorCode + ": " + message)
+) : IOException("$errorCode: $message")
 
 /**
  * Messenger client for the isolated terminal-session service.
- *
- * PTY descriptors and process handles never enter the UI process. Incoming
- * output uses a bounded suspending channel. If the consumer is slower than the
- * PTY reader, the IPC handler applies backpressure instead of silently dropping
- * terminal bytes.
+ * RPC responses are handled on `incomingThread` without blocking, while high-frequency
+ * stream messages are offloaded to a dedicated `streamThread`.
  */
-class TerminalRuntimeClient(context: Context) : Closeable {
+class TerminalRuntimeClient(
+    context: Context,
+    private val clientId: String = "client-${UUID.randomUUID()}",
+) : Closeable {
     private val appContext = context.applicationContext
     private val connectionMutex = Mutex()
     private val incomingThread = HandlerThread("terminal-runtime-client-ipc").apply { start() }
-    private val incomingHandler = Handler(incomingThread.looper)
+    private val streamThread = HandlerThread("terminal-runtime-client-stream").apply { start() }
+    private val streamHandler = Handler(streamThread.looper)
     private val incomingMessenger = Messenger(IncomingHandler(incomingThread.looper))
+
     private val pendingRequests = ConcurrentHashMap<String, CompletableDeferred<Bundle>>()
     private val commandOutputs = ConcurrentHashMap<String, Channel<RuntimeOutputEvent>>()
     private val commandResults = ConcurrentHashMap<String, MutableSharedFlow<RuntimeCommandResult>>()
     private val knownCommandIds = ConcurrentHashMap.newKeySet<String>()
-    private val commandFlowOrder = java.util.concurrent.ConcurrentLinkedQueue<String>()
+    private val commandFlowOrder = ConcurrentLinkedQueue<String>()
     private val subscriptions = ConcurrentHashMap<String, Long>()
     private val sessionFlowLock = Any()
     private val sessionEventFlows = LinkedHashMap<String, MutableSharedFlow<TerminalRuntimeEvent>>()
@@ -144,7 +146,6 @@ class TerminalRuntimeClient(context: Context) : Closeable {
 
     val events: Flow<TerminalRuntimeEvent> = eventChannel.receiveAsFlow()
     val sessionStates = mutableSessionStates.asStateFlow()
-    /** Number of lifecycle events rejected by the local Flow Event Core admission path. */
     val domainEventDeliveryFailures = mutableDomainEventDeliveryFailures.asStateFlow()
     val commands: RuntimeCommandExecutor by lazy { IpcRuntimeCommandExecutor(this) }
     val shells: RuntimeShellProvider by lazy { RuntimeShellProvider(TerminalRuntimeShellTransport(this)) }
@@ -171,7 +172,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             isBound = false
             connectionReady?.completeExceptionally(IOException("Terminal runtime binding died"))
             runCatching { appContext.unbindService(this) }
-            emitEvent(TerminalRuntimeEvent.Disconnected("Terminal runtime binding died"))
+            emitEventBestEffort(TerminalRuntimeEvent.Disconnected("Terminal runtime binding died"))
         }
 
         override fun onNullBinding(name: ComponentName?) {
@@ -195,14 +196,11 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     internal fun handleServiceDisconnected() {
         remoteMessenger = null
         connectionReady = CompletableDeferred()
-        emitEvent(TerminalRuntimeEvent.Disconnected("Terminal runtime service disconnected"))
+        emitEventBestEffort(TerminalRuntimeEvent.Disconnected("Terminal runtime service disconnected"))
     }
 
     suspend fun connect() {
         check(!isClosed) { "TerminalRuntimeClient is closed" }
-        // Bootstrap the Termux-compatible process environment before binding the
-        // isolated service. All runtime entry points pass through connect(), so
-        // callers cannot accidentally start a PTY before environment setup.
         TerminalRuntimeBootstrap.ensureInitialized(appContext)
         connectionMutex.withLock {
             check(!isClosed) { "TerminalRuntimeClient is closed" }
@@ -254,6 +252,35 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         }
     }
 
+    suspend fun authorizeBackend(
+        rootfsId: String,
+        sessionId: String,
+        backendId: String = "chroot",
+        rootAccessConfirmed: Boolean,
+        clientId: String = this.clientId,
+    ): BackendAuthorizationResult {
+        require(rootfsId.isNotBlank())
+        require(sessionId.isNotBlank())
+        require(rootAccessConfirmed) { "Chroot requires explicit root-access confirmation" }
+        val response = request(
+            RuntimeIpcProtocol.MSG_AUTHORIZE_BACKEND,
+            timeoutMillis = SESSION_START_TIMEOUT_MILLIS,
+        ) {
+            putString(RuntimeIpcProtocol.KEY_ROOTFS_ID, rootfsId)
+            putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
+            putString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID, backendId)
+            putBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, true)
+            putString(RuntimeIpcProtocol.KEY_CLIENT_ID, clientId)
+        }
+        val token = response.getString(RuntimeIpcProtocol.KEY_BACKEND_AUTHORIZATION_TOKEN)
+            ?.takeIf(String::isNotBlank)
+            ?: throw IOException("Backend authorization succeeded without returning a token")
+        return BackendAuthorizationResult(
+            token = token,
+            expiresAtEpochMillis = response.getLong(RuntimeIpcProtocol.KEY_BACKEND_AUTHORIZATION_EXPIRES_AT, 0L),
+        )
+    }
+
     suspend fun startSession(sessionRequest: TerminalSessionStartRequest): TerminalSessionStartResult {
         require(sessionRequest.sessionId.isNotBlank())
         require(sessionRequest.rootfsId.isNotBlank())
@@ -263,18 +290,24 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         require(sessionRequest.backendId == null || sessionRequest.backendId in setOf("proot", "proroot", "chroot")) {
             "Unsupported terminal backend: ${sessionRequest.backendId}"
         }
+        require(sessionRequest.arguments.isEmpty()) {
+            "Backend arguments are generated by trusted backend launchers"
+        }
         if (sessionRequest.backendId == "chroot") {
-            require(sessionRequest.arguments.isEmpty()) {
-                "Chroot does not accept PRoot arguments"
-            }
             require(sessionRequest.rootAccessConfirmed) {
                 "Chroot requires explicit root-access confirmation"
             }
-        } else {
-            require(sessionRequest.arguments.isEmpty()) {
-                "Backend arguments are generated by trusted backend launchers"
-            }
         }
+        val authorizationToken = if (sessionRequest.backendId == "chroot") {
+            authorizeBackend(
+                rootfsId = sessionRequest.rootfsId,
+                sessionId = sessionRequest.sessionId,
+                backendId = "chroot",
+                rootAccessConfirmed = true,
+                clientId = clientId,
+            ).token
+        } else null
+
         sessionEventFlow(sessionRequest.sessionId)
         val response = request(
             RuntimeIpcProtocol.MSG_START_SESSION,
@@ -283,7 +316,11 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionRequest.sessionId)
             putString(RuntimeIpcProtocol.KEY_ROOTFS_ID, sessionRequest.rootfsId)
             putString(RuntimeIpcProtocol.KEY_SESSION_BACKEND_ID, sessionRequest.backendId)
+            putString(RuntimeIpcProtocol.KEY_CLIENT_ID, clientId)
             putBoolean(RuntimeIpcProtocol.KEY_ROOT_ACCESS_CONFIRMED, sessionRequest.rootAccessConfirmed)
+            if (authorizationToken != null) {
+                putString(RuntimeIpcProtocol.KEY_BACKEND_AUTHORIZATION_TOKEN, authorizationToken)
+            }
             putStringArrayList(RuntimeIpcProtocol.KEY_GUEST_COMMAND, ArrayList(sessionRequest.guestCommand))
             putStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS, ArrayList(sessionRequest.arguments))
             putStringArrayList(RuntimeIpcProtocol.KEY_ENVIRONMENT, ArrayList(sessionRequest.environment))
@@ -299,11 +336,6 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         )
     }
 
-    /**
-     * Starts a non-interactive guest command through the pipe-based runtime path.
-     * Output and completion are delivered through [events] as CommandOutput and
-     * CommandCompleted; no PTY is allocated for this request.
-     */
     suspend fun executeCommand(command: RuntimeCommandRequest): String {
         require(command.arguments.size <= MAX_COMMAND_ARGUMENT_COUNT)
         require(command.environment.size <= MAX_ENVIRONMENT_COUNT)
@@ -328,20 +360,10 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             command.outputQuotaBytes?.let { putLong(RuntimeIpcProtocol.KEY_OUTPUT_QUOTA_BYTES, it) }
             putInt(RuntimeIpcProtocol.KEY_MAX_CONCURRENT_PROCESSES, command.resourcePolicy.maxConcurrentProcesses)
             putLong(RuntimeIpcProtocol.KEY_MAX_OUTPUT_BYTES, command.resourcePolicy.maxOutputBytes)
-            putLong(
-                RuntimeIpcProtocol.KEY_MAX_EXECUTION_DURATION_MILLIS,
-                command.resourcePolicy.maxExecutionDurationMillis,
-            )
-            command.resourcePolicy.maxMemoryBytes?.let {
-                putLong(RuntimeIpcProtocol.KEY_MAX_MEMORY_BYTES, it)
-            }
-            command.resourcePolicy.cpuTimeLimitMillis?.let {
-                putLong(RuntimeIpcProtocol.KEY_CPU_TIME_LIMIT_MILLIS, it)
-            }
-            putBoolean(
-                RuntimeIpcProtocol.KEY_KILL_PROCESS_TREE,
-                command.resourcePolicy.killProcessTreeOnCancellation,
-            )
+            putLong(RuntimeIpcProtocol.KEY_MAX_EXECUTION_DURATION_MILLIS, command.resourcePolicy.maxExecutionDurationMillis)
+            command.resourcePolicy.maxMemoryBytes?.let { putLong(RuntimeIpcProtocol.KEY_MAX_MEMORY_BYTES, it) }
+            command.resourcePolicy.cpuTimeLimitMillis?.let { putLong(RuntimeIpcProtocol.KEY_CPU_TIME_LIMIT_MILLIS, it) }
+            putBoolean(RuntimeIpcProtocol.KEY_KILL_PROCESS_TREE, command.resourcePolicy.killProcessTreeOnCancellation)
         }
         return response.getString(RuntimeIpcProtocol.KEY_COMMAND_ID)
             ?.takeIf(String::isNotBlank)
@@ -378,11 +400,6 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         subscriptions.remove(sessionId)
     }
 
-    /**
-     * Returns a replaying, session-scoped event stream. Unlike [events], this
-     * stream is broadcast to its collectors and does not consume events from
-     * other runtime-client subscribers.
-     */
     fun observeSessionEvents(sessionId: String): Flow<TerminalRuntimeEvent> {
         require(sessionId.isNotBlank())
         val sharedFlow = sessionEventFlow(sessionId)
@@ -423,9 +440,6 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                                     if (event == null) {
                                         false
                                     } else {
-                                        // Emit directly to the caller before acknowledging the
-                                        // upstream collector. This preserves the configured
-                                        // replay bound without an extra in-flight hand-off slot.
                                         emit(copyForSubscriber(event))
                                         deliveryAcks.send(Unit)
                                         true
@@ -462,15 +476,9 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         return domainEventHub.observe(sessionId)
     }
 
-    /**
-     * Releases retained session event history only after all consumers have stopped.
-     * Returns false while either the compatibility stream or domain-event scope is active.
-     */
     fun releaseSessionEvents(sessionId: String): Boolean {
         require(sessionId.isNotBlank())
-        val domainReleased = domainEventHub.release(sessionId)
-        if (!domainReleased) return false
-
+        if (!domainEventHub.release(sessionId)) return false
         return synchronized(sessionFlowLock) {
             val flow = sessionEventFlows[sessionId]
             if (flow == null) {
@@ -489,7 +497,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
     suspend fun writeInput(sessionId: String, bytes: ByteArray) {
         require(sessionId.isNotBlank())
         require(bytes.size <= RuntimeIpcProtocol.MAX_IPC_INPUT_CHUNK_BYTES) {
-            "PTY input chunk exceeds " + RuntimeIpcProtocol.MAX_IPC_INPUT_CHUNK_BYTES + " bytes"
+            "PTY input chunk exceeds ${RuntimeIpcProtocol.MAX_IPC_INPUT_CHUNK_BYTES} bytes"
         }
         request(RuntimeIpcProtocol.MSG_WRITE_SESSION) {
             putString(RuntimeIpcProtocol.KEY_SESSION_ID, sessionId)
@@ -554,10 +562,10 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             }
             return result
         } catch (timeout: TimeoutCancellationException) {
-            throw IOException("Terminal runtime request timed out: " + what, timeout)
+            throw IOException("Terminal runtime request timed out: $what", timeout)
         } catch (remoteError: RemoteException) {
             remoteMessenger = null
-            throw IOException("Unable to send terminal runtime request: " + what, remoteError)
+            throw IOException("Unable to send terminal runtime request: $what", remoteError)
         } finally {
             pendingRequests.remove(requestId)
         }
@@ -575,16 +583,29 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         runCatching { remote.send(message) }
     }
 
-    private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
+    private inner class IncomingHandler(looper: Looper) : Handler(looper) {
         override fun handleMessage(message: Message) {
-            dispatchIncomingMessage(message)
+            when (message.what) {
+                RuntimeIpcProtocol.MSG_RESULT,
+                RuntimeIpcProtocol.MSG_ERROR,
+                RuntimeIpcProtocol.MSG_COMMAND_OUTPUT,
+                RuntimeIpcProtocol.MSG_COMMAND_RESULT -> dispatchIncomingMessage(message)
+                else -> {
+                    val copy = Message.obtain(message).apply {
+                        data = message.data?.let(::Bundle) ?: Bundle()
+                    }
+                    streamHandler.post {
+                        try {
+                            dispatchIncomingMessage(copy)
+                        } finally {
+                            copy.recycle()
+                        }
+                    }
+                }
+            }
         }
     }
 
-    /**
-     * Decodes one service message. Internal visibility allows deterministic transport tests
-     * without starting a foreground Android Service or relying on real Binder scheduling.
-     */
     internal fun dispatchIncomingMessage(message: Message) {
         val data = message.data ?: Bundle()
         when (message.what) {
@@ -604,9 +625,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
 
     private fun handleRequestResponse(data: Bundle, isError: Boolean) {
         val requestId = data.getString(RuntimeIpcProtocol.KEY_REQUEST_ID) ?: return
-        val response = Bundle(data).apply {
-            putBoolean(KEY_RESPONSE_ERROR, isError)
-        }
+        val response = Bundle(data).apply { putBoolean(KEY_RESPONSE_ERROR, isError) }
         pendingRequests[requestId]?.complete(response)
     }
 
@@ -617,9 +636,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             val previous = current[sessionId]
             if (previous == null || snapshot.revision >= previous.revision) {
                 current + (sessionId to snapshot)
-            } else {
-                current
-            }
+            } else current
         }
         publishDomainEvent(
             sessionId,
@@ -633,7 +650,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         )
         val event = TerminalRuntimeEvent.StateChanged(snapshot)
         publishSessionEvent(sessionId, event)
-        emitEvent(event)
+        emitEventBestEffort(event)
     }
 
     private fun handleSessionOutput(data: Bundle) {
@@ -643,19 +660,16 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         subscriptions.compute(sessionId) { _, previous -> maxOf(previous ?: 0L, sequence) }
         val event = TerminalRuntimeEvent.Output(sessionId, sequence, bytes)
         publishSessionEvent(sessionId, event)
-        emitEvent(event)
+        emitEventBestEffort(event)
     }
 
     private fun handleSessionOutputGap(data: Bundle) {
         val sessionId = data.getString(RuntimeIpcProtocol.KEY_SESSION_ID) ?: return
         val firstAvailable = data.getLong(RuntimeIpcProtocol.KEY_OUTPUT_FIRST_AVAILABLE_SEQUENCE, 0L)
-        publishDomainEvent(
-            sessionId,
-            TerminalRuntimeDomainEvent.OutputGapDetected(sessionId, firstAvailable),
-        )
+        publishDomainEvent(sessionId, TerminalRuntimeDomainEvent.OutputGapDetected(sessionId, firstAvailable))
         val event = TerminalRuntimeEvent.OutputGap(sessionId, firstAvailable)
         publishSessionEvent(sessionId, event)
-        emitEvent(event)
+        emitEventBestEffort(event)
     }
 
     private fun handleCommandOutput(data: Bundle) {
@@ -675,14 +689,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         if (delivery.isFailure) {
             outputChannel.close(IOException("Command output channel is closed or exceeded its bounded capacity"))
         }
-        emitEventBestEffort(
-            TerminalRuntimeEvent.CommandOutput(
-                commandId = commandId,
-                sequence = event.sequence,
-                stream = stream,
-                bytes = bytes,
-            ),
-        )
+        emitEventBestEffort(TerminalRuntimeEvent.CommandOutput(commandId, event.sequence, stream, bytes))
     }
 
     private fun handleCommandResult(data: Bundle) {
@@ -716,14 +723,13 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         publishDomainEvent(sessionId, TerminalRuntimeDomainEvent.Exited(sessionId, exitCode))
         val event = TerminalRuntimeEvent.Exited(sessionId, exitCode)
         publishSessionEvent(sessionId, event)
-        emitEvent(event)
+        emitEventBestEffort(event)
     }
 
     private fun sessionEventFlow(sessionId: String): MutableSharedFlow<TerminalRuntimeEvent> =
         synchronized(sessionFlowLock) {
             check(!isClosed) { "TerminalRuntimeClient is closed" }
             sessionEventFlows[sessionId]?.let { return@synchronized it }
-
             while (sessionEventFlows.size >= MAX_RETAINED_SESSION_FLOWS) {
                 val inactiveEntry = sessionEventFlows.entries.firstOrNull {
                     (sessionActiveCollectors[it.key] ?: 0) == 0
@@ -735,7 +741,6 @@ class TerminalRuntimeClient(context: Context) : Closeable {
                 sessionActiveCollectors.remove(inactiveEntry.key)
                 sessionDroppedOutputThrough.remove(inactiveEntry.key)
             }
-
             MutableSharedFlow<TerminalRuntimeEvent>(replay = SESSION_EVENT_REPLAY).also {
                 sessionEventFlows[sessionId] = it
             }
@@ -749,11 +754,6 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         }
     }
 
-    /**
-     * Session output is lossless and ordered. SharedFlow replay is bounded by event count;
-     * when an active collector falls behind, the dedicated IPC handler applies suspending
-     * backpressure rather than silently dropping PTY output.
-     */
     private fun publishSessionEvent(sessionId: String, event: TerminalRuntimeEvent) {
         val flow = synchronized(sessionFlowLock) { sessionEventFlows[sessionId] } ?: return
         if (event is TerminalRuntimeEvent.Output && flow.subscriptionCount.value == 0 &&
@@ -777,9 +777,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
 
     private fun commandOutputFlow(commandId: String): Channel<RuntimeOutputEvent> {
         registerCommandFlow(commandId)
-        return commandOutputs.computeIfAbsent(commandId) {
-            Channel(capacity = COMMAND_OUTPUT_REPLAY)
-        }
+        return commandOutputs.computeIfAbsent(commandId) { Channel(capacity = COMMAND_OUTPUT_REPLAY) }
     }
 
     private fun commandResultFlow(commandId: String): MutableSharedFlow<RuntimeCommandResult> {
@@ -796,7 +794,9 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         while (commandFlowOrder.size > MAX_RETAINED_COMMAND_FLOWS) {
             val expired = commandFlowOrder.poll() ?: break
             knownCommandIds.remove(expired)
-            commandOutputs.remove(expired)?.close(IOException("Command output stream was evicted from the bounded retention window"))
+            commandOutputs.remove(expired)?.close(
+                IOException("Command output stream was evicted from the bounded retention window"),
+            )
             commandResults.remove(expired)
         }
     }
@@ -821,29 +821,8 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         )
     }
 
-    /**
-     * Command-specific flows are authoritative. The aggregate event stream is
-     * best-effort for command events so an uncollected aggregate stream cannot
-     * block the Binder handler and prevent command cancellation/result delivery.
-     */
     private fun emitEventBestEffort(event: TerminalRuntimeEvent) {
         if (!isClosed) eventChannel.trySend(event)
-    }
-
-    private fun emitEvent(event: TerminalRuntimeEvent) {
-        if (isClosed) return
-        val send = {
-            try {
-                runBlocking { eventChannel.send(event) }
-            } catch (_: Throwable) {
-                Unit
-            }
-        }
-        if (Looper.myLooper() == incomingThread.looper) {
-            send()
-        } else {
-            incomingHandler.post { send() }
-        }
     }
 
     override fun close() {
@@ -859,8 +838,6 @@ class TerminalRuntimeClient(context: Context) : Closeable {
         commandFlowOrder.clear()
         synchronized(sessionFlowLock) {
             sessionEventFlows.clear()
-            // Active collectors own their count until their Flow finally blocks run. Clearing
-            // this map here races those finalizers and causes an artificial underflow.
             sessionActiveCollectors.entries.removeAll { it.value == 0 }
         }
         sessionDroppedOutputThrough.clear()
@@ -871,6 +848,7 @@ class TerminalRuntimeClient(context: Context) : Closeable {
             runCatching { appContext.unbindService(serviceConnection) }
             isBound = false
         }
+        streamThread.quitSafely()
         incomingThread.quitSafely()
     }
 

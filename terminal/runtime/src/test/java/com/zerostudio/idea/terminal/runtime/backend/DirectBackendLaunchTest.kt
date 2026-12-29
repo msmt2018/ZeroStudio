@@ -1,37 +1,48 @@
 package com.zerostudio.idea.terminal.runtime.backend
 
+import com.zerostudio.idea.terminal.runtime.backend.api.NoOpGuestMountProvider
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
-import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.proot.ProotBackend
+import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
+import java.io.File
+import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.nio.file.Files
 
 class DirectBackendLaunchTest {
     @Test
-    fun prootUsesLinkerAndDoesNotStartAndroidShell() {
+    fun prootUsesLinkerGeneratesValidShellScriptAndFallsBackToSh() {
         val root = Files.createTempDirectory("zerostudio-proot-test").toFile()
         try {
             val files = File(root, "app/files").apply { mkdirs() }
             val rootfs = File(files, "LinuxSystem/test-rootfs").apply { mkdirs() }
-            File(rootfs, "bin/bash").apply { parentFile?.mkdirs(); writeText("#!/bin/sh"); setExecutable(true) }
+            File(rootfs, "bin/sh").apply { parentFile?.mkdirs(); writeText("#!/bin/sh"); setExecutable(true) }
             File(rootfs, "tmp").mkdirs()
             val native = File(root, "native").apply { mkdirs() }
             val proot = File(native, "libproot.so").apply { writeBytes(byteArrayOf(1)); setReadable(true) }
             File(native, "libloader.so").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
             val linker = File(root, "linker64").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
 
-            val plan = ProotBackend(linker64 = linker, linker32 = linker).createLaunchPlan(
-                request(files, rootfs, native, guestCommand = listOf("/bin/bash", "-lc", "printf ok")),
+            val plan = ProotBackend(
+                linker64 = linker,
+                linker32 = linker,
+                mountProvider = NoOpGuestMountProvider,
+            ).createLaunchPlan(
+                request(files, rootfs, native, guestCommand = listOf("/bin/sh", "-c", "printf ok")),
             )
 
             assertEquals(linker.canonicalFile, plan.executable.canonicalFile)
             assertEquals(proot.canonicalFile.path, plan.arguments.first())
             assertFalse(plan.executable.absolutePath.endsWith("/system/bin/sh"))
             assertTrue(plan.arguments.contains("--link2symlink"))
+
+            val flagIndex = plan.arguments.indexOf("-c")
+            assertTrue("Expected -c flag for /bin/sh", flagIndex >= 0)
+            val script = plan.arguments[flagIndex + 1]
+            assertInlineShellSyntax(script)
+            assertFalse("Bootstrap script must not contain literal \${'$'}", script.contains("\${'$'}"))
             plan.cleanupResources()
         } finally {
             root.deleteRecursively()
@@ -39,27 +50,47 @@ class DirectBackendLaunchTest {
     }
 
     @Test
-    fun prorootExecutesItsRuntimeDirectly() {
+    fun prorootExecutesDirectlyGeneratesValidShellScriptAndFallsBackToSh() {
         val root = Files.createTempDirectory("zerostudio-proroot-test").toFile()
         try {
             val files = File(root, "app/files").apply { mkdirs() }
             val rootfs = File(files, "LinuxSystem/test-rootfs").apply { mkdirs() }
-            File(rootfs, "bin/bash").apply { parentFile?.mkdirs(); writeText("#!/bin/sh"); setExecutable(true) }
+            File(rootfs, "bin/sh").apply { parentFile?.mkdirs(); writeText("#!/bin/sh"); setExecutable(true) }
             File(rootfs, "tmp").mkdirs()
             val native = File(root, "native").apply { mkdirs() }
             val runtime = File(files, "runtime/proroot/v1.2.8").apply { mkdirs() }
             val executable = File(runtime, "libproroot.so").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
 
-            val plan = ProrootBackend().createLaunchPlan(
-                request(files, rootfs, native, guestCommand = listOf("/bin/bash", "-lc", "printf ok")),
+            val plan = ProrootBackend(mountProvider = NoOpGuestMountProvider).createLaunchPlan(
+                request(files, rootfs, native, guestCommand = listOf("/bin/sh", "-c", "printf ok")),
             )
 
             assertEquals(executable.canonicalFile, plan.executable.canonicalFile)
             assertTrue(plan.arguments.contains("--link2symlink"))
             assertFalse(plan.executable.absolutePath.endsWith("/system/bin/sh"))
+
+            val flagIndex = plan.arguments.indexOf("-c")
+            assertTrue("Expected -c flag for /bin/sh", flagIndex >= 0)
+            val script = plan.arguments[flagIndex + 1]
+            assertInlineShellSyntax(script)
+            assertFalse("Bootstrap script must not contain literal \${'$'}", script.contains("\${'$'}"))
             plan.cleanupResources()
         } finally {
             root.deleteRecursively()
+        }
+    }
+
+    private fun assertInlineShellSyntax(script: String) {
+        val temp = Files.createTempFile("guest-bootstrap-", ".sh").toFile()
+        try {
+            temp.writeText(script, Charsets.UTF_8)
+            val process = ProcessBuilder("/bin/sh", "-n", temp.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertTrue("Generated guest bootstrap has invalid shell syntax:\n$output\n---\n$script", process.waitFor() == 0)
+        } finally {
+            temp.delete()
         }
     }
 

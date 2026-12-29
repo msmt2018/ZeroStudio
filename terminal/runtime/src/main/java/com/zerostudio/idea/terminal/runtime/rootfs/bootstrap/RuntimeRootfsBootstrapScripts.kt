@@ -15,13 +15,13 @@ interface RuntimeRootfsBootstrapper {
         require(osReleaseFile.isFile) { "Rootfs /etc/os-release is missing" }
         val values = osReleaseFile.readLines().mapNotNull { line ->
             val index = line.indexOf('=')
-            if (index <= 0) null else line.substring(0, index) to line.substring(index + 1).trim().trim('"')
+            if (index <= 0) null
+            else line.substring(0, index).trim() to line.substring(index + 1).trim().trim('"', '\'')
         }.toMap()
         require(supports(values)) { "Bootstrapper does not support ${values["ID"]}" }
         return runner(rootfs, bootstrapScript())
     }
 }
-
 
 class UbuntuBootstrapper : RuntimeRootfsBootstrapper {
     override fun supports(osRelease: Map<String, String>): Boolean =
@@ -83,7 +83,6 @@ class UbuntuBootstrapper : RuntimeRootfsBootstrapper {
         touch /.zerostudio-runtime-bootstrap-ready
     """.trimIndent()
 }
-
 
 class DebianBootstrapper : RuntimeRootfsBootstrapper {
     override fun supports(osRelease: Map<String, String>): Boolean =
@@ -148,12 +147,108 @@ class DebianBootstrapper : RuntimeRootfsBootstrapper {
     """.trimIndent()
 }
 
+class AlpineBootstrapper : RuntimeRootfsBootstrapper {
+    override fun supports(osRelease: Map<String, String>): Boolean =
+        osRelease["ID"]?.equals("alpine", ignoreCase = true) == true
+
+    override fun bootstrapScript(): String = """
+        #!/bin/sh
+        set -eu
+        . /etc/os-release
+        [ "${'$'}{ID:-}" = alpine ] || { echo "Not Alpine" >&2; exit 30; }
+        mkdir -p /root /run /var/run /var/lock /tmp /var/tmp /etc/profile.d
+        chmod 1777 /tmp /var/tmp
+        if [ -L /etc/resolv.conf ]; then rm -f /etc/resolv.conf; fi
+        if [ ! -s /etc/resolv.conf ]; then
+          printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+        fi
+        missing=""
+        for pkg in bash gcompat ca-certificates; do
+          apk info -e "${'$'}pkg" >/dev/null 2>&1 || missing="${'$'}missing ${'$'}pkg"
+        done
+        if [ -n "${'$'}missing" ]; then
+          apk update
+          apk add --no-cache ${'$'}missing
+        fi
+        test -x /bin/sh || test -x /usr/bin/sh
+        echo "Alpine bootstrap complete"
+        touch /.zerostudio-runtime-bootstrap-ready
+    """.trimIndent()
+}
+
+class ArchBootstrapper : RuntimeRootfsBootstrapper {
+    override fun supports(osRelease: Map<String, String>): Boolean {
+        val id = osRelease["ID"]?.lowercase().orEmpty()
+        val idLike = osRelease["ID_LIKE"]?.lowercase().orEmpty()
+        return id == "arch" || id == "archarm" || idLike.split(Regex("\\s+")).contains("arch")
+    }
+
+    override fun bootstrapScript(): String = """
+        #!/bin/sh
+        set -eu
+        . /etc/os-release
+        case "${'$'}{ID:-}" in
+          arch|archarm) ;;
+          *)
+            case " ${'$'}{ID_LIKE:-} " in
+              *" arch "*) ;;
+              *) echo "Not Arch Linux" >&2; exit 40 ;;
+            esac
+            ;;
+        esac
+        mkdir -p /root /run /var/run /var/lock /tmp /var/tmp /etc/profile.d
+        chmod 1777 /tmp /var/tmp
+        if [ -f /etc/pacman.conf ]; then
+          sed -i 's/^#DisableSandbox/DisableSandbox/' /etc/pacman.conf || true
+        fi
+        if [ ! -f /etc/pacman.d/gnupg/trustdb.gpg ]; then
+          pacman-key --init
+          case "${'$'}(uname -m)" in
+            aarch64|armv7l|armv6l) pacman-key --populate archlinuxarm ;;
+            *) pacman-key --populate archlinux ;;
+          esac
+        fi
+        test -x /bin/sh || test -x /usr/bin/sh
+        echo "Arch bootstrap complete"
+        touch /.zerostudio-runtime-bootstrap-ready
+    """.trimIndent()
+}
+
+/**
+ * Fallback bootstrapper for arbitrary custom/local POSIX Rootfs tarballs.
+ * Does not assume apt, apk or pacman; verifies a usable guest shell and prepares
+ * standard runtime directories so any distribution can boot out of the box.
+ */
+class GenericPosixBootstrapper : RuntimeRootfsBootstrapper {
+    override fun supports(osRelease: Map<String, String>): Boolean = true
+
+    override fun bootstrapScript(): String = """
+        #!/bin/sh
+        set -eu
+        mkdir -p /root /run /var/run /var/lock /tmp /var/tmp /etc/profile.d
+        chmod 1777 /tmp /var/tmp
+        if [ -L /etc/resolv.conf ]; then rm -f /etc/resolv.conf; fi
+        if [ ! -s /etc/resolv.conf ]; then
+          printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+        fi
+        test -x /bin/sh || test -x /usr/bin/sh
+        echo "Generic POSIX Rootfs bootstrap complete"
+        touch /.zerostudio-runtime-bootstrap-ready
+    """.trimIndent()
+}
 
 class RuntimeRootfsBootstrapperRegistry(
-    private val bootstrappers: List<RuntimeRootfsBootstrapper> = listOf(UbuntuBootstrapper(), DebianBootstrapper()),
+    private val bootstrappers: List<RuntimeRootfsBootstrapper> = listOf(
+        UbuntuBootstrapper(),
+        DebianBootstrapper(),
+        AlpineBootstrapper(),
+        ArchBootstrapper(),
+    ),
+    private val allowGenericFallback: Boolean = false,
 ) {
     fun resolve(osRelease: Map<String, String>): RuntimeRootfsBootstrapper? =
         bootstrappers.firstOrNull { it.supports(osRelease) }
+            ?: if (allowGenericFallback) GenericPosixBootstrapper() else null
 
-    fun supportedDistributionIds(): Set<String> = setOf("ubuntu", "debian")
+    fun supportedDistributionIds(): Set<String> = setOf("ubuntu", "debian", "alpine", "arch")
 }

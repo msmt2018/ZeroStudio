@@ -1,28 +1,31 @@
 package com.zerostudio.idea.terminal.runtime.backend.chroot
 
+import com.zerostudio.idea.terminal.runtime.backend.GuestShellBootstrap
 import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
+import com.zerostudio.idea.terminal.runtime.backend.api.GuestMountProvider
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
-import com.zerostudio.idea.terminal.runtime.backend.api.RuntimeGuestEnvironmentMount
-import com.zerostudio.idea.terminal.runtime.backend.api.RuntimeGuestEnvironmentMounts
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsExecutionBackend
+import com.zerostudio.idea.terminal.runtime.backend.api.RuntimeGuestEnvironmentMount
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendCapabilities
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendPaths
+import com.zerostudio.idea.terminal.runtime.backend.api.ZeroStudioGuestMountProvider
 import com.zerostudio.idea.terminal.runtime.backend.api.validateBase
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /**
- * Privileged chroot backend. It does not execute Android's shell as a guest:
- * the root manager starts a fixed app-private helper, which creates a private
- * mount namespace and then enters the selected Rootfs with chroot.
+ * Privileged chroot backend running inside a private mount namespace.
+ * Never falls back to modifying the device's global mount tree.
  */
 class ChrootBackend(
     private val rootAccessCoordinator: RootAccessRequester = RootAccessCoordinator(),
     private val deviceArchitectures: List<String> = runCatching {
         android.os.Build.SUPPORTED_ABIS.toList()
     }.getOrElse { listOf(System.getProperty("os.arch").orEmpty()) },
+    private val mountProvider: GuestMountProvider = ZeroStudioGuestMountProvider,
 ) : RootfsExecutionBackend {
     private val activeNamespaceMarkers = ConcurrentHashMap.newKeySet<String>()
     private val recoveredSessionIds = ConcurrentHashMap.newKeySet<String>()
@@ -49,7 +52,7 @@ class ChrootBackend(
 
         validateArchitecture(request.architecture, deviceArchitectures)
         val rootfs = canonicalRootfs(request.rootfsDirectory, request.appFilesDirectory)
-        val environmentMounts = RuntimeGuestEnvironmentMounts.prepare(request.appFilesDirectory)
+        val environmentMounts = mountProvider.prepare(request.appFilesDirectory)
         val developmentEnvironmentDirectory = File(
             request.appFilesDirectory.canonicalFile.parentFile,
             "dev-environment",
@@ -82,10 +85,7 @@ class ChrootBackend(
         }
         val helper = File(helperDirectory, "$sessionId.sh").canonicalFile
         val namespaceMarker = File(namespaceDirectory, "$sessionId.mntns").canonicalFile
-        val sessionEnvironmentFile = File(
-            developmentEnvironmentDirectory,
-            "env.d/sessions/$sessionId.sh",
-        )
+        val sessionEnvironmentFile = File(developmentEnvironmentDirectory, "env.d/sessions/$sessionId.sh")
         if (!helper.path.startsWith(helperDirectory.path + File.separator) ||
             !namespaceMarker.path.startsWith(namespaceDirectory.path + File.separator)
         ) {
@@ -190,16 +190,8 @@ class ChrootBackend(
             throw TerminalBackendException.InvalidRootfs("Unable to prepare Rootfs /dev mount point")
         }
         listOf(
-            "tmp",
-            "run",
-            "proc",
-            "sys",
-            "dev/pts",
-            "dev/shm",
-            "opt",
-            "opt/zerostudio",
-            "sdcard",
-            "storage",
+            "tmp", "run", "proc", "sys", "dev/pts", "dev/shm",
+            "opt", "opt/zerostudio", "sdcard", "storage",
         ).forEach { relative ->
             val mountPoint = File(rootfs, relative)
             if (mountPoint.isSymbolicLink()) {
@@ -236,33 +228,10 @@ class ChrootBackend(
             }
         }
 
-        val guestEntry = if (supplied.isNotEmpty()) {
+        val explicitExecLine = if (supplied.isNotEmpty()) {
             "exec " + supplied.joinToString(" ", transform = ::shellQuote)
-        } else {
-            """
-            if [ -n "${'$'}{TERMIX_SHELL:-}" ] && [ -x "${'$'}TERMIX_SHELL" ]; then exec "${'$'}TERMIX_SHELL" -l
-            elif [ -x /bin/bash ]; then exec /bin/bash -l
-            elif [ -x /usr/bin/bash ]; then exec /usr/bin/bash -l
-            else exec /bin/sh -l
-            fi
-            """.trimIndent()
-        }
-        val bootstrap = """
-            set -eu
-            export HOME="${'$'}{TERMIX_ROOTFS_HOME:-/root}"
-            export TERM="${'$'}{TERM:-xterm-256color}" LANG="${'$'}{LANG:-C.UTF-8}"
-            export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp
-            if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi
-            if [ -n "${'$'}{TERMIX_ENV_FILE:-}" ] && [ -f "${'$'}TERMIX_ENV_FILE" ]; then . "${'$'}TERMIX_ENV_FILE"; fi
-            if [ -n "${'$'}{TERMIX_ROOTFS_COMMAND:-}" ]; then
-              if [ -x /bin/bash ]; then /bin/bash -lc "${'$'}TERMIX_ROOTFS_COMMAND"
-              else /bin/sh -c "${'$'}TERMIX_ROOTFS_COMMAND"; fi
-              unset TERMIX_ROOTFS_COMMAND
-            fi
-            mkdir -p "${'$'}HOME" 2>/dev/null || true
-            cd "${'$'}{TERMIX_ROOTFS_WORKDIR:-/}" 2>/dev/null || cd /
-            $guestEntry
-        """.trimIndent()
+        } else null
+        val bootstrap = GuestShellBootstrap.buildInteractiveOrCommand(explicitExecLine)
         return listOf(shell, if (shell.endsWith("bash")) "-lc" else "-c", bootstrap)
     }
 
@@ -310,6 +279,10 @@ class ChrootBackend(
             appendLine("UMOUNT_BIN=\$(command -v umount 2>/dev/null || true)")
             appendLine("CHROOT_BIN=\$(command -v chroot 2>/dev/null || true)")
             appendLine("[ -n \"\$MOUNT_BIN\" ] && [ -n \"\$UMOUNT_BIN\" ] && [ -n \"\$CHROOT_BIN\" ] || { echo 'Chroot requires mount, umount and chroot utilities' >&2; exit 126; }")
+            appendLine("bind_restricted() {")
+            appendLine("  \"\$MOUNT_BIN\" --bind \"\$1\" \"\$2\"")
+            appendLine("  \"\$MOUNT_BIN\" -o remount,bind,nosuid,nodev,noexec \"\$2\" 2>/dev/null || true")
+            appendLine("}")
             appendLine("terminate_namespace_processes() {")
             appendLine("  for proc_entry in /proc/[0-9]*; do")
             appendLine("    [ -d \"\$proc_entry\" ] || continue")
@@ -359,21 +332,23 @@ class ChrootBackend(
             appendLine("\"\$MOUNT_BIN\" -t tmpfs -o nosuid,nodev,mode=0755,size=32m tmpfs \"\$ROOTFS/run\"")
             appendLine("mkdir -p \"\$ROOTFS/run/lock\" \"\$ROOTFS/run/user/0\" \"\$ROOTFS/run/zerostudio\"")
             appendLine("\"\$MOUNT_BIN\" -t tmpfs -o nosuid,nodev,mode=1777,size=128m tmpfs \"\$ROOTFS/tmp\"")
-            appendLine("\"\$MOUNT_BIN\" -o bind,nosuid,noexec /dev/pts \"\$ROOTFS/dev/pts\"")
+            appendLine("bind_restricted /dev/pts \"\$ROOTFS/dev/pts\"")
             appendLine("\"\$MOUNT_BIN\" -t tmpfs -o nosuid,nodev,mode=1777,size=64m tmpfs \"\$ROOTFS/dev/shm\"")
-            appendLine("DEV_ENV_DIR=${shellQuote(developmentEnvironmentDirectory.absolutePath)}")
-            appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || \"\$MOUNT_BIN\" --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
+            if (mountProvider.mountsDevelopmentEnvironmentRoot) {
+                appendLine("DEV_ENV_DIR=${shellQuote(developmentEnvironmentDirectory.absolutePath)}")
+                appendLine("[ ! -d \"\$DEV_ENV_DIR\" ] || \"\$MOUNT_BIN\" --bind \"\$DEV_ENV_DIR\" \"\$ROOTFS/opt/zerostudio\"")
+            }
             environmentMounts.forEach { mount ->
                 appendLine("mkdir -p \"\$ROOTFS${mount.guestPath}\"")
                 appendLine("\"\$MOUNT_BIN\" --bind ${shellQuote(mount.source.absolutePath)} \"\$ROOTFS${mount.guestPath}\"")
             }
-            appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /sdcard \"\$ROOTFS/sdcard\"; }")
-            appendLine("[ ! -d /storage ] || { mkdir -p \"\$ROOTFS/storage\"; \"\$MOUNT_BIN\" -o bind,nosuid,nodev,noexec /storage \"\$ROOTFS/storage\"; }")
+            appendLine("[ ! -d /sdcard ] || { mkdir -p \"\$ROOTFS/sdcard\"; bind_restricted /sdcard \"\$ROOTFS/sdcard\"; }")
+            appendLine("[ ! -d /storage ] || { mkdir -p \"\$ROOTFS/storage\"; bind_restricted /storage \"\$ROOTFS/storage\"; }")
             listOf("null", "zero", "full", "random", "urandom", "tty").forEach { device ->
                 appendLine("[ -e /dev/$device ] || { echo 'Required host device /dev/$device is missing' >&2; exit 126; }")
                 appendLine("[ -L \"\$ROOTFS/dev/$device\" ] && { echo 'Rootfs device mount point is a symbolic link: /dev/$device' >&2; exit 126; }")
                 appendLine("[ -e \"\$ROOTFS/dev/$device\" ] || : > \"\$ROOTFS/dev/$device\"")
-                appendLine("\"\$MOUNT_BIN\" -o bind,nosuid,noexec /dev/$device \"\$ROOTFS/dev/$device\"")
+                appendLine("bind_restricted /dev/$device \"\$ROOTFS/dev/$device\"")
             }
             appendLine("if [ -L \"\$ROOTFS/dev/ptmx\" ]; then")
             appendLine("  PTMX_TARGET=\$(\"\$READLINK_BIN\" \"\$ROOTFS/dev/ptmx\")")
@@ -382,7 +357,7 @@ class ChrootBackend(
             exports.forEach(::appendLine)
             appendLine("export HOME=\"\${TERMIX_ROOTFS_HOME:-/root}\"")
             appendLine("export TERM=\"\${TERM:-xterm-256color}\" LANG=\"\${LANG:-C.UTF-8}\"")
-            appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp")
+            appendLine("export PATH=\"\${TERMIX_GUEST_PATH:-/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin}\" TMPDIR=/tmp")
             appendLine("unset LD_LIBRARY_PATH")
             appendLine("cd /")
             appendLine("\"\$CHROOT_BIN\" \"\$ROOTFS\" $commandLine")
@@ -424,24 +399,26 @@ class ChrootBackend(
             appendLine("MARKER=$markerPath")
             appendLine("NAMESPACE_ID=\$(cat \"\$MARKER\" 2>/dev/null || true)")
             appendLine("if [ -z \"\$NAMESPACE_ID\" ]; then rm -f \"\$MARKER\"; exit 0; fi")
+            appendLine("READLINK_BIN=\$(command -v readlink 2>/dev/null || true)")
+            appendLine("TOYBOX_BIN=\$(command -v toybox 2>/dev/null || true)")
+            appendLine("read_mnt_ns() { if [ -n \"\$READLINK_BIN\" ]; then \"\$READLINK_BIN\" \"\$1\"; elif [ -n \"\$TOYBOX_BIN\" ]; then \"\$TOYBOX_BIN\" readlink \"\$1\"; else return 1; fi; }")
             appendLine("for proc_entry in /proc/[0-9]*; do")
             appendLine("  [ -d \"\$proc_entry\" ] || continue")
             appendLine("  pid=\${proc_entry##*/}")
-            appendLine("  namespace_id=\$(readlink \"\$proc_entry/ns/mnt\" 2>/dev/null || true)")
+            appendLine("  namespace_id=\$(read_mnt_ns \"\$proc_entry/ns/mnt\" 2>/dev/null || true)")
             appendLine("  [ \"\$namespace_id\" = \"\$NAMESPACE_ID\" ] || continue")
             appendLine("  kill -KILL \"\$pid\" 2>/dev/null || true")
             appendLine("done")
             appendLine("sleep 1")
             appendLine("for proc_entry in /proc/[0-9]*; do")
             appendLine("  [ -d \"\$proc_entry\" ] || continue")
-            appendLine("  namespace_id=\$(readlink \"\$proc_entry/ns/mnt\" 2>/dev/null || true)")
+            appendLine("  namespace_id=\$(read_mnt_ns \"\$proc_entry/ns/mnt\" 2>/dev/null || true)")
             appendLine("  [ \"\$namespace_id\" = \"\$NAMESPACE_ID\" ] && exit 2")
             appendLine("done")
             appendLine("rm -f \"\$MARKER\"")
         }
         val process = try {
-            val builder = ProcessBuilder(su.absolutePath, "-c", command)
-                .redirectErrorStream(true)
+            val builder = ProcessBuilder(su.absolutePath, "-c", command).redirectErrorStream(true)
             builder.environment()["PATH"] = "/system/bin:/system/xbin:/vendor/bin"
             builder.start()
         } catch (error: Throwable) {
@@ -450,7 +427,7 @@ class ChrootBackend(
             )
         }
         try {
-            if (!process.waitFor(NAMESPACE_CLEANUP_TIMEOUT_MILLIS, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            if (!process.waitFor(NAMESPACE_CLEANUP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly()
                 throw TerminalBackendException.RuntimeUnavailable("Timed out cleaning orphaned Chroot mount namespace")
             }

@@ -3,11 +3,6 @@ package me.zerostudio.rootfscatalog.catalog
 import java.net.URI
 import java.security.MessageDigest
 
-/**
- * Resolves an installable archive URL into the stable identity and metadata
- * consumed by Terminal Runtime. The URL must also exist in the bundled source
- * catalogue before onboarding can select it.
- */
 data class RootfsArchiveDescriptor(
     val rootfsId: String,
     val distribution: String,
@@ -22,11 +17,9 @@ data class RootfsArchiveDescriptor(
 )
 
 object RootfsArchiveResolver {
-    /**
-     * Resolves a SHA-256 entry from a standard GNU/BSD-style checksum manifest.
-     * Only an exact archive basename match is accepted; a digest for another
-     * archive in the same directory must never be reused.
-     */
+    private val architecturePattern =
+        Regex("(?i)(?:^|[^a-z0-9])(arm64|armhf|amd64|i386|riscv64|loong64|ppc64el|powerpc|s390x)(?:[^a-z0-9]|$)")
+
     fun resolveSha256(manifest: String, archiveFileName: String): String? {
         if (archiveFileName.isBlank()) return null
         return manifest.lineSequence()
@@ -38,15 +31,16 @@ object RootfsArchiveResolver {
                 val listedName = parts[1].trim().removePrefix("*").substringAfterLast('/')
                 val digest = parts[0].trim()
                 digest.takeIf {
-                    listedName == archiveFileName &&
-                        it.matches(Regex("[a-fA-F0-9]{64}"))
+                    listedName == archiveFileName && it.matches(Regex("[a-fA-F0-9]{64}"))
                 }
             }
             .firstOrNull()
     }
 
-    private val architecturePattern =
-        Regex("(?i)(?:^|[^a-z0-9])(arm64|armhf|amd64|i386|riscv64|loong64|ppc64el|powerpc|s390x)(?:[^a-z0-9]|$)")
+    fun deriveChecksumUrl(archiveUrl: String): String {
+        val clean = archiveUrl.substringBefore('?').substringBefore('#')
+        return clean.substringBeforeLast('/') + "/SHA256SUMS"
+    }
 
     fun resolve(url: String, supportedAndroidAbis: Array<String>): RootfsArchiveDescriptor? {
         val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return null
@@ -75,61 +69,53 @@ object RootfsArchiveResolver {
         when {
             host == "cdimage.ubuntu.com" &&
                 "ubuntu-base" in parts &&
-                (fileName.endsWith(".tar.gz") || fileName.endsWith(".tgz")) -> {
+                (fileName.endsWith(".tar.gz", true) || fileName.endsWith(".tgz", true)) -> {
                 val index = parts.indexOf("ubuntu-base")
-                release = if (parts.getOrNull(index + 1) == "releases") {
-                    parts.getOrNull(index + 2)
-                } else {
-                    parts.getOrNull(index + 1)
-                } ?: return null
+                release = if (parts.getOrNull(index + 1) == "releases") parts.getOrNull(index + 2)
+                else parts.getOrNull(index + 1)
                 distribution = "ubuntu"
                 profile = "minimal"
-                format = "tar.gz"
+                format = if (fileName.endsWith(".tgz", true)) "tgz" else "tar.gz"
             }
             host == "cloud-images.ubuntu.com" &&
                 "wsl" in parts &&
-                fileName.endsWith(".rootfs.tar.gz") -> {
+                (fileName.endsWith(".rootfs.tar.gz", true) || fileName.endsWith(".wsl", true)) -> {
                 val index = parts.indexOf("wsl")
-                release = if (parts.getOrNull(index + 1) == "releases") {
-                    parts.getOrNull(index + 2)
-                } else {
-                    parts.getOrNull(index + 1)
-                } ?: return null
+                release = if (parts.getOrNull(index + 1) == "releases") parts.getOrNull(index + 2)
+                else parts.getOrNull(index + 1)
                 distribution = "ubuntu"
                 profile = "standard"
-                format = "tar.gz"
+                format = if (fileName.endsWith(".wsl", true)) "wsl" else "tar.gz"
             }
             host == "images.linuxcontainers.org" &&
                 "debian" in parts &&
                 fileName == "rootfs.tar.xz" -> {
                 val index = parts.indexOf("debian")
-                release = parts.getOrNull(index + 1) ?: return null
-                profile = parts.getOrNull(index + 3)
-                    ?.takeIf { it == "default" || it == "cloud" } ?: return null
+                release = parts.getOrNull(index + 1)
+                profile = parts.getOrNull(index + 3)?.takeIf { it == "default" || it == "cloud" } ?: return null
                 distribution = "debian"
                 format = "tar.xz"
             }
             else -> return null
         }
-
+        val resolvedRelease = release ?: return null
         val canonicalUrl = uri.toASCIIString()
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(canonicalUrl.toByteArray(Charsets.UTF_8))
             .take(6)
             .joinToString("") { "%02x".format(it) }
-        val rootfsId = "$distribution-$release-$profile-${androidArchitecture.archiveName}-$digest"
+        val rootfsId = "$distribution-$resolvedRelease-$profile-${androidArchitecture.archiveName}-$digest"
             .replace(Regex("[^A-Za-z0-9._-]"), "-")
-        val directory = canonicalUrl.substringBefore('?').substringBefore('#').substringBeforeLast('/')
         return RootfsArchiveDescriptor(
             rootfsId = rootfsId,
             distribution = distribution,
-            release = release,
+            release = resolvedRelease,
             architecture = androidArchitecture.archiveName,
             profile = profile,
             archiveFileName = fileName,
             localArchiveFileName = "$rootfsId.$format",
             archiveUrl = canonicalUrl,
-            checksumUrl = "$directory/SHA256SUMS",
+            checksumUrl = deriveChecksumUrl(canonicalUrl),
             format = format,
         )
     }

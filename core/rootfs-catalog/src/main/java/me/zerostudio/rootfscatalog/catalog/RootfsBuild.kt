@@ -15,8 +15,8 @@ data class RootfsBuild(
 ) {
     init {
         require(id.isNotBlank())
-        require(archiveUri.scheme == "https")
-        require(format in setOf("tar.gz", "tar.xz"))
-        require(archiveUri.path.endsWith(".$format"))
+        require(archiveUri.scheme.equals("https", ignoreCase = true))
+        require(format in setOf("tar.gz", "tgz", "tar.xz", "txz", "wsl"))
+        require(archiveUri.path.endsWith(".$format", ignoreCase = true))
     }
 }

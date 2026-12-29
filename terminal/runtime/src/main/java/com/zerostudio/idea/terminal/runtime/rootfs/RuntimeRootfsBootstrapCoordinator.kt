@@ -1,29 +1,35 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
 import android.content.Context
+import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
 import com.zerostudio.idea.terminal.runtime.backend.chroot.ChrootBackend
-import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.proot.ProotBackend
+import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.proroot.RuntimeProRootInstaller
+import com.zerostudio.idea.terminal.runtime.rootfs.bootstrap.GenericPosixBootstrapper
 import com.zerostudio.idea.terminal.runtime.rootfs.bootstrap.RuntimeRootfsBootstrapperRegistry
 import java.io.File
 import java.io.InputStreamReader
+import java.io.Reader
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * Runs distro bootstrap commands through the exact backend selected for the
- * Rootfs. It never falls back to Android Shell or an unrelated PRoot launcher.
+ * Coordinates distro initialization after safe extraction.
+ * - Generic POSIX Rootfs images use backend-free filesystem initialization (no guest backend launched).
+ * - Distro-specific bootstrappers (Ubuntu/Debian/Alpine/Arch) execute inside the selected backend.
  */
 class RuntimeRootfsBootstrapCoordinator(
     context: Context,
     private val backendRegistry: TerminalBackendRegistry = TerminalBackendRegistry(
         listOf(ProotBackend(), ProrootBackend(), ChrootBackend()),
     ),
+    private val bootstrapperRegistry: RuntimeRootfsBootstrapperRegistry =
+        RuntimeRootfsBootstrapperRegistry(allowGenericFallback = true),
 ) {
     private val appContext = context.applicationContext
     private val appFilesDirectory = appContext.filesDir
@@ -38,10 +44,15 @@ class RuntimeRootfsBootstrapCoordinator(
             TerminalBackendId.PROOT -> {
                 val proot = File(nativeLibraryDirectory, "libproot.so")
                 val loader = File(nativeLibraryDirectory, "libloader.so")
-                check(proot.isFile && proot.canRead()) { "Bundled PRoot executable is missing: $proot" }
+                check(proot.isFile && proot.canRead()) { "Bundled :terminal:proot executable is missing: $proot" }
                 check(loader.isFile && loader.canExecute()) { "Bundled PRoot loader is missing: $loader" }
             }
-            TerminalBackendId.PROROOT -> RuntimeProRootInstaller.verifyPackage(appContext)
+            TerminalBackendId.PROROOT -> {
+                val nativeProroot = File(nativeLibraryDirectory, "libproroot.so")
+                if (!(nativeProroot.isFile && nativeProroot.canExecute())) {
+                    RuntimeProRootInstaller.verifyPackage(appContext)
+                }
+            }
             TerminalBackendId.CHROOT -> Unit
         }
     }
@@ -60,22 +71,31 @@ class RuntimeRootfsBootstrapCoordinator(
         val metadata = osRelease.readLines().mapNotNull { line ->
             val separator = line.indexOf('=')
             if (separator <= 0) null
-            else line.substring(0, separator).trim() to
-                line.substring(separator + 1).trim().trim('"', '\'')
+            else line.substring(0, separator).trim() to line.substring(separator + 1).trim().trim('"', '\'')
         }.toMap()
-        val bootstrapper = RuntimeRootfsBootstrapperRegistry().resolve(metadata)
+        val bootstrapper = bootstrapperRegistry.resolve(metadata)
             ?: throw IllegalArgumentException(
                 "Unsupported Rootfs distribution for initialization: ${metadata["ID"].orEmpty()}",
             )
+
+        // Backend-neutral fast path for generic custom/local Rootfs images.
+        if (bootstrapper is GenericPosixBootstrapper) {
+            initializeFilesystemOnly(rootfsDirectory, metadata["ID"].orEmpty(), onProgress)
+            return
+        }
+
         val backend = backendRegistry.require(backendId)
         if (backend.id == TerminalBackendId.PROROOT) {
-            RuntimeProRootInstaller.installFromPackage(appContext)
+            val nativeProroot = File(nativeLibraryDirectory, "libproroot.so")
+            if (!(nativeProroot.isFile && nativeProroot.canExecute())) {
+                RuntimeProRootInstaller.installFromPackage(appContext)
+            }
         }
         val script = bootstrapper.bootstrapScript()
         onProgress(
             RuntimeRootfsInstallProgress(
                 stage = RuntimeRootfsInstallStage.INITIALIZING,
-                currentEntry = "Preparing ${metadata["ID"]} guest package environment with ${backend.id.persistedValue}",
+                currentEntry = "Preparing ${metadata["ID"]} guest environment with ${backend.id.persistedValue}",
             ),
         )
         check(appFilesDirectory.isDirectory || appFilesDirectory.mkdirs()) {
@@ -107,37 +127,50 @@ class RuntimeRootfsBootstrapCoordinator(
         )
         File(rootfsDirectory, READY_MARKER).delete()
         execute(plan) { line ->
-            onProgress(
-                RuntimeRootfsInstallProgress(
-                    stage = RuntimeRootfsInstallStage.INITIALIZING,
-                    currentEntry = line,
-                ),
-            )
+            onProgress(RuntimeRootfsInstallProgress(RuntimeRootfsInstallStage.INITIALIZING, currentEntry = line))
         }
         check(File(rootfsDirectory, READY_MARKER).isFile) {
             "Rootfs bootstrap exited successfully without writing its readiness marker"
         }
     }
 
-    private fun execute(
-        plan: com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan,
-        onOutput: (String) -> Unit,
+    private fun initializeFilesystemOnly(
+        rootfsDirectory: File,
+        distroId: String,
+        onProgress: (RuntimeRootfsInstallProgress) -> Unit,
     ) {
-        val process = try {
-            ProcessBuilder(
-                buildList {
-                    add(plan.executable.absolutePath)
-                    addAll(plan.arguments)
-                },
-            ).directory(plan.workingDirectory).apply {
-                environment().clear()
-                plan.environment.forEach { entry ->
-                    val separator = entry.indexOf('=')
-                    require(separator > 0) { "Invalid backend environment entry" }
-                    environment()[entry.substring(0, separator)] = entry.substring(separator + 1)
+        onProgress(
+            RuntimeRootfsInstallProgress(
+                stage = RuntimeRootfsInstallStage.INITIALIZING,
+                currentEntry = "Initializing generic POSIX Rootfs (${distroId.ifBlank { "unknown" }}) without invoking a guest backend",
+            ),
+        )
+        listOf("root", "run", "var/run", "var/lock", "tmp", "var/tmp", "etc/profile.d").forEach { relative ->
+            File(rootfsDirectory, relative).apply {
+                if (!exists() && !mkdirs()) {
+                    throw IllegalStateException("Unable to create /$relative in Rootfs")
                 }
-                redirectErrorStream(true)
-            }.start()
+            }
+        }
+        val shellReady = File(rootfsDirectory, "bin/sh").canExecute() ||
+            File(rootfsDirectory, "usr/bin/sh").canExecute()
+        check(shellReady) { "Generic Rootfs has no executable /bin/sh or /usr/bin/sh" }
+        File(rootfsDirectory, READY_MARKER).writeText("generic-filesystem-init\n", Charsets.UTF_8)
+    }
+
+    private fun execute(plan: BackendLaunchPlan, onOutput: (String) -> Unit) {
+        val process = try {
+            ProcessBuilder(buildList { add(plan.executable.absolutePath); addAll(plan.arguments) })
+                .directory(plan.workingDirectory)
+                .apply {
+                    environment().clear()
+                    plan.environment.forEach { entry ->
+                        val separator = entry.indexOf('=')
+                        require(separator > 0) { "Invalid backend environment entry" }
+                        environment()[entry.substring(0, separator)] = entry.substring(separator + 1)
+                    }
+                    redirectErrorStream(true)
+                }.start()
         } catch (error: Throwable) {
             runCatching { plan.cleanupResources() }
             throw IllegalStateException(
@@ -154,8 +187,7 @@ class RuntimeRootfsBootstrapCoordinator(
                     readBoundedOutputLines(stream) { line ->
                         synchronized(output) {
                             if (output.length < MAX_OUTPUT_CHARS) {
-                                val remaining = MAX_OUTPUT_CHARS - output.length
-                                output.append(line.take(remaining)).append('\n')
+                                output.append(line.take(MAX_OUTPUT_CHARS - output.length)).append('\n')
                             }
                         }
                         try {
@@ -171,15 +203,11 @@ class RuntimeRootfsBootstrapCoordinator(
         }, "rootfs-bootstrap-output").apply { isDaemon = true }
 
         try {
-            // Bootstrap scripts are non-interactive. Closing stdin prevents a
-            // guest command from waiting forever for input that is never sent.
             process.outputStream.close()
             reader.start()
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BOOTSTRAP_TIMEOUT_MILLIS)
             while (true) {
-                if (Thread.currentThread().isInterrupted) {
-                    throw InterruptedException("Rootfs bootstrap was cancelled")
-                }
+                if (Thread.currentThread().isInterrupted) throw InterruptedException("Rootfs bootstrap was cancelled")
                 if (process.waitFor(WAIT_POLL_MILLIS, TimeUnit.MILLISECONDS)) break
                 if (System.nanoTime() >= deadline) {
                     process.destroy()
@@ -215,10 +243,7 @@ class RuntimeRootfsBootstrapCoordinator(
         }
     }
 
-    private fun readBoundedOutputLines(
-        reader: java.io.Reader,
-        onLine: (String) -> Unit,
-    ) {
+    private fun readBoundedOutputLines(reader: Reader, onLine: (String) -> Unit) {
         val readBuffer = CharArray(OUTPUT_READ_BUFFER_CHARS)
         val lineBuffer = StringBuilder(MAX_PROGRESS_LINE_CHARS)
         var lineHasContent = false
@@ -226,24 +251,18 @@ class RuntimeRootfsBootstrapCoordinator(
             val count = reader.read(readBuffer)
             if (count < 0) break
             for (index in 0 until count) {
-                val character = readBuffer[index]
-                if (character == '\n' || character == '\r') {
-                    if (lineHasContent || lineBuffer.isNotEmpty()) {
-                        onLine(lineBuffer.toString())
-                    }
+                val ch = readBuffer[index]
+                if (ch == '\n' || ch == '\r') {
+                    if (lineHasContent || lineBuffer.isNotEmpty()) onLine(lineBuffer.toString())
                     lineBuffer.setLength(0)
                     lineHasContent = false
                 } else {
                     lineHasContent = true
-                    if (lineBuffer.length < MAX_PROGRESS_LINE_CHARS) {
-                        lineBuffer.append(character)
-                    }
+                    if (lineBuffer.length < MAX_PROGRESS_LINE_CHARS) lineBuffer.append(ch)
                 }
             }
         }
-        if (lineHasContent || lineBuffer.isNotEmpty()) {
-            onLine(lineBuffer.toString())
-        }
+        if (lineHasContent || lineBuffer.isNotEmpty()) onLine(lineBuffer.toString())
     }
 
     companion object {

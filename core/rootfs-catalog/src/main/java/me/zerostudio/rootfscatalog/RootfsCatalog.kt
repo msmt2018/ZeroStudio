@@ -1,23 +1,20 @@
 package me.zerostudio.rootfscatalog
 
 import android.content.Context
-import org.brotli.dec.BrotliInputStream
-import org.json.JSONArray
 import java.io.BufferedReader
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStreamReader
-import java.net.URI
+import java.net.URLDecoder
 import java.util.zip.GZIPInputStream
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
+import me.zerostudio.rootfscatalog.catalog.RootfsProviderRegistry
+import me.zerostudio.rootfscatalog.source.RootfsSourceRegistry
+import org.brotli.dec.BrotliInputStream
+import org.json.JSONArray
+import org.json.JSONObject
 
-/**
- * Shared Rootfs source catalogue used by Terminal and ChatAI Workspace.
- *
- * The compact bundled index stores [url, lastModified, size] tuples. Metadata
- * is derived from the canonical URL path, so the two product surfaces cannot
- * drift into separate hand-maintained release lists.
- */
 data class RootfsCatalogEntry(
     val url: String,
     val name: String,
@@ -33,10 +30,13 @@ data class RootfsCatalogEntry(
     val size: String?,
 ) {
     val versionKey: String get() = "$distribution:$release:$profile:$architecture"
+    val sizeBytes: Long? get() = size?.let(RootfsCatalog::parseHumanSizeBytes)
+    val checksumUrl: String
+        get() = url.substringBefore('?').substringBefore('#').substringBeforeLast('/') + "/SHA256SUMS"
     val isRecommendedRelease: Boolean
-        get() = distribution == "ubuntu" && profile == "minimal" && release == "noble" ||
-            distribution == "ubuntu" && profile == "standard" && release == "noble" ||
-            distribution == "debian" && release == "bookworm" && (profile == "default" || profile == "cloud")
+        get() = (distribution == "ubuntu" && profile == "minimal" && release == "noble") ||
+            (distribution == "ubuntu" && profile == "standard" && release == "noble") ||
+            (distribution == "debian" && release == "bookworm" && (profile == "default" || profile == "cloud"))
 }
 
 data class RootfsCatalogVersion(
@@ -60,140 +60,29 @@ object RootfsCatalog {
 
     data class Source(val id: String, val title: String, val description: String)
 
-    val sources = me.zerostudio.rootfscatalog.source.RootfsSourceRegistry.defaults()
-        .map { source ->
-            Source(source.id, source.title, "${source.baseUri.host} · ${source.profile.name}")
-        }
+    val sources = RootfsSourceRegistry.defaults().map { source ->
+        Source(source.id, source.title, "${source.baseUri.host} · ${source.profile.name}")
+    }
 
-    fun load(context: Context): List<RootfsCatalogEntry> {
+    @Volatile private var cachedEntries: List<RootfsCatalogEntry>? = null
+
+    fun load(context: Context, forceReload: Boolean = false): List<RootfsCatalogEntry> {
+        if (!forceReload) cachedEntries?.let { return it }
         val json = readCompressedAsset(context, "rootfs-archives.bin")
-        val root = org.json.JSONObject(json)
-        val rows = root.getJSONArray("entries")
-        return buildList(rows.length()) {
+        val rows = JSONObject(json).getJSONArray("entries")
+        val registry = RootfsProviderRegistry()
+        val parsed = buildList(rows.length()) {
             for (i in 0 until rows.length()) {
-                val row = rows.getJSONArray(i)
-                parse(row)?.let { add(it) }
+                parse(rows.getJSONArray(i), registry)?.let(::add)
             }
         }
+        cachedEntries = parsed
+        return parsed
     }
 
-    /**
-     * Reads the bundled JSON index. Gzip is the canonical format; raw DEFLATE
-     * is accepted for the legacy source-url blob whose historical asset was
-     * published without the gzip wrapper. The asset extension is deliberately
-     * not ".gz" so Android's asset merger does not reinterpret the payload.
-     */
-    private fun readCompressedAsset(context: Context, assetName: String): String {
-        val bytes = context.applicationContext.assets.open(assetName).use { it.readBytes() }
-        if (bytes.isEmpty()) return ""
-
-        val decoders = buildList<(ByteArray) -> String> {
-            if (isGzip(bytes)) {
-                add { payload ->
-                    GZIPInputStream(ByteArrayInputStream(payload)).use { gzip ->
-                        BufferedReader(InputStreamReader(gzip, Charsets.UTF_8)).readText()
-                    }
-                }
-                add(::readGzipDeflateIgnoringTrailer)
-            }
-            add { payload ->
-                InflaterInputStream(ByteArrayInputStream(payload)).use { inflater ->
-                    BufferedReader(InputStreamReader(inflater, Charsets.UTF_8)).readText()
-                }
-            }
-            add { payload ->
-                InflaterInputStream(ByteArrayInputStream(payload), Inflater(true)).use { inflater ->
-                    BufferedReader(InputStreamReader(inflater, Charsets.UTF_8)).readText()
-                }
-            }
-            add { payload ->
-                // org.brotli:dec:0.1.2 has a broken single-byte read path at
-                // the end of its internal buffer. Consume the stream exclusively
-                // through read(byte[], offset, length) to avoid truncated JSON.
-                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
-                    val output = java.io.ByteArrayOutputStream()
-                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-                    while (true) {
-                        val count = brotli.read(buffer, 0, buffer.size)
-                        if (count < 0) break
-                        if (count == 0) continue
-                        output.write(buffer, 0, count)
-                    }
-                    output.toString(Charsets.UTF_8.name())
-                }
-            }
-        }
-
-        val expectedRootKey = when (assetName) {
-            "rootfs-archives.bin" -> "entries"
-            "rootfs-source-urls.bin" -> "urls"
-            else -> throw IllegalArgumentException("Unknown Rootfs asset: $assetName")
-        }
-
-        var lastFailure: Exception? = null
-        for (decode in decoders) {
-            try {
-                val decoded = decode(bytes)
-                // A decompressor can sometimes accept bytes from another format and
-                // return garbage without throwing. Validate the expected JSON schema
-                // before accepting a decoder so the Brotli fallback is still reached.
-                val root = org.json.JSONObject(decoded)
-                require(root.optJSONArray(expectedRootKey) != null) {
-                    "Decoded Rootfs asset does not contain '$expectedRootKey'"
-                }
-                return decoded
-            } catch (failure: Exception) {
-                lastFailure = failure
-            }
-        }
-        throw IllegalStateException("Unsupported or corrupt Rootfs asset: $assetName", lastFailure)
-    }
-
-    private fun isGzip(bytes: ByteArray): Boolean =
-        bytes.size >= 18 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
-
-    /**
-     * Android's asset merger validates and expands .gz files before packaging.
-     * The checked-in legacy index has a valid DEFLATE body but an invalid GZIP
-     * trailer, so keep it as .bin and decode its body without trusting the
-     * stale CRC/size trailer. Optional GZIP header fields are skipped correctly.
-     */
-    private fun readGzipDeflateIgnoringTrailer(bytes: ByteArray): String {
-        require(isGzip(bytes)) { "Invalid GZIP header" }
-        val flags = bytes[3].toInt() and 0xff
-        var offset = 10
-
-        if (flags and 0x04 != 0) {
-            require(offset + 2 <= bytes.size - 8) { "Truncated GZIP extra field" }
-            val extraLength = (bytes[offset].toInt() and 0xff) or
-                ((bytes[offset + 1].toInt() and 0xff) shl 8)
-            offset += 2 + extraLength
-        }
-        if (flags and 0x08 != 0) {
-            while (offset < bytes.size - 8 && bytes[offset] != 0.toByte()) offset++
-            offset++
-        }
-        if (flags and 0x10 != 0) {
-            while (offset < bytes.size - 8 && bytes[offset] != 0.toByte()) offset++
-            offset++
-        }
-        if (flags and 0x02 != 0) offset += 2
-
-        require(offset < bytes.size - 8) { "GZIP payload is empty or truncated" }
-        val payloadLength = bytes.size - offset - 8
-        require(payloadLength > 0) { "GZIP payload is empty" }
-        InflaterInputStream(
-            ByteArrayInputStream(bytes, offset, payloadLength),
-            Inflater(true),
-        ).use { inflater ->
-            return BufferedReader(InputStreamReader(inflater, Charsets.UTF_8)).readText()
-        }
-    }
-
-    /** All source URLs, including non-installable checksum and metadata files. */
     fun loadAllSourceUrls(context: Context): List<String> {
         val json = readCompressedAsset(context, "rootfs-source-urls.bin")
-        val urls = org.json.JSONObject(json).getJSONArray("urls")
+        val urls = JSONObject(json).getJSONArray("urls")
         return buildList(urls.length()) {
             for (i in 0 until urls.length()) {
                 urls.optString(i).takeIf(String::isNotBlank)?.let(::add)
@@ -201,6 +90,10 @@ object RootfsCatalog {
         }
     }
 
+    /**
+     * Groups entries by canonical versionKey and collapses symlink-mirrored
+     * duplicates (same archive filename + lastModified + sizeBytes).
+     */
     fun versions(
         entries: List<RootfsCatalogEntry>,
         sourceId: String,
@@ -210,25 +103,25 @@ object RootfsCatalog {
         return entries.asSequence()
             .filter { it.sourceId == sourceId }
             .groupBy { it.versionKey }
-            .map { (key, builds) ->
-                val ordered = builds.sortedWith(
-                    compareByDescending<RootfsCatalogEntry> {
-                        it.sourceId != UBUNTU_BASE_MINIMAL || it.release != "noble" ||
-                            it.url.contains("/releases/noble/release/")
-                    }.thenByDescending { artifactPreference(it) }
-                        .thenByDescending { buildSortKey(it) }
-                        .thenByDescending { it.url }
-                )
-                val first = ordered.first()
+            .map { (key, rawBuilds) ->
+                val deduplicated = rawBuilds
+                    .sortedWith(
+                        compareByDescending<RootfsCatalogEntry> { canonicalPathPreference(it) }
+                            .thenByDescending { artifactPreference(it) }
+                            .thenByDescending { buildSortKey(it) }
+                            .thenByDescending { it.url },
+                    )
+                    .distinctBy { "${it.name}|${it.lastModified.orEmpty()}|${it.sizeBytes ?: -1L}|${it.build.orEmpty().takeIf { b -> it.distribution == "debian" }.orEmpty()}" }
+                val first = deduplicated.first()
                 RootfsCatalogVersion(
                     key, first.distribution, first.release, first.releaseLabel,
-                    first.profile, first.architecture, ordered,
+                    first.profile, first.architecture, deduplicated,
                 )
             }
             .sortedWith(
                 compareByDescending<RootfsCatalogVersion> { it.architecture == preferredArch }
                     .thenByDescending { it.recommended }
-                    .thenByDescending { releaseSortKey(it.releaseLabel) }
+                    .thenByDescending { releaseSortKey(it.releaseLabel) },
             )
     }
 
@@ -259,10 +152,9 @@ object RootfsCatalog {
             else -> emptyList()
         }
         return preferred.sortedWith(
-            compareByDescending<RootfsCatalogEntry> {
-                sourceId != UBUNTU_BASE_MINIMAL || it.url.contains("/releases/noble/release/")
-            }.thenByDescending { artifactPreference(it) }
-                .thenByDescending { buildSortKey(it) }
+            compareByDescending<RootfsCatalogEntry> { canonicalPathPreference(it) }
+                .thenByDescending { artifactPreference(it) }
+                .thenByDescending { buildSortKey(it) },
         ).firstOrNull()
             ?: candidates.sortedWith(compareByDescending<RootfsCatalogEntry> { buildSortKey(it) }).firstOrNull()
     }
@@ -271,46 +163,138 @@ object RootfsCatalog {
         "arm64-v8a" -> "arm64"
         "armeabi-v7a" -> "armhf"
         "x86_64" -> "amd64"
+        "x86" -> "i386"
         else -> null
     }
 
-    private fun parse(row: JSONArray): RootfsCatalogEntry? {
+    /** Parses human strings from rootfs-archives.bin ("29M", "326M", "1.2G", "512K") or raw byte longs. */
+    fun parseHumanSizeBytes(raw: String): Long? {
+        val text = raw.trim()
+        if (text.isEmpty() || text == "null") return null
+        text.toLongOrNull()?.let { return it }
+        val match = Regex("^([0-9]+(?:\\.[0-9]+)?)\\s*([KMGTP])?B?$", RegexOption.IGNORE_CASE).matchEntire(text)
+            ?: return null
+        val value = match.groupValues[1].toDoubleOrNull() ?: return null
+        val multiplier = when (match.groupValues[2].uppercase()) {
+            "K" -> 1024.0
+            "M" -> 1024.0 * 1024.0
+            "G" -> 1024.0 * 1024.0 * 1024.0
+            "T" -> 1024.0 * 1024.0 * 1024.0 * 1024.0
+            "P" -> 1024.0 * 1024.0 * 1024.0 * 1024.0 * 1024.0
+            else -> 1.0
+        }
+        return (value * multiplier).toLong()
+    }
+
+    private fun parse(row: JSONArray, registry: RootfsProviderRegistry): RootfsCatalogEntry? {
         val url = row.optString(0).takeIf { it.isNotBlank() } ?: return null
-        val modified = row.optString(1).takeIf { it.isNotBlank() }
-        val size = row.optString(2).takeIf { it.isNotBlank() }?.toLongOrNull()
-        return me.zerostudio.rootfscatalog.catalog.RootfsProviderRegistry()
-            .parse(url, modified, size)
+        val modified = row.optString(1).takeIf { it.isNotBlank() && it != "null" }
+        val rawSize = row.optString(2).takeIf { it.isNotBlank() && it != "null" }
+        val sizeBytes = rawSize?.let(::parseHumanSizeBytes)
+        return registry.parse(url, modified, sizeBytes)
     }
 
-    private fun architectureFrom(value: String): String? =
-        listOf("arm64", "armhf", "amd64", "i386", "ppc64el", "powerpc", "s390x", "riscv64", "loong64")
-            .firstOrNull { Regex("(?<![a-z0-9])$it(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(value) }
-
-    private fun releaseLabel(release: String): String = when (release) {
-        "bionic" -> "18.04 Bionic"
-        "focal" -> "20.04 Focal"
-        "jammy" -> "22.04 Jammy"
-        "noble" -> "24.04 Noble"
-        "resolute" -> "26.04 Resolute"
-        "bookworm" -> "12 Bookworm"
-        "trixie" -> "13 Trixie"
-        "forky" -> "14 Forky"
-        else -> release
+    private fun canonicalPathPreference(entry: RootfsCatalogEntry): Int = when {
+        entry.url.contains("/releases/${entry.release}/release/") -> 3
+        entry.url.contains("/releases/${entry.release}/current/") -> 3
+        entry.url.contains("/daily/current/") -> 2
+        else -> 1
     }
 
-    private fun artifactPreference(entry: RootfsCatalogEntry): Int =
-        if (entry.sourceId == UBUNTU_WSL_STANDARD && entry.name.contains("lts.rootfs.tar.gz")) 1 else 0
+    private fun artifactPreference(entry: RootfsCatalogEntry): Int = when {
+        entry.sourceId == UBUNTU_WSL_STANDARD && entry.name.endsWith(".wsl", true) -> 2
+        entry.sourceId == UBUNTU_WSL_STANDARD && entry.name.contains("lts.rootfs.tar.gz", true) -> 1
+        else -> 0
+    }
 
     private fun buildSortKey(entry: RootfsCatalogEntry): String {
-        val build = entry.build.orEmpty()
-        val buildDigits = build.replace(Regex("[^0-9]"), "")
-        if (build.contains("current", ignoreCase = true)) {
-            return "999999999999" + (entry.lastModified.orEmpty().replace(Regex("[^0-9]"), ""))
+        val decodedBuild = runCatching {
+            URLDecoder.decode(entry.build.orEmpty(), Charsets.UTF_8.name())
+        }.getOrDefault(entry.build.orEmpty())
+        val digits = decodedBuild.replace(Regex("[^0-9]"), "")
+        if (decodedBuild.contains("current", ignoreCase = true)) {
+            return "999999999999" + entry.lastModified.orEmpty().replace(Regex("[^0-9]"), "")
         }
-        return buildDigits.takeIf { it.isNotBlank() }
+        return digits.takeIf { it.isNotBlank() }
             ?: entry.lastModified.orEmpty().replace(Regex("[^0-9]"), "")
     }
 
     private fun releaseSortKey(label: String): Int =
         Regex("^([0-9]+)").find(label)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+
+    private fun readCompressedAsset(context: Context, assetName: String): String {
+        val bytes = context.applicationContext.assets.open(assetName).use { it.readBytes() }
+        if (bytes.isEmpty()) return ""
+        val decoders = buildList<(ByteArray) -> String> {
+            if (bytes.size >= 18 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()) {
+                add { payload ->
+                    GZIPInputStream(ByteArrayInputStream(payload)).use {
+                        BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+                    }
+                }
+                add(::readGzipDeflateIgnoringTrailer)
+            }
+            add { payload ->
+                InflaterInputStream(ByteArrayInputStream(payload)).use {
+                    BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+                }
+            }
+            add { payload ->
+                InflaterInputStream(ByteArrayInputStream(payload), Inflater(true)).use {
+                    BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+                }
+            }
+            add { payload ->
+                BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
+                    val output = ByteArrayOutputStream()
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = brotli.read(buffer, 0, buffer.size)
+                        if (count < 0) break
+                        if (count > 0) output.write(buffer, 0, count)
+                    }
+                    output.toString(Charsets.UTF_8.name())
+                }
+            }
+        }
+        val expectedKey = when (assetName) {
+            "rootfs-archives.bin" -> "entries"
+            "rootfs-source-urls.bin" -> "urls"
+            else -> throw IllegalArgumentException("Unknown Rootfs asset: $assetName")
+        }
+        var lastFailure: Exception? = null
+        for (decode in decoders) {
+            try {
+                val decoded = decode(bytes)
+                require(JSONObject(decoded).optJSONArray(expectedKey) != null)
+                return decoded
+            } catch (failure: Exception) {
+                lastFailure = failure
+            }
+        }
+        throw IllegalStateException("Unsupported or corrupt Rootfs asset: $assetName", lastFailure)
+    }
+
+    private fun readGzipDeflateIgnoringTrailer(bytes: ByteArray): String {
+        val flags = bytes[3].toInt() and 0xff
+        var offset = 10
+        if (flags and 0x04 != 0) {
+            val extraLen = (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
+            offset += 2 + extraLen
+        }
+        if (flags and 0x08 != 0) {
+            while (offset < bytes.size - 8 && bytes[offset] != 0.toByte()) offset++
+            offset++
+        }
+        if (flags and 0x10 != 0) {
+            while (offset < bytes.size - 8 && bytes[offset] != 0.toByte()) offset++
+            offset++
+        }
+        if (flags and 0x02 != 0) offset += 2
+        val payloadLength = bytes.size - offset - 8
+        require(payloadLength > 0) { "GZIP payload is empty" }
+        return InflaterInputStream(ByteArrayInputStream(bytes, offset, payloadLength), Inflater(true)).use {
+            BufferedReader(InputStreamReader(it, Charsets.UTF_8)).readText()
+        }
+    }
 }

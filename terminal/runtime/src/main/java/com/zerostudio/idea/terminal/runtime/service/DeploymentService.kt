@@ -1,5 +1,7 @@
 package com.zerostudio.idea.terminal.runtime.service
 
+import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -8,8 +10,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import android.os.PowerManager
+import android.os.SystemClock
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentCoordinator
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentLogStore
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
@@ -30,23 +35,24 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Owns the one-shot Rootfs deployment process and all resources created by it.
- *
- * The service delegates download, extraction, transactional activation and
- * distro bootstrap to the existing Workspace installer through
- * RootfsInstallationEngine. The service process is independent from MainActivity.
+ * Isolated Rootfs deployment service.
+ * Calls startForeground() once per active task and throttles subsequent progress updates
+ * through NotificationManager.notify() with an inline Cancel action and bounded WakeLock.
  */
 class DeploymentService : Service() {
     private val snapshotLock = Any()
     private val taskStore by lazy { DeploymentTaskStore(applicationContext) }
+    private val deploymentLogStore by lazy { DeploymentLogStore(applicationContext) }
+    private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
+
     private var snapshot = DeploymentSnapshot()
-    private val deploymentLogStore by lazy { DeploymentLogStore(applicationContext) }
-    @Volatile
-    private var deploymentJob: Job? = null
-    @Volatile
-    private var foregroundPromoted = false
+    @Volatile private var deploymentJob: Job? = null
+    @Volatile private var foregroundPromoted = false
+    @Volatile private var lastNotificationPhase: DeploymentPhase? = null
+    @Volatile private var lastNotificationAtElapsed = 0L
+    private var wakeLock: PowerManager.WakeLock? = null
 
     private lateinit var coordinator: DeploymentCoordinator
     private lateinit var registry: RootfsRegistry
@@ -74,14 +80,7 @@ class DeploymentService : Service() {
         } else {
             persisted
         }
-        if (
-            persisted.isTerminal &&
-            persisted.taskId != null &&
-            persisted.taskId == persistedRequest?.taskId
-        ) {
-            // The terminal snapshot is the commit point. A leftover request means
-            // the process died before deleting the replay input, not that the task
-            // should be executed a second time.
+        if (persisted.isTerminal && persisted.taskId != null && persisted.taskId == persistedRequest?.taskId) {
             runCatching { taskStore.clearRequest() }
         }
         registry = RootfsRegistry(applicationContext)
@@ -91,7 +90,7 @@ class DeploymentService : Service() {
             registerInstalledRootfs = registry::registerInstalled,
             onLog = { event ->
                 runCatching { deploymentLogStore.append(event) }
-                updateForegroundNotification(event.phase, event.message)
+                updateNotificationThrottled(event.phase, event.message)
             },
             initialSnapshot = snapshot,
         )
@@ -105,38 +104,84 @@ class DeploymentService : Service() {
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_CANCEL) {
+            deploymentJob?.cancel()
+            updateNotificationThrottled(
+                phase = coordinator.snapshot().phase,
+                text = "Cancelling deployment…",
+                force = true,
+            )
+            return START_NOT_STICKY
+        }
+
         val persistedRequest = runCatching { taskStore.readRequest() }.getOrNull()
         if (persistedRequest != null) {
-            val recoveringActiveTask = snapshot.isActive &&
-                snapshot.taskId == persistedRequest.taskId
-            promoteForeground(
+            val recoveringActiveTask = snapshot.isActive && snapshot.taskId == persistedRequest.taskId
+            promoteForegroundOnce(
                 "Rootfs deployment",
-                if (recoveringActiveTask) "Resuming interrupted deployment" else
-                    "Recovering a deployment request",
+                if (recoveringActiveTask) "Resuming interrupted deployment" else "Recovering deployment request",
             )
             startDeployment(persistedRequest, resumeExisting = recoveringActiveTask)
             return START_STICKY
         }
         if (intent?.action == ACTION_START) {
-            promoteForeground("Deployment service ready", "Waiting for deployment request")
+            promoteForegroundOnce("Deployment service ready", "Waiting for deployment request")
         }
         return if (snapshot.isActive) START_STICKY else START_NOT_STICKY
     }
 
+    // 如果项目 compileSdk >= 35，可打开下面注释以优雅处理 Android 15 前台服务超时：
+    // override fun onTimeout(startId: Int, fgsType: Int) {
+    //     deploymentJob?.cancel()
+    //     releaseWakeLock()
+    //     if (foregroundPromoted) {
+    //         stopForeground(STOP_FOREGROUND_REMOVE)
+    //         foregroundPromoted = false
+    //     }
+    //     stopSelf()
+    // }
+
     override fun onDestroy() {
         deploymentJob?.cancel()
+        releaseWakeLock()
         serviceJob.cancel()
         ipcThread.quitSafely()
         super.onDestroy()
     }
 
-    private fun promoteForeground(title: String, text: String) {
+    @SuppressLint("WakelockTimeout")
+    private fun acquireWakeLock() {
+        if (wakeLock?.isHeld == true) return
+        val powerManager = getSystemService(PowerManager::class.java) ?: return
+        wakeLock = powerManager.newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "$packageName:ZeroStudioRootfsDeployment",
+        ).apply {
+            setReferenceCounted(false)
+            acquire(WAKE_LOCK_TIMEOUT_MILLIS)
+        }
+    }
+
+    private fun releaseWakeLock() {
+        val lock = wakeLock ?: return
+        if (lock.isHeld) runCatching { lock.release() }
+        wakeLock = null
+    }
+
+    private fun promoteForegroundOnce(title: String, text: String) {
+        if (foregroundPromoted) {
+            updateNotificationThrottled(coordinator.snapshot().phase, text, force = true)
+            return
+        }
         val notification = RuntimeNotificationFactory.build(
-            this,
-            RuntimeNotificationFactory.DEPLOYMENT_CHANNEL_ID,
-            title,
-            text,
-            NOTIFICATION_ID,
+            context = this,
+            channelId = RuntimeNotificationFactory.DEPLOYMENT_CHANNEL_ID,
+            title = title,
+            text = text,
+            notificationId = NOTIFICATION_ID,
+            indeterminate = true,
+            cancelActionIntent = cancelIntent(),
+            cancelLabel = "Cancel",
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(
@@ -148,12 +193,42 @@ class DeploymentService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
         foregroundPromoted = true
+        lastNotificationAtElapsed = SystemClock.elapsedRealtime()
     }
 
-    private fun updateForegroundNotification(phase: DeploymentPhase, message: String) {
+    private fun updateNotificationThrottled(
+        phase: DeploymentPhase,
+        text: String,
+        force: Boolean = false,
+    ) {
         if (!foregroundPromoted) return
-        promoteForeground("Rootfs deployment · ${phase.name}", message)
+        val now = SystemClock.elapsedRealtime()
+        val phaseChanged = phase != lastNotificationPhase
+        if (!force && !phaseChanged && now - lastNotificationAtElapsed < NOTIFICATION_THROTTLE_MILLIS) {
+            return
+        }
+        lastNotificationPhase = phase
+        lastNotificationAtElapsed = now
+
+        val current = coordinator.snapshot()
+        val percent = current.progress?.percentage
+        val showIndeterminate = current.isActive && percent == null
+        val notification = RuntimeNotificationFactory.build(
+            context = this,
+            channelId = RuntimeNotificationFactory.DEPLOYMENT_CHANNEL_ID,
+            title = "Rootfs deployment · ${phase.name}",
+            text = text,
+            notificationId = NOTIFICATION_ID,
+            progressPercent = percent,
+            indeterminate = showIndeterminate,
+            cancelActionIntent = if (current.isActive) cancelIntent() else null,
+            cancelLabel = "Cancel",
+        )
+        runCatching { notificationManager.notify(NOTIFICATION_ID, notification) }
     }
+
+    private fun cancelIntent(): Intent =
+        Intent(this, DeploymentService::class.java).setAction(ACTION_CANCEL)
 
     private fun startDeployment(
         request: DeploymentRequest,
@@ -164,25 +239,23 @@ class DeploymentService : Service() {
         if (current.isActive && !resumeExisting) return true
         if (resumeExisting && current.taskId != request.taskId) return false
 
-        promoteForeground("Rootfs deployment", "Preparing ${request.distribution} ${request.release}")
+        acquireWakeLock()
+        promoteForegroundOnce("Rootfs deployment", "Preparing ${request.distribution} ${request.release}")
         val job = serviceScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 if (resumeExisting) coordinator.resume(request) else coordinator.execute(request)
             } catch (_: CancellationException) {
-                // The coordinator persists CANCELLED before propagating cancellation.
+                // Persisted by coordinator.
             } catch (_: Throwable) {
-                // The coordinator persists FAILED with the concrete failure details.
+                // Persisted by coordinator.
             } finally {
-                synchronized(snapshotLock) {
-                    snapshot = coordinator.snapshot()
-                }
+                synchronized(snapshotLock) { snapshot = coordinator.snapshot() }
             }
         }
         deploymentJob = job
         job.invokeOnCompletion {
-            synchronized(snapshotLock) {
-                snapshot = coordinator.snapshot()
-            }
+            releaseWakeLock()
+            synchronized(snapshotLock) { snapshot = coordinator.snapshot() }
             if (foregroundPromoted) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 foregroundPromoted = false
@@ -225,39 +298,24 @@ class DeploymentService : Service() {
         bundle.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, value.errorCode)
         bundle.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, value.errorMessage)
         value.taskId?.let { taskId ->
-            val lines = runCatching { deploymentLogStore.readLines(taskId) }
-                .getOrDefault(emptyList())
-            bundle.putStringArrayList(
-                RuntimeIpcProtocol.KEY_DEPLOYMENT_LOG_LINES,
-                ArrayList(lines),
-            )
+            val lines = runCatching { deploymentLogStore.readLines(taskId) }.getOrDefault(emptyList())
+            bundle.putStringArrayList(RuntimeIpcProtocol.KEY_DEPLOYMENT_LOG_LINES, ArrayList(lines))
         }
         value.progress?.let { progress ->
-            progress.completedBytes?.let {
-                bundle.putLong(RuntimeIpcProtocol.KEY_PROGRESS_COMPLETED_BYTES, it)
-            }
-            progress.totalBytes?.let {
-                bundle.putLong(RuntimeIpcProtocol.KEY_PROGRESS_TOTAL_BYTES, it)
-            }
-            progress.completedSteps?.let {
-                bundle.putInt(RuntimeIpcProtocol.KEY_PROGRESS_COMPLETED_STEPS, it)
-            }
-            progress.totalSteps?.let {
-                bundle.putInt(RuntimeIpcProtocol.KEY_PROGRESS_TOTAL_STEPS, it)
-            }
+            progress.completedBytes?.let { bundle.putLong(RuntimeIpcProtocol.KEY_PROGRESS_COMPLETED_BYTES, it) }
+            progress.totalBytes?.let { bundle.putLong(RuntimeIpcProtocol.KEY_PROGRESS_TOTAL_BYTES, it) }
+            progress.completedSteps?.let { bundle.putInt(RuntimeIpcProtocol.KEY_PROGRESS_COMPLETED_STEPS, it) }
+            progress.totalSteps?.let { bundle.putInt(RuntimeIpcProtocol.KEY_PROGRESS_TOTAL_STEPS, it) }
         }
     }
 
-    private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
+    private inner class IncomingHandler(looper: Looper) : Handler(looper) {
         override fun handleMessage(message: Message) {
             val replyTo = message.replyTo ?: return
             val request = message.data ?: Bundle()
             val response = Message.obtain(null, RuntimeIpcProtocol.MSG_RESULT)
             response.data = Bundle().apply {
-                putString(
-                    RuntimeIpcProtocol.KEY_REQUEST_ID,
-                    request.getString(RuntimeIpcProtocol.KEY_REQUEST_ID),
-                )
+                putString(RuntimeIpcProtocol.KEY_REQUEST_ID, request.getString(RuntimeIpcProtocol.KEY_REQUEST_ID))
             }
 
             when (message.what) {
@@ -266,7 +324,6 @@ class DeploymentService : Service() {
                     synchronized(snapshotLock) { snapshot = current }
                     writeSnapshot(response.data, current)
                 }
-
                 RuntimeIpcProtocol.MSG_START_DEPLOYMENT -> {
                     val deploymentRequest = runCatching { parseDeploymentRequest(request) }
                     if (deploymentRequest.isFailure) {
@@ -283,7 +340,6 @@ class DeploymentService : Service() {
                         writeSnapshot(response.data, coordinator.snapshot())
                     }
                 }
-
                 RuntimeIpcProtocol.MSG_CANCEL_DEPLOYMENT -> {
                     val current = coordinator.snapshot()
                     val job = deploymentJob
@@ -298,19 +354,20 @@ class DeploymentService : Service() {
                         response.data.putString(RuntimeIpcProtocol.KEY_ERROR_MESSAGE, "No active deployment task")
                     }
                 }
-
                 else -> {
                     response.what = RuntimeIpcProtocol.MSG_ERROR
                     response.data.putString(RuntimeIpcProtocol.KEY_ERROR_CODE, RuntimeIpcProtocol.ERROR_INVALID_REQUEST)
                 }
             }
-
             runCatching { replyTo.send(response) }
         }
     }
 
     companion object {
         const val ACTION_START = "com.zerostudio.idea.terminal.runtime.action.START_DEPLOYMENT_SERVICE"
+        const val ACTION_CANCEL = "com.zerostudio.idea.terminal.runtime.action.CANCEL_DEPLOYMENT"
         private const val NOTIFICATION_ID = 7310
+        private const val NOTIFICATION_THROTTLE_MILLIS = 500L
+        private const val WAKE_LOCK_TIMEOUT_MILLIS = 60L * 60L * 1000L
     }
 }

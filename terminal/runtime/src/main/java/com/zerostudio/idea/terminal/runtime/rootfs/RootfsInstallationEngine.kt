@@ -10,11 +10,12 @@ import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentProgress
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentRequest
 import java.io.File
+import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -23,15 +24,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Owns the complete Rootfs deployment pipeline inside terminal:runtime.
- *
- * Archive download/resume, checksum verification, safe tar extraction,
- * transactional activation, filesystem patching, distro bootstrap and final
- * integrity verification are runtime-owned. Bootstrap commands are launched
- * through the selected PRoot, PRORoot or explicitly authorized Chroot backend.
- *
- * An exclusive Rootfs lease covers installation, activation and final integrity
- * verification. Session processes use shared leases for their complete process
- * lifetimes, preventing replacement while a guest is running.
+ * Supports both HTTPS remote archives (resumable) and local file:// imports.
  */
 class RootfsInstallationEngine(
     context: Context,
@@ -82,9 +75,7 @@ class RootfsInstallationEngine(
         }
 
         val writeLease = withContext(Dispatchers.IO) {
-            runInterruptible {
-                leaseManager.acquireExclusive(request.rootfsId)
-            }
+            runInterruptible { leaseManager.acquireExclusive(request.rootfsId) }
         }
 
         try {
@@ -104,9 +95,6 @@ class RootfsInstallationEngine(
                 ".zerostudio-apt-bootstrap-ready",
             ).map { File(rootfsDirectory, it) }
             if (rootfsDirectory.isDirectory && readyMarkers.any { it.isFile }) {
-                // Migrate idempotent host/runtime integration files for Rootfs
-                // installations created by the legacy init-glibc-host workflow
-                // before accepting their readiness marker as a recovered install.
                 installer.patchExistingRootfs(rootfsDirectory)
                 val recovered = try {
                     integrityVerifier.verify(rootfsDirectory, request)
@@ -148,16 +136,18 @@ class RootfsInstallationEngine(
 
             bootstrapCoordinator.preflight(request.backendId, request.rootAccessConfirmed)
 
+            val isLocalArchive = request.archiveUrl.startsWith("file:", ignoreCase = true)
             emit(
                 DeploymentEngineEvent.PhaseChanged(
-                    DeploymentPhase.DOWNLOADING_ROOTFS,
-                    "Downloading Rootfs archive",
+                    if (isLocalArchive) DeploymentPhase.VERIFYING_ARCHIVE else DeploymentPhase.DOWNLOADING_ROOTFS,
+                    if (isLocalArchive) "Verifying local Rootfs archive" else "Downloading Rootfs archive",
                 ),
             )
 
             val progressEvents = Channel<DeploymentEngineEvent>(Channel.BUFFERED)
             val worker = async(Dispatchers.IO) {
-                var previousStage: RuntimeRootfsInstallStage? = RuntimeRootfsInstallStage.DOWNLOADING
+                var previousStage: RuntimeRootfsInstallStage? =
+                    if (isLocalArchive) RuntimeRootfsInstallStage.VERIFYING else RuntimeRootfsInstallStage.DOWNLOADING
                 var lastProgressAtNanos = 0L
                 var lastProgressBytes = 0L
                 try {
@@ -192,14 +182,9 @@ class RootfsInstallationEngine(
                                         RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> "Downloading optional SHA256SUMS"
                                         RuntimeRootfsInstallStage.VERIFYING -> "Verifying Rootfs archive"
                                         RuntimeRootfsInstallStage.EXTRACTING -> "Extracting Rootfs archive"
-                                        RuntimeRootfsInstallStage.INITIALIZING -> progress.currentEntry
-                                            ?: "Initializing Linux environment"
-                                        RuntimeRootfsInstallStage.INSTALLED ->
-                                            "Rootfs installation completed; verifying guest layout"
+                                        RuntimeRootfsInstallStage.INITIALIZING -> progress.currentEntry ?: "Initializing Linux environment"
+                                        RuntimeRootfsInstallStage.INSTALLED -> "Rootfs installation completed; verifying guest layout"
                                     }
-                                    // Phase changes are state transitions, not telemetry. Apply
-                                    // backpressure instead of dropping one when progress fills the
-                                    // bounded queue. ProgressChanged events remain best-effort.
                                     kotlinx.coroutines.runBlocking {
                                         progressEvents.send(DeploymentEngineEvent.PhaseChanged(phase, message))
                                     }
@@ -251,21 +236,14 @@ class RootfsInstallationEngine(
                                             val total = progress.totalBytes?.let { " / $it bytes" }.orEmpty()
                                             "Downloaded ${progress.bytesRead}$total"
                                         }
-                                        RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM ->
-                                            "Downloaded ${progress.bytesRead} checksum bytes"
+                                        RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> "Downloaded ${progress.bytesRead} checksum bytes"
                                         RuntimeRootfsInstallStage.VERIFYING -> "Verifying Rootfs archive"
-                                        RuntimeRootfsInstallStage.EXTRACTING -> progress.currentEntry
-                                            ?: "Extracted ${progress.entriesExtracted} entries"
-                                        RuntimeRootfsInstallStage.INITIALIZING ->
-                                            progress.currentEntry ?: "Initializing Linux environment"
-                                        RuntimeRootfsInstallStage.INSTALLED ->
-                                            "Rootfs layout prepared; running final integrity verification"
+                                        RuntimeRootfsInstallStage.EXTRACTING -> progress.currentEntry ?: "Extracted ${progress.entriesExtracted} entries"
+                                        RuntimeRootfsInstallStage.INITIALIZING -> progress.currentEntry ?: "Initializing Linux environment"
+                                        RuntimeRootfsInstallStage.INSTALLED -> "Rootfs layout prepared; running final integrity verification"
                                     }
                                     progressEvents.trySend(
-                                        DeploymentEngineEvent.ProgressChanged(
-                                            progress = deploymentProgress,
-                                            message = message,
-                                        ),
+                                        DeploymentEngineEvent.ProgressChanged(deploymentProgress, message),
                                     )
                                 }
                             },
@@ -277,9 +255,6 @@ class RootfsInstallationEngine(
                         )
                     }
                 } catch (interrupted: InterruptedException) {
-                    // The Runtime archive installer checks the worker interrupt flag in
-                    // download/extraction loops. Translate that signal back to coroutine
-                    // cancellation instead of persisting it as an installation failure.
                     currentCoroutineContext().ensureActive()
                     throw interrupted
                 } finally {
@@ -293,9 +268,7 @@ class RootfsInstallationEngine(
                 }
                 worker.await()
             } catch (error: Throwable) {
-                withContext(NonCancellable) {
-                    worker.cancelAndJoin()
-                }
+                withContext(NonCancellable) { worker.cancelAndJoin() }
                 throw error
             }
 
@@ -319,13 +292,22 @@ class RootfsInstallationEngine(
         require(request.rootfsId.matches(Regex("[A-Za-z0-9._-]{1,128}"))) {
             "Rootfs id contains unsupported characters"
         }
-        require(request.archiveUrl.startsWith("https://", ignoreCase = true)) { "Rootfs archive URL must use HTTPS" }
+        val uri = URI(request.archiveUrl)
+        val isHttps = uri.scheme.equals("https", ignoreCase = true)
+        val isFile = uri.scheme.equals("file", ignoreCase = true)
+        require(isHttps || isFile) {
+            "Rootfs archive URL must use HTTPS or file://"
+        }
+        if (isFile) {
+            val file = File(uri).canonicalFile
+            require(file.isFile && file.canRead()) {
+                "Local Rootfs archive does not exist or cannot be read: ${file.absolutePath}"
+            }
+        }
         require(
             request.expectedSha256 == null ||
                 request.expectedSha256.matches(Regex("[a-fA-F0-9]{64}")),
-        ) {
-            "Rootfs SHA-256 digest is malformed"
-        }
+        ) { "Rootfs SHA-256 digest is malformed" }
         require(request.checksumUrl == null || request.checksumUrl.startsWith("https://", ignoreCase = true)) {
             "Rootfs checksum URL must use HTTPS"
         }
@@ -336,14 +318,13 @@ class RootfsInstallationEngine(
             "Unable to create managed LinuxSystem directory"
         }
     }
-    
+
     private companion object {
         const val DOWNLOAD_PROGRESS_BYTE_INTERVAL = 1024L * 1024L
         const val DOWNLOAD_PROGRESS_TIME_INTERVAL_NANOS = 250_000_000L
         const val EXTRACTION_PROGRESS_ENTRY_INTERVAL = 128
         const val EXTRACTION_PROGRESS_TIME_INTERVAL_NANOS = 500_000_000L
         const val INITIALIZATION_PROGRESS_TIME_INTERVAL_NANOS = 1_000_000_000L
-
         val SUPPORTED_SESSION_BACKENDS = setOf("proot", "proroot", "chroot")
     }
 }

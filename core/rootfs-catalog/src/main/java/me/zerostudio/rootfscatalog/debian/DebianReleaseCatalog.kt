@@ -9,8 +9,8 @@ data class DebianRelease(
 
 object DebianReleaseCatalog {
     val releases = listOf(
-        DebianRelease("bookworm", 12, "Debian 12 Bookworm", false),
-        DebianRelease("trixie", 13, "Debian 13 Trixie", true),
+        DebianRelease("bookworm", 12, "Debian 12 Bookworm", true),
+        DebianRelease("trixie", 13, "Debian 13 Trixie", false),
         DebianRelease("forky", 14, "Debian 14 Forky", false),
     )
 

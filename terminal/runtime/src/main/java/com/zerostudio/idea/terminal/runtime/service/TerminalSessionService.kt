@@ -7,13 +7,16 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import com.zerostudio.idea.terminal.bootstrap.TerminalRuntimeBootstrap
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
 import com.zerostudio.idea.terminal.runtime.backend.chroot.ChrootBackend
-import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.proot.ProotBackend
+import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
 import com.zerostudio.idea.terminal.runtime.command.RuntimeCommandExecutorImpl
+import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.pty.RuntimePtyControllerImpl
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsLeaseManager
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
@@ -29,13 +32,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Isolated terminal runtime service.
- *
- * This Android component is an IPC/foreground-service host only. It does not
- * create PTY processes, retain Rootfs leases, or maintain a second session map;
- * RuntimeSessionSupervisor is the sole process/session lifecycle owner.
+ * Bootstraps its own process environment and waits boundedly during teardown
+ * so guest processes, backend mounts and Rootfs leases shut down cleanly.
  */
 class TerminalSessionService : Service() {
     private val ipcThread = HandlerThread("terminal-runtime-ipc").apply { start() }
@@ -85,6 +88,10 @@ class TerminalSessionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        TerminalRuntimeBootstrap.attach(applicationContext)
+        shutdownScope.launch {
+            runCatching { TerminalRuntimeBootstrap.ensureInitialized(applicationContext) }
+        }
         RuntimeNotificationFactory.ensureChannel(
             this,
             RuntimeNotificationFactory.SESSION_CHANNEL_ID,
@@ -99,11 +106,6 @@ class TerminalSessionService : Service() {
         return messenger.binder
     }
 
-    /**
-     * Keep the started foreground service alive while any PTY process is active.
-     * Once the last client disconnects, wait for the supervisor to release every
-     * session and Rootfs lease, then remove the notification and stop the service.
-     */
     override fun onUnbind(intent: Intent?): Boolean {
         hasBoundClients = false
         stopWhenIdle()
@@ -148,36 +150,32 @@ class TerminalSessionService : Service() {
         if (closed.compareAndSet(false, true)) {
             lifecycleScope.cancel()
             ipcThread.quitSafely()
-            shutdownScope.launch {
-                if (commandIpcAdapterDelegate.isInitialized()) {
-                    runCatching { commandIpcAdapter.closeAndJoin() }
-                }
-                if (commandExecutorDelegate.isInitialized()) {
-                    runCatching {
-                        commandExecutor.shutdown(timeoutMillis = COMMAND_SHUTDOWN_TIMEOUT_MILLIS)
+            runBlocking(Dispatchers.IO) {
+                withTimeoutOrNull(DESTROY_GRACE_TIMEOUT_MILLIS) {
+                    if (commandIpcAdapterDelegate.isInitialized()) {
+                        runCatching { commandIpcAdapter.closeAndJoin() }
+                    }
+                    if (commandExecutorDelegate.isInitialized()) {
+                        runCatching { commandExecutor.shutdown(timeoutMillis = COMMAND_SHUTDOWN_TIMEOUT_MILLIS) }
+                    }
+                    if (ipcAdapterDelegate.isInitialized()) {
+                        runCatching { ipcAdapter.closeAndJoin() }
+                    }
+                    if (ptyControllerDelegate.isInitialized()) {
+                        runCatching { ptyController.close() }
+                    }
+                    if (supervisorDelegate.isInitialized()) {
+                        runCatching { supervisor.closeAndJoin() }
+                    }
+                    if (authorizationProviderDelegate.isInitialized()) {
+                        runCatching { authorizationProvider.close() }
                     }
                 }
-                if (ipcAdapterInitialized()) {
-                    runCatching { ipcAdapter.closeAndJoin() }
-                }
-                if (ptyControllerInitialized()) {
-                    runCatching { ptyController.close() }
-                }
-                if (supervisorInitialized()) {
-                    runCatching { supervisor.closeAndJoin() }
-                }
-                if (authorizationProviderDelegate.isInitialized()) {
-                    runCatching { authorizationProvider.close() }
-                }
-                shutdownScope.cancel()
             }
+            shutdownScope.cancel()
         }
         super.onDestroy()
     }
-
-    private fun ipcAdapterInitialized(): Boolean = ipcAdapterDelegate.isInitialized()
-    private fun ptyControllerInitialized(): Boolean = ptyControllerDelegate.isInitialized()
-    private fun supervisorInitialized(): Boolean = supervisorDelegate.isInitialized()
 
     private fun promoteForeground(title: String, text: String) {
         val notification = RuntimeNotificationFactory.build(
@@ -198,13 +196,12 @@ class TerminalSessionService : Service() {
         }
     }
 
-    private inner class IncomingHandler(looper: android.os.Looper) : Handler(looper) {
+    private inner class IncomingHandler(looper: Looper) : Handler(looper) {
         override fun handleMessage(message: Message) {
             if (closed.get()) return
             when (message.what) {
-                com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol.MSG_EXECUTE_COMMAND,
-                com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol.MSG_CANCEL_COMMAND ->
-                    commandIpcAdapter.handle(message)
+                RuntimeIpcProtocol.MSG_EXECUTE_COMMAND,
+                RuntimeIpcProtocol.MSG_CANCEL_COMMAND -> commandIpcAdapter.handle(message)
                 else -> ipcAdapter.handle(message)
             }
         }
@@ -213,7 +210,8 @@ class TerminalSessionService : Service() {
     companion object {
         const val ACTION_START = "com.zerostudio.idea.terminal.runtime.action.START"
         private const val NOTIFICATION_ID = 7301
-        private const val COMMAND_SHUTDOWN_TIMEOUT_MILLIS = 10_000L
+        private const val COMMAND_SHUTDOWN_TIMEOUT_MILLIS = 3_000L
+        private const val DESTROY_GRACE_TIMEOUT_MILLIS = 5_000L
         private const val IDLE_CHECK_INTERVAL_MILLIS = 250L
     }
 }

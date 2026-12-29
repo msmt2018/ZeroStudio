@@ -1,23 +1,32 @@
 package com.zerostudio.idea.terminal.runtime.backend.proroot
 
-import com.zerostudio.idea.terminal.runtime.backend.api.RuntimeGuestEnvironmentMounts
-
-import com.zerostudio.idea.terminal.runtime.backend.RuntimeGuestCommandBootstrap
+import com.zerostudio.idea.terminal.runtime.backend.GuestShellBootstrap
 import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
+import com.zerostudio.idea.terminal.runtime.backend.api.GuestMountProvider
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsExecutionBackend
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendCapabilities
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import com.zerostudio.idea.terminal.runtime.backend.api.ZeroStudioGuestMountProvider
 import com.zerostudio.idea.terminal.runtime.backend.api.validateBase
 import java.io.File
 
-/** PRORoot starts its own runtime executable directly, without Android /system/bin/sh. */
+/**
+ * Starts the in-tree PRORoot runtime directly.
+ * Prefers APK-extracted nativeLibraryDir/libproroot.so (Android 10+ W^X compliant);
+ * falls back to app-private files/runtime/proroot/<version>/libproroot.so if present.
+ */
 class ProrootBackend(
     private val runtimeVersion: String = DEFAULT_RUNTIME_VERSION,
+    private val mountProvider: GuestMountProvider = ZeroStudioGuestMountProvider,
 ) : RootfsExecutionBackend {
     override val id = TerminalBackendId.PROROOT
-    override val capabilities = TerminalBackendCapabilities(false, true, true)
+    override val capabilities = TerminalBackendCapabilities(
+        requiresRoot = false,
+        supportsInteractiveSessions = true,
+        supportsRootfsMounts = true,
+    )
 
     override fun createLaunchPlan(request: RootfsBackendLaunchRequest): BackendLaunchPlan {
         request.validateBase()
@@ -27,53 +36,67 @@ class ProrootBackend(
         }
 
         val files = canonicalDirectory(request.appFilesDirectory, "Application files directory")
-        val runtime = canonicalDirectory(File(files, "runtime/proroot/" + runtimeVersion), "PRORoot runtime directory")
-        val executable = File(runtime, PROROOT_BINARY_NAME).canonicalFile
-        if (!executable.path.startsWith(runtime.path + File.separator) || !executable.isFile || !executable.canExecute()) {
-            throw TerminalBackendException.RuntimeUnavailable("PRORoot executable is missing or not executable: $executable")
-        }
+        val native = canonicalDirectory(request.nativeLibraryDirectory, "Native library directory")
+        val (runtimeDir, executable) = resolveExecutable(native, files)
         val prefix = files.parentFile?.canonicalFile
             ?: throw TerminalBackendException.RuntimeUnavailable("Application prefix directory is unavailable")
         val rootfs = request.rootfsDirectory.canonicalFile
         val expected = File(prefix, "files/LinuxSystem/" + request.rootfsId).canonicalFile
-        if (rootfs != expected || !rootfs.isDirectory) throw TerminalBackendException.InvalidRootfs("PRORoot Rootfs path is not registered")
+        if (rootfs != expected || !rootfs.isDirectory) {
+            throw TerminalBackendException.InvalidRootfs("PRORoot Rootfs path is not registered")
+        }
         val guestWorkdir = validateGuestDirectory(rootfs, request.guestWorkingDirectory)
 
         val tmp = File(files, "runtime/tmp/proroot/" + request.sessionId)
-        if (tmp.exists() && !tmp.deleteRecursively()) throw TerminalBackendException.RuntimeUnavailable("Unable to reset PRORoot temporary directory")
-        if (!tmp.mkdirs() && !tmp.isDirectory) throw TerminalBackendException.RuntimeUnavailable("Unable to create PRORoot temporary directory")
+        if (tmp.exists() && !tmp.deleteRecursively()) {
+            throw TerminalBackendException.RuntimeUnavailable("Unable to reset PRORoot temporary directory")
+        }
+        if (!tmp.mkdirs() && !tmp.isDirectory) {
+            throw TerminalBackendException.RuntimeUnavailable("Unable to create PRORoot temporary directory")
+        }
         val temp = tmp.canonicalFile
 
         try {
+            val librarySearchPath = listOf(runtimeDir.path, native.path).distinct().joinToString(File.pathSeparator)
             val env = request.environment.filterNot { it.substringBefore('=') in RESERVED }
                 .toMutableList().apply {
                     add("TERMIX_PREFIX=" + prefix.path)
                     add("TERMIX_ROOTFS_ID=" + request.rootfsId)
                     add("TERMIX_ROOTFS_RUNTIME=proroot")
-                    add("PROROOT_RUNTIME_DIR=" + runtime.path)
+                    add("PROROOT_RUNTIME_DIR=" + runtimeDir.path)
                     add("PROROOT_TMP_DIR=" + temp.path)
-                    add("LD_LIBRARY_PATH=" + runtime.path + File.pathSeparator + request.nativeLibraryDirectory.canonicalPath)
+                    add("LD_LIBRARY_PATH=" + librarySearchPath)
                     add("TERMIX_ROOTFS_WORKDIR=" + guestWorkdir)
                 }
 
             val args = ArrayList<String>()
             args.addAll(listOf("-r", rootfs.path, "-w", guestWorkdir))
-            if (env.firstOrNull { it.startsWith("TERMIX_ROOTFS_ROOT=") }?.substringAfter('=') != "0") args.add("-0")
+            if (env.firstOrNull { it.startsWith("TERMIX_ROOTFS_ROOT=") }?.substringAfter('=') != "0") {
+                args.add("-0")
+            }
             args.add("--link2symlink")
             listOf("/dev", "/proc", "/sys", "/sdcard", "/storage").forEach {
                 if (File(it).exists()) args.addAll(listOf("-b", it))
             }
             val devEnvironment = File(prefix, "dev-environment")
-            val environmentMounts = RuntimeGuestEnvironmentMounts.prepare(files)
-            args.addAll(listOf("-b", devEnvironment.path + ":/opt/zerostudio"))
+            val environmentMounts = mountProvider.prepare(files)
+            if (mountProvider.mountsDevelopmentEnvironmentRoot && devEnvironment.isDirectory) {
+                args.addAll(listOf("-b", devEnvironment.path + ":/opt/zerostudio"))
+            }
             environmentMounts.forEach { mount ->
                 args.addAll(listOf("-b", "${mount.source.absolutePath}:${mount.guestPath}"))
             }
             val rootfsTmp = File(rootfs, "tmp")
-            if (!rootfsTmp.exists() && !rootfsTmp.mkdirs()) throw TerminalBackendException.InvalidRootfs("Unable to create Rootfs tmp")
+            if (!rootfsTmp.exists() && !rootfsTmp.mkdirs()) {
+                throw TerminalBackendException.InvalidRootfs("Unable to create Rootfs tmp")
+            }
             val devShm = File(rootfs, "dev/shm")
-            if (!devShm.exists() && !devShm.mkdirs()) throw TerminalBackendException.InvalidRootfs("Unable to create Rootfs /dev/shm")
-            if (!devShm.isDirectory) throw TerminalBackendException.InvalidRootfs("Rootfs /dev/shm is not a directory")
+            if (!devShm.exists() && !devShm.mkdirs()) {
+                throw TerminalBackendException.InvalidRootfs("Unable to create Rootfs /dev/shm")
+            }
+            if (!devShm.isDirectory) {
+                throw TerminalBackendException.InvalidRootfs("Rootfs /dev/shm is not a directory")
+            }
             args.addAll(listOf("-b", rootfsTmp.path + ":/dev/shm"))
             if (File("/proc/self/fd").exists()) args.addAll(listOf("-b", "/proc/self/fd:/dev/fd"))
 
@@ -81,26 +104,22 @@ class ProrootBackend(
             val requestedShell = request.environment
                 .firstOrNull { it.startsWith("TERMIX_SHELL=") }
                 ?.substringAfter('=')
-            val guestShell = resolveInteractiveShell(rootfs, requestedShell)
+                ?.takeIf(String::isNotBlank)
+            val guestShell = if (requestedShell != null) {
+                resolveInteractiveShell(rootfs, requestedShell)
+            } else {
+                bootstrapShell
+            }
             val safeSessionId = request.sessionId.replace(Regex("[^A-Za-z0-9_-]"), "_")
             val sessionEnvironmentFile = File(devEnvironment, "env.d/sessions/$safeSessionId.sh")
-            val bootstrap = buildString {
-                appendLine("set -eu")
-                appendLine("export HOME=\"\${'$'}{TERMIX_ROOTFS_HOME:-/root}\"")
-                appendLine("export TERM=\"\${'$'}{TERM:-xterm-256color}\" LANG=\"\${'$'}{LANG:-C.UTF-8}\"")
-                appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TMPDIR=/tmp")
-                appendLine("if [ -f /opt/zerostudio/activate.sh ]; then . /opt/zerostudio/activate.sh; fi")
-                appendLine("if [ -n \"\${'$'}{TERMIX_ENV_FILE:-}\" ] && [ -f \"\${'$'}TERMIX_ENV_FILE\" ]; then . \"\${'$'}TERMIX_ENV_FILE\"; fi")
-                appendLine("cd \"\${'$'}{TERMIX_ROOTFS_WORKDIR:-/}\"")
-                appendLine(RuntimeGuestCommandBootstrap.script)
-                appendLine("if [ \"\${'$'}#\" -gt 0 ]; then [ \"\${'$'}1\" = \"--\" ] && shift; exec \"\${'$'}@\"; fi")
-                appendLine("exec \"\${'$'}TERMIX_GUEST_SHELL\" -l")
-            }
+            val bootstrap = GuestShellBootstrap.buildInteractiveOrCommand()
+            val shellFlag = if (bootstrapShell.endsWith("bash")) "-lc" else "-c"
             env.add("TERMIX_GUEST_SHELL=" + guestShell)
+
             val command = buildList {
                 addAll(args)
                 add(bootstrapShell)
-                add("-lc")
+                add(shellFlag)
                 add(bootstrap)
                 add("zerostudio")
                 if (request.guestCommand.isNotEmpty()) {
@@ -130,24 +149,45 @@ class ProrootBackend(
         }
     }
 
+    private fun resolveExecutable(nativeDir: File, filesDir: File): Pair<File, File> {
+        val nativeCandidate = File(nativeDir, PROROOT_BINARY_NAME).canonicalFile
+        if (nativeCandidate.path.startsWith(nativeDir.path + File.separator) &&
+            nativeCandidate.isFile && nativeCandidate.canExecute()
+        ) {
+            return nativeDir to nativeCandidate
+        }
+        val legacyDir = File(filesDir, "runtime/proroot/$runtimeVersion")
+        if (legacyDir.isDirectory) {
+            val canonicalLegacy = legacyDir.canonicalFile
+            val legacyCandidate = File(canonicalLegacy, PROROOT_BINARY_NAME).canonicalFile
+            if (legacyCandidate.path.startsWith(canonicalLegacy.path + File.separator) &&
+                legacyCandidate.isFile && legacyCandidate.canExecute()
+            ) {
+                return canonicalLegacy to legacyCandidate
+            }
+        }
+        throw TerminalBackendException.RuntimeUnavailable(
+            "PRORoot executable ($PROROOT_BINARY_NAME) is missing or not executable in $nativeDir or $legacyDir",
+        )
+    }
+
     private fun resolveGuestShell(rootfs: File): String =
         listOf("/bin/bash", "/usr/bin/bash", "/bin/sh", "/usr/bin/sh")
             .firstOrNull { File(rootfs, it.removePrefix("/")).canExecute() }
             ?: throw TerminalBackendException.InvalidRootfs("Rootfs has no executable guest shell")
 
-    private fun resolveInteractiveShell(rootfs: File, requestedPath: String?): String {
-        val path = requestedPath?.takeIf(String::isNotBlank) ?: "/bin/bash"
-        if (!path.startsWith("/") || '\u0000' in path || path.split('/').any { it == ".." }) {
+    private fun resolveInteractiveShell(rootfs: File, requestedPath: String): String {
+        if (!requestedPath.startsWith("/") || '\u0000' in requestedPath || requestedPath.split('/').any { it == ".." }) {
             throw TerminalBackendException.InvalidArguments("Guest shell path must be a safe absolute path")
         }
         val root = rootfs.canonicalFile
-        val executable = File(root, path.removePrefix("/")).canonicalFile
+        val executable = File(root, requestedPath.removePrefix("/")).canonicalFile
         if (!executable.path.startsWith(root.path + File.separator) ||
             !executable.isFile || !executable.canExecute()
         ) {
-            throw TerminalBackendException.InvalidRootfs("Selected guest shell is not executable: $path")
+            throw TerminalBackendException.InvalidRootfs("Selected guest shell is not executable: $requestedPath")
         }
-        return path
+        return requestedPath
     }
 
     private fun validateGuestDirectory(rootfs: File, path: String): String {

@@ -4,8 +4,10 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
 
 enum class RuntimeRootfsInstallStage { DOWNLOADING, DOWNLOADING_CHECKSUM, VERIFYING, EXTRACTING, INITIALIZING, INSTALLED }
 
@@ -37,6 +39,7 @@ class RuntimeRootfsArchiveInstaller(
         verifyRootfs: (File) -> Unit = {},
     ) {
         val archiveUrl = validateArchiveUrl(url)
+        val isLocalArchive = archiveUrl.startsWith("file:", ignoreCase = true)
         require(root.matches(Regex("[A-Za-z0-9._-]{1,128}"))) { "Invalid Rootfs id" }
         val canonicalWorkspaceBase = deploymentWorkspaceDirectory.canonicalFile
         check(canonicalWorkspaceBase.isDirectory || canonicalWorkspaceBase.mkdirs()) {
@@ -68,7 +71,7 @@ class RuntimeRootfsArchiveInstaller(
         require(
             !Files.isSymbolicLink(stagingDir.toPath()) &&
                 !Files.isSymbolicLink(backupDir.toPath()) &&
-                !Files.isSymbolicLink(activationMarker.toPath())
+                !Files.isSymbolicLink(activationMarker.toPath()),
         ) { "Rootfs activation files must not be symbolic links" }
         val canonicalRootfsBase = rootfsBaseDirectory.canonicalFile
         val linuxPath = File(canonicalRootfsBase, root)
@@ -89,49 +92,84 @@ class RuntimeRootfsArchiveInstaller(
             stagingDir.deleteRecursively()
             check(stagingDir.mkdirs()) { "Unable to create Rootfs staging directory" }
 
-            val archiveFileName = java.net.URI(archiveUrl).path.substringAfterLast('/')
-            val download = archiveDownloaderFactory(tempDir).downloadAndVerify(
-                archiveUrl = archiveUrl,
-                checksumUrl = checksumUrl,
-                archiveFileName = archiveFileName,
-                expectedSha256 = expectedSha256,
-            ) { transfer ->
-                val stage = when (transfer.stage) {
-                    RootfsArchiveTransferStage.DOWNLOADING_ARCHIVE -> RuntimeRootfsInstallStage.DOWNLOADING
-                    RootfsArchiveTransferStage.DOWNLOADING_CHECKSUM -> RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM
-                    RootfsArchiveTransferStage.VERIFYING_ARCHIVE -> RuntimeRootfsInstallStage.VERIFYING
+            val archive: File = if (isLocalArchive) {
+                val localFile = File(URI(archiveUrl)).canonicalFile
+                require(localFile.isFile && localFile.canRead()) {
+                    "Local Rootfs archive is missing or unreadable: ${localFile.absolutePath}"
                 }
                 onProgress(
                     RuntimeRootfsInstallProgress(
-                        stage = stage,
-                        bytesRead = transfer.bytesRead,
-                        totalBytes = transfer.totalBytes,
-                        message = transfer.message,
+                        stage = RuntimeRootfsInstallStage.VERIFYING,
+                        bytesRead = localFile.length(),
+                        totalBytes = localFile.length(),
+                        message = "Verifying local Rootfs archive",
                     ),
                 )
+                if (expectedSha256 != null) {
+                    val actual = sha256Of(localFile)
+                    if (!actual.equals(expectedSha256, ignoreCase = true)) {
+                        throw IOException("Local Rootfs SHA-256 mismatch: expected $expectedSha256, got $actual")
+                    }
+                    onProgress(
+                        RuntimeRootfsInstallProgress(
+                            stage = RuntimeRootfsInstallStage.VERIFYING,
+                            message = "Local archive SHA-256 verified",
+                        ),
+                    )
+                } else {
+                    onProgress(
+                        RuntimeRootfsInstallProgress(
+                            stage = RuntimeRootfsInstallStage.VERIFYING,
+                            message = "Using local archive without expected SHA-256 digest",
+                        ),
+                    )
+                }
+                localFile
+            } else {
+                val archiveFileName = URI(archiveUrl).path.substringAfterLast('/')
+                val download = archiveDownloaderFactory(tempDir).downloadAndVerify(
+                    archiveUrl = archiveUrl,
+                    checksumUrl = checksumUrl,
+                    archiveFileName = archiveFileName,
+                    expectedSha256 = expectedSha256,
+                ) { transfer ->
+                    val stage = when (transfer.stage) {
+                        RootfsArchiveTransferStage.DOWNLOADING_ARCHIVE -> RuntimeRootfsInstallStage.DOWNLOADING
+                        RootfsArchiveTransferStage.DOWNLOADING_CHECKSUM -> RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM
+                        RootfsArchiveTransferStage.VERIFYING_ARCHIVE -> RuntimeRootfsInstallStage.VERIFYING
+                    }
+                    onProgress(
+                        RuntimeRootfsInstallProgress(
+                            stage = stage,
+                            bytesRead = transfer.bytesRead,
+                            totalBytes = transfer.totalBytes,
+                            message = transfer.message,
+                        ),
+                    )
+                }
+                when (download.checksumState) {
+                    RootfsChecksumState.VERIFIED -> onProgress(
+                        RuntimeRootfsInstallProgress(
+                            stage = RuntimeRootfsInstallStage.VERIFYING,
+                            message = "SHA256SUMS checksum verified",
+                        ),
+                    )
+                    RootfsChecksumState.VERIFIED_FROM_CATALOG -> onProgress(
+                        RuntimeRootfsInstallProgress(
+                            stage = RuntimeRootfsInstallStage.VERIFYING,
+                            message = "Catalog SHA-256 verified; optional SHA256SUMS was unavailable",
+                        ),
+                    )
+                    RootfsChecksumState.SKIPPED_MISSING -> onProgress(
+                        RuntimeRootfsInstallProgress(
+                            stage = RuntimeRootfsInstallStage.VERIFYING,
+                            message = "No SHA256SUMS file or catalog digest is available; continuing without checksum verification",
+                        ),
+                    )
+                }
+                download.archive
             }
-            val archive = download.archive
 
-            when (download.checksumState) {
-                RootfsChecksumState.VERIFIED ->
-                    onProgress(RuntimeRootfsInstallProgress(
-                        stage = RuntimeRootfsInstallStage.VERIFYING,
-                        message = "SHA256SUMS checksum verified",
-                    ))
-                RootfsChecksumState.VERIFIED_FROM_CATALOG ->
-                    onProgress(RuntimeRootfsInstallProgress(
-                        stage = RuntimeRootfsInstallStage.VERIFYING,
-                        message = "Catalog SHA-256 verified; optional SHA256SUMS was unavailable",
-                    ))
-                RootfsChecksumState.SKIPPED_MISSING ->
-                    onProgress(RuntimeRootfsInstallProgress(
-                        stage = RuntimeRootfsInstallStage.VERIFYING,
-                        message = "No SHA256SUMS file or catalog digest is available; continuing without checksum verification",
-                    ))
-            }
-
-            // Extraction failures must never discard a checksum-verified archive.
-            // Only staging is disposable; a retry starts extraction from the same bytes.
             extractTar(archive, stagingDir, format, onProgress)
             validateRootfsLayout(stagingDir)
 
@@ -147,9 +185,7 @@ class RuntimeRootfsArchiveInstaller(
             }
 
             try {
-                require(stagingDir.renameTo(linuxDir)) {
-                    "Failed to activate staged Rootfs"
-                }
+                require(stagingDir.renameTo(linuxDir)) { "Failed to activate staged Rootfs" }
                 patcher.patch(linuxDir)
                 validateRootfsLayout(linuxDir)
                 initializeRootfs(root, linuxDir, backendId, architecture, rootAccessConfirmed, onProgress)
@@ -173,7 +209,7 @@ class RuntimeRootfsArchiveInstaller(
             }
             onProgress(RuntimeRootfsInstallProgress(stage = RuntimeRootfsInstallStage.INSTALLED))
         } finally {
-            if (installationCommitted) {
+            if (installationCommitted && !isLocalArchive) {
                 runCatching { archiveDownloaderFactory(tempDir).cleanup(archiveUrl, checksumUrl) }
             }
             stagingDir.deleteRecursively()
@@ -185,20 +221,18 @@ class RuntimeRootfsArchiveInstaller(
     }
 
     internal fun patchExistingRootfs(rootfsDirectory: File) {
-        require(rootfsDirectory.isDirectory) {
-            "Existing Rootfs directory is missing: $rootfsDirectory"
-        }
+        require(rootfsDirectory.isDirectory) { "Existing Rootfs directory is missing: $rootfsDirectory" }
         patcher.patch(rootfsDirectory)
     }
 
     internal fun cleanupCachedArchive(root: String, archiveUrl: String, checksumUrl: String?) {
+        if (archiveUrl.startsWith("file:", ignoreCase = true)) return
         val tempDirectory = managedTemporaryDirectory(root, create = false) ?: return
         archiveDownloaderFactory(tempDirectory).cleanup(archiveUrl, checksumUrl)
     }
 
     internal fun recoverInterruptedActivation(root: String, linuxDirectory: File) {
-        val tempDirectory = managedTemporaryDirectory(root, create = false)
-            ?: return
+        val tempDirectory = managedTemporaryDirectory(root, create = false) ?: return
         recoverInterruptedActivation(
             linuxDirectory = linuxDirectory,
             backupDirectory = File(tempDirectory, "rootfs-previous"),
@@ -266,16 +300,13 @@ class RuntimeRootfsArchiveInstaller(
                         "Committed Rootfs is missing and the previous Rootfs could not be restored"
                     }
                 } else if (!linuxDirectory.exists()) {
-                    throw IOException(
-                        "Committed Rootfs and its previous backup are both missing; activation journal retained"
-                    )
+                    throw IOException("Committed Rootfs and its previous backup are both missing; activation journal retained")
                 } else if (backupDirectory.exists()) {
                     check(backupDirectory.deleteRecursively() || !backupDirectory.exists()) {
                         "Committed Rootfs is active but its previous backup could not be cleaned"
                     }
                 }
             }
-
             "PREPARED:0" -> {
                 if (backupDirectory.exists()) {
                     linuxDirectory.deleteRecursively()
@@ -288,7 +319,6 @@ class RuntimeRootfsArchiveInstaller(
                     }
                 }
             }
-
             "PREPARED:1" -> {
                 if (backupDirectory.exists()) {
                     linuxDirectory.deleteRecursively()
@@ -301,10 +331,7 @@ class RuntimeRootfsArchiveInstaller(
                     }
                 }
             }
-
             "PREPARED" -> {
-                // Compatibility with journals written before the had-previous
-                // bit was added. A backup proves the old directory was renamed.
                 if (backupDirectory.exists()) {
                     linuxDirectory.deleteRecursively()
                     check(backupDirectory.renameTo(linuxDirectory)) {
@@ -312,14 +339,9 @@ class RuntimeRootfsArchiveInstaller(
                     }
                 }
             }
-
-            else -> throw IOException(
-                "Unknown Rootfs activation journal state '$state'; preserving all files for manual recovery"
-            )
+            else -> throw IOException("Unknown Rootfs activation journal state '$state'; preserving all files for manual recovery")
         }
-        check(marker.delete() || !marker.exists()) {
-            "Unable to clear recovered Rootfs activation journal"
-        }
+        check(marker.delete() || !marker.exists()) { "Unable to clear recovered Rootfs activation journal" }
     }
 
     internal fun writeActivationState(marker: File, state: String) {
@@ -330,8 +352,6 @@ class RuntimeRootfsArchiveInstaller(
                 output.write(state.toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
-            // Replace the journal atomically so a crash observes either the old
-            // PREPARED state or the new COMMITTED state, never an absent journal.
             try {
                 Files.move(
                     temporary.toPath(),
@@ -348,9 +368,19 @@ class RuntimeRootfsArchiveInstaller(
     }
 
     private fun validateArchiveUrl(value: String): String {
-        val uri = java.net.URI(value)
+        val uri = URI(value)
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            require(uri.host.isNullOrBlank() && uri.rawQuery == null && uri.rawFragment == null) {
+                "Local Rootfs archive URI contains unsupported components"
+            }
+            val file = File(uri).canonicalFile
+            require(file.isFile && file.canRead()) {
+                "Local Rootfs archive is missing or unreadable: ${file.absolutePath}"
+            }
+            return file.toURI().toASCIIString()
+        }
         require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
-            "Rootfs archive URL must use HTTPS"
+            "Rootfs archive URL must use HTTPS or file://"
         }
         require(uri.userInfo == null && uri.fragment == null && (uri.port == -1 || uri.port == 443)) {
             "Rootfs archive URL contains unsupported authority components"
@@ -393,8 +423,20 @@ class RuntimeRootfsArchiveInstaller(
         )
     }
 
-    // 协程取消时调用方通过 runInterruptible 将取消转成线程中断, 这里在阻塞循环中检测并尽早退出,
-    // 避免离开页面后仍继续下载/解压并向已清空的 StateFlow 推送进度
+    private fun sha256Of(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                checkInterrupted()
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
     private fun checkInterrupted() {
         if (Thread.currentThread().isInterrupted) {
             throw InterruptedException("Rootfs install cancelled")
@@ -424,7 +466,7 @@ class RuntimeRootfsArchiveInstaller(
                         path.endsWith(".tar.xz", ignoreCase = true) ||
                         path.endsWith(".tgz", ignoreCase = true) ||
                         path.endsWith(".txz", ignoreCase = true) ||
-                        path.endsWith(".wsl", ignoreCase = true)
+                        path.endsWith(".wsl", ignoreCase = true),
                 ) { "Unsupported Rootfs archive format: $path" }
                 return when {
                     path.endsWith(".tar.xz", ignoreCase = true) ||

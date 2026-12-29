@@ -6,10 +6,6 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * Strict, process-local authority for one terminal session lifecycle.
- *
- * A service process owns one machine per session. Persisted snapshots are
- * versioned and may be sent over IPC as primitive fields; StateFlow itself must
- * never cross a process boundary.
  */
 class TerminalSessionStateMachine(
     private val clock: () -> Long = System::currentTimeMillis,
@@ -66,8 +62,11 @@ class TerminalSessionStateMachine(
         require(processId > 0) { "Process id must be positive" }
         require(processGroupId > 0) { "Process group id must be positive" }
         val current = requireSession(sessionId)
-        require(current.phase == TerminalSessionPhase.STARTING_PTY || current.phase == TerminalSessionPhase.STARTING_PROCESS) {
-            "A process can only be attached while starting the PTY"
+        require(
+            current.phase == TerminalSessionPhase.STARTING_PTY ||
+                current.phase == TerminalSessionPhase.STARTING_PROCESS,
+        ) {
+            "A process can only be attached while starting the session process"
         }
         current.copy(
             revision = current.revision + 1L,
@@ -88,7 +87,7 @@ class TerminalSessionStateMachine(
         require(
             current.phase == TerminalSessionPhase.RUNNING ||
                 current.phase == TerminalSessionPhase.STOPPING ||
-                current.phase == TerminalSessionPhase.FAILED
+                current.phase == TerminalSessionPhase.FAILED,
         ) { "Cannot record process exit from ${current.phase}" }
         current.copy(
             revision = current.revision + 1L,
@@ -159,6 +158,10 @@ class TerminalSessionStateMachine(
                 TerminalSessionPhase.STOPPING,
             ),
             TerminalSessionPhase.STARTING_PTY to setOf(
+                TerminalSessionPhase.RUNNING,
+                TerminalSessionPhase.STOPPING,
+            ),
+            TerminalSessionPhase.STARTING_PROCESS to setOf(
                 TerminalSessionPhase.RUNNING,
                 TerminalSessionPhase.STOPPING,
             ),
