@@ -111,9 +111,6 @@ object RootfsCatalog {
                 // the end of its internal buffer. Consume the stream exclusively
                 // through read(byte[], offset, length) to avoid truncated JSON.
                 BrotliInputStream(ByteArrayInputStream(payload)).use { brotli ->
-                    // The legacy source URL index was encoded with Brotli's large-window
-                    // extension. The decoder keeps that extension disabled by default.
-                    brotli.enableLargeWindow()
                     val output = java.io.ByteArrayOutputStream()
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     while (true) {
