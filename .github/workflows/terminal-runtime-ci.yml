@@ -103,6 +103,8 @@ jobs:
           path: |
             terminal/runtime/build/reports/tests/
             terminal/runtime/build/test-results/
+            terminal/shell/build/reports/tests/
+            terminal/shell/build/test-results/
             terminal/emulator/build/reports/tests/
             terminal/emulator/build/test-results/
             core/rootfs-catalog/build/reports/tests/
