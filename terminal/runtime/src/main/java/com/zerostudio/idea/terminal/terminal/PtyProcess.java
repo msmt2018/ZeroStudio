@@ -215,6 +215,7 @@ public final class PtyProcess implements AutoCloseable {
 
     public boolean areResourcesClosed() {
         return closed.get()
+                && !descriptor.valid()
                 && !readerThread.isAlive()
                 && !waiterThread.isAlive();
     }
