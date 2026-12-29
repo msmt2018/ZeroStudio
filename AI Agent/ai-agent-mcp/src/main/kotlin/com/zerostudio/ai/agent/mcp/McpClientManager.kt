@@ -34,11 +34,13 @@ class McpClientManager(
     private val connector: McpProtocolConnector,
     parentContext: CoroutineContext = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val recovery: McpSessionRecovery = McpSessionRecovery(),
 ) : AutoCloseable {
     private val scope = CoroutineScope(parentContext + SupervisorJob(parentContext[Job]))
     private val mutex = Mutex()
     private val connections = LinkedHashMap<String, ManagedConnection>()
     private val configs = LinkedHashMap<String, McpServerConfig>()
+    private val recoveryJobs = java.util.concurrent.ConcurrentHashMap.newKeySet<Job>()
     private val snapshots = MutableStateFlow<Map<String, McpServerSnapshot>>(emptyMap())
     private val mutableEvents = MutableSharedFlow<McpServerEvent>(
         replay = 32,
@@ -187,15 +189,20 @@ class McpClientManager(
             managed.eventJob = scope.launch {
                 connection.events.collect { event ->
                     mutableEvents.emit(McpServerEvent(config.id, event))
-                    if (event is McpProtocolEvent.CatalogChanged) {
-                        // Do not await refresh from the collector: disconnect holds mutex while
-                        // joining this collector, and refresh also needs that mutex.
-                        scope.launch {
-                            try {
-                                refresh(config.id)
-                            } catch (failure: Throwable) {
-                                rethrowCancellation(failure)
+                    when {
+                        event is McpProtocolEvent.CatalogChanged -> {
+                            // Do not await refresh from the collector: disconnect holds mutex while
+                            // joining this collector, and refresh also needs that mutex.
+                            scope.launch {
+                                try {
+                                    refresh(config.id)
+                                } catch (failure: Throwable) {
+                                    rethrowCancellation(failure)
+                                }
                             }
+                        }
+                        event is McpProtocolEvent.SessionExpired || recovery.shouldRecover(event) -> {
+                            scheduleRecovery(config.id, managed)
                         }
                     }
                 }
@@ -218,6 +225,51 @@ class McpClientManager(
             if (failure is CancellationException) throw failure
             publish(snapshotOf(config, McpConnectionPhase.FAILED, errorMessage(failure)))
             throw failure
+        }
+    }
+
+    private fun scheduleRecovery(serverId: String, expected: ManagedConnection) {
+        val job = scope.launch { recoverSession(serverId, expected) }
+        recoveryJobs.add(job)
+        job.invokeOnCompletion { recoveryJobs.remove(job) }
+    }
+
+    /**
+     * Replaces only the connection instance that emitted the recovery event. Explicit disconnect,
+     * config replacement, or manager shutdown wins by removing/replacing that instance first.
+     */
+    private suspend fun recoverSession(serverId: String, expected: ManagedConnection) {
+        val config = mutex.withLock {
+            if (closed || connections[serverId] !== expected) return
+            val currentConfig = configs[serverId] ?: return
+            expected.closing = true
+            connections.remove(serverId)
+            publish(snapshotOf(currentConfig, McpConnectionPhase.RECONNECTING))
+            currentConfig
+        }
+
+        withContext(NonCancellable) {
+            expected.eventJob?.cancelAndJoin()
+            if (expected.activeCalls.get() > 0) expected.drained.await()
+            runCatching { expected.protocol.close() }
+        }
+
+        try {
+            recovery.execute {
+                mutex.withLock {
+                    if (closed || configs[serverId] != config || serverId in connections) {
+                        return@withLock
+                    }
+                    connectLocked(config)
+                }
+            }
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) throw failure
+            mutex.withLock {
+                if (!closed && configs[serverId] == config && serverId !in connections) {
+                    publish(snapshotOf(config, McpConnectionPhase.FAILED, errorMessage(failure)))
+                }
+            }
         }
     }
 
@@ -307,6 +359,7 @@ class McpClientManager(
         snapshots.value = emptyMap()
         var firstFailure: Throwable? = null
         withContext(NonCancellable) {
+            recoveryJobs.toList().forEach { it.cancelAndJoin() }
             active.forEach { it.closing = true }
             active.forEach { it.eventJob?.cancelAndJoin() }
             active.forEach { connection ->
