@@ -349,7 +349,7 @@ class AgentRuntimeComponent private constructor(
                     mcpStateJob?.cancelAndJoin()
                     runCatching { mcpBinding?.unregisterAll() }
                     runCatching { mcpManager?.closeAndJoin() }
-                    registryForCleanup?.closeAndJoin()
+                    runCatching { registryForCleanup?.closeAndJoin() }
                     try {
                         permissionStorage?.close()
                     } finally {
