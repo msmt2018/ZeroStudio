@@ -46,21 +46,24 @@ class DefaultAgentToolRegistry : LeasedAgentToolRegistry, ObservableAgentToolReg
     private val idleWaiters = HashMap<AgentToolId, CompletableDeferred<Unit>>()
     private val drainCompletions = HashMap<AgentToolId, CompletableDeferred<Unit>>()
     private var revision = 0L
+    private val closed = AtomicBoolean(false)
     private val mutableSnapshots = MutableStateFlow(AgentToolRegistrySnapshot(0L, emptyList()))
 
     override val snapshots: StateFlow<AgentToolRegistrySnapshot> = mutableSnapshots.asStateFlow()
 
     override fun descriptors(): List<AgentToolDescriptor> {
         val current = toolsById
+        if (closed.get()) return emptyList()
         return current.filterKeys { !isDraining(it) }
             .values.map { it.descriptor }
             .sortedBy { it.id.value }
     }
 
     override fun find(toolId: AgentToolId): AgentTool? =
-        if (isDraining(toolId)) null else toolsById[toolId]
+        if (closed.get() || isDraining(toolId)) null else toolsById[toolId]
 
     override suspend fun acquire(toolId: AgentToolId): AgentToolLease? = mutex.withLock {
+        if (closed.get()) return@withLock null
         val tool = toolsById[toolId] ?: return@withLock null
         synchronized(leaseLock) {
             if (toolId in drainingIds) {
@@ -73,6 +76,7 @@ class DefaultAgentToolRegistry : LeasedAgentToolRegistry, ObservableAgentToolReg
     }
 
     override suspend fun register(tool: AgentTool) {
+        check(!closed.get()) { "Agent tool registry is closed" }
         validateDescriptor(tool.descriptor)
         mutex.withLock {
             check(!isDraining(tool.descriptor.id)) {
@@ -98,6 +102,14 @@ class DefaultAgentToolRegistry : LeasedAgentToolRegistry, ObservableAgentToolReg
 
     override suspend fun unregister(toolId: AgentToolId) {
         drainAndReplace(toolId, expectedVersion = null, replacement = null)
+    }
+
+    /** Stops registration and drains every active invocation before releasing tool resources. */
+    suspend fun closeAndJoin() {
+        closed.set(true)
+        toolsById.keys.toList().forEach { toolId ->
+            drainAndReplace(toolId, expectedVersion = null, replacement = null)
+        }
     }
 
     private suspend fun drainAndReplace(
