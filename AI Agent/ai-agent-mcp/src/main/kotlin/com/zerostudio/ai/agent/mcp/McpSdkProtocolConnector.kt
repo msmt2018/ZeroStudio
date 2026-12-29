@@ -29,6 +29,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequest
+import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.UnsubscribeRequest
 import kotlinx.coroutines.CompletableDeferred
@@ -316,7 +317,7 @@ private class SdkMcpProtocolConnection(
     }
 
     override suspend fun subscribeResource(uri: String) = request {
-        client.subscribeResource(SubscribeRequest(uri), requestOptions("resources/subscribe"))
+        client.subscribeResource(SubscribeRequest(SubscribeRequestParams(uri)), requestOptions("resources/subscribe"))
         Unit
     }
 
