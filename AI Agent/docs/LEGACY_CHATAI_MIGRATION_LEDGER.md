@@ -13,7 +13,7 @@ The filtered legacy inventory contains 747 Kotlin, Java, Gradle Kotlin DSL, XML,
 | Provider utilities | `core/chatai/ai/src/main/java/me/rerere/ai/util/{ErrorParser,FileEncoder,Json,KeyRoulette,Request,SSE,Serializer}.kt` | Provider API/transport modules | Incomplete; shared transport and event semantics need verification |
 | Model registry | `core/chatai/ai/src/main/java/me/rerere/ai/registry/{ModelDsl,ModelRegistry}.kt` | `:ai-agent:model-registry`, `:ai-agent:provider-discovery` | Partial |
 | Generation orchestration | `core/chatai/app/src/main/java/me/rerere/rikkahub/data/ai/{GenerationHandler,GenerationPrompts}.kt` | `:ai-agent:chat-runtime`, `:ai-agent:agent-runtime` | Partial; feature-by-feature mapping required |
-| MCP configuration and manager | `core/chatai/app/src/main/java/me/rerere/rikkahub/data/ai/mcp/{McpConfig,McpManager,McpStatus}.kt` | `:ai-agent:mcp` | Missing at inspected HEAD |
+| MCP configuration and manager | `core/chatai/app/src/main/java/me/rerere/rikkahub/data/ai/mcp/{McpConfig,McpManager,McpStatus}.kt` | `:ai-agent:mcp` | SDK-backed client and manager implemented; lifecycle parity incomplete |
 | MCP transports | `core/chatai/app/src/main/java/me/rerere/rikkahub/data/ai/mcp/transport/{SseClientTransport,StreamableHttpClientTransport}.kt` | `:ai-agent:mcp` transport adapters | Legacy transport files are commented-out source; use the maintained MCP SDK transport implementations rather than treating these files as active code |
 | Built-in tools | `core/chatai/app/src/main/java/me/rerere/rikkahub/data/ai/tools/` | `:ai-agent:api`, `:ai-agent:tooling`, application adapters | Partial; tool registry and editor tools exist, full source inventory and parity tests pending |
 | Skills | `core/chatai/app/src/main/java/me/rerere/rikkahub/data/files/{SkillManager,SkillPaths}.kt`, `data/ai/tools/SkillsTools.kt` | `:ai-agent:skills` | Missing at inspected HEAD |
@@ -49,3 +49,9 @@ Every migrated feature must record:
 ## Current implementation batch
 
 The first target slice is `:ai-agent:mcp`: serializable server configuration, typed connection status, a protocol connector SPI, a lifecycle-owning manager with reconcile/connect/disconnect/call operations, and tests for stale configuration, disabled servers, failures, and shutdown. The connector SPI deliberately isolates protocol SDK details so the transport adapter can be added without coupling Agent Core to the legacy app.
+
+## SDK-backed MCP transport implementation
+
+The new AI Agent MCP module now depends on the official MIT-licensed Kotlin MCP SDK 0.16.0 and the project Ktor CIO/SSE client engines. McpSdkProtocolConnector adapts the SDK client for Streamable HTTP, legacy SSE, and STDIO. Tool/resource/prompt catalog reads follow MCP cursors and reject repeated cursors or more than 1,000 pages. STDIO uses ProcessBuilder with an explicit argument vector and never invokes a shell. HTTP authorization is resolved from a credential reference at connection time; secrets are not persisted in serialized server config or state snapshots.
+
+The SDK owns the protocol handshake, version negotiation, JSON-RPC framing, and request correlation. Remaining work includes manager-level reconnect/resume, resource subscriptions, notification/progress/log forwarding, task-augmented execution, approval-summary binding, and host application lifecycle wiring.
