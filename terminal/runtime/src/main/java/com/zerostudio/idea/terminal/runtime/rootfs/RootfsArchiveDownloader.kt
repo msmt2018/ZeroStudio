@@ -94,11 +94,32 @@ object RootfsChecksumManifest {
         }.firstOrNull()
 }
 
-class RootfsArchiveDownloader(
+class RootfsArchiveDownloader private constructor(
     private val workspaceDirectory: File,
-    private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,
-    private val readTimeoutMillis: Int = DEFAULT_READ_TIMEOUT_MILLIS,
+    private val connectTimeoutMillis: Int,
+    private val readTimeoutMillis: Int,
+    private val allowHttpForTests: Boolean,
 ) : RootfsArchiveTransfer {
+    constructor(
+        workspaceDirectory: File,
+        connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,
+        readTimeoutMillis: Int = DEFAULT_READ_TIMEOUT_MILLIS,
+    ) : this(
+        workspaceDirectory,
+        connectTimeoutMillis,
+        readTimeoutMillis,
+        false,
+    )
+
+    internal constructor(
+        workspaceDirectory: File,
+        allowHttpForTests: Boolean,
+    ) : this(
+        workspaceDirectory,
+        DEFAULT_CONNECT_TIMEOUT_MILLIS,
+        DEFAULT_READ_TIMEOUT_MILLIS,
+        allowHttpForTests,
+    )
     override fun downloadAndVerify(
         archiveUrl: String,
         checksumUrl: String?,
@@ -333,7 +354,7 @@ class RootfsArchiveDownloader(
 
         try {
             val responseCode = connection.responseCode
-            if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+            if (!allowHttpForTests && !connection.url.protocol.equals("https", ignoreCase = true)) {
                 throw IOException("Rootfs download redirect downgraded HTTPS")
             }
             if (responseCode == 416) {
@@ -505,7 +526,7 @@ class RootfsArchiveDownloader(
             connection.instanceFollowRedirects = true
             try {
                 val responseCode = connection.responseCode
-                if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+                if (!allowHttpForTests && !connection.url.protocol.equals("https", ignoreCase = true)) {
                     throw IOException("SHA256SUMS redirect downgraded HTTPS")
                 }
                 if (responseCode == HttpURLConnection.HTTP_NOT_FOUND ||
@@ -572,10 +593,15 @@ class RootfsArchiveDownloader(
 
     private fun validateHttpsUrl(value: String, label: String) {
         val uri = URI(value)
-        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
+        val isHttps = uri.scheme.equals("https", ignoreCase = true)
+        val isTestHttp = allowHttpForTests && uri.scheme.equals("http", ignoreCase = true)
+        require((isHttps || isTestHttp) && !uri.host.isNullOrBlank()) {
             "$label URL must use HTTPS"
         }
-        require(uri.userInfo == null && uri.fragment == null && (uri.port == -1 || uri.port == 443)) {
+        require(
+            uri.userInfo == null && uri.fragment == null &&
+                (isTestHttp || uri.port == -1 || uri.port == 443)
+        ) {
             "$label URL contains unsupported authority components"
         }
     }
