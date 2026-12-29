@@ -75,6 +75,9 @@ class RuntimeRootfsArchiveInstaller(
             "Managed Rootfs directory must not be a symbolic link"
         }
         val linuxDir = linuxPath.canonicalFile
+        require(!linuxDir.exists() || linuxDir.isDirectory) {
+            "Managed Rootfs path exists but is not a directory"
+        }
         require(linuxDir.parentFile == canonicalRootfsBase) {
             "Managed Rootfs directory resolves outside LinuxSystem"
         }
@@ -205,6 +208,10 @@ class RuntimeRootfsArchiveInstaller(
         require(!Files.isSymbolicLink(workspacePath.toPath())) {
             "Rootfs deployment workspace must not be a symbolic link"
         }
+        if (workspacePath.exists() && !workspacePath.isDirectory) {
+            throw IOException("Rootfs deployment workspace is not a directory")
+        }
+        if (!workspacePath.exists() && !create) return null
         val workspace = workspacePath.canonicalFile
         require(workspace.parentFile == base) {
             "Rootfs deployment workspace resolves outside its managed directory"
