@@ -28,6 +28,18 @@ import com.zerostudio.ai.agent.storage.android.AgentPermissionProfileRepository
 import com.zerostudio.ai.agent.storage.android.AgentPermissionAuditRepository
 import com.zerostudio.ai.agent.storage.android.AgentRunStorage
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
+import com.zerostudio.ai.agent.mcp.McpAgentToolBinding
+import com.zerostudio.ai.agent.mcp.McpClientManager
+import com.zerostudio.ai.agent.mcp.McpCredentialResolver
+import com.zerostudio.ai.agent.mcp.McpProtocolConnector
+import com.zerostudio.ai.agent.mcp.McpSdkProtocolConnector
+import com.zerostudio.ai.agent.mcp.McpServerConfig
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -40,6 +52,9 @@ data class AgentApplicationDependencies(
     val planner: AgentPlanner = SingleGoalAgentPlanner(),
     val evaluator: AgentEvaluator = ConservativeAgentEvaluator(),
     val evidencePipeline: AgentEvidencePipeline? = null,
+    val mcpServers: List<McpServerConfig> = emptyList(),
+    val mcpConnector: McpProtocolConnector? = null,
+    val mcpCredentialResolver: McpCredentialResolver? = null,
     val permissionProfiles: AgentPermissionProfileStore? = null,
     val permissionAudit: AgentPermissionAuditSink? = null,
     val tools: List<AgentTool> = emptyList(),
@@ -72,6 +87,9 @@ class AgentRuntimeComponent private constructor(
     private val recoveryStorage: AgentRecoveryStorage,
     private val permissionStorage: AgentPermissionStorage?,
     private val recoveryStartup: AgentRuntimeRecoveryStartup,
+    private val mcpManager: McpClientManager?,
+    private val mcpBinding: McpAgentToolBinding?,
+    private val mcpStateJob: Job?,
 ) : AutoCloseable {
     val permissionProfiles: AgentPermissionProfileRepository?
         get() = permissionStorage?.profiles
@@ -108,18 +126,27 @@ class AgentRuntimeComponent private constructor(
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         recoveryStartup.close()
+        mcpStateJob?.cancel()
         runtime.close()
+        mcpManager?.close()
         runtime.invokeOnTermination(::closeStorage)
     }
 
-    /** Waits for active runs to terminate before closing the Room database owners. */
+    /** Waits for active runs and MCP requests to terminate before closing durable storage. */
     suspend fun closeAndJoin() {
         if (closed.compareAndSet(false, true)) {
             recoveryStartup.close()
+            mcpStateJob?.cancel()
             runtime.close()
         }
-        runtime.closeAndJoin()
-        closeStorage()
+        try {
+            runtime.closeAndJoin()
+            mcpStateJob?.cancelAndJoin()
+            mcpBinding?.unregisterAll()
+            mcpManager?.closeAndJoin()
+        } finally {
+            closeStorage()
+        }
     }
 
     private fun closeStorage() {
@@ -154,6 +181,9 @@ class AgentRuntimeComponent private constructor(
             var permissionStorage: AgentPermissionStorage? = null
             var runtime: DefaultAgentRuntime? = null
             var recoveryStartup: AgentRuntimeRecoveryStartup? = null
+            var mcpManager: McpClientManager? = null
+            var mcpBinding: McpAgentToolBinding? = null
+            var mcpStateJob: Job? = null
             try {
                 val openedRecoveryStorage = AgentRecoveryStorage.open(appContext, recoveryDatabaseName)
                 recoveryStorage = openedRecoveryStorage
@@ -169,6 +199,38 @@ class AgentRuntimeComponent private constructor(
                 val initialTools = dependencies.tools +
                     dependencies.editorDocumentResolver?.let { EditorAgentTools(it).all() }.orEmpty()
                 initialTools.forEach { tool -> registry.register(tool) }
+
+                if (dependencies.mcpServers.isNotEmpty()) {
+                    val credentialResolver = dependencies.mcpCredentialResolver
+                        ?: McpCredentialResolver { reference ->
+                            throw IllegalStateException(
+                                "MCP credential reference requires a host credential resolver: " + reference,
+                            )
+                        }
+                    val connector = dependencies.mcpConnector
+                        ?: McpSdkProtocolConnector(credentialResolver = credentialResolver)
+                    val manager = McpClientManager(
+                        connector = connector,
+                        parentContext = parentScope.coroutineContext,
+                    )
+                    mcpManager = manager
+                    manager.reconcile(dependencies.mcpServers)
+                    val binding = McpAgentToolBinding(manager, registry)
+                    mcpBinding = binding
+                    manager.state.value.keys.forEach { serverId -> binding.synchronize(serverId) }
+                    val initialServerIds = manager.state.value.keys.toSet()
+                    mcpStateJob = parentScope.launch {
+                        var previousServerIds = initialServerIds
+                        manager.state.collect { snapshots ->
+                            val currentServerIds = snapshots.keys
+                            (previousServerIds - currentServerIds).forEach { removedId ->
+                                binding.unregisterServer(removedId)
+                            }
+                            currentServerIds.forEach { serverId -> binding.synchronize(serverId) }
+                            previousServerIds = currentServerIds
+                        }
+                    }
+                }
                 val permissionGate: AgentPermissionGate = DefaultAgentPermissionGate(
                     profiles = dependencies.permissionProfiles ?: checkNotNull(openedPermissionStorage).profiles,
                     audit = dependencies.permissionAudit ?: checkNotNull(openedPermissionStorage).audit,
@@ -199,17 +261,25 @@ class AgentRuntimeComponent private constructor(
                     recoveryStorage = openedRecoveryStorage,
                     permissionStorage = openedPermissionStorage,
                     recoveryStartup = startup,
+                    mcpManager = mcpManager,
+                    mcpBinding = mcpBinding,
+                    mcpStateJob = mcpStateJob,
                 )
             } catch (failure: Throwable) {
                 recoveryStartup?.close()
-                runtime?.closeAndJoin()
-                try {
-                    permissionStorage?.close()
-                } finally {
+                withContext(NonCancellable) {
+                    mcpStateJob?.cancelAndJoin()
+                    runCatching { mcpBinding?.unregisterAll() }
+                    runCatching { mcpManager?.closeAndJoin() }
+                    runtime?.closeAndJoin()
                     try {
-                        recoveryStorage?.close()
+                        permissionStorage?.close()
                     } finally {
-                        runStorage.close()
+                        try {
+                            recoveryStorage?.close()
+                        } finally {
+                            runStorage.close()
+                        }
                     }
                 }
                 throw failure
