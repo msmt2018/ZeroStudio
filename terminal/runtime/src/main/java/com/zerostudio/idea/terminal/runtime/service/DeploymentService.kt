@@ -74,6 +74,16 @@ class DeploymentService : Service() {
         } else {
             persisted
         }
+        if (
+            persisted.isTerminal &&
+            persisted.taskId != null &&
+            persisted.taskId == persistedRequest?.taskId
+        ) {
+            // The terminal snapshot is the commit point. A leftover request means
+            // the process died before deleting the replay input, not that the task
+            // should be executed a second time.
+            runCatching { taskStore.clearRequest() }
+        }
         registry = RootfsRegistry(applicationContext)
         coordinator = DeploymentCoordinator(
             engine = RootfsInstallationEngine(applicationContext),
