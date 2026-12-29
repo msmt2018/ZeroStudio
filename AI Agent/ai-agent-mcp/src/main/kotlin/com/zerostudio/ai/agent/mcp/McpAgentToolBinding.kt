@@ -9,6 +9,7 @@ import com.zerostudio.ai.agent.api.AgentToolInvocation
 import com.zerostudio.ai.agent.api.AgentToolRegistry
 import com.zerostudio.ai.agent.api.AgentToolResult
 import com.zerostudio.ai.agent.api.AgentToolRisk
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -109,7 +110,7 @@ private class McpAgentTool(
             "MCP invocation workspace does not match its execution context"
         }
         val result = manager.callTool(server.id, remote.name, invocation.arguments)
-        val completeContent = result.content.joinToString(separator = "\n") { it.toString() }
+        val completeContent = result.content.joinToString(separator = "\n", transform = ::renderContentElement)
         val completeBytes = completeContent.toByteArray(Charsets.UTF_8)
         val truncated = completeBytes.size > MAX_OUTPUT_BYTES
         val boundedContent = if (truncated) {
@@ -144,3 +145,6 @@ private fun stableId(value: String): String =
         .digest(value.toByteArray(Charsets.UTF_8))
         .take(10)
         .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
+private fun renderContentElement(element: JsonElement): String =
+    if (element is JsonPrimitive && element.isString) element.content else element.toString()
