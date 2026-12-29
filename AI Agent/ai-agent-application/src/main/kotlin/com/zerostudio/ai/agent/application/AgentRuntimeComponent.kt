@@ -34,6 +34,7 @@ import com.zerostudio.ai.agent.mcp.McpCredentialResolver
 import com.zerostudio.ai.agent.mcp.McpProtocolConnector
 import com.zerostudio.ai.agent.mcp.McpSdkProtocolConnector
 import com.zerostudio.ai.agent.mcp.McpServerConfig
+import com.zerostudio.ai.agent.mcp.McpStdioCommandPolicy
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
@@ -55,6 +56,7 @@ data class AgentApplicationDependencies(
     val mcpServers: List<McpServerConfig> = emptyList(),
     val mcpConnector: McpProtocolConnector? = null,
     val mcpCredentialResolver: McpCredentialResolver? = null,
+    val mcpStdioCommandPolicy: McpStdioCommandPolicy = McpStdioCommandPolicy { _, _ -> false },
     val permissionProfiles: AgentPermissionProfileStore? = null,
     val permissionAudit: AgentPermissionAuditSink? = null,
     val tools: List<AgentTool> = emptyList(),
@@ -208,7 +210,10 @@ class AgentRuntimeComponent private constructor(
                             )
                         }
                     val connector = dependencies.mcpConnector
-                        ?: McpSdkProtocolConnector(credentialResolver = credentialResolver)
+                        ?: McpSdkProtocolConnector(
+                            credentialResolver = credentialResolver,
+                            stdioCommandPolicy = dependencies.mcpStdioCommandPolicy,
+                        )
                     val manager = McpClientManager(
                         connector = connector,
                         parentContext = parentScope.coroutineContext,
