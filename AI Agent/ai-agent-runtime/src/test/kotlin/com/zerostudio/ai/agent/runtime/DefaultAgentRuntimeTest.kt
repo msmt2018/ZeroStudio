@@ -126,7 +126,7 @@ class DefaultAgentRuntimeTest {
                 runtime.observe(started.runId).first { it.event is AgentEvent.ApprovalRequested }
             }.event as AgentEvent.ApprovalRequested
             assertEquals(0, executions.get())
-            assertTrue(runtime.submitApproval(approvalEvent.approvalId, true))
+            assertTrue(runtime.submitApproval(approvalEvent.approvalId, true, invocationDigest = approvalEvent.invocationDigest))
             withTimeout(3_000) {
                 runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
             }
