@@ -191,11 +191,21 @@ class RuntimeRootfsPatcher {
             "ZeroStudio environment profile hook must not be a symbolic link"
         }
         if (hook.isFile) return
-        hook.writeText(
-            "if [ -n \"\u0024{TERMIX_ENV_FILE:-}\" ] && [ -f \"\u0024TERMIX_ENV_FILE\" ]; then\n" +
-                "  . \"\u0024TERMIX_ENV_FILE\"\n" +
-                "fi\n",
-        )
+        val temporary = File.createTempFile("zerostudio-profile-", ".tmp", profileDirectory)
+        try {
+            temporary.writeText(
+                "if [ -n \"\u0024{TERMIX_ENV_FILE:-}\" ] && [ -f \"\u0024TERMIX_ENV_FILE\" ]; then\n" +
+                    "  . \"\u0024TERMIX_ENV_FILE\"\n" +
+                    "fi\n",
+            )
+            try {
+                Files.move(temporary.toPath(), hook.toPath())
+            } catch (_: java.nio.file.FileAlreadyExistsException) {
+                // Another installer process created the hook first.
+            }
+        } finally {
+            temporary.delete()
+        }
     }
 
     private fun ensureGroupNames(etcDir: File, groupIds: List<Long>) {
