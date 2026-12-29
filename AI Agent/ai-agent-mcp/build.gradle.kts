@@ -13,7 +13,6 @@ dependencies {
     api(libs.kotlinx.serialization.json)
     implementation(libs.modelcontextprotocol.kotlin.sdk)
     implementation(libs.io.ktor.client.cio)
-    implementation(libs.io.ktor.client.sse)
     testImplementation(libs.tests.junit)
     testImplementation(libs.tests.kotlinx.coroutines.test)
 }
