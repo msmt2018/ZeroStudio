@@ -50,6 +50,7 @@ data class TerminalUiSession(
     val backendId: String,
     val label: String,
     val attachment: AttachedRuntimeTerminalSession,
+    val viewClient: TerminalUiViewClient,
 )
 
 data class TerminalUiState(
@@ -86,7 +87,7 @@ class TerminalUiController(context: Context) : Closeable {
 
     @Volatile private var closed = false
     private var deploymentObserver: Job? = null
-    private val sessionClients = LinkedHashMap<String, TerminalUiSessionClient>()
+    private val sessionClients = LinkedHashMap<String, TerminalUiViewClient>()
 
     fun load() {
         if (closed || mutableState.value.isLoading.not()) return
@@ -205,7 +206,7 @@ class TerminalUiController(context: Context) : Closeable {
         scope.launch {
             mutableState.value = mutableState.value.copy(isStartingSession = true, error = null)
             val sessionId = "terminal-" + UUID.randomUUID().toString().replace("-", "")
-            val bridge = TerminalUiSessionClient(appContext) { exitCode ->
+            val bridge = TerminalUiViewClient(appContext) { exitCode ->
                 mutableState.value = mutableState.value.copy(lastExitCode = exitCode)
             }
             try {
@@ -236,6 +237,7 @@ class TerminalUiController(context: Context) : Closeable {
                     backendId = backendId,
                     label = "${rootfs.distribution} ${rootfs.release} · ${backendId}",
                     attachment = attached,
+                    viewClient = bridge,
                 )
                 mutableState.value = mutableState.value.copy(
                     sessions = mutableState.value.sessions + tab,
@@ -263,16 +265,18 @@ class TerminalUiController(context: Context) : Closeable {
 
     fun closeSession(sessionId: String) {
         val current = mutableState.value.sessions.firstOrNull { it.id == sessionId } ?: return
-        current.attachment.terminate()
-        sessionClients.remove(sessionId)?.close()
-        val remaining = mutableState.value.sessions.filterNot { it.id == sessionId }
-        mutableState.value = mutableState.value.copy(
-            sessions = remaining,
-            selectedSessionId = remaining.lastOrNull()?.id,
-        )
+        scope.launch {
+            runCatching { current.attachment.terminateAndJoin() }
+            sessionClients.remove(sessionId)?.close()
+            val remaining = mutableState.value.sessions.filterNot { it.id == sessionId }
+            mutableState.value = mutableState.value.copy(
+                sessions = remaining,
+                selectedSessionId = remaining.lastOrNull()?.id,
+            )
+        }
     }
 
-    fun newSession() = startSession(rootAccessConfirmed = mutableState.value.selectedBackendId != "chroot")
+    fun newSession(rootAccessConfirmed: Boolean = false) = startSession(rootAccessConfirmed)
 
     private suspend fun recoverDeployment() {
         deploymentClient.connect()
@@ -322,54 +326,18 @@ class TerminalUiController(context: Context) : Closeable {
         if (closed) return
         closed = true
         deploymentObserver?.cancel()
-        mutableState.value.sessions.forEach { session ->
-            session.attachment.terminate()
-            sessionClients.remove(session.id)?.close()
+        val sessions = mutableState.value.sessions.toList()
+        deploymentObserver?.cancel()
+        scope.launch {
+            sessions.forEach { session ->
+                runCatching { session.attachment.terminateAndJoin() }
+                sessionClients.remove(session.id)?.close()
+            }
+            sessionClients.clear()
+            runtime.close()
+            deploymentClient.close()
+            scope.cancel()
         }
-        sessionClients.clear()
-        runtime.close()
-        deploymentClient.close()
-        scope.cancel()
     }
 }
 
-private class TerminalUiSessionClient(
-    private val context: Context,
-    private val onExit: (Int) -> Unit,
-) : TerminalSessionClient, Closeable {
-    @Volatile private var closed = false
-
-    override fun onTextChanged(changedSession: com.zerostudio.idea.terminal.terminal.TerminalSession) = Unit
-    override fun onTitleChanged(changedSession: com.zerostudio.idea.terminal.terminal.TerminalSession) = Unit
-    override fun onSessionFinished(finishedSession: com.zerostudio.idea.terminal.terminal.TerminalSession) {
-        if (!closed) onExit(finishedSession.exitStatus)
-    }
-    override fun onCopyTextToClipboard(session: com.zerostudio.idea.terminal.terminal.TerminalSession, text: String) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Terminal", text))
-    }
-    override fun onPasteTextFromClipboard(session: com.zerostudio.idea.terminal.terminal.TerminalSession?) {
-        val target = session ?: return
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
-        val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)
-            ?.coerceToText(context)?.toString() ?: return
-        val bytes = text.toByteArray(Charsets.UTF_8)
-        target.write(bytes, 0, bytes.size)
-    }
-    override fun onBell(session: com.zerostudio.idea.terminal.terminal.TerminalSession) = Unit
-    override fun onColorsChanged(session: com.zerostudio.idea.terminal.terminal.TerminalSession) = Unit
-    override fun onTerminalCursorStateChange(state: Boolean) = Unit
-    override fun setTerminalShellPid(session: com.zerostudio.idea.terminal.terminal.TerminalSession, pid: Int) = Unit
-    override fun getTerminalCursorStyle(): Int = com.zerostudio.idea.terminal.terminal.TerminalEmulator.DEFAULT_TERMINAL_CURSOR_STYLE
-    override fun logError(tag: String, message: String) = android.util.Log.e(tag, message)
-    override fun logWarn(tag: String, message: String) = android.util.Log.w(tag, message)
-    override fun logInfo(tag: String, message: String) = android.util.Log.i(tag, message)
-    override fun logDebug(tag: String, message: String) = android.util.Log.d(tag, message)
-    override fun logVerbose(tag: String, message: String) = android.util.Log.v(tag, message)
-    override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) = android.util.Log.e(tag, message, e)
-    override fun logStackTrace(tag: String, e: Exception) = android.util.Log.e(tag, "Terminal session error", e)
-
-    override fun close() {
-        closed = true
-    }
-}
