@@ -1,6 +1,7 @@
 package com.zerostudio.ai.agent.mcp
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -18,6 +19,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
 import kotlin.coroutines.CoroutineContext
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Owns MCP connection lifetimes and exposes protocol operations without leaking SDK types
@@ -133,10 +135,17 @@ class McpClientManager(
     ): T {
         val managed = mutex.withLock {
             checkOpen()
-            requireConnection(serverId)
+            requireConnection(serverId).also { entry ->
+                check(!entry.closing) { "MCP server '$serverId' is closing" }
+                entry.activeCalls.incrementAndGet()
+            }
         }
-        return managed.operationGate.withLock {
+        return try {
             operation(managed.protocol)
+        } finally {
+            if (managed.activeCalls.decrementAndGet() == 0 && managed.closing) {
+                managed.drained.complete(Unit)
+            }
         }
     }
 
@@ -181,8 +190,10 @@ class McpClientManager(
         }
         try {
             withContext(NonCancellable) {
-                connection?.operationGate?.withLock {
-                    connection.protocol.close()
+                connection?.let { entry ->
+                    entry.closing = true
+                    if (entry.activeCalls.get() > 0) entry.drained.await()
+                    entry.protocol.close()
                 }
             }
         } finally {
@@ -197,10 +208,14 @@ class McpClientManager(
     private fun requireConnection(serverId: String): ManagedConnection =
         connections[serverId] ?: error("MCP server '${serverId}' is not connected")
 
-    private data class ManagedConnection(
+    private class ManagedConnection(
         val protocol: McpProtocolConnection,
-        val operationGate: Mutex = Mutex(),
-    )
+    ) {
+        val activeCalls = AtomicInteger(0)
+        val drained = CompletableDeferred<Unit>()
+        @Volatile
+        var closing: Boolean = false
+    }
 
     private fun snapshotOf(
         config: McpServerConfig,
@@ -251,11 +266,11 @@ class McpClientManager(
         snapshots.value = emptyMap()
         var firstFailure: Throwable? = null
         withContext(NonCancellable) {
+            active.forEach { it.closing = true }
             active.forEach { connection ->
                 try {
-                    connection.operationGate.withLock {
-                        connection.protocol.close()
-                    }
+                    if (connection.activeCalls.get() > 0) connection.drained.await()
+                    connection.protocol.close()
                 } catch (failure: Throwable) {
                     if (firstFailure == null) firstFailure = failure
                 }
