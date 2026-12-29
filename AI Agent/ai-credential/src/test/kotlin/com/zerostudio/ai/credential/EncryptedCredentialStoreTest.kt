@@ -59,9 +59,10 @@ class EncryptedCredentialStoreTest {
     @Test
     fun expiredCredentialsAreNotResolved() = runBlocking {
         val backend = MemoryBackend()
-        val store = EncryptedCredentialStore(backend, TestKeyProvider(), clock = { 500L })
+        val keys = TestKeyProvider()
+        val store = EncryptedCredentialStore(backend, keys, clock = { 500L })
         val id = store.put("Short lived", "oauth", "token", expiresAtEpochMillis = 600L).id
-        val expiredStore = EncryptedCredentialStore(backend, TestKeyProvider(), clock = { 700L })
+        val expiredStore = EncryptedCredentialStore(backend, keys, clock = { 700L })
 
         assertTrue(runCatching { expiredStore.get(id) }.exceptionOrNull() is CredentialException.Expired)
     }
