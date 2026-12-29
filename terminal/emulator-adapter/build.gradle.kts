@@ -32,6 +32,7 @@ extensions.configure<LibraryExtension> {
 dependencies {
     api(projects.terminal.runtime)
     api(projects.terminal.emulator)
+    api(projects.terminal.view)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.androidx.annotation)
 
