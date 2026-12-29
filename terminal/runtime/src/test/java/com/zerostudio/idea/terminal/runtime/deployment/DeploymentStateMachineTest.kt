@@ -98,6 +98,19 @@ class DeploymentStateMachineTest {
     }
 
     @Test
+    fun staleCachedArchiveCanBeRefreshedDuringVerification() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-refresh")
+        machine.transition("task-refresh", DeploymentPhase.DOWNLOADING_ROOTFS, "Archive downloaded")
+        machine.transition("task-refresh", DeploymentPhase.DOWNLOADING_CHECKSUM, "Checksum downloaded")
+        machine.transition("task-refresh", DeploymentPhase.VERIFYING_ARCHIVE, "Cached archive digest mismatch")
+        machine.transition("task-refresh", DeploymentPhase.DOWNLOADING_ROOTFS, "Refreshing cached archive")
+        machine.transition("task-refresh", DeploymentPhase.VERIFYING_ARCHIVE, "Refreshed archive verified")
+        machine.transition("task-refresh", DeploymentPhase.EXTRACTING_ROOTFS, "Extracting")
+        assertEquals(DeploymentPhase.EXTRACTING_ROOTFS, machine.snapshot.value.phase)
+    }
+
+    @Test
     fun canRecoverAlreadyInitializedRootfsWithoutEnteringDownloadStages() {
         val machine = DeploymentStateMachine()
         machine.begin("task-recovery")
