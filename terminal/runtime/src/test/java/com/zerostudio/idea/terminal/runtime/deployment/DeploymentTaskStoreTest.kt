@@ -1,7 +1,6 @@
 package com.zerostudio.idea.terminal.runtime.deployment
 
 import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,11 +8,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class DeploymentTaskStoreTest {
     private val context: Context
-        get() = ApplicationProvider.getApplicationContext()
+        get() = RuntimeEnvironment.getApplication()
 
     @Test
     fun persistedRequestCanBeRestoredAfterStoreRecreation() {
@@ -46,7 +46,7 @@ class DeploymentTaskStoreTest {
         store.clearRequest()
         val snapshot = DeploymentSnapshot(
             taskId = "deployment-state-test",
-            revision = 1L,
+            revision = store.read().revision + 1L,
             phase = DeploymentPhase.PREPARING,
             message = "Preparing",
         )
