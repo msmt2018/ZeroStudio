@@ -71,7 +71,11 @@ class RootfsInstallationEngine(
             "Rootfs installation is blocked by an orphaned Chroot mount namespace. Start Chroot and confirm root access to recover it first."
         }
 
-        val rootfsDirectory = File(linuxSystemDirectory, request.rootfsId).canonicalFile
+        val canonicalLinuxSystemDirectory = linuxSystemDirectory.canonicalFile
+        val rootfsDirectory = File(canonicalLinuxSystemDirectory, request.rootfsId).canonicalFile
+        require(rootfsDirectory.path.startsWith(canonicalLinuxSystemDirectory.path + File.separator)) {
+            "Managed Rootfs path resolves outside LinuxSystem"
+        }
         val requestedDirectory = request.installationDirectory.canonicalFile
         require(rootfsDirectory == requestedDirectory) {
             "Installation path must be the managed Rootfs path: ${rootfsDirectory.absolutePath}"
@@ -90,6 +94,47 @@ class RootfsInstallationEngine(
                     "Preparing ${request.distribution} ${request.release} Rootfs",
                 ),
             )
+
+            val rootfsWorkspace = File(File(deploymentWorkspaceDirectory, request.rootfsId), "tmp")
+            installer.recoverInterruptedActivation(
+                linuxDirectory = rootfsDirectory,
+                backupDirectory = File(rootfsWorkspace, "rootfs-previous"),
+                marker = File(rootfsWorkspace, "rootfs-activation.state"),
+            )
+            val readyMarkers = listOf(
+                RuntimeRootfsBootstrapCoordinator.READY_MARKER,
+                ".zerostudio-apt-bootstrap-ready",
+            ).map { File(rootfsDirectory, it) }
+            if (rootfsDirectory.isDirectory && readyMarkers.any(File::isFile)) {
+                val recovered = runCatching {
+                    integrityVerifier.verify(rootfsDirectory, request)
+                }.getOrNull()
+                if (recovered != null) {
+                    emit(
+                        DeploymentEngineEvent.PhaseChanged(
+                            DeploymentPhase.VERIFYING_ROOTFS,
+                            "Recovering an already initialized Rootfs after an interrupted registration",
+                        ),
+                    )
+                    emit(
+                        DeploymentEngineEvent.PhaseChanged(
+                            DeploymentPhase.REGISTERING_ROOTFS,
+                            "Re-registering the verified Rootfs without downloading its archive again",
+                        ),
+                    )
+                    emit(
+                        DeploymentEngineEvent.Log(
+                            DeploymentLogLevel.INFO,
+                            "Recovered initialized Rootfs from disk; archive download and extraction were skipped",
+                        ),
+                    )
+                    return DeploymentEngineResult.Installed(
+                        rootfsPath = rootfsDirectory.absolutePath,
+                        verified = true,
+                    )
+                }
+            }
+
             emit(
                 DeploymentEngineEvent.PhaseChanged(
                     DeploymentPhase.DOWNLOADING_ROOTFS,
