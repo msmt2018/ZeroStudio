@@ -288,6 +288,7 @@ class RuntimeRootfsArchiveInstaller(
         abstract fun wrapStream(input: InputStream): InputStream
 
         companion object {
-        private const val XZ_MEMORY_LIMIT_KIB = 128 * 1024
+            private const val XZ_MEMORY_LIMIT_KIB = 128 * 1024
+        }
     }
 }
