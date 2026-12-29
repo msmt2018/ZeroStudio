@@ -317,6 +317,24 @@ class RuntimeRootfsArchiveInstaller(
         abstract fun wrapStream(input: InputStream): InputStream
 
         companion object {
+            fun fromUrl(url: String): ArchiveFormat {
+                val path = url.substringBefore('?').substringBefore('#')
+                require(
+                    path.endsWith(".tar.gz", ignoreCase = true) ||
+                        path.endsWith(".tar.xz", ignoreCase = true) ||
+                        path.endsWith(".tgz", ignoreCase = true) ||
+                        path.endsWith(".txz", ignoreCase = true) ||
+                        path.endsWith(".wsl", ignoreCase = true)
+                ) { "Unsupported Rootfs archive format: $path" }
+                return when {
+                    path.endsWith(".tar.xz", ignoreCase = true) ||
+                        path.endsWith(".txz", ignoreCase = true) -> TAR_XZ
+                    else -> TAR_GZ
+                }
+            }
+
+            fun fromFile(file: File): ArchiveFormat = fromUrl(file.name)
+
             private const val XZ_MEMORY_LIMIT_KIB = 128 * 1024
         }
     }
