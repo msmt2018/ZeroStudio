@@ -1,6 +1,9 @@
 package com.zerostudio.ai.agent.mcp
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,6 +87,35 @@ class McpClientManagerTest {
     }
 
     @Test
+    fun disconnectWaitsForInFlightToolCallBeforeClosingTransport() = runTest {
+        val callStarted = CompletableDeferred<Unit>()
+        val releaseCall = CompletableDeferred<Unit>()
+        val connector = FakeConnector(
+            callStarted = callStarted,
+            releaseCall = releaseCall,
+        )
+        val manager = McpClientManager(connector, coroutineContext)
+        val config = config()
+        manager.connect(config)
+
+        val call = async {
+            manager.callTool(config.id, "echo", JsonObject(emptyMap()))
+        }
+        callStarted.await()
+        val disconnect = async { manager.disconnect(config.id) }
+        yield()
+
+        assertFalse(disconnect.isCompleted)
+        releaseCall.complete(Unit)
+        call.await()
+        disconnect.await()
+
+        assertEquals(1, connector.connections.single().closeCount)
+        assertEquals(McpConnectionPhase.DISCONNECTED, manager.state.value.getValue(config.id).phase)
+        manager.closeAndJoin()
+    }
+
+    @Test
     fun closeAndJoinClosesEveryLiveConnection() = runTest {
         val connector = FakeConnector()
         val manager = McpClientManager(connector, coroutineContext)
@@ -107,18 +139,22 @@ class McpClientManagerTest {
 
     private class FakeConnector(
         private val failInitialization: Boolean = false,
+        private val callStarted: CompletableDeferred<Unit>? = null,
+        private val releaseCall: CompletableDeferred<Unit>? = null,
     ) : McpProtocolConnector {
         val connections = mutableListOf<FakeConnection>()
         var connectCount: Int = 0
 
         override suspend fun connect(config: McpServerConfig): McpProtocolConnection {
             connectCount++
-            return FakeConnection(failInitialization).also(connections::add)
+            return FakeConnection(failInitialization, callStarted, releaseCall).also(connections::add)
         }
     }
 
     private class FakeConnection(
         private val failInitialization: Boolean,
+        private val callStarted: CompletableDeferred<Unit>? = null,
+        private val releaseCall: CompletableDeferred<Unit>? = null,
     ) : McpProtocolConnection {
         var closeCount: Int = 0
 
@@ -131,8 +167,11 @@ class McpClientManagerTest {
             McpRemoteTool("echo", inputSchema = JsonObject(emptyMap()))
         )
 
-        override suspend fun callTool(name: String, arguments: JsonObject) =
-            McpToolCallResult(content = emptyList())
+        override suspend fun callTool(name: String, arguments: JsonObject): McpToolCallResult {
+            callStarted?.complete(Unit)
+            releaseCall?.await()
+            return McpToolCallResult(content = emptyList())
+        }
 
         override suspend fun listResources() =
             listOf(McpRemoteResource("file:///readme", "readme"))
