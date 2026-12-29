@@ -151,9 +151,11 @@ class RootfsInstallationEngine(
                 ),
             )
 
-            val progressEvents = Channel<DeploymentEngineEvent>(Channel.UNLIMITED)
+            val progressEvents = Channel<DeploymentEngineEvent>(Channel.BUFFERED)
             val worker = async(Dispatchers.IO) {
                 var previousStage: RuntimeRootfsInstallStage? = RuntimeRootfsInstallStage.DOWNLOADING
+                var lastProgressAtNanos = 0L
+                var lastProgressBytes = 0L
                 try {
                     runInterruptible {
                         installer.install(
@@ -193,16 +195,33 @@ class RootfsInstallationEngine(
                                     previousStage = progress.stage
                                 }
 
-                                val shouldPublishProgress = when (progress.stage) {
+                                val nowNanos = System.nanoTime()
+                                val elapsedNanos = nowNanos - lastProgressAtNanos
+                                val downloadedBytes = progress.bytesRead
+                                val shouldPublishProgress = stageChanged || when (progress.stage) {
                                     RuntimeRootfsInstallStage.DOWNLOADING,
-                                    RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> true
+                                    RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> {
+                                        val byteDelta = (downloadedBytes - lastProgressBytes).coerceAtLeast(0L)
+                                        byteDelta >= DOWNLOAD_PROGRESS_BYTE_INTERVAL ||
+                                            elapsedNanos >= DOWNLOAD_PROGRESS_TIME_INTERVAL_NANOS
+                                    }
                                     RuntimeRootfsInstallStage.EXTRACTING ->
-                                        progress.entriesExtracted == 1 || progress.entriesExtracted % 32 == 0
+                                        progress.entriesExtracted == 1 ||
+                                            progress.entriesExtracted % EXTRACTION_PROGRESS_ENTRY_INTERVAL == 0 ||
+                                            elapsedNanos >= EXTRACTION_PROGRESS_TIME_INTERVAL_NANOS
+                                    RuntimeRootfsInstallStage.INITIALIZING ->
+                                        elapsedNanos >= INITIALIZATION_PROGRESS_TIME_INTERVAL_NANOS
                                     RuntimeRootfsInstallStage.VERIFYING,
-                                    RuntimeRootfsInstallStage.INITIALIZING,
-                                    RuntimeRootfsInstallStage.INSTALLED -> true
+                                    RuntimeRootfsInstallStage.INSTALLED -> false
                                 }
                                 if (shouldPublishProgress) {
+                                    lastProgressAtNanos = nowNanos
+                                    if (
+                                        progress.stage == RuntimeRootfsInstallStage.DOWNLOADING ||
+                                        progress.stage == RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM
+                                    ) {
+                                        lastProgressBytes = downloadedBytes
+                                    }
                                     val deploymentProgress = when (progress.stage) {
                                         RuntimeRootfsInstallStage.DOWNLOADING,
                                         RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> DeploymentProgress(
@@ -308,6 +327,12 @@ class RootfsInstallationEngine(
     }
     
     private companion object {
+        const val DOWNLOAD_PROGRESS_BYTE_INTERVAL = 1024L * 1024L
+        const val DOWNLOAD_PROGRESS_TIME_INTERVAL_NANOS = 250_000_000L
+        const val EXTRACTION_PROGRESS_ENTRY_INTERVAL = 128
+        const val EXTRACTION_PROGRESS_TIME_INTERVAL_NANOS = 500_000_000L
+        const val INITIALIZATION_PROGRESS_TIME_INTERVAL_NANOS = 1_000_000_000L
+
         val SUPPORTED_SESSION_BACKENDS = setOf("proot", "proroot", "chroot")
     }
 }
