@@ -101,8 +101,9 @@ class RuntimeRootfsArchiveInstaller(
             check(!backupDir.exists()) {
                 "An unrecovered Rootfs backup exists at ${backupDir.absolutePath}"
             }
-            writeActivationState(activationMarker, "PREPARED")
-            if (linuxDir.exists()) {
+            val hadPreviousRootfs = linuxDir.exists()
+            writeActivationState(activationMarker, if (hadPreviousRootfs) "PREPARED:1" else "PREPARED:0")
+            if (hadPreviousRootfs) {
                 require(linuxDir.renameTo(backupDir)) {
                     "Failed to preserve the currently installed Rootfs"
                 }
@@ -182,7 +183,35 @@ class RuntimeRootfsArchiveInstaller(
                 }
             }
 
+            "PREPARED:0" -> {
+                if (backupDirectory.exists()) {
+                    linuxDirectory.deleteRecursively()
+                    check(backupDirectory.renameTo(linuxDirectory)) {
+                        "Unable to restore an unexpected previous Rootfs backup"
+                    }
+                } else {
+                    check(linuxDirectory.deleteRecursively() || !linuxDirectory.exists()) {
+                        "Unable to remove uncommitted Rootfs created by interrupted activation"
+                    }
+                }
+            }
+
+            "PREPARED:1" -> {
+                if (backupDirectory.exists()) {
+                    linuxDirectory.deleteRecursively()
+                    check(backupDirectory.renameTo(linuxDirectory)) {
+                        "Unable to roll back interrupted Rootfs activation"
+                    }
+                } else {
+                    check(linuxDirectory.isDirectory) {
+                        "Previous Rootfs and its activation backup are both missing"
+                    }
+                }
+            }
+
             "PREPARED" -> {
+                // Compatibility with journals written before the had-previous
+                // bit was added. A backup proves the old directory was renamed.
                 if (backupDirectory.exists()) {
                     linuxDirectory.deleteRecursively()
                     check(backupDirectory.renameTo(linuxDirectory)) {
@@ -201,7 +230,7 @@ class RuntimeRootfsArchiveInstaller(
     }
 
     internal fun writeActivationState(marker: File, state: String) {
-        require(state == "PREPARED" || state == "COMMITTED")
+        require(state == "PREPARED" || state == "PREPARED:0" || state == "PREPARED:1" || state == "COMMITTED")
         val temporary = File(marker.parentFile, marker.name + ".tmp")
         try {
             FileOutputStream(temporary).use { output ->
