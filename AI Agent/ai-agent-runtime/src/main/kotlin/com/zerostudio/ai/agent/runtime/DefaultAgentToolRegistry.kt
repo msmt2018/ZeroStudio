@@ -108,7 +108,11 @@ class DefaultAgentToolRegistry : LeasedAgentToolRegistry, ObservableAgentToolReg
     /** Stops registration and drains every active invocation before releasing tool resources. */
     suspend fun closeAndJoin() {
         closed.set(true)
-        val toolIds = mutex.withLock { toolsById.keys.toList() }
+        val toolIds = mutex.withLock {
+            val registered = toolsById.keys
+            val draining = synchronized(leaseLock) { drainCompletions.keys }
+            (registered + draining).distinct()
+        }
         toolIds.forEach { toolId ->
             drainAndReplace(toolId, expectedVersion = null, replacement = null)
         }
