@@ -21,7 +21,7 @@ class RuntimeRootfsArchiveInstaller(
     private val deploymentWorkspaceDirectory: File,
     private val patcher: RuntimeRootfsPatcher = RuntimeRootfsPatcher(),
     private val initializeRootfs: (String, File, String, String, Boolean, (RuntimeRootfsInstallProgress) -> Unit) -> Unit,
-    private val archiveDownloader: RootfsArchiveTransfer = RootfsArchiveDownloader(File(deploymentWorkspaceDirectory, ".archive-cache")),
+    private val archiveDownloaderFactory: (File) -> RootfsArchiveTransfer = { directory -> RootfsArchiveDownloader(directory) },
 ) {
     fun install(
         root: String,
@@ -52,7 +52,7 @@ class RuntimeRootfsArchiveInstaller(
             check(stagingDir.mkdirs()) { "Unable to create Rootfs staging directory" }
 
             val archiveFileName = java.net.URI(archiveUrl).path.substringAfterLast('/')
-            val download = archiveDownloader.downloadAndVerify(
+            val download = archiveDownloaderFactory(tempDir).downloadAndVerify(
                 archiveUrl = archiveUrl,
                 checksumUrl = checksumUrl,
                 archiveFileName = archiveFileName,
