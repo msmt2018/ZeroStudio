@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -225,14 +226,6 @@ class RuntimeExternalTerminalSessionAdapter(
             control,
         )
 
-        try {
-            client.subscribe(sessionId, lastOutputSequence)
-        } catch (failure: Throwable) {
-            closePipes()
-            scope.cancel()
-            throw failure
-        }
-
         inputJob = scope.launch {
             try {
                 for (chunk in inputQueue) {
@@ -267,7 +260,7 @@ class RuntimeExternalTerminalSessionAdapter(
             }
         }
 
-        outputJob = scope.launch {
+        outputJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             var exitDelivered = false
             try {
                 client.observeSessionEvents(sessionId).collect { event ->
@@ -324,6 +317,13 @@ class RuntimeExternalTerminalSessionAdapter(
                     scope.launch { cleanup(stopRemote = true) }
                 }
             }
+        }
+
+        try {
+            client.subscribe(sessionId, lastOutputSequence)
+        } catch (failure: Throwable) {
+            cleanup(stopRemote = false)
+            throw failure
         }
 
         return AttachedRuntimeTerminalSession(
