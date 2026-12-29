@@ -31,6 +31,7 @@ class RuntimeInteractiveTerminalRunner(
     private val lifecycleMutex = Mutex()
     private val closeRequested = AtomicBoolean(false)
     private val sessions = ConcurrentHashMap<String, RuntimeShellSession>()
+    private var closed = false
 
     val activeSessionIds: Set<String>
         get() = sessions.keys.toSet()
@@ -67,8 +68,10 @@ class RuntimeInteractiveTerminalRunner(
      * has released its service binding. Safe to call repeatedly.
      */
     suspend fun closeAndJoin() {
-        if (!closeRequested.compareAndSet(false, true) && sessions.isEmpty()) return
+        closeRequested.set(true)
         lifecycleMutex.withLock {
+            if (closed) return@withLock
+            closed = true
             val active = sessions.values.toList()
             sessions.clear()
             var firstFailure: Throwable? = null
@@ -95,6 +98,8 @@ class RuntimeInteractiveTerminalRunner(
         closeScope.launch {
             try {
                 lifecycleMutex.withLock {
+                    if (closed) return@withLock
+                    closed = true
                     val active = sessions.values.toList()
                     sessions.clear()
                     active.forEach { session -> runCatching { session.stop() } }
