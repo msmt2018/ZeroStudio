@@ -5,6 +5,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
+import android.system.Os
 
 enum class RuntimeRootfsInstallStage { DOWNLOADING, DOWNLOADING_CHECKSUM, VERIFYING, EXTRACTING, INITIALIZING, INSTALLED }
 
@@ -173,7 +174,7 @@ class RuntimeRootfsArchiveInstaller(
             onProgress(RuntimeRootfsInstallProgress(stage = RuntimeRootfsInstallStage.INSTALLED))
         } finally {
             if (installationCommitted) {
-                archiveDownloaderFactory(tempDir).cleanup(archiveUrl, checksumUrl)
+                runCatching { archiveDownloaderFactory(tempDir).cleanup(archiveUrl, checksumUrl) }
             }
             stagingDir.deleteRecursively()
             if (installationCommitted) {
@@ -324,8 +325,10 @@ class RuntimeRootfsArchiveInstaller(
             }
             // Replace the journal atomically so a crash observes either the old
             // PREPARED state or the new COMMITTED state, never an absent journal.
-            check(temporary.renameTo(marker)) {
-                "Unable to persist Rootfs activation journal"
+            try {
+                Os.rename(temporary.absolutePath, marker.absolutePath)
+            } catch (failure: Exception) {
+                throw IOException("Unable to atomically persist Rootfs activation journal", failure)
             }
         } finally {
             temporary.delete()
