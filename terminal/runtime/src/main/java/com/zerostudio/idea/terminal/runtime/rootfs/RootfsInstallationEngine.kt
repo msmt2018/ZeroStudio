@@ -104,6 +104,10 @@ class RootfsInstallationEngine(
                 ".zerostudio-apt-bootstrap-ready",
             ).map { File(rootfsDirectory, it) }
             if (rootfsDirectory.isDirectory && readyMarkers.any { it.isFile }) {
+                // Migrate idempotent host/runtime integration files for Rootfs
+                // installations created by the legacy init-glibc-host workflow
+                // before accepting their readiness marker as a recovered install.
+                installer.patchExistingRootfs(rootfsDirectory)
                 val recovered = try {
                     integrityVerifier.verify(rootfsDirectory, request)
                 } catch (_: Exception) {
