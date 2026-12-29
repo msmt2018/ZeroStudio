@@ -151,9 +151,9 @@ class RuntimeExternalTerminalSessionAdapter(
                 }
                 if (stopRemote && !remoteStopped) {
                     runCatching { client.stopSession(sessionId) }
-                    runCatching { client.releaseSessionEvents(sessionId) }
                     remoteStopped = true
                 }
+                runCatching { client.releaseSessionEvents(sessionId) }
                 scope.cancel()
             }
         }
