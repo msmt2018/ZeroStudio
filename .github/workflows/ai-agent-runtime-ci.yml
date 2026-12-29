@@ -6,6 +6,7 @@ on:
       - feat/ai-agent-platform
     paths:
       - "AI Agent/ai-agent-api/**"
+      - "AI Agent/ai-agent-mcp/**"
       - "AI Agent/ai-credential/**"
       - "AI Agent/ai-agent-runtime/**"
       - "AI Agent/ai-agent-planner/**"
@@ -97,6 +98,7 @@ jobs:
         run: |
           ./gradlew \
             :ai-agent:api:compileKotlin \
+            :ai-agent:mcp:compileTestKotlin \
             :ai-agent:credential:compileTestKotlin \
             :ai-agent:chat-model:compileKotlin \
             :ai-agent:chat-runtime:compileKotlin \
@@ -119,6 +121,7 @@ jobs:
         run: |
           ./gradlew \
             :ai-agent:api:test \
+            :ai-agent:mcp:test \
             :ai-agent:credential:test \
             :ai-agent:chat-model:test \
             :ai-agent:chat-runtime:test \
@@ -140,6 +143,7 @@ jobs:
           name: ai-agent-runtime-test-reports
           path: |
             AI Agent/ai-agent-api/build/reports/tests/
+            AI Agent/ai-agent-mcp/build/reports/tests/
             AI Agent/ai-agent-runtime/build/reports/tests/
             AI Agent/ai-agent-planner/build/reports/tests/
             AI Agent/ai-agent-storage-android/build/reports/tests/
@@ -152,6 +156,7 @@ jobs:
             AI Agent/ai-chat-provider-gemini/build/reports/tests/
             AI Agent/ai-chat-provider-vertex/build/reports/tests/
             AI Agent/ai-agent-api/build/test-results/
+            AI Agent/ai-agent-mcp/build/test-results/
             AI Agent/ai-agent-runtime/build/test-results/
             AI Agent/ai-agent-planner/build/test-results/
             AI Agent/ai-agent-storage-android/build/test-results/
