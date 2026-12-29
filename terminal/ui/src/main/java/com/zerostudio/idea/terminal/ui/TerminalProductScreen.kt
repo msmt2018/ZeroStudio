@@ -66,6 +66,10 @@ fun TerminalProductScreen(
 
     var showRootConsent by remember { mutableStateOf(false) }
     val selectedSession = state.selectedSession
+    fun requestNewSession() {
+        if (state.selectedBackendId == "chroot") showRootConsent = true
+        else controller.newSession()
+    }
 
     Column(
         modifier = modifier
@@ -78,7 +82,7 @@ fun TerminalProductScreen(
                 val shift = key.isShiftPressed
                 when {
                     ctrl && shift && key.keyCode == AndroidKeyEvent.KEYCODE_N -> {
-                        controller.newSession()
+                        requestNewSession()
                         true
                     }
                     ctrl && shift && key.keyCode == AndroidKeyEvent.KEYCODE_W -> {
@@ -104,7 +108,7 @@ fun TerminalProductScreen(
         TerminalHeader(
             onBack = onBack,
             sessionCount = state.sessions.size,
-            onNewSession = { controller.newSession() },
+            onNewSession = { requestNewSession() },
         )
 
         when {
