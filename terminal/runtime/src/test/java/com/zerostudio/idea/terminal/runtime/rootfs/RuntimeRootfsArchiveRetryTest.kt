@@ -23,22 +23,17 @@ class RuntimeRootfsArchiveRetryTest {
                 },
                 verifyArchive = { _, _, _ -> },
             )
-            val arguments = mapOf(
-                "root" to "ubuntu",
-                "url" to "https://downloads.example.invalid/ubuntu-rootfs.tar.gz",
-                "backendId" to "proot",
-                "architecture" to "arm64-v8a",
-                "rootAccessConfirmed" to false,
-            )
+            val root = "ubuntu"
+            val url = "https://downloads.example.invalid/ubuntu-rootfs.tar.gz"
 
             repeat(2) {
                 val failure = runCatching {
                     installer.install(
-                        root = arguments.getValue("root"),
-                        url = arguments.getValue("url"),
-                        backendId = arguments.getValue("backendId"),
-                        architecture = arguments.getValue("architecture"),
-                        rootAccessConfirmed = arguments.getValue("rootAccessConfirmed"),
+                        root = root,
+                        url = url,
+                        backendId = "proot",
+                        architecture = "arm64-v8a",
+                        rootAccessConfirmed = false,
                     )
                 }.exceptionOrNull()
                 assertTrue("Corrupt test archive must fail extraction", failure != null)
