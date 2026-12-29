@@ -105,10 +105,12 @@ class RootfsInstallationEngine(
                 RuntimeRootfsBootstrapCoordinator.READY_MARKER,
                 ".zerostudio-apt-bootstrap-ready",
             ).map { File(rootfsDirectory, it) }
-            if (rootfsDirectory.isDirectory && readyMarkers.any(File::isFile)) {
-                val recovered = runCatching {
+            if (rootfsDirectory.isDirectory && readyMarkers.any { it.isFile }) {
+                val recovered = try {
                     integrityVerifier.verify(rootfsDirectory, request)
-                }.getOrNull()
+                } catch (_: Exception) {
+                    null
+                }
                 if (recovered != null) {
                     emit(
                         DeploymentEngineEvent.PhaseChanged(
@@ -128,7 +130,7 @@ class RootfsInstallationEngine(
                             "Recovered initialized Rootfs from disk; archive download and extraction were skipped",
                         ),
                     )
-                    return DeploymentEngineResult.Installed(
+                    return@coroutineScope DeploymentEngineResult.Installed(
                         rootfsPath = rootfsDirectory.absolutePath,
                         verified = true,
                     )
