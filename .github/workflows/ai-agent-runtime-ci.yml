@@ -30,6 +30,7 @@ on:
       - main
     paths:
       - "AI Agent/ai-agent-api/**"
+      - "AI Agent/ai-agent-mcp/**"
       - "AI Agent/ai-credential/**"
       - "AI Agent/ai-agent-runtime/**"
       - "AI Agent/ai-agent-planner/**"
@@ -83,7 +84,9 @@ jobs:
           set -euo pipefail
           sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -n "$sdkmanager"
+          set +o pipefail
           yes | "$sdkmanager" --licenses >/dev/null
+          set -o pipefail
           "$sdkmanager" "platforms;android-37-ext2"
 
       - name: Set up Gradle
