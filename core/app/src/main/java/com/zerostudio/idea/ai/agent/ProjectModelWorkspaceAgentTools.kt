@@ -13,6 +13,7 @@ import com.zerostudio.idea.projects.GradleProject
 import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.projects.IWorkspace
 import com.zerostudio.idea.projects.ModuleProject
+import com.zerostudio.idea.projects.WorkspaceFileAccessLimits
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -176,6 +177,7 @@ class ProjectModelWorkspaceAgentTools(
             properties = buildJsonObject {
                 put("path", stringSchema("Workspace-relative path; empty lists project and module model entries."))
                 put("maxEntries", integerSchema(1, MAX_LIST_ENTRIES))
+                put("maxDepth", integerSchema(0, MAX_DIRECTORY_DEPTH))
             },
         ),
         timeoutMillis = 10_000L,
@@ -189,77 +191,31 @@ class ProjectModelWorkspaceAgentTools(
             val relative = stringArgument(invocation.arguments, "path", "")
             val limit = intArgument(invocation.arguments, "maxEntries", DEFAULT_LIST_ENTRIES)
                 .coerceIn(1, MAX_LIST_ENTRIES)
-            val requested = resolveModelPath(root, relative)
-            val entries = linkedMapOf<String, ProjectEntry>()
-
-            if (requested == root) {
-                allProjectModels(workspace).forEach { project ->
-                    val projectPath = project.projectDir.canonicalFile.toPath()
-                    if (!projectPath.startsWith(root)) return@forEach
-                    val relativeProject = root.relativize(projectPath).toString().replace(File.separatorChar, '/')
-                    val key = relativeProject.ifEmpty { "." }
-                    entries[key] = ProjectEntry(
-                        name = project.name,
-                        path = key,
-                        type = if (project is ModuleProject) "module" else "project",
-                        sizeBytes = null,
-                    )
-                }
-                modules(workspace).forEach { module ->
-                    module.getSourceDirectories().forEach { sourceDirectory ->
-                        val sourcePath = sourceDirectory.canonicalFile.toPath()
-                        if (!sourcePath.startsWith(root)) return@forEach
-                        val key = root.relativize(sourcePath).toString().replace(File.separatorChar, '/')
-                        entries.putIfAbsent(
-                            key,
-                            ProjectEntry(sourceDirectory.name, key, "source_directory", null),
-                        )
-                    }
-                }
-            } else {
-                val module = workspace.findModuleForFile(requested, false)
-                    ?: return failure("PATH_NOT_IN_PROJECT_MODEL")
-                val indexedSources = module.compileJavaSourceClasses.allSources()
-                indexedSources.forEach { source ->
-                    val file = source.file.toFile().canonicalFile.toPath()
-                    if (!file.startsWith(requested) || file == requested) return@forEach
-                    val relativeChild = requested.relativize(file).toString().replace(File.separatorChar, '/')
-                    val firstSegment = relativeChild.substringBefore('/')
-                    if (firstSegment.isEmpty()) return@forEach
-                    val isFile = !relativeChild.contains('/')
-                    val childPath = requested.resolve(firstSegment)
-                    val key = root.relativize(childPath).toString().replace(File.separatorChar, '/')
-                    entries.putIfAbsent(
-                        key,
-                        ProjectEntry(
-                            name = firstSegment,
-                            path = key,
-                            type = if (isFile) "source_file" else "directory",
-                            sizeBytes = if (isFile) file.toFile().length() else null,
-                        ),
-                    )
-                }
-            }
-
-            val selected = entries.values.sortedBy { it.path.lowercase(Locale.ROOT) }.take(limit)
-            val truncated = entries.size > limit
+            val depth = intArgument(invocation.arguments, "maxDepth", 3).coerceIn(0, MAX_DIRECTORY_DEPTH)
+            val listing = workspace.getFileAccess().listDirectory(
+                relativePath = relative,
+                limits = com.zerostudio.idea.projects.WorkspaceFileAccessLimits(
+                    maxDepth = depth,
+                    maxEntries = limit,
+                ),
+            )
             val jsonEntries = buildJsonArray {
-                selected.forEach { entry ->
+                listing.entries.forEach { entry ->
                     add(buildJsonObject {
                         put("name", entry.name)
-                        put("path", entry.path)
-                        put("type", entry.type)
+                        put("path", entry.relativePath)
+                        put("type", entry.kind.name.lowercase(Locale.ROOT))
                         entry.sizeBytes?.let { put("sizeBytes", it) }
                     })
                 }
             }
             val structured = buildJsonObject {
-                put("path", if (requested == root) "" else root.relativize(requested).toString().replace(File.separatorChar, '/'))
+                put("path", listing.relativePath)
                 put("entries", jsonEntries)
-                put("truncated", truncated)
-                put("source", "core.projects")
+                put("truncated", listing.truncated)
+                put("source", "core.projects.IWorkspaceFileAccess")
             }
-            return success(structured.toString(), structured, truncated)
+            return success(structured.toString(), structured, listing.truncated)
         }
     }
 
@@ -282,18 +238,18 @@ class ProjectModelWorkspaceAgentTools(
             root: Path,
         ): AgentToolResult {
             val relative = stringArgument(invocation.arguments, "path")
-            val file = resolveModelPath(root, relative)
-            if (!isModelFile(file, workspace)) return failure("FILE_NOT_IN_PROJECT_MODEL")
-            if (!file.toFile().isFile) return failure("FILE_NOT_FOUND")
-            val bytes = readBounded(file, MAX_FILE_BYTES) ?: return failure("FILE_EXCEEDS_SIZE_LIMIT")
-            val text = bytes.toString(StandardCharsets.UTF_8)
+            val content = workspace.getFileAccess().readTextFile(
+                relativePath = relative,
+                maxBytes = MAX_FILE_BYTES,
+            )
             val structured = buildJsonObject {
-                put("path", root.relativize(file).toString().replace(File.separatorChar, '/'))
-                put("byteLength", bytes.size)
-                put("text", text)
-                put("source", "core.projects.FileManager")
+                put("path", content.relativePath)
+                put("byteLength", content.byteLength)
+                put("text", content.text)
+                put("fromActiveEditor", content.fromActiveEditor)
+                put("source", "core.projects.IWorkspaceFileAccess")
             }
-            return success(text, structured)
+            return success(content.text, structured)
         }
     }
 
@@ -318,64 +274,37 @@ class ProjectModelWorkspaceAgentTools(
             root: Path,
         ): AgentToolResult {
             val query = stringArgument(invocation.arguments, "query").trim()
-            require(query.isNotEmpty() && query.length <= MAX_QUERY_LENGTH) { "INVALID_QUERY" }
             val pathValue = stringArgument(invocation.arguments, "path", "")
-            val searchRoot = if (pathValue.isEmpty()) root else resolveModelPath(root, pathValue)
             val limit = intArgument(invocation.arguments, "maxResults", DEFAULT_SEARCH_RESULTS)
                 .coerceIn(1, MAX_SEARCH_RESULTS)
-            val needle = query.lowercase(Locale.ROOT)
-            val matches = mutableListOf<SearchMatch>()
-            var scannedFiles = 0
-            var scannedBytes = 0L
-            var truncated = false
-
-            modules(workspace).forEach moduleLoop@{ module ->
-                module.compileJavaSourceClasses.allSources().forEach sourceLoop@{ source ->
-                    currentCoroutineContext().ensureActive()
-                    val file = source.file.toFile().canonicalFile.toPath()
-                    if (!file.startsWith(root) || !file.startsWith(searchRoot)) return@sourceLoop
-                    if (scannedFiles >= MAX_SEARCH_FILES || scannedBytes >= MAX_SEARCH_TOTAL_BYTES || matches.size >= limit) {
-                        truncated = true
-                        return@moduleLoop
-                    }
-                    scannedFiles++
-                    val remaining = (MAX_SEARCH_TOTAL_BYTES - scannedBytes).coerceAtLeast(0L).toInt()
-                    val bytes = readBounded(file, minOf(MAX_SEARCH_FILE_BYTES, remaining))
-                    if (bytes == null) {
-                        scannedBytes += minOf(MAX_SEARCH_FILE_BYTES, remaining).toLong()
-                        truncated = true
-                        return@sourceLoop
-                    }
-                    scannedBytes += bytes.size
-                    if (bytes.any { it == 0.toByte() }) return@sourceLoop
-                    val text = bytes.toString(StandardCharsets.UTF_8)
-                    val relative = root.relativize(file).toString().replace(File.separatorChar, '/')
-                    text.lineSequence().forEachIndexed { index, line ->
-                        if (matches.size < limit && line.lowercase(Locale.ROOT).contains(needle)) {
-                            matches += SearchMatch(relative, index + 1, line.take(MAX_PREVIEW_LENGTH))
-                        }
-                    }
-                }
-            }
-
+            val result = workspace.getFileAccess().searchText(
+                query = query,
+                relativePath = pathValue,
+                limits = com.zerostudio.idea.projects.WorkspaceFileAccessLimits(
+                    maxSearchResults = limit,
+                    maxSearchFiles = MAX_SEARCH_FILES,
+                    maxSearchFileBytes = MAX_SEARCH_FILE_BYTES,
+                    maxSearchTotalBytes = MAX_SEARCH_TOTAL_BYTES,
+                ),
+            )
             val jsonMatches = buildJsonArray {
-                matches.forEach { match ->
+                result.matches.forEach { match ->
                     add(buildJsonObject {
-                        put("path", match.path)
-                        put("line", match.line)
+                        put("path", match.relativePath)
+                        put("line", match.lineNumber)
                         put("preview", match.preview)
                     })
                 }
             }
             val structured = buildJsonObject {
-                put("query", query)
+                put("query", result.query)
                 put("matches", jsonMatches)
-                put("scannedFiles", scannedFiles)
-                put("scannedBytes", scannedBytes)
-                put("truncated", truncated || matches.size >= limit)
-                put("source", "core.projects.ModuleProject.compileJavaSourceClasses")
+                put("scannedFiles", result.scannedFiles)
+                put("scannedBytes", result.scannedBytes)
+                put("truncated", result.truncated)
+                put("source", "core.projects.IWorkspaceFileAccess")
             }
-            return success(structured.toString(), structured, truncated || matches.size >= limit)
+            return success(structured.toString(), structured, result.truncated)
         }
     }
 
@@ -392,6 +321,7 @@ class ProjectModelWorkspaceAgentTools(
         const val CAPABILITY_READ = "workspace.read"
         const val MAX_PATH_LENGTH = 4_096
         const val MAX_LIST_ENTRIES = 100
+        const val MAX_DIRECTORY_DEPTH = 8
         const val DEFAULT_LIST_ENTRIES = 50
         const val MAX_FILE_BYTES = 256 * 1024
         const val MAX_QUERY_LENGTH = 200
