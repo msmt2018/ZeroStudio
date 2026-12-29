@@ -184,7 +184,7 @@ private class SdkMcpProtocolConnection(
     override suspend fun listTools(): List<McpRemoteTool> = request {
         val remoteTools = collectPages { cursor ->
             val pageRequest = ListToolsRequest(
-                params = cursor?.let(::PaginatedRequestParams),
+                params = cursor?.let { PaginatedRequestParams(cursor = it) },
             )
             val page = client.listTools(pageRequest)
             page.tools to page.nextCursor
