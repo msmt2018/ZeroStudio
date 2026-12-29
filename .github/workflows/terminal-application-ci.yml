@@ -3,6 +3,7 @@ name: Terminal application APK verification
 on:
   push:
     branches:
+      - main
       - feat/terminal-runtime-core-module
     paths:
       - "terminal/application/**"
