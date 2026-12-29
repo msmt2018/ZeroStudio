@@ -49,7 +49,7 @@ class RuntimeRootfsPatcher {
             if (!Files.isSymbolicLink(entry.toPath())) return@forEach
             val target = runCatching { Files.readSymbolicLink(entry.toPath()).toString() }
                 .getOrNull() ?: return@forEach
-            val normalizedTarget = target.replace('\\\\', '/')
+            val normalizedTarget = target.replace('\\', '/')
             if (!normalizedTarget.contains("/.l2s.") && !normalizedTarget.startsWith(".l2s.")) {
                 return@forEach
             }
@@ -69,9 +69,6 @@ class RuntimeRootfsPatcher {
                     StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.COPY_ATTRIBUTES,
                 )
-                temporary.setReadable(true, false)
-                temporary.setWritable(true, false)
-                temporary.setExecutable(true, false)
                 Files.delete(entry.toPath())
                 if (!temporary.renameTo(entry)) {
                     throw IOException("Unable to normalize legacy PRoot hardlink: $entry")
