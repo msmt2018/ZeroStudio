@@ -34,6 +34,7 @@ class RuntimeRootfsBootstrapScriptsTest {
         assertFalse(script.contains("cmake"))
         assertFalse(script.contains("ninja-build"))
         assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains(".zerostudio-runtime-bootstrap-ready"))
         assertFalse(script.contains("/system/bin/sh"))
     }
 
@@ -50,6 +51,7 @@ class RuntimeRootfsBootstrapScriptsTest {
         assertFalse(script.contains("cmake"))
         assertTrue(script.contains("ld-linux-aarch64.so.1"))
         assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains(".zerostudio-runtime-bootstrap-ready"))
         assertFalse(script.contains("/system/bin/sh"))
     }
 
