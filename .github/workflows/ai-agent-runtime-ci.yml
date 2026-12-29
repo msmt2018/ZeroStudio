@@ -19,6 +19,7 @@ on:
       - "AI Agent/ai-provider-api/**"
       - "AI Agent/ai-chat-provider-*/**"
       - "core/app/src/main/java/com/zerostudio/idea/ai/agent/**"
+      - "core/projects/**"
       - "core/app/src/test/java/com/zerostudio/idea/ai/agent/**"
       - "gradle/**"
       - "build-logic/**"
