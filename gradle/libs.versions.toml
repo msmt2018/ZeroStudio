@@ -681,7 +681,6 @@ androidx-security-crypto = { module = "androidx.security:security-crypto", versi
 androidx-compose-animation = { group = "androidx.compose.animation", name = "animation" }
 # Ktor CIO client (mDNS discovery 心跳/HTTP 用)
 io-ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "io-ktor" }
-io-ktor-client-sse = { module = "io.ktor:ktor-client-sse", version.ref = "io-ktor" }
 # Shizuku 系统级 API 桥接 (Local ADB 通道)
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
