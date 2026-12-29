@@ -63,8 +63,8 @@ class UbuntuBootstrapper : RuntimeRootfsBootstrapper {
           locale-gen en_US.UTF-8 || true
         fi
         mkdir -p /etc/default
-        printf '%s\\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
-        printf '%s\\n' 'ZeroStudio' > /etc/hostname
+        printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
+        printf '%s\n' 'ZeroStudio' > /etc/hostname
         ldconfig
         ldconfig -p >/dev/null
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
@@ -123,8 +123,8 @@ class DebianBootstrapper : RuntimeRootfsBootstrapper {
           locale-gen en_US.UTF-8 || true
         fi
         mkdir -p /etc/default
-        printf '%s\\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
-        printf '%s\\n' 'ZeroStudio' > /etc/hostname
+        printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
+        printf '%s\n' 'ZeroStudio' > /etc/hostname
         ldconfig -p >/dev/null
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
         command -v bash >/dev/null
