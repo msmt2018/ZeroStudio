@@ -152,6 +152,11 @@ class DeploymentStateMachine(
             ),
             DeploymentPhase.DOWNLOADING_ROOTFS to setOf(
                 DeploymentPhase.DOWNLOADING_ROOTFS,
+                DeploymentPhase.DOWNLOADING_CHECKSUM,
+                DeploymentPhase.VERIFYING_ARCHIVE,
+            ),
+            DeploymentPhase.DOWNLOADING_CHECKSUM to setOf(
+                DeploymentPhase.DOWNLOADING_CHECKSUM,
                 DeploymentPhase.VERIFYING_ARCHIVE,
             ),
             DeploymentPhase.VERIFYING_ARCHIVE to setOf(
