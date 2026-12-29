@@ -54,6 +54,7 @@ data class AgentPermissionAuditRecord(
     val decision: AgentPermissionDecision,
     val reasonCode: String,
     val occurredAtEpochMillis: Long,
+    val invocationDigest: String? = null,
 )
 
 class InMemoryAgentPermissionProfileStore(
@@ -108,6 +109,10 @@ class DefaultAgentPermissionGate(
         } else {
             evaluateAgainstProfile(request, profile)
         }
+        val result = decision.result.copy(
+            invocationDigest = decision.result.invocationDigest
+                ?: AgentInvocationDigest.compute(request, decision.result.expiresAtEpochMillis),
+        )
         try {
             audit.record(
                 AgentPermissionAuditRecord(
@@ -117,16 +122,17 @@ class DefaultAgentPermissionGate(
                     workspaceId = request.invocation.workspaceId,
                     requestedCapabilities = request.requestedCapabilities.toSortedSet(),
                     risk = request.descriptor.risk,
-                    decision = decision.result.decision,
+                    decision = result.decision,
                     reasonCode = decision.reasonCode,
                     occurredAtEpochMillis = clock().coerceAtLeast(1L),
+                    invocationDigest = result.invocationDigest,
                 )
             )
         } catch (failure: Throwable) {
-            decision.result.approvalId?.let(pendingApprovals::remove)
+            result.approvalId?.let(pendingApprovals::remove)
             throw failure
         }
-        return decision.result
+        return result
     }
 
     override suspend fun recordApproval(approvalId: String, approved: Boolean, reason: String?) {
@@ -152,6 +158,7 @@ class DefaultAgentPermissionGate(
                         else -> "USER_REJECTED_WITH_REASON"
                     },
                     occurredAtEpochMillis = clock().coerceAtLeast(1L),
+                    invocationDigest = pending.invocationDigest,
                 ),
             )
             pendingApprovals.remove(approvalId, pending)
@@ -200,7 +207,8 @@ class DefaultAgentPermissionGate(
             require(it.isNotBlank()) { "Approval ID factory returned a blank ID" }
         }
         val expiresAt = Math.addExact(clock(), profile.approvalTimeoutMillis)
-        pendingApprovals[approvalId] = PendingApproval(request, expiresAt)
+        val invocationDigest = AgentInvocationDigest.compute(request, expiresAt)
+        pendingApprovals[approvalId] = PendingApproval(request, expiresAt, invocationDigest)
         return Decision(
             AgentPermissionResult(
                 decision = AgentPermissionDecision.REQUIRE_APPROVAL,
@@ -208,6 +216,7 @@ class DefaultAgentPermissionGate(
                 approvalId = approvalId,
                 expiresAtEpochMillis = expiresAt,
                 grantedCapabilities = emptySet(),
+                invocationDigest = invocationDigest,
             ),
             "APPROVAL_REQUIRED",
         )
@@ -221,6 +230,7 @@ class DefaultAgentPermissionGate(
     private data class PendingApproval(
         val request: AgentPermissionRequest,
         val expiresAtEpochMillis: Long,
+        val invocationDigest: String,
     )
 
     private data class Decision(
