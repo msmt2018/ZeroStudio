@@ -315,18 +315,26 @@ class RootfsArchiveDownloader(
                 val start = range.groupValues[1].toLong()
                 val end = range.groupValues[2].toLong()
                 val total = range.groupValues[3].takeIf { it != "*" }?.toLongOrNull()
-                if (start != existingBytes || end < start || (total != null && end != total - 1L)) {
+                if (start != existingBytes || end < start || (total != null && end >= total)) {
                     resetPartial(partial, metadataFile)
                     throw IOException("Rootfs resume Content-Range does not match the saved partial file")
                 }
                 val previousEtag = metadata.getProperty("etag")
                 val previousModified = metadata.getProperty("lastModified")
-                if (previousEtag != null && responseEtag != null && previousEtag != responseEtag ||
-                    previousModified != null && responseLastModified != null &&
-                    previousModified != responseLastModified
+                if (previousEtag != null && previousEtag != responseEtag ||
+                    previousModified != null && previousModified != responseLastModified
                 ) {
                     resetPartial(partial, metadataFile)
                     throw IOException("Rootfs remote resource changed during resumed download")
+                }
+                if (total == null) {
+                    resetPartial(partial, metadataFile)
+                    throw IOException("Rootfs resumed response does not disclose the complete resource length")
+                }
+                val previousTotal = metadata.getProperty("totalBytes")?.toLongOrNull()
+                if (previousTotal != null && previousTotal != total) {
+                    resetPartial(partial, metadataFile)
+                    throw IOException("Rootfs remote resource length changed during resumed download")
                 }
                 val responseLength = connection.contentLengthLong
                 val rangeLength = end - start + 1L
@@ -362,9 +370,14 @@ class RootfsArchiveDownloader(
                     ?.groupValues?.getOrNull(3)?.takeIf { it != "*" }?.toLongOrNull()
             } else null
             val contentLength = connection.contentLengthLong.takeIf { it >= 0L }
+            if (append && rangeTotal == null) {
+                resetPartial(partial, metadataFile)
+                throw IOException("Rootfs resumed response has an unknown total length")
+            }
             val expectedTotal = rangeTotal ?: contentLength?.let { it + offset }
             var received = offset
-            FileOutputStream(partial, append).use { output ->
+            val output = FileOutputStream(partial, append)
+            try {
                 connection.inputStream.use { input ->
                     val buffer = ByteArray(BUFFER_SIZE)
                     while (true) {
@@ -376,7 +389,9 @@ class RootfsArchiveDownloader(
                         onProgress(received, expectedTotal)
                     }
                 }
+            } finally {
                 output.fd.sync()
+                output.close()
             }
             if (expectedTotal != null && received != expectedTotal) {
                 throw IOException("Rootfs download is incomplete: expected $expectedTotal bytes, received $received")
