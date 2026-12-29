@@ -42,12 +42,35 @@ data class RootfsArchiveDownload(
  * transfers are resumed only when the previous response supplied a validator;
  * If-Range prevents bytes from different remote representations being joined.
  */
+interface RootfsArchiveTransfer {
+    fun downloadAndVerify(
+        archiveUrl: String,
+        checksumUrl: String?,
+        archiveFileName: String,
+        expectedSha256: String?,
+        onProgress: (RootfsArchiveTransferProgress) -> Unit = {},
+    ): RootfsArchiveDownload
+}
+
+object RootfsChecksumManifest {
+    fun parseDigest(content: String, archiveFileName: String): String? =
+        content.lineSequence().mapNotNull { raw ->
+            val line = raw.trim()
+            if (line.length < 66) return@mapNotNull null
+            val digest = line.substring(0, 64)
+            if (!Regex("[a-fA-F0-9]{64}").matches(digest)) return@mapNotNull null
+            val listedName = line.substring(64).trim().removePrefix("*").trim()
+                .replace('\\', '/').substringAfterLast('/')
+            digest.takeIf { listedName == archiveFileName }
+        }.firstOrNull()
+}
+
 class RootfsArchiveDownloader(
     private val workspaceDirectory: File,
     private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,
     private val readTimeoutMillis: Int = DEFAULT_READ_TIMEOUT_MILLIS,
-) {
-    fun downloadAndVerify(
+) : RootfsArchiveTransfer {
+    override fun downloadAndVerify(
         archiveUrl: String,
         checksumUrl: String?,
         archiveFileName: String,
