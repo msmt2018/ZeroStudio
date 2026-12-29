@@ -4,6 +4,13 @@ import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
 import com.zerostudio.ai.agent.mcp.McpProtocolConnector
+import com.zerostudio.ai.agent.mcp.McpClientManager
+import com.zerostudio.ai.agent.mcp.McpRemoteResource
+import com.zerostudio.ai.agent.mcp.McpRemotePrompt
+import com.zerostudio.ai.agent.mcp.McpPromptMessage
+import com.zerostudio.ai.chat.context.ContextSensitivity
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.zerostudio.ai.agent.mcp.McpProtocolConnection
 import com.zerostudio.ai.agent.mcp.McpServerConfig
 import com.zerostudio.ai.agent.mcp.McpServerIdentity
@@ -109,21 +116,89 @@ class AgentRuntimeComponentTest {
         override suspend fun callTool(name: String, arguments: JsonObject) =
             McpToolCallResult(content = emptyList())
 
-        override suspend fun listResources() = emptyList<com.zerostudio.ai.agent.mcp.McpRemoteResource>()
+        override suspend fun listResources() = listOf(
+            McpRemoteResource(
+                uri = "file:///workspace/README.md",
+                name = "README",
+                mimeType = "text/markdown",
+            ),
+        )
 
-        override suspend fun readResource(uri: String) = McpResourceReadResult(emptyList())
+        override suspend fun readResource(uri: String) = McpResourceReadResult(
+            contents = listOf(
+                buildJsonObject {
+                    put("type", "text")
+                    put("text", "MCP resource text")
+                },
+            ),
+        )
 
         override suspend fun subscribeResource(uri: String) = Unit
 
         override suspend fun unsubscribeResource(uri: String) = Unit
 
-        override suspend fun listPrompts() = emptyList<com.zerostudio.ai.agent.mcp.McpRemotePrompt>()
+        override suspend fun listPrompts() = listOf(
+            McpRemotePrompt(name = "review", description = "Review a workspace"),
+        )
 
         override suspend fun getPrompt(name: String, arguments: JsonObject) =
-            McpPromptResult(messages = emptyList())
+            McpPromptResult(
+                messages = listOf(
+                    McpPromptMessage(
+                        role = "user",
+                        content = buildJsonObject {
+                            put("type", "text")
+                            put("text", "MCP prompt text")
+                        },
+                    ),
+                ),
+            )
 
         override suspend fun close() {
             closeCount++
+        }
+    }
+
+    @Test
+    fun selectedMcpResourcesAndPromptsBecomeUntrustedContextSources() = runBlocking {
+        val connection = FakeMcpConnection()
+        val manager = McpClientManager(
+            connector = McpProtocolConnector { connection },
+            parentContext = CoroutineScope(SupervisorJob() + Dispatchers.Default).coroutineContext,
+        )
+        val config = McpServerConfig(
+            id = "context-server",
+            displayName = "Context server",
+            transport = McpTransportKind.STDIO,
+            endpoint = "fake-mcp-server",
+        )
+        try {
+            manager.reconcile(listOf(config))
+            val provider = McpAgentContextSourceProvider(
+                manager = manager,
+                resources = listOf(
+                    McpResourceContextSelection(
+                        serverId = config.id,
+                        uri = "file:///workspace/README.md",
+                    ),
+                ),
+                prompts = listOf(
+                    McpPromptContextSelection(
+                        serverId = config.id,
+                        promptName = "review",
+                    ),
+                ),
+            )
+
+            val sources = provider.load()
+            assertEquals(2, sources.size)
+            assertTrue(sources.all { it.trust == com.zerostudio.ai.agent.runtime.AgentContextTrust.TOOL_UNTRUSTED })
+            assertEquals(ContextSensitivity.WORKSPACE, sources.first().sensitivity)
+            assertEquals(ContextSensitivity.PRIVATE, sources.last().sensitivity)
+            assertTrue(sources.first().content.contains("MCP resource text"))
+            assertTrue(sources.last().content.contains("user: MCP prompt text"))
+        } finally {
+            manager.closeAndJoin()
         }
     }
 
