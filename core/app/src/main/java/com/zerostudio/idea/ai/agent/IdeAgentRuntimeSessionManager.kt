@@ -4,10 +4,15 @@ import android.content.Context
 import com.zerostudio.ai.agent.application.AgentApplicationDependencies
 import com.zerostudio.ai.agent.application.AgentRuntimeComponent
 import kotlinx.coroutines.sync.Mutex
+import java.security.MessageDigest
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Owns Agent runtime components for explicit IDE interaction sessions.
+ * Owns isolated Agent runtime components for explicit IDE interaction sessions.
+ *
+ * Each session receives deterministic, session-scoped Room database names. This prevents
+ * independent tool registries from recovering each other's runs and avoids opening multiple
+ * Room instances against the same database files.
  *
  * A session is created only after the host has assembled its authenticated model gateway and
  * complete initial tool set. Recovery runs after [IdeAgentRuntimeFactory] has registered the
@@ -43,6 +48,9 @@ class IdeAgentRuntimeSessionManager(
                 parentScope = parentScope,
                 dependencies = dependencies,
                 workspaceBindings = workspaceBindings,
+                runDatabaseName = sessionDatabaseName(DEFAULT_RUN_DATABASE, sessionId),
+                recoveryDatabaseName = sessionDatabaseName(DEFAULT_RECOVERY_DATABASE, sessionId),
+                permissionDatabaseName = sessionDatabaseName(DEFAULT_PERMISSION_DATABASE, sessionId),
             )
             try {
                 component.recoverAfterToolRegistration()
@@ -60,6 +68,20 @@ class IdeAgentRuntimeSessionManager(
 
     /** Closes every open runtime and permanently rejects further session creation. */
     suspend fun closeAll() = registry.closeAll { component -> component.closeAndJoin() }
+    private fun sessionDatabaseName(baseName: String, sessionId: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(sessionId.toByteArray(Charsets.UTF_8))
+            .take(12)
+            .joinToString("") { byte -> "%02x".format(byte) }
+        val stem = baseName.removeSuffix(".db")
+        return "$stem-$digest.db"
+    }
+
+    private companion object {
+        const val DEFAULT_RUN_DATABASE = "zerostudio-agent-runs.db"
+        const val DEFAULT_RECOVERY_DATABASE = "zerostudio-agent-recovery.db"
+        const val DEFAULT_PERMISSION_DATABASE = "zerostudio-agent-permissions.db"
+    }
 }
 
 /**
