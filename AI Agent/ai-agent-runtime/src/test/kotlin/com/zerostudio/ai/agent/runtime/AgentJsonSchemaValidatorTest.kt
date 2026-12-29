@@ -63,7 +63,7 @@ class AgentJsonSchemaValidatorTest {
               },
               "type": "object",
               "properties": {
-                "config": {"\$ref": "#/$" + "defs/configuration"},
+                "config": {"\$ref": "#/\$defs/configuration"},
                 "mode": {
                   "oneOf": [
                     {"const": "safe"},
