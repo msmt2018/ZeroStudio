@@ -236,8 +236,9 @@ public final class PtyProcess implements AutoCloseable {
         }
 
         try {
-            JNI.close(fileDescriptor);
-        } catch (RuntimeException ignored) {
+            output.close();
+        } catch (IOException ignored) {
+            // FileOutputStream owns and invalidates the shared FileDescriptor.
         }
 
         join(readerThread, CLOSE_TIMEOUT_MILLIS);
