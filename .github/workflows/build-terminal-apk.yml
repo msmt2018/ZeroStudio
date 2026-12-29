@@ -14,6 +14,7 @@ on:
       - "terminal/shell/**"
       - "terminal/proot/**"
       - "core/rootfs-catalog/**"
+      - "editor-core/editor-api/**"
       - "terminal/standalone/**"
       - "gradle/**"
       - "build-logic/**"
