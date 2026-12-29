@@ -38,6 +38,7 @@ import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 
 data class TerminalInstallOption(
     val rootfsId: String,
+    val sourceId: String,
     val title: String,
     val distribution: String,
     val release: String,
@@ -171,6 +172,11 @@ class TerminalUiController(context: Context) : Closeable {
                         archiveUrl = option.archiveUrl,
                         checksumUrl = option.checksumUrl,
                         backendId = "proot",
+                        labels = mapOf(
+                            "owner" to "terminal-ui",
+                            "profile" to option.profile,
+                            "source" to option.sourceId,
+                        ),
                     ),
                 )
                 deploymentObserver?.cancel()
@@ -475,6 +481,7 @@ class TerminalUiController(context: Context) : Closeable {
         ) return null
         return TerminalInstallOption(
             rootfsId = descriptor.rootfsId,
+            sourceId = sourceId,
             title = "${releaseLabel} · ${distribution.replaceFirstChar(Char::uppercase)} · ${profile}",
             distribution = descriptor.distribution,
             release = descriptor.release,
