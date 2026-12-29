@@ -15,6 +15,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.security.MessageDigest
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 /**
  * Publishes tools discovered from one MCP server into the Agent Tool Registry.
@@ -114,7 +116,7 @@ private class McpAgentTool(
         val completeBytes = completeContent.toByteArray(Charsets.UTF_8)
         val truncated = completeBytes.size > MAX_OUTPUT_BYTES
         val boundedContent = if (truncated) {
-            String(completeBytes.copyOf(MAX_OUTPUT_BYTES), Charsets.UTF_8)
+            utf8Prefix(completeBytes, MAX_OUTPUT_BYTES)
         } else {
             completeContent
         }
@@ -139,6 +141,22 @@ private fun normalizedSchema(schema: JsonObject): JsonObject {
 }
 
 private const val MAX_OUTPUT_BYTES = 1024 * 1024
+
+private fun utf8Prefix(bytes: ByteArray, maxBytes: Int): String {
+    var end = maxBytes.coerceIn(0, bytes.size)
+    while (end > 0) {
+        try {
+            return Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes, 0, end))
+                .toString()
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            end--
+        }
+    }
+    return ""
+}
 
 private fun stableId(value: String): String =
     MessageDigest.getInstance("SHA-256")
