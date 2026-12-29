@@ -63,6 +63,7 @@ jobs:
     env:
       ZEROSTUDIO_SKIP_NYX: "true"
       ZEROSTUDIO_SKIP_MAVEN_SIGNING: "true"
+      ANDROID_HOME: "/usr/local/lib/android/sdk"
       GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4g\\ -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
     steps:
       - name: Checkout
@@ -75,14 +76,14 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Install Android SDK platform 37
+      - name: Install Android SDK platform 37 extension 2
+        shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-37"
-      - name: Install Android API 37 platform
-        run: |
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platforms;android-37"
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -n "$sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null
+          "$sdkmanager" "platforms;android-37-ext2"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
