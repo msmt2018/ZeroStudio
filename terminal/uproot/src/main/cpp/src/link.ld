@@ -1,0 +1,55 @@
+/*
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
+/* Linker script for freestanding high-VA static ARM64 tdocker-ulexec.
+ *
+ * - Strictly W^X: separate R E (.trampoline, .text), R (.rodata), R W (.data/.bss)
+ * - 64 KB (0x10000) aligned segments: compatible with both 4 KB and 16 KB page sizes
+ * - High VA (0x6e00000000 / 0x6f00000000): avoids colliding with guest ET_EXEC (0x400000)
+ *   and guest ET_DYN PIE / dynamic linker mappings.
+ */
+
+ENTRY(_start)
+
+PHDRS {
+    text      PT_LOAD      FLAGS(5); /* PF_R | PF_X */
+    ro        PT_LOAD      FLAGS(4); /* PF_R        */
+    data      PT_LOAD      FLAGS(6); /* PF_R | PF_W */
+    tramp     PT_LOAD      FLAGS(5); /* PF_R | PF_X */
+    gnu_stack PT_GNU_STACK FLAGS(6); /* PF_R | PF_W (non-exec stack; avoids READ_IMPLIES_EXEC on Linux < 5.8) */
+}
+
+SECTIONS {
+    . = 0x6e00000000;
+    .text : ALIGN(0x10000) {
+        *(.text._start)
+        *(.text .text.*)
+    } :text
+
+    .rodata : ALIGN(0x10000) {
+        *(.rodata .rodata.*)
+    } :ro
+
+    .data : ALIGN(0x10000) {
+        LONG(0x554C4558); /* ensure non-zero p_filesz for Linux 4.14 elf_map */
+        *(.data .data.*)
+    } :data
+
+    .bss : ALIGN(0x10000) {
+        *(.bss .bss.* COMMON)
+    } :data
+
+    . = 0x6f00000000;
+    .trampoline : ALIGN(0x10000) {
+        KEEP(*(.trampoline))
+    } :tramp
+
+    /DISCARD/ : {
+        *(.comment)
+        *(.note*)
+        *(.eh_frame*)
+    }
+}

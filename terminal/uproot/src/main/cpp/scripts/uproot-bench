@@ -1,0 +1,739 @@
+#!/usr/bin/env sh
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+set -eu
+
+WORK=""
+ROOTFS=""
+OPT_SYSCALL=0
+OPT_PROOT=0
+UPROOT_BIN="${UPROOT_BIN:-}"
+PROOT_BIN=""
+HOST_TRUE=""
+HOST_SH=""
+
+cleanup() {
+    if [ -n "$ROOTFS" ] && [ -d "$ROOTFS/tmp" ]; then
+        rm -rf "$ROOTFS/tmp/.ub_"* 2>/dev/null || true
+    fi
+    if [ -n "$WORK" ] && [ -d "$WORK" ]; then
+        rm -rf "$WORK" 2>/dev/null || true
+    fi
+}
+trap cleanup EXIT INT TERM
+
+usage() {
+    cat <<'EOF'
+uproot-bench - Zero-dependency speed test for uProot
+
+Usage: uproot-bench [options]
+
+Options:
+  -r, --rootfs <dir>   Use existing rootfs (default: reuse Alpine or temp ~3 MB)
+      --syscall        Compile & run optional C syscall microbenchmark
+      --with-proot     Also benchmark PRoot side-by-side (requires proot in PATH)
+  -h, --help           Show this help text
+
+Optional --syscall prerequisites (not installed automatically):
+  Termux:        pkg install clang lld
+  Debian/Ubuntu: sudo apt install clang lld
+  Alpine:        apk add clang lld
+EOF
+    exit 0
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -r|--rootfs)
+            shift
+            [ $# -gt 0 ] || { printf 'error: missing path for -r/--rootfs\n' >&2; exit 1; }
+            ROOTFS="$1"
+            ;;
+        --rootfs=*)
+            ROOTFS="${1#--rootfs=}"
+            ;;
+        --syscall)
+            OPT_SYSCALL=1
+            ;;
+        --with-proot)
+            OPT_PROOT=1
+            ;;
+        -h|--help)
+            usage
+            ;;
+        *)
+            printf 'error: unknown option: %s\n' "$1" >&2
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+detect_arch() {
+    case "$(uname -m)" in
+        aarch64|arm64) printf 'aarch64\n' ;;
+        x86_64|amd64)  printf 'x86_64\n' ;;
+        armv7l|armv8l|armhf) printf 'armv7l\n' ;;
+        *) printf 'unknown\n' ;;
+    esac
+}
+
+find_uproot() {
+    if [ -n "$UPROOT_BIN" ] && [ -x "$UPROOT_BIN" ]; then
+        return 0
+    fi
+    if command -v uproot >/dev/null 2>&1; then
+        UPROOT_BIN="$(command -v uproot)"
+        return 0
+    fi
+    for p in "./uproot" "${PREFIX:-}/bin/uproot" "$HOME/.local/bin/uproot"; do
+        if [ -n "$p" ] && [ -x "$p" ]; then
+            UPROOT_BIN="$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+find_host_bins() {
+    for p in "${PREFIX:-}/bin/sh" "/bin/sh" "/system/bin/sh"; do
+        if [ -n "$p" ] && [ -x "$p" ]; then
+            HOST_SH="$p"
+            break
+        fi
+    done
+    [ -n "$HOST_SH" ] || HOST_SH="/bin/sh"
+
+    for p in "/usr/bin/true" "/bin/true" "${PREFIX:-}/bin/true" "/system/bin/true"; do
+        if [ -n "$p" ] && [ -x "$p" ]; then
+            HOST_TRUE="$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+init_timer() {
+    t_probe="$(date +%s%N 2>/dev/null || true)"
+    case "$t_probe" in
+        ''|*[!0-9]*) t_probe="" ;;
+    esac
+    if [ -n "$t_probe" ] && [ "$(printf '%s' "$t_probe" | wc -c)" -ge 11 ]; then
+        TIMER_MODE="date_ns"
+        return 0
+    fi
+    if command -v python3 >/dev/null 2>&1; then
+        TIMER_MODE="python3"
+        return 0
+    fi
+    if command -v perl >/dev/null 2>&1 && perl -MTime::HiRes=time -e 'exit 0' 2>/dev/null; then
+        TIMER_MODE="perl"
+        return 0
+    fi
+    TIMER_MODE="date_s"
+}
+
+now_ns() {
+    case "$TIMER_MODE" in
+        date_ns) date +%s%N ;;
+        python3) python3 -c 'import time; print(time.monotonic_ns())' ;;
+        perl)    perl -MTime::HiRes=time -e 'printf "%.0f\n", time()*1000000000' ;;
+        *)       printf '%s000000000\n' "$(date +%s)" ;;
+    esac
+}
+
+fmt_ms() {
+    awk -v t0="$1" -v t1="$2" 'BEGIN {
+        ms = (t1 - t0) / 1000000.0;
+        if (ms < 0) ms = 0;
+        if (ms >= 100) printf "%.0fms", ms;
+        else printf "%.1fms", ms;
+    }'
+}
+
+fmt_val() {
+    if [ "$1" = "n/a" ]; then
+        printf 'n/a'
+    else
+        printf '%sms' "$1"
+    fi
+}
+
+find_or_fetch_rootfs() {
+    if [ -n "$ROOTFS" ]; then
+        [ -x "$ROOTFS/bin/sh" ] || { printf 'error: %s lacks /bin/sh\n' "$ROOTFS" >&2; exit 1; }
+        ROOTFS="$(cd "$ROOTFS" && pwd)"
+        return 0
+    fi
+    for cand in \
+        "${UPROOT_DISTRO_DIR:-}/installed-rootfs/alpine" \
+        "${PREFIX:-}/var/lib/uproot-distro/installed-rootfs/alpine" \
+        "${XDG_DATA_HOME:-$HOME/.local/share}/uproot-distro/installed-rootfs/alpine" \
+        "/data/data/com.termux/files/usr/var/lib/uproot-distro/installed-rootfs/alpine"
+    do
+        if [ -n "$cand" ] && [ -x "$cand/bin/sh" ] && [ -e "$cand/bin/busybox" ]; then
+            ROOTFS="$(cd "$cand" && pwd)"
+            return 0
+        fi
+    done
+
+    case "$ARCH" in
+        aarch64) alpine_arch="aarch64" ;;
+        x86_64)  alpine_arch="x86_64" ;;
+        armv7l)  alpine_arch="armv7" ;;
+        *) printf 'error: unsupported architecture for temp Alpine rootfs\n' >&2; exit 1 ;;
+    esac
+
+    base_url="https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/${alpine_arch}/"
+    yaml_file="$WORK/latest.yaml"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "${base_url}latest-releases.yaml" -o "$yaml_file"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "$yaml_file" "${base_url}latest-releases.yaml"
+    else
+        printf 'error: need curl or wget to fetch temp Alpine rootfs (or pass -r <dir>)\n' >&2
+        exit 1
+    fi
+    fname="$(grep -oE "alpine-minirootfs-[0-9.]+-${alpine_arch}\.tar\.gz" "$yaml_file" | head -n 1 || true)"
+    [ -n "$fname" ] || { printf 'error: failed to resolve Alpine minirootfs tarball\n' >&2; exit 1; }
+
+    printf 'Fetching temp Alpine (~3 MB)...\n'
+    tb="$WORK/alpine.tar.gz"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "${base_url}${fname}" -o "$tb"
+    else
+        wget -qO "$tb" "${base_url}${fname}"
+    fi
+    mkdir -p "$WORK/rootfs"
+    (umask 022 && tar -xzf "$tb" -C "$WORK/rootfs" --no-same-owner 2>/dev/null || tar -xzf "$tb" -C "$WORK/rootfs")
+    chmod 0755 "$WORK/rootfs" 2>/dev/null || true
+    mkdir -p "$WORK/rootfs/tmp"
+    chmod 1777 "$WORK/rootfs/tmp" 2>/dev/null || true
+    rm -f "$tb" "$yaml_file"
+    ROOTFS="$WORK/rootfs"
+}
+
+ARCH="$(detect_arch)"
+CC_BIN=""
+LD_FLAG=""
+if [ "$OPT_SYSCALL" -eq 1 ]; then
+    case "$ARCH" in
+        aarch64|x86_64) ;;
+        *) printf 'error: --syscall currently supports aarch64 and x86_64 (use default sh mode on %s)\n' "$ARCH" >&2; exit 1 ;;
+    esac
+    if command -v clang >/dev/null 2>&1; then
+        CC_BIN="clang"
+        if command -v lld >/dev/null 2>&1 || command -v ld.lld >/dev/null 2>&1; then
+            LD_FLAG="-fuse-ld=lld"
+        elif ! command -v ld >/dev/null 2>&1; then
+            printf 'error: --syscall requires a linker (lld or ld) alongside clang.\nInstall first:\n' >&2
+            printf '  Termux:        pkg install clang lld\n' >&2
+            printf '  Debian/Ubuntu: sudo apt install clang lld\n' >&2
+            printf '  Alpine:        apk add clang lld\n' >&2
+            exit 1
+        fi
+    elif command -v gcc >/dev/null 2>&1; then
+        CC_BIN="gcc"
+    fi
+    if [ -z "$CC_BIN" ]; then
+        printf 'error: --syscall requires a C compiler (not installed).\nInstall first:\n' >&2
+        printf '  Termux:        pkg install clang lld\n' >&2
+        printf '  Debian/Ubuntu: sudo apt install clang lld\n' >&2
+        printf '  Alpine:        apk add clang lld\n' >&2
+        exit 1
+    fi
+fi
+
+if ! find_uproot; then
+    if [ "$(uname -n 2>/dev/null || true)" = "uproot" ] || [ -n "${_TDOCKER_CFG_FD:-}" ] || [ -n "${_TDOCKER_BPF:-}" ]; then
+        printf 'error: uproot binary not found (run from host shell, not inside guest).\n' >&2
+        exit 1
+    fi
+    printf 'error: uproot binary not found.\nRun from host shell (not inside guest), or install first:\n  curl -fsSL https://raw.githubusercontent.com/wahyuzero/uproot/main/install.sh | sh\n' >&2
+    exit 1
+fi
+
+if [ "$OPT_PROOT" -eq 1 ]; then
+    PROOT_BIN="$(command -v proot 2>/dev/null || true)"
+    if [ -z "$PROOT_BIN" ] || [ ! -x "$PROOT_BIN" ]; then
+        printf 'error: --with-proot requested, but proot was not found in PATH.\nInstall first:\n' >&2
+        printf '  Termux:        pkg install proot\n' >&2
+        printf '  Debian/Ubuntu: sudo apt install proot\n' >&2
+        exit 1
+    fi
+fi
+
+TMP_BASE="${UPROOT_TMP_DIR:-${TMPDIR:-/tmp}}"
+[ -d "$TMP_BASE" ] || TMP_BASE="/tmp"
+WORK="$(mktemp -d "$TMP_BASE/uproot_bench_XXXXXX")"
+UPPER="$WORK/upper"
+mkdir -p "$UPPER"
+
+init_timer
+find_or_fetch_rootfs
+find_host_bins || true
+mkdir -p "$ROOTFS/tmp" 2>/dev/null || true
+chmod 1777 "$ROOTFS/tmp" 2>/dev/null || true
+
+HOST_TMP_DIR="$WORK"
+if [ -d "$ROOTFS/tmp" ] && (mkdir -p "$ROOTFS/tmp/.ub_probe" 2>/dev/null); then
+    rmdir "$ROOTFS/tmp/.ub_probe" 2>/dev/null || true
+    HOST_TMP_DIR="$ROOTFS/tmp"
+fi
+
+run_uproot() {
+    "$UPROOT_BIN" -r "$ROOTFS" -0 "$@"
+}
+
+run_upper() {
+    rm -rf "$UPPER"
+    mkdir -p "$UPPER"
+    "$UPROOT_BIN" -r "$ROOTFS" -0 --upper="$UPPER" "$@"
+}
+
+run_proot() {
+    if [ -d /dev ]; then
+        env -u LD_PRELOAD PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            "$PROOT_BIN" -w / -b /dev -r "$ROOTFS" -0 "$@"
+    else
+        env -u LD_PRELOAD PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            "$PROOT_BIN" -w / -r "$ROOTFS" -0 "$@"
+    fi
+}
+
+time_cmd() {
+    t0="$(now_ns)"
+    if "$@" >/dev/null 2>&1; then
+        t1="$(now_ns)"
+        fmt_ms "$t0" "$t1"
+    else
+        printf 'n/a'
+    fi
+}
+
+time_boot_uproot() {
+    t0="$(now_ns)"
+    i=0
+    while [ "$i" -lt 10 ]; do
+        run_uproot -- /bin/true >/dev/null 2>&1 || { printf 'n/a'; return 0; }
+        i=$((i + 1))
+    done
+    t1="$(now_ns)"
+    fmt_ms "$t0" "$t1"
+}
+
+time_boot_upper() {
+    rm -rf "$UPPER"
+    mkdir -p "$UPPER"
+    t0="$(now_ns)"
+    i=0
+    while [ "$i" -lt 10 ]; do
+        "$UPROOT_BIN" -r "$ROOTFS" -0 --upper="$UPPER" -- /bin/true >/dev/null 2>&1 || { printf 'n/a'; return 0; }
+        i=$((i + 1))
+    done
+    t1="$(now_ns)"
+    fmt_ms "$t0" "$t1"
+}
+
+time_boot_proot() {
+    t0="$(now_ns)"
+    i=0
+    while [ "$i" -lt 10 ]; do
+        run_proot /bin/true >/dev/null 2>&1 || { printf 'n/a'; return 0; }
+        i=$((i + 1))
+    done
+    t1="$(now_ns)"
+    fmt_ms "$t0" "$t1"
+}
+
+host_spawn_80() {
+    [ -n "$HOST_TRUE" ] || return 1
+    "$HOST_SH" -c 'i=0; while [ $i -lt 80 ]; do "$1"; i=$((i+1)); done' _ "$HOST_TRUE"
+}
+
+host_vfs_1k() {
+    hd="$HOST_TMP_DIR/.ub_hvfs"
+    rm -rf "$hd" && mkdir -p "$hd" && seq 1 1000 | (cd "$hd" && xargs touch) && seq 1 1000 | (cd "$hd" && xargs stat >/dev/null) && rm -rf "$hd"
+}
+
+host_tree_x3() {
+    j=0
+    while [ "$j" -lt 3 ]; do
+        find "$ROOTFS/etc" "$ROOTFS/lib" "$ROOTFS/usr" >/dev/null 2>&1 || true
+        j=$((j + 1))
+    done
+}
+
+host_io_16m() {
+    hf="$HOST_TMP_DIR/.ub_hio"
+    dd if=/dev/zero of="$hf" bs=4096 count=4096 2>/dev/null && sha256sum "$hf" >/dev/null && rm -f "$hf"
+}
+
+guest_spawn_cmd='i=0; while [ $i -lt 80 ]; do /bin/true; i=$((i+1)); done'
+guest_vfs_cmd='d=/tmp/.ub_vfs; rm -rf "$d" && mkdir -p "$d" && seq 1 1000 | (cd "$d" && xargs touch) && seq 1 1000 | (cd "$d" && xargs stat >/dev/null) && rm -rf "$d"'
+guest_tree_cmd='j=0; while [ $j -lt 3 ]; do find /etc /lib /usr >/dev/null 2>&1 || true; j=$((j+1)); done'
+guest_io_cmd='f=/tmp/.ub_io; dd if=/dev/zero of="$f" bs=4096 count=4096 2>/dev/null && sha256sum "$f" >/dev/null && rm -f "$f"'
+
+printf '\nuProot Bench (%s)\n' "$ARCH"
+
+if [ "$OPT_SYSCALL" -eq 0 ]; then
+    run_uproot -- /bin/true >/dev/null 2>&1 || true
+    if [ "$OPT_PROOT" -eq 1 ]; then
+        run_proot /bin/true >/dev/null 2>&1 || true
+    fi
+
+    b_uproot="$(time_boot_uproot)"
+    b_upper="$(time_boot_upper)"
+    [ "$OPT_PROOT" -eq 1 ] && b_proot="$(time_boot_proot)"
+
+    if [ -n "$HOST_TRUE" ]; then
+        s_host="$(time_cmd host_spawn_80)"
+    else
+        s_host="-"
+    fi
+    s_uproot="$(time_cmd run_uproot -- /bin/sh -c "$guest_spawn_cmd")"
+    s_upper="$(time_cmd run_upper -- /bin/sh -c "$guest_spawn_cmd")"
+    [ "$OPT_PROOT" -eq 1 ] && s_proot="$(time_cmd run_proot /bin/sh -c "$guest_spawn_cmd")"
+
+    v_host="$(time_cmd host_vfs_1k)"
+    v_uproot="$(time_cmd run_uproot -- /bin/sh -c "$guest_vfs_cmd")"
+    v_upper="$(time_cmd run_upper -- /bin/sh -c "$guest_vfs_cmd")"
+    [ "$OPT_PROOT" -eq 1 ] && v_proot="$(time_cmd run_proot /bin/sh -c "$guest_vfs_cmd")"
+
+    # Warm kernel dentry/inode cache on $ROOTFS so Host and guest Tree x3 see comparable cache state
+    host_tree_x3 >/dev/null 2>&1 || true
+    t_host="$(time_cmd host_tree_x3)"
+    t_uproot="$(time_cmd run_uproot -- /bin/sh -c "$guest_tree_cmd")"
+    t_upper="$(time_cmd run_upper -- /bin/sh -c "$guest_tree_cmd")"
+    [ "$OPT_PROOT" -eq 1 ] && t_proot="$(time_cmd run_proot /bin/sh -c "$guest_tree_cmd")"
+
+    i_host="$(time_cmd host_io_16m)"
+    i_uproot="$(time_cmd run_uproot -- /bin/sh -c "$guest_io_cmd")"
+    i_upper="$(time_cmd run_upper -- /bin/sh -c "$guest_io_cmd")"
+    [ "$OPT_PROOT" -eq 1 ] && i_proot="$(time_cmd run_proot /bin/sh -c "$guest_io_cmd")"
+
+    if [ "$OPT_PROOT" -eq 1 ]; then
+        printf '\n%-13s %-9s %-9s %-9s %-9s\n' "Workload" "Host" "uProot" "--upper" "PRoot"
+        printf '%-13s %-9s %-9s %-9s %-9s\n' "Boot x10" "-" "$b_uproot" "$b_upper" "$b_proot"
+        printf '%-13s %-9s %-9s %-9s %-9s\n' "Spawn x80" "$s_host" "$s_uproot" "$s_upper" "$s_proot"
+        printf '%-13s %-9s %-9s %-9s %-9s\n' "VFS 1K" "$v_host" "$v_uproot" "$v_upper" "$v_proot"
+        printf '%-13s %-9s %-9s %-9s %-9s\n' "Tree x3" "$t_host" "$t_uproot" "$t_upper" "$t_proot"
+        printf '%-13s %-9s %-9s %-9s %-9s\n' "I/O 16MB" "$i_host" "$i_uproot" "$i_upper" "$i_proot"
+    else
+        printf '\n%-13s %-9s %-9s %-9s\n' "Workload" "Host" "uProot" "--upper"
+        printf '%-13s %-9s %-9s %-9s\n' "Boot x10" "-" "$b_uproot" "$b_upper"
+        printf '%-13s %-9s %-9s %-9s\n' "Spawn x80" "$s_host" "$s_uproot" "$s_upper"
+        printf '%-13s %-9s %-9s %-9s\n' "VFS 1K" "$v_host" "$v_uproot" "$v_upper"
+        printf '%-13s %-9s %-9s %-9s\n' "Tree x3" "$t_host" "$t_uproot" "$t_upper"
+        printf '%-13s %-9s %-9s %-9s\n' "I/O 16MB" "$i_host" "$i_uproot" "$i_upper"
+    fi
+
+    if command -v clang >/dev/null 2>&1 || command -v gcc >/dev/null 2>&1; then
+        printf '\nOptional raw syscall bench: rerun with --syscall\n'
+    else
+        printf '\nOptional raw syscall bench (--syscall) needs a C compiler:\n'
+        printf '  Termux: pkg install clang lld | Debian/Ubuntu: apt install clang lld | Alpine: apk add clang lld\n'
+    fi
+    exit 0
+fi
+
+SRC_C="$WORK/ub_sys.c"
+BIN_SYS="$WORK/ub_sys"
+
+if [ "$ARCH" = "aarch64" ]; then
+cat <<'EOF' > "$SRC_C"
+typedef __UINT64_TYPE__ u64;
+typedef __UINT32_TYPE__ u32;
+typedef __INT64_TYPE__  i64;
+typedef __SIZE_TYPE__   sz_t;
+
+struct k_ts { i64 sec; i64 nsec; };
+struct k_st { u64 d[16]; };
+
+static inline i64 sc6(long nr, long a0, long a1, long a2, long a3, long a4, long a5) {
+    register long x8 __asm__("x8") = nr;
+    register long x0 __asm__("x0") = a0;
+    register long x1 __asm__("x1") = a1;
+    register long x2 __asm__("x2") = a2;
+    register long x3 __asm__("x3") = a3;
+    register long x4 __asm__("x4") = a4;
+    register long x5 __asm__("x5") = a5;
+    __asm__ volatile("svc #0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5) : "memory", "cc");
+    return x0;
+}
+
+static __attribute__((noinline)) long s_getuid(void) {
+    register long x0 __asm__("x0");
+    __asm__ volatile("movz x8, #174\n\tsvc #0\n\t" : "=r"(x0) : : "x8", "memory", "cc");
+    return x0;
+}
+
+static __attribute__((noinline)) long s_getcwd(char *b, sz_t n) {
+    register long x0 __asm__("x0") = (long)b;
+    register long x1 __asm__("x1") = (long)n;
+    __asm__ volatile("movz x8, #17\n\tsvc #0\n\t" : "+r"(x0) : "r"(x1) : "x8", "memory", "cc");
+    return x0;
+}
+
+static __attribute__((noinline)) long s_stat(const char *p, void *st) {
+    register long x0 __asm__("x0") = -100L;
+    register long x1 __asm__("x1") = (long)p;
+    register long x2 __asm__("x2") = (long)st;
+    register long x3 __asm__("x3") = 0L;
+    __asm__ volatile("movz x8, #79\n\tsvc #0\n\t" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3) : "x8", "memory", "cc");
+    return x0;
+}
+
+static __attribute__((noinline)) long s_open(const char *p) {
+    register long x0 __asm__("x0") = -100L;
+    register long x1 __asm__("x1") = (long)p;
+    register long x2 __asm__("x2") = 0x80000L;
+    register long x3 __asm__("x3") = 0L;
+    __asm__ volatile("movz x8, #56\n\tsvc #0\n\t" : "+r"(x0) : "r"(x1), "r"(x2), "r"(x3) : "x8", "memory", "cc");
+    return x0;
+}
+
+static __attribute__((noinline)) long s_close(long fd) {
+    register long x0 __asm__("x0") = fd;
+    __asm__ volatile("movz x8, #57\n\tsvc #0\n\t" : "+r"(x0) : : "x8", "memory", "cc");
+    return x0;
+}
+
+static u64 ns_now(void) {
+    struct k_ts ts;
+    sc6(113L, 1L, (long)&ts, 0, 0, 0, 0);
+    return (u64)ts.sec * 1000000000ULL + (u64)ts.nsec;
+}
+
+static void wr_str(const char *s) {
+    sz_t n = 0;
+    while (s[n]) n++;
+    sc6(64L, 1L, (long)s, (long)n, 0, 0, 0);
+}
+
+static void wr_ms(u64 ns) {
+    char b[32];
+    u64 us = ns / 1000ULL;
+    u64 tenths = (us + 50ULL) / 100ULL;
+    int p = 30;
+    b[31] = '\0';
+    if (tenths >= 1000ULL) {
+        u64 whole = (tenths + 5ULL) / 10ULL;
+        do {
+            b[p--] = (char)('0' + (whole % 10ULL));
+            whole /= 10ULL;
+        } while (whole > 0);
+        wr_str(&b[p + 1]);
+        return;
+    }
+    u64 whole = tenths / 10ULL;
+    u64 frac = tenths % 10ULL;
+    b[p--] = (char)('0' + frac);
+    b[p--] = '.';
+    do {
+        b[p--] = (char)('0' + (whole % 10ULL));
+        whole /= 10ULL;
+    } while (whole > 0);
+    wr_str(&b[p + 1]);
+}
+
+void _start(void) {
+    struct k_st st;
+    char cwd[256];
+    const char *tgt = "/etc/passwd";
+    if (s_stat(tgt, &st) != 0) tgt = "/etc/hosts";
+    if (s_stat(tgt, &st) != 0) tgt = "/bin/sh";
+    if (s_stat(tgt, &st) != 0) tgt = "/system/bin/sh";
+
+    volatile long sink = 0;
+    u64 t0 = ns_now();
+    for (u64 i = 0; i < 100000ULL; i++) sink += s_getuid();
+    u64 d_uid = ns_now() - t0;
+
+    t0 = ns_now();
+    for (u64 i = 0; i < 16384ULL; i++) s_getcwd(cwd, sizeof(cwd));
+    u64 d_cwd = ns_now() - t0;
+
+    t0 = ns_now();
+    for (u64 i = 0; i < 16384ULL; i++) s_stat(tgt, &st);
+    u64 d_stat = ns_now() - t0;
+
+    t0 = ns_now();
+    for (u64 i = 0; i < 16384ULL; i++) {
+        long fd = s_open(tgt);
+        if (fd >= 0) s_close(fd);
+    }
+    u64 d_oc = ns_now() - t0;
+    (void)sink;
+
+    wr_ms(d_uid); wr_str(" ");
+    wr_ms(d_cwd); wr_str(" ");
+    wr_ms(d_stat); wr_str(" ");
+    wr_ms(d_oc); wr_str("\n");
+    sc6(94L, 0, 0, 0, 0, 0, 0);
+    for (;;);
+}
+EOF
+ARCH_FLAGS="-mgeneral-regs-only"
+else
+cat <<'EOF' > "$SRC_C"
+typedef __UINT64_TYPE__ u64;
+typedef __INT64_TYPE__  i64;
+typedef __SIZE_TYPE__   sz_t;
+
+struct k_ts { i64 sec; i64 nsec; };
+struct k_st { u64 d[24]; };
+
+static inline i64 sc6(long nr, long a0, long a1, long a2, long a3, long a4, long a5) {
+    long ret;
+    register long r10 __asm__("r10") = a3;
+    register long r8  __asm__("r8")  = a4;
+    register long r9  __asm__("r9")  = a5;
+    __asm__ volatile("syscall" : "=a"(ret) : "a"(nr), "D"(a0), "S"(a1), "d"(a2), "r"(r10), "r"(r8), "r"(r9) : "rcx", "r11", "memory");
+    return ret;
+}
+
+static __attribute__((noinline)) long s_getuid(void) { return sc6(102L, 0, 0, 0, 0, 0, 0); }
+static __attribute__((noinline)) long s_getcwd(char *b, sz_t n) { return sc6(79L, (long)b, (long)n, 0, 0, 0, 0); }
+static __attribute__((noinline)) long s_stat(const char *p, void *st) { return sc6(262L, -100L, (long)p, (long)st, 0, 0, 0); }
+static __attribute__((noinline)) long s_open(const char *p) { return sc6(257L, -100L, (long)p, 0x80000L, 0, 0, 0); }
+static __attribute__((noinline)) long s_close(long fd) { return sc6(3L, fd, 0, 0, 0, 0, 0); }
+
+static u64 ns_now(void) {
+    struct k_ts ts;
+    sc6(228L, 1L, (long)&ts, 0, 0, 0, 0);
+    return (u64)ts.sec * 1000000000ULL + (u64)ts.nsec;
+}
+
+static void wr_str(const char *s) {
+    sz_t n = 0;
+    while (s[n]) n++;
+    sc6(1L, 1L, (long)s, (long)n, 0, 0, 0);
+}
+
+static void wr_ms(u64 ns) {
+    char b[32];
+    u64 us = ns / 1000ULL;
+    u64 tenths = (us + 50ULL) / 100ULL;
+    int p = 30;
+    b[31] = '\0';
+    if (tenths >= 1000ULL) {
+        u64 whole = (tenths + 5ULL) / 10ULL;
+        do {
+            b[p--] = (char)('0' + (whole % 10ULL));
+            whole /= 10ULL;
+        } while (whole > 0);
+        wr_str(&b[p + 1]);
+        return;
+    }
+    u64 whole = tenths / 10ULL;
+    u64 frac = tenths % 10ULL;
+    b[p--] = (char)('0' + frac);
+    b[p--] = '.';
+    do {
+        b[p--] = (char)('0' + (whole % 10ULL));
+        whole /= 10ULL;
+    } while (whole > 0);
+    wr_str(&b[p + 1]);
+}
+
+void bench_run(void) {
+    struct k_st st;
+    char cwd[256];
+    const char *tgt = "/etc/passwd";
+    if (s_stat(tgt, &st) != 0) tgt = "/etc/hosts";
+    if (s_stat(tgt, &st) != 0) tgt = "/bin/sh";
+    if (s_stat(tgt, &st) != 0) tgt = "/system/bin/sh";
+
+    volatile long sink = 0;
+    u64 t0 = ns_now();
+    for (u64 i = 0; i < 100000ULL; i++) sink += s_getuid();
+    u64 d_uid = ns_now() - t0;
+
+    t0 = ns_now();
+    for (u64 i = 0; i < 16384ULL; i++) s_getcwd(cwd, sizeof(cwd));
+    u64 d_cwd = ns_now() - t0;
+
+    t0 = ns_now();
+    for (u64 i = 0; i < 16384ULL; i++) s_stat(tgt, &st);
+    u64 d_stat = ns_now() - t0;
+
+    t0 = ns_now();
+    for (u64 i = 0; i < 16384ULL; i++) {
+        long fd = s_open(tgt);
+        if (fd >= 0) s_close(fd);
+    }
+    u64 d_oc = ns_now() - t0;
+    (void)sink;
+
+    wr_ms(d_uid); wr_str(" ");
+    wr_ms(d_cwd); wr_str(" ");
+    wr_ms(d_stat); wr_str(" ");
+    wr_ms(d_oc); wr_str("\n");
+    sc6(231L, 0, 0, 0, 0, 0, 0);
+    for (;;);
+}
+
+__attribute__((naked)) void _start(void) {
+    __asm__ volatile("andq $-16, %rsp\n\tcall bench_run\n\t");
+}
+EOF
+ARCH_FLAGS="-mgeneral-regs-only"
+fi
+
+if ! "$CC_BIN" -O2 -nostdlib -ffreestanding -fno-builtin -static $ARCH_FLAGS $LD_FLAG "$SRC_C" -o "$BIN_SYS" 2>"$WORK/cc.err"; then
+    cat "$WORK/cc.err" >&2
+    printf 'error: failed to compile freestanding syscall microbench with %s\n' "$CC_BIN" >&2
+    exit 1
+fi
+chmod 0755 "$BIN_SYS"
+
+res_host="$("$BIN_SYS" 2>/dev/null || printf 'n/a n/a n/a n/a')"
+res_fast="$(run_uproot -b "$WORK:/mnt" -- /mnt/ub_sys 2>/dev/null || printf 'n/a n/a n/a n/a')"
+if [ "$ARCH" = "aarch64" ]; then
+    res_slow="$(run_uproot --no-fast-svc -b "$WORK:/mnt" -- /mnt/ub_sys 2>/dev/null || printf 'n/a n/a n/a n/a')"
+else
+    res_slow=""
+fi
+rm -rf "$UPPER" && mkdir -p "$UPPER"
+res_ovl="$(run_upper -b "$WORK:/mnt" -- /mnt/ub_sys 2>/dev/null || printf 'n/a n/a n/a n/a')"
+if [ "$OPT_PROOT" -eq 1 ]; then
+    res_proot="$(run_proot -b "$WORK:/mnt" /mnt/ub_sys 2>/dev/null || printf 'n/a n/a n/a n/a')"
+fi
+
+set -- $res_host; h1="$(fmt_val "$1")"; h2="$(fmt_val "$2")"; h3="$(fmt_val "$3")"; h4="$(fmt_val "$4")"
+set -- $res_fast; f1="$(fmt_val "$1")"; f2="$(fmt_val "$2")"; f3="$(fmt_val "$3")"; f4="$(fmt_val "$4")"
+set -- $res_ovl;  o1="$(fmt_val "$1")"; o2="$(fmt_val "$2")"; o3="$(fmt_val "$3")"; o4="$(fmt_val "$4")"
+if [ "$OPT_PROOT" -eq 1 ]; then
+    set -- $res_proot; p1="$(fmt_val "$1")"; p2="$(fmt_val "$2")"; p3="$(fmt_val "$3")"; p4="$(fmt_val "$4")"
+fi
+
+if [ -n "$res_slow" ] && [ "$OPT_PROOT" -eq 1 ]; then
+    set -- $res_slow; s1="$(fmt_val "$1")"; s2="$(fmt_val "$2")"; s3="$(fmt_val "$3")"; s4="$(fmt_val "$4")"
+    printf '\n%-11s %-8s %-8s %-9s %-8s %-9s\n' "Syscall" "Host" "uProot" "no-fast" "--upper" "PRoot"
+    printf '%-11s %-8s %-8s %-9s %-8s %-9s\n' "uid 100K"  "$h1" "$f1" "$s1" "$o1" "$p1"
+    printf '%-11s %-8s %-8s %-9s %-8s %-9s\n' "cwd 16K"   "$h2" "$f2" "$s2" "$o2" "$p2"
+    printf '%-11s %-8s %-8s %-9s %-8s %-9s\n' "stat 16K"  "$h3" "$f3" "$s3" "$o3" "$p3"
+    printf '%-11s %-8s %-8s %-9s %-8s %-9s\n' "open 16K"  "$h4" "$f4" "$s4" "$o4" "$p4"
+elif [ -n "$res_slow" ]; then
+    set -- $res_slow; s1="$(fmt_val "$1")"; s2="$(fmt_val "$2")"; s3="$(fmt_val "$3")"; s4="$(fmt_val "$4")"
+    printf '\n%-11s %-8s %-8s %-9s %-8s\n' "Syscall" "Host" "uProot" "no-fast" "--upper"
+    printf '%-11s %-8s %-8s %-9s %-8s\n' "uid 100K"  "$h1" "$f1" "$s1" "$o1"
+    printf '%-11s %-8s %-8s %-9s %-8s\n' "cwd 16K"   "$h2" "$f2" "$s2" "$o2"
+    printf '%-11s %-8s %-8s %-9s %-8s\n' "stat 16K"  "$h3" "$f3" "$s3" "$o3"
+    printf '%-11s %-8s %-8s %-9s %-8s\n' "open 16K"  "$h4" "$f4" "$s4" "$o4"
+elif [ "$OPT_PROOT" -eq 1 ]; then
+    printf '\n%-11s %-9s %-9s %-9s %-9s\n' "Syscall" "Host" "uProot" "--upper" "PRoot"
+    printf '%-11s %-9s %-9s %-9s %-9s\n' "uid 100K"  "$h1" "$f1" "$o1" "$p1"
+    printf '%-11s %-9s %-9s %-9s %-9s\n' "cwd 16K"   "$h2" "$f2" "$o2" "$p2"
+    printf '%-11s %-9s %-9s %-9s %-9s\n' "stat 16K"  "$h3" "$f3" "$o3" "$p3"
+    printf '%-11s %-9s %-9s %-9s %-9s\n' "open 16K"  "$h4" "$f4" "$o4" "$p4"
+else
+    printf '\n%-11s %-9s %-9s %-9s\n' "Syscall" "Host" "uProot" "--upper"
+    printf '%-11s %-9s %-9s %-9s\n' "uid 100K"  "$h1" "$f1" "$o1"
+    printf '%-11s %-9s %-9s %-9s\n' "cwd 16K"   "$h2" "$f2" "$o2"
+    printf '%-11s %-9s %-9s %-9s\n' "stat 16K"  "$h3" "$f3" "$o3"
+    printf '%-11s %-9s %-9s %-9s\n' "open 16K"  "$h4" "$f4" "$o4"
+fi

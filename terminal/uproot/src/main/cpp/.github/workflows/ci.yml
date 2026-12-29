@@ -1,0 +1,166 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm make curl
+
+      - name: Multi-arch 0-warning build & aarch64 binary checks
+        run: |
+          set -euo pipefail
+          for arch in x86_64 armv7l aarch64; do
+            echo "=== Building ARCH=${arch} ==="
+            make clean
+            make ARCH="${arch}" 2>&1 | tee "/tmp/build_${arch}.log"
+            if grep -qiE '(^|[^A-Za-z0-9_])warning:' "/tmp/build_${arch}.log"; then
+              echo "ERROR: compiler warning(s) detected for ARCH=${arch}" >&2
+              exit 1
+            fi
+            test -x ./uproot
+            if [ "${arch}" = "aarch64" ]; then
+              summary="$(llvm-objdump -d ./uproot | awk '
+                /^[ \t]*[0-9a-f]+:[ \t]+[0-9a-f]+[ \t]+/ {
+                  total++;
+                  sub(/^[ \t]*[0-9a-f]+:[ \t]+[0-9a-f]+[ \t]+/, "");
+                  sub(/<[^>]*>/, "");
+                  sub(/\/\/.*/, "");
+                  if ($0 ~ /(^|[^A-Za-z0-9_])([vqdshb][0-9]+|fmov|fadd|fsub|fmul|fdiv|fcmp|scvtf|ucvtf|fcvtzs|ld1|st1|dup|ins|umov|smov|movi)([^A-Za-z0-9_]|$)/) {
+                    neon++;
+                  }
+                }
+                END { printf "TOTAL_INSNS=%d NEON_FP_INSNS=%d\n", total+0, neon+0; }
+              ')"
+              echo "aarch64 check: ${summary}"
+              total="$(echo "${summary}" | sed -n 's/.*TOTAL_INSNS=\([0-9]*\).*/\1/p')"
+              neon="$(echo "${summary}" | sed -n 's/.*NEON_FP_INSNS=\([0-9]*\).*/\1/p')"
+              test "${total}" -gt 1000
+              test "${neon}" -eq 0
+
+              x28_summary="$(llvm-objdump -d ./uproot | awk '
+                function parse_num(s,    i, c, v, n, h) {
+                  gsub(/^[ \t#+-]+/, "", s);
+                  sub(/[^0-9a-fA-FxX].*$/, "", s);
+                  if (s ~ /^0[xX]/) {
+                    s = tolower(substr(s, 3));
+                    v = 0; n = length(s);
+                    for (i = 1; i <= n; i++) {
+                      c = substr(s, i, 1);
+                      h = index("0123456789abcdef", c) - 1;
+                      if (h < 0) break;
+                      v = v * 16 + h;
+                    }
+                    return v;
+                  }
+                  return s + 0;
+                }
+                /^[0-9a-fA-F]+ <[^>]+>:/ {
+                  fn = $2;
+                  gsub(/[<>:]/, "", fn);
+                  in_pro = 0;
+                  pro_n = 0;
+                  if (fn == "sigsys_handler") {
+                    seen_sigsys = 1;
+                    in_pro = 1;
+                  } else if (fn == "vnet_on_exchange_shadow") {
+                    seen_vnet = 1;
+                    in_pro = 1;
+                  }
+                  next;
+                }
+                /^[ \t]*[0-9a-fA-F]+:[ \t]+[0-9a-fA-F]+[ \t]+/ {
+                  line = $0;
+                  sub(/^[ \t]*[0-9a-fA-F]+:[ \t]+[0-9a-fA-F]+[ \t]+/, "", line);
+                  sub(/<[^>]*>/, "", line);
+                  sub(/\/\/.*/, "", line);
+                  if (line ~ /(^|[^A-Za-z0-9_])[wx]28([^A-Za-z0-9_]|$)/) {
+                    if (fn == "ulexec_jump_guest" || fn == "raw_clone_trampoline") {
+                      x28_allowed++;
+                    } else {
+                      x28_bad++;
+                    }
+                  }
+                  if (in_pro) {
+                    pro_n++;
+                    if (pro_n > 16 || line ~ /^[ \t]*(b(\.[a-z]+)?|bl|br|blr|cbz|cbnz|tbz|tbnz|ret)[ \t]/) {
+                      in_pro = 0;
+                    } else if (line ~ /^[ \t]*sub[ \t]+sp,[ \t]*sp,[ \t]*#/) {
+                      imm_s = line;
+                      sub(/^.*#[ \t]*/, "", imm_s);
+                      v = parse_num(imm_s);
+                      if (line ~ /lsl[ \t]+#12/) v *= 4096;
+                      frame[fn] += v;
+                    } else if (line ~ /\[sp,[ \t]*#-/) {
+                      if (line ~ /\]!/) {
+                        imm_s = line;
+                        sub(/^.*#-/, "", imm_s);
+                        frame[fn] += parse_num(imm_s);
+                      }
+                    }
+                  }
+                }
+                END {
+                  printf "X28_ALLOWED=%d X28_BAD=%d SEEN_SIGSYS=%d SIGSYS_FRAME=%d SEEN_VNET=%d VNET_EXCH_FRAME=%d\n",
+                    x28_allowed+0, x28_bad+0, seen_sigsys+0, frame["sigsys_handler"]+0,
+                    seen_vnet+0, frame["vnet_on_exchange_shadow"]+0;
+                }
+              ')"
+              echo "aarch64 x28/frames check: ${x28_summary}"
+              test "$(echo "${x28_summary}" | sed -n 's/.*X28_BAD=\([0-9]*\).*/\1/p')" -eq 0
+              sigsys_frame="$(echo "${x28_summary}" | sed -n 's/.*SIGSYS_FRAME=\([0-9]*\).*/\1/p')"
+              vnet_frame="$(echo "${x28_summary}"   | sed -n 's/.*VNET_EXCH_FRAME=\([0-9]*\).*/\1/p')"
+              test "${sigsys_frame}" -gt 0 -a "${sigsys_frame}" -le 168
+              test "${vnet_frame}" -gt 0 -a "${vnet_frame}" -le 256
+            fi
+          done
+
+      - name: Build & verify 3-arch prebuilt binaries
+        run: |
+          set -euo pipefail
+          make prebuilt
+          for arch in aarch64 x86_64 armv7l; do
+            test -x "prebuilt/${arch}/uproot"
+            ls -lh "prebuilt/${arch}/uproot"
+          done
+
+      - name: Native x86_64 smoke check (CLI, OverlayFS, installer)
+        run: |
+          set -euo pipefail
+          make clean
+          make ARCH=x86_64
+          ./uproot --version
+          sh -n install.sh
+          sh -n scripts/uproot-bench
+          bash -n scripts/uproot-distro
+
+          mkdir -p /tmp/alpine-x86_64 /tmp/ovl_ci /tmp/ci_prefix
+          curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/alpine-minirootfs-3.21.3-x86_64.tar.gz" \
+            -o /tmp/alpine-minirootfs-3.21.3-x86_64.tar.gz
+          tar -xzf /tmp/alpine-minirootfs-3.21.3-x86_64.tar.gz -C /tmp/alpine-x86_64 --no-same-owner
+
+          ./uproot -r /tmp/alpine-x86_64 -i 0:0 --upper=/tmp/ovl_ci -- \
+            sh -c 'id -u | grep -qx 0 && echo ci_ok > /etc/ci_probe && cat /etc/ci_probe'
+          ./uproot -r /tmp/alpine-x86_64 -i 1000:1001 sh -c 'id -u; id -g' | tr '\n' ':' | grep -qx '1000:1001:'
+          UPROOT_BIN="$PWD/uproot" ./scripts/uproot-bench --help >/dev/null
+          UPROOT_BIN="$PWD/uproot" ./scripts/uproot-bench -r /tmp/alpine-x86_64
+          UPROOT_BIN="$PWD/uproot" ./scripts/uproot-bench -r /tmp/alpine-x86_64 --syscall
+          ./install.sh --prefix /tmp/ci_prefix
+          /tmp/ci_prefix/bin/uproot --version
+          /tmp/ci_prefix/bin/uproot-distro --help >/dev/null
+          ./install.sh --prefix /tmp/ci_prefix --uninstall

@@ -1,0 +1,28 @@
+# Compiled binaries & build intermediates
+/uproot
+src/*.o
+src/build/
+build/
+prebuilt/
+dist/
+
+# GPU sidecar build outputs
+gpu/uproot-gpud
+gpu/*.so
+gpu/*.so.*
+gpu/tests/test_tahap1_transport
+gpu/tests/test_tahap2_gles_wsi
+
+# Local test rootfs directories & overlays
+*-rootfs/
+/alpine-rootfs/
+/debian-rootfs/
+ovl*/
+*.tmp
+
+# Editor & OS noise
+*.swp
+*.swo
+*~
+.DS_Store
+__pycache__/

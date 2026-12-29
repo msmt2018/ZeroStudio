@@ -1,0 +1,3018 @@
+#!/usr/bin/env bash
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# uproot-distro — Friendly distro manager & demo launcher powered by uProot.
+# Familiar proot-distro UX (list / install / login / run / remove / status)
+# with Android/Termux-safe unpacking and instant --ephemeral OverlayFS mode.
+
+set -euo pipefail
+
+VERSION="0.3.4"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# ---------------------------------------------------------------------------
+# Colors & UI helpers (auto-disabled when non-TTY or NO_COLOR is set)
+# ---------------------------------------------------------------------------
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    C_RESET=$'\033[0m'
+    C_BOLD=$'\033[1m'
+    C_DIM=$'\033[2m'
+    C_RED=$'\033[31m'
+    C_GREEN=$'\033[32m'
+    C_YELLOW=$'\033[33m'
+    C_BLUE=$'\033[34m'
+    C_CYAN=$'\033[36m'
+else
+    C_RESET="" C_BOLD="" C_DIM="" C_RED="" C_GREEN="" C_YELLOW="" C_BLUE="" C_CYAN=""
+fi
+
+info()  { printf '%s[uproot-distro]%s %s\n' "${C_CYAN}${C_BOLD}" "${C_RESET}" "$*"; }
+ok()    { printf '%s[ok]%s %s\n'           "${C_GREEN}${C_BOLD}" "${C_RESET}" "$*"; }
+warn()  { printf '%s[warn]%s %s\n'         "${C_YELLOW}${C_BOLD}" "${C_RESET}" "$*" >&2; }
+die()   { printf '%s[error]%s %s\n'        "${C_RED}${C_BOLD}" "${C_RESET}" "$*" >&2; exit 1; }
+step()  { printf '%s==>%s %s\n'            "${C_BLUE}${C_BOLD}" "${C_RESET}" "$*"; }
+
+# ---------------------------------------------------------------------------
+# Environment & paths
+# ---------------------------------------------------------------------------
+is_termux() {
+    if [ -n "${TERMUX_VERSION:-}" ] || [ -n "${TERMUX__PREFIX:-}" ] || [ -n "${TERMUX_APP__PACKAGE_NAME:-}" ]; then
+        return 0
+    fi
+    if [ -n "${PREFIX:-}" ] && [ -d "${PREFIX}/var/lib" ]; then
+        case "${PREFIX}" in
+            *com.termux*|/data/data/*/files/usr*|/data/user/*/files/usr*) return 0 ;;
+        esac
+    fi
+    return 1
+}
+
+TERMUX_EFFECTIVE_PREFIX="${PREFIX:-${TERMUX__PREFIX:-}}"
+if [ -n "${UPROOT_DISTRO_DIR:-}" ]; then
+    DATA_DIR="${UPROOT_DISTRO_DIR}"
+elif is_termux && [ -n "${TERMUX_EFFECTIVE_PREFIX}" ]; then
+    DATA_DIR="${TERMUX_EFFECTIVE_PREFIX}/var/lib/uproot-distro"
+elif is_termux && [ -n "${TERMUX_APP__DATA_DIR:-}" ]; then
+    DATA_DIR="${TERMUX_APP__DATA_DIR}/files/usr/var/lib/uproot-distro"
+else
+    DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}/uproot-distro"
+fi
+
+ROOTFS_BASE="${DATA_DIR}/installed-rootfs"
+CACHE_DIR="${DATA_DIR}/dlcache"
+PROOT_DISTRO_DIRS=()
+add_pd_dir() {
+    local d="$1" canon existing
+    [ -n "$d" ] && [ -d "$d" ] || return 0
+    canon="$(CDPATH= cd -- "$d" 2>/dev/null && pwd -P)" || return 0
+    for existing in "${PROOT_DISTRO_DIRS[@]+"${PROOT_DISTRO_DIRS[@]}"}"; do
+        local ex_canon
+        ex_canon="$(CDPATH= cd -- "$existing" 2>/dev/null && pwd -P)" || continue
+        [ "$ex_canon" = "$canon" ] && return 0
+    done
+    PROOT_DISTRO_DIRS+=("$d")
+}
+add_pd_base() {
+    local b="$1"
+    [ -n "$b" ] || return 0
+    add_pd_dir "${b}/containers"
+    add_pd_dir "${b}/installed-rootfs"
+}
+
+if [ -n "${UPROOT_PROOT_DISTRO_DIR:-${PROOT_DISTRO_DIR:-}}" ]; then
+    _pd_ovr="${UPROOT_PROOT_DISTRO_DIR:-${PROOT_DISTRO_DIR:-}}"
+    add_pd_base "$_pd_ovr"
+    add_pd_dir "$_pd_ovr"
+fi
+[ -n "${TERMUX_EFFECTIVE_PREFIX}" ] && add_pd_base "${TERMUX_EFFECTIVE_PREFIX}/var/lib/proot-distro"
+[ -n "${TERMUX_APP__DATA_DIR:-}" ] && add_pd_base "${TERMUX_APP__DATA_DIR}/files/usr/var/lib/proot-distro"
+add_pd_base "${XDG_DATA_HOME:-${HOME}/.local/share}/proot-distro"
+add_pd_base "/data/data/com.termux/files/usr/var/lib/proot-distro"
+
+find_uproot_bin() {
+    if [ -n "${UPROOT_BIN:-}" ] && [ -x "${UPROOT_BIN}" ]; then
+        printf '%s\n' "${UPROOT_BIN}"
+        return 0
+    fi
+    if [ -x "${SCRIPT_DIR}/uproot" ]; then
+        printf '%s\n' "${SCRIPT_DIR}/uproot"
+        return 0
+    fi
+    if [ -x "${SCRIPT_DIR}/../uproot" ]; then
+        printf '%s\n' "$(cd "${SCRIPT_DIR}/.." && pwd)/uproot"
+        return 0
+    fi
+    if command -v uproot >/dev/null 2>&1; then
+        command -v uproot
+        return 0
+    fi
+    return 1
+}
+
+detect_arch() {
+    local m
+    m="$(uname -m)"
+    case "$m" in
+        aarch64|arm64) printf 'aarch64\n' ;;
+        x86_64|amd64)  printf 'x86_64\n'  ;;
+        armv7l|armv8l|armhf) printf 'armv7l\n' ;;
+        *) die "Unsupported CPU architecture: ${m} (supported: aarch64, x86_64, armv7l)" ;;
+    esac
+}
+
+arch_to_lxc() {
+    case "$1" in
+        aarch64) printf 'arm64\n' ;;
+        x86_64)  printf 'amd64\n' ;;
+        armv7l)  printf 'armhf\n' ;;
+    esac
+}
+
+# ---------------------------------------------------------------------------
+# Curated Debian-family & Quick-Demo Distro Catalog
+# Format: alias | display_name | provider | spec | note
+# ---------------------------------------------------------------------------
+CATALOG=(
+    "debian|Debian 12 (Bookworm)|lxc|debian/bookworm|Stable LTS (recommended baseline)"
+    "debian-trixie|Debian 13 (Trixie)|lxc|debian/trixie|Modern Debian toolchain"
+    "ubuntu|Ubuntu 24.04 LTS (Noble)|lxc|ubuntu/noble|Standard Ubuntu LTS"
+    "ubuntu-26|Ubuntu 26.04 LTS (Resolute)|lxc|ubuntu/resolute|GLIBC 2.43 + Rust uutils showcase"
+    "kali|Kali Linux Rolling|lxc|kali/current|GLIBC 2.43 security & pentest distro"
+    "alpine|Alpine Linux 3.21|alpine|3.21|Ultra-light ~3 MB 5-second demo"
+)
+
+lookup_catalog() {
+    local target="$1"
+    local entry alias
+    for entry in "${CATALOG[@]}"; do
+        alias="${entry%%|*}"
+        if [ "$alias" = "$target" ]; then
+            printf '%s\n' "$entry"
+            return 0
+        fi
+    done
+    return 1
+}
+
+is_valid_alias() {
+    local a="$1"
+    [ -n "$a" ] || return 1
+    [ "$a" != "." ] && [ "$a" != ".." ] || return 1
+    case "$a" in
+        [ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789]*) ;;
+        *) return 1 ;;
+    esac
+    case "$a" in
+        *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-]*) return 1 ;;
+    esac
+    return 0
+}
+
+validate_alias() {
+    local a="$1"
+    if ! is_valid_alias "$a"; then
+        die "Invalid distro alias '${a}': must match ^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    fi
+}
+
+canonical_dir_path() {
+    local d="$1"
+    [ -n "$d" ] && [ -d "$d" ] || return 1
+    (CDPATH= cd -P -- "$d" 2>/dev/null && pwd -P)
+}
+
+is_path_within_dir() {
+    local child="$1"
+    local base="$2"
+    [ -n "$child" ] && [ -n "$base" ] || return 1
+    if [ "$base" = "/" ]; then
+        case "$child" in
+            /*) return 0 ;;
+            *)  return 1 ;;
+        esac
+    fi
+    while [ "${#base}" -gt 1 ] && [ "${base%/}" != "$base" ]; do
+        base="${base%/}"
+    done
+    [ "$child" = "$base" ] && return 0
+    case "$child" in
+        "${base}/"*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+is_strict_subpath() {
+    local child="$1"
+    local base="$2"
+    [ -n "$child" ] && [ -n "$base" ] || return 1
+    while [ "${#base}" -gt 1 ] && [ "${base%/}" != "$base" ]; do
+        base="${base%/}"
+    done
+    [ "$child" != "$base" ] || return 1
+    is_path_within_dir "$child" "$base"
+}
+
+ensure_safe_rootfs_dir() {
+    local dest="$1"
+    local rel_dir="${2:-}"
+    local create_flag="${3:-0}"
+
+    [ -n "$dest" ] && [ -d "$dest" ] && [ ! -L "$dest" ] || return 1
+    local dest_real
+    dest_real="$(canonical_dir_path "$dest")" || return 1
+
+    while [ "${rel_dir#/}" != "$rel_dir" ]; do rel_dir="${rel_dir#/}"; done
+    while [ "${rel_dir%/}" != "$rel_dir" ]; do rel_dir="${rel_dir%/}"; done
+    [ -n "$rel_dir" ] || return 0
+
+    local cur="$dest_real"
+    local old_ifs="$IFS"
+    local -a parts=()
+    IFS='/' read -r -a parts <<< "$rel_dir"
+    IFS="$old_ifs"
+
+    local comp next_p real_p
+    for comp in "${parts[@]}"; do
+        [ -n "$comp" ] && [ "$comp" != "." ] || continue
+        [ "$comp" != ".." ] || return 1
+        next_p="${cur}/${comp}"
+        if [ -L "$next_p" ]; then
+            [ -d "$next_p" ] || return 1
+            real_p="$(canonical_dir_path "$next_p")" || return 1
+            is_path_within_dir "$real_p" "$dest_real" || return 1
+            cur="$real_p"
+        elif [ -d "$next_p" ]; then
+            real_p="$(canonical_dir_path "$next_p")" || return 1
+            is_path_within_dir "$real_p" "$dest_real" || return 1
+            cur="$real_p"
+        elif [ -e "$next_p" ]; then
+            return 1
+        else
+            if [ "$create_flag" -eq 1 ]; then
+                mkdir -- "$next_p" || return 1
+                cur="$next_p"
+            else
+                return 1
+            fi
+        fi
+    done
+    return 0
+}
+
+ensure_safe_rootfs_path() {
+    local dest="$1"
+    local rel_path="$2"
+    local create_parents="${3:-0}"
+
+    while [ "${rel_path#/}" != "$rel_path" ]; do rel_path="${rel_path#/}"; done
+    [ -n "$rel_path" ] || return 1
+
+    local rel_dir="" leaf="$rel_path"
+    case "$rel_path" in
+        */*)
+            rel_dir="${rel_path%/*}"
+            leaf="${rel_path##*/}"
+            ;;
+    esac
+    [ -n "$leaf" ] && [ "$leaf" != "." ] && [ "$leaf" != ".." ] || return 1
+
+    if [ -n "$rel_dir" ]; then
+        ensure_safe_rootfs_dir "$dest" "$rel_dir" "$create_parents" || return 1
+    else
+        [ -d "$dest" ] && [ ! -L "$dest" ] || return 1
+    fi
+
+    local target="${dest}/${rel_path}"
+    if [ -L "$target" ]; then
+        rm -f -- "$target" || return 1
+    fi
+    return 0
+}
+
+write_rootfs_file_atomic() {
+    local dest="$1"
+    local rel_path="$2"
+    local mode="${3:-0644}"
+    ensure_safe_rootfs_path "$dest" "$rel_path" 1 || return 1
+    local target="${dest}/${rel_path}"
+    local tmp="${target}.tmp.$$"
+    rm -f -- "$tmp"
+    cat > "$tmp" || { rm -f -- "$tmp"; return 1; }
+    chmod "$mode" "$tmp" 2>/dev/null || true
+    mv -f -- "$tmp" "$target"
+}
+
+append_rootfs_line_atomic() {
+    local dest="$1"
+    local rel_path="$2"
+    local line="$3"
+    local mode="${4:-0644}"
+    ensure_safe_rootfs_path "$dest" "$rel_path" 1 || return 1
+    local target="${dest}/${rel_path}"
+    local tmp="${target}.tmp.$$"
+    rm -f -- "$tmp"
+    if [ -f "$target" ] && [ ! -L "$target" ]; then
+        cat -- "$target" > "$tmp" || { rm -f -- "$tmp"; return 1; }
+        if [ -s "$tmp" ] && [ "$(tail -c 1 "$tmp" | wc -l)" -eq 0 ]; then
+            printf '\n' >> "$tmp"
+        fi
+    fi
+    printf '%s\n' "$line" >> "$tmp" || { rm -f -- "$tmp"; return 1; }
+    chmod "$mode" "$tmp" 2>/dev/null || true
+    mv -f -- "$tmp" "$target"
+}
+
+safe_make_tree_writable() {
+    local dir="$1"
+    [ -n "$dir" ] && [ -d "$dir" ] && [ ! -L "$dir" ] || return 0
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$dir" <<'PYEOF' 2>/dev/null || true
+import os, stat, sys
+root = sys.argv[1]
+if os.path.islink(root) or not os.path.isdir(root):
+    sys.exit(0)
+try:
+    st = os.lstat(root)
+    os.chmod(root, stat.S_IMODE(st.st_mode) | 0o700)
+except OSError:
+    pass
+for cur, dirs, files in os.walk(root, topdown=True, followlinks=False):
+    for d in dirs:
+        p = os.path.join(cur, d)
+        if not os.path.islink(p):
+            try:
+                st = os.lstat(p)
+                os.chmod(p, stat.S_IMODE(st.st_mode) | 0o700)
+            except OSError:
+                pass
+    for f in files:
+        p = os.path.join(cur, f)
+        if not os.path.islink(p):
+            try:
+                st = os.lstat(p)
+                os.chmod(p, stat.S_IMODE(st.st_mode) | 0o200)
+            except OSError:
+                pass
+PYEOF
+    elif command -v find >/dev/null 2>&1; then
+        find "$dir" -type d ! -type l -exec chmod u+rwx -- {} \; 2>/dev/null || true
+        find "$dir" ! -type l -exec chmod u+w -- {} + 2>/dev/null || true
+    else
+        chmod -R u+w -- "$dir" 2>/dev/null || true
+    fi
+}
+
+resolve_proot_distro_rootfs() {
+    local alias="$1"
+    is_valid_alias "$alias" || return 1
+    [ "${#PROOT_DISTRO_DIRS[@]}" -gt 0 ] || return 1
+    local base
+    for base in "${PROOT_DISTRO_DIRS[@]}"; do
+        if [ -d "${base}/${alias}/rootfs/etc" ] || [ -d "${base}/${alias}/rootfs/usr" ]; then
+            printf '%s\n' "${base}/${alias}/rootfs"
+            return 0
+        fi
+        if [ -d "${base}/${alias}/etc" ]; then
+            printf '%s\n' "${base}/${alias}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+resolve_rootfs_dir() {
+    local alias="$1"
+    local prefer_pd="${2:-0}"
+    is_valid_alias "$alias" || return 1
+    if [ "$prefer_pd" -eq 1 ]; then
+        resolve_proot_distro_rootfs "$alias" && return 0
+    fi
+    if [ -d "${ROOTFS_BASE}/${alias}" ]; then
+        printf '%s\n' "${ROOTFS_BASE}/${alias}"
+        return 0
+    fi
+    return 1
+}
+
+# ---------------------------------------------------------------------------
+# Help & Usage
+# ---------------------------------------------------------------------------
+print_help() {
+    cat <<EOF
+${C_BOLD}uproot-distro ${VERSION}${C_RESET} — Fast, rootless Linux distro launcher powered by ${C_CYAN}uProot${C_RESET}
+
+${C_BOLD}Usage:${C_RESET}
+  uproot-distro <command> [options]
+
+${C_BOLD}Commands:${C_RESET}
+  ${C_GREEN}list${C_RESET}                          List available & installed distros
+  ${C_GREEN}install${C_RESET} <distro> [opts]       Download & unpack a distro (Android/Termux-safe)
+  ${C_GREEN}login${C_RESET}   <distro> [opts] [-- cmd]
+                                Start an interactive shell (or command) in <distro>
+  ${C_GREEN}run${C_RESET}     <distro> [opts] -- <cmd...>
+                                Run a one-shot command inside <distro>
+  ${C_GREEN}remove${C_RESET}  <distro> [-y]         Delete an installed distro rootfs
+  ${C_GREEN}status${C_RESET}                        Show uProot binary, kernel, and storage diagnostics
+  ${C_GREEN}help${C_RESET}                          Show this help text
+
+${C_BOLD}Install Options:${C_RESET}
+  --minimal                     Keep upstream minimal repos (default)
+  --complete, --full            Enable full distro repos (non-free/backports/universe/community)
+  --profile <minimal|complete>  Select repository profile (default: minimal)
+  --force, -f                   Reinstall even if already installed
+
+${C_BOLD}Login / Run Options:${C_RESET}
+  --user <uid[:gid]>            Run as virtual uid[:gid] (default: root / -0)
+  --bind <src[:dst[:ro]]>       Bind host path into guest (repeatable)
+  --env <KEY=VAL>               Set environment variable inside guest (repeatable)
+  --workdir <dir>               Initial working directory (default: /root)
+  --hostname <name>             Set guest hostname (default: <distro>)
+  --kernel <release|uts>        Spoof kernel release (-k)
+  --upper <dir>                 Writable OverlayFS upperdir over rootfs
+  --ephemeral                   Disposable OverlayFS sandbox (auto-cleaned on exit!)
+  --shared-tmp                  Bind host TMPDIR into guest /tmp
+  --gpu[=<mode>]                Enable GPU acceleration (auto/gles/memfd/drm/venus/turnip/panvk/off)
+  --isolated                    Do not bind host storage (/sdcard) automatically
+  --no-kill-on-exit             Keep background processes alive after exit
+  --from-proot-distro           Boot an existing Termux proot-distro rootfs directly
+
+${C_BOLD}Quick Start (Debian-family demo):${C_RESET}
+  uproot-distro list
+  uproot-distro install debian                # minimal repos (default)
+  uproot-distro install debian --complete     # + non-free, firmware & backports
+  uproot-distro login debian
+  uproot-distro login debian --ephemeral -- bash -c 'cat /etc/os-release && id'
+EOF
+}
+
+# ---------------------------------------------------------------------------
+# Safe Unpacker (handles Android SELinux hardlink denial, Termux umask 0077,
+# broken 127.0.0.53 DNS, UTF-8 C.UTF-8 locale, /etc/hosts, & policy-rc.d)
+# ---------------------------------------------------------------------------
+unpack_rootfs_safe() {
+    local archive="$1"
+    local dest="$2"
+    local alias_name="${3:-uproot}"
+    umask 0022
+    if [ -L "$dest" ]; then
+        warn "Refusing to unpack into symlink destination: ${dest}"
+        return 1
+    fi
+    mkdir -p "$dest"
+
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$archive" "$dest" <<'PYEOF' || return 1
+import os, shutil, stat, sys, tarfile
+
+os.umask(0o022)
+archive, dest = sys.argv[1], sys.argv[2]
+if os.path.islink(dest):
+    raise RuntimeError(f"destination must not be a symlink: {dest}")
+dest_real = os.path.realpath(dest)
+deferred_links = []
+deferred_dirs = []
+
+def is_within(path, base):
+    return path == base or path.startswith(base + os.sep)
+
+def safe_join(base, name):
+    if "\x00" in name:
+        raise RuntimeError(f"invalid NUL in member name: {name!r}")
+    raw = name.lstrip("/")
+    if not raw or raw == ".":
+        return base
+    parts = [p for p in raw.split("/") if p and p != "."]
+    if any(p == ".." for p in parts):
+        raise RuntimeError(f"path traversal in member name: {name}")
+    if not parts:
+        return base
+    full = os.path.normpath(os.path.join(base, *parts))
+    if not is_within(full, base):
+        raise RuntimeError(f"path escapes rootfs: {name}")
+    return full
+
+def check_existing_ancestors(base, target, member_name):
+    rel = os.path.relpath(target, base)
+    if rel == "." or rel == ".." or rel.startswith(".." + os.sep):
+        raise RuntimeError(f"path escapes rootfs: {member_name}")
+    cur = base
+    for comp in rel.split(os.sep)[:-1]:
+        cur = os.path.join(cur, comp)
+        if not os.path.lexists(cur):
+            break
+        real_cur = os.path.realpath(cur)
+        if not is_within(real_cur, base) or os.path.islink(real_cur):
+            raise RuntimeError(f"path traverses symlink escaping rootfs: {member_name}")
+        cur = real_cur
+
+def ensure_safe_parent(base, target, member_name):
+    rel = os.path.relpath(target, base)
+    if rel == "." or rel == ".." or rel.startswith(".." + os.sep):
+        raise RuntimeError(f"path escapes rootfs: {member_name}")
+    parts = rel.split(os.sep)
+    cur = base
+    for comp in parts[:-1]:
+        cur = os.path.join(cur, comp)
+        if os.path.lexists(cur):
+            real_cur = os.path.realpath(cur)
+            if not is_within(real_cur, base) or os.path.islink(real_cur):
+                raise RuntimeError(f"path traverses symlink escaping rootfs: {member_name}")
+            if os.path.islink(cur):
+                if os.path.lexists(real_cur) and not os.path.isdir(real_cur):
+                    raise RuntimeError(f"symlink parent is not a directory: {member_name}")
+                os.makedirs(real_cur, exist_ok=True)
+            elif not os.path.isdir(cur):
+                raise RuntimeError(f"non-directory parent component: {member_name}")
+            cur = real_cur
+        else:
+            os.mkdir(cur, 0o755)
+    parent = os.path.dirname(target)
+    parent_real = os.path.realpath(parent)
+    if not is_within(parent_real, base) or os.path.islink(parent_real):
+        raise RuntimeError(f"parent escapes rootfs: {member_name}")
+    return parent_real
+
+def remove_existing_target(base, target, parent_real):
+    if not os.path.lexists(target):
+        return
+    if os.path.isdir(target) and not os.path.islink(target):
+        real_t = os.path.realpath(target)
+        if not is_within(real_t, base) or real_t == base:
+            raise RuntimeError(f"refusing rmtree outside rootfs: {target}")
+        shutil.rmtree(target)
+    else:
+        try:
+            os.unlink(target)
+        except PermissionError:
+            if not os.path.islink(parent_real) and is_within(parent_real, base):
+                os.chmod(parent_real, 0o755)
+            os.unlink(target)
+
+with tarfile.open(archive, "r:*") as tf:
+    for m in tf.getmembers():
+        target = safe_join(dest_real, m.name)
+        if m.isdev() or m.isfifo():
+            if target != dest_real:
+                check_existing_ancestors(dest_real, target, m.name)
+            continue
+        if target == dest_real:
+            continue
+        parent_real = ensure_safe_parent(dest_real, target, m.name)
+        safe_target = os.path.join(parent_real, os.path.basename(target))
+        if not is_within(safe_target, dest_real) or safe_target == dest_real:
+            raise RuntimeError(f"resolved target escapes rootfs: {m.name}")
+
+        if m.isdir():
+            if os.path.lexists(safe_target):
+                if os.path.islink(safe_target):
+                    real_t = os.path.realpath(safe_target)
+                    if not is_within(real_t, dest_real) or os.path.islink(real_t):
+                        raise RuntimeError(f"directory member collides with escaping symlink: {m.name}")
+                    if os.path.lexists(real_t) and not os.path.isdir(real_t):
+                        raise RuntimeError(f"directory member collides with non-directory symlink target: {m.name}")
+                    os.makedirs(real_t, exist_ok=True)
+                elif not os.path.isdir(safe_target):
+                    remove_existing_target(dest_real, safe_target, parent_real)
+                    os.mkdir(safe_target, 0o755)
+                    deferred_dirs.append((safe_target, m.mode & 0o7777))
+                else:
+                    deferred_dirs.append((safe_target, m.mode & 0o7777))
+            else:
+                os.mkdir(safe_target, 0o755)
+                deferred_dirs.append((safe_target, m.mode & 0o7777))
+        elif m.issym():
+            remove_existing_target(dest_real, safe_target, parent_real)
+            os.symlink(m.linkname, safe_target)
+        elif m.islnk():
+            src_join = safe_join(dest_real, m.linkname)
+            if src_join == dest_real:
+                raise RuntimeError(f"invalid hardlink target: {m.linkname}")
+            deferred_links.append((src_join, target, m.mode & 0o7777, m.name, m.linkname))
+        elif m.isfile():
+            remove_existing_target(dest_real, safe_target, parent_real)
+            src = tf.extractfile(m)
+            if src is not None:
+                mode = (m.mode & 0o7777) or 0o644
+                fd = os.open(safe_target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                with src, os.fdopen(fd, "wb") as out:
+                    shutil.copyfileobj(src, out, 65536)
+                    out.flush()
+                    try:
+                        os.fchmod(out.fileno(), mode)
+                    except OSError:
+                        try:
+                            os.fchmod(out.fileno(), mode & 0o777)
+                        except OSError:
+                            pass
+
+# Materialize hardlinks safely (Android/Termux lacks or denies os.link())
+for src_p, dst_p, mode, m_name, l_name in deferred_links:
+    check_existing_ancestors(dest_real, src_p, l_name)
+    src_parent_real = os.path.realpath(os.path.dirname(src_p))
+    if not is_within(src_parent_real, dest_real) or os.path.islink(src_parent_real):
+        raise RuntimeError(f"hardlink source parent escapes rootfs: {l_name}")
+    safe_src = os.path.join(src_parent_real, os.path.basename(src_p))
+
+    dst_parent_real = ensure_safe_parent(dest_real, dst_p, m_name)
+    safe_dst = os.path.join(dst_parent_real, os.path.basename(dst_p))
+    if not is_within(safe_dst, dest_real) or safe_dst == dest_real:
+        raise RuntimeError(f"hardlink target escapes rootfs: {m_name}")
+
+    if not os.path.lexists(safe_src):
+        continue
+    if os.path.islink(safe_src):
+        remove_existing_target(dest_real, safe_dst, dst_parent_real)
+        os.symlink(os.readlink(safe_src), safe_dst)
+    else:
+        src_real = os.path.realpath(safe_src)
+        if not is_within(src_real, dest_real) or os.path.islink(src_real):
+            raise RuntimeError(f"hardlink source escapes rootfs: {l_name}")
+        if not os.path.isfile(src_real):
+            continue
+        remove_existing_target(dest_real, safe_dst, dst_parent_real)
+        linked = False
+        if hasattr(os, "link"):
+            try:
+                os.link(src_real, safe_dst)
+                linked = True
+            except OSError:
+                pass
+        if not linked:
+            fd = os.open(safe_dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with open(src_real, "rb") as src_fh, os.fdopen(fd, "wb") as out_fh:
+                shutil.copyfileobj(src_fh, out_fh, 65536)
+                out_fh.flush()
+                if mode:
+                    try:
+                        os.fchmod(out_fh.fileno(), mode & 0o777)
+                    except OSError:
+                        pass
+
+# Apply directory permissions deepest-first, ensuring owner rwx for rootless tools
+for dpath, dmode in sorted(deferred_dirs, key=lambda x: len(x[0]), reverse=True):
+    if os.path.islink(dpath):
+        continue
+    if not is_within(os.path.realpath(dpath), dest_real):
+        continue
+    try:
+        os.chmod(dpath, (dmode & 0o777) | 0o700)
+    except OSError:
+        pass
+
+os.chmod(dest_real, 0o755)
+PYEOF
+    else
+        if is_termux; then
+            warn "python3 not found; falling back to tar. If hardlink unpack fails on Android, run: pkg install python"
+        else
+            warn "python3 not found; falling back to tar."
+        fi
+        # Pre-flight tarball listing scan to block path traversal and symlink-escape members
+        local is_gnu_tar=0 tar_ver=""
+        tar_ver="$(tar --version 2>&1 || true)"
+        case "$tar_ver" in
+            *[Gg][Nn][Uu]*[Tt][Aa][Rr]*) is_gnu_tar=1 ;;
+        esac
+        if ! tar -tvf "$archive" | UPROOT_TAR_GNU="$is_gnu_tar" awk '
+            function norm_rel(p,   n, a, i, out) {
+                sub(/^\/+/, "", p)
+                sub(/\/+$/, "", p)
+                if (p == "" || p == ".") return ""
+                n = split(p, a, "/")
+                out = ""
+                for (i = 1; i <= n; i++) {
+                    if (a[i] == "" || a[i] == ".") continue
+                    if (a[i] == "..") return "__ESCAPE__"
+                    out = (out == "" ? a[i] : out "/" a[i])
+                }
+                return out
+            }
+            function parent_of(p,   i) {
+                i = length(p)
+                while (i > 0 && substr(p, i, 1) != "/") i--
+                if (i <= 1) return ""
+                return substr(p, 1, i - 1)
+            }
+            function resolve_rel(base, tgt,   combined, n, a, i, depth, st, out) {
+                if (substr(tgt, 1, 1) == "/") return "__ESCAPE__"
+                combined = (base == "" ? tgt : base "/" tgt)
+                n = split(combined, a, "/")
+                depth = 0
+                for (i = 1; i <= n; i++) {
+                    if (a[i] == "" || a[i] == ".") continue
+                    if (a[i] == "..") {
+                        depth--
+                        if (depth < 0) return "__ESCAPE__"
+                    } else {
+                        depth++
+                        st[depth] = a[i]
+                    }
+                }
+                out = ""
+                for (i = 1; i <= depth; i++) {
+                    out = (out == "" ? st[i] : out "/" st[i])
+                }
+                return out
+            }
+            function check_path_symlinks(p_in, check_leaf,   cur, hops, n, a, i, pref, limit, replaced, resolved, tail, j) {
+                if (p_in == "") return 0
+                cur = p_in
+                for (hops = 0; hops < 16; hops++) {
+                    n = split(cur, a, "/")
+                    limit = (check_leaf ? n : n - 1)
+                    if (limit < 1) return 0
+                    pref = ""
+                    replaced = 0
+                    for (i = 1; i <= limit; i++) {
+                        pref = (pref == "" ? a[i] : pref "/" a[i])
+                        if (pref in sym) {
+                            resolved = resolve_rel(parent_of(pref), sym[pref])
+                            if (resolved == "__ESCAPE__") return 1
+                            tail = ""
+                            for (j = i + 1; j <= n; j++) {
+                                tail = (tail == "" ? a[j] : tail "/" a[j])
+                            }
+                            if (resolved == "") cur = tail
+                            else if (tail == "") cur = resolved
+                            else cur = resolved "/" tail
+                            replaced = 1
+                            break
+                        }
+                    }
+                    if (!replaced) return 0
+                    if (cur == "") return 0
+                }
+                return 1
+            }
+            BEGIN {
+                bad = 0
+                max_ts = 16
+                gnu_tar = ("UPROOT_TAR_GNU" in ENVIRON ? (ENVIRON["UPROOT_TAR_GNU"] == "1") : 1)
+            }
+            {
+                line = $0
+                sub(/\r$/, "", line)
+                if (line == "") next
+                mtype = substr(line, 1, 1)
+                if (match(line, /^[^ \t]+[ \t]+[^ \t]+\/[^ \t]+[ \t]+([0-9]+|[0-9]+,[ \t]*[0-9]+)[ \t]+(-?[0-9]+-[0-9][0-9]-[0-9][0-9][ \t]+[0-9][0-9]:[0-9][0-9](:[0-9][0-9](\.[0-9]+)?)?|-?[0-9]+(\.[0-9]+)?) /)) {
+                    after = RSTART + RLENGTH
+                    if (gnu_tar) {
+                        head = substr(line, 1, RLENGTH - 1)
+                        match(head, /^[^ \t]+[ \t]+[^ \t]+\/[^ \t]+[ \t]+([0-9]+|[0-9]+,[ \t]*[0-9]+)[ \t]+/)
+                        ts_len = length(head) - RLENGTH
+                        if (ts_len > max_ts) max_ts = ts_len
+                        pad = max_ts - ts_len
+                        if (pad > 0) {
+                            if (after + pad - 1 > length(line)) { bad = 1; exit 1 }
+                            if (substr(line, after, pad) !~ /^ +$/) { bad = 1; exit 1 }
+                            after += pad
+                        }
+                    }
+                } else if (match(line, /^[^ \t]+[ \t]+[0-9]+[ \t]+[^ \t]+[ \t]+[^ \t]+[ \t]+([0-9]+|[0-9]+,[ \t]*[0-9]+)[ \t]+[A-Z][a-z][a-z][ \t]+[0-9][0-9]?[ \t]+([0-9][0-9]:[0-9][0-9]|[0-9][0-9][0-9][0-9]) /)) {
+                    after = RSTART + RLENGTH
+                } else {
+                    bad = 1
+                    exit 1
+                }
+                if (after > length(line)) {
+                    bad = 1
+                    exit 1
+                }
+                rest = substr(line, after)
+                if (mtype == "l") {
+                    idx = index(rest, " -> ")
+                    if (idx <= 1) { bad = 1; exit 1 }
+                    mtgt = (idx + 4 <= length(rest)) ? substr(rest, idx + 4) : ""
+                    if (index(mtgt, " -> ") > 0) { bad = 1; exit 1 }
+                    mpath = substr(rest, 1, idx - 1)
+                    np = norm_rel(mpath)
+                    if (np == "__ESCAPE__") { bad = 1; exit 1 }
+                    if (check_path_symlinks(np, 0)) { bad = 1; exit 1 }
+                    if (np != "") {
+                        if (!(np in sym) || resolve_rel(parent_of(np), sym[np]) != "__ESCAPE__") {
+                            sym[np] = mtgt
+                        }
+                    }
+                } else if (mtype == "h") {
+                    idx = index(rest, " link to ")
+                    if (idx <= 1) { bad = 1; exit 1 }
+                    mtgt = (idx + 9 <= length(rest)) ? substr(rest, idx + 9) : ""
+                    if (index(mtgt, " link to ") > 0) { bad = 1; exit 1 }
+                    mpath = substr(rest, 1, idx - 1)
+                    if (substr(mtgt, 1, 1) == "/") { bad = 1; exit 1 }
+                    np = norm_rel(mpath)
+                    nt = norm_rel(mtgt)
+                    if (np == "__ESCAPE__" || nt == "__ESCAPE__" || nt == "") { bad = 1; exit 1 }
+                    if (check_path_symlinks(np, 0) || check_path_symlinks(nt, 1)) { bad = 1; exit 1 }
+                } else if (mtype == "d") {
+                    np = norm_rel(rest)
+                    if (np == "__ESCAPE__") { bad = 1; exit 1 }
+                    if (check_path_symlinks(np, 1)) { bad = 1; exit 1 }
+                } else {
+                    np = norm_rel(rest)
+                    if (np == "__ESCAPE__") { bad = 1; exit 1 }
+                    if (check_path_symlinks(np, 0)) { bad = 1; exit 1 }
+                }
+            }
+            END { exit bad }
+        '; then
+            warn "Refusing unsafe archive with path traversal, ambiguous link entry, unparseable listing, or escaping symlink member: ${archive}"
+            return 1
+        fi
+        local -a tar_args=(--no-same-owner)
+        if tar --help 2>&1 | grep -q -- '--delay-directory-restore'; then
+            tar_args+=(--delay-directory-restore)
+        fi
+        tar "${tar_args[@]}" -xf "$archive" -C "$dest" \
+            --exclude='./dev/*' --exclude='dev/*' || return 1
+        [ ! -L "$dest" ] || return 1
+        chmod 0755 "$dest"
+    fi
+
+    fixup_rootfs_hygiene "$dest" "$alias_name"
+}
+
+# ---------------------------------------------------------------------------
+# Post-unpack Distro Hygiene (DNS, /etc/hostname, /etc/hosts, /etc/machine-id,
+# UTF-8 locale, policy-rc.d, and traversable base directories)
+# ---------------------------------------------------------------------------
+generate_machine_id() {
+    local mid=""
+    if command -v python3 >/dev/null 2>&1; then
+        mid="$(python3 -c 'import os; print(os.urandom(16).hex())' 2>/dev/null || true)"
+    fi
+    case "$mid" in *[!0-9a-f]*) mid="" ;; esac
+    if [ "${#mid}" -ne 32 ] && [ -r /proc/sys/kernel/random/uuid ]; then
+        mid="$(tr -dc '0-9a-fA-F' < /proc/sys/kernel/random/uuid 2>/dev/null | tr 'A-F' 'a-f' || true)"
+        mid="${mid:0:32}"
+    fi
+    case "$mid" in *[!0-9a-f]*) mid="" ;; esac
+    if [ "${#mid}" -ne 32 ] && [ -r /dev/urandom ] && command -v od >/dev/null 2>&1; then
+        mid="$(od -An -tx1 -N16 /dev/urandom 2>/dev/null | tr -dc '0-9a-fA-F' | tr 'A-F' 'a-f' || true)"
+        mid="${mid:0:32}"
+    fi
+    case "$mid" in *[!0-9a-f]*) mid="" ;; esac
+    if [ "${#mid}" -ne 32 ]; then
+        local now_s
+        now_s="$(date +%s 2>/dev/null || printf '0')"
+        case "$now_s" in *[!0-9]*) now_s="0" ;; esac
+        mid="$(printf '%08x%08x%08x%08x' \
+            "$$" "$now_s" \
+            "$((RANDOM * 65536 + RANDOM))" "$((RANDOM * 65536 + RANDOM))")"
+        mid="${mid:0:32}"
+    fi
+    printf '%s\n' "$mid"
+}
+
+fixup_rootfs_hygiene() {
+    local dest="$1"
+    local alias_name="${2:-uproot}"
+
+    if ! ensure_safe_rootfs_dir "$dest" "etc" 1; then
+        warn "Refusing rootfs hygiene fixup: '${dest}/etc' is unsafe or escapes rootfs"
+        return 1
+    fi
+    chmod u+w "${dest}/etc" 2>/dev/null || true
+
+    # 1. Fix broken systemd-resolved stub (127.0.0.53), missing, symlinked, or 0600 /etc/resolv.conf
+    if ensure_safe_rootfs_path "$dest" "etc/resolv.conf" 1; then
+        local resolv="${dest}/etc/resolv.conf"
+        if [ ! -f "$resolv" ] || [ ! -s "$resolv" ] || grep -q '127\.0\.0\.53' "$resolv" 2>/dev/null; then
+            write_rootfs_file_atomic "$dest" "etc/resolv.conf" 0644 <<'DNS'
+nameserver 8.8.8.8
+nameserver 1.1.1.1
+DNS
+        else
+            chmod 0644 "$resolv" 2>/dev/null || true
+        fi
+    fi
+
+    # 2. Fix /etc/hostname (replace missing, symlinked, empty, LXC_NAME, or localhost placeholders)
+    if ensure_safe_rootfs_path "$dest" "etc/hostname" 1; then
+        local hostname_file="${dest}/etc/hostname"
+        local cur_hostname=""
+        if [ -f "$hostname_file" ] && [ ! -L "$hostname_file" ]; then
+            cur_hostname="$(tr -d ' \t\r\n' < "$hostname_file" 2>/dev/null || true)"
+        fi
+        if [ ! -f "$hostname_file" ] || [ -z "$cur_hostname" ] || \
+           [ "$cur_hostname" = "LXC_NAME" ] || [ "$cur_hostname" = "localhost" ] || \
+           [ "$cur_hostname" = "localhost.localdomain" ] || \
+           grep -Fq 'LXC_NAME' "$hostname_file" 2>/dev/null; then
+            printf '%s\n' "${alias_name}" | write_rootfs_file_atomic "$dest" "etc/hostname" 0644
+        else
+            chmod 0644 "$hostname_file" 2>/dev/null || true
+        fi
+    fi
+
+    # 3. Fix /etc/hosts: unlink any symlink first, replace LXC_NAME, ensure localhost + distro hostname
+    if ensure_safe_rootfs_path "$dest" "etc/hosts" 1; then
+        local hosts="${dest}/etc/hosts"
+        if [ -f "$hosts" ] && [ ! -L "$hosts" ] && grep -Fq 'LXC_NAME' "$hosts" 2>/dev/null; then
+            local hosts_tmp="${hosts}.tmp.$$"
+            rm -f -- "$hosts_tmp"
+            if awk -v repl="${alias_name}" '{
+                out = ""
+                s = $0
+                while ((i = index(s, "LXC_NAME")) > 0) {
+                    if (i > 1) out = out substr(s, 1, i - 1)
+                    out = out repl
+                    s = (i + 8 <= length(s)) ? substr(s, i + 8) : ""
+                }
+                print out s
+            }
+            ' "$hosts" > "$hosts_tmp" 2>/dev/null; then
+                chmod 0644 "$hosts_tmp" 2>/dev/null || true
+                mv -f -- "$hosts_tmp" "$hosts"
+            else
+                rm -f -- "$hosts_tmp"
+            fi
+        fi
+        if [ ! -f "$hosts" ] || [ -L "$hosts" ] || ! grep -q '127\.0\.0\.1' "$hosts" 2>/dev/null; then
+            write_rootfs_file_atomic "$dest" "etc/hosts" 0644 <<HOSTS
+127.0.0.1 localhost ${alias_name}
+::1       localhost ip6-localhost ip6-loopback
+HOSTS
+        elif ! grep -Fqw -- "${alias_name}" "$hosts" 2>/dev/null; then
+            append_rootfs_line_atomic "$dest" "etc/hosts" "127.0.0.1 ${alias_name}" 0644
+        else
+            chmod 0644 "$hosts" 2>/dev/null || true
+        fi
+    fi
+
+    # 4. Initialize /etc/machine-id if missing, symlinked, empty, or "uninitialized" (mode 0444)
+    if ensure_safe_rootfs_path "$dest" "etc/machine-id" 1; then
+        local machine_id_file="${dest}/etc/machine-id"
+        local cur_mid=""
+        if [ -f "$machine_id_file" ] && [ ! -L "$machine_id_file" ]; then
+            cur_mid="$(tr -d ' \t\r\n' < "$machine_id_file" 2>/dev/null || true)"
+        fi
+        if [ ! -f "$machine_id_file" ] || [ -z "$cur_mid" ] || [ "$cur_mid" = "uninitialized" ]; then
+            local new_mid
+            new_mid="$(generate_machine_id)"
+            printf '%s\n' "$new_mid" | write_rootfs_file_atomic "$dest" "etc/machine-id" 0444
+        fi
+    fi
+
+    # 5. Default UTF-8 locale (C.UTF-8 is built-in on Debian 12+, Ubuntu 24+, Kali, Alpine)
+    #    Prevents "perl: warning: Setting locale failed" on fresh minimal LXC images.
+    if ensure_safe_rootfs_dir "$dest" "etc/default" 0 || \
+       { [ ! -L "${dest}/etc/debian_version" ] && [ -f "${dest}/etc/debian_version" ]; }; then
+        if ensure_safe_rootfs_path "$dest" "etc/default/locale" 1; then
+            write_rootfs_file_atomic "$dest" "etc/default/locale" 0644 <<'LOC'
+LANG=C.UTF-8
+LOC
+        fi
+    fi
+
+    # 6. Prevent dpkg/apt postinst from failing when trying to start systemd services
+    if [ ! -L "${dest}/etc/debian_version" ] && [ -f "${dest}/etc/debian_version" ] && \
+       ensure_safe_rootfs_dir "$dest" "usr/sbin" 0 && \
+       [ ! -e "${dest}/usr/sbin/policy-rc.d" ] && [ ! -L "${dest}/usr/sbin/policy-rc.d" ]; then
+        write_rootfs_file_atomic "$dest" "usr/sbin/policy-rc.d" 0755 <<'PRC'
+#!/bin/sh
+exit 101
+PRC
+    fi
+
+    # 7. Ensure standard dirs exist with world-traversable modes so _apt/non-root works
+    local std_dir
+    for std_dir in root tmp var/tmp dev proc sys; do
+        ensure_safe_rootfs_dir "$dest" "$std_dir" 1 || true
+    done
+    [ ! -L "$dest" ] && chmod 0755 "$dest" 2>/dev/null || true
+    [ ! -L "${dest}/etc" ] && chmod 0755 "${dest}/etc" 2>/dev/null || true
+    for std_dir in tmp var/tmp; do
+        if [ ! -L "${dest}/${std_dir}" ] && [ -d "${dest}/${std_dir}" ] && \
+           ensure_safe_rootfs_dir "$dest" "$std_dir" 0; then
+            chmod 1777 "${dest}/${std_dir}" 2>/dev/null || true
+        fi
+    done
+}
+
+# ---------------------------------------------------------------------------
+# Cross-distro Repository Profile Configuration & Summary
+# Profiles:
+#   minimal  (default) — keep upstream minimal repositories untouched
+#   complete (--full)  — enable full official components / backports / community
+# ---------------------------------------------------------------------------
+configure_distro_repos() {
+    local dest="$1"
+    local alias_name="$2"
+    local provider="$3"
+    local spec="$4"
+    local profile="${5:-minimal}"
+
+    case "$profile" in
+        minimal) return 0 ;;
+        complete|full) profile="complete" ;;
+        *) die "Invalid repository profile: ${profile} (expected: minimal or complete)" ;;
+    esac
+
+    local family="" suite=""
+    case "${provider}:${alias_name}:${spec}" in
+        alpine:*|*:alpine*|*:alpine/*)
+            family="alpine"
+            suite="${spec#v}"
+            ;;
+        *:debian*|*:debian/*)
+            family="debian"
+            case "$spec" in
+                */*) suite="${spec#*/}" ;;
+                *)   suite="$spec" ;;
+            esac
+            ;;
+        *:ubuntu*|*:ubuntu/*)
+            family="ubuntu"
+            case "$spec" in
+                */*) suite="${spec#*/}" ;;
+                *)   suite="$spec" ;;
+            esac
+            ;;
+        *:kali*|*:kali/*)
+            family="kali"
+            suite="kali-rolling"
+            ;;
+        *)
+            return 0
+            ;;
+    esac
+
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$dest" "$family" "$suite" <<'PYEOF'
+import glob
+import os
+import re
+import sys
+
+dest, family, suite = sys.argv[1], sys.argv[2], sys.argv[3]
+dest_abs = os.path.abspath(dest)
+if os.path.islink(dest) or not os.path.isdir(dest_abs):
+    sys.exit(1)
+dest_real = os.path.realpath(dest_abs)
+
+def is_within(path, base):
+    return path == base or path.startswith(base + os.sep)
+
+def verify_dir_within_dest(dir_path, create=False):
+    dir_abs = os.path.abspath(dir_path)
+    if is_within(dir_abs, dest_real):
+        rel = os.path.relpath(dir_abs, dest_real)
+    elif is_within(dir_abs, dest_abs):
+        rel = os.path.relpath(dir_abs, dest_abs)
+    else:
+        return False
+    if rel == ".":
+        return True
+    if rel == ".." or rel.startswith(".." + os.sep):
+        return False
+    cur = dest_real
+    for comp in rel.split(os.sep):
+        if not comp or comp == ".":
+            continue
+        if comp == "..":
+            return False
+        nxt = os.path.join(cur, comp)
+        if os.path.lexists(nxt):
+            real_nxt = os.path.realpath(nxt)
+            if not is_within(real_nxt, dest_real) or os.path.islink(real_nxt):
+                return False
+            if not os.path.isdir(real_nxt):
+                return False
+            cur = real_nxt
+        else:
+            if not create:
+                return False
+            os.mkdir(nxt, 0o755)
+            cur = nxt
+    return is_within(os.path.realpath(dir_abs), dest_real)
+
+def is_safe_existing_file(path):
+    if os.path.islink(path):
+        return False
+    parent = os.path.dirname(path)
+    if not verify_dir_within_dest(parent, create=False):
+        return False
+    if not os.path.isfile(path):
+        return False
+    return is_within(os.path.realpath(path), dest_real)
+
+def unlink_if_symlink_in_dest(path):
+    parent = os.path.dirname(path)
+    if not verify_dir_within_dest(parent, create=False):
+        return False
+    if os.path.islink(path):
+        os.unlink(path)
+    return True
+
+def write_file_safe(path, content, mode=0o644):
+    parent = os.path.dirname(path)
+    if not verify_dir_within_dest(parent, create=True):
+        raise RuntimeError(f"refusing to write outside rootfs: {path}")
+    if os.path.islink(path):
+        os.unlink(path)
+    parent_real = os.path.realpath(parent)
+    if not is_within(parent_real, dest_real):
+        raise RuntimeError(f"parent escapes rootfs: {path}")
+    base = os.path.basename(path)
+    target_real = os.path.join(parent_real, base)
+    if os.path.islink(target_real):
+        os.unlink(target_real)
+    tmp = os.path.join(parent_real, f".{base}.tmp.{os.getpid()}")
+    if os.path.lexists(tmp):
+        os.unlink(tmp)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as fh:
+            fh.write(content)
+        try:
+            os.chmod(tmp, mode)
+        except OSError:
+            pass
+        os.replace(tmp, target_real)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+def configure_alpine(dest_dir, ver):
+    repo_path = os.path.join(dest_dir, "etc", "apk", "repositories")
+    ver_clean = (ver or "3.21").lstrip("v")
+    default_base = f"https://dl-cdn.alpinelinux.org/alpine/v{ver_clean}"
+
+    if not verify_dir_within_dest(os.path.dirname(repo_path), create=True):
+        sys.exit(1)
+    if os.path.islink(repo_path):
+        os.unlink(repo_path)
+
+    if not is_safe_existing_file(repo_path):
+        content = f"{default_base}/main\n{default_base}/community\n"
+        write_file_safe(repo_path, content)
+        return
+
+    with open(repo_path, "r", encoding="utf-8", errors="replace") as fh:
+        lines = fh.readlines()
+
+    main_base = None
+    for raw in lines:
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        if s.startswith("@"):
+            continue
+        tok = s.split()[0].rstrip("/")
+        if tok.endswith("/community"):
+            return
+        if main_base is None and tok.endswith("/main"):
+            main_base = tok[:-len("/main")]
+
+    desired = f"{main_base or default_base}/community"
+    desired_norm = desired.rstrip("/")
+
+    # First try uncommenting a matching commented-out community line in place.
+    changed = False
+    for idx, raw in enumerate(lines):
+        m = re.match(r'^(\s*)#\s*(\S+)(.*)$', raw.rstrip("\r\n"))
+        if not m:
+            continue
+        candidate = m.group(2)
+        if candidate.startswith("@"):
+            continue
+        cand_norm = candidate.rstrip("/")
+        if cand_norm == desired_norm or (main_base is None and cand_norm.endswith(f"/v{ver_clean}/community")):
+            eol = "\r\n" if raw.endswith("\r\n") else "\n"
+            lines[idx] = f"{m.group(1)}{candidate}{m.group(3)}{eol}"
+            changed = True
+            break
+
+    if not changed:
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines.append(desired + "\n")
+
+    write_file_safe(repo_path, "".join(lines))
+
+DEB_LINE_RE = re.compile(r'^(\s*)(deb)(\s+)(?:(\[[^\]]+\])(\s+))?(\S+)(\s+)(\S+)(.*)$')
+
+def parse_deb_line(raw):
+    eol = ""
+    body = raw
+    if body.endswith("\r\n"):
+        eol = "\r\n"
+        body = body[:-2]
+    elif body.endswith("\n"):
+        eol = "\n"
+        body = body[:-1]
+    stripped = body.lstrip()
+    if not stripped or stripped.startswith("#"):
+        return None
+    code, sep, comment = body.partition("#")
+    m = DEB_LINE_RE.match(code)
+    if not m:
+        return None
+    opts = m.group(4) or ""
+    uri = m.group(6)
+    line_suite = m.group(8)
+    comp_tail = m.group(9)
+    comps = comp_tail.split()
+    if line_suite.endswith("/") or not comps:
+        return None
+    return {
+        "code": code,
+        "sep": sep,
+        "comment": comment,
+        "eol": eol,
+        "opts": opts,
+        "uri": uri,
+        "norm_uri": uri.rstrip("/"),
+        "suite": line_suite,
+        "comps": comps,
+    }
+
+def append_to_deb_line(parsed, missing):
+    code = parsed["code"]
+    code_r = code.rstrip(" \t")
+    trail_ws = code[len(code_r):]
+    new_code = code_r + " " + " ".join(missing) + trail_ws
+    return new_code + parsed["sep"] + parsed["comment"] + parsed["eol"]
+
+def update_sources_list(path, target_comps):
+    info = {
+        "active_deb_count": 0,
+        "suites": set(),
+        "primary_mirror": None,
+        "fallback_mirror": None,
+    }
+    if not unlink_if_symlink_in_dest(path):
+        return info
+    if not is_safe_existing_file(path):
+        return info
+
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        lines = fh.readlines()
+
+    parsed_rows = [parse_deb_line(r) for r in lines]
+    seen_by_key = {}
+    first_idx_by_key = {}
+
+    for idx, p in enumerate(parsed_rows):
+        if p is None:
+            continue
+        info["active_deb_count"] += 1
+        info["suites"].add(p["suite"])
+        key = (p["norm_uri"], p["suite"])
+        if key not in seen_by_key:
+            seen_by_key[key] = set()
+            first_idx_by_key[key] = idx
+        seen_by_key[key].update(p["comps"])
+        if "security" not in p["norm_uri"].lower() and "security" not in p["suite"].lower():
+            if info["fallback_mirror"] is None:
+                info["fallback_mirror"] = (p["opts"], p["uri"])
+            if suite and p["suite"] == suite and info["primary_mirror"] is None:
+                info["primary_mirror"] = (p["opts"], p["uri"])
+
+    changed = False
+    for key, idx in first_idx_by_key.items():
+        missing = [c for c in target_comps if c not in seen_by_key[key]]
+        if missing:
+            lines[idx] = append_to_deb_line(parsed_rows[idx], missing)
+            changed = True
+
+    if changed:
+        write_file_safe(path, "".join(lines))
+
+    return info
+
+def parse_deb822_stanzas(lines):
+    stanzas = []
+    cur = []
+    for idx, raw in enumerate(lines):
+        if raw.strip() == "":
+            if cur:
+                stanzas.append(cur)
+                cur = []
+        else:
+            cur.append(idx)
+    if cur:
+        stanzas.append(cur)
+    return stanzas
+
+def get_deb822_fields(lines, idxs):
+    fields = {}
+    cur_key = None
+    for idx in idxs:
+        raw = lines[idx]
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            cur_key = None
+            continue
+        if raw[0] in (" ", "\t") and cur_key is not None:
+            fields[cur_key]["tokens"].extend(s.split())
+            fields[cur_key]["last_idx"] = idx
+        elif ":" in raw:
+            k, v = raw.split(":", 1)
+            key = k.strip().lower()
+            fields[key] = {"tokens": v.strip().split(), "last_idx": idx}
+            cur_key = key
+        else:
+            cur_key = None
+    return fields
+
+def append_tokens_to_line(raw, tokens):
+    eol = ""
+    body = raw
+    if body.endswith("\r\n"):
+        eol = "\r\n"
+        body = body[:-2]
+    elif body.endswith("\n"):
+        eol = "\n"
+        body = body[:-1]
+    body_r = body.rstrip(" \t")
+    return body_r + " " + " ".join(tokens) + eol
+
+def update_deb822_files(sources_dir, target_comps):
+    info = {
+        "active_stanzas": 0,
+        "suites": set(),
+        "bp_candidates": [],
+    }
+    if not verify_dir_within_dest(sources_dir, create=False):
+        return info
+
+    for path in sorted(glob.glob(os.path.join(sources_dir, "*.sources"))):
+        if not is_safe_existing_file(path):
+            continue
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            lines = fh.readlines()
+
+        changed = False
+        for s_idx, idxs in enumerate(parse_deb822_stanzas(lines)):
+            fields = get_deb822_fields(lines, idxs)
+            if "types" not in fields or "deb" not in fields["types"]["tokens"]:
+                continue
+            enabled = fields.get("enabled", {}).get("tokens", [])
+            if enabled and enabled[0].lower() in ("no", "false", "0"):
+                continue
+
+            info["active_stanzas"] += 1
+            stanza_suites = fields.get("suites", {}).get("tokens", [])
+            info["suites"].update(stanza_suites)
+
+            if "components" in fields:
+                existing = set(fields["components"]["tokens"])
+                missing = [c for c in target_comps if c not in existing]
+                if missing:
+                    c_idx = fields["components"]["last_idx"]
+                    lines[c_idx] = append_tokens_to_line(lines[c_idx], missing)
+                    changed = True
+
+            uris_s = " ".join(fields.get("uris", {}).get("tokens", [])).lower()
+            if suite and suite in stanza_suites and "security" not in uris_s:
+                info["bp_candidates"].append((path, s_idx))
+
+        if changed:
+            write_file_safe(path, "".join(lines))
+
+    return info
+
+def configure_apt(dest_dir, fam, st):
+    apt_dir = os.path.join(dest_dir, "etc", "apt")
+    sources_list = os.path.join(apt_dir, "sources.list")
+    sources_d = os.path.join(apt_dir, "sources.list.d")
+
+    if os.path.lexists(apt_dir) and not verify_dir_within_dest(apt_dir, create=False):
+        sys.exit(1)
+
+    if fam == "debian":
+        target_comps = ["main", "contrib", "non-free", "non-free-firmware"]
+    elif fam == "ubuntu":
+        target_comps = ["main", "restricted", "universe", "multiverse"]
+    elif fam == "kali":
+        target_comps = ["main", "contrib", "non-free", "non-free-firmware"]
+    else:
+        return
+
+    sl_info = update_sources_list(sources_list, target_comps)
+    d822_info = update_deb822_files(sources_d, target_comps)
+    all_suites = sl_info["suites"] | d822_info["suites"]
+
+    if fam == "debian":
+        if not st:
+            for cand in sorted(all_suites):
+                if "-" not in cand:
+                    st = cand
+                    break
+        if st:
+            bp_suite = f"{st}-backports"
+            if bp_suite not in all_suites:
+                if sl_info["primary_mirror"] is not None:
+                    opts, uri = sl_info["primary_mirror"]
+                    opts_part = (opts + " ") if opts else ""
+                    new_line = f"deb {opts_part}{uri} {bp_suite} main contrib non-free non-free-firmware\n"
+                    cur = ""
+                    if is_safe_existing_file(sources_list):
+                        with open(sources_list, "r", encoding="utf-8", errors="replace") as fh:
+                            cur = fh.read()
+                    if cur and not cur.endswith("\n"):
+                        cur += "\n"
+                    write_file_safe(sources_list, cur + new_line)
+                elif d822_info["bp_candidates"]:
+                    bp_path, bp_s_idx = d822_info["bp_candidates"][0]
+                    if is_safe_existing_file(bp_path):
+                        with open(bp_path, "r", encoding="utf-8", errors="replace") as fh:
+                            lines = fh.readlines()
+                        stanzas = parse_deb822_stanzas(lines)
+                        fields = get_deb822_fields(lines, stanzas[bp_s_idx])
+                        if "suites" in fields and bp_suite not in fields["suites"]["tokens"]:
+                            s_line = fields["suites"]["last_idx"]
+                            lines[s_line] = append_tokens_to_line(lines[s_line], [bp_suite])
+                            write_file_safe(bp_path, "".join(lines))
+                elif sl_info["active_deb_count"] > 0:
+                    mirror = sl_info["fallback_mirror"]
+                    opts, uri = mirror if mirror else ("", "http://deb.debian.org/debian")
+                    opts_part = (opts + " ") if opts else ""
+                    new_line = f"deb {opts_part}{uri} {bp_suite} main contrib non-free non-free-firmware\n"
+                    cur = ""
+                    if is_safe_existing_file(sources_list):
+                        with open(sources_list, "r", encoding="utf-8", errors="replace") as fh:
+                            cur = fh.read()
+                    if cur and not cur.endswith("\n"):
+                        cur += "\n"
+                    write_file_safe(sources_list, cur + new_line)
+                elif verify_dir_within_dest(apt_dir, create=False):
+                    cur = ""
+                    if unlink_if_symlink_in_dest(sources_list) and is_safe_existing_file(sources_list):
+                        with open(sources_list, "r", encoding="utf-8", errors="replace") as fh:
+                            cur = fh.read()
+                        if cur and not cur.endswith("\n"):
+                            cur += "\n"
+                    new_line = f"deb http://deb.debian.org/debian {bp_suite} main contrib non-free non-free-firmware\n"
+                    write_file_safe(sources_list, cur + new_line)
+    elif fam == "kali":
+        if "kali-rolling" not in all_suites and verify_dir_within_dest(apt_dir, create=False):
+            cur = ""
+            if unlink_if_symlink_in_dest(sources_list) and is_safe_existing_file(sources_list):
+                with open(sources_list, "r", encoding="utf-8", errors="replace") as fh:
+                    cur = fh.read()
+                if cur and not cur.endswith("\n"):
+                    cur += "\n"
+            new_line = "deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware\n"
+            write_file_safe(sources_list, cur + new_line)
+
+if family == "alpine":
+    configure_alpine(dest, suite)
+elif family in ("debian", "ubuntu", "kali"):
+    configure_apt(dest, family, suite)
+PYEOF
+    else
+        # Pure POSIX/awk fallback when python3 is unavailable
+        if [ "$family" = "alpine" ]; then
+            local apk_repos="${dest}/etc/apk/repositories"
+            local ver_clean="${suite#v}"
+            [ -n "$ver_clean" ] || ver_clean="3.21"
+            ensure_safe_rootfs_path "$dest" "etc/apk/repositories" 1 || return 1
+            if [ ! -f "$apk_repos" ]; then
+                printf 'https://dl-cdn.alpinelinux.org/alpine/v%s/main\nhttps://dl-cdn.alpinelinux.org/alpine/v%s/community\n' \
+                    "$ver_clean" "$ver_clean" | write_rootfs_file_atomic "$dest" "etc/apk/repositories" 0644
+                return 0
+            fi
+            local tmp_apk="${apk_repos}.tmp.$$"
+            rm -f -- "$tmp_apk"
+            if awk -v default_base="https://dl-cdn.alpinelinux.org/alpine/v${ver_clean}" \
+                   -v ver_suffix="/v${ver_clean}/community" '
+                BEGIN {
+                    nlines = 0
+                    has_comm = 0
+                    main_base = ""
+                }
+                {
+                    nlines++
+                    raw = $0
+                    had_cr[nlines] = (raw ~ /\r$/)
+                    body = raw
+                    sub(/\r$/, "", body)
+                    lines[nlines] = body
+
+                    s = body
+                    sub(/^[ \t]+/, "", s)
+                    sub(/[ \t]+$/, "", s)
+                    if (s == "" || substr(s, 1, 1) == "#" || substr(s, 1, 1) == "@") next
+                    tok = s
+                    sub(/[ \t].*$/, "", tok)
+                    sub(/\/+$/, "", tok)
+                    if (length(tok) >= 10 && substr(tok, length(tok) - 9) == "/community") {
+                        has_comm = 1
+                    } else if (main_base == "" && length(tok) >= 5 && substr(tok, length(tok) - 4) == "/main") {
+                        main_base = substr(tok, 1, length(tok) - 5)
+                    }
+                }
+                END {
+                    if (has_comm) {
+                        for (i = 1; i <= nlines; i++) print lines[i] (had_cr[i] ? "\r" : "")
+                        exit 0
+                    }
+                    desired = (main_base != "" ? main_base : default_base) "/community"
+                    desired_norm = desired
+                    sub(/\/+$/, "", desired_norm)
+                    vs_len = length(ver_suffix)
+                    changed = 0
+                    for (i = 1; i <= nlines; i++) {
+                        if (!changed && lines[i] ~ /^[ \t]*#[ \t]*[^@# \t]/) {
+                            b = lines[i]
+                            lead = ""
+                            if (match(b, /^[ \t]+/)) {
+                                lead = substr(b, 1, RLENGTH)
+                                b = (RLENGTH < length(b)) ? substr(b, RLENGTH + 1) : ""
+                            }
+                            sub(/^#[ \t]*/, "", b)
+                            cand = b
+                            tail = ""
+                            if (match(b, /[ \t].*$/)) {
+                                cand = (RSTART > 1) ? substr(b, 1, RSTART - 1) : ""
+                                tail = substr(b, RSTART)
+                            }
+                            cand_norm = cand
+                            sub(/\/+$/, "", cand_norm)
+                            match_ver = (main_base == "" && length(cand_norm) >= vs_len && substr(cand_norm, length(cand_norm) - vs_len + 1) == ver_suffix)
+                            if (cand_norm == desired_norm || match_ver) {
+                                lines[i] = lead cand tail
+                                changed = 1
+                            }
+                        }
+                    }
+                    for (i = 1; i <= nlines; i++) print lines[i] (had_cr[i] ? "\r" : "")
+                    if (!changed) print desired
+                }
+            ' "$apk_repos" > "$tmp_apk"; then
+                chmod 0644 "$tmp_apk" 2>/dev/null || true
+                mv -f -- "$tmp_apk" "$apk_repos"
+            else
+                rm -f -- "$tmp_apk"
+            fi
+        else
+            if [ -e "${dest}/etc/apt" ] || [ -L "${dest}/etc/apt" ]; then
+                ensure_safe_rootfs_dir "$dest" "etc/apt" 0 || return 1
+            fi
+            local target_comps=""
+            case "$family" in
+                debian|kali) target_comps="main contrib non-free non-free-firmware" ;;
+                ubuntu)      target_comps="main restricted universe multiverse" ;;
+            esac
+            local sl="${dest}/etc/apt/sources.list"
+            if [ -L "$sl" ]; then
+                ensure_safe_rootfs_dir "$dest" "etc/apt" 0 || return 1
+                rm -f -- "$sl"
+            fi
+            if [ -f "$sl" ] && [ ! -L "$sl" ] && ensure_safe_rootfs_dir "$dest" "etc/apt" 0; then
+                local tmp_sl="${sl}.tmp.$$"
+                rm -f -- "$tmp_sl"
+                if awk -v comps="$target_comps" '
+                    BEGIN {
+                        nc = split(comps, need, " ")
+                        nlines = 0
+                        nkeys = 0
+                        split("", seen)
+                    }
+                    {
+                        nlines++
+                        raw = $0
+                        had_cr[nlines] = (raw ~ /\r$/)
+                        body = raw
+                        sub(/\r$/, "", body)
+                        lines[nlines] = body
+
+                        code = body
+                        cmt = ""
+                        hp = index(body, "#")
+                        if (hp > 0) {
+                            code = substr(body, 1, hp - 1)
+                            cmt = substr(body, hp)
+                        }
+                        if (code !~ /^[ \t]*deb[ \t]+/) next
+
+                        rest = code
+                        sub(/^[ \t]*deb[ \t]+/, "", rest)
+                        if (rest ~ /^\[/) {
+                            rb = index(rest, "]")
+                            if (rb == 0) next
+                            rest = substr(rest, rb + 1)
+                            if (rest !~ /^[ \t]+/) next
+                            sub(/^[ \t]+/, "", rest)
+                        }
+                        sub(/^[ \t]+/, "", rest)
+                        sub(/[ \t]+$/, "", rest)
+                        if (rest == "") next
+                        nf = split(rest, tok, /[ \t]+/)
+                        if (nf < 3 || tok[2] ~ /\/$/) next
+
+                        norm_uri = tok[1]
+                        sub(/\/+$/, "", norm_uri)
+                        key = norm_uri SUBSEP tok[2]
+                        line_code[nlines] = code
+                        line_cmt[nlines] = cmt
+                        if (!(key in first_idx)) {
+                            first_idx[key] = nlines
+                            nkeys++
+                            key_order[nkeys] = key
+                        }
+                        for (i = 3; i <= nf; i++) {
+                            seen[key, tok[i]] = 1
+                        }
+                    }
+                    END {
+                        for (k = 1; k <= nkeys; k++) {
+                            key = key_order[k]
+                            idx = first_idx[key]
+                            add = ""
+                            for (i = 1; i <= nc; i++) {
+                                if (!((key, need[i]) in seen)) {
+                                    add = add " " need[i]
+                                }
+                            }
+                            if (add != "") {
+                                c = line_code[idx]
+                                trail = ""
+                                if (match(c, /[ \t]+$/)) {
+                                    trail = substr(c, RSTART, RLENGTH)
+                                    c = (RSTART > 1) ? substr(c, 1, RSTART - 1) : ""
+                                }
+                                lines[idx] = c add trail line_cmt[idx]
+                            }
+                        }
+                        for (i = 1; i <= nlines; i++) {
+                            print lines[i] (had_cr[i] ? "\r" : "")
+                        }
+                    }
+                ' "$sl" > "$tmp_sl"; then
+                    chmod 0644 "$tmp_sl" 2>/dev/null || true
+                    mv -f -- "$tmp_sl" "$sl"
+                else
+                    rm -f -- "$tmp_sl"
+                fi
+            fi
+            local sf
+            if ensure_safe_rootfs_dir "$dest" "etc/apt/sources.list.d" 0; then
+                for sf in "${dest}/etc/apt/sources.list.d"/*.sources; do
+                    [ ! -L "$sf" ] && [ -f "$sf" ] || continue
+                    local tmp_sf="${sf}.tmp.$$"
+                    rm -f -- "$tmp_sf"
+                    if awk -v comps="$target_comps" '
+                        function flush_stanza(   i, w, s, cp, k, tok_str, cur_key, nt, t, j, has_deb, disabled, en_seen, v, comp_last, comp_seen, add, c, had_cr) {
+                            cur_key = ""
+                            has_deb = 0
+                            disabled = 0
+                            en_seen = 0
+                            comp_last = 0
+                            split("", comp_seen)
+                            for (i = 1; i <= nlines; i++) {
+                                w = sline[i]
+                                sub(/\r$/, "", w)
+                                s = w
+                                sub(/^[ \t]+/, "", s)
+                                sub(/[ \t]+$/, "", s)
+                                if (s == "" || substr(s, 1, 1) == "#") {
+                                    cur_key = ""
+                                    continue
+                                }
+                                tok_str = ""
+                                if ((substr(w, 1, 1) == " " || substr(w, 1, 1) == "\t") && cur_key != "") {
+                                    tok_str = s
+                                } else if (index(w, ":") > 0) {
+                                    cp = index(w, ":")
+                                    k = tolower(substr(w, 1, cp - 1))
+                                    sub(/^[ \t]+/, "", k)
+                                    sub(/[ \t]+$/, "", k)
+                                    cur_key = k
+                                    tok_str = substr(w, cp + 1)
+                                    sub(/^[ \t]+/, "", tok_str)
+                                    sub(/[ \t]+$/, "", tok_str)
+                                    if (cur_key == "types") has_deb = 0
+                                    else if (cur_key == "enabled") { disabled = 0; en_seen = 0 }
+                                    else if (cur_key == "components") { split("", comp_seen); comp_last = i }
+                                } else {
+                                    cur_key = ""
+                                    continue
+                                }
+                                nt = split(tok_str, t, /[ \t]+/)
+                                if (cur_key == "types") {
+                                    for (j = 1; j <= nt; j++) if (t[j] == "deb") has_deb = 1
+                                } else if (cur_key == "enabled") {
+                                    for (j = 1; j <= nt; j++) {
+                                        if (!en_seen) {
+                                            en_seen = 1
+                                            v = tolower(t[j])
+                                            if (v == "no" || v == "false" || v == "0") disabled = 1
+                                        }
+                                    }
+                                } else if (cur_key == "components") {
+                                    comp_last = i
+                                    for (j = 1; j <= nt; j++) if (t[j] != "") comp_seen[t[j]] = 1
+                                }
+                            }
+                            if (has_deb && !disabled && comp_last > 0) {
+                                add = ""
+                                for (c = 1; c <= nc; c++) {
+                                    if (!(need[c] in comp_seen)) add = add " " need[c]
+                                }
+                                if (add != "") {
+                                    had_cr = (sline[comp_last] ~ /\r$/)
+                                    sub(/[ \t\r]+$/, "", sline[comp_last])
+                                    sline[comp_last] = sline[comp_last] add (had_cr ? "\r" : "")
+                                }
+                            }
+                            for (i = 1; i <= nlines; i++) print sline[i]
+                            nlines = 0
+                        }
+                        BEGIN { nc = split(comps, need, " "); nlines = 0 }
+                        /^[ \t\r]*$/ {
+                            if (nlines > 0) flush_stanza()
+                            print $0
+                            next
+                        }
+                        {
+                            nlines++
+                            sline[nlines] = $0
+                        }
+                        END {
+                            if (nlines > 0) flush_stanza()
+                        }
+                    ' "$sf" > "$tmp_sf"; then
+                        chmod 0644 "$tmp_sf" 2>/dev/null || true
+                        mv -f -- "$tmp_sf" "$sf"
+                    else
+                        rm -f -- "$tmp_sf"
+                    fi
+                done
+            fi
+            local -a apt_existing=()
+            if [ ! -L "$sl" ] && [ -f "$sl" ] && ensure_safe_rootfs_dir "$dest" "etc/apt" 0; then
+                apt_existing+=("$sl")
+            fi
+            if ensure_safe_rootfs_dir "$dest" "etc/apt/sources.list.d" 0; then
+                for sf in "${dest}/etc/apt/sources.list.d"/*.sources; do
+                    if [ ! -L "$sf" ] && [ -f "$sf" ]; then
+                        apt_existing+=("$sf")
+                    fi
+                done
+            fi
+            if [ "$family" = "debian" ] && [ -n "$suite" ]; then
+                local bp="${suite}-backports"
+                local has_bp=0
+                if [ "${#apt_existing[@]}" -gt 0 ] && awk -v sl="$sl" -v target="$bp" '
+                    function flush_stanza() {
+                        if (has_deb && !disabled && st_has_target) found = 1
+                        in_stanza = 0; has_deb = 0; disabled = 0; en_seen = 0; st_has_target = 0; cur_key = ""
+                    }
+                    BEGIN { found = 0; prev_file = ""; in_stanza = 0; has_deb = 0; disabled = 0; en_seen = 0; st_has_target = 0; cur_key = "" }
+                    {
+                        if (prev_file != "" && FILENAME != prev_file) {
+                            if (prev_file != sl && in_stanza) flush_stanza()
+                        }
+                        prev_file = FILENAME
+                        w = $0; sub(/\r$/, "", w)
+                        if (FILENAME == sl) {
+                            sub(/#.*/, "", w)
+                            if (w !~ /^[ \t]*deb[ \t]+/) next
+                            sub(/^[ \t]*deb[ \t]+/, "", w)
+                            if (w ~ /^\[/) {
+                                rb = index(w, "]")
+                                if (rb == 0) next
+                                w = substr(w, rb + 1)
+                                if (w !~ /^[ \t]+/) next
+                                sub(/^[ \t]+/, "", w)
+                            }
+                            sub(/^[ \t]+/, "", w)
+                            sub(/[ \t]+$/, "", w)
+                            if (w == "") next
+                            n = split(w, t, /[ \t]+/)
+                            if (n >= 3 && t[2] !~ /\/$/ && t[2] == target) found = 1
+                            next
+                        }
+                        s = w; sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s)
+                        if (s == "") {
+                            if (in_stanza) flush_stanza()
+                            next
+                        }
+                        in_stanza = 1
+                        if (substr(s, 1, 1) == "#") { cur_key = ""; next }
+                        tok_str = ""
+                        if ((substr(w, 1, 1) == " " || substr(w, 1, 1) == "\t") && cur_key != "") {
+                            tok_str = s
+                        } else if (index(w, ":") > 0) {
+                            cp = index(w, ":")
+                            k = tolower(substr(w, 1, cp - 1))
+                            sub(/^[ \t]+/, "", k); sub(/[ \t]+$/, "", k)
+                            cur_key = k
+                            tok_str = substr(w, cp + 1)
+                            sub(/^[ \t]+/, "", tok_str); sub(/[ \t]+$/, "", tok_str)
+                            if (cur_key == "types") has_deb = 0
+                            else if (cur_key == "enabled") { disabled = 0; en_seen = 0 }
+                            else if (cur_key == "suites") st_has_target = 0
+                        } else {
+                            cur_key = ""
+                            next
+                        }
+                        nt = split(tok_str, t, /[ \t]+/)
+                        if (cur_key == "types") {
+                            for (j = 1; j <= nt; j++) if (t[j] == "deb") has_deb = 1
+                        } else if (cur_key == "enabled") {
+                            for (j = 1; j <= nt; j++) {
+                                if (!en_seen) {
+                                    en_seen = 1
+                                    v = tolower(t[j])
+                                    if (v == "no" || v == "false" || v == "0") disabled = 1
+                                }
+                            }
+                        } else if (cur_key == "suites") {
+                            for (j = 1; j <= nt; j++) if (t[j] == target) st_has_target = 1
+                        }
+                    }
+                    END {
+                        if (prev_file != "" && prev_file != sl && in_stanza) flush_stanza()
+                        exit (found ? 0 : 1)
+                    }
+                ' "${apt_existing[@]}"; then
+                    has_bp=1
+                fi
+                if [ "$has_bp" -eq 0 ]; then
+                    local sl_active_count=0 sl_primary_mirror="" sl_fallback_mirror=""
+                    if [ ! -L "$sl" ] && [ -f "$sl" ] && ensure_safe_rootfs_dir "$dest" "etc/apt" 0; then
+                        local sl_meta sl_m_c sl_m_p sl_m_f
+                        sl_meta="$(awk -v st="$suite" '
+                            BEGIN { active = 0; primary = ""; fallback = "" }
+                            {
+                                line = $0
+                                sub(/\r$/, "", line)
+                                sub(/#.*/, "", line)
+                                if (line !~ /^[ \t]*deb[ \t]+/) next
+                                sub(/^[ \t]*deb[ \t]+/, "", line)
+                                opts = ""
+                                if (line ~ /^\[/) {
+                                    rb = index(line, "]")
+                                    if (rb == 0) next
+                                    opts = substr(line, 1, rb)
+                                    line = substr(line, rb + 1)
+                                    if (line !~ /^[ \t]+/) next
+                                    sub(/^[ \t]+/, "", line)
+                                }
+                                sub(/^[ \t]+/, "", line)
+                                sub(/[ \t]+$/, "", line)
+                                if (line == "") next
+                                nf = split(line, t, /[ \t]+/)
+                                if (nf < 3 || t[2] ~ /\/$/) next
+                                active++
+                                uri = t[1]
+                                lsuite = t[2]
+                                if (tolower(uri) !~ /security/ && tolower(lsuite) !~ /security/) {
+                                    cand = (opts != "" ? opts " " uri : uri)
+                                    if (fallback == "") fallback = cand
+                                    if (st != "" && lsuite == st && primary == "") primary = cand
+                                }
+                            }
+                            END {
+                                printf "C:%d\nP:%s\nF:%s\n", active, primary, fallback
+                            }
+                        ' "$sl" 2>/dev/null || printf 'C:0\nP:\nF:\n')"
+                        {
+                            IFS= read -r sl_m_c || sl_m_c="C:0"
+                            IFS= read -r sl_m_p || sl_m_p="P:"
+                            IFS= read -r sl_m_f || sl_m_f="F:"
+                        } <<< "$sl_meta"
+                        sl_active_count="${sl_m_c#C:}"
+                        sl_primary_mirror="${sl_m_p#P:}"
+                        sl_fallback_mirror="${sl_m_f#F:}"
+                    fi
+
+                    if [ -n "$sl_primary_mirror" ]; then
+                        append_rootfs_line_atomic "$dest" "etc/apt/sources.list" \
+                            "deb ${sl_primary_mirror} ${bp} main contrib non-free non-free-firmware" 0644
+                    else
+                        local bp_added_d822=0
+                        if ensure_safe_rootfs_dir "$dest" "etc/apt/sources.list.d" 0; then
+                            for sf in "${dest}/etc/apt/sources.list.d"/*.sources; do
+                                [ ! -L "$sf" ] && [ -f "$sf" ] || continue
+                                local tmp_sf="${sf}.tmp.$$"
+                                rm -f -- "$tmp_sf"
+                                local bp_rc=0
+                                awk -v st="$suite" -v bp="$bp" '
+                                    function flush_p1() {
+                                        if (p1_has_deb && !p1_disabled && p1_has_bp) file_has_bp = 1
+                                        p1_in_stanza = 0
+                                        p1_has_deb = 0
+                                        p1_disabled = 0
+                                        p1_en_seen = 0
+                                        p1_has_bp = 0
+                                        p1_key = ""
+                                    }
+                                    function flush_stanza(   i, w, s, cp, k, tok_str, cur_key, nt, t, j, has_deb, disabled, en_seen, v, has_sec_uri, has_exact_st, has_stanza_bp, suites_last, had_cr) {
+                                        cur_key = ""
+                                        has_deb = 0
+                                        disabled = 0
+                                        en_seen = 0
+                                        has_sec_uri = 0
+                                        has_exact_st = 0
+                                        has_stanza_bp = 0
+                                        suites_last = 0
+                                        for (i = 1; i <= nlines; i++) {
+                                            w = sline[i]
+                                            sub(/\r$/, "", w)
+                                            s = w
+                                            sub(/^[ \t]+/, "", s)
+                                            sub(/[ \t]+$/, "", s)
+                                            if (s == "" || substr(s, 1, 1) == "#") {
+                                                cur_key = ""
+                                                continue
+                                            }
+                                            tok_str = ""
+                                            if ((substr(w, 1, 1) == " " || substr(w, 1, 1) == "\t") && cur_key != "") {
+                                                tok_str = s
+                                            } else if (index(w, ":") > 0) {
+                                                cp = index(w, ":")
+                                                k = tolower(substr(w, 1, cp - 1))
+                                                sub(/^[ \t]+/, "", k)
+                                                sub(/[ \t]+$/, "", k)
+                                                cur_key = k
+                                                tok_str = substr(w, cp + 1)
+                                                sub(/^[ \t]+/, "", tok_str)
+                                                sub(/[ \t]+$/, "", tok_str)
+                                                if (cur_key == "types") has_deb = 0
+                                                else if (cur_key == "enabled") { disabled = 0; en_seen = 0 }
+                                                else if (cur_key == "uris") has_sec_uri = 0
+                                                else if (cur_key == "suites") { has_exact_st = 0; has_stanza_bp = 0; suites_last = i }
+                                            } else {
+                                                cur_key = ""
+                                                continue
+                                            }
+                                            nt = split(tok_str, t, /[ \t]+/)
+                                            if (cur_key == "types") {
+                                                for (j = 1; j <= nt; j++) if (t[j] == "deb") has_deb = 1
+                                            } else if (cur_key == "enabled") {
+                                                for (j = 1; j <= nt; j++) {
+                                                    if (!en_seen) {
+                                                        en_seen = 1
+                                                        v = tolower(t[j])
+                                                        if (v == "no" || v == "false" || v == "0") disabled = 1
+                                                    }
+                                                }
+                                            } else if (cur_key == "uris") {
+                                                for (j = 1; j <= nt; j++) if (tolower(t[j]) ~ /security/) has_sec_uri = 1
+                                            } else if (cur_key == "suites") {
+                                                suites_last = i
+                                                for (j = 1; j <= nt; j++) {
+                                                    if (t[j] == st) has_exact_st = 1
+                                                    if (t[j] == bp) has_stanza_bp = 1
+                                                }
+                                            }
+                                        }
+                                        if (!file_has_bp && !done && has_deb && !disabled && !has_sec_uri && has_exact_st && !has_stanza_bp && suites_last > 0) {
+                                            had_cr = (sline[suites_last] ~ /\r$/)
+                                            sub(/[ \t\r]+$/, "", sline[suites_last])
+                                            sline[suites_last] = sline[suites_last] " " bp (had_cr ? "\r" : "")
+                                            done = 1
+                                        }
+                                        for (i = 1; i <= nlines; i++) print sline[i]
+                                        nlines = 0
+                                    }
+                                    BEGIN {
+                                        file_has_bp = 0; done = 0; nlines = 0
+                                        p1_done = 0; p1_in_stanza = 0; p1_has_deb = 0
+                                        p1_disabled = 0; p1_en_seen = 0; p1_has_bp = 0; p1_key = ""
+                                    }
+                                    NR == FNR {
+                                        p1_w = $0; sub(/\r$/, "", p1_w)
+                                        p1_s = p1_w; sub(/^[ \t]+/, "", p1_s); sub(/[ \t]+$/, "", p1_s)
+                                        if (p1_s == "") {
+                                            if (p1_in_stanza) flush_p1()
+                                            next
+                                        }
+                                        p1_in_stanza = 1
+                                        if (substr(p1_s, 1, 1) == "#") { p1_key = ""; next }
+                                        p1_tok_str = ""
+                                        if ((substr(p1_w, 1, 1) == " " || substr(p1_w, 1, 1) == "\t") && p1_key != "") {
+                                            p1_tok_str = p1_s
+                                        } else if (index(p1_w, ":") > 0) {
+                                            p1_cp = index(p1_w, ":")
+                                            p1_k = tolower(p1_cp > 1 ? substr(p1_w, 1, p1_cp - 1) : "")
+                                            sub(/^[ \t]+/, "", p1_k); sub(/[ \t]+$/, "", p1_k)
+                                            p1_key = p1_k
+                                            p1_tok_str = (p1_cp < length(p1_w)) ? substr(p1_w, p1_cp + 1) : ""
+                                            sub(/^[ \t]+/, "", p1_tok_str); sub(/[ \t]+$/, "", p1_tok_str)
+                                            if (p1_key == "types") p1_has_deb = 0
+                                            else if (p1_key == "enabled") { p1_disabled = 0; p1_en_seen = 0 }
+                                            else if (p1_key == "suites") p1_has_bp = 0
+                                        } else {
+                                            p1_key = ""; next
+                                        }
+                                        p1_nt = split(p1_tok_str, p1_t, /[ \t]+/)
+                                        if (p1_key == "types") {
+                                            for (p1_j = 1; p1_j <= p1_nt; p1_j++) if (p1_t[p1_j] == "deb") p1_has_deb = 1
+                                        } else if (p1_key == "enabled") {
+                                            for (p1_j = 1; p1_j <= p1_nt; p1_j++) {
+                                                if (!p1_en_seen) {
+                                                    p1_en_seen = 1
+                                                    p1_v = tolower(p1_t[p1_j])
+                                                    if (p1_v == "no" || p1_v == "false" || p1_v == "0") p1_disabled = 1
+                                                }
+                                            }
+                                        } else if (p1_key == "suites") {
+                                            for (p1_j = 1; p1_j <= p1_nt; p1_j++) if (p1_t[p1_j] == bp) p1_has_bp = 1
+                                        }
+                                        next
+                                    }
+                                    {
+                                        if (!p1_done) {
+                                            if (p1_in_stanza) flush_p1()
+                                            p1_done = 1
+                                        }
+                                    }
+                                    /^[ \t\r]*$/ {
+                                        if (nlines > 0) flush_stanza()
+                                        print $0
+                                        next
+                                    }
+                                    {
+                                        nlines++
+                                        sline[nlines] = $0
+                                    }
+                                    END {
+                                        if (!p1_done && p1_in_stanza) flush_p1()
+                                        if (nlines > 0) flush_stanza()
+                                        exit (done ? 0 : 2)
+                                    }
+                                ' "$sf" "$sf" > "$tmp_sf" || bp_rc=$?
+                                if [ "$bp_rc" -eq 0 ]; then
+                                    chmod 0644 "$tmp_sf" 2>/dev/null || true
+                                    mv -f -- "$tmp_sf" "$sf"
+                                    bp_added_d822=1
+                                    break
+                                else
+                                    rm -f -- "$tmp_sf"
+                                    [ "$bp_rc" -eq 2 ] || break
+                                fi
+                            done
+                        fi
+                        if [ "$bp_added_d822" -eq 0 ]; then
+                            if [ "$sl_active_count" -gt 0 ]; then
+                                local fb_mirror="${sl_fallback_mirror:-http://deb.debian.org/debian}"
+                                append_rootfs_line_atomic "$dest" "etc/apt/sources.list" \
+                                    "deb ${fb_mirror} ${bp} main contrib non-free non-free-firmware" 0644
+                            elif ensure_safe_rootfs_dir "$dest" "etc/apt" 0; then
+                                append_rootfs_line_atomic "$dest" "etc/apt/sources.list" \
+                                    "deb http://deb.debian.org/debian ${bp} main contrib non-free non-free-firmware" 0644
+                            fi
+                        fi
+                    fi
+                fi
+            elif [ "$family" = "kali" ]; then
+                local has_kali=0
+                if [ "${#apt_existing[@]}" -gt 0 ] && awk -v sl="$sl" -v target="kali-rolling" '
+                    function flush_stanza() {
+                        if (has_deb && !disabled && st_has_target) found = 1
+                        in_stanza = 0; has_deb = 0; disabled = 0; en_seen = 0; st_has_target = 0; cur_key = ""
+                    }
+                    BEGIN { found = 0; prev_file = ""; in_stanza = 0; has_deb = 0; disabled = 0; en_seen = 0; st_has_target = 0; cur_key = "" }
+                    {
+                        if (prev_file != "" && FILENAME != prev_file) {
+                            if (prev_file != sl && in_stanza) flush_stanza()
+                        }
+                        prev_file = FILENAME
+                        w = $0; sub(/\r$/, "", w)
+                        if (FILENAME == sl) {
+                            sub(/#.*/, "", w)
+                            if (w !~ /^[ \t]*deb[ \t]+/) next
+                            sub(/^[ \t]*deb[ \t]+/, "", w)
+                            if (w ~ /^\[/) {
+                                rb = index(w, "]")
+                                if (rb == 0) next
+                                w = substr(w, rb + 1)
+                                if (w !~ /^[ \t]+/) next
+                                sub(/^[ \t]+/, "", w)
+                            }
+                            sub(/^[ \t]+/, "", w)
+                            sub(/[ \t]+$/, "", w)
+                            if (w == "") next
+                            n = split(w, t, /[ \t]+/)
+                            if (n >= 3 && t[2] !~ /\/$/ && t[2] == target) found = 1
+                            next
+                        }
+                        s = w; sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s)
+                        if (s == "") {
+                            if (in_stanza) flush_stanza()
+                            next
+                        }
+                        in_stanza = 1
+                        if (substr(s, 1, 1) == "#") { cur_key = ""; next }
+                        tok_str = ""
+                        if ((substr(w, 1, 1) == " " || substr(w, 1, 1) == "\t") && cur_key != "") {
+                            tok_str = s
+                        } else if (index(w, ":") > 0) {
+                            cp = index(w, ":")
+                            k = tolower(substr(w, 1, cp - 1))
+                            sub(/^[ \t]+/, "", k); sub(/[ \t]+$/, "", k)
+                            cur_key = k
+                            tok_str = substr(w, cp + 1)
+                            sub(/^[ \t]+/, "", tok_str); sub(/[ \t]+$/, "", tok_str)
+                            if (cur_key == "types") has_deb = 0
+                            else if (cur_key == "enabled") { disabled = 0; en_seen = 0 }
+                            else if (cur_key == "suites") st_has_target = 0
+                        } else {
+                            cur_key = ""
+                            next
+                        }
+                        nt = split(tok_str, t, /[ \t]+/)
+                        if (cur_key == "types") {
+                            for (j = 1; j <= nt; j++) if (t[j] == "deb") has_deb = 1
+                        } else if (cur_key == "enabled") {
+                            for (j = 1; j <= nt; j++) {
+                                if (!en_seen) {
+                                    en_seen = 1
+                                    v = tolower(t[j])
+                                    if (v == "no" || v == "false" || v == "0") disabled = 1
+                                }
+                            }
+                        } else if (cur_key == "suites") {
+                            for (j = 1; j <= nt; j++) if (t[j] == target) st_has_target = 1
+                        }
+                    }
+                    END {
+                        if (prev_file != "" && prev_file != sl && in_stanza) flush_stanza()
+                        exit (found ? 0 : 1)
+                    }
+                ' "${apt_existing[@]}"; then
+                    has_kali=1
+                fi
+                if [ "$has_kali" -eq 0 ] && ensure_safe_rootfs_dir "$dest" "etc/apt" 0; then
+                    append_rootfs_line_atomic "$dest" "etc/apt/sources.list" \
+                        "deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware" 0644
+                fi
+            fi
+        fi
+    fi
+}
+
+summarize_distro_repos() {
+    local dest="$1"
+    local alias_name="${2:-}"
+    local provider="${3:-}"
+
+    if command -v python3 >/dev/null 2>&1; then
+        python3 - "$dest" "$provider" <<'PYEOF'
+import glob
+import os
+import re
+import sys
+
+dest, provider = sys.argv[1], sys.argv[2]
+dest_abs = os.path.abspath(dest)
+if os.path.islink(dest) or not os.path.isdir(dest_abs):
+    print("  Active repos      : (none detected)")
+    sys.exit(0)
+dest_real = os.path.realpath(dest_abs)
+
+def is_within(path, base):
+    return path == base or path.startswith(base + os.sep)
+
+def is_safe_file(path):
+    if os.path.islink(path) or not os.path.isfile(path):
+        return False
+    return is_within(os.path.realpath(path), dest_real)
+
+def is_safe_dir(path):
+    if not os.path.isdir(path):
+        return False
+    return is_within(os.path.realpath(path), dest_real)
+
+apk_path = os.path.join(dest, "etc", "apk", "repositories")
+if provider == "alpine" or (is_safe_file(apk_path) and not is_safe_dir(os.path.join(dest, "etc", "apt"))):
+    channels = []
+    if is_safe_file(apk_path):
+        with open(apk_path, "r", encoding="utf-8", errors="replace") as fh:
+            for raw in fh:
+                s = raw.strip()
+                if not s or s.startswith("#"):
+                    continue
+                tok = s.split()[0].rstrip("/")
+                parts = tok.split("/")
+                label = "/".join(parts[-2:]) if len(parts) >= 2 else tok
+                if label not in channels:
+                    channels.append(label)
+    print("  Active repos      : /etc/apk/repositories")
+    print("  Channels          : " + (", ".join(channels) if channels else "(none)"))
+    sys.exit(0)
+
+apt_files = []
+suites = []
+comps = []
+
+def add_unique(lst, item):
+    if item and item not in lst:
+        lst.append(item)
+
+sl = os.path.join(dest, "etc", "apt", "sources.list")
+deb_re = re.compile(r'^\s*deb\s+(?:\[[^\]]+\]\s+)?(\S+)\s+(\S+)(.*)$')
+if is_safe_file(sl):
+    found_sl = False
+    with open(sl, "r", encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            code = raw.partition("#")[0].strip()
+            if not code:
+                continue
+            m = deb_re.match(code)
+            if not m:
+                continue
+            found_sl = True
+            add_unique(suites, m.group(2))
+            for c in m.group(3).split():
+                add_unique(comps, c)
+    if found_sl:
+        apt_files.append("/etc/apt/sources.list")
+
+sources_d = os.path.join(dest, "etc", "apt", "sources.list.d")
+if is_safe_dir(sources_d):
+    for p in sorted(glob.glob(os.path.join(sources_d, "*.sources"))):
+        if not is_safe_file(p):
+            continue
+        with open(p, "r", encoding="utf-8", errors="replace") as fh:
+            lines = fh.readlines()
+        stanzas = []
+        cur = []
+        for ln in lines:
+            if ln.strip() == "":
+                if cur:
+                    stanzas.append(cur)
+                    cur = []
+            else:
+                cur.append(ln)
+        if cur:
+            stanzas.append(cur)
+        found_p = False
+        for st in stanzas:
+            fields = {}
+            cur_k = None
+            for ln in st:
+                s = ln.strip()
+                if not s or s.startswith("#"):
+                    cur_k = None
+                    continue
+                if ln[0] in (" ", "\t") and cur_k is not None:
+                    fields[cur_k].extend(s.split())
+                elif ":" in ln:
+                    k, v = ln.split(":", 1)
+                    cur_k = k.strip().lower()
+                    fields[cur_k] = v.strip().split()
+                else:
+                    cur_k = None
+            if "deb" not in fields.get("types", []):
+                continue
+            en = fields.get("enabled", [])
+            if en and en[0].lower() in ("no", "false", "0"):
+                continue
+            found_p = True
+            for s_tok in fields.get("suites", []):
+                add_unique(suites, s_tok)
+            for c_tok in fields.get("components", []):
+                add_unique(comps, c_tok)
+        if found_p:
+            apt_files.append("/etc/apt/sources.list.d/" + os.path.basename(p))
+
+if apt_files:
+    print("  Active repos      : " + ", ".join(apt_files))
+    print("  Suites            : " + (", ".join(suites) if suites else "(none)"))
+    print("  Components        : " + (", ".join(comps) if comps else "(none)"))
+else:
+    print("  Active repos      : (none detected)")
+PYEOF
+    else
+        # Pure shell/awk fallback summary
+        local apk_repos="${dest}/etc/apk/repositories"
+        if [ "$provider" = "alpine" ] || { ensure_safe_rootfs_dir "$dest" "etc/apk" 0 && [ ! -L "$apk_repos" ] && [ -f "$apk_repos" ] && ! ensure_safe_rootfs_dir "$dest" "etc/apt" 0; }; then
+            local channels=""
+            if ensure_safe_rootfs_dir "$dest" "etc/apk" 0 && [ ! -L "$apk_repos" ] && [ -f "$apk_repos" ]; then
+                channels="$(awk '
+                    BEGIN { out = "" }
+                    /^[[:space:]]*$/ || /^[[:space:]]*#/ { next }
+                    {
+                        s = $0
+                        sub(/\r$/, "", s)
+                        sub(/^[[:space:]]+/, "", s)
+                        sub(/[[:space:]].*$/, "", s)
+                        sub(/\/+$/, "", s)
+                        if (s == "") next
+                        n = split(s, p, "/")
+                        lbl = (n >= 2) ? (p[n-1] "/" p[n]) : s
+                        if (!(lbl in seen)) {
+                            seen[lbl] = 1
+                            out = (out == "" ? lbl : out ", " lbl)
+                        }
+                    }
+                    END { print (out == "" ? "(none)" : out) }
+                ' "$apk_repos")"
+            else
+                channels="(none)"
+            fi
+            printf '  Active repos      : /etc/apk/repositories\n'
+            printf '  Channels          : %s\n' "$channels"
+            return 0
+        fi
+
+        local -a sum_files=()
+        local sl="${dest}/etc/apt/sources.list"
+        if ensure_safe_rootfs_dir "$dest" "etc/apt" 0 && [ ! -L "$sl" ] && [ -f "$sl" ]; then
+            sum_files+=("$sl")
+        fi
+        local sf
+        if ensure_safe_rootfs_dir "$dest" "etc/apt/sources.list.d" 0; then
+            for sf in "${dest}/etc/apt/sources.list.d"/*.sources; do
+                if [ ! -L "$sf" ] && [ -f "$sf" ]; then
+                    sum_files+=("$sf")
+                fi
+            done
+        fi
+        if [ "${#sum_files[@]}" -eq 0 ]; then
+            printf '  Active repos      : (none detected)\n'
+            return 0
+        fi
+        awk -v sl="$sl" '
+            function add_file(path) {
+                if (!(path in seen_file)) {
+                    seen_file[path] = 1
+                    files_out = (files_out == "" ? path : files_out ", " path)
+                }
+            }
+            function add_suite(tok) {
+                if (tok != "" && !(tok in seen_suite)) {
+                    seen_suite[tok] = 1
+                    suites_out = (suites_out == "" ? tok : suites_out ", " tok)
+                }
+            }
+            function add_comp(tok) {
+                if (tok != "" && !(tok in seen_comp)) {
+                    seen_comp[tok] = 1
+                    comps_out = (comps_out == "" ? tok : comps_out ", " tok)
+                }
+            }
+            function display_name(fn,   b) {
+                if (fn == sl) return "/etc/apt/sources.list"
+                b = fn
+                sub(/^.*\//, "", b)
+                return "/etc/apt/sources.list.d/" b
+            }
+            function flush_stanza(   fi) {
+                if (has_deb && !disabled) {
+                    add_file(display_name(cur_file))
+                    for (fi = 1; fi <= n_st_s; fi++) add_suite(st_s[fi])
+                    for (fi = 1; fi <= n_st_c; fi++) add_comp(st_c[fi])
+                }
+                in_stanza = 0
+                has_deb = 0
+                disabled = 0
+                en_seen = 0
+                n_st_s = 0
+                n_st_c = 0
+                cur_key = ""
+            }
+            BEGIN {
+                files_out = ""; suites_out = ""; comps_out = ""
+                cur_file = ""; in_stanza = 0; has_deb = 0; disabled = 0
+                en_seen = 0; n_st_s = 0; n_st_c = 0; cur_key = ""
+            }
+            {
+                if (cur_file != "" && FILENAME != cur_file) {
+                    if (cur_file != sl && in_stanza) flush_stanza()
+                }
+                cur_file = FILENAME
+                w = $0; sub(/\r$/, "", w)
+                if (FILENAME == sl) {
+                    sub(/#.*/, "", w)
+                    if (w !~ /^[ \t]*deb[ \t]+/) next
+                    sub(/^[ \t]*deb[ \t]+/, "", w)
+                    if (w ~ /^\[/) {
+                        rb = index(w, "]")
+                        if (rb == 0) next
+                        w = substr(w, rb + 1)
+                        if (w !~ /^[ \t]+/) next
+                        sub(/^[ \t]+/, "", w)
+                    }
+                    sub(/^[ \t]+/, "", w)
+                    sub(/[ \t]+$/, "", w)
+                    if (w == "") next
+                    n = split(w, t, /[ \t]+/)
+                    if (n >= 2) {
+                        add_file("/etc/apt/sources.list")
+                        add_suite(t[2])
+                        for (i = 3; i <= n; i++) add_comp(t[i])
+                    }
+                    next
+                }
+                s = w; sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s)
+                if (s == "") {
+                    if (in_stanza) flush_stanza()
+                    next
+                }
+                in_stanza = 1
+                if (substr(s, 1, 1) == "#") { cur_key = ""; next }
+                tok_str = ""
+                if ((substr(w, 1, 1) == " " || substr(w, 1, 1) == "\t") && cur_key != "") {
+                    tok_str = s
+                } else if (index(w, ":") > 0) {
+                    cp = index(w, ":")
+                    k = tolower(substr(w, 1, cp - 1))
+                    sub(/^[ \t]+/, "", k); sub(/[ \t]+$/, "", k)
+                    cur_key = k
+                    tok_str = substr(w, cp + 1)
+                    sub(/^[ \t]+/, "", tok_str); sub(/[ \t]+$/, "", tok_str)
+                    if (cur_key == "types") has_deb = 0
+                    else if (cur_key == "enabled") { disabled = 0; en_seen = 0 }
+                    else if (cur_key == "suites") n_st_s = 0
+                    else if (cur_key == "components") n_st_c = 0
+                } else {
+                    cur_key = ""
+                    next
+                }
+                nt = split(tok_str, t, /[ \t]+/)
+                if (cur_key == "types") {
+                    for (j = 1; j <= nt; j++) if (t[j] == "deb") has_deb = 1
+                } else if (cur_key == "enabled") {
+                    for (j = 1; j <= nt; j++) {
+                        if (!en_seen) {
+                            en_seen = 1
+                            v = tolower(t[j])
+                            if (v == "no" || v == "false" || v == "0") disabled = 1
+                        }
+                    }
+                } else if (cur_key == "suites") {
+                    for (j = 1; j <= nt; j++) if (t[j] != "") { n_st_s++; st_s[n_st_s] = t[j] }
+                } else if (cur_key == "components") {
+                    for (j = 1; j <= nt; j++) if (t[j] != "") { n_st_c++; st_c[n_st_c] = t[j] }
+                }
+            }
+            END {
+                if (cur_file != "" && cur_file != sl && in_stanza) flush_stanza()
+                if (files_out != "") {
+                    printf "  Active repos      : %s\n", files_out
+                    printf "  Suites            : %s\n", (suites_out != "" ? suites_out : "(none)")
+                    printf "  Components        : %s\n", (comps_out != "" ? comps_out : "(none)")
+                } else {
+                    printf "  Active repos      : (none detected)\n"
+                }
+            }
+        ' "${sum_files[@]}"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Subcommand: list
+# ---------------------------------------------------------------------------
+cmd_list() {
+    local arch
+    arch="$(detect_arch)"
+    printf '\n%sAvailable distros (%s)%s\n' "${C_BOLD}" "${arch}" "${C_RESET}"
+    printf 'Storage: %s%s%s\n\n' "${C_DIM}" "${ROOTFS_BASE}" "${C_RESET}"
+    printf '  %-15s %-29s %-12s %s\n' "ALIAS" "NAME" "STATUS" "NOTES"
+    printf '  %-15s %-29s %-12s %s\n' "-----" "----" "------" "-----"
+
+    local entry alias name provider spec note status status_col
+    for entry in "${CATALOG[@]}"; do
+        IFS='|' read -r alias name provider spec note <<< "$entry"
+        if [ -d "${ROOTFS_BASE}/${alias}" ]; then
+            status="installed"
+            status_col="${C_GREEN}"
+        elif resolve_proot_distro_rootfs "$alias" >/dev/null 2>&1; then
+            status="proot-distro"
+            status_col="${C_YELLOW}"
+        else
+            status="available"
+            status_col="${C_DIM}"
+        fi
+        printf '  %s%-15s%s %-29s %s%-12s%s %s\n' \
+            "${C_CYAN}" "$alias" "${C_RESET}" \
+            "$name" \
+            "$status_col" "$status" "${C_RESET}" \
+            "$note"
+    done
+    printf '\nTip: %suproot-distro install debian && uproot-distro login debian%s\n' "${C_BOLD}" "${C_RESET}"
+    if [ "${#PROOT_DISTRO_DIRS[@]}" -gt 0 ]; then
+        printf '     Or boot an existing Termux proot-distro directly: %suproot-distro login <alias> --from-proot-distro%s\n' "${C_DIM}" "${C_RESET}"
+    fi
+    printf '\n'
+}
+
+# ---------------------------------------------------------------------------
+# Subcommand: install
+# ---------------------------------------------------------------------------
+resolve_download_url() {
+    local provider="$1"
+    local spec="$2"
+    local arch="$3"
+
+    if [ "$provider" = "lxc" ]; then
+        local lxc_arch base_url html build
+        lxc_arch="$(arch_to_lxc "$arch")"
+        base_url="https://images.linuxcontainers.org/images/${spec}/${lxc_arch}/default/"
+        html="$(curl -fsSL "$base_url")" || die "Failed to query image index: ${base_url}"
+        build="$(printf '%s\n' "$html" | grep -oE '[0-9]{8}_[0-9]{2}:[0-9]{2}' | sort | tail -n 1)"
+        [ -n "$build" ] || die "Could not find latest build timestamp at ${base_url}"
+        printf '%s%s/rootfs.tar.xz\n' "$base_url" "$build"
+    elif [ "$provider" = "alpine" ]; then
+        local base_url yaml fname
+        base_url="https://dl-cdn.alpinelinux.org/alpine/v${spec}/releases/${arch}/"
+        yaml="$(curl -fsSL "${base_url}latest-releases.yaml")" || die "Failed to query Alpine releases: ${base_url}"
+        fname="$(printf '%s\n' "$yaml" | grep -oE "alpine-minirootfs-[0-9.]+-${arch}\.tar\.gz" | head -n 1)"
+        [ -n "$fname" ] || die "Could not find alpine-minirootfs tarball at ${base_url}"
+        printf '%s%s\n' "$base_url" "$fname"
+    else
+        die "Unknown image provider: ${provider}"
+    fi
+}
+
+cmd_install() {
+    local alias="" force=0 profile="minimal"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --force|-f) force=1; shift ;;
+            --minimal)  profile="minimal"; shift ;;
+            --complete|--full) profile="complete"; shift ;;
+            --profile)
+                [ $# -ge 2 ] || die "Missing argument for $1 (expected: minimal or complete)"
+                profile="$2"; shift 2 ;;
+            --profile=*)
+                profile="${1#*=}"; shift ;;
+            -h|--help)
+                cat <<'EOF'
+Usage: uproot-distro install <distro> [options]
+
+Options:
+  --minimal                     Keep upstream minimal repos (default)
+  --complete, --full            Enable full distro repos (non-free/backports/universe/community)
+  --profile <minimal|complete>  Select repository profile (minimal, complete, or full)
+  --force, -f                   Reinstall even if already installed
+  -h, --help                    Show this help text
+EOF
+                exit 0
+                ;;
+            -*) die "Unknown option for install: $1" ;;
+            *)
+                if [ -z "$alias" ]; then
+                    alias="$1"
+                else
+                    die "Unexpected extra argument: $1"
+                fi
+                shift
+                ;;
+        esac
+    done
+
+    case "$profile" in
+        minimal)       profile="minimal"  ;;
+        complete|full) profile="complete" ;;
+        *) die "Invalid --profile '${profile}' (expected: minimal, complete, or full)" ;;
+    esac
+
+    [ -n "$alias" ] || die "Missing distro alias. Run 'uproot-distro list' to see options."
+    validate_alias "$alias"
+    local entry
+    entry="$(lookup_catalog "$alias")" || die "Unknown distro '${alias}'. Run 'uproot-distro list'."
+
+    local name provider spec note
+    IFS='|' read -r _ name provider spec note <<< "$entry"
+
+    command -v curl >/dev/null 2>&1 || die "curl is required to download images."
+
+    local dest="${ROOTFS_BASE}/${alias}"
+    if [ -L "$dest" ] || [ -d "$dest" ]; then
+        if [ "$force" -eq 0 ]; then
+            if [ -L "$dest" ]; then
+                die "Refusing to use symlinked rootfs at ${dest} (remove it or pass --force to replace)."
+            fi
+            ok "${name} is already installed at ${dest}"
+            printf 'Run: %suproot-distro login %s%s (or pass --force to reinstall)\n' "${C_BOLD}" "$alias" "${C_RESET}"
+            exit 0
+        fi
+        step "Removing previous ${alias} installation..."
+        if [ -L "$dest" ]; then
+            rm -f -- "$dest"
+        else
+            local base_real dest_real
+            base_real="$(canonical_dir_path "$ROOTFS_BASE")" || die "Cannot resolve storage directory: ${ROOTFS_BASE}"
+            dest_real="$(canonical_dir_path "$dest")" || die "Cannot resolve distro directory: ${dest}"
+            if ! is_strict_subpath "$dest_real" "$base_real"; then
+                die "Refusing to remove '${dest}': resolved path '${dest_real}' escapes '${base_real}'"
+            fi
+            safe_make_tree_writable "$dest"
+            rm -rf -- "$dest"
+        fi
+    fi
+
+    local arch url ext cache_file tmp_dest
+    arch="$(detect_arch)"
+    mkdir -p "$ROOTFS_BASE" "$CACHE_DIR"
+
+    step "[1/3] Resolving latest ${name} (${arch}) image..."
+    url="$(resolve_download_url "$provider" "$spec" "$arch")"
+    case "$url" in
+        *.tar.xz) ext="tar.xz" ;;
+        *.tar.gz) ext="tar.gz" ;;
+        *)        ext="tar"    ;;
+    esac
+    cache_file="${CACHE_DIR}/${alias}-${arch}.${ext}"
+
+    step "[2/3] Downloading ${url}"
+    if ! curl -fL --retry 2 --progress-bar -o "${cache_file}.part" "$url"; then
+        rm -f "${cache_file}.part"
+        die "Download failed for ${url}"
+    fi
+    mv -f "${cache_file}.part" "$cache_file"
+
+    tmp_dest="${dest}.tmp.$$"
+    if [ -L "$tmp_dest" ]; then
+        rm -f -- "$tmp_dest"
+    elif [ -e "$tmp_dest" ]; then
+        safe_make_tree_writable "$tmp_dest"
+        rm -rf -- "$tmp_dest"
+    fi
+    step "[3/3] Unpacking rootfs safely (Android/Termux hardlink, hygiene & '${profile}' repo setup)..."
+    if ! unpack_rootfs_safe "$cache_file" "$tmp_dest" "$alias"; then
+        safe_make_tree_writable "$tmp_dest"
+        rm -rf -- "$tmp_dest"
+        die "Failed to unpack ${cache_file}"
+    fi
+    if ! configure_distro_repos "$tmp_dest" "$alias" "$provider" "$spec" "$profile"; then
+        safe_make_tree_writable "$tmp_dest"
+        rm -rf -- "$tmp_dest"
+        die "Failed to configure '${profile}' repositories for ${alias}"
+    fi
+    mv -- "$tmp_dest" "$dest"
+
+    printf '\n'
+    ok "${name} installed successfully (profile: ${profile})!"
+    summarize_distro_repos "$dest" "$alias" "$provider"
+    if [ "$profile" = "minimal" ]; then
+        printf '  %sTip:%s Use %s--complete%s (or %s--profile=complete%s) for extra components (non-free/universe/community).\n' \
+            "${C_DIM}" "${C_RESET}" "${C_BOLD}" "${C_RESET}" "${C_BOLD}" "${C_RESET}"
+    fi
+    printf '  Start shell:      %suproot-distro login %s%s\n' "${C_GREEN}${C_BOLD}" "$alias" "${C_RESET}"
+    printf '  Disposable demo:  %suproot-distro login %s --ephemeral%s\n' "${C_CYAN}" "$alias" "${C_RESET}"
+}
+
+# ---------------------------------------------------------------------------
+# Subcommand: login / run
+# ---------------------------------------------------------------------------
+cmd_login() {
+    local mode="$1"
+    shift
+
+    local alias=""
+    local user_spec=""
+    local workdir="/root"
+    local hostname_opt=""
+    local kernel_opt=""
+    local upper_dir=""
+    local gpu_arg=""
+    local ephemeral=0
+    local shared_tmp=0
+    local isolated=0
+    local kill_on_exit=1
+    local from_pd=0
+    local -a binds=()
+    local -a envs=()
+    local -a guest_cmd=()
+
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --)
+                shift
+                guest_cmd=("$@")
+                break
+                ;;
+            --user|-u)
+                [ $# -ge 2 ] || die "Missing argument for $1"
+                user_spec="$2"; shift 2 ;;
+            --user=*)
+                user_spec="${1#*=}"; shift ;;
+            --bind|-b)
+                [ $# -ge 2 ] || die "Missing argument for $1"
+                binds+=("$2"); shift 2 ;;
+            --bind=*)
+                binds+=("${1#*=}"); shift ;;
+            --env|-e)
+                [ $# -ge 2 ] || die "Missing argument for $1"
+                envs+=("$2"); shift 2 ;;
+            --env=*)
+                envs+=("${1#*=}"); shift ;;
+            --workdir|-w|--cwd)
+                [ $# -ge 2 ] || die "Missing argument for $1"
+                workdir="$2"; shift 2 ;;
+            --workdir=*|--cwd=*)
+                workdir="${1#*=}"; shift ;;
+            --hostname)
+                [ $# -ge 2 ] || die "Missing argument for $1"
+                hostname_opt="$2"; shift 2 ;;
+            --hostname=*)
+                hostname_opt="${1#*=}"; shift ;;
+            --kernel|-k)
+                [ $# -ge 2 ] || die "Missing argument for $1"
+                kernel_opt="$2"; shift 2 ;;
+            --kernel=*)
+                kernel_opt="${1#*=}"; shift ;;
+            --upper)
+                [ $# -ge 2 ] || die "Missing argument for $1"
+                upper_dir="$2"; shift 2 ;;
+            --upper=*)
+                upper_dir="${1#*=}"; shift ;;
+            --ephemeral)
+                ephemeral=1; shift ;;
+            --shared-tmp)
+                shared_tmp=1; shift ;;
+            --gpu)
+                gpu_arg="--gpu"; shift ;;
+            --gpu=*)
+                gpu_arg="$1"; shift ;;
+            --isolated)
+                isolated=1; shift ;;
+            --no-kill-on-exit)
+                kill_on_exit=0; shift ;;
+            --kill-on-exit)
+                kill_on_exit=1; shift ;;
+            --from-proot-distro|--proot-distro)
+                from_pd=1; shift ;;
+            -h|--help)
+                print_help; exit 0 ;;
+            -*)
+                die "Unknown option for ${mode}: $1" ;;
+            *)
+                if [ -z "$alias" ]; then
+                    alias="$1"
+                    shift
+                else
+                    guest_cmd=("$@")
+                    break
+                fi
+                ;;
+        esac
+    done
+
+    [ -n "$alias" ] || die "Missing distro alias. Usage: uproot-distro ${mode} <distro> [-- command...]"
+    validate_alias "$alias"
+    if [ "$mode" = "run" ] && [ "${#guest_cmd[@]}" -eq 0 ]; then
+        die "Usage: uproot-distro run <distro> [options] -- <command...>"
+    fi
+
+    local uproot_bin
+    uproot_bin="$(find_uproot_bin)" || die "uproot binary not found. Run ./install.sh or set UPROOT_BIN."
+
+    local rootfs=""
+    if rootfs="$(resolve_rootfs_dir "$alias" "$from_pd")"; then
+        :
+    elif [ "$from_pd" -eq 0 ] && resolve_proot_distro_rootfs "$alias" >/dev/null 2>&1; then
+        die "'${alias}' is not installed in uproot-distro yet.\n  Install a dedicated copy:  uproot-distro install ${alias}\n  Or boot Termux proot-distro directly: uproot-distro login ${alias} --from-proot-distro"
+    else
+        die "Distro '${alias}' is not installed. Run: uproot-distro install ${alias}"
+    fi
+
+    EPH_TMP_CLEANUP=""
+    if [ "$ephemeral" -eq 1 ]; then
+        [ -z "$upper_dir" ] || die "Cannot combine --ephemeral with --upper"
+        local tbase="${UPROOT_TMP_DIR:-${TMPDIR:-/tmp}}"
+        mkdir -p "$tbase"
+        local tbase_clean="${tbase%/}"
+        local eph_tpl
+        if [ -z "$tbase_clean" ]; then
+            eph_tpl="/uproot_eph.XXXXXX"
+        else
+            eph_tpl="${tbase_clean}/uproot_eph.XXXXXX"
+        fi
+        EPH_TMP_CLEANUP="$(mktemp -d "$eph_tpl")" || die "Failed to create ephemeral upperdir in ${tbase}"
+        upper_dir="$EPH_TMP_CLEANUP"
+        trap '[ -n "${EPH_TMP_CLEANUP:-}" ] && [ ! -L "${EPH_TMP_CLEANUP}" ] && { safe_make_tree_writable "$EPH_TMP_CLEANUP"; rm -rf -- "$EPH_TMP_CLEANUP"; }' EXIT INT TERM
+    fi
+
+    local -a args=("-r" "$rootfs" "--cwd=${workdir}" "--hostname=${hostname_opt:-$alias}")
+    # Ensure safe UTF-8 locale and widely-supported TERM on minimal LXC images
+    args+=("-e" "LANG=C.UTF-8")
+    case "${TERM:-xterm-256color}" in
+        xterm|xterm-256color|linux|vt100|screen|screen-256color) ;;
+        *) args+=("-e" "TERM=xterm-256color") ;;
+    esac
+    if [ -n "$user_spec" ]; then
+        args+=("--change-id=${user_spec}")
+    else
+        args+=("-0")
+    fi
+    if [ "$kill_on_exit" -eq 1 ]; then
+        args+=("--kill-on-exit")
+    fi
+    if [ "$from_pd" -eq 1 ]; then
+        args+=("-H")
+    fi
+    if [ -n "$kernel_opt" ]; then
+        args+=("-k" "$kernel_opt")
+    fi
+    if [ -n "$upper_dir" ]; then
+        mkdir -p "$upper_dir"
+        args+=("--upper=${upper_dir}")
+    fi
+    local gui_requested=0
+    if [ -n "$gpu_arg" ]; then
+        args+=("$gpu_arg")
+        case "$gpu_arg" in
+            --gpu=off|--gpu=0|--gpu=none) ;;
+            *) gui_requested=1 ;;
+        esac
+    fi
+    if [ "$shared_tmp" -eq 1 ]; then
+        gui_requested=1
+        local htmp="${TMPDIR:-/tmp}"
+        [ -d "$htmp" ] && args+=("-b" "${htmp}:/tmp")
+    fi
+    if [ "$isolated" -eq 0 ] && is_termux && [ -d "/sdcard" ] && [ -r "/sdcard" ]; then
+        args+=("-b" "/sdcard:/sdcard")
+    fi
+
+    local b b_dst e
+    for b in "${binds[@]+"${binds[@]}"}"; do
+        args+=("-b" "$b")
+        b_dst="$b"
+        case "$b" in
+            *:*)
+                b_dst="${b#*:}"
+                b_dst="${b_dst%%:*}"
+                ;;
+        esac
+        while [ "${#b_dst}" -gt 1 ] && [ "${b_dst%/}" != "$b_dst" ]; do
+            b_dst="${b_dst%/}"
+        done
+        case "$b_dst" in
+            /tmp/.X11-unix|/tmp/.X11-unix/*|/tmp)
+                gui_requested=1
+                ;;
+        esac
+    done
+    for e in "${envs[@]+"${envs[@]}"}"; do
+        args+=("-e" "$e")
+        case "$e" in
+            DISPLAY=*) gui_requested=1 ;;
+        esac
+    done
+
+    if [ "${#guest_cmd[@]}" -eq 0 ]; then
+        if [ -x "${rootfs}/bin/bash" ] || [ -x "${rootfs}/usr/bin/bash" ]; then
+            guest_cmd=("bash" "-l")
+        else
+            guest_cmd=("sh" "-l")
+        fi
+    fi
+
+    # Distro hygiene: reset umask to 0022 so guest package tools do not inherit Termux's 0077,
+    # and strip dangling host DISPLAY when no X11/GUI session was requested.
+    umask 0022
+    if [ "$gui_requested" -eq 0 ]; then
+        unset DISPLAY
+    fi
+
+    if [ -n "${EPH_TMP_CLEANUP:-}" ]; then
+        set +e
+        "$uproot_bin" "${args[@]}" -- "${guest_cmd[@]}"
+        local rc=$?
+        set -e
+        return "$rc"
+    else
+        exec "$uproot_bin" "${args[@]}" -- "${guest_cmd[@]}"
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Subcommand: remove
+# ---------------------------------------------------------------------------
+cmd_remove() {
+    local alias="" yes=0
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            -y|--yes) yes=1; shift ;;
+            -h|--help)
+                printf 'Usage: uproot-distro remove <distro> [-y|--yes]\n'
+                exit 0 ;;
+            -*) die "Unknown option for remove: $1" ;;
+            *)
+                [ -z "$alias" ] || die "Unexpected extra argument: $1"
+                alias="$1"; shift ;;
+        esac
+    done
+    [ -n "$alias" ] || die "Usage: uproot-distro remove <distro> [-y]"
+    validate_alias "$alias"
+    local dest="${ROOTFS_BASE}/${alias}"
+    if [ ! -L "$dest" ] && [ ! -d "$dest" ]; then
+        die "Distro '${alias}' is not installed at ${dest}"
+    fi
+
+    if [ "$yes" -eq 0 ]; then
+        if [ ! -t 0 ]; then
+            die "Refusing to remove '${alias}' without -y/--yes in non-interactive mode."
+        fi
+        printf 'Remove %s%s%s (%s)? [y/N] ' "${C_BOLD}" "$alias" "${C_RESET}" "$dest"
+        local ans=""
+        read -r ans || true
+        case "$ans" in
+            y|Y|yes|YES) ;;
+            *) info "Cancelled."; exit 0 ;;
+        esac
+    fi
+
+    if [ -L "$dest" ]; then
+        step "Removing symlink ${dest}..."
+        rm -f -- "$dest"
+        ok "Removed symlink '${alias}' (target untouched)."
+        return 0
+    fi
+
+    local base_real dest_real
+    base_real="$(canonical_dir_path "$ROOTFS_BASE")" || die "Cannot resolve storage directory: ${ROOTFS_BASE}"
+    dest_real="$(canonical_dir_path "$dest")" || die "Cannot resolve distro directory: ${dest}"
+    if ! is_strict_subpath "$dest_real" "$base_real"; then
+        die "Refusing to remove '${dest}': resolved path '${dest_real}' escapes '${base_real}'"
+    fi
+
+    step "Removing ${dest}..."
+    safe_make_tree_writable "$dest"
+    rm -rf -- "$dest"
+    ok "Removed '${alias}'."
+}
+
+# ---------------------------------------------------------------------------
+# Subcommand: status
+# ---------------------------------------------------------------------------
+cmd_status() {
+    local uproot_bin="(not found)" uproot_ver="(unavailable)"
+    if uproot_bin="$(find_uproot_bin)"; then
+        uproot_ver="$("$uproot_bin" --version 2>/dev/null || printf 'unknown')"
+    fi
+    printf '\n%suProot Environment Status%s\n' "${C_BOLD}" "${C_RESET}"
+    printf '  uproot binary : %s\n' "$uproot_bin"
+    printf '  uproot version: %s\n' "$uproot_ver"
+    printf '  host kernel   : %s (%s)\n' "$(uname -r)" "$(uname -m)"
+    printf '  distro storage: %s\n' "$ROOTFS_BASE"
+    if [ "${#PROOT_DISTRO_DIRS[@]}" -gt 0 ]; then
+        local pd_found=() pb pd pdname seen ex_pd
+        for pb in "${PROOT_DISTRO_DIRS[@]}"; do
+            for pd in "${pb}"/*; do
+                [ -d "$pd" ] || continue
+                pdname="$(basename "$pd")"
+                if [ -d "${pd}/rootfs/etc" ] || [ -d "${pd}/rootfs/usr" ] || [ -d "${pd}/etc" ]; then
+                    seen=0
+                    for ex_pd in "${pd_found[@]+"${pd_found[@]}"}"; do
+                        [ "$ex_pd" = "$pdname" ] && { seen=1; break; }
+                    done
+                    [ "$seen" -eq 0 ] && pd_found+=("$pdname")
+                fi
+            done
+        done
+        if [ "${#pd_found[@]}" -gt 0 ]; then
+            printf '  proot-distro  : %s (reusable via --from-proot-distro)\n' "${pd_found[*]}"
+        else
+            printf '  proot-distro  : %s (reusable via --from-proot-distro)\n' "${PROOT_DISTRO_DIRS[0]}"
+        fi
+    fi
+    printf '  installed     :'
+    local count=0 d
+    if [ -d "$ROOTFS_BASE" ]; then
+        for d in "${ROOTFS_BASE}"/*; do
+            [ -d "$d" ] || continue
+            printf ' %s' "$(basename "$d")"
+            count=$((count + 1))
+        done
+    fi
+    if [ "$count" -eq 0 ]; then
+        printf ' (none yet — run: uproot-distro install debian)'
+    fi
+    printf '\n\n'
+}
+
+# ---------------------------------------------------------------------------
+# Main dispatch
+# ---------------------------------------------------------------------------
+main() {
+    local cmd="${1:-help}"
+    if [ $# -gt 0 ]; then
+        shift
+    fi
+    case "$cmd" in
+        list|ls)          cmd_list "$@" ;;
+        install|add)      cmd_install "$@" ;;
+        login|sh|shell)   cmd_login "login" "$@" ;;
+        run|exec)         cmd_login "run" "$@" ;;
+        remove|rm)        cmd_remove "$@" ;;
+        status|doctor)    cmd_status "$@" ;;
+        -V|--version|version)
+            printf 'uproot-distro %s\n' "$VERSION" ;;
+        -h|--help|help)
+            print_help ;;
+        *)
+            die "Unknown command '${cmd}'. Run 'uproot-distro help' for usage." ;;
+    esac
+}
+
+if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
+    main "$@"
+fi

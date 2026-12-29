@@ -1,0 +1,93 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional existing or new release tag (defaults to v<date>-<sha> when run manually without creating tag)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm make curl
+
+      - name: Build 3-arch release binaries & verify invariants
+        run: |
+          set -euo pipefail
+          for arch in x86_64 armv7l aarch64; do
+            make clean
+            make ARCH="${arch}" 2>&1 | tee "/tmp/build_${arch}.log"
+            if grep -qiE '(^|[^A-Za-z0-9_])warning:' "/tmp/build_${arch}.log"; then
+              echo "ERROR: compiler warning(s) for ARCH=${arch}" >&2
+              exit 1
+            fi
+          done
+
+          # AArch64 static checks (0 NEON/FP, x28 invariant, SIGSYS stack budget)
+          neon="$(llvm-objdump -d ./uproot | awk '
+            /^[ \t]*[0-9a-f]+:[ \t]+[0-9a-f]+[ \t]+/ {
+              sub(/^[ \t]*[0-9a-f]+:[ \t]+[0-9a-f]+[ \t]+/, "");
+              sub(/<[^>]*>/, ""); sub(/\/\/.*/, "");
+              if ($0 ~ /(^|[^A-Za-z0-9_])([vqdshb][0-9]+|fmov|fadd|fsub|fmul|fdiv|fcmp|scvtf|ucvtf|fcvtzs|ld1|st1|dup|ins|umov|smov|movi)([^A-Za-z0-9_]|$)/) n++;
+            }
+            END { print n+0 }
+          ')"
+          echo "aarch64 NEON_FP_INSNS=${neon}"
+          test "${neon}" -eq 0
+
+          make clean
+          make prebuilt
+          rm -rf dist
+          mkdir -p dist
+          for arch in aarch64 x86_64 armv7l; do
+            test -x "prebuilt/${arch}/uproot"
+            cp "prebuilt/${arch}/uproot" "dist/uproot-linux-${arch}"
+            chmod 0755 "dist/uproot-linux-${arch}"
+          done
+          cp scripts/uproot-distro dist/uproot-distro
+          chmod 0755 dist/uproot-distro
+          (cd dist && sha256sum uproot-linux-* uproot-distro > SHA256SUMS)
+          cat dist/SHA256SUMS
+
+      - name: Smoke test native x86_64 release binary
+        run: |
+          set -euo pipefail
+          ./dist/uproot-linux-x86_64 --version
+          mkdir -p /tmp/alpine-rel-smoke /tmp/rel-ovl
+          curl -fsSL "https://dl-cdn.alpinelinux.org/alpine/v3.21/releases/x86_64/alpine-minirootfs-3.21.3-x86_64.tar.gz" \
+            -o /tmp/alpine-rel-smoke.tar.gz
+          tar -xzf /tmp/alpine-rel-smoke.tar.gz -C /tmp/alpine-rel-smoke --no-same-owner
+          ./dist/uproot-linux-x86_64 -r /tmp/alpine-rel-smoke -0 --upper=/tmp/rel-ovl \
+            /bin/sh -c 'uname -a && id && echo rel_ok > /etc/rel_probe && cat /etc/rel_probe'
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            gh release create "${TAG}" dist/* --title "uProot ${TAG}" --generate-notes
+          fi
