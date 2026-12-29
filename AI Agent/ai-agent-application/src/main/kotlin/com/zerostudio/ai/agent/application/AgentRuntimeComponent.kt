@@ -148,6 +148,7 @@ class AgentRuntimeComponent private constructor(
             mcpStateJob?.cancelAndJoin()
             mcpBinding?.unregisterAll()
             mcpManager?.closeAndJoin()
+            toolRegistry.closeAndJoin()
         } finally {
             closeStorage()
         }
@@ -188,6 +189,7 @@ class AgentRuntimeComponent private constructor(
             var mcpManager: McpClientManager? = null
             var mcpBinding: McpAgentToolBinding? = null
             var mcpStateJob: Job? = null
+            var registryForCleanup: DefaultAgentToolRegistry? = null
             try {
                 val openedRecoveryStorage = AgentRecoveryStorage.open(appContext, recoveryDatabaseName)
                 recoveryStorage = openedRecoveryStorage
@@ -200,6 +202,7 @@ class AgentRuntimeComponent private constructor(
                 }
                 permissionStorage = openedPermissionStorage
                 val registry = DefaultAgentToolRegistry()
+                registryForCleanup = registry
                 val initialTools = dependencies.tools +
                     dependencies.editorDocumentResolver?.let { EditorAgentTools(it).all() }.orEmpty()
                 initialTools.forEach { tool -> registry.register(tool) }
@@ -281,6 +284,7 @@ class AgentRuntimeComponent private constructor(
                     mcpStateJob?.cancelAndJoin()
                     runCatching { mcpBinding?.unregisterAll() }
                     runCatching { mcpManager?.closeAndJoin() }
+                    registryForCleanup?.closeAndJoin()
                     try {
                         permissionStorage?.close()
                     } finally {
