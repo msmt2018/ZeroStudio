@@ -1,7 +1,12 @@
-# Deprecated: terminal:app
+# Terminal module status
 
-This module is retired as an application/UI implementation source. It is intentionally not registered in `settings.gradle.kts` and must not be added to any module's Gradle dependencies.
+The former `:terminal:app` and `:terminal:application` application implementations are retired and are not registered Gradle modules.
 
-The replacement implementation is `:terminal:application`. Its source baseline is maintained independently there while the Activity-bound legacy session UI is migrated to reusable Compose Screens and `:terminal:runtime` becomes the sole owner of Rootfs-backed process and PTY lifecycle.
+Terminal functionality must be implemented in the existing terminal capability modules according to their responsibilities:
 
-Do not add new features here. Do not restore this module to the Gradle project graph. Keep the directory temporarily as a migration reference until feature parity and standalone APK validation are complete.
+- `:terminal:runtime`: process, PTY session, deployment and Rootfs lifecycle.
+- `:terminal:emulator`: terminal emulation.
+- `:terminal:view`: terminal rendering and input presentation.
+- `:terminal:components`: reusable terminal UI components.
+
+Do not restore either retired application module or introduce another standalone terminal APK. The IDE host owns application navigation and lifecycle integration. Reusable terminal UI must be implemented against explicit contracts and validated in the host application, not copied from the retired application source tree.
