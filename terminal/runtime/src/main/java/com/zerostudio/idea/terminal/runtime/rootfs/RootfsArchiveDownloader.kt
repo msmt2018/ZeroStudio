@@ -3,8 +3,9 @@ package com.zerostudio.idea.terminal.runtime.rootfs
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
-import android.system.Os
 import java.net.HttpURLConnection
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.net.URI
 import java.net.URL
 import java.security.MessageDigest
@@ -298,7 +299,12 @@ class RootfsArchiveDownloader private constructor(
                 try {
                     // Both files live in the same workspace filesystem. POSIX rename
                     // atomically replaces an existing destination without a delete gap.
-                    Os.rename(partial.absolutePath, destination.absolutePath)
+                    Files.move(
+                    partial.toPath(),
+                    destination.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
                 } catch (failure: Exception) {
                     throw IOException("Unable to atomically finalize Rootfs archive: $destination", failure)
                 }
@@ -573,7 +579,12 @@ class RootfsArchiveDownloader private constructor(
                 }
                 if (temporary.length() == 0L) throw IOException("SHA256SUMS response is empty")
                 try {
-                    Os.rename(temporary.absolutePath, manifest.absolutePath)
+                    Files.move(
+                    temporary.toPath(),
+                    manifest.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
                 } catch (failure: Exception) {
                     throw IOException("Unable to atomically persist downloaded SHA256SUMS", failure)
                 }
@@ -673,7 +684,12 @@ class RootfsArchiveDownloader private constructor(
                 output.fd.sync()
             }
             try {
-                Os.rename(temporary.absolutePath, file.absolutePath)
+                Files.move(
+                    temporary.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             } catch (failure: Exception) {
                 throw IOException("Unable to atomically persist metadata file: $file", failure)
             }
@@ -690,7 +706,12 @@ class RootfsArchiveDownloader private constructor(
                 output.fd.sync()
             }
             try {
-                Os.rename(temporary.absolutePath, file.absolutePath)
+                Files.move(
+                    temporary.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
             } catch (failure: Exception) {
                 throw IOException("Unable to atomically persist marker file: $file", failure)
             }
