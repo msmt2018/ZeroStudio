@@ -393,3 +393,6 @@ object FDroidConfig {
     fDroidVersionCode = properties.getProperty(PROP_FDROID_BUILD_VERCODE, null)?.toInt()
   }
 }
+
+include(":ai-agent:mcp")
+project(":ai-agent:mcp").projectDir = file("AI Agent/ai-agent-mcp")
