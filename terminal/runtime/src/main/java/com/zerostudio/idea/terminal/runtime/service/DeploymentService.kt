@@ -58,13 +58,14 @@ class DeploymentService : Service() {
         super.onCreate()
         val persisted = runCatching { taskStore.read() }.getOrElse { DeploymentSnapshot() }
         val persistedRequest = runCatching { taskStore.readRequest() }.getOrNull()
-        snapshot = if (persisted.isActive && persistedRequest == null) {
+        val requestMatchesActiveTask = persistedRequest?.taskId == persisted.taskId
+        snapshot = if (persisted.isActive && !requestMatchesActiveTask) {
             persisted.copy(
                 revision = persisted.revision + 1L,
                 phase = DeploymentPhase.FAILED,
-                message = "Deployment cannot resume because its persisted request is missing",
-                errorCode = "DEPLOYMENT_REQUEST_MISSING",
-                errorMessage = "The previous deployment process ended and no replayable request was found",
+                message = "Deployment cannot resume because its persisted request is missing or mismatched",
+                errorCode = "DEPLOYMENT_REQUEST_MISMATCH",
+                errorMessage = "The previous deployment process ended without a matching replayable request",
                 updatedAtEpochMillis = System.currentTimeMillis(),
             ).also { recovered ->
                 runCatching { taskStore.write(recovered) }
