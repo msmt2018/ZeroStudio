@@ -9,6 +9,7 @@ import io.modelcontextprotocol.kotlin.sdk.client.Client
 import io.modelcontextprotocol.kotlin.sdk.client.SseClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StdioClientTransport
 import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
+import io.modelcontextprotocol.kotlin.sdk.shared.RequestOptions
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequest
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
@@ -17,23 +18,33 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ListPromptsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
-import io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.LoggingMessageNotification
+import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
+import io.modelcontextprotocol.kotlin.sdk.types.PromptListChangedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.ResourceUpdatedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.SubscribeRequest
+import io.modelcontextprotocol.kotlin.sdk.types.ToolListChangedNotification
+import io.modelcontextprotocol.kotlin.sdk.types.UnsubscribeRequest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlinx.io.asSink
-import kotlinx.io.asSource
-import kotlinx.io.buffered
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.milliseconds
 
 fun interface McpCredentialResolver {
     /**
@@ -46,9 +57,8 @@ fun interface McpCredentialResolver {
 /**
  * Concrete adapter over the official Model Context Protocol Kotlin SDK.
  *
- * The SDK owns JSON-RPC framing, initialize/initialized handshake, negotiated protocol
- * version, server capabilities, and transport message processing. This adapter maps those
- * SDK models to the stable ZeroStudio Agent MCP contracts.
+ * The SDK owns JSON-RPC framing, initialize/initialized handshake, protocol compatibility
+ * validation, server capability checks, request correlation, and transport message processing.
  */
 class McpSdkProtocolConnector(
     private val credentialResolver: McpCredentialResolver = McpCredentialResolver { null },
@@ -66,6 +76,12 @@ class McpSdkProtocolConnector(
                 version = clientVersion,
             )
         )
+        val mutableEvents = MutableSharedFlow<McpProtocolEvent>(
+            replay = 32,
+            extraBufferCapacity = 64,
+            onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+        )
+        registerNotificationHandlers(client, mutableEvents)
         var httpClient: HttpClient? = null
         var process: Process? = null
 
@@ -130,6 +146,7 @@ class McpSdkProtocolConnector(
                 client = client,
                 httpClient = httpClient,
                 process = process,
+                events = mutableEvents.asSharedFlow(),
             )
         } catch (failure: Throwable) {
             withContext(NonCancellable) {
@@ -142,6 +159,51 @@ class McpSdkProtocolConnector(
             throw failure
         }
     }
+
+    private fun registerNotificationHandlers(
+        client: Client,
+        events: MutableSharedFlow<McpProtocolEvent>,
+    ) {
+        client.setNotificationHandler<ToolListChangedNotification>(
+            Method.Defined.NotificationsToolsListChanged,
+        ) {
+            events.tryEmit(McpProtocolEvent.CatalogChanged(McpCatalogKind.TOOLS))
+            completedNotification()
+        }
+        client.setNotificationHandler<ResourceListChangedNotification>(
+            Method.Defined.NotificationsResourcesListChanged,
+        ) {
+            events.tryEmit(McpProtocolEvent.CatalogChanged(McpCatalogKind.RESOURCES))
+            completedNotification()
+        }
+        client.setNotificationHandler<PromptListChangedNotification>(
+            Method.Defined.NotificationsPromptsListChanged,
+        ) {
+            events.tryEmit(McpProtocolEvent.CatalogChanged(McpCatalogKind.PROMPTS))
+            completedNotification()
+        }
+        client.setNotificationHandler<ResourceUpdatedNotification>(
+            Method.Defined.NotificationsResourcesUpdated,
+        ) { notification ->
+            events.tryEmit(McpProtocolEvent.ResourceUpdated(notification.params.uri))
+            completedNotification()
+        }
+        client.setNotificationHandler<LoggingMessageNotification>(
+            Method.Defined.NotificationsMessage,
+        ) { notification ->
+            events.tryEmit(
+                McpProtocolEvent.LogMessage(
+                    level = notification.params.level.name.lowercase(),
+                    logger = notification.params.logger,
+                    data = notification.params.data,
+                )
+            )
+            completedNotification()
+        }
+    }
+
+    private fun completedNotification(): CompletableDeferred<Unit> =
+        CompletableDeferred<Unit>().also { it.complete(Unit) }
 
     private fun createHttpClient(): HttpClient = HttpClient(CIO) {
         install(SSE)
@@ -164,6 +226,7 @@ private class SdkMcpProtocolConnection(
     private val client: Client,
     private val httpClient: HttpClient?,
     private val process: Process?,
+    override val events: SharedFlow<McpProtocolEvent>,
 ) : McpProtocolConnection {
     private var closed = false
 
@@ -173,8 +236,7 @@ private class SdkMcpProtocolConnection(
             "MCP SDK completed connect without server implementation metadata"
         }
         // SDK 0.16.0 validates the server response against its supported versions,
-        // but does not expose the selected response version on Client. Keep it unknown
-        // rather than reporting the requested version as if it were the negotiated value.
+        // but does not expose the selected response version on Client.
         return McpServerIdentity(
             name = server.name,
             version = server.version,
@@ -183,14 +245,13 @@ private class SdkMcpProtocolConnection(
     }
 
     override suspend fun listTools(): List<McpRemoteTool> = request {
-        val remoteTools = collectPages { cursor ->
+        collectPages { cursor ->
             val pageRequest = ListToolsRequest(
                 params = cursor?.let { PaginatedRequestParams(cursor = it) },
             )
-            val page = client.listTools(pageRequest)
+            val page = client.listTools(pageRequest, requestOptions("tools/list"))
             page.tools to page.nextCursor
-        }
-        remoteTools.map { tool ->
+        }.map { tool ->
             McpRemoteTool(
                 name = tool.name,
                 description = tool.description,
@@ -212,7 +273,8 @@ private class SdkMcpProtocolConnection(
                     name = name,
                     arguments = arguments,
                 )
-            )
+            ),
+            requestOptions("tools/call"),
         )
         McpToolCallResult(
             content = result.content.map { McpJson.encodeToJsonElement(it) },
@@ -226,7 +288,7 @@ private class SdkMcpProtocolConnection(
             val pageRequest = ListResourcesRequest(
                 params = cursor?.let(::PaginatedRequestParams),
             )
-            val page = client.listResources(pageRequest)
+            val page = client.listResources(pageRequest, requestOptions("resources/list"))
             page.resources to page.nextCursor
         }.map { resource ->
             McpRemoteResource(
@@ -240,11 +302,22 @@ private class SdkMcpProtocolConnection(
 
     override suspend fun readResource(uri: String): McpResourceReadResult = request {
         val result = client.readResource(
-            ReadResourceRequest(ReadResourceRequestParams(uri))
+            ReadResourceRequest(ReadResourceRequestParams(uri)),
+            requestOptions("resources/read"),
         )
         McpResourceReadResult(
             contents = result.contents.map { McpJson.encodeToJsonElement(it) }
         )
+    }
+
+    override suspend fun subscribeResource(uri: String) = request {
+        client.subscribeResource(SubscribeRequest(uri), requestOptions("resources/subscribe"))
+        Unit
+    }
+
+    override suspend fun unsubscribeResource(uri: String) = request {
+        client.unsubscribeResource(UnsubscribeRequest(uri), requestOptions("resources/unsubscribe"))
+        Unit
     }
 
     override suspend fun listPrompts(): List<McpRemotePrompt> = request {
@@ -252,7 +325,7 @@ private class SdkMcpProtocolConnection(
             val pageRequest = ListPromptsRequest(
                 params = cursor?.let(::PaginatedRequestParams),
             )
-            val page = client.listPrompts(pageRequest)
+            val page = client.listPrompts(pageRequest, requestOptions("prompts/list"))
             page.prompts to page.nextCursor
         }.map { prompt ->
             McpRemotePrompt(
@@ -283,7 +356,8 @@ private class SdkMcpProtocolConnection(
                     name = name,
                     arguments = stringArguments,
                 )
-            )
+            ),
+            requestOptions("prompts/get"),
         )
         McpPromptResult(
             description = result.description,
@@ -296,10 +370,27 @@ private class SdkMcpProtocolConnection(
         )
     }
 
-    private suspend fun <T> collectPages(
-        fetchPage: suspend (cursor: String?) -> Pair<List<T>, String?>,
-    ): List<T> {
-        val items = ArrayList<T>()
+    private fun requestOptions(operation: String): RequestOptions =
+        RequestOptions(
+            onProgress = { progress ->
+                // SDK progress callbacks are correlated to the request internally. The public
+                // callback intentionally exposes operation progress without inventing a token.
+                (events as? MutableSharedFlow<McpProtocolEvent>)?.tryEmit(
+                    McpProtocolEvent.Progress(
+                        operation = operation,
+                        progress = progress.progress,
+                        total = progress.total,
+                        message = progress.message,
+                    )
+                )
+            },
+            timeout = config.requestTimeoutMillis.milliseconds,
+        )
+
+    private suspend fun collectPages(
+        fetchPage: suspend (cursor: String?) -> Pair<List<Any>, String?>,
+    ): List<Any> {
+        val items = ArrayList<Any>()
         val seenCursors = HashSet<String>()
         var cursor: String? = null
         var pageCount = 0

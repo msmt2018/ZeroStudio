@@ -6,20 +6,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
-import kotlin.coroutines.CoroutineContext
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Owns MCP connection lifetimes and exposes protocol operations without leaking SDK types
@@ -30,14 +34,20 @@ class McpClientManager(
     parentContext: CoroutineContext = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : AutoCloseable {
-    private val scope = CoroutineScope(parentContext + SupervisorJob(parentContext[Job]))
+    private val scope = CoroutineScope(parentContext + kotlinx.coroutines.SupervisorJob(parentContext[Job]))
     private val mutex = Mutex()
     private val connections = LinkedHashMap<String, ManagedConnection>()
     private val configs = LinkedHashMap<String, McpServerConfig>()
     private val snapshots = MutableStateFlow<Map<String, McpServerSnapshot>>(emptyMap())
+    private val mutableEvents = MutableSharedFlow<McpServerEvent>(
+        replay = 32,
+        extraBufferCapacity = 64,
+        onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST,
+    )
     private var closed = false
 
     val state: StateFlow<Map<String, McpServerSnapshot>> = snapshots.asStateFlow()
+    val events: SharedFlow<McpServerEvent> = mutableEvents.asSharedFlow()
 
     suspend fun reconcile(serverConfigs: List<McpServerConfig>) = mutex.withLock {
         checkOpen()
@@ -121,6 +131,16 @@ class McpClientManager(
             connection.readResource(uri)
         }
 
+    suspend fun subscribeResource(serverId: String, uri: String) =
+        withConnectionOperation(serverId) { connection ->
+            connection.subscribeResource(uri)
+        }
+
+    suspend fun unsubscribeResource(serverId: String, uri: String) =
+        withConnectionOperation(serverId) { connection ->
+            connection.unsubscribeResource(uri)
+        }
+
     suspend fun getPrompt(
         serverId: String,
         promptName: String,
@@ -160,7 +180,20 @@ class McpClientManager(
             val tools = connection.listTools()
             val resources = connection.listResources()
             val prompts = connection.listPrompts()
-            connections[config.id] = ManagedConnection(connection)
+            val managed = ManagedConnection(connection)
+            connections[config.id] = managed
+            managed.eventJob = scope.launch {
+                connection.events.collect { event ->
+                    mutableEvents.emit(McpServerEvent(config.id, event))
+                    if (event is McpProtocolEvent.CatalogChanged) {
+                        try {
+                            refresh(config.id)
+                        } catch (failure: Throwable) {
+                            rethrowCancellation(failure)
+                        }
+                    }
+                }
+            }
             publish(
                 McpServerSnapshot(
                     config = config,
@@ -192,6 +225,7 @@ class McpClientManager(
             withContext(NonCancellable) {
                 connection?.let { entry ->
                     entry.closing = true
+                    entry.eventJob?.cancelAndJoin()
                     if (entry.activeCalls.get() > 0) entry.drained.await()
                     entry.protocol.close()
                 }
@@ -206,7 +240,7 @@ class McpClientManager(
     }
 
     private fun requireConnection(serverId: String): ManagedConnection =
-        connections[serverId] ?: error("MCP server '${serverId}' is not connected")
+        connections[serverId] ?: error("MCP server '$serverId' is not connected")
 
     private class ManagedConnection(
         val protocol: McpProtocolConnection,
@@ -215,6 +249,7 @@ class McpClientManager(
         val drained = CompletableDeferred<Unit>()
         @Volatile
         var closing: Boolean = false
+        var eventJob: Job? = null
     }
 
     private fun snapshotOf(
@@ -267,6 +302,7 @@ class McpClientManager(
         var firstFailure: Throwable? = null
         withContext(NonCancellable) {
             active.forEach { it.closing = true }
+            active.forEach { it.eventJob?.cancelAndJoin() }
             active.forEach { connection ->
                 try {
                     if (connection.activeCalls.get() > 0) connection.drained.await()

@@ -1,5 +1,7 @@
 package com.zerostudio.ai.agent.mcp
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -163,12 +165,46 @@ data class McpServerSnapshot(
     val updatedAtEpochMillis: Long,
 )
 
+enum class McpCatalogKind {
+    TOOLS,
+    RESOURCES,
+    PROMPTS
+}
+
+/** Events emitted by a remote MCP peer or by an MCP request's progress callback. */
+sealed interface McpProtocolEvent {
+    data class CatalogChanged(val catalog: McpCatalogKind) : McpProtocolEvent
+    data class ResourceUpdated(val uri: String) : McpProtocolEvent
+    data class LogMessage(
+        val level: String,
+        val logger: String?,
+        val data: JsonElement,
+    ) : McpProtocolEvent
+    data class Progress(
+        val operation: String,
+        val progress: Double,
+        val total: Double?,
+        val message: String?,
+    ) : McpProtocolEvent
+}
+
+/** Server identity is attached at the manager boundary so consumers can route multi-server events. */
+data class McpServerEvent(
+    val serverId: String,
+    val event: McpProtocolEvent,
+)
+
 interface McpProtocolConnection {
+    val events: Flow<McpProtocolEvent>
+        get() = emptyFlow()
+
     suspend fun initialize(): McpServerIdentity
     suspend fun listTools(): List<McpRemoteTool>
     suspend fun callTool(name: String, arguments: JsonObject): McpToolCallResult
     suspend fun listResources(): List<McpRemoteResource>
     suspend fun readResource(uri: String): McpResourceReadResult
+    suspend fun subscribeResource(uri: String)
+    suspend fun unsubscribeResource(uri: String)
     suspend fun listPrompts(): List<McpRemotePrompt>
     suspend fun getPrompt(name: String, arguments: JsonObject): McpPromptResult
     suspend fun close()
