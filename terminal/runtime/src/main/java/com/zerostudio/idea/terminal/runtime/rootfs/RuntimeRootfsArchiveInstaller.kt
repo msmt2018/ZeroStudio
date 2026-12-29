@@ -174,7 +174,11 @@ class RuntimeRootfsArchiveInstaller(
                     check(backupDirectory.renameTo(linuxDirectory)) {
                         "Committed Rootfs is missing and the previous Rootfs could not be restored"
                     }
-                } else if (linuxDirectory.exists() && backupDirectory.exists()) {
+                } else if (!linuxDirectory.exists()) {
+                    throw IOException(
+                        "Committed Rootfs and its previous backup are both missing; activation journal retained"
+                    )
+                } else if (backupDirectory.exists()) {
                     check(backupDirectory.deleteRecursively() || !backupDirectory.exists()) {
                         "Committed Rootfs is active but its previous backup could not be cleaned"
                     }
