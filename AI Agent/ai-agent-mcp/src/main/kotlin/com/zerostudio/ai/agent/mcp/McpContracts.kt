@@ -33,7 +33,7 @@ data class McpServerConfig(
             "MCP request timeout must be between 1ms and 10 minutes"
         }
         require(headers.keys.none { it.isBlank() }) { "MCP header names must not be blank" }
-        require(headers.values.none { '\\r' in it || '\\n' in it }) {
+        require(headers.values.none { '\r' in it || '\n' in it }) {
             "MCP header values must not contain line breaks"
         }
         require(headers.keys.none { it.equals("authorization", ignoreCase = true) }) {
