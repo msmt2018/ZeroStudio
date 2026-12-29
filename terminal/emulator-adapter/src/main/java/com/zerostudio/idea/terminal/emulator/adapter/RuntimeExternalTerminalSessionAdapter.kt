@@ -215,16 +215,22 @@ class RuntimeExternalTerminalSessionAdapter(
 
         // External initialization must precede TerminalView.attachSession(),
         // because attaching the session immediately requests a PTY resize.
-        terminalSession.initializeExternalEmulator(
-            columns,
-            rows,
-            cellWidthPixels,
-            cellHeightPixels,
-            processId,
-            outputReader,
-            inputStream,
-            control,
-        )
+        try {
+            terminalSession.initializeExternalEmulator(
+                columns,
+                rows,
+                cellWidthPixels,
+                cellHeightPixels,
+                processId,
+                outputReader,
+                inputStream,
+                control,
+            )
+        } catch (failure: Throwable) {
+            closePipes()
+            scope.cancel()
+            throw failure
+        }
 
         inputJob = scope.launch {
             try {
