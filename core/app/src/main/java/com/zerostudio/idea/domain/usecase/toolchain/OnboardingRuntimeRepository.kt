@@ -17,9 +17,6 @@ import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import me.zerostudio.rootfscatalog.RootfsCatalog
 import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -93,30 +90,6 @@ class OnboardingRuntimeRepository(
     )
   }
 
-  private suspend fun resolveExpectedSha256(artifact: ResolvedArtifact): String =
-    withContext(Dispatchers.IO) {
-      val connection = URL(artifact.checksumUrl).openConnection() as HttpURLConnection
-      connection.connectTimeout = CHECKSUM_CONNECT_TIMEOUT_MILLIS
-      connection.readTimeout = CHECKSUM_READ_TIMEOUT_MILLIS
-      connection.instanceFollowRedirects = true
-      try {
-        val responseCode = connection.responseCode
-        if (responseCode !in 200..299) {
-          val message = "Unable to retrieve Rootfs checksum manifest: HTTP $responseCode"
-          if (responseCode == 408 || responseCode == 429 || responseCode >= 500) {
-            throw IOException(message)
-          }
-          throw IllegalStateException(message)
-        }
-        val manifest = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-        RootfsArchiveResolver.resolveSha256(manifest, artifact.archiveFileName)
-          ?: throw IllegalStateException(
-            "Rootfs checksum manifest does not contain ${artifact.archiveFileName}"
-          )
-      } finally {
-        connection.disconnect()
-      }
-    }
 
   suspend fun isRootfsInstalled(selection: OnboardingRuntimeSelection): Boolean {
     val artifact = resolve(selection)
@@ -154,14 +127,14 @@ class OnboardingRuntimeRepository(
       return launch.copy(environmentOverrides = environment)
     }
 
-    val expectedSha256 = resolveExpectedSha256(artifact)
     val request = RuntimeDeploymentRequest(
       rootfsId = artifact.rootfsId,
       distribution = artifact.distribution,
       release = artifact.release,
       architecture = artifact.architecture,
       archiveUrl = artifact.archiveUrl,
-      expectedSha256 = expectedSha256,
+      checksumUrl = artifact.checksumUrl,
+      expectedSha256 = null,
       backendId = selection.backendId,
       rootAccessConfirmed = selection.backendId == "chroot" && selection.rootAccessConfirmed,
       labels = mapOf("owner" to "onboarding", "profile" to "toolchain-install"),
@@ -272,8 +245,6 @@ class OnboardingRuntimeRepository(
   }
 
   private companion object {
-    const val CHECKSUM_CONNECT_TIMEOUT_MILLIS = 15_000
-    const val CHECKSUM_READ_TIMEOUT_MILLIS = 15_000
     val SUPPORTED_BACKENDS = RootfsRuntimeBackend.available().mapTo(linkedSetOf()) { it.id }
   }
 }
