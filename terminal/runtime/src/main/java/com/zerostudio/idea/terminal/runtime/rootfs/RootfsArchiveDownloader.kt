@@ -122,7 +122,7 @@ class RootfsArchiveDownloader(
             ),
         )
 
-        val manifestDigest = manifest?.let { parseManifestDigest(it, archiveFileName) }
+        val manifestDigest = manifest?.let { RootfsChecksumManifest.parseDigest(it.readText(Charsets.UTF_8), archiveFileName) }
         if (manifest != null && manifestDigest == null) {
             throw IOException(
                 "SHA256SUMS was downloaded but does not contain the selected archive: $archiveFileName",
@@ -426,19 +426,6 @@ class RootfsArchiveDownloader(
         throw lastFailure ?: IOException("Unable to download SHA256SUMS for $archiveFileName")
     }
 
-    private fun parseManifestDigest(manifest: File, archiveFileName: String): String? {
-        return manifest.useLines { lines ->
-            lines.mapNotNull { raw ->
-                val line = raw.trim()
-                if (line.length < 66) return@mapNotNull null
-                val digest = line.substring(0, 64)
-                if (!SHA256_PATTERN.matches(digest)) return@mapNotNull null
-                val listedName = line.substring(64).trim().removePrefix("*").trim()
-                    .replace('\\', '/').substringAfterLast('/')
-                digest.takeIf { listedName == archiveFileName }
-            }.firstOrNull()
-        }
-    }
 
     private fun deriveChecksumUrl(archiveUrl: String): String {
         val uri = URI(archiveUrl)
