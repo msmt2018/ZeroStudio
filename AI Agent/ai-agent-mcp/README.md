@@ -39,3 +39,14 @@ The SDK handles its own Streamable HTTP SSE stream reconnection, but an expired 
 ## Verification
 
 Unit tests cover manager connection state, config replacement/removal, disabled servers, duplicate IDs, failed initialization cleanup, in-flight call draining, catalog notification routing/refresh, resource subscriptions, and shutdown. CI compiles and tests through :ai-agent:mcp:compileTestKotlin and :ai-agent:mcp:test.
+
+
+## Session recovery
+
+Streamable HTTP session expiry is surfaced by the official SDK as a transport error when a
+session-bound GET stream receives HTTP 404. The connector converts that signal into a typed
+session-expired event. The manager drains in-flight calls, closes the expired transport, and
+creates a new MCP client session. Reconnection uses a bounded exponential-backoff policy for
+transient I/O, HTTP 408/425/429, and HTTP 5xx failures. Authentication failures (401/403),
+invalid endpoint responses, cancellation, and non-transient protocol errors are not retried.
+Tool calls are never replayed automatically because they may have side effects.
