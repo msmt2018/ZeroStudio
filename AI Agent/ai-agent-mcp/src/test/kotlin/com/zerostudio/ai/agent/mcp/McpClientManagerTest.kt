@@ -63,7 +63,7 @@ class McpClientManagerTest {
             config().copy(endpoint = "https://user:secret@example.test/mcp")
         }
         assertThrows(IllegalArgumentException::class.java) {
-            config().copy(headers = mapOf("X-Test" to "value\\r\\nInjected: true"))
+            config().copy(headers = mapOf("X-Test" to "value\r\nInjected: true"))
         }
         assertThrows(IllegalArgumentException::class.java) {
             config().copy(
