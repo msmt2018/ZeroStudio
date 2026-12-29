@@ -98,6 +98,17 @@ class DeploymentStateMachineTest {
     }
 
     @Test
+    fun canRecoverAlreadyInitializedRootfsWithoutEnteringDownloadStages() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-recovery")
+        machine.transition("task-recovery", DeploymentPhase.VERIFYING_ROOTFS, "Verifying existing Rootfs")
+        machine.transition("task-recovery", DeploymentPhase.REGISTERING_ROOTFS, "Registering existing Rootfs")
+        machine.complete("task-recovery")
+
+        assertEquals(DeploymentPhase.COMPLETED, machine.snapshot.value.phase)
+    }
+
+    @Test
     fun checksumDownloadIsARequiredOptionalStageBeforeArchiveVerification() {
         val machine = DeploymentStateMachine()
         machine.begin("task-1")
