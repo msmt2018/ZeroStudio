@@ -69,11 +69,18 @@ fun interface McpCredentialResolver {
 class McpSdkProtocolConnector(
     private val credentialResolver: McpCredentialResolver = McpCredentialResolver { null },
     private val stdioCommandPolicy: McpStdioCommandPolicy = McpStdioCommandPolicy { _, _ -> false },
+    private val httpEndpointPolicy: McpHttpEndpointPolicy = McpHttpEndpointPolicy { false },
     private val clientName: String = "ZeroStudio",
     private val clientVersion: String = "1.0.0",
 ) : McpProtocolConnector {
     override suspend fun connect(config: McpServerConfig): McpProtocolConnection {
         require(config.enabled) { "Cannot start a disabled MCP server" }
+        if (config.transport != McpTransportKind.STDIO) {
+            val endpoint = java.net.URI(config.endpoint)
+            require(httpEndpointPolicy.isAllowed(endpoint)) {
+                "MCP HTTP endpoint is not allowed by the host network policy"
+            }
+        }
         val authorizationValue = config.credentialReference?.let { reference ->
             credentialResolver.resolveAuthorizationValue(reference)
         }
