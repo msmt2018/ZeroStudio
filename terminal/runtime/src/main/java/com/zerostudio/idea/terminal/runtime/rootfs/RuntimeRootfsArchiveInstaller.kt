@@ -316,6 +316,8 @@ class RuntimeRootfsArchiveInstaller(
         format: ArchiveFormat = ArchiveFormat.fromFile(archive),
         onProgress: (RuntimeRootfsInstallProgress) -> Unit,
     ) {
+        val directoryModes = linkedMapOf<File, Int>()
+        val pendingHardLinks = mutableListOf<PendingHardLink>()
         format.wrapStream(BufferedInputStream(archive.inputStream())).use { input ->
             var entries = 0
             var pendingName: String? = null
@@ -369,9 +371,14 @@ class RuntimeRootfsArchiveInstaller(
                 val target = targetDir.safeResolve(header.name)
                 target.parentFile?.mkdirs()
                 when (header.type) {
-                    TarEntryType.DIRECTORY -> target.mkdirs()
+                    TarEntryType.DIRECTORY -> {
+                        check(target.isDirectory || target.mkdirs()) {
+                            "Unable to create Rootfs directory: ${target.absolutePath}"
+                        }
+                        directoryModes[target] = header.mode
+                    }
                     TarEntryType.SYMLINK -> createSymlink(targetDir, target, header.linkName)
-                    TarEntryType.HARDLINK -> createHardLink(targetDir, target, header.linkName)
+                    TarEntryType.HARDLINK -> pendingHardLinks += PendingHardLink(target, header.linkName)
                     TarEntryType.FILE -> {
                         target.outputStream().use { output ->
                             input.copyExactly(output, header.size)
@@ -390,9 +397,8 @@ class RuntimeRootfsArchiveInstaller(
                     input.skipFully(header.size)
                 }
                 input.skipFully(header.size.paddingSize())
-                if (header.modTime > 0 && header.type != TarEntryType.SYMLINK) {
-                    target.setLastModified(header.modTime * 1000)
-                }
+                // terminal:app extracts with tar -m: archive timestamps are not
+                // restored because they are meaningless for app-private storage.
                 entries++
                 onProgress(
                     RuntimeRootfsInstallProgress(
@@ -402,7 +408,12 @@ class RuntimeRootfsArchiveInstaller(
                     )
                 )
             }
+            resolvePendingHardLinks(targetDir, pendingHardLinks)
         }
+        // Restore directory permissions only after all children have been
+        // created, otherwise restrictive parent modes can break extraction.
+        directoryModes.forEach { (directory, mode) -> directory.applyMode(mode) }
+
         // /dev is provided by the host backend at session startup. Keep only
         // the mount points required by Linux userspace, as terminal:app does.
         listOf("dev/pts", "dev/shm").forEach { path ->
@@ -440,11 +451,32 @@ class RuntimeRootfsArchiveInstaller(
         Files.createSymbolicLink(target.toPath(), relativeTarget)
     }
 
-    private fun createHardLink(root: File, target: File, linkName: String) {
-        if (linkName.isBlank()) return
-        val source = root.safeResolve(linkName)
-        if (!source.exists()) return
-        target.delete()
+    private fun resolvePendingHardLinks(root: File, pending: MutableList<PendingHardLink>) {
+        var unresolved = pending.toMutableList()
+        while (unresolved.isNotEmpty()) {
+            var resolvedAny = false
+            val nextPass = mutableListOf<PendingHardLink>()
+            unresolved.forEach { link ->
+                val source = root.safeResolve(link.linkName)
+                if (Files.exists(source.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                    createHardLink(source, link.target)
+                    resolvedAny = true
+                } else {
+                    nextPass += link
+                }
+            }
+            if (!resolvedAny) {
+                val missing = nextPass.joinToString { "${it.target.name} -> ${it.linkName}" }
+                throw IOException("Rootfs archive contains unresolved hard links: $missing")
+            }
+            unresolved = nextPass
+        }
+        pending.clear()
+    }
+
+    private fun createHardLink(source: File, target: File) {
+        target.parentFile?.mkdirs()
+        Files.deleteIfExists(target.toPath())
         runCatching {
             Files.createLink(target.toPath(), source.toPath())
         }.recoverCatching { error ->
@@ -460,6 +492,11 @@ class RuntimeRootfsArchiveInstaller(
             target.setExecutable(source.canExecute(), false)
         }.getOrThrow()
     }
+
+    private data class PendingHardLink(
+        val target: File,
+        val linkName: String,
+    )
 
     private fun InputStream.readTarHeader(): TarHeader? {
         val header = ByteArray(TAR_BLOCK_SIZE)
