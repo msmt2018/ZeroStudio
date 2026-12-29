@@ -23,7 +23,15 @@ class RuntimeRootfsArchiveInstaller(
     private val deploymentWorkspaceDirectory: File,
     private val patcher: RuntimeRootfsPatcher = RuntimeRootfsPatcher(),
     private val initializeRootfs: (String, File, String, String, Boolean, (RuntimeRootfsInstallProgress) -> Unit) -> Unit,
+    downloadArchive: ((String, File, (RuntimeRootfsInstallProgress) -> Unit) -> Unit)? = null,
+    verifyArchive: ((String, File, String?) -> Unit)? = null,
 ) {
+    private val archiveDownloader: (String, File, (RuntimeRootfsInstallProgress) -> Unit) -> Unit =
+        downloadArchive ?: { sourceUrl, target, progress -> download(sourceUrl, target, progress) }
+    private val archiveVerifier: (String, File, String?) -> Unit =
+        verifyArchive ?: { sourceUrl, archiveFile, digest ->
+            verifyChecksumIfAvailable(sourceUrl, archiveFile, digest)
+        }
 
     fun install(
         root: String,
@@ -73,12 +81,12 @@ class RuntimeRootfsArchiveInstaller(
                 )
             } else {
                 completionMarker.delete()
-                download(archiveUrl, archive, onProgress)
+                archiveDownloader(archiveUrl, archive, onProgress)
                 writeDownloadComplete(archive, completionMarker, sourceKey)
             }
 
             try {
-                verifyChecksumIfAvailable(archiveUrl, archive, expectedSha256)
+                archiveVerifier(archiveUrl, archive, expectedSha256)
             } catch (failure: IllegalStateException) {
                 if (failure.message.orEmpty().contains("SHA-256 mismatch")) {
                     archive.delete()
