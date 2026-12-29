@@ -32,6 +32,12 @@ interface IWorkspace {
 
   // TODO: Add support for composite (included) Gradle builds
 
+  /**
+   * Get the canonical file-access service for this workspace. The service is owned by
+   * core/projects and is shared by IDE features and external adapters.
+   */
+  fun getFileAccess(): IWorkspaceFileAccess = DefaultWorkspaceFileAccess(this)
+
   /** Get the project directory for the workspace. This is usually the root project directory. */
   fun getProjectDir(): File
 

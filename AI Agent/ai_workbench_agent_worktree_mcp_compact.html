@@ -1,0 +1,221 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZeroStudio AI Workbench — Agent、Worktree 与 MCP 子面板 (Compact)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'dark-canvas': '#18181B',
+        'dark-raised': '#202024',
+        'dark-elevated': '#27272A',
+        'dark-ink': '#FAFAFA',
+        'dark-ink-secondary': '#A1A1AA',
+        'dark-ink-quiet': '#71717A',
+        'dark-border': '#3F3F46',
+        'dark-amber': '#D6A24A',
+        'dark-on-amber': '#18181B',
+        'dark-success': '#65A982',
+        'dark-warning': '#D6A24A',
+        'dark-error': '#E07878',
+        'light-canvas': '#F4F4F5',
+        'light-raised': '#FFFFFF',
+        'light-elevated': '#EDEDEF',
+        'light-ink': '#18181B',
+        'light-ink-secondary': '#52525B',
+        'light-ink-quiet': '#71717A',
+        'light-border': '#D4D4D8',
+        'light-amber': '#8A5A12',
+        'light-on-amber': '#FFFFFF',
+        'light-success': '#28734A',
+        'light-warning': '#8A5A12',
+        'light-error': '#B42318',
+      },
+      borderRadius: {
+        'compact': '8px',
+        'standard': '12px',
+        'prominent': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        '4xl': '40px',
+      },
+      fontFamily: {
+        'ui': ['"Roboto"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '500' }],
+        'headline': ['24px', { lineHeight: '32px', fontWeight: '500' }],
+        'title-lg': ['22px', { lineHeight: '28px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'code': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'code-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'fast': '160ms',
+        'standard': '220ms',
+        'sheet': '260ms',
+      },
+      transitionTimingFunction: {
+        'm3': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-canvas dark:bg-dark-canvas text-light-ink dark:text-dark-ink font-ui antialiased">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-light-canvas dark:bg-dark-canvas flex flex-col" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Embedded IDE Sub-Panel Header (No coarse top tab bar, no side drawer) -->
+    <header class="sticky top-0 z-30 bg-light-raised dark:bg-dark-raised border-b border-light-border dark:border-dark-border">
+      <!-- Parent IDE Context Strip -->
+      <div class="px-md py-xs bg-light-canvas dark:bg-dark-canvas border-b border-light-border/60 dark:border-dark-border/60 flex items-center justify-between gap-xs">
+        <div class="flex items-center gap-xs min-w-0 font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary">
+          <span class="w-2 h-2 rounded-full bg-light-amber dark:bg-dark-amber shrink-0"></span>
+          <span class="truncate">MainActivity.kt :42 · ZeroStudio IDE</span>
+        </div>
+        <a href="../ide-editor-v2-compact/IdeEditorV2Compact.html" class="px-sm py-0.5 rounded-compact border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink inline-flex items-center gap-xs shrink-0">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">keyboard_arrow_down</span>
+          <span>Editor</span>
+        </a>
+      </div>
+
+      <!-- Sub-Panel Title & Contextual Actions -->
+      <div class="px-sm py-xs flex items-center justify-between gap-xs">
+        <div class="flex flex-col min-w-0 pl-xs">
+          <span class="font-ui text-title-md text-light-ink dark:text-dark-ink truncate" data-design-text-token="title-md">Agents &amp; MCP</span>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary truncate" data-design-text-token="code-sm">4 MCP · Worktrees · Hooks</span>
+        </div>
+        <div class="flex items-center gap-xs shrink-0">
+          <button type="button" class="min-h-10 px-sm py-xs rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-md" data-design-text-token="label-md">+ MCP</button>
+          <button type="button" id="btn-theme-toggle" aria-label="切换明暗主题" class="w-10 h-10 rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary hover:bg-light-elevated dark:hover:bg-dark-elevated flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" id="theme-icon" aria-hidden="true">light_mode</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 p-md flex flex-col gap-md">
+      <!-- 1. Git Worktrees, Multi-root & Cloud Sandboxes -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <div class="flex items-center justify-between gap-xs">
+          <h1 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Worktrees, Canvases &amp; Cloud</h1>
+          <span class="px-xs py-0.5 rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 font-mono text-code-sm text-light-amber dark:text-dark-amber shrink-0">Multi-root (2)</span>
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-amber/40 dark:border-dark-amber/40 flex flex-col gap-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Worktree #1 (feat/splash)</span>
+            <span class="font-mono text-code-sm text-light-amber dark:text-dark-amber">Step 3/4</span>
+          </div>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Isolated branch · 2 Repos · 1-Click Merge</span>
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-border dark:border-dark-border flex flex-col gap-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Cloud &amp; Multiplayer Agents</span>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success">Live Apps</span>
+          </div>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Slack @Cursor · Self-Hosted / E2B / Vercel</span>
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+          <div class="flex flex-col">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Canvases &amp; Compose Design</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Architecture Graph · UI Picker</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+      </section>
+
+      <!-- 2. Skills, /Commands & .cursor/ Configs -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Skills, /Commands &amp; Hooks</h2>
+          <span class="font-mono text-code-sm text-light-success dark:text-dark-success">.cursor/</span>
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+          <div class="flex flex-col">
+            <span class="font-mono text-code text-light-amber dark:text-dark-amber">/multitask &amp; /automate</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Async Subagents · Cron &amp; Computer Use</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+          <div class="flex flex-col">
+            <span class="font-mono text-code text-light-amber dark:text-dark-amber">/fix-crash &amp; /summarize</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Logcat + LSP quick-fix · Compact</span>
+          </div>
+          <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber shrink-0">
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between font-mono text-code-sm">
+          <span class="text-light-ink dark:text-dark-ink">hooks.json · rules/*.mdc · environment.json</span>
+          <span class="text-light-success dark:text-dark-success">On</span>
+        </div>
+      </section>
+
+      <!-- 3. MCP Servers, Bugbot & Headless CLI/SDK -->
+      <section class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">MCP, Origin Bots &amp; CLI</h2>
+          <span class="font-mono text-code-sm text-light-success dark:text-dark-success">4 Active</span>
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between font-mono text-code-sm">
+          <span class="text-light-ink dark:text-dark-ink">android-adb-mcp · gradle-mcp</span>
+          <span class="text-light-success dark:text-dark-success">stdio · 10</span>
+        </div>
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between font-mono text-code-sm">
+          <span class="text-light-ink dark:text-dark-ink">github-mcp · context7-docs</span>
+          <span class="text-light-amber dark:text-dark-amber">SSE/HTTP</span>
+        </div>
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between font-mono text-code-sm">
+          <span class="text-light-ink dark:text-dark-ink">Bugbot · Security Rollouts</span>
+          <span class="text-light-amber dark:text-dark-amber">PR Audit</span>
+        </div>
+        <div class="p-sm rounded-compact bg-light-elevated dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between font-mono text-code-sm">
+          <span class="text-light-ink dark:text-dark-ink">cursor-agent CLI · TS/Py SDK</span>
+          <span class="text-light-success dark:text-dark-success">Headless</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const htmlEl = document.documentElement;
+    document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+      const isDark = htmlEl.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+  </script>
+
+
+</body></html>

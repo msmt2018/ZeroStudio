@@ -24,6 +24,7 @@ import com.zerostudio.idea.eventbus.events.file.FileDeletionEvent
 import com.zerostudio.idea.eventbus.events.file.FileRenameEvent
 import com.zerostudio.idea.progress.ProgressManager
 import com.zerostudio.idea.projects.models.ActiveDocument
+import com.zerostudio.idea.projects.models.ActiveDocumentSnapshot
 import java.io.BufferedReader
 import java.io.InputStream
 import java.net.URI
@@ -46,6 +47,7 @@ object FileManager {
 
   private val log = LoggerFactory.getLogger(FileManager::class.java)
   private val activeDocuments = ConcurrentHashMap<Path, ActiveDocument>()
+  private val activeDocumentsLock = Any()
 
   fun isActive(uri: URI): Boolean {
     return isActive(Paths.get(uri))
@@ -61,6 +63,18 @@ object FileManager {
 
   fun getActiveDocumentCount(): Int {
     return this.activeDocuments.size
+  }
+
+  /** Returns an immutable, point-in-time copy of all currently open editor documents. */
+  fun snapshotActiveDocuments(): List<ActiveDocumentSnapshot> = synchronized(activeDocumentsLock) {
+    activeDocuments.values.map { document ->
+      ActiveDocumentSnapshot(
+        file = document.file,
+        version = document.version,
+        modified = document.modified,
+        content = document.content,
+      )
+    }.sortedBy { it.file.toString() }
   }
 
   fun getDocumentContents(file: Path): String {
@@ -99,11 +113,11 @@ object FileManager {
     return createFileInputStream(file)
   }
 
-  fun onDocumentOpen(event: DocumentOpenEvent) {
+  fun onDocumentOpen(event: DocumentOpenEvent): Unit = synchronized(activeDocumentsLock) {
     activeDocuments[event.openedFile.normalize()] = createDocument(event)
   }
 
-  fun onDocumentContentChange(event: DocumentChangeEvent) {
+  fun onDocumentContentChange(event: DocumentChangeEvent): Unit = synchronized(activeDocumentsLock) {
     val document = activeDocuments[event.changedFile.normalize()]
 
     if (document == null) {
@@ -119,18 +133,26 @@ object FileManager {
     document.content = event.newText ?: document.content
   }
 
-  fun onDocumentClose(event: DocumentCloseEvent) {
+  fun onDocumentClose(event: DocumentCloseEvent): Unit = synchronized(activeDocumentsLock) {
     activeDocuments.remove(event.closedFile.normalize())
   }
 
-  fun onFileRenamed(event: FileRenameEvent) {
-    val document = activeDocuments.remove(event.file.toPath().normalize())
+  fun onFileRenamed(event: FileRenameEvent): Unit = synchronized(activeDocumentsLock) {
+    val oldPath = event.file.toPath().normalize()
+    val newPath = event.newFile.toPath().normalize()
+    val document = activeDocuments.remove(oldPath)
     if (document != null) {
-      activeDocuments[event.newFile.toPath().normalize()] = document
+      // ActiveDocument.file is immutable; create a new value so snapshots report the renamed path.
+      activeDocuments[newPath] = ActiveDocument(
+        file = newPath,
+        version = document.version,
+        modified = document.modified,
+        content = document.content,
+      )
     }
   }
 
-  fun onFileDeleted(event: FileDeletionEvent) {
+  fun onFileDeleted(event: FileDeletionEvent): Unit = synchronized(activeDocumentsLock) {
     // If the file was an active document, remove the document cache
     activeDocuments.remove(event.file.toPath().normalize())
   }

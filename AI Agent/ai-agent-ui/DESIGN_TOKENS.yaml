@@ -1,0 +1,69 @@
+version: 1
+name: zero-agent-workbench
+principles:
+  surface: "Zinc neutral surfaces with restrained Amber primary emphasis"
+  interaction: "Compact IDE tool-window layout; no internal drawer or tab navigation"
+  accessibility: "WCAG 2.2 AA minimum contrast ratio 4.5:1 for normal text"
+  ownership: "Compose theme maps these tokens; components must not hard-code colors or dimensions"
+
+color:
+  dark:
+    canvas: "#18181B"
+    raised: "#202024"
+    elevated: "#27272A"
+    ink: "#FAFAFA"
+    ink_secondary: "#A1A1AA"
+    border: "#3F3F46"
+    primary: "#D6A24A"
+    on_primary: "#18181B"
+    success: "#65A982"
+    error: "#E07878"
+  light:
+    canvas: "#F4F4F5"
+    raised: "#FFFFFF"
+    elevated: "#EDEDEF"
+    ink: "#18181B"
+    ink_secondary: "#52525B"
+    border: "#D4D4D8"
+    primary: "#8A5A12"
+    on_primary: "#FFFFFF"
+    success: "#28734A"
+    error: "#B42318"
+
+typography:
+  title_medium: { size_sp: 16, line_height_sp: 24, weight: medium }
+  body_medium: { size_sp: 14, line_height_sp: 20, weight: normal }
+  body_small: { size_sp: 12, line_height_sp: 16, weight: normal }
+  label_large: { size_sp: 14, line_height_sp: 20, weight: medium }
+  label_medium: { size_sp: 12, line_height_sp: 16, weight: medium }
+
+dimension_dp:
+  host_context_bar_height: 32
+  panel_header_height: 56
+  compact_corner: 8
+  standard_corner: 12
+  prominent_corner: 16
+  content_padding: 12
+  item_spacing: 8
+  minimum_touch_target: 48
+  space_2: 2
+  space_4: 4
+  space_6: 6
+  space_8: 8
+  space_14: 14
+  space_16: 16
+  zero: 0
+  raised_elevation: 1
+
+wcag_aa_contrast:
+  required_minimum: 4.5
+  measured:
+    dark_secondary_on_canvas: 6.91
+    light_secondary_on_canvas: 7.03
+    dark_on_primary: 7.70
+    light_on_primary: 5.91
+    dark_success_on_canvas: 6.37
+    light_success_on_canvas: 5.25
+    dark_error_on_canvas: 6.01
+    light_error_on_canvas: 5.98
+  verification: "AgentWorkbenchContrastTest.kt recalculates contrast from the Compose Color tokens"

@@ -25,6 +25,7 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.zerostudio.idea.BuildConfig
 import com.zerostudio.idea.activities.editor.IDELogcatReader
+import com.zerostudio.idea.ai.agent.IdeAgentRuntimeSessionManager
 import com.zerostudio.idea.buildinfo.BuildInfo
 import com.zerostudio.idea.events.AppEventsIndex
 import com.zerostudio.idea.flow.event.contracts.settings.PreferenceChanged
@@ -54,6 +55,8 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -92,6 +95,18 @@ class IDEApplication : BaseApplication() {
 
   @Inject lateinit var diagnosticsControllerProvider: Provider<ApplicationDiagnosticsController>
 
+  /**
+   * Application-owned parent scope for Agent interaction sessions. The manager is lazy so
+   * Application startup never initializes providers, opens databases, or starts Agent recovery.
+   * Feature hosts must explicitly open and close each session through this manager.
+   */
+  private val agentRuntimeScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+  val agentRuntimeSessionManager: IdeAgentRuntimeSessionManager by lazy(
+    LazyThreadSafetyMode.SYNCHRONIZED
+  ) {
+    IdeAgentRuntimeSessionManager(this, agentRuntimeScope)
+  }
 
   @Inject
   @FlowEventApplicationScope

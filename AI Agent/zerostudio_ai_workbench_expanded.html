@@ -1,0 +1,673 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZeroStudio AI Workbench — 主对话工作台 (Expanded)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'dark-canvas': '#18181B',
+        'dark-raised': '#202024',
+        'dark-elevated': '#27272A',
+        'dark-ink': '#FAFAFA',
+        'dark-ink-secondary': '#A1A1AA',
+        'dark-ink-quiet': '#71717A',
+        'dark-border': '#3F3F46',
+        'dark-amber': '#D6A24A',
+        'dark-on-amber': '#18181B',
+        'dark-success': '#65A982',
+        'dark-warning': '#D6A24A',
+        'dark-error': '#E07878',
+        'light-canvas': '#F4F4F5',
+        'light-raised': '#FFFFFF',
+        'light-elevated': '#EDEDEF',
+        'light-ink': '#18181B',
+        'light-ink-secondary': '#52525B',
+        'light-ink-quiet': '#71717A',
+        'light-border': '#D4D4D8',
+        'light-amber': '#8A5A12',
+        'light-on-amber': '#FFFFFF',
+        'light-success': '#28734A',
+        'light-warning': '#8A5A12',
+        'light-error': '#B42318',
+      },
+      borderRadius: {
+        'compact': '8px',
+        'standard': '12px',
+        'prominent': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        '4xl': '40px',
+      },
+      fontFamily: {
+        'ui': ['"Roboto"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '500' }],
+        'headline': ['24px', { lineHeight: '32px', fontWeight: '500' }],
+        'title-lg': ['22px', { lineHeight: '28px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'code': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'code-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'fast': '160ms',
+        'standard': '220ms',
+        'sheet': '260ms',
+      },
+      transitionTimingFunction: {
+        'm3': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-canvas dark:bg-dark-canvas text-light-ink dark:text-dark-ink font-ui antialiased">
+  <div class="min-h-[1024px] w-full flex bg-light-canvas dark:bg-dark-canvas" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Navigation Rail (72dp nominal) -->
+    <aside aria-label="AI Workbench 主导航" class="w-[72px] min-h-[1024px] shrink-0 bg-light-elevated dark:bg-dark-raised border-r border-light-border dark:border-dark-border py-md flex flex-col items-center justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-xs w-full px-xs">
+        <div class="w-12 h-12 rounded-standard bg-light-raised dark:bg-dark-elevated border border-light-border dark:border-dark-border text-light-amber dark:text-dark-amber flex items-center justify-center mb-sm" title="ZeroStudio AI Workbench">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">terminal</span>
+        </div>
+
+        <a href="../ai-workbench-chat-expanded/AiWorkbenchChatExpanded.html" aria-current="page" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-amber dark:text-dark-amber">
+          <span class="w-12 h-8 rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">chat_bubble</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Chat</span>
+        </a>
+
+        <a href="../ai-workbench-agent-expanded/AiWorkbenchAgentExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">smart_toy</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Agent</span>
+        </a>
+
+        <a href="../ai-workbench-providers-expanded/AiWorkbenchProvidersExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dns</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Providers</span>
+        </a>
+
+        <a href="../ai-workbench-models-expanded/AiWorkbenchModelsExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">model_training</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Models</span>
+        </a>
+
+        <a href="../ai-workbench-prompts-expanded/AiWorkbenchPromptsExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">extension</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Prompts</span>
+        </a>
+
+        <button type="button" id="rail-sessions" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">history</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Sessions</span>
+        </button>
+
+        <a href="../ai-workbench-settings-expanded/AiWorkbenchSettingsExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Settings</span>
+        </a>
+      </div>
+
+      <button type="button" id="btn-theme-toggle" aria-label="切换明暗主题" class="w-12 h-12 rounded-standard text-light-ink-secondary dark:text-dark-ink-secondary hover:bg-light-canvas dark:hover:bg-dark-elevated flex items-center justify-center">
+        <span class="material-symbols-outlined text-title-md" id="theme-icon" aria-hidden="true">light_mode</span>
+      </button>
+    </aside>
+
+    <!-- 2. Conversation Pane (280dp) -->
+    <aside aria-label="会话列表" class="w-[280px] min-h-[1024px] shrink-0 bg-light-elevated dark:bg-dark-raised border-r border-light-border dark:border-dark-border flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="p-md border-b border-light-border dark:border-dark-border flex flex-col gap-sm">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Sessions</h2>
+          <button type="button" id="btn-new-session" class="min-h-10 px-md py-xs rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-lg inline-flex items-center gap-xs active:scale-95 transition-transform duration-fast ease-m3">
+            <span class="material-symbols-outlined text-label-lg" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg">New</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-xs rounded-compact bg-light-raised dark:bg-dark-canvas px-sm py-xs border border-light-border dark:border-dark-border focus-within:border-light-amber dark:focus-within:border-dark-amber">
+          <span class="material-symbols-outlined text-title-md text-light-ink-quiet dark:text-dark-ink-quiet" aria-hidden="true">search</span>
+          <input type="search" placeholder="Search conversations..." class="w-full bg-transparent border-0 p-0 focus:ring-0 font-ui text-body-md text-light-ink dark:text-dark-ink placeholder:text-light-ink-quiet dark:placeholder:text-dark-ink-quiet">
+        </div>
+        <div class="flex items-center gap-xs">
+          <button type="button" class="px-sm py-xs rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 text-light-amber dark:text-dark-amber font-ui text-label-md" data-design-text-token="label-md">All</button>
+          <button type="button" class="px-sm py-xs rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary hover:bg-light-canvas dark:hover:bg-dark-elevated font-ui text-label-md" data-design-text-token="label-md">Starred</button>
+          <button type="button" class="px-sm py-xs rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary hover:bg-light-canvas dark:hover:bg-dark-elevated font-ui text-label-md" data-design-text-token="label-md">Gradle</button>
+        </div>
+      </div>
+
+      <div class="flex-1 p-sm flex flex-col gap-xs overflow-y-auto">
+        <button type="button" data-draft="请补充 MainActivity.kt 的 SplashScreen 退出动画阈值。" class="session-item w-full text-left p-md rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-amber/50 dark:border-dark-amber/50 flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink truncate" data-design-text-token="label-lg">Compose 首页白屏排查</span>
+            <span class="material-symbols-outlined text-label-md text-light-amber dark:text-dark-amber shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+          </div>
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary truncate" data-design-text-token="code-sm">Agent · 3 files</span>
+            <span class="font-mono text-code-sm text-light-amber dark:text-dark-amber shrink-0" data-design-text-token="code-sm">Waiting Review</span>
+          </div>
+        </button>
+
+        <button type="button" data-draft="检查 lsp4j completion 取消令牌竞态。" class="session-item w-full text-left p-md rounded-compact hover:bg-light-raised dark:hover:bg-dark-elevated flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink truncate" data-design-text-token="label-lg">LSP4J 补全状态机重构</span>
+            <span class="w-2 h-2 rounded-full bg-light-amber dark:bg-dark-amber shrink-0" title="Parallel thread running"></span>
+          </div>
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary truncate" data-design-text-token="code-sm">deepseek-r1</span>
+            <span class="font-mono text-code-sm text-light-amber dark:text-dark-amber shrink-0" data-design-text-token="code-sm">Running 2/4</span>
+          </div>
+        </button>
+
+        <button type="button" data-draft class="session-item w-full text-left p-md rounded-compact hover:bg-light-raised dark:hover:bg-dark-elevated flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink truncate" data-design-text-token="label-lg">NDK CMakeLists.txt ABI 裁剪</span>
+          </div>
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary truncate" data-design-text-token="code-sm">gemini-2.5-pro</span>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success shrink-0" data-design-text-token="code-sm">Done · 14m</span>
+          </div>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 3. Chat Pane (Flexible, min 480dp) -->
+    <main class="flex-1 min-w-[480px] min-h-[1024px] flex flex-col bg-light-canvas dark:bg-dark-canvas" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+      <!-- Host IDE Context Bar -->
+      <div class="px-lg py-xs bg-light-raised dark:bg-dark-raised border-b border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+        <div class="flex items-center gap-sm min-w-0">
+          <span class="w-2 h-2 rounded-full bg-light-amber dark:bg-dark-amber shrink-0"></span>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary truncate" data-design-text-token="code-sm">MainActivity.kt :42 · Worktree: feat/splash · ZeroStudio IDE</span>
+        </div>
+        <button type="button" class="px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-ui text-label-md text-light-ink dark:text-dark-ink inline-flex items-center gap-xs shrink-0 whitespace-nowrap">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">keyboard_arrow_down</span>
+          <span data-design-text-token="label-md">Collapse to Editor</span>
+        </button>
+      </div>
+
+      <!-- Parallel Agent Tabs Strip -->
+      <div class="px-md py-xs bg-light-elevated dark:bg-dark-canvas border-b border-light-border dark:border-dark-border flex flex-wrap items-center justify-between gap-xs">
+        <div class="flex items-center gap-xs min-w-0 overflow-x-auto">
+          <button type="button" class="px-sm py-xs rounded-compact bg-light-raised dark:bg-dark-raised border border-light-amber/50 dark:border-dark-amber/50 font-ui text-label-md text-light-ink dark:text-dark-ink inline-flex items-center gap-xs shrink-0" data-design-text-token="label-md">
+            <span class="w-2 h-2 rounded-full bg-light-amber dark:bg-dark-amber"></span>
+            <span>Tab 1 · Splash</span>
+          </button>
+          <button type="button" class="px-sm py-xs rounded-compact hover:bg-light-raised dark:hover:bg-dark-raised border border-transparent font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary inline-flex items-center gap-xs shrink-0" data-design-text-token="label-md">
+            <span class="w-2 h-2 rounded-full bg-light-success dark:bg-dark-success"></span>
+            <span>Tab 2 · LSP4J</span>
+          </button>
+          <button type="button" class="px-sm py-xs rounded-compact hover:bg-light-raised dark:hover:bg-dark-raised font-ui text-label-md text-light-amber dark:text-dark-amber inline-flex items-center gap-xs shrink-0" data-design-text-token="label-md">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">add</span>
+            <span>New</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-xs shrink-0">
+          <span class="px-sm py-xs rounded-compact bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border font-mono text-code-sm text-light-success dark:text-dark-success whitespace-nowrap" data-design-text-token="code-sm">Worktree: feat/splash</span>
+          <a href="../ai-workbench-agent-future/AiWorkbenchAgentFuture.html" class="px-sm py-xs rounded-compact border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary shrink-0 whitespace-nowrap" data-design-text-token="code-sm">Canvases · Agents</a>
+        </div>
+      </div>
+
+      <!-- Chat Header -->
+      <header class="px-md py-sm bg-light-raised dark:bg-dark-raised border-b border-light-border dark:border-dark-border flex flex-wrap items-center justify-between gap-sm">
+        <div class="flex flex-col min-w-[240px] flex-1">
+          <div class="flex items-center gap-sm flex-wrap">
+            <h1 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Compose 首页白屏排查</h1>
+            <span class="px-sm py-xs rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 border border-light-amber/40 dark:border-dark-amber/40 font-mono text-code-sm text-light-amber dark:text-dark-amber shrink-0" data-design-text-token="code-sm">Agent Mode</span>
+            <span class="px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary shrink-0" data-design-text-token="code-sm">ZeroStudio-App</span>
+          </div>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Plan · Review Changes · Gradle &amp; Device Verify</span>
+        </div>
+
+        <div class="flex items-center gap-xs shrink-0">
+          <!-- UI State Switcher (Normal / Empty / Loading / Error) -->
+          <div class="flex items-center gap-xs border border-light-border dark:border-dark-border rounded-compact p-xs bg-light-canvas dark:bg-dark-canvas" role="group" aria-label="视图状态切换">
+            <button type="button" data-view-state="normal" class="state-btn px-xs py-xs rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 text-light-amber dark:text-dark-amber font-ui text-label-md" data-design-text-token="label-md">Normal</button>
+            <button type="button" data-view-state="empty" class="state-btn px-xs py-xs rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary font-ui text-label-md" data-design-text-token="label-md">Empty</button>
+            <button type="button" data-view-state="loading" class="state-btn px-xs py-xs rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary font-ui text-label-md" data-design-text-token="label-md">Loading</button>
+            <button type="button" data-view-state="error" class="state-btn px-xs py-xs rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary font-ui text-label-md" data-design-text-token="label-md">Error</button>
+          </div>
+
+          <button type="button" id="btn-auto-approve" aria-pressed="false" class="min-h-12 px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border flex items-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">verified_user</span>
+            <span class="font-ui text-label-md" data-design-text-token="label-md">Auto-approve: Off</span>
+          </button>
+
+          <button type="button" id="btn-toggle-inspector" aria-label="切换上下文检查器" class="w-12 h-12 rounded-compact border border-light-border dark:border-dark-border text-light-ink dark:text-dark-ink hover:bg-light-elevated dark:hover:bg-dark-elevated flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dock_to_left</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Quiet Message Timeline (Normal State) -->
+      <div id="state-normal" class="state-panel flex-1 px-2xl py-lg flex flex-col gap-lg overflow-y-auto">
+
+        <!-- User Message: Quiet alignment + restrained surface tint, NO oversized card -->
+        <article class="flex flex-col items-end gap-xs pb-md border-b border-light-border/50 dark:border-dark-border/50">
+          <div class="max-w-2xl rounded-standard bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border px-lg py-md flex flex-col gap-sm">
+            <div class="flex flex-wrap gap-xs">
+              <span class="px-sm py-xs rounded-compact bg-light-raised dark:bg-dark-canvas border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">MainActivity.kt:24-48</span>
+              <span class="px-sm py-xs rounded-compact bg-light-raised dark:bg-dark-canvas border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">LSP Diagnostics (2)</span>
+            </div>
+            <p class="font-ui text-body-md text-light-ink dark:text-dark-ink text-pretty" data-design-text-token="body-md">
+              分析 MainActivity.kt 启动后白屏闪烁的原因，并结合当前 LSP 诊断修复 Compose Splash 过渡逻辑。
+            </p>
+          </div>
+          <div class="flex items-center gap-md text-light-ink-quiet dark:text-dark-ink-secondary">
+            <span class="font-mono text-code-sm tabular-nums" data-design-text-token="code-sm">15:42 · Checkpoint #2</span>
+            <button type="button" class="font-ui text-label-md text-light-amber dark:text-dark-amber" data-design-text-token="label-md">Restore Checkpoint</button>
+            <button type="button" class="font-ui text-label-md hover:text-light-amber dark:hover:text-dark-amber" data-design-text-token="label-md">Edit &amp; Resend</button>
+          </div>
+        </article>
+
+        <!-- Assistant Message: Agent Plan Progress + Code Diff + Permission + Files Changed Review -->
+        <article class="flex flex-col gap-md max-w-3xl pb-md border-b border-light-border/50 dark:border-dark-border/50">
+          <div class="flex items-center justify-between gap-sm">
+            <div class="flex items-center gap-sm">
+              <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">ZeroStudio Agent</span>
+              <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">claude-3.7 · 1,420 tok (78% cached) · $0.004</span>
+            </div>
+            <span class="inline-flex items-center gap-xs font-mono text-code-sm text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">
+              <span class="material-symbols-outlined text-label-md" aria-hidden="true">pending</span>
+              Waiting Review
+            </span>
+          </div>
+
+          <!-- Agent Progress UI (Expandable Plan & Step Timeline) -->
+          <div class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-xs">
+            <div class="flex items-center justify-between gap-sm pb-xs border-b border-light-border/60 dark:border-dark-border/60">
+              <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Execution Plan (2/3 completed)</span>
+              <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary tabular-nums" data-design-text-token="code-sm">2.4s elapsed</span>
+            </div>
+            <div class="flex items-center justify-between gap-sm py-xs font-mono text-code-sm">
+              <div class="flex items-center gap-xs min-w-0">
+                <span class="material-symbols-outlined text-label-lg text-light-success dark:text-dark-success shrink-0" aria-hidden="true">check_circle</span>
+                <span class="text-light-ink dark:text-dark-ink truncate">1. 搜索 SplashTheme 与 LSP 诊断上下文</span>
+              </div>
+              <span class="text-light-ink-secondary dark:text-dark-ink-secondary tabular-nums shrink-0">0.8s</span>
+            </div>
+            <div class="flex items-center justify-between gap-sm py-xs font-mono text-code-sm">
+              <div class="flex items-center gap-xs min-w-0">
+                <span class="material-symbols-outlined text-label-lg text-light-success dark:text-dark-success shrink-0" aria-hidden="true">check_circle</span>
+                <span class="text-light-ink dark:text-dark-ink truncate">2. 生成 MainActivity.kt 与 Theme.kt 补丁</span>
+              </div>
+              <span class="text-light-ink-secondary dark:text-dark-ink-secondary tabular-nums shrink-0">1.6s</span>
+            </div>
+            <div class="flex items-center justify-between gap-sm py-xs font-mono text-code-sm">
+              <div class="flex items-center gap-xs min-w-0">
+                <span class="material-symbols-outlined text-label-lg text-light-amber dark:text-dark-amber shrink-0" aria-hidden="true">radio_button_checked</span>
+                <span class="text-light-ink-secondary dark:text-dark-ink-secondary truncate">3. ./gradlew assembleDebug 与设备截屏验证</span>
+              </div>
+              <span class="text-light-amber dark:text-dark-amber shrink-0">Pending</span>
+            </div>
+          </div>
+
+          <p class="font-ui text-body-md text-light-ink dark:text-dark-ink text-pretty" data-design-text-token="body-md">
+            白屏原因是 <span class="font-mono text-code-sm px-xs rounded-compact bg-light-elevated dark:bg-dark-elevated">setContent</span> 之前未调用 <span class="font-mono text-code-sm px-xs rounded-compact bg-light-elevated dark:bg-dark-elevated">installSplashScreen()</span>，且 <span class="font-mono text-code-sm px-xs rounded-compact bg-light-elevated dark:bg-dark-elevated">enableEdgeToEdge()</span> 在主题切换后才执行。建议补丁如下：
+          </p>
+
+          <!-- Inline Unified Diff Block -->
+          <div class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border overflow-hidden">
+            <div class="px-md py-xs bg-light-elevated dark:bg-dark-elevated border-b border-light-border dark:border-dark-border flex items-center justify-between">
+              <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Diff · MainActivity.kt (Hunk 1/1)</span>
+              <div class="flex items-center gap-md">
+                <button type="button" class="font-ui text-label-md text-light-success dark:text-dark-success" data-design-text-token="label-md">Accept Hunk</button>
+                <button type="button" class="font-ui text-label-md text-light-error dark:text-dark-error" data-design-text-token="label-md">Reject</button>
+              </div>
+            </div>
+            <pre class="p-md font-mono text-code text-light-ink dark:text-dark-ink overflow-x-auto">override fun onCreate(savedInstanceState: Bundle?) {
+<span class="text-light-error dark:text-dark-error">-   super.onCreate(savedInstanceState)</span>
+<span class="text-light-success dark:text-dark-success">+   val splash = installSplashScreen()</span>
+<span class="text-light-success dark:text-dark-success">+   super.onCreate(savedInstanceState)</span>
+<span class="text-light-success dark:text-dark-success">+   enableEdgeToEdge()</span>
+    splash.setKeepOnScreenCondition { uiState.isInitializing }
+    setContent { ZeroStudioTheme { AppNavHost() } }
+}</pre>
+          </div>
+
+          <!-- Files Changed Batch Review, Correction & Rollback Panel -->
+          <div id="files-changed-panel" class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border overflow-hidden">
+            <div class="px-md py-sm bg-light-elevated dark:bg-dark-elevated border-b border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+              <span id="files-changed-title" class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Files Changed (3 · Review &amp; Correction)</span>
+              <div class="flex items-center gap-xs">
+                <button type="button" class="min-h-10 px-sm py-xs rounded-compact border border-light-border dark:border-dark-border text-light-amber dark:text-dark-amber font-ui text-label-md" data-design-text-token="label-md">AI Commit</button>
+                <button type="button" id="btn-review-all" class="min-h-10 px-md py-xs rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-md" data-design-text-token="label-md">Accept All</button>
+                <button type="button" id="btn-rollback-all" class="min-h-10 px-md py-xs rounded-compact border border-light-border dark:border-dark-border bg-light-raised dark:bg-dark-raised text-light-ink-secondary dark:text-dark-ink-secondary font-ui text-label-md hover:text-light-error dark:hover:text-dark-error" data-design-text-token="label-md">Reject All</button>
+              </div>
+            </div>
+            <div class="divide-y divide-light-border/60 dark:divide-dark-border/60">
+              <div class="file-change-row px-md py-sm flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0 font-mono text-code-sm">
+                  <span class="material-symbols-outlined text-title-md text-light-amber dark:text-dark-amber shrink-0" aria-hidden="true">code</span>
+                  <span class="text-light-ink dark:text-dark-ink truncate">MainActivity.kt</span>
+                  <span class="shrink-0 tabular-nums"><span class="text-light-success dark:text-dark-success">+14</span> <span class="text-light-error dark:text-dark-error">-3</span></span>
+                </div>
+                <div class="flex items-center gap-xs shrink-0">
+                  <button type="button" aria-label="Review MainActivity.kt diff" class="btn-file-review px-sm py-xs rounded-compact border border-light-border dark:border-dark-border text-light-success dark:text-dark-success font-ui text-label-md">Keep</button>
+                  <button type="button" aria-label="Rollback MainActivity.kt" class="btn-file-rollback px-sm py-xs rounded-compact border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-error dark:hover:text-dark-error font-ui text-label-md">Undo</button>
+                </div>
+              </div>
+              <div class="file-change-row px-md py-sm flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0 font-mono text-code-sm">
+                  <span class="material-symbols-outlined text-title-md text-light-success dark:text-dark-success shrink-0" aria-hidden="true">settings_applications</span>
+                  <span class="text-light-ink dark:text-dark-ink truncate">build.gradle.kts</span>
+                  <span class="shrink-0 tabular-nums"><span class="text-light-success dark:text-dark-success">+6</span> <span class="text-light-error dark:text-dark-error">-0</span></span>
+                </div>
+                <div class="flex items-center gap-xs shrink-0">
+                  <button type="button" aria-label="Review build.gradle.kts diff" class="btn-file-review px-sm py-xs rounded-compact border border-light-border dark:border-dark-border text-light-success dark:text-dark-success font-ui text-label-md">Keep</button>
+                  <button type="button" aria-label="Rollback build.gradle.kts" class="btn-file-rollback px-sm py-xs rounded-compact border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-error dark:hover:text-dark-error font-ui text-label-md">Undo</button>
+                </div>
+              </div>
+              <div class="file-change-row px-md py-sm flex items-center justify-between gap-sm">
+                <div class="flex items-center gap-sm min-w-0 font-mono text-code-sm">
+                  <span class="material-symbols-outlined text-title-md text-light-amber dark:text-dark-amber shrink-0" aria-hidden="true">palette</span>
+                  <span class="text-light-ink dark:text-dark-ink truncate">Theme.kt</span>
+                  <span class="shrink-0 tabular-nums"><span class="text-light-success dark:text-dark-success">+11</span> <span class="text-light-error dark:text-dark-error">-4</span></span>
+                </div>
+                <div class="flex items-center gap-xs shrink-0">
+                  <button type="button" aria-label="Review Theme.kt diff" class="btn-file-review px-sm py-xs rounded-compact border border-light-border dark:border-dark-border text-light-success dark:text-dark-success font-ui text-label-md">Keep</button>
+                  <button type="button" aria-label="Rollback Theme.kt" class="btn-file-rollback px-sm py-xs rounded-compact border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-error dark:hover:text-dark-error font-ui text-label-md">Undo</button>
+                </div>
+              </div>
+            </div>
+            <!-- Inline Review & Correction Input (批改意见) -->
+            <div class="px-md py-sm bg-light-canvas dark:bg-dark-canvas border-t border-light-border dark:border-dark-border flex items-center gap-sm">
+              <input type="text" placeholder="输入批改意见，例如：保留旧签名并补充 Compose UI 单测..." class="flex-1 bg-transparent border-0 p-0 focus:ring-0 font-ui text-body-md text-light-ink dark:text-dark-ink">
+              <button type="button" class="px-md py-xs rounded-compact border border-light-amber/50 dark:border-dark-amber/50 text-light-amber dark:text-dark-amber font-ui text-label-md shrink-0" data-design-text-token="label-md">Submit Correction</button>
+            </div>
+          </div>
+
+          <!-- Structured Tool-Call & Permission Approval Row -->
+          <div class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border p-md flex flex-col gap-sm">
+            <div class="flex items-center justify-between gap-sm">
+              <div class="flex items-center gap-sm min-w-0">
+                <span class="material-symbols-outlined text-title-md text-light-warning dark:text-dark-warning shrink-0" aria-hidden="true">terminal</span>
+                <span class="font-mono text-code-sm text-light-ink dark:text-dark-ink truncate" data-design-text-token="code-sm">run_gradle_build(&#34;./gradlew :app:assembleDebug&#34;)</span>
+              </div>
+              <span id="perm-status" class="shrink-0 inline-flex items-center gap-xs font-ui text-label-md text-light-warning dark:text-dark-warning" data-design-text-token="label-md">Pending Approval</span>
+            </div>
+            <div id="perm-actions" class="flex items-center gap-sm flex-wrap">
+              <button type="button" id="btn-allow" class="min-h-10 px-md py-xs rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-lg" data-design-text-token="label-lg">Allow Once</button>
+              <button type="button" id="btn-always-allow" class="min-h-10 px-md py-xs rounded-compact border border-light-amber/50 dark:border-dark-amber/50 text-light-amber dark:text-dark-amber font-ui text-label-lg" data-design-text-token="label-lg">Always Allow</button>
+              <button type="button" id="btn-deny" class="min-h-10 px-md py-xs rounded-compact border border-light-border dark:border-dark-border text-light-ink-secondary dark:text-dark-ink-secondary font-ui text-label-lg" data-design-text-token="label-lg">Deny</button>
+            </div>
+          </div>
+
+          <!-- Message Actions -->
+          <div class="flex items-center flex-wrap gap-lg text-light-ink-secondary dark:text-dark-ink-secondary">
+            <button type="button" class="inline-flex items-center gap-xs hover:text-light-ink dark:hover:text-dark-ink font-ui text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">content_copy</span>Copy
+            </button>
+            <button type="button" class="inline-flex items-center gap-xs hover:text-light-ink dark:hover:text-dark-ink font-ui text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">refresh</span>Regenerate
+            </button>
+            <button type="button" class="inline-flex items-center gap-xs hover:text-light-ink dark:hover:text-dark-ink font-ui text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">call_split</span>Branch
+            </button>
+            <button type="button" class="inline-flex items-center gap-xs hover:text-light-ink dark:hover:text-dark-ink font-ui text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">attach_file</span>Attach
+            </button>
+            <button type="button" class="inline-flex items-center gap-xs hover:text-light-ink dark:hover:text-dark-ink font-ui text-label-md" data-design-text-token="label-md">
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">info</span>Diagnostics
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- Empty State -->
+      <div id="state-empty" hidden class="state-panel flex-1 px-2xl py-4xl flex flex-col items-center justify-center gap-md text-center">
+        <span class="material-symbols-outlined text-display text-light-ink-quiet dark:text-dark-ink-quiet" aria-hidden="true">terminal</span>
+        <h2 class="font-ui text-title-lg text-light-ink dark:text-dark-ink" data-design-text-token="title-lg">No messages in this session</h2>
+        <p class="font-ui text-body-md text-light-ink-secondary dark:text-dark-ink-secondary max-w-md" data-design-text-token="body-md">Select context from the Context Inspector or enter an instruction below to start.</p>
+      </div>
+
+      <!-- Loading State (Skeleton + Linear Progress) -->
+      <div id="state-loading" hidden class="state-panel flex-1 px-2xl py-lg flex flex-col gap-lg">
+        <div class="w-full h-1 rounded-compact bg-light-elevated dark:bg-dark-elevated overflow-hidden">
+          <div class="w-1/2 h-full bg-light-amber dark:bg-dark-amber"></div>
+        </div>
+        <div class="flex flex-col gap-sm max-w-2xl">
+          <div class="h-4 w-32 rounded-compact bg-light-elevated dark:bg-dark-elevated"></div>
+          <div class="h-4 w-full rounded-compact bg-light-elevated dark:bg-dark-elevated"></div>
+          <div class="h-24 w-full rounded-standard bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border"></div>
+        </div>
+      </div>
+
+      <!-- Error State (Inline Cause + Retry + Technical Details) -->
+      <div id="state-error" hidden class="state-panel flex-1 px-2xl py-lg flex flex-col gap-md">
+        <div class="rounded-standard bg-light-raised dark:bg-dark-raised border border-light-error dark:border-dark-error p-lg flex flex-col gap-sm max-w-2xl">
+          <div class="flex items-center gap-sm text-light-error dark:text-dark-error">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">error</span>
+            <span class="font-ui text-title-md" data-design-text-token="title-md">Stream interrupted (HTTP 429 Rate Limit)</span>
+          </div>
+          <p class="font-ui text-body-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="body-md">Partial output preserved. Retry after 4s or switch provider model.</p>
+          <pre class="p-sm rounded-compact bg-light-canvas dark:bg-dark-canvas font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary overflow-x-auto">req_id: msg_01X9A · status: 429 · retry-after: 4</pre>
+          <div class="flex items-center gap-sm">
+            <button type="button" class="min-h-10 px-md py-xs rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-lg" data-design-text-token="label-lg">Retry Request</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Functional IDE Composite Composer (NOT a floating pill) -->
+      <footer class="px-lg py-md bg-light-raised dark:bg-dark-raised border-t border-light-border dark:border-dark-border">
+        <div class="rounded-standard bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border focus-within:border-light-amber dark:focus-within:border-dark-amber p-md flex flex-col gap-sm">
+          <!-- Context & @ Reference Chips Row -->
+          <div class="flex flex-wrap items-center gap-xs">
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">@MainActivity.kt</span>
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">@AGENTS.md</span>
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">@Past Chats</span>
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-error dark:text-dark-error" data-design-text-token="code-sm">@Linter (2)</span>
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">@Docs</span>
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">@Web</span>
+            <span class="inline-flex items-center gap-xs px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">@Git Diff (+14/-3)</span>
+          </div>
+
+          <textarea id="composer-input" rows="2" placeholder="Ask ZeroStudio... @file, @code, @past_chats, @linter, @docs, /multitask, /automate" class="w-full bg-transparent border-0 p-0 focus:ring-0 font-ui text-body-md text-light-ink dark:text-dark-ink placeholder:text-light-ink-quiet dark:placeholder:text-dark-ink-quiet resize-none"></textarea>
+
+          <div class="flex items-center justify-between gap-sm pt-xs border-t border-light-border/60 dark:border-dark-border/60">
+            <div class="flex items-center gap-xs flex-wrap">
+              <select aria-label="Agent 模式" class="min-h-10 px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-amber dark:text-dark-amber">
+                <option>Agent</option>
+                <option>Plan</option>
+                <option>Ask</option>
+                <option>Debug</option>
+              </select>
+              <button type="button" aria-label="思考深度" class="min-h-10 px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-mono text-code-sm text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">High · 8k</button>
+              <button type="button" aria-pressed="true" class="min-h-10 px-sm py-xs rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 border border-light-amber/40 dark:border-dark-amber/40 text-light-amber dark:text-dark-amber inline-flex items-center gap-xs font-mono text-code-sm" data-design-text-token="code-sm">Max Mode · 1M</button>
+              <button type="button" class="min-h-10 px-sm py-xs rounded-compact hover:bg-light-elevated dark:hover:bg-dark-elevated text-light-ink-secondary dark:text-dark-ink-secondary inline-flex items-center gap-xs font-ui text-label-md" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">mic</span>Voice
+              </button>
+              <button type="button" class="min-h-10 px-sm py-xs rounded-compact hover:bg-light-elevated dark:hover:bg-dark-elevated text-light-ink-secondary dark:text-dark-ink-secondary inline-flex items-center gap-xs font-ui text-label-md" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">alternate_email</span>@Ref
+              </button>
+              <button type="button" class="min-h-10 px-sm py-xs rounded-compact hover:bg-light-elevated dark:hover:bg-dark-elevated text-light-ink-secondary dark:text-dark-ink-secondary inline-flex items-center gap-xs font-ui text-label-md" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder_code</span>Codebase
+              </button>
+              <button type="button" class="min-h-10 px-sm py-xs rounded-compact hover:bg-light-elevated dark:hover:bg-dark-elevated text-light-ink-secondary dark:text-dark-ink-secondary inline-flex items-center gap-xs font-ui text-label-md" data-design-text-token="label-md">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">public</span>Web
+              </button>
+            </div>
+
+            <div class="flex items-center gap-sm shrink-0">
+              <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">claude-3.7 · High (8k) · T=0.2</span>
+              <button type="button" id="btn-send" class="min-h-10 px-lg py-xs rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-lg inline-flex items-center gap-xs active:scale-95 transition-transform duration-fast ease-m3" data-design-text-token="label-lg">
+                <span>Send</span>
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_upward</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </main>
+
+    <!-- 4. Context Inspector & Context Tools (320dp, collapsible) -->
+    <aside id="context-inspector" aria-label="上下文检查器" class="w-[320px] min-h-[1024px] shrink-0 bg-light-elevated dark:bg-dark-raised border-l border-light-border dark:border-dark-border flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="p-md border-b border-light-border dark:border-dark-border flex items-center justify-between">
+        <div class="flex flex-col">
+          <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Context &amp; Tools</h2>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary tabular-nums" data-design-text-token="code-sm">8.4k / 200k (4.2%)</span>
+        </div>
+        <button type="button" class="px-sm py-xs rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-border dark:border-dark-border font-ui text-label-md text-light-amber dark:text-dark-amber" data-design-text-token="label-md">Compact</button>
+      </div>
+
+      <div class="flex-1 p-md flex flex-col gap-sm overflow-y-auto">
+        <div class="p-sm rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+          <div class="flex flex-col min-w-0">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink truncate" data-design-text-token="label-lg">AGENTS.md (Project Rules)</span>
+            <span class="font-mono text-code-sm text-light-amber dark:text-dark-amber tabular-nums" data-design-text-token="code-sm">Root + :app · 640 tok</span>
+          </div>
+          <input type="checkbox" checked aria-label="包含 AGENTS.md" class="rounded text-light-amber dark:text-dark-amber focus:ring-0">
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+          <div class="flex flex-col min-w-0">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink truncate" data-design-text-token="label-lg">MainActivity.kt</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary tabular-nums" data-design-text-token="code-sm">Editor · 2.1k tok · Full</span>
+          </div>
+          <input type="checkbox" checked aria-label="包含 MainActivity.kt" class="rounded text-light-amber dark:text-dark-amber focus:ring-0">
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+          <div class="flex flex-col min-w-0">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink truncate" data-design-text-token="label-lg">LSP Diagnostics (2)</span>
+            <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary tabular-nums" data-design-text-token="code-sm">LSP4J · 420 tok · Full</span>
+          </div>
+          <input type="checkbox" checked aria-label="包含 LSP 诊断" class="rounded text-light-amber dark:text-dark-amber focus:ring-0">
+        </div>
+
+        <div class="pt-sm border-t border-light-border dark:border-dark-border flex flex-col gap-xs">
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary">CONTEXT TOOLS</span>
+          <div class="p-sm rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+            <span class="font-mono text-code-sm">@Codebase RAG (48k chunks)</span>
+            <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber focus:ring-0">
+          </div>
+          <div class="p-sm rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+            <span class="font-mono text-code-sm">@Web Search &amp; @Docs</span>
+            <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber focus:ring-0">
+          </div>
+          <div class="p-sm rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-border dark:border-dark-border flex items-center justify-between gap-sm">
+            <span class="font-mono text-code-sm">@MCP Tools (3 Active)</span>
+            <input type="checkbox" checked class="rounded text-light-amber dark:text-dark-amber focus:ring-0">
+          </div>
+        </div>
+
+        <div class="p-sm rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-error dark:border-dark-error flex items-center justify-between gap-sm">
+          <div class="flex flex-col min-w-0">
+            <span class="font-ui text-label-lg text-light-error dark:text-dark-error truncate" data-design-text-token="label-lg">local.properties</span>
+            <span class="font-mono text-code-sm text-light-error dark:text-dark-error" data-design-text-token="code-sm">.aiexclude · Excluded</span>
+          </div>
+          <input type="checkbox" aria-label="包含 local.properties" class="rounded text-light-error focus:ring-0">
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    const htmlEl = document.documentElement;
+    document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+      const isDark = htmlEl.classList.toggle('dark');
+      document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+
+    const inspector = document.getElementById('context-inspector');
+    document.getElementById('btn-toggle-inspector').addEventListener('click', () => {
+      if (inspector.hasAttribute('hidden')) inspector.removeAttribute('hidden');
+      else inspector.setAttribute('hidden', '');
+    });
+
+    const autoApproveBtn = document.getElementById('btn-auto-approve');
+    autoApproveBtn.addEventListener('click', () => {
+      const on = autoApproveBtn.getAttribute('aria-pressed') === 'true';
+      autoApproveBtn.setAttribute('aria-pressed', String(!on));
+      autoApproveBtn.querySelector('span:last-child').textContent = on ? 'Auto-approve: Off' : 'Auto-approve: On';
+      autoApproveBtn.classList.toggle('border-light-amber', !on);
+      autoApproveBtn.classList.toggle('dark:border-dark-amber', !on);
+      autoApproveBtn.classList.toggle('text-light-amber', !on);
+      autoApproveBtn.classList.toggle('dark:text-dark-amber', !on);
+    });
+
+    document.querySelectorAll('.state-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.state-btn').forEach(b => {
+          b.className = 'state-btn px-xs py-xs rounded-compact text-light-ink-secondary dark:text-dark-ink-secondary font-ui text-label-md';
+        });
+        btn.className = 'state-btn px-xs py-xs rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 text-light-amber dark:text-dark-amber font-ui text-label-md';
+        document.querySelectorAll('.state-panel').forEach(p => p.setAttribute('hidden', ''));
+        document.getElementById('state-' + btn.dataset.viewState).removeAttribute('hidden');
+      });
+    });
+
+    document.getElementById('btn-allow').addEventListener('click', () => {
+      const st = document.getElementById('perm-status');
+      st.textContent = 'Running';
+      st.className = 'shrink-0 inline-flex items-center gap-xs font-ui text-label-md text-light-success dark:text-dark-success';
+      document.getElementById('perm-actions').innerHTML = '<span class="font-ui text-body-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="body-md">Executing ./gradlew :app:assembleDebug (Allowed Once)...</span>';
+    });
+    document.getElementById('btn-always-allow').addEventListener('click', () => {
+      const st = document.getElementById('perm-status');
+      st.textContent = 'Always Allowed';
+      st.className = 'shrink-0 inline-flex items-center gap-xs font-ui text-label-md text-light-success dark:text-dark-success';
+      document.getElementById('perm-actions').innerHTML = '<span class="font-ui text-body-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="body-md">Gradle build tool added to trusted workflow permissions.</span>';
+    });
+    document.getElementById('btn-deny').addEventListener('click', () => {
+      const st = document.getElementById('perm-status');
+      st.textContent = 'Denied';
+      st.className = 'shrink-0 inline-flex items-center gap-xs font-ui text-label-md text-light-error dark:text-dark-error';
+      document.getElementById('perm-actions').innerHTML = '<span class="font-ui text-body-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="body-md">Command blocked by user.</span>';
+    });
+
+    document.getElementById('btn-review-all').addEventListener('click', () => {
+      document.getElementById('files-changed-title').textContent = 'Files Changed (3 · Diffs Reviewed)';
+    });
+    document.getElementById('btn-rollback-all').addEventListener('click', () => {
+      document.getElementById('files-changed-title').textContent = 'Files Changed (0 · Rolled Back)';
+      document.querySelectorAll('.file-change-row').forEach(r => r.classList.add('opacity-40'));
+    });
+    document.querySelectorAll('.btn-file-rollback').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.closest('.file-change-row').classList.add('opacity-40');
+      });
+    });
+  </script>
+
+
+</body></html>

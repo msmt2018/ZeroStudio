@@ -23,13 +23,15 @@ class PieceTreeDocumentSnapshot internal constructor(
   documentId: DocumentId,
   indexedSnapshot: PieceTreeIndexedSnapshot,
   override val metadata: DocumentMetadata = DocumentMetadata(),
+  documentVersion: DocumentVersion? = null,
 ) : DocumentSnapshot {
   private val closed = AtomicBoolean(false)
   @Volatile private var textSnapshot: PieceTreeSnapshot? = indexedSnapshot.snapshot
   @Volatile private var coordinateIndex: PieceTreeUtf8CoordinateIndex? = indexedSnapshot.coordinateIndex
 
   override val documentId: DocumentId = documentId
-  override val version: DocumentVersion = DocumentVersion(indexedSnapshot.snapshot.versionId.toLong())
+  override val version: DocumentVersion = documentVersion
+    ?: DocumentVersion(indexedSnapshot.snapshot.versionId.toLong())
   override val byteLength: Long = indexedSnapshot.coordinateIndex.byteLength
   override val lineCount: Long = indexedSnapshot.coordinateIndex.lineCount.toLong()
 
@@ -103,8 +105,8 @@ class PieceTreeDocumentSnapshot internal constructor(
     check(!closed.get()) { "Document snapshot is closed" }
     val snapshot = checkNotNull(textSnapshot) { "Document snapshot is closed" }
     val index = checkNotNull(coordinateIndex) { "Document snapshot is closed" }
-    check(snapshot.versionId.toLong() == version.value && index.version.toLong() == version.value) {
-      "Snapshot components do not belong to the same document version"
+    check(snapshot.versionId == index.version) {
+      "Snapshot components do not belong to the same Piece Tree storage version"
     }
     return snapshot to index
   }

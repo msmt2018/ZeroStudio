@@ -116,7 +116,17 @@ sealed interface TextEncodingResolution {
 class PlatformCharsetProvider : TextEncodingProvider {
   override val providerId: String = "platform-charsets"
 
-  override fun charsets(): Collection<Charset> = Charset.availableCharsets().values.toList()
+  override fun charsets(): Collection<Charset> = try {
+    Charset.availableCharsets().values.toList()
+  } catch (_: UnsupportedOperationException) {
+    // A broken optional charset provider must not prevent opening documents with core encodings.
+    listOf(
+      Charset.forName("UTF-8"),
+      Charset.forName("UTF-16"),
+      Charset.forName("ISO-8859-1"),
+      Charset.forName("US-ASCII"),
+    )
+  }
 }
 
 /**
@@ -146,24 +156,27 @@ class CompositeTextEncodingRegistry(
       }
     }
 
-    val usableCharsets = linkedMapOf<TextEncodingId, Charset>()
-    val descriptors = linkedMapOf<TextEncodingId, TextEncodingDescriptor>()
-    charsets.forEach { (id, charset) ->
-      // Some platform charset providers advertise names whose encoder or decoder is
-      // deliberately unavailable (for example ISO-2022-CN on the JDK runtime used by
-      // CI). Such a charset is not usable by a bidirectional document I/O pipeline.
-      val encoder = try {
-        charset.newEncoder().also { charset.newDecoder() }
+    val descriptors = charsets.mapValues { (id, charset) ->
+      // Some Android/JVM charset providers expose aliases through unsupported provider hooks.
+      // Canonical names remain authoritative; an unavailable alias set must not disable the
+      // entire registry.
+      val aliases = java.util.TreeSet(String.CASE_INSENSITIVE_ORDER)
+      try {
+        charset.aliases().forEach { alias -> aliases.add(alias) }
       } catch (_: UnsupportedOperationException) {
-        return@forEach
+        // Canonical names remain available when a provider does not expose aliases.
       }
-      usableCharsets[id] = charset
-      val aliases = charset.aliases().toSortedSet(String.CASE_INSENSITIVE_ORDER)
       val canonical = id.canonicalName.uppercase()
       val unicode = canonical.startsWith("UTF-") || canonical.startsWith("UTF")
       val stateful = canonical.contains("2022") || canonical.contains("HZ-")
-      val averageBytesPerCharacter = encoder.averageBytesPerChar()
-      val maximumBytesPerCharacter = encoder.maxBytesPerChar()
+      val metrics = try {
+        val encoder = charset.newEncoder()
+        encoder.averageBytesPerChar() to encoder.maxBytesPerChar()
+      } catch (_: UnsupportedOperationException) {
+        fallbackMetrics(canonical, unicode)
+      }
+      val averageBytesPerCharacter = metrics.first
+      val maximumBytesPerCharacter = metrics.second
       val family = when {
         unicode -> TextEncodingFamily.UNICODE
         stateful -> TextEncodingFamily.STATEFUL
@@ -221,6 +234,15 @@ class CompositeTextEncodingRegistry(
     charsetById.entries.firstOrNull {
       it.key.canonicalName.equals(id.canonicalName, ignoreCase = true)
     }?.value
+
+  private fun fallbackMetrics(canonicalName: String, unicode: Boolean): Pair<Float, Float> =
+    when {
+      canonicalName.startsWith("UTF-8") -> 3f to 4f
+      canonicalName.startsWith("UTF-16") -> 2f to 4f
+      canonicalName.startsWith("UTF-32") -> 4f to 4f
+      unicode -> 2f to 4f
+      else -> 1.5f to 4f
+    }
 
   private fun normalize(value: String): String =
     value.trim().replace('_', '-').replace(" ", "").lowercase()

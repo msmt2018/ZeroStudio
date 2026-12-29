@@ -1,0 +1,356 @@
+<!DOCTYPE html><html lang="zh-CN" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Workbench — Agent、Worktrees 与 MCP (Expanded)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'dark-canvas': '#18181B',
+        'dark-raised': '#202024',
+        'dark-elevated': '#27272A',
+        'dark-ink': '#FAFAFA',
+        'dark-ink-secondary': '#A1A1AA',
+        'dark-ink-quiet': '#71717A',
+        'dark-border': '#3F3F46',
+        'dark-amber': '#D6A24A',
+        'dark-on-amber': '#18181B',
+        'dark-success': '#65A982',
+        'dark-warning': '#D6A24A',
+        'dark-error': '#E07878',
+        'light-canvas': '#F4F4F5',
+        'light-raised': '#FFFFFF',
+        'light-elevated': '#EDEDEF',
+        'light-ink': '#18181B',
+        'light-ink-secondary': '#52525B',
+        'light-ink-quiet': '#71717A',
+        'light-border': '#D4D4D8',
+        'light-amber': '#8A5A12',
+        'light-on-amber': '#FFFFFF',
+        'light-success': '#28734A',
+        'light-warning': '#8A5A12',
+        'light-error': '#B42318',
+      },
+      borderRadius: {
+        'compact': '8px',
+        'standard': '12px',
+        'prominent': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        '3xl': '32px',
+        '4xl': '40px',
+      },
+      fontFamily: {
+        'ui': ['"Roboto"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display': ['28px', { lineHeight: '36px', fontWeight: '500' }],
+        'headline': ['24px', { lineHeight: '32px', fontWeight: '500' }],
+        'title-lg': ['22px', { lineHeight: '28px', fontWeight: '500' }],
+        'title-md': ['16px', { lineHeight: '24px', fontWeight: '500' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+        'code': ['13px', { lineHeight: '20px', fontWeight: '400' }],
+        'code-sm': ['12px', { lineHeight: '16px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'fast': '160ms',
+        'standard': '220ms',
+        'sheet': '260ms',
+      },
+      transitionTimingFunction: {
+        'm3': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-canvas dark:bg-dark-canvas text-light-ink dark:text-dark-ink font-ui antialiased">
+  <div class="min-h-[1024px] w-full flex bg-light-canvas dark:bg-dark-canvas" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- 1. Navigation Rail (72dp) -->
+    <aside aria-label="AI Workbench 主导航" class="w-[72px] min-h-[1024px] shrink-0 bg-light-elevated dark:bg-dark-raised border-r border-light-border dark:border-dark-border py-md flex flex-col items-center justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col items-center gap-xs w-full px-xs">
+        <div class="w-12 h-12 rounded-standard bg-light-raised dark:bg-dark-elevated border border-light-border dark:border-dark-border text-light-amber dark:text-dark-amber flex items-center justify-center mb-sm" title="ZeroStudio AI Workbench">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">terminal</span>
+        </div>
+
+        <a href="../ai-workbench-chat-expanded/AiWorkbenchChatExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">chat_bubble</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Chat</span>
+        </a>
+
+        <a href="../ai-workbench-agent-expanded/AiWorkbenchAgentExpanded.html" aria-current="page" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-amber dark:text-dark-amber">
+          <span class="w-12 h-8 rounded-compact bg-light-amber/15 dark:bg-dark-amber/15 flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">smart_toy</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Agent</span>
+        </a>
+
+        <a href="../ai-workbench-providers-expanded/AiWorkbenchProvidersExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dns</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Providers</span>
+        </a>
+
+        <a href="../ai-workbench-models-expanded/AiWorkbenchModelsExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">model_training</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Models</span>
+        </a>
+
+        <a href="../ai-workbench-prompts-expanded/AiWorkbenchPromptsExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">extension</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Prompts</span>
+        </a>
+
+        <a href="../ai-workbench-settings-expanded/AiWorkbenchSettingsExpanded.html" class="w-full min-h-12 py-xs flex flex-col items-center justify-center gap-xs text-light-ink-secondary dark:text-dark-ink-secondary hover:text-light-ink dark:hover:text-dark-ink">
+          <span class="w-12 h-8 rounded-compact flex items-center justify-center">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">tune</span>
+          </span>
+          <span class="font-ui text-label-md" data-design-text-token="label-md">Settings</span>
+        </a>
+      </div>
+
+      <button type="button" id="btn-theme-toggle" aria-label="切换明暗主题" class="w-12 h-12 rounded-standard text-light-ink-secondary dark:text-dark-ink-secondary hover:bg-light-canvas dark:hover:bg-dark-elevated flex items-center justify-center">
+        <span class="material-symbols-outlined text-title-md" id="theme-icon" aria-hidden="true">light_mode</span>
+      </button>
+    </aside>
+
+    <!-- 2. Worktrees & Parallel Agents Sidebar (280dp) -->
+    <aside aria-label="并行工作树与 MCP 状态" class="w-[280px] min-h-[1024px] shrink-0 bg-light-elevated dark:bg-dark-raised border-r border-light-border dark:border-dark-border flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="p-md border-b border-light-border dark:border-dark-border flex flex-col gap-sm">
+        <div class="flex items-center justify-between gap-sm">
+          <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Worktrees</h2>
+          <button type="button" class="px-md py-xs rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-md inline-flex items-center gap-xs">
+            <span class="material-symbols-outlined text-label-md" aria-hidden="true">add</span>
+            <span data-design-text-token="label-md">New Tree</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-xs rounded-compact bg-light-raised dark:bg-dark-canvas px-sm py-xs border border-light-border dark:border-dark-border">
+          <span class="material-symbols-outlined text-title-md text-light-ink-secondary dark:text-dark-ink-secondary" aria-hidden="true">search</span>
+          <input type="search" placeholder="Filter worktrees, MCP..." class="w-full bg-transparent border-0 p-0 focus:ring-0 font-ui text-body-md text-light-ink dark:text-dark-ink placeholder:text-light-ink-secondary dark:placeholder:text-dark-ink-secondary">
+        </div>
+      </div>
+
+      <div class="flex-1 p-sm flex flex-col gap-xs overflow-y-auto">
+        <div class="p-md rounded-compact bg-light-raised dark:bg-dark-elevated border border-light-amber/60 dark:border-dark-amber/60 flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Worktree #1 (feat/splash)</span>
+            <span class="font-mono text-code-sm text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">Step 3/4</span>
+          </div>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">2 Repos · Ready to Merge</span>
+        </div>
+
+        <div class="p-md rounded-compact bg-light-raised/60 dark:bg-dark-canvas/60 border border-light-border dark:border-dark-border flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Worktree #2 (fix/lsp)</span>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">Idle</span>
+          </div>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Isolated branch · +42 -11</span>
+        </div>
+
+        <div class="p-md rounded-compact bg-light-raised/60 dark:bg-dark-canvas/60 border border-light-border dark:border-dark-border flex flex-col gap-xs">
+          <div class="flex items-center justify-between gap-xs">
+            <span class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Cloud Agent #418</span>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">Live</span>
+          </div>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">Slack @Cursor · E2B Sandbox</span>
+        </div>
+
+        <div class="mt-sm pt-sm border-t border-light-border dark:border-dark-border px-xs flex flex-col gap-xs">
+          <span class="font-ui text-label-md text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="label-md">Active MCP Endpoints</span>
+          <div class="flex items-center justify-between font-mono text-code-sm text-light-ink dark:text-dark-ink">
+            <span data-design-text-token="code-sm">android-adb-mcp</span>
+            <span class="text-light-success dark:text-dark-success" data-design-text-token="code-sm">stdio · 10</span>
+          </div>
+          <div class="flex items-center justify-between font-mono text-code-sm text-light-ink dark:text-dark-ink">
+            <span data-design-text-token="code-sm">gradle-mcp</span>
+            <span class="text-light-success dark:text-dark-success" data-design-text-token="code-sm">stdio · 6</span>
+          </div>
+          <div class="flex items-center justify-between font-mono text-code-sm text-light-ink dark:text-dark-ink">
+            <span data-design-text-token="code-sm">github-mcp</span>
+            <span class="text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">SSE/HTTP</span>
+          </div>
+          <div class="flex items-center justify-between font-mono text-code-sm text-light-ink dark:text-dark-ink">
+            <span data-design-text-token="code-sm">context7-docs</span>
+            <span class="text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">SSE/HTTP</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 3. Main Agents & MCP Workspace -->
+    <main class="flex-1 min-w-[480px] min-h-[1024px] flex flex-col bg-light-canvas dark:bg-dark-canvas" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Host IDE Context Bar -->
+      <div class="px-lg py-xs bg-light-raised dark:bg-dark-raised border-b border-light-border dark:border-dark-border flex items-center justify-between">
+        <div class="flex items-center gap-sm">
+          <span class="w-2 h-2 rounded-full bg-light-amber dark:bg-dark-amber"></span>
+          <span class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">MainActivity.kt :42 · ZeroStudio IDE · Multi-root (2)</span>
+        </div>
+        <button type="button" class="px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-ui text-label-md text-light-ink dark:text-dark-ink inline-flex items-center gap-xs">
+          <span class="material-symbols-outlined text-label-md" aria-hidden="true">keyboard_arrow_down</span>
+          <span data-design-text-token="label-md">Collapse to Editor</span>
+        </button>
+      </div>
+
+      <!-- Sticky Header -->
+      <header class="px-xl py-md border-b border-light-border dark:border-dark-border flex items-center justify-between gap-md">
+        <div>
+          <h1 class="font-ui text-title-lg text-light-ink dark:text-dark-ink" data-design-text-token="title-lg">Agents, Worktrees &amp; MCP</h1>
+          <p class="font-mono text-code-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="code-sm">4 MCP Servers · 2 Git Worktrees · .cursor/ Hooks &amp; Rules Active</p>
+        </div>
+        <div class="flex items-center gap-sm">
+          <button type="button" class="px-md py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated border border-light-border dark:border-dark-border font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Merge Worktree #1</button>
+          <button type="button" class="px-md py-xs rounded-compact bg-light-amber dark:bg-dark-amber text-light-on-amber dark:text-dark-on-amber font-ui text-label-lg" data-design-text-token="label-lg">+ Add MCP Server</button>
+        </div>
+      </header>
+
+      <!-- 2-Column Content Grid -->
+      <div class="flex-1 p-xl grid grid-cols-1 xl:grid-cols-2 gap-lg overflow-y-auto items-start">
+
+        <!-- Card 1: Worktrees, Canvases & Cloud -->
+        <section class="p-lg rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Worktrees, Canvases &amp; Cloud</h2>
+            <span class="px-sm py-xs rounded-compact bg-light-elevated dark:bg-dark-elevated font-mono text-code-sm text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">Multi-root (2)</span>
+          </div>
+
+          <div class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-amber/50 dark:border-dark-amber/50 flex items-center justify-between gap-md">
+            <div>
+              <p class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Worktree #1 (feat/splash)</p>
+              <p class="font-ui text-body-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="body-sm">Isolated branch · 2 Repos · 1-Click Merge</p>
+            </div>
+            <span class="font-mono text-code-sm text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">Step 3/4</span>
+          </div>
+
+          <div class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between gap-md">
+            <div>
+              <p class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Cloud &amp; Multiplayer Agents</p>
+              <p class="font-ui text-body-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="body-sm">Slack @Cursor · Self-Hosted / E2B / Vercel</p>
+            </div>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">Live Apps</span>
+          </div>
+
+          <label class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between gap-md cursor-pointer">
+            <div>
+              <p class="font-ui text-label-lg text-light-ink dark:text-dark-ink" data-design-text-token="label-lg">Canvases &amp; Compose Design</p>
+              <p class="font-ui text-body-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="body-sm">Interactive Architecture Graph · UI Component Picker</p>
+            </div>
+            <input type="checkbox" checked class="w-4 h-4 rounded-xs border-light-border dark:border-dark-border text-light-amber dark:text-dark-amber focus:ring-0">
+          </label>
+        </section>
+
+        <!-- Card 2: Skills, /Commands & Hooks -->
+        <section class="p-lg rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Skills, /Commands &amp; Hooks</h2>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">.cursor/</span>
+          </div>
+
+          <label class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between gap-md cursor-pointer">
+            <div>
+              <p class="font-mono text-code-sm text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">/multitask &amp; /automate</p>
+              <p class="font-ui text-body-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="body-sm">Async Subagents · Cron &amp; Computer Use Triggers</p>
+            </div>
+            <input type="checkbox" checked class="w-4 h-4 rounded-xs border-light-border dark:border-dark-border text-light-amber dark:text-dark-amber focus:ring-0">
+          </label>
+
+          <label class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between gap-md cursor-pointer">
+            <div>
+              <p class="font-mono text-code-sm text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">/fix-crash &amp; /summarize</p>
+              <p class="font-ui text-body-sm text-light-ink-secondary dark:text-dark-ink-secondary" data-design-text-token="body-sm">Logcat + LSP quick-fix · Context Compact</p>
+            </div>
+            <input type="checkbox" checked class="w-4 h-4 rounded-xs border-light-border dark:border-dark-border text-light-amber dark:text-dark-amber focus:ring-0">
+          </label>
+
+          <div class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between gap-md">
+            <span class="font-mono text-code-sm text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">hooks.json · rules/*.mdc · environment.json</span>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">On</span>
+          </div>
+        </section>
+
+        <!-- Card 3: MCP, Origin Bots & CLI -->
+        <section class="p-lg rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">MCP, Origin Bots &amp; CLI</h2>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">4 Active</span>
+          </div>
+
+          <div class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between">
+            <span class="font-mono text-code-sm text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">android-adb-mcp · gradle-mcp</span>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">stdio · 10</span>
+          </div>
+          <div class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between">
+            <span class="font-mono text-code-sm text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">github-mcp · context7-docs</span>
+            <span class="font-mono text-code-sm text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">SSE/HTTP</span>
+          </div>
+          <div class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between">
+            <span class="font-ui text-body-md text-light-ink dark:text-dark-ink" data-design-text-token="body-md">Bugbot · Security Rollouts</span>
+            <span class="font-mono text-code-sm text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">PR Audit</span>
+          </div>
+          <div class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border flex items-center justify-between">
+            <span class="font-mono text-code-sm text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">cursor-agent CLI · TS/Py SDK</span>
+            <span class="font-mono text-code-sm text-light-success dark:text-dark-success" data-design-text-token="code-sm">Headless</span>
+          </div>
+        </section>
+
+        <!-- Card 4: Live Hook & MCP Execution Trace -->
+        <section class="p-lg rounded-standard bg-light-raised dark:bg-dark-raised border border-light-border dark:border-dark-border flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <h2 class="font-ui text-title-md text-light-ink dark:text-dark-ink" data-design-text-token="title-md">Live MCP &amp; Hook Trace</h2>
+            <span class="font-mono text-code-sm text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">Streaming</span>
+          </div>
+          <div class="p-md rounded-compact bg-light-canvas dark:bg-dark-canvas border border-light-border dark:border-dark-border font-mono text-code-sm flex flex-col gap-xs">
+            <p class="text-light-success dark:text-dark-success" data-design-text-token="code-sm">[12:18:02] hooks.preToolUse -&gt; allowlist check passed (./gradlew)</p>
+            <p class="text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">[12:18:04] gradle-mcp.assembleDebug -&gt; UP-TO-DATE (1.2s)</p>
+            <p class="text-light-ink dark:text-dark-ink" data-design-text-token="code-sm">[12:18:05] android-adb-mcp.captureFrame -&gt; 390x884 PNG attached</p>
+            <p class="text-light-amber dark:text-dark-amber" data-design-text-token="code-sm">[12:18:06] Worktree #1 ready for Review Changes (3 files)</p>
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const html = document.documentElement;
+    const btnTheme = document.getElementById('btn-theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+    btnTheme?.addEventListener('click', () => {
+      const isDark = html.classList.toggle('dark');
+      themeIcon.textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+  </script>
+
+
+</body></html>
