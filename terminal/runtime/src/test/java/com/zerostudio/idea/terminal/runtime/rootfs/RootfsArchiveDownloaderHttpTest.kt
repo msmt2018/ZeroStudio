@@ -9,6 +9,7 @@ import java.net.Socket
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -68,6 +69,7 @@ class RootfsArchiveDownloaderHttpTest {
         val bytes = ByteArray(128 * 1024) { index -> (index % 251).toByte() }
         val initialRequests = AtomicInteger()
         val observedRange = AtomicInteger(-1)
+        val observedIfRange = AtomicReference<String?>()
         val server = LocalHttpServer { request ->
             if (request.path == "/SHA256SUMS") {
                 HttpResponse(404)
@@ -79,6 +81,7 @@ class RootfsArchiveDownloaderHttpTest {
                 } else if (range != null) {
                     val start = range.removePrefix("bytes=").removeSuffix("-").toInt()
                     observedRange.set(start)
+                    observedIfRange.set(request.headers["if-range"])
                     HttpResponse(206, etag + ("Content-Range" to
                         ("bytes " + start + "-" + bytes.lastIndex + "/" + bytes.size)),
                         bytes.copyOfRange(start, bytes.size))
@@ -93,6 +96,7 @@ class RootfsArchiveDownloaderHttpTest {
                 .downloadAndVerify(server.url("/ubuntu.tar.gz"), server.url("/SHA256SUMS"),
                     "ubuntu.tar.gz", bytes.sha256())
             assertEquals(bytes.size / 2, observedRange.get())
+            assertEquals("\"rootfs-v1\"", observedIfRange.get())
             assertArrayEquals(bytes, result.archive.readBytes())
             assertEquals(RootfsChecksumState.VERIFIED_FROM_CATALOG, result.checksumState)
         } finally {
