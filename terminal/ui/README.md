@@ -38,7 +38,8 @@ and registry writes remain in `:terminal:runtime`.
 The virtual key strip supports Escape, Tab, Ctrl, Alt, Shift, navigation keys,
 Home/End, paging, Backspace and common control sequences. Hardware shortcuts:
 Ctrl+Shift+N creates a session, Ctrl+Shift+W closes the selected session,
-Ctrl+C sends ETX, Ctrl+D sends EOT and Ctrl+L sends form-feed.
+Ctrl+Tab / Ctrl+Shift+Tab switch sessions, Ctrl+C sends ETX, Ctrl+D sends EOT
+and Ctrl+L sends form-feed.
 
 ## Theme
 
