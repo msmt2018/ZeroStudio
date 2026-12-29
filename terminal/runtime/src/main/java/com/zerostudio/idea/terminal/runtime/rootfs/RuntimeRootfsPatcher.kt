@@ -69,6 +69,8 @@ class RuntimeRootfsPatcher {
                     StandardCopyOption.REPLACE_EXISTING,
                     StandardCopyOption.COPY_ATTRIBUTES,
                 )
+                temporary.setReadable(true, false)
+                temporary.setWritable(true, false)
                 temporary.setExecutable(true, false)
                 Files.delete(entry.toPath())
                 if (!temporary.renameTo(entry)) {
@@ -231,6 +233,13 @@ class RuntimeRootfsPatcher {
             }
         }
 
+        listOf(
+            "var/run",
+            "var/lock",
+            "var/lib/apt/lists/partial",
+            "var/cache/apt/archives/partial",
+        ).forEach { relative -> ensureGuestDirectory(linuxDir, relative) }
+
         setMode(File(linuxDir, "tmp"), 0x3ff)
         setMode(File(linuxDir, "var/tmp"), 0x3ff)
         setMode(File(linuxDir, "root"), 0x1c0)
@@ -238,6 +247,18 @@ class RuntimeRootfsPatcher {
         setMode(File(linuxDir, "run"), 0x1ed)
         setMode(File(linuxDir, "dev/pts"), 0x1ed)
         setMode(File(linuxDir, "dev/shm"), 0x3ff)
+    }
+
+    private fun ensureGuestDirectory(rootfs: File, relative: String) {
+        val root = rootfs.canonicalFile
+        val directory = File(rootfs, relative)
+        val canonical = directory.canonicalFile
+        require(canonical.path == root.path || canonical.path.startsWith(root.path + File.separator)) {
+            "Rootfs directory resolves outside the installation: /$relative"
+        }
+        require(canonical.isDirectory || (!canonical.exists() && canonical.mkdirs())) {
+            "Unable to prepare Rootfs directory: /$relative"
+        }
     }
 
     private fun setMode(directory: File, mode: Int) {
