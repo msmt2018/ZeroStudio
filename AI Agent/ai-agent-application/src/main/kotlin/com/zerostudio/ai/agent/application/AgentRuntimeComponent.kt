@@ -62,6 +62,8 @@ data class AgentApplicationDependencies(
     val mcpCredentialResolver: McpCredentialResolver? = null,
     val mcpStdioCommandPolicy: McpStdioCommandPolicy = McpStdioCommandPolicy { _, _ -> false },
     val mcpHttpEndpointPolicy: McpHttpEndpointPolicy = McpHttpEndpointPolicy { false },
+    val mcpResourceContextSelections: List<McpResourceContextSelection> = emptyList(),
+    val mcpPromptContextSelections: List<McpPromptContextSelection> = emptyList(),
     val permissionProfiles: AgentPermissionProfileStore? = null,
     val permissionAudit: AgentPermissionAuditSink? = null,
     val tools: List<AgentTool> = emptyList(),
@@ -248,6 +250,32 @@ class AgentRuntimeComponent private constructor(
                         }
                     }
                 }
+                require(
+                    dependencies.mcpResourceContextSelections.isEmpty() &&
+                        dependencies.mcpPromptContextSelections.isEmpty() || mcpManager != null,
+                ) {
+                    "MCP context selections require at least one configured MCP server"
+                }
+                val mcpContextProvider = mcpManager?.let { manager ->
+                    if (dependencies.mcpResourceContextSelections.isEmpty() &&
+                        dependencies.mcpPromptContextSelections.isEmpty()
+                    ) {
+                        null
+                    } else {
+                        McpAgentContextSourceProvider(
+                            manager = manager,
+                            resources = dependencies.mcpResourceContextSelections,
+                            prompts = dependencies.mcpPromptContextSelections,
+                        )
+                    }
+                }
+                val combinedContextSourceProvider: suspend (
+                    AgentRunRequest,
+                    List<AgentPlanStep>,
+                ) -> List<AgentContextSource> = { runRequest, plan ->
+                    dependencies.contextSourceProvider(runRequest, plan) +
+                        (mcpContextProvider?.load() ?: emptyList())
+                }
                 val permissionGate: AgentPermissionGate = DefaultAgentPermissionGate(
                     profiles = dependencies.permissionProfiles ?: checkNotNull(openedPermissionStorage).profiles,
                     audit = dependencies.permissionAudit ?: checkNotNull(openedPermissionStorage).audit,
@@ -259,7 +287,7 @@ class AgentRuntimeComponent private constructor(
                     permissions = permissionGate,
                     store = runStorage.store,
                     recoveryStore = openedRecoveryStorage.store,
-                    contextSourceProvider = dependencies.contextSourceProvider,
+                    contextSourceProvider = combinedContextSourceProvider,
                     contextAssembly = AgentContextAssembly(
                         budget = dependencies.contextBudget,
                         tokenEstimator = dependencies.contextTokenEstimator,
