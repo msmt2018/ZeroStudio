@@ -300,7 +300,7 @@ class TerminalUiController(context: Context) : Closeable {
         if (sessions.size < 2) return
         val currentIndex = sessions.indexOfFirst { it.id == mutableState.value.selectedSessionId }
             .takeIf { it >= 0 } ?: 0
-        val nextIndex = (currentIndex + direction).mod(sessions.size)
+        val nextIndex = Math.floorMod(currentIndex + direction, sessions.size)
         mutableState.value = mutableState.value.copy(selectedSessionId = sessions[nextIndex].id)
     }
 
