@@ -413,7 +413,14 @@ class RootfsArchiveDownloader(
         val checksumKey = sha256(checksumUrl.toByteArray(Charsets.UTF_8)).take(32)
         val manifest = File(workspaceDirectory, "rootfs-$sourceKey-$checksumKey.SHA256SUMS")
         val missingMarker = File(workspaceDirectory, "rootfs-$sourceKey-$checksumKey.SHA256SUMS.missing")
-        if (manifest.isFile && manifest.length() > 0L) return manifest
+        if (manifest.isFile && manifest.length() > 0L) {
+            val cachedDigest = RootfsChecksumManifest.parseDigest(
+                manifest.readText(Charsets.UTF_8),
+                archiveFileName,
+            )
+            if (cachedDigest != null) return manifest
+            if (!manifest.delete()) throw IOException("Unable to discard malformed cached SHA256SUMS")
+        }
         if (missingMarker.isFile) return null
 
         var attempt = 0
@@ -530,8 +537,7 @@ class RootfsArchiveDownloader(
                 properties.store(output, null)
                 output.fd.sync()
             }
-            if (file.exists() && !file.delete()) throw IOException("Unable to replace metadata file: $file")
-            if (!temporary.renameTo(file)) throw IOException("Unable to persist metadata file: $file")
+            Os.rename(temporary.absolutePath, file.absolutePath)
         } finally {
             temporary.delete()
         }
@@ -544,8 +550,7 @@ class RootfsArchiveDownloader(
                 output.write(value.toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
-            if (file.exists() && !file.delete()) throw IOException("Unable to replace marker: $file")
-            if (!temporary.renameTo(file)) throw IOException("Unable to persist marker: $file")
+            Os.rename(temporary.absolutePath, file.absolutePath)
         } finally {
             temporary.delete()
         }
