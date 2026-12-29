@@ -16,6 +16,8 @@ import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
 import java.io.Closeable
 import java.util.UUID
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,6 +84,7 @@ class TerminalUiController(context: Context) : Closeable {
     private val deploymentClient = TerminalDeploymentClient(appContext)
     private val adapter = RuntimeExternalTerminalSessionAdapter(runtime)
     private val registry = RootfsRegistry(appContext)
+    private val sessionPreferences = appContext.getSharedPreferences("terminal-ui-sessions", Context.MODE_PRIVATE)
     private val mutableState = MutableStateFlow(TerminalUiState())
     val state: StateFlow<TerminalUiState> = mutableState.asStateFlow()
 
@@ -115,6 +118,7 @@ class TerminalUiController(context: Context) : Closeable {
                     selectedBackendId = data.first.firstOrNull()?.backendId ?: "proot",
                 )
                 recoverDeployment()
+                restoreSessions()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
@@ -230,6 +234,11 @@ class TerminalUiController(context: Context) : Closeable {
                     ),
                     sessionClient = bridge,
                 )
+                if (closed) {
+                    attached.terminateAndJoin()
+                    bridge.close()
+                    return@launch
+                }
                 sessionClients[sessionId] = bridge
                 val tab = TerminalUiSession(
                     id = sessionId,
@@ -239,12 +248,14 @@ class TerminalUiController(context: Context) : Closeable {
                     attachment = attached,
                     viewClient = bridge,
                 )
+                val updatedSessions = mutableState.value.sessions + tab
                 mutableState.value = mutableState.value.copy(
-                    sessions = mutableState.value.sessions + tab,
+                    sessions = updatedSessions,
                     selectedSessionId = sessionId,
                     isStartingSession = false,
                     error = null,
                 )
+                persistSessions(updatedSessions)
             } catch (cancelled: CancellationException) {
                 bridge.close()
                 throw cancelled
@@ -273,10 +284,106 @@ class TerminalUiController(context: Context) : Closeable {
                 sessions = remaining,
                 selectedSessionId = remaining.lastOrNull()?.id,
             )
+            persistSessions(remaining)
         }
     }
 
     fun newSession(rootAccessConfirmed: Boolean = false) = startSession(rootAccessConfirmed)
+
+    private data class PersistedSession(
+        val sessionId: String,
+        val rootfsId: String,
+        val backendId: String,
+        val processId: Int,
+        val processGroupId: Int,
+        val label: String,
+    )
+
+    private suspend fun restoreSessions() {
+        val stored = readPersistedSessions()
+        if (stored.isEmpty()) return
+        val installedIds = mutableState.value.installedRootfs.mapTo(hashSetOf()) { it.rootfsId }
+        val restored = mutableListOf<TerminalUiSession>()
+        for (record in stored) {
+            if (closed) break
+            if (record.rootfsId !in installedIds || record.processId <= 0) continue
+            val bridge = TerminalUiViewClient(appContext) { exitCode ->
+                mutableState.value = mutableState.value.copy(lastExitCode = exitCode)
+            }
+            try {
+                val attached = adapter.attachToRunningSession(
+                    sessionId = record.sessionId,
+                    processId = record.processId,
+                    processGroupId = record.processGroupId,
+                    columns = 80,
+                    rows = 24,
+                    sessionClient = bridge,
+                )
+                sessionClients[record.sessionId] = bridge
+                restored += TerminalUiSession(
+                    id = record.sessionId,
+                    rootfsId = record.rootfsId,
+                    backendId = record.backendId,
+                    label = record.label,
+                    attachment = attached,
+                    viewClient = bridge,
+                )
+            } catch (cancelled: CancellationException) {
+                bridge.close()
+                throw cancelled
+            } catch (_: Throwable) {
+                bridge.close()
+            }
+        }
+        mutableState.value = mutableState.value.copy(
+            sessions = restored,
+            selectedSessionId = restored.lastOrNull()?.id,
+        )
+        persistSessions(restored)
+    }
+
+    private fun readPersistedSessions(): List<PersistedSession> {
+        val raw = sessionPreferences.getString(KEY_SESSIONS, null) ?: return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val sessionId = item.optString("sessionId").takeIf(String::isNotBlank) ?: continue
+                    val rootfsId = item.optString("rootfsId").takeIf(String::isNotBlank) ?: continue
+                    val backendId = item.optString("backendId").takeIf(String::isNotBlank) ?: continue
+                    val processId = item.optInt("processId", 0)
+                    if (processId <= 0) continue
+                    add(
+                        PersistedSession(
+                            sessionId = sessionId,
+                            rootfsId = rootfsId,
+                            backendId = backendId,
+                            processId = processId,
+                            processGroupId = item.optInt("processGroupId", processId),
+                            label = item.optString("label", "Linux session"),
+                        ),
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun persistSessions(sessions: List<TerminalUiSession>) {
+        val array = JSONArray()
+        sessions.forEach { session ->
+            array.put(
+                JSONObject()
+                    .put("sessionId", session.id)
+                    .put("rootfsId", session.rootfsId)
+                    .put("backendId", session.backendId)
+                    .put("processId", session.attachment.processId)
+                    .put("processGroupId", session.attachment.processGroupId)
+                    .put("label", session.label),
+            )
+        }
+        sessionPreferences.edit().putString(KEY_SESSIONS, array.toString()).apply()
+    }
 
     private suspend fun recoverDeployment() {
         deploymentClient.connect()
@@ -300,6 +407,10 @@ class TerminalUiController(context: Context) : Closeable {
                 ?: mutableState.value.selectedRootfsId?.takeIf { id -> installed.any { it.rootfsId == id } }
                 ?: installed.firstOrNull()?.rootfsId,
         )
+    }
+
+    private companion object {
+        const val KEY_SESSIONS = "active_sessions"
     }
 
     private fun RootfsCatalogEntry.toInstallOption(): TerminalInstallOption? {
@@ -327,10 +438,10 @@ class TerminalUiController(context: Context) : Closeable {
         closed = true
         deploymentObserver?.cancel()
         val sessions = mutableState.value.sessions.toList()
-        deploymentObserver?.cancel()
+        persistSessions(sessions)
         scope.launch {
             sessions.forEach { session ->
-                runCatching { session.attachment.terminateAndJoin() }
+                runCatching { session.attachment.detachAndJoin() }
                 sessionClients.remove(session.id)?.close()
             }
             sessionClients.clear()
