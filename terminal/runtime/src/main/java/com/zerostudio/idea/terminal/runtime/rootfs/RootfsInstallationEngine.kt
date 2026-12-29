@@ -110,11 +110,13 @@ class RootfsInstallationEngine(
                     null
                 }
                 if (recovered != null) {
-                    installer.cleanupCachedArchive(
-                        root = request.rootfsId,
-                        archiveUrl = request.archiveUrl,
-                        checksumUrl = request.checksumUrl,
-                    )
+                    runCatching {
+                        installer.cleanupCachedArchive(
+                            root = request.rootfsId,
+                            archiveUrl = request.archiveUrl,
+                            checksumUrl = request.checksumUrl,
+                        )
+                    }
                     emit(
                         DeploymentEngineEvent.PhaseChanged(
                             DeploymentPhase.VERIFYING_ROOTFS,
@@ -139,6 +141,8 @@ class RootfsInstallationEngine(
                     )
                 }
             }
+
+            bootstrapCoordinator.preflight(request.backendId, request.rootAccessConfirmed)
 
             emit(
                 DeploymentEngineEvent.PhaseChanged(
@@ -298,7 +302,6 @@ class RootfsInstallationEngine(
         require(request.backendId.lowercase() in SUPPORTED_SESSION_BACKENDS) {
             "Unsupported Rootfs session backend: ${request.backendId}"
         }
-        bootstrapCoordinator.preflight(request.backendId, request.rootAccessConfirmed)
         check(linuxSystemDirectory.isDirectory || linuxSystemDirectory.mkdirs()) {
             "Unable to create managed LinuxSystem directory"
         }
