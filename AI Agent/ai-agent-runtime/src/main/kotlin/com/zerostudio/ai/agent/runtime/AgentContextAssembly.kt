@@ -99,7 +99,7 @@ class AgentContextAssembly(
         val omitted = linkedSetOf<String>()
         val truncated = linkedSetOf<String>()
         val sourceById = ordered.associateBy { it.sourceId }
-        val items = ordered.mapNotNull { source ->
+        val items = ordered.mapIndexedNotNull { selectionOrder, source ->
             val sourceCodePoints = source.content.codePointCount(0, source.content.length)
             val boundedEnd = source.content.offsetByCodePoints(
                 0,
@@ -125,6 +125,7 @@ class AgentContextAssembly(
                 priority = source.priority.toChatPriority(),
                 allowTruncation = true,
                 providerSharingApproved = source.providerSharingApproved,
+                selectionOrder = selectionOrder,
             )
         }
         val tokenBudget = ChatContextBudget(
