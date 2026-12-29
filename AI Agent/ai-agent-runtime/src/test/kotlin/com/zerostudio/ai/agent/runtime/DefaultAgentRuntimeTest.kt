@@ -6,6 +6,7 @@ import com.zerostudio.ai.agent.planner.AgentEvaluationContext
 import com.zerostudio.ai.agent.planner.AgentEvaluationDecision
 import com.zerostudio.ai.agent.planner.AgentEvaluationEvidence
 import com.zerostudio.ai.agent.planner.AgentEvaluator
+import com.zerostudio.ai.agent.planner.ConservativeAgentEvaluator
 import com.zerostudio.ai.agent.planner.AgentPlanProposal
 import com.zerostudio.ai.agent.planner.AgentPlanner
 import com.zerostudio.ai.agent.planner.AgentPlanningContext
@@ -304,6 +305,33 @@ class DefaultAgentRuntimeTest {
     }
 
     @Test
+    fun runtimeDoesNotSucceedWhenNoVerifiedEvidenceExists() = runBlocking {
+        val gatewayCalls = AtomicInteger()
+        val gateway = ChatModelGateway {
+            gatewayCalls.incrementAndGet()
+            flow {
+                emit(ChatModelEvent.TextDelta("The work is complete."))
+                emit(ChatModelEvent.Completed("stop"))
+            }
+        }
+        val runtime = runtime(
+            gateway,
+            toolExecutor = {},
+            evaluationEvidenceProvider = { _, _ -> emptyList() },
+        )
+        try {
+            val started = runtime.start(request().copy(maxSteps = 1))
+            withTimeout(3_000) {
+                runtime.observe(started.runId).first { it.event is AgentEvent.RunFinished }
+            }
+            assertEquals(AgentRunStatus.LIMIT_REACHED, runtime.snapshot(started.runId)!!.status)
+            assertEquals(1, gatewayCalls.get())
+        } finally {
+            runtime.close()
+        }
+    }
+
+    @Test
     fun evaluatorReceivesOnlyEvidenceAcceptedByVerificationPipeline() = runBlocking {
         val evaluations = AtomicInteger()
         val verifierCalls = AtomicInteger()
@@ -438,8 +466,10 @@ class DefaultAgentRuntimeTest {
         permissionDecision: AgentPermissionDecision = AgentPermissionDecision.ALLOW,
         grantCapabilities: Boolean = true,
         planner: AgentPlanner = SingleGoalAgentPlanner(),
-        evaluator: AgentEvaluator? = null,
-        evaluationEvidenceProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentEvaluationEvidence> = { _, _ -> emptyList() },
+        evaluator: AgentEvaluator = ConservativeAgentEvaluator(),
+        evaluationEvidenceProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentEvaluationEvidence> = { _, _ ->
+            listOf(AgentEvaluationEvidence("verified-test-evidence", "Test verification passed", true, "test-verifier"))
+        },
         contextSourceProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentContextSource> = { _, _ -> emptyList() },
         evidencePipeline: AgentEvidencePipeline? = null,
         evidenceCandidateProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentEvidenceCandidate> = { _, _ -> emptyList() },
