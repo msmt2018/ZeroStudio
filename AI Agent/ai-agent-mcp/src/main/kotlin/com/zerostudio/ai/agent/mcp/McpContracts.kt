@@ -228,6 +228,14 @@ fun interface McpStdioCommandPolicy {
     fun isAllowed(executable: String, arguments: List<String>): Boolean
 }
 
+/**
+ * Host network policy for MCP HTTP/SSE endpoints. The default connector denies endpoints until
+ * the host applies its own origin, DNS and private-network restrictions.
+ */
+fun interface McpHttpEndpointPolicy {
+    fun isAllowed(endpoint: URI): Boolean
+}
+
 fun interface McpProtocolConnector {
     suspend fun connect(config: McpServerConfig): McpProtocolConnection
 }
