@@ -6,8 +6,8 @@ This module owns Agent-side MCP server configuration, connection state, protocol
 
 - McpServerConfig: stable server identity, transport kind, endpoint, non-secret headers, credential-vault reference, stdio argument vector, enablement, and request timeout.
 - McpProtocolConnector: boundary for the official SDK transport adapter.
-- McpProtocolConnection: initialized protocol session with first-class tools, resources, and prompts operations.
-- McpClientManager: serialized config reconciliation, connect/disconnect, catalog refresh, operation dispatch, state snapshots, and deterministic closeAndJoin().
+- McpProtocolConnection: initialized protocol session with first-class tools, resources, prompts, resource subscriptions, and an event stream.
+- McpClientManager: serialized config reconciliation, connect/disconnect, catalog refresh, operation dispatch, event fan-out, state snapshots, and deterministic closeAndJoin().
 
 The manager deliberately does not store bearer tokens in serialized configuration. HTTP credentials are resolved through McpCredentialResolver at connection time and are never included in snapshots or logs.
 
@@ -21,15 +21,15 @@ Implemented transports:
 - SSE: SDK compatibility transport. MCP deprecates the legacy SSE transport; use Streamable HTTP for new servers.
 - STDIO: SDK transport backed by ProcessBuilder and an explicit executable plus commandArguments vector. It does not invoke a shell.
 
-Tools, Resources, and Prompts catalogs follow pagination cursors. Repeated cursors and catalogs exceeding 1,000 pages fail closed. Tool calls, resource reads, and prompt retrieval are mapped into the stable Agent MCP contracts.
+Tools, Resources, and Prompts catalogs follow pagination cursors. Repeated cursors and catalogs exceeding 1,000 pages fail closed. Tool calls, resource reads, prompt retrieval, and resource subscriptions are mapped into the stable Agent MCP contracts.
+
+The SDK notification router forwards tools/resources/prompts list-changed notifications, resource-updated notifications, and remote logging messages. Each event is tagged with its server ID by McpClientManager. Catalog-change events trigger a bounded refresh through the manager's serialized lifecycle path. Progress is surfaced from SDK request-scoped progress callbacks; the SDK does not expose its internal progress token through that callback, so the adapter reports the operation and progress payload without inventing a token.
 
 HTTP authorization is resolved from credentialReference. STDIO rejects HTTP headers and HTTP credential references. STDIO executable and arguments are passed directly to ProcessBuilder rather than through a shell.
 
 ## Remaining protocol work
 
 - Manager-level reconnect/resume and expired-session replacement.
-- Resource subscriptions and notification fan-out.
-- Remote server logging and progress event forwarding.
 - Task-augmented tool execution.
 - Permission-bound approval summaries.
 - Agent application lifecycle wiring and credential-vault adapter.
@@ -38,4 +38,4 @@ The SDK handles its own Streamable HTTP SSE stream reconnection, but an expired 
 
 ## Verification
 
-Unit tests cover manager connection state, config replacement/removal, disabled servers, duplicate IDs, failed initialization cleanup, shutdown, and Agent Tool registration. CI compiles and tests through :ai-agent:mcp:compileTestKotlin and :ai-agent:mcp:test.
+Unit tests cover manager connection state, config replacement/removal, disabled servers, duplicate IDs, failed initialization cleanup, in-flight call draining, catalog notification routing/refresh, resource subscriptions, and shutdown. CI compiles and tests through :ai-agent:mcp:compileTestKotlin and :ai-agent:mcp:test.

@@ -10,6 +10,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.flow.MutableSharedFlow
 
 class McpClientManagerTest {
     @Test
@@ -133,6 +134,40 @@ class McpClientManagerTest {
     }
 
     @Test
+    fun catalogNotificationRefreshesCatalogAndIsForwardedWithServerIdentity() = runTest {
+        val connector = FakeConnector()
+        val manager = McpClientManager(connector, coroutineContext)
+        val config = config()
+        manager.connect(config)
+        val connection = connector.connections.single()
+
+        connection.events.emit(McpProtocolEvent.CatalogChanged(McpCatalogKind.TOOLS))
+        repeat(4) { yield() }
+
+        assertEquals(2, connection.listToolsCalls)
+        assertEquals(
+            McpServerEvent(config.id, McpProtocolEvent.CatalogChanged(McpCatalogKind.TOOLS)),
+            manager.events.replayCache.last(),
+        )
+        manager.closeAndJoin()
+    }
+
+    @Test
+    fun resourceSubscriptionOperationsAreForwardedToProtocolConnection() = runTest {
+        val connector = FakeConnector()
+        val manager = McpClientManager(connector, coroutineContext)
+        val config = config()
+        manager.connect(config)
+
+        manager.subscribeResource(config.id, "file:///readme")
+        manager.unsubscribeResource(config.id, "file:///readme")
+
+        assertEquals(listOf("subscribe:file:///readme", "unsubscribe:file:///readme"),
+            connector.connections.single().subscriptionCalls)
+        manager.closeAndJoin()
+    }
+
+    @Test
     fun closeAndJoinClosesEveryLiveConnection() = runTest {
         val connector = FakeConnector()
         val manager = McpClientManager(connector, coroutineContext)
@@ -173,16 +208,20 @@ class McpClientManagerTest {
         private val callStarted: CompletableDeferred<Unit>? = null,
         private val releaseCall: CompletableDeferred<Unit>? = null,
     ) : McpProtocolConnection {
+        override val events = MutableSharedFlow<McpProtocolEvent>(extraBufferCapacity = 16)
         var closeCount: Int = 0
+        var listToolsCalls: Int = 0
+        val subscriptionCalls = mutableListOf<String>()
 
         override suspend fun initialize(): McpServerIdentity {
             if (failInitialization) error("handshake rejected")
-            return McpServerIdentity("fake-server", "1.0", "2025-11-25")
+            return McpServerIdentity("fake-server", "1.0", null)
         }
 
-        override suspend fun listTools() = listOf(
-            McpRemoteTool("echo", inputSchema = JsonObject(emptyMap()))
-        )
+        override suspend fun listTools(): List<McpRemoteTool> {
+            listToolsCalls++
+            return listOf(McpRemoteTool("echo", inputSchema = JsonObject(emptyMap())))
+        }
 
         override suspend fun callTool(name: String, arguments: JsonObject): McpToolCallResult {
             callStarted?.complete(Unit)
@@ -195,6 +234,14 @@ class McpClientManagerTest {
 
         override suspend fun readResource(uri: String) =
             McpResourceReadResult(contents = emptyList())
+
+        override suspend fun subscribeResource(uri: String) {
+            subscriptionCalls += "subscribe:$uri"
+        }
+
+        override suspend fun unsubscribeResource(uri: String) {
+            subscriptionCalls += "unsubscribe:$uri"
+        }
 
         override suspend fun listPrompts() =
             listOf(McpRemotePrompt("summarize"))

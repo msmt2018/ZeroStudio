@@ -23,6 +23,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Method
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.PromptListChangedNotification
 import io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams
+import io.modelcontextprotocol.kotlin.sdk.types.Progress
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.ResourceListChangedNotification
@@ -33,11 +34,14 @@ import io.modelcontextprotocol.kotlin.sdk.types.UnsubscribeRequest
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.io.asSink
+import kotlinx.io.asSource
+import kotlinx.io.buffered
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -146,7 +150,7 @@ class McpSdkProtocolConnector(
                 client = client,
                 httpClient = httpClient,
                 process = process,
-                events = mutableEvents.asSharedFlow(),
+                mutableEvents = mutableEvents,
             )
         } catch (failure: Throwable) {
             withContext(NonCancellable) {
@@ -226,8 +230,9 @@ private class SdkMcpProtocolConnection(
     private val client: Client,
     private val httpClient: HttpClient?,
     private val process: Process?,
-    override val events: SharedFlow<McpProtocolEvent>,
+    private val mutableEvents: MutableSharedFlow<McpProtocolEvent>,
 ) : McpProtocolConnection {
+    override val events: SharedFlow<McpProtocolEvent> = mutableEvents.asSharedFlow()
     private var closed = false
 
     override suspend fun initialize(): McpServerIdentity {
@@ -372,10 +377,10 @@ private class SdkMcpProtocolConnection(
 
     private fun requestOptions(operation: String): RequestOptions =
         RequestOptions(
-            onProgress = { progress ->
-                // SDK progress callbacks are correlated to the request internally. The public
-                // callback intentionally exposes operation progress without inventing a token.
-                (events as? MutableSharedFlow<McpProtocolEvent>)?.tryEmit(
+            onProgress = { progress: Progress ->
+                // The SDK correlates progress tokens to the active request. Its public callback
+                // exposes the progress payload but intentionally hides the wire token.
+                mutableEvents.tryEmit(
                     McpProtocolEvent.Progress(
                         operation = operation,
                         progress = progress.progress,
@@ -387,10 +392,10 @@ private class SdkMcpProtocolConnection(
             timeout = config.requestTimeoutMillis.milliseconds,
         )
 
-    private suspend fun collectPages(
-        fetchPage: suspend (cursor: String?) -> Pair<List<Any>, String?>,
-    ): List<Any> {
-        val items = ArrayList<Any>()
+    private suspend fun <T> collectPages(
+        fetchPage: suspend (cursor: String?) -> Pair<List<T>, String?>,
+    ): List<T> {
+        val items = ArrayList<T>()
         val seenCursors = HashSet<String>()
         var cursor: String? = null
         var pageCount = 0

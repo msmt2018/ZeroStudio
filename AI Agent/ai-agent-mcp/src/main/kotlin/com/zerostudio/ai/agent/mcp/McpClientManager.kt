@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
@@ -34,7 +35,7 @@ class McpClientManager(
     parentContext: CoroutineContext = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : AutoCloseable {
-    private val scope = CoroutineScope(parentContext + kotlinx.coroutines.SupervisorJob(parentContext[Job]))
+    private val scope = CoroutineScope(parentContext + SupervisorJob(parentContext[Job]))
     private val mutex = Mutex()
     private val connections = LinkedHashMap<String, ManagedConnection>()
     private val configs = LinkedHashMap<String, McpServerConfig>()
@@ -172,9 +173,10 @@ class McpClientManager(
     private suspend fun connectLocked(config: McpServerConfig) {
         configs[config.id] = config
         publish(snapshotOf(config, McpConnectionPhase.CONNECTING))
-        var connection: McpProtocolConnection? = null
+        var partialConnection: McpProtocolConnection? = null
         try {
-            connection = connector.connect(config)
+            val connection = connector.connect(config)
+            partialConnection = connection
             publish(snapshotOf(config, McpConnectionPhase.INITIALIZING))
             val identity = connection.initialize()
             val tools = connection.listTools()
@@ -186,10 +188,14 @@ class McpClientManager(
                 connection.events.collect { event ->
                     mutableEvents.emit(McpServerEvent(config.id, event))
                     if (event is McpProtocolEvent.CatalogChanged) {
-                        try {
-                            refresh(config.id)
-                        } catch (failure: Throwable) {
-                            rethrowCancellation(failure)
+                        // Do not await refresh from the collector: disconnect holds mutex while
+                        // joining this collector, and refresh also needs that mutex.
+                        scope.launch {
+                            try {
+                                refresh(config.id)
+                            } catch (failure: Throwable) {
+                                rethrowCancellation(failure)
+                            }
                         }
                     }
                 }
@@ -207,7 +213,7 @@ class McpClientManager(
             )
         } catch (failure: Throwable) {
             withContext(NonCancellable) {
-                runCatching { connection?.close() }
+                runCatching { partialConnection?.close() }
             }
             if (failure is CancellationException) throw failure
             publish(snapshotOf(config, McpConnectionPhase.FAILED, errorMessage(failure)))
