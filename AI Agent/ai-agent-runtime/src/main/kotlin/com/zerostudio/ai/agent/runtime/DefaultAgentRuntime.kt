@@ -549,13 +549,33 @@ class DefaultAgentRuntime(
                         permission.decision == AgentPermissionDecision.ALLOW -> Unit
                     }
                     ensureActiveAndWithinLimits(runId, deadline)
+                    val leasedRegistry = tools as? LeasedAgentToolRegistry
+                    val toolLease = leasedRegistry?.acquire(descriptorId)
+                    val executionTool = when {
+                        leasedRegistry == null -> tool
+                        toolLease != null -> toolLease.tool
+                        else -> throw AgentExecutionException(
+                            "TOOL_UNAVAILABLE",
+                            "Tool '" + descriptorId.value + "' was removed before execution",
+                        )
+                    }
+                    if (executionTool.descriptor.id != descriptorId ||
+                        executionTool.descriptor.version != tool.descriptor.version
+                    ) {
+                        toolLease?.close()
+                        throw AgentExecutionException(
+                            "TOOL_VERSION_CHANGED",
+                            "Tool descriptor changed while approval or permission checks were pending",
+                        )
+                    }
+                    try {
                     val ledger = recoveryStore
                     if (ledger != null) {
                         val prepared = priorInvocation ?: AgentToolInvocationRecoveryRecord(
                             runId = runId,
                             invocationId = invocationId.value,
                             toolId = descriptorId,
-                            toolDescriptorVersion = tool.descriptor.version,
+                            toolDescriptorVersion = executionTool.descriptor.version,
                             state = AgentToolInvocationRecoveryState.PREPARED,
                             arguments = call.arguments,
                             updatedAtEpochMillis = clock().coerceAtLeast(1L),
@@ -575,10 +595,10 @@ class DefaultAgentRuntime(
                     }
                     emit(runId, AgentEvent.ToolCallStarted(invocationId, descriptorId))
                     val remainingRunMillis = (deadline - clock()).coerceAtLeast(1L)
-                    val toolTimeoutMillis = minOf(tool.descriptor.timeoutMillis, remainingRunMillis)
+                    val toolTimeoutMillis = minOf(executionTool.descriptor.timeoutMillis, remainingRunMillis)
                     val result = try {
                         withTimeout(toolTimeoutMillis) {
-                            tool.execute(
+                            executionTool.execute(
                                 invocation,
                                 AgentToolExecutionContext(
                                     runId = runId,
@@ -589,9 +609,9 @@ class DefaultAgentRuntime(
                                     deadlineEpochMillis = deadline
                                 )
                             )
-                        }.bounded(tool.descriptor.maxOutputBytes)
+                        }.bounded(executionTool.descriptor.maxOutputBytes)
                     } catch (timeout: kotlinx.coroutines.TimeoutCancellationException) {
-                        val code = if (remainingRunMillis <= tool.descriptor.timeoutMillis) "AGENT_TIMEOUT" else "TOOL_TIMEOUT"
+                        val code = if (remainingRunMillis <= executionTool.descriptor.timeoutMillis) "AGENT_TIMEOUT" else "TOOL_TIMEOUT"
                         throw AgentExecutionException(code, "Tool '${descriptorId.value}' exceeded its execution deadline")
                     }
                     awaitResume(runId)
@@ -617,6 +637,9 @@ class DefaultAgentRuntime(
                         history, pendingToolCalls, restoredAssistantText,
                         AgentRecoverySafePoint.TOOL_RESULT_COMMITTED,
                     )
+                    } finally {
+                        toolLease?.close()
+                    }
                 }
                 restoredAssistantText = ""
                 activePlan = if (activePlan.any { it.id == step.id }) {
