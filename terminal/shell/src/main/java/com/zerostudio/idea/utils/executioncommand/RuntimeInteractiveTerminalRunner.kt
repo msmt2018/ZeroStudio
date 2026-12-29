@@ -26,7 +26,7 @@ class RuntimeInteractiveTerminalRunner(
     context: Context,
 ) : Closeable {
     private val runtimeClient = TerminalRuntimeClient(context.applicationContext)
-    private val shellProvider = runtimeClient.shell
+    private val shellProvider = runtimeClient.shells
     private val closeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lifecycleMutex = Mutex()
     private val closeRequested = AtomicBoolean(false)
@@ -39,7 +39,7 @@ class RuntimeInteractiveTerminalRunner(
     suspend fun launchTerminalCommand(request: RuntimeShellRequest): RuntimeShellSession =
         lifecycleMutex.withLock {
             check(!closeRequested.get()) { "RuntimeInteractiveTerminalRunner is closed" }
-            check(request.sessionId !in sessions) {
+            check(!sessions.containsKey(request.sessionId)) {
                 "Runtime shell session already registered: ${request.sessionId}"
             }
 

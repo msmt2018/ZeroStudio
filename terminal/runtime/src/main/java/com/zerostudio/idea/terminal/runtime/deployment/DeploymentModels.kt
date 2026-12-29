@@ -6,6 +6,7 @@ enum class DeploymentPhase {
     IDLE,
     PREPARING,
     DOWNLOADING_ROOTFS,
+    DOWNLOADING_CHECKSUM,
     VERIFYING_ARCHIVE,
     EXTRACTING_ROOTFS,
     INSTALLING_ROOTFS,
@@ -71,6 +72,7 @@ data class DeploymentSnapshot(
         val ACTIVE_PHASES = setOf(
             DeploymentPhase.PREPARING,
             DeploymentPhase.DOWNLOADING_ROOTFS,
+            DeploymentPhase.DOWNLOADING_CHECKSUM,
             DeploymentPhase.VERIFYING_ARCHIVE,
             DeploymentPhase.EXTRACTING_ROOTFS,
             DeploymentPhase.INSTALLING_ROOTFS,

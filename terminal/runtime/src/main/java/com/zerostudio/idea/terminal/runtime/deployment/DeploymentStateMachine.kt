@@ -39,6 +39,26 @@ class DeploymentStateMachine(
             DeploymentStartResult.Started(next)
         }
 
+
+    /**
+     * Re-enters an interrupted active task after its owning service process died.
+     * The task identity and original start time remain stable; phase progress is
+     * reset because the engine must inspect disk state before deciding what to reuse.
+     */
+    fun resume(taskId: String): DeploymentSnapshot = synchronized(lock) {
+        val current = requireCurrentTask(taskId)
+        require(current.isActive) { "Only an active deployment can be resumed: ${current.phase}" }
+        current.copy(
+            revision = current.revision + 1L,
+            phase = DeploymentPhase.PREPARING,
+            progress = null,
+            message = "Resuming interrupted deployment",
+            errorCode = null,
+            errorMessage = null,
+            updatedAtEpochMillis = clock(),
+        ).also { mutableSnapshot.value = it }
+    }
+
     fun transition(
         taskId: String,
         phase: DeploymentPhase,
@@ -149,13 +169,20 @@ class DeploymentStateMachine(
             DeploymentPhase.PREPARING to setOf(
                 DeploymentPhase.PREPARING,
                 DeploymentPhase.DOWNLOADING_ROOTFS,
+                DeploymentPhase.VERIFYING_ROOTFS,
             ),
             DeploymentPhase.DOWNLOADING_ROOTFS to setOf(
                 DeploymentPhase.DOWNLOADING_ROOTFS,
+                DeploymentPhase.DOWNLOADING_CHECKSUM,
+                DeploymentPhase.VERIFYING_ARCHIVE,
+            ),
+            DeploymentPhase.DOWNLOADING_CHECKSUM to setOf(
+                DeploymentPhase.DOWNLOADING_CHECKSUM,
                 DeploymentPhase.VERIFYING_ARCHIVE,
             ),
             DeploymentPhase.VERIFYING_ARCHIVE to setOf(
                 DeploymentPhase.VERIFYING_ARCHIVE,
+                DeploymentPhase.DOWNLOADING_ROOTFS,
                 DeploymentPhase.EXTRACTING_ROOTFS,
             ),
             DeploymentPhase.EXTRACTING_ROOTFS to setOf(

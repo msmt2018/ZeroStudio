@@ -86,6 +86,15 @@ PTY output chunks and command stdout/stderr remain dedicated sequence-aware stre
 
 The compatibility PTY stream is bounded to 16 replay events per session and 64 retained session streams. It broadcasts to all active collectors, copies mutable byte arrays per subscriber, and suspends the dedicated IPC handler when an active consumer exhausts the buffer. If output arrives without consumers and the replay window evicts old chunks, the next subscriber receives an explicit `OutputGap(firstAvailableSequence)` before retained output. Active streams are never evicted to satisfy the retained-stream limit; new stream creation fails closed when all retained slots are actively subscribed. Client shutdown completes existing session stream collectors and rejects new subscriptions.
 
+
+## Deployment restart recovery
+
+`DeploymentTaskStore` stores the deployment snapshot and the complete replayable `DeploymentRequest` in separate `AtomicFile` records under `files/LinuxSystem/deployment/`. The request record contains the task/rootfs identity, distribution metadata, archive and checksum URLs, expected digest, managed installation path, backend and explicit root-access confirmation. It must never contain credentials or short-lived secrets.
+
+`DeploymentService` returns `START_STICKY` while a replayable task is active. After process recreation it validates that the durable request matches the active snapshot, restores the same task ID and asks `DeploymentCoordinator.resume()` to re-enter the state machine at `PREPARING`. The installation engine then inspects its activation journal, initialized Rootfs markers and archive cache before deciding whether download, checksum verification, extraction, activation or initialization needs to run again. A completed cached archive is retained across extraction/initialization failure and is removed only after the Rootfs activation transaction and final integrity verification commit.
+
+A missing or mismatched request fails closed with `DEPLOYMENT_REQUEST_MISMATCH`; the service must not guess deployment parameters. User cancellation and terminal success/failure clear the replay request. `START_STICKY` alone is not considered recovery: request persistence, task identity validation and engine-level disk recovery are all required.
+
 ## Deployment log durability
 
 `DeploymentLogStore` persists structured deployment log events under the application-private `files/LinuxSystem/deployment/` directory. Writes use `AtomicFile` with an OS file lock so service and UI processes cannot race the log file. The store retains the newest 200 events, caps each message at 2,048 characters, records task ID/sequence/timestamp/phase/level, and returns only events belonging to the requested task. `DeploymentService` reads this history into the existing deployment snapshot IPC field, so logs survive service-process recreation. Persistence failures do not abort the Rootfs deployment; they only reduce diagnostic history.

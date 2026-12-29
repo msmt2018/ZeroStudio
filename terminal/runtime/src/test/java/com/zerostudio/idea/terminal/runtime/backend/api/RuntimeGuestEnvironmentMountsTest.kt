@@ -28,5 +28,15 @@ class RuntimeGuestEnvironmentMountsTest {
         assertTrue(mounts.none { it.source == files })
         assertTrue(appPrefix.resolve("dev-environment/prefix/usr").isDirectory)
         assertTrue(appPrefix.resolve("dev-environment/prefix/home").isDirectory)
+        listOf("bin", "android-sdk", "sdkman", "rustup", "cargo", "env.d").forEach { name ->
+            assertTrue(appPrefix.resolve("dev-environment/$name").isDirectory)
+        }
+        assertTrue(appPrefix.resolve("dev-environment/activate.sh").isFile)
+        val activation = appPrefix.resolve("dev-environment/activate.sh")
+        assertTrue(activation.readText().contains("ANDROID_HOME"))
+        assertTrue(activation.readText().contains("/opt/zerostudio/env.d"))
+        activation.writeText("# user-managed activation\\n")
+        RuntimeGuestEnvironmentMounts.prepare(files)
+        assertEquals("# user-managed activation\\n", activation.readText())
     }
 }

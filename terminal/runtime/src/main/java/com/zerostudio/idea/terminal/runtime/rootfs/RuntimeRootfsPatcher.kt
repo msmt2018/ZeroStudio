@@ -1,7 +1,12 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermission
+import java.util.EnumSet
+import android.system.Os
 
 class RuntimeRootfsPatcher {
     fun patch(
@@ -11,12 +16,70 @@ class RuntimeRootfsPatcher {
         val etcDir = File(linuxDir, "etc")
         if (!etcDir.isDirectory) return
 
+        ensureUsrMergeLinks(linuxDir)
+        normalizeProotHardlinkSymlinks(linuxDir)
         ensureRootfsDns(etcDir, options.nameservers)
         ensureHosts(etcDir, options.hostname)
         ensureHostname(etcDir, options.hostname)
         ensureLocale(etcDir, options.locale)
+        ensureEnvironmentProfileHook(etcDir)
         ensureGroupNames(etcDir, options.groupIds.ifEmpty { currentSupplementaryGroupIds() })
-        ensureTempDirs(linuxDir)
+        ensureRuntimeDirectories(linuxDir)
+    }
+
+    private fun ensureUsrMergeLinks(rootfs: File) {
+        listOf(
+            "bin" to "usr/bin",
+            "sbin" to "usr/sbin",
+            "lib" to "usr/lib",
+            "lib64" to "usr/lib64",
+        ).forEach { (linkName, targetName) ->
+            val link = File(rootfs, linkName)
+            val target = File(rootfs, targetName)
+            if (Files.isSymbolicLink(link.toPath()) || link.exists() || !target.isDirectory) return@forEach
+            Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get(targetName))
+        }
+    }
+
+    /**
+     * Legacy PRoot tar extraction could materialize hardlinks as .l2s.* symlinks.
+     * The new archive extractor creates native links or copies, but normalize
+     * old Rootfs layouts as well so multi-call coreutils remain executable.
+     */
+    private fun normalizeProotHardlinkSymlinks(rootfs: File) {
+        val canonicalRoot = rootfs.canonicalFile
+        rootfs.walkTopDown().forEach { entry ->
+            if (!Files.isSymbolicLink(entry.toPath())) return@forEach
+            val target = runCatching { Files.readSymbolicLink(entry.toPath()).toString() }
+                .getOrNull() ?: return@forEach
+            val normalizedTarget = target.replace('\\', '/')
+            if (!normalizedTarget.contains("/.l2s.") && !normalizedTarget.startsWith(".l2s.")) {
+                return@forEach
+            }
+            val resolved = (if (normalizedTarget.startsWith("/")) {
+                File(canonicalRoot, normalizedTarget.removePrefix("/"))
+            } else {
+                File(entry.parentFile, normalizedTarget)
+            }).canonicalFile
+            if (!resolved.path.startsWith(canonicalRoot.path + File.separator) || !resolved.isFile) {
+                return@forEach
+            }
+            val temporary = File.createTempFile("zerostudio-l2s-", ".copy", entry.parentFile)
+            try {
+                Files.copy(
+                    resolved.toPath(),
+                    temporary.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.COPY_ATTRIBUTES,
+                )
+                Files.delete(entry.toPath())
+                if (!temporary.renameTo(entry)) {
+                    throw IOException("Unable to normalize legacy PRoot hardlink: $entry")
+                }
+            } finally {
+                temporary.delete()
+            }
+        }
     }
 
     private fun ensureRootfsDns(
@@ -111,6 +174,40 @@ class RuntimeRootfsPatcher {
         target.writeText(lines.joinToString(separator = "\n", postfix = "\n"))
     }
 
+    /**
+     * Restores the legacy init-glibc-host behavior that applies the selected
+     * session environment after the distribution's login profile defaults.
+     */
+    private fun ensureEnvironmentProfileHook(etcDir: File) {
+        val profileDirectory = File(etcDir, "profile.d")
+        require(!Files.isSymbolicLink(profileDirectory.toPath())) {
+            "Rootfs profile.d directory must not be a symbolic link"
+        }
+        check(profileDirectory.isDirectory || profileDirectory.mkdirs()) {
+            "Unable to create Rootfs profile.d directory"
+        }
+        val hook = File(profileDirectory, "zerostudio-environment.sh")
+        require(!Files.isSymbolicLink(hook.toPath())) {
+            "ZeroStudio environment profile hook must not be a symbolic link"
+        }
+        if (hook.isFile) return
+        val temporary = File.createTempFile("zerostudio-profile-", ".tmp", profileDirectory)
+        try {
+            temporary.writeText(
+                "if [ -n \"\u0024{TERMIX_ENV_FILE:-}\" ] && [ -f \"\u0024TERMIX_ENV_FILE\" ]; then\n" +
+                    "  . \"\u0024TERMIX_ENV_FILE\"\n" +
+                    "fi\n",
+            )
+            try {
+                Files.move(temporary.toPath(), hook.toPath())
+            } catch (_: java.nio.file.FileAlreadyExistsException) {
+                // Another installer process created the hook first.
+            }
+        } finally {
+            temporary.delete()
+        }
+    }
+
     private fun ensureGroupNames(etcDir: File, groupIds: List<Long>) {
         val target = File(etcDir, "group")
         if (!target.exists()) {
@@ -143,19 +240,81 @@ class RuntimeRootfsPatcher {
         )
     }
 
-    private fun ensureTempDirs(linuxDir: File) {
-        listOf("tmp", "var/tmp", "root").forEach { path ->
-            File(linuxDir, path).mkdirs()
+    private fun ensureRuntimeDirectories(linuxDir: File) {
+        val directories = listOf(
+            "tmp",
+            "var/tmp",
+            "root",
+            "home/zerostudio",
+            "run",
+            "proc",
+            "sys",
+            "dev",
+            "dev/pts",
+            "dev/shm",
+            "opt",
+            "opt/zerostudio",
+            "sdcard",
+            "storage",
+        )
+        directories.forEach { relative ->
+            val directory = File(linuxDir, relative)
+            require(!Files.isSymbolicLink(directory.toPath())) {
+                "Rootfs runtime mount point must not be a symbolic link: /$relative"
+            }
+            require(directory.isDirectory || (!directory.exists() && directory.mkdirs())) {
+                "Unable to prepare Rootfs runtime directory: /$relative"
+            }
         }
-        listOf(File(linuxDir, "tmp"), File(linuxDir, "var/tmp")).forEach { dir ->
-            dir.setReadable(true, false)
-            dir.setWritable(true, false)
-            dir.setExecutable(true, false)
+
+        listOf(
+            "var/run",
+            "var/lock",
+            "var/lib/apt/lists/partial",
+            "var/cache/apt/archives/partial",
+        ).forEach { relative -> ensureGuestDirectory(linuxDir, relative) }
+
+        setMode(File(linuxDir, "tmp"), 0x3ff)
+        setMode(File(linuxDir, "var/tmp"), 0x3ff)
+        setMode(File(linuxDir, "root"), 0x1c0)
+        setMode(File(linuxDir, "home/zerostudio"), 0x1ed)
+        setMode(File(linuxDir, "run"), 0x1ed)
+        setMode(File(linuxDir, "dev/pts"), 0x1ed)
+        setMode(File(linuxDir, "dev/shm"), 0x3ff)
+    }
+
+    private fun ensureGuestDirectory(rootfs: File, relative: String) {
+        val root = rootfs.canonicalFile
+        val directory = File(rootfs, relative)
+        val canonical = directory.canonicalFile
+        require(canonical.path == root.path || canonical.path.startsWith(root.path + File.separator)) {
+            "Rootfs directory resolves outside the installation: /$relative"
         }
-        File(linuxDir, "root").apply {
-            setReadable(true, true)
-            setWritable(true, true)
-            setExecutable(true, true)
+        require(canonical.isDirectory || (!canonical.exists() && canonical.mkdirs())) {
+            "Unable to prepare Rootfs directory: /$relative"
+        }
+    }
+
+    private fun setMode(directory: File, mode: Int) {
+        try {
+            Os.chmod(directory.absolutePath, mode)
+        } catch (chmodFailure: Exception) {
+            val permissions = EnumSet.noneOf(PosixFilePermission::class.java)
+            if (mode and 0x100 != 0) permissions += PosixFilePermission.OWNER_READ
+            if (mode and 0x080 != 0) permissions += PosixFilePermission.OWNER_WRITE
+            if (mode and 0x040 != 0) permissions += PosixFilePermission.OWNER_EXECUTE
+            if (mode and 0x020 != 0) permissions += PosixFilePermission.GROUP_READ
+            if (mode and 0x010 != 0) permissions += PosixFilePermission.GROUP_WRITE
+            if (mode and 0x008 != 0) permissions += PosixFilePermission.GROUP_EXECUTE
+            if (mode and 0x004 != 0) permissions += PosixFilePermission.OTHERS_READ
+            if (mode and 0x002 != 0) permissions += PosixFilePermission.OTHERS_WRITE
+            if (mode and 0x001 != 0) permissions += PosixFilePermission.OTHERS_EXECUTE
+            try {
+                Files.setPosixFilePermissions(directory.toPath(), permissions)
+            } catch (fallbackFailure: Exception) {
+                fallbackFailure.addSuppressed(chmodFailure)
+                throw IOException("Unable to apply exact Rootfs mode " + mode.toString(8) + " to " + directory, fallbackFailure)
+            }
         }
     }
 

@@ -25,15 +25,33 @@ class DeploymentCoordinator(
     private val stateMachine = DeploymentStateMachine(clock, initialSnapshot)
     private var logSequence = 0L
 
-    suspend fun execute(request: DeploymentRequest): DeploymentSnapshot {
+    suspend fun execute(request: DeploymentRequest): DeploymentSnapshot =
+        executeInternal(request, resumeExisting = false)
+
+    suspend fun resume(request: DeploymentRequest): DeploymentSnapshot =
+        executeInternal(request, resumeExisting = true)
+
+    private suspend fun executeInternal(
+        request: DeploymentRequest,
+        resumeExisting: Boolean,
+    ): DeploymentSnapshot {
         if (!executionMutex.tryLock()) {
             return stateMachine.snapshot.value
         }
         try {
-            val started = stateMachine.begin(request.taskId)
-            val initial = when (started) {
-                is DeploymentStartResult.Started -> started.snapshot
-                is DeploymentStartResult.AlreadyRunning -> return started.snapshot
+            if (!resumeExisting && stateMachine.snapshot.value.isActive) {
+                return stateMachine.snapshot.value
+            }
+            if (!resumeExisting) {
+                taskStore.writeRequest(request)
+            }
+            val initial = if (resumeExisting) {
+                stateMachine.resume(request.taskId)
+            } else {
+                when (val started = stateMachine.begin(request.taskId)) {
+                    is DeploymentStartResult.Started -> started.snapshot
+                    is DeploymentStartResult.AlreadyRunning -> return started.snapshot
+                }
             }
             taskStore.write(initial)
             emitLog(initial, DeploymentLogLevel.INFO, "Deployment task accepted")
@@ -104,6 +122,7 @@ class DeploymentCoordinator(
                         stateMachine.complete(request.taskId).also {
                             taskStore.write(it)
                             emitLog(it, DeploymentLogLevel.INFO, it.message)
+                            runCatching { taskStore.clearRequest() }
                         }
                     }
 
@@ -115,6 +134,7 @@ class DeploymentCoordinator(
                         ).also {
                             taskStore.write(it)
                             emitLog(it, DeploymentLogLevel.ERROR, result.message)
+                            runCatching { taskStore.clearRequest() }
                         }
                     }
                 }
@@ -123,6 +143,7 @@ class DeploymentCoordinator(
                 val current = stateMachine.snapshot.value
                 if (current.isActive && current.taskId == request.taskId) {
                     stateMachine.cancel(request.taskId).also(taskStore::write)
+                    runCatching { taskStore.clearRequest() }
                 }
                 throw cancelled
             } catch (error: Throwable) {
@@ -135,6 +156,7 @@ class DeploymentCoordinator(
                     )
                     taskStore.write(failed)
                     emitLog(failed, DeploymentLogLevel.ERROR, failed.errorMessage.orEmpty())
+                    runCatching { taskStore.clearRequest() }
                 }
                 throw error
             }

@@ -38,6 +38,7 @@ enum class ToolchainDeploymentPhase(val label: String) {
   PREPARING_RUNTIME("准备终端运行时"),
   DOWNLOADING_RUNTIME("下载终端运行时"),
   DOWNLOADING_ROOTFS("下载 Rootfs"),
+  DOWNLOADING_CHECKSUM("下载 Rootfs 校验文件"),
   VERIFYING_ROOTFS("校验 Rootfs"),
   EXTRACTING_ROOTFS("解压 Rootfs"),
   ACTIVATING_ROOTFS("激活 Rootfs 目录与软链接"),
@@ -142,6 +143,7 @@ class ToolchainInstallCoordinator(context: Context) {
           when (stage) {
             "DOWNLOADING_RUNTIME" -> ToolchainDeploymentPhase.DOWNLOADING_RUNTIME
             "DOWNLOADING_ROOTFS" -> ToolchainDeploymentPhase.DOWNLOADING_ROOTFS
+            "DOWNLOADING_CHECKSUM" -> ToolchainDeploymentPhase.DOWNLOADING_CHECKSUM
             "VERIFYING_ROOTFS" -> ToolchainDeploymentPhase.VERIFYING_ROOTFS
             "EXTRACTING_ROOTFS" -> ToolchainDeploymentPhase.EXTRACTING_ROOTFS
             "ACTIVATING_ROOTFS" -> ToolchainDeploymentPhase.ACTIVATING_ROOTFS

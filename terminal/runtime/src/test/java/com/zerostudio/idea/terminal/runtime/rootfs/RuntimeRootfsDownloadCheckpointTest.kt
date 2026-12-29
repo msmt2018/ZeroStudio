@@ -1,61 +1,73 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
-import java.io.File
-import java.nio.file.Files
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuntimeRootfsDownloadCheckpointTest {
-
     @Test
-    fun completedArchiveIsReusableOnlyForMatchingSourceAndLength() {
-        val workspace = Files.createTempDirectory("rootfs-download-checkpoint").toFile()
-        try {
-            val archive = File(workspace, "rootfs.tar.gz")
-            val marker = File(workspace, "rootfs.tar.gz.complete")
-            archive.writeBytes(ByteArray(4096) { (it % 251).toByte() })
+    fun parsesGnuSha256SumsEntryWithBinaryMarker() {
+        val digest = "a".repeat(64)
+        val manifest = "$digest *ubuntu-noble-arm64.tar.gz\n"
 
-            val installer = RuntimeRootfsArchiveInstaller(
-                rootfsBaseDirectory = workspace,
-                deploymentWorkspaceDirectory = workspace,
-                initializeRootfs = { _, _, _, _, _, _ -> },
-            )
-
-            assertFalse(installer.isDownloadComplete(archive, marker, "source-a"))
-            installer.writeDownloadComplete(archive, marker, "source-a")
-            assertTrue(installer.isDownloadComplete(archive, marker, "source-a"))
-            assertFalse(installer.isDownloadComplete(archive, marker, "source-b"))
-
-            archive.appendBytes(byteArrayOf(1))
-            assertFalse(installer.isDownloadComplete(archive, marker, "source-a"))
-        } finally {
-            workspace.deleteRecursively()
-        }
+        assertEquals(
+            digest,
+            RootfsChecksumManifest.parseDigest(manifest, "ubuntu-noble-arm64.tar.gz"),
+        )
     }
 
     @Test
-    fun emptyArchiveCannotBeMarkedComplete() {
-        val workspace = Files.createTempDirectory("rootfs-empty-checkpoint").toFile()
-        try {
-            val archive = File(workspace, "rootfs.tar.gz")
-            val marker = File(workspace, "rootfs.tar.gz.complete")
-            archive.createNewFile()
+    fun parsesManifestPathByArchiveBasename() {
+        val digest = "b".repeat(64)
+        val manifest = "$digest  ./releases/ubuntu-noble-arm64.tar.gz\n"
 
-            val installer = RuntimeRootfsArchiveInstaller(
-                rootfsBaseDirectory = workspace,
-                deploymentWorkspaceDirectory = workspace,
-                initializeRootfs = { _, _, _, _, _, _ -> },
-            )
-
-            val failure = runCatching {
-                installer.writeDownloadComplete(archive, marker, "source")
-            }.exceptionOrNull()
-
-            assertTrue(failure is IllegalArgumentException)
-            assertFalse(marker.exists())
-        } finally {
-            workspace.deleteRecursively()
-        }
+        assertEquals(
+            digest,
+            RootfsChecksumManifest.parseDigest(manifest, "ubuntu-noble-arm64.tar.gz"),
+        )
     }
+
+    @Test
+    fun returnsNoDigestWhenManifestDoesNotContainArchive() {
+        val manifest = "${"c".repeat(64)}  another-rootfs.tar.xz\n"
+
+        assertNull(RootfsChecksumManifest.parseDigest(manifest, "ubuntu-noble-arm64.tar.gz"))
+    }
+    @Test
+    fun catalogDigestIsUsedWhenManifestIsMissing() {
+        val digest = "d".repeat(64)
+
+        val decision = RootfsChecksumPolicy.resolve(digest, null)
+
+        assertEquals(digest, decision.digest)
+        assertEquals(RootfsChecksumState.VERIFIED_FROM_CATALOG, decision.state)
+    }
+
+    @Test
+    fun verificationIsSkippedOnlyWhenBothDigestSourcesAreMissing() {
+        val decision = RootfsChecksumPolicy.resolve(null, null)
+
+        assertNull(decision.digest)
+        assertEquals(RootfsChecksumState.SKIPPED_MISSING, decision.state)
+    }
+
+    @Test
+    fun catalogAndManifestDigestMustAgree() {
+        val failure = runCatching {
+            RootfsChecksumPolicy.resolve("a".repeat(64), "b".repeat(64))
+        }.exceptionOrNull()
+
+        assertTrue(failure is java.io.IOException)
+    }
+
+    @Test
+    fun invalidCatalogDigestIsRejected() {
+        val failure = runCatching {
+            RootfsChecksumPolicy.resolve("not-a-sha256", null)
+        }.exceptionOrNull()
+
+        assertTrue(failure is IllegalArgumentException)
+    }
+
 }

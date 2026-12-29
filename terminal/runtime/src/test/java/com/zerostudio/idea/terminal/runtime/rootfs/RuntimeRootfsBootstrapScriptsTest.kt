@@ -34,6 +34,14 @@ class RuntimeRootfsBootstrapScriptsTest {
         assertFalse(script.contains("cmake"))
         assertFalse(script.contains("ninja-build"))
         assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains("mkdir -p /root /run /var/run /var/lock"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+        assertTrue(script.contains("locale-gen en_US.UTF-8"))
+        assertTrue(script.contains("LANG=C.UTF-8"))
+        assertTrue(script.contains("ldconfig -p >/dev/null"))
+        assertTrue(script.contains("command -v python3"))
+        assertTrue(script.contains("apt-get clean"))
+        assertTrue(script.contains(".zerostudio-runtime-bootstrap-ready"))
         assertFalse(script.contains("/system/bin/sh"))
     }
 
@@ -49,8 +57,24 @@ class RuntimeRootfsBootstrapScriptsTest {
         assertFalse(script.contains("clang"))
         assertFalse(script.contains("cmake"))
         assertTrue(script.contains("ld-linux-aarch64.so.1"))
+        assertTrue(script.contains("mkdir -p /root /run /var/run /var/lock"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+        assertTrue(script.contains("locale-gen en_US.UTF-8"))
+        assertTrue(script.contains("LANG=C.UTF-8"))
+        assertTrue(script.contains("ldconfig -p >/dev/null"))
+        assertTrue(script.contains("command -v python3"))
+        assertTrue(script.contains("apt-get clean"))
         assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains(".zerostudio-runtime-bootstrap-ready"))
         assertFalse(script.contains("/system/bin/sh"))
+    }
+
+    @Test
+    fun debianBootstrapSupportsI386MultiarchRootfs() {
+        val script = DebianBootstrapper().bootstrapScript()
+
+        assertTrue(script.contains("arm64|armhf|amd64|i386"))
+        assertTrue(script.contains("i386) test -e /lib/ld-linux.so.2"))
     }
 
     private fun assertEqualsSet(expected: Set<String>, actual: Set<String>) {

@@ -251,6 +251,7 @@ fun OnboardingInstallScreen(
         }
         if (isInstalling &&
           (installState.phase == ToolchainDeploymentPhase.DOWNLOADING_ROOTFS ||
+            installState.phase == ToolchainDeploymentPhase.DOWNLOADING_CHECKSUM ||
             installState.phase == ToolchainDeploymentPhase.DOWNLOADING_RUNTIME) &&
           installState.totalBytes <= 0L
         ) {
@@ -276,6 +277,7 @@ fun OnboardingInstallScreen(
               ToolchainDeploymentPhase.PREPARING_RUNTIME,
               ToolchainDeploymentPhase.DOWNLOADING_RUNTIME,
               ToolchainDeploymentPhase.DOWNLOADING_ROOTFS,
+              ToolchainDeploymentPhase.DOWNLOADING_CHECKSUM,
               ToolchainDeploymentPhase.VERIFYING_ROOTFS,
               ToolchainDeploymentPhase.EXTRACTING_ROOTFS,
               ToolchainDeploymentPhase.ACTIVATING_ROOTFS,

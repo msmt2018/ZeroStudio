@@ -42,8 +42,9 @@ class UbuntuBootstrapper : RuntimeRootfsBootstrapper {
           amd64|i386) MIRROR=https://archive.ubuntu.com/ubuntu ;;
           *) echo "Unsupported Ubuntu architecture: ${'$'}ARCH" >&2; exit 11 ;;
         esac
-        mkdir -p /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
+        mkdir -p /root /run /var/run /var/lock /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
+        umask 022
         if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
           printf 'deb %s %s main restricted universe multiverse\n' "${'$'}MIRROR" "${'$'}CODENAME" > /etc/apt/sources.list
           printf 'deb %s %s-updates main restricted universe multiverse\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
@@ -57,10 +58,29 @@ class UbuntuBootstrapper : RuntimeRootfsBootstrapper {
         apt-get -f install -y
         apt-get install -y --no-install-recommends ubuntu-keyring apt-utils ca-certificates locales tzdata dialog bash bash-completion sudo passwd coreutils findutils grep sed gawk tar gzip xz-utils bzip2 patch unzip zip file tree less nano vim-tiny curl wget rsync procps psmisc iproute2 iputils-ping dnsutils net-tools python3 libc6 libc-bin libstdc++6 zlib1g
         if [ -x /bin/busybox ] && [ ! -e /bin/ash ]; then ln -s /bin/busybox /bin/ash; fi
+        if [ -f /etc/locale.gen ]; then
+          sed -i 's/^[# ]*en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen || true
+          locale-gen en_US.UTF-8 || true
+        fi
+        mkdir -p /etc/default
+        printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
+        printf '%s\n' 'ZeroStudio' > /etc/hostname
         ldconfig
+        ldconfig -p >/dev/null
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
+        case "${'$'}ARCH" in
+          arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
+          armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
+          amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
+          i386) test -e /lib/ld-linux.so.2 || test -e /lib/i386-linux-gnu/ld-linux.so.2 ;;
+        esac
+        command -v bash >/dev/null
+        command -v python3 >/dev/null
+        command -v curl >/dev/null
+        apt-get clean
         test -x /bin/sh && test -d /usr/lib
         echo "Ubuntu bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
+        touch /.zerostudio-runtime-bootstrap-ready
     """.trimIndent()
 }
 
@@ -79,9 +99,10 @@ class DebianBootstrapper : RuntimeRootfsBootstrapper {
         ARCH=${'$'}(dpkg --print-architecture)
         CODENAME=${'$'}{VERSION_CODENAME:-}
         [ -n "${'$'}CODENAME" ] || { echo "Missing Debian codename" >&2; exit 22; }
-        case "${'$'}ARCH" in arm64|armhf|amd64) ;; *) echo "Unsupported Debian Android architecture: ${'$'}ARCH" >&2; exit 21 ;; esac
-        mkdir -p /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
+        case "${'$'}ARCH" in arm64|armhf|amd64|i386) ;; *) echo "Unsupported Debian Android architecture: ${'$'}ARCH" >&2; exit 21 ;; esac
+        mkdir -p /root /run /var/run /var/lock /etc/apt/sources.list.d /var/lib/apt/lists/partial /var/cache/apt/archives/partial /tmp /var/tmp
         chmod 1777 /tmp /var/tmp
+        umask 022
         if ! grep -RhsE '^[[:space:]]*(deb[[:space:]]|URIs:)' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null | grep -q .; then
           cat > /etc/apt/sources.list.d/zerostudio.sources <<EOF
         Types: deb
@@ -101,15 +122,29 @@ class DebianBootstrapper : RuntimeRootfsBootstrapper {
         apt-get update -o Acquire::Retries=3
         apt-get -f install -y
         apt-get install -y --no-install-recommends debian-archive-keyring apt-utils ca-certificates locales tzdata dialog bash bash-completion sudo passwd coreutils findutils grep sed gawk tar gzip xz-utils bzip2 patch unzip zip file tree less nano vim-tiny curl wget rsync procps psmisc iproute2 iputils-ping dnsutils net-tools python3 libc6 libc-bin libstdc++6 zlib1g
+        if [ -f /etc/locale.gen ]; then
+          sed -i 's/^[# ]*en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen || true
+          locale-gen en_US.UTF-8 || true
+        fi
+        mkdir -p /etc/default
+        printf '%s\n' 'LANG=C.UTF-8' 'LC_ALL=C.UTF-8' > /etc/default/locale
+        printf '%s\n' 'ZeroStudio' > /etc/hostname
         ldconfig
+        ldconfig -p >/dev/null
         case "${'$'}ARCH" in
           arm64) test -e /lib/ld-linux-aarch64.so.1 || test -e /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 ;;
           armhf) test -e /lib/ld-linux-armhf.so.3 || test -e /lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 ;;
           amd64) test -e /lib64/ld-linux-x86-64.so.2 || test -e /lib/x86_64-linux-gnu/ld-linux-x86-64.so.2 ;;
+          i386) test -e /lib/ld-linux.so.2 || test -e /lib/i386-linux-gnu/ld-linux.so.2 ;;
         esac
         getconf GNU_LIBC_VERSION | grep -q '^glibc '
+        command -v bash >/dev/null
+        command -v python3 >/dev/null
+        command -v curl >/dev/null
+        apt-get clean
         test -x /bin/sh && test -d /usr/lib
         echo "Debian bootstrap complete: ${'$'}CODENAME ${'$'}ARCH"
+        touch /.zerostudio-runtime-bootstrap-ready
     """.trimIndent()
 }
 

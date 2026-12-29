@@ -102,7 +102,7 @@ class RuntimeCommandRunnerTest {
 
         override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle =
             object : RuntimeCommandHandle {
-                override val commandId = result.commandId
+                override val commandId = this@FakeExecutor.result.commandId
                 override val output: Flow<RuntimeOutputEvent> = flow {
                     this@FakeExecutor.output.forEach { event ->
                         drainedEvents += 1

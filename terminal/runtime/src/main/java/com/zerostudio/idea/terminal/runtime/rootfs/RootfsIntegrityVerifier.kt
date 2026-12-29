@@ -33,12 +33,74 @@ class RootfsIntegrityVerifier {
             "Rootfs distribution mismatch: expected $expectedDistro, got $actualDistro"
         }
 
+        val root = rootfsDirectory.canonicalFile
         val shellCandidates = listOf("bin/sh", "usr/bin/sh")
         val shell = shellCandidates
-            .map { it to File(rootfsDirectory, it) }
-            .firstOrNull { (_, file) -> file.exists() && file.canExecute() }
+            .mapNotNull { relative ->
+                val candidate = File(root, relative).canonicalFile
+                candidate.takeIf {
+                    it.path.startsWith(root.path + File.separator) && it.isFile && it.canExecute()
+                }?.let { relative to it }
+            }
+            .firstOrNull()
             ?: throw IllegalStateException("Rootfs does not contain an executable /bin/sh")
-        val shellHeader = shell.second.canonicalFile.takeIf { it.isFile }?.inputStream()?.use { input ->
+        val shellHeader = readElfHeader(shell.second)
+        val expectedMachine = when (request.architecture.lowercase()) {
+            "arm64", "aarch64", "arm64-v8a" -> 183
+            "arm", "armhf", "armeabi-v7a" -> 40
+            "x86_64", "amd64" -> 62
+            "x86", "i386", "i686" -> 3
+            else -> throw IllegalArgumentException("Unsupported Rootfs architecture: ${request.architecture}")
+        }
+        verifyElfArchitecture(shellHeader, expectedMachine, "Rootfs shell")
+
+
+        val loaderCandidates = when (expectedMachine) {
+            183 -> listOf(
+                "lib/ld-linux-aarch64.so.1",
+                "lib64/ld-linux-aarch64.so.1",
+                "lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+                "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
+            )
+            40 -> listOf(
+                "lib/ld-linux-armhf.so.3",
+                "lib/arm-linux-gnueabihf/ld-linux-armhf.so.3",
+                "usr/lib/arm-linux-gnueabihf/ld-linux-armhf.so.3",
+                "lib/ld-linux.so.3",
+            )
+            62 -> listOf(
+                "lib64/ld-linux-x86-64.so.2",
+                "lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+                "usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+            )
+            else -> listOf(
+                "lib/ld-linux.so.2",
+                "lib/i386-linux-gnu/ld-linux.so.2",
+                "usr/lib/i386-linux-gnu/ld-linux.so.2",
+            )
+        }
+        val loader = loaderCandidates.firstNotNullOfOrNull { relative ->
+            val candidate = File(root, relative).canonicalFile
+            if (candidate.path.startsWith(root.path + File.separator) && candidate.isFile) {
+                relative to candidate
+            } else {
+                null
+            }
+        }
+        require(loader != null) {
+            "Rootfs is missing an architecture-compatible dynamic loader: ${loaderCandidates.joinToString()}"
+        }
+        verifyElfArchitecture(readElfHeader(loader.second), expectedMachine, "Rootfs dynamic loader")
+        return RuntimeRootfsIntegrityResult(
+            distribution = actualDistro,
+            architecture = request.architecture,
+            shellPath = "/" + shell.first,
+            loaderPath = "/" + loader.first,
+        )
+    }
+
+    private fun readElfHeader(file: File): ByteArray {
+        val header = file.inputStream().use { input ->
             ByteArray(20).also { buffer ->
                 var offset = 0
                 while (offset < buffer.size) {
@@ -48,41 +110,25 @@ class RootfsIntegrityVerifier {
                 }
             }
         }
-        require(shellHeader != null && shellHeader.size >= 20 &&
-            shellHeader[0] == 0x7f.toByte() &&
-            shellHeader[1] == 'E'.code.toByte() &&
-            shellHeader[2] == 'L'.code.toByte() &&
-            shellHeader[3] == 'F'.code.toByte()
-        ) { "Rootfs /bin/sh is not a valid ELF executable" }
+        require(
+            header.size >= 20 &&
+                header[0] == 0x7f.toByte() &&
+                header[1] == 'E'.code.toByte() &&
+                header[2] == 'L'.code.toByte() &&
+                header[3] == 'F'.code.toByte()
+        ) { "Rootfs executable is not a valid ELF file: ${file.absolutePath}" }
+        return header
+    }
 
-        val expectedMachine = when (request.architecture.lowercase()) {
-            "arm64", "aarch64", "arm64-v8a" -> 183
-            "arm", "armhf", "armeabi-v7a" -> 40
-            "x86_64", "amd64" -> 62
-            "x86", "i386", "i686" -> 3
-            else -> throw IllegalArgumentException("Unsupported Rootfs architecture: ${request.architecture}")
+    private fun verifyElfArchitecture(header: ByteArray, expectedMachine: Int, label: String) {
+        val expectedClass = if (expectedMachine == 183 || expectedMachine == 62) 2 else 1
+        val elfClass = header[4].toInt() and 0xff
+        val dataEncoding = header[5].toInt() and 0xff
+        val machine = (header[18].toInt() and 0xff) or
+            ((header[19].toInt() and 0xff) shl 8)
+        require(elfClass == expectedClass && dataEncoding == 1 && machine == expectedMachine) {
+            "$label architecture mismatch: expected ELF class=$expectedClass e_machine=$expectedMachine little-endian, " +
+                "got class=$elfClass e_machine=$machine data=$dataEncoding"
         }
-        val machine = (shellHeader[18].toInt() and 0xff) or
-            ((shellHeader[19].toInt() and 0xff) shl 8)
-        require(machine == expectedMachine) {
-            "Rootfs ELF architecture mismatch: expected e_machine=$expectedMachine, got $machine"
-        }
-
-        val loaderCandidates = when (expectedMachine) {
-            183 -> listOf("lib/ld-linux-aarch64.so.1", "lib64/ld-linux-aarch64.so.1", "lib/ld-musl-aarch64.so.1")
-            40 -> listOf("lib/ld-linux-armhf.so.3", "lib/ld-linux.so.3", "lib/ld-musl-armhf.so.1")
-            62 -> listOf("lib64/ld-linux-x86-64.so.2", "lib/ld-musl-x86_64.so.1")
-            else -> listOf("lib/ld-linux.so.2", "lib/ld-musl-i386.so.1")
-        }
-        val loader = loaderCandidates.firstOrNull { File(rootfsDirectory, it).exists() }
-        require(loader != null) {
-            "Rootfs is missing an architecture-compatible dynamic loader: ${loaderCandidates.joinToString()}"
-        }
-        return RuntimeRootfsIntegrityResult(
-            distribution = actualDistro,
-            architecture = request.architecture,
-            shellPath = "/" + shell.first,
-            loaderPath = "/" + loader,
-        )
     }
 }

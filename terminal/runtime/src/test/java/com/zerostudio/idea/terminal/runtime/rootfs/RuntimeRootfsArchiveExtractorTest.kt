@@ -56,6 +56,48 @@ class RuntimeRootfsArchiveExtractorTest {
     }
 
     @Test
+    fun resolvesReverseOrderedHardLinkChainsWithoutRepeatedArchiveScans() {
+        val workspace = Files.createTempDirectory("rootfs-hardlink-chain").toFile()
+        try {
+            val archive = File(workspace, "rootfs.tar.gz")
+            val root = File(workspace, "root")
+            GzipCompressorOutputStream(archive.outputStream().buffered()).use { compressed ->
+                TarArchiveOutputStream(compressed).use { tar ->
+                    val firstLink = TarArchiveEntry("usr/bin/tool-chain", TarArchiveEntry.LF_LINK)
+                    firstLink.linkName = "usr/bin/tool-link"
+                    tar.putArchiveEntry(firstLink)
+                    tar.closeArchiveEntry()
+
+                    val secondLink = TarArchiveEntry("usr/bin/tool-link", TarArchiveEntry.LF_LINK)
+                    secondLink.linkName = "usr/bin/tool"
+                    tar.putArchiveEntry(secondLink)
+                    tar.closeArchiveEntry()
+
+                    val content = "rootfs-hardlink-content".toByteArray()
+                    val source = TarArchiveEntry("usr/bin/tool")
+                    source.mode = 0b111101101
+                    source.size = content.size.toLong()
+                    tar.putArchiveEntry(source)
+                    tar.write(content)
+                    tar.closeArchiveEntry()
+                }
+            }
+
+            RuntimeRootfsArchiveExtractor().extract(
+                archive,
+                root,
+                RuntimeRootfsArchiveInstaller.ArchiveFormat.TAR_GZ,
+            ) { _, _ -> }
+
+            assertEquals("rootfs-hardlink-content", File(root, "usr/bin/tool-chain").readText())
+            assertEquals("rootfs-hardlink-content", File(root, "usr/bin/tool-link").readText())
+            assertEquals("rootfs-hardlink-content", File(root, "usr/bin/tool").readText())
+        } finally {
+            workspace.deleteRecursively()
+        }
+    }
+
+    @Test
     fun rejectsGuestSymlinkThatEscapesRootfs() {
         val workspace = Files.createTempDirectory("rootfs-symlink-escape").toFile()
         try {

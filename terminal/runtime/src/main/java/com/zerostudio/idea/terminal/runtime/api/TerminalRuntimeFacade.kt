@@ -33,6 +33,7 @@ data class RuntimeDeploymentRequest(
     val release: String,
     val architecture: String,
     val archiveUrl: String,
+    val checksumUrl: String? = null,
     val expectedSha256: String? = null,
     val backendId: String = "proot",
     val replaceExisting: Boolean = false,
@@ -43,6 +44,7 @@ data class RuntimeDeploymentRequest(
         require(distribution.isNotBlank() && release.isNotBlank() && architecture.isNotBlank())
         require(archiveUrl.startsWith("https://"))
         require(expectedSha256 == null || expectedSha256.matches(Regex("[A-Fa-f0-9]{64}")))
+        require(checksumUrl == null || checksumUrl.startsWith("https://", ignoreCase = true))
         require(TerminalBackendId.fromPersistedValue(backendId) != null) { "Unsupported terminal backend: $backendId" }
         require(!backendId.equals("chroot", ignoreCase = true) || rootAccessConfirmed) {
             "Chroot deployment requires explicit root access confirmation"

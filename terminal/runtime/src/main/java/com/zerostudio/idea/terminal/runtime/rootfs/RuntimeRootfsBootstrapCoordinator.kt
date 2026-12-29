@@ -10,6 +10,7 @@ import com.zerostudio.idea.terminal.runtime.backend.proot.ProotBackend
 import com.zerostudio.idea.terminal.runtime.backend.proroot.RuntimeProRootInstaller
 import com.zerostudio.idea.terminal.runtime.rootfs.bootstrap.RuntimeRootfsBootstrapperRegistry
 import java.io.File
+import java.io.InputStreamReader
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -104,6 +105,7 @@ class RuntimeRootfsBootstrapCoordinator(
                 guestCommand = listOf("/bin/sh", "-c", script),
             ),
         )
+        File(rootfsDirectory, READY_MARKER).delete()
         execute(plan) { line ->
             onProgress(
                 RuntimeRootfsInstallProgress(
@@ -111,6 +113,9 @@ class RuntimeRootfsBootstrapCoordinator(
                     currentEntry = line,
                 ),
             )
+        }
+        check(File(rootfsDirectory, READY_MARKER).isFile) {
+            "Rootfs bootstrap exited successfully without writing its readiness marker"
         }
     }
 
@@ -145,16 +150,19 @@ class RuntimeRootfsBootstrapCoordinator(
         val readerFailure = AtomicReference<Throwable?>(null)
         val reader = Thread({
             try {
-                process.inputStream.bufferedReader().use { stream ->
-                    while (true) {
-                        val line = stream.readLine() ?: break
+                InputStreamReader(process.inputStream, Charsets.UTF_8).use { stream ->
+                    readBoundedOutputLines(stream) { line ->
                         synchronized(output) {
                             if (output.length < MAX_OUTPUT_CHARS) {
                                 val remaining = MAX_OUTPUT_CHARS - output.length
                                 output.append(line.take(remaining)).append('\n')
                             }
                         }
-                        onOutput(line.take(MAX_PROGRESS_LINE_CHARS))
+                        try {
+                            onOutput(line)
+                        } catch (callbackFailure: Throwable) {
+                            readerFailure.compareAndSet(null, callbackFailure)
+                        }
                     }
                 }
             } catch (error: Throwable) {
@@ -163,6 +171,9 @@ class RuntimeRootfsBootstrapCoordinator(
         }, "rootfs-bootstrap-output").apply { isDaemon = true }
 
         try {
+            // Bootstrap scripts are non-interactive. Closing stdin prevents a
+            // guest command from waiting forever for input that is never sent.
+            process.outputStream.close()
             reader.start()
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BOOTSTRAP_TIMEOUT_MILLIS)
             while (true) {
@@ -204,7 +215,40 @@ class RuntimeRootfsBootstrapCoordinator(
         }
     }
 
-    private companion object {
+    private fun readBoundedOutputLines(
+        reader: java.io.Reader,
+        onLine: (String) -> Unit,
+    ) {
+        val readBuffer = CharArray(OUTPUT_READ_BUFFER_CHARS)
+        val lineBuffer = StringBuilder(MAX_PROGRESS_LINE_CHARS)
+        var lineHasContent = false
+        while (true) {
+            val count = reader.read(readBuffer)
+            if (count < 0) break
+            for (index in 0 until count) {
+                val character = readBuffer[index]
+                if (character == '\n' || character == '\r') {
+                    if (lineHasContent || lineBuffer.isNotEmpty()) {
+                        onLine(lineBuffer.toString())
+                    }
+                    lineBuffer.setLength(0)
+                    lineHasContent = false
+                } else {
+                    lineHasContent = true
+                    if (lineBuffer.length < MAX_PROGRESS_LINE_CHARS) {
+                        lineBuffer.append(character)
+                    }
+                }
+            }
+        }
+        if (lineHasContent || lineBuffer.isNotEmpty()) {
+            onLine(lineBuffer.toString())
+        }
+    }
+
+    companion object {
+        const val OUTPUT_READ_BUFFER_CHARS = 4 * 1024
+        const val READY_MARKER = ".zerostudio-runtime-bootstrap-ready"
         const val BOOTSTRAP_TIMEOUT_MILLIS = 45 * 60 * 1000L
         const val WAIT_POLL_MILLIS = 250L
         const val TERMINATE_GRACE_MILLIS = 5_000L

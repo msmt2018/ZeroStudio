@@ -133,6 +133,7 @@ class TerminalDeploymentClient(context: Context) : Closeable, RuntimeDeploymentA
             putString(RuntimeIpcProtocol.KEY_RELEASE, request.release)
             putString(RuntimeIpcProtocol.KEY_ARCHITECTURE, request.architecture)
             putString(RuntimeIpcProtocol.KEY_ARCHIVE_URL, request.archiveUrl)
+            putString(RuntimeIpcProtocol.KEY_CHECKSUM_URL, request.checksumUrl)
             putString(RuntimeIpcProtocol.KEY_EXPECTED_SHA256, request.expectedSha256)
             putString(RuntimeIpcProtocol.KEY_INSTALLATION_PATH, rootfsPath)
             putString(RuntimeIpcProtocol.KEY_BACKEND_ID, request.backendId)

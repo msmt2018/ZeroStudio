@@ -45,6 +45,7 @@ object RuntimeIpcProtocol {
     const val KEY_RELEASE = "release"
     const val KEY_ARCHITECTURE = "architecture"
     const val KEY_ARCHIVE_URL = "archive_url"
+    const val KEY_CHECKSUM_URL = "checksum_url"
     const val KEY_EXPECTED_SHA256 = "expected_sha256"
     const val KEY_INSTALLATION_PATH = "installation_path"
     const val KEY_BACKEND_ID = "backend_id"

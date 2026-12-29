@@ -20,6 +20,36 @@ class DeploymentStateMachineTest {
     }
 
     @Test
+    fun interruptedActiveTaskCanResumeWithSameIdentityAndFreshPreparationPhase() {
+        var now = 100L
+        val machine = DeploymentStateMachine(clock = { now })
+        val started = (machine.begin("task-resume") as DeploymentStartResult.Started).snapshot
+        machine.transition("task-resume", DeploymentPhase.DOWNLOADING_ROOTFS, "Downloading")
+        now = 200L
+
+        val resumed = machine.resume("task-resume")
+
+        assertEquals("task-resume", resumed.taskId)
+        assertEquals(DeploymentPhase.PREPARING, resumed.phase)
+        assertEquals("Resuming interrupted deployment", resumed.message)
+        assertNull(resumed.progress)
+        assertEquals(started.startedAtEpochMillis, resumed.startedAtEpochMillis)
+        assertTrue(resumed.revision > started.revision)
+        assertEquals(200L, resumed.updatedAtEpochMillis)
+    }
+
+    @Test
+    fun terminalDeploymentCannotBeResumed() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-terminal")
+        machine.complete("task-terminal")
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            machine.resume("task-terminal")
+        }
+    }
+
+    @Test
     fun progressDoesNotInventPercentageWhenTotalIsUnknown() {
         val progress = DeploymentProgress(completedBytes = 4096L, totalBytes = null)
 
@@ -86,6 +116,7 @@ class DeploymentStateMachineTest {
         machine.begin("task-1")
         machine.transition("task-1", DeploymentPhase.PREPARING, "Prepared")
         machine.transition("task-1", DeploymentPhase.DOWNLOADING_ROOTFS, "Downloaded")
+        machine.transition("task-1", DeploymentPhase.DOWNLOADING_CHECKSUM, "Downloaded SHA256SUMS")
         machine.transition("task-1", DeploymentPhase.VERIFYING_ARCHIVE, "Verified archive")
         machine.transition("task-1", DeploymentPhase.EXTRACTING_ROOTFS, "Extracted")
         machine.transition("task-1", DeploymentPhase.INSTALLING_ROOTFS, "Installing")
@@ -94,6 +125,40 @@ class DeploymentStateMachineTest {
         machine.transition("task-1", DeploymentPhase.REGISTERING_ROOTFS, "Registering")
 
         assertEquals(DeploymentPhase.COMPLETED, machine.complete("task-1").phase)
+    }
+
+    @Test
+    fun staleCachedArchiveCanBeRefreshedDuringVerification() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-refresh")
+        machine.transition("task-refresh", DeploymentPhase.DOWNLOADING_ROOTFS, "Archive downloaded")
+        machine.transition("task-refresh", DeploymentPhase.DOWNLOADING_CHECKSUM, "Checksum downloaded")
+        machine.transition("task-refresh", DeploymentPhase.VERIFYING_ARCHIVE, "Cached archive digest mismatch")
+        machine.transition("task-refresh", DeploymentPhase.DOWNLOADING_ROOTFS, "Refreshing cached archive")
+        machine.transition("task-refresh", DeploymentPhase.VERIFYING_ARCHIVE, "Refreshed archive verified")
+        machine.transition("task-refresh", DeploymentPhase.EXTRACTING_ROOTFS, "Extracting")
+        assertEquals(DeploymentPhase.EXTRACTING_ROOTFS, machine.snapshot.value.phase)
+    }
+
+    @Test
+    fun canRecoverAlreadyInitializedRootfsWithoutEnteringDownloadStages() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-recovery")
+        machine.transition("task-recovery", DeploymentPhase.VERIFYING_ROOTFS, "Verifying existing Rootfs")
+        machine.transition("task-recovery", DeploymentPhase.REGISTERING_ROOTFS, "Registering existing Rootfs")
+        machine.complete("task-recovery")
+
+        assertEquals(DeploymentPhase.COMPLETED, machine.snapshot.value.phase)
+    }
+
+    @Test
+    fun checksumDownloadIsARequiredOptionalStageBeforeArchiveVerification() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+        machine.transition("task-1", DeploymentPhase.DOWNLOADING_ROOTFS, "Archive downloaded")
+        machine.transition("task-1", DeploymentPhase.DOWNLOADING_CHECKSUM, "Checksum file missing")
+        machine.transition("task-1", DeploymentPhase.VERIFYING_ARCHIVE, "No checksum; continuing")
+        assertEquals(DeploymentPhase.VERIFYING_ARCHIVE, machine.snapshot.value.phase)
     }
 
     @Test
