@@ -4,6 +4,8 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermission
+import java.util.EnumSet
 import android.system.Os
 
 class RuntimeRootfsPatcher {
@@ -261,10 +263,23 @@ class RuntimeRootfsPatcher {
     private fun setMode(directory: File, mode: Int) {
         try {
             Os.chmod(directory.absolutePath, mode)
-        } catch (_: Exception) {
-            directory.setReadable(mode and 0x124 != 0, false)
-            directory.setWritable(mode and 0x92 != 0, false)
-            directory.setExecutable(mode and 0x49 != 0, false)
+        } catch (chmodFailure: Exception) {
+            val permissions = EnumSet.noneOf(PosixFilePermission::class.java)
+            if (mode and 0x100 != 0) permissions += PosixFilePermission.OWNER_READ
+            if (mode and 0x080 != 0) permissions += PosixFilePermission.OWNER_WRITE
+            if (mode and 0x040 != 0) permissions += PosixFilePermission.OWNER_EXECUTE
+            if (mode and 0x020 != 0) permissions += PosixFilePermission.GROUP_READ
+            if (mode and 0x010 != 0) permissions += PosixFilePermission.GROUP_WRITE
+            if (mode and 0x008 != 0) permissions += PosixFilePermission.GROUP_EXECUTE
+            if (mode and 0x004 != 0) permissions += PosixFilePermission.OTHERS_READ
+            if (mode and 0x002 != 0) permissions += PosixFilePermission.OTHERS_WRITE
+            if (mode and 0x001 != 0) permissions += PosixFilePermission.OTHERS_EXECUTE
+            try {
+                Files.setPosixFilePermissions(directory.toPath(), permissions)
+            } catch (fallbackFailure: Exception) {
+                fallbackFailure.addSuppressed(chmodFailure)
+                throw IOException("Unable to apply exact Rootfs mode " + mode.toString(8) + " to " + directory, fallbackFailure)
+            }
         }
     }
 
