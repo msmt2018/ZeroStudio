@@ -7,6 +7,7 @@ on:
     paths:
       - "terminal/application/**"
       - "terminal/runtime/**"
+      - "terminal/shell/**"
       - "terminal/emulator/**"
       - "terminal/view/**"
       - "terminal/shared/**"
@@ -23,6 +24,7 @@ on:
     paths:
       - "terminal/application/**"
       - "terminal/runtime/**"
+      - "terminal/shell/**"
       - "terminal/emulator/**"
       - "terminal/view/**"
       - "terminal/shared/**"
