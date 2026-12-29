@@ -80,6 +80,16 @@ internal class RuntimeRootfsArchiveExtractor {
                                     "Unable to create Rootfs parent directory: ${parent.absolutePath}"
                                 }
                             }
+                            val availableBytes = target.parentFile?.usableSpace ?: root.usableSpace
+                            if (entry.size < 0L || availableBytes <= MIN_FREE_SPACE_RESERVE_BYTES ||
+                                entry.size > availableBytes - MIN_FREE_SPACE_RESERVE_BYTES
+                            ) {
+                                throw IOException(
+                                    "Insufficient storage to extract ${entry.name}: " +
+                                        "${entry.size} bytes required, ${availableBytes} bytes available " +
+                                        "with a ${MIN_FREE_SPACE_RESERVE_BYTES}-byte safety reserve"
+                                )
+                            }
                             target.outputStream().use { output ->
                                 copyCurrentEntry(tar, output)
                             }
@@ -262,5 +272,6 @@ internal class RuntimeRootfsArchiveExtractor {
 
     private companion object {
         const val COPY_BUFFER_SIZE = 64 * 1024
+        const val MIN_FREE_SPACE_RESERVE_BYTES = 128L * 1024L * 1024L
     }
 }
