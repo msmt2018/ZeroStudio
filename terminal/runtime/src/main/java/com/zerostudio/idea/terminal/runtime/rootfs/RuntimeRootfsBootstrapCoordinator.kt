@@ -25,7 +25,7 @@ class RuntimeRootfsBootstrapCoordinator(
     ),
 ) {
     private val appContext = context.applicationContext
-    private val appFilesDirectory = File(appContext.filesDir, "files")
+    private val appFilesDirectory = appContext.filesDir
     private val nativeLibraryDirectory = File(appContext.applicationInfo.nativeLibraryDir)
 
     fun preflight(backendId: String, rootAccessConfirmed: Boolean) {
