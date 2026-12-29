@@ -95,11 +95,9 @@ class RootfsInstallationEngine(
                 ),
             )
 
-            val rootfsWorkspace = File(File(deploymentWorkspaceDirectory, request.rootfsId), "tmp")
             installer.recoverInterruptedActivation(
+                root = request.rootfsId,
                 linuxDirectory = rootfsDirectory,
-                backupDirectory = File(rootfsWorkspace, "rootfs-previous"),
-                marker = File(rootfsWorkspace, "rootfs-activation.state"),
             )
             val readyMarkers = listOf(
                 RuntimeRootfsBootstrapCoordinator.READY_MARKER,
