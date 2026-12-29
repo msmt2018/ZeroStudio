@@ -1,0 +1,554 @@
+package com.zerostudio.idea.terminal.runtime.rootfs
+
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.security.MessageDigest
+import java.util.Properties
+
+enum class RootfsArchiveTransferStage {
+    DOWNLOADING_ARCHIVE,
+    DOWNLOADING_CHECKSUM,
+    VERIFYING_ARCHIVE,
+}
+
+data class RootfsArchiveTransferProgress(
+    val stage: RootfsArchiveTransferStage,
+    val bytesRead: Long = 0L,
+    val totalBytes: Long? = null,
+    val message: String? = null,
+)
+
+enum class RootfsChecksumState {
+    VERIFIED,
+    VERIFIED_FROM_CATALOG,
+    SKIPPED_MISSING,
+}
+
+data class RootfsArchiveDownload(
+    val archive: File,
+    val archiveSha256: String,
+    val checksumManifest: File?,
+    val checksumState: RootfsChecksumState,
+)
+
+/**
+ * Durable HTTP transfer and optional SHA256SUMS handling for Rootfs archives.
+ *
+ * A completed archive is stored independently from extraction staging. Partial
+ * transfers are resumed only when the previous response supplied a validator;
+ * If-Range prevents bytes from different remote representations being joined.
+ */
+class RootfsArchiveDownloader(
+    private val workspaceDirectory: File,
+    private val connectTimeoutMillis: Int = DEFAULT_CONNECT_TIMEOUT_MILLIS,
+    private val readTimeoutMillis: Int = DEFAULT_READ_TIMEOUT_MILLIS,
+) {
+    fun downloadAndVerify(
+        archiveUrl: String,
+        checksumUrl: String?,
+        archiveFileName: String,
+        expectedSha256: String?,
+        onProgress: (RootfsArchiveTransferProgress) -> Unit = {},
+    ): RootfsArchiveDownload {
+        validateHttpsUrl(archiveUrl, "Rootfs archive")
+        require(archiveFileName.isNotBlank() && '/' !in archiveFileName && '\\' !in archiveFileName) {
+            "Rootfs archive file name is invalid"
+        }
+        expectedSha256?.let {
+            require(SHA256_PATTERN.matches(it)) { "Invalid expected Rootfs SHA-256 value" }
+        }
+        check(workspaceDirectory.isDirectory || workspaceDirectory.mkdirs()) {
+            "Unable to create Rootfs download workspace: $workspaceDirectory"
+        }
+
+        val sourceKey = sha256(archiveUrl.toByteArray(Charsets.UTF_8)).take(32)
+        val archive = File(workspaceDirectory, "rootfs-$sourceKey.archive")
+        val archivePartial = File(workspaceDirectory, "rootfs-$sourceKey.archive.part")
+        val archiveMetadata = File(workspaceDirectory, "rootfs-$sourceKey.archive.properties")
+        val archiveComplete = File(workspaceDirectory, "rootfs-$sourceKey.archive.complete")
+
+        val archiveDigest = if (isCompletedArchiveValid(archive, archiveComplete, sourceKey)) {
+            onProgress(
+                RootfsArchiveTransferProgress(
+                    stage = RootfsArchiveTransferStage.DOWNLOADING_ARCHIVE,
+                    bytesRead = archive.length(),
+                    totalBytes = archive.length(),
+                    message = "Reusing completed Rootfs archive",
+                ),
+            )
+            readCompletedDigest(archiveComplete)
+        } else {
+            archiveComplete.delete()
+            archive.delete()
+            downloadFile(
+                url = archiveUrl,
+                sourceKey = sourceKey,
+                partial = archivePartial,
+                metadataFile = archiveMetadata,
+                destination = archive,
+                onProgress = { bytes, total ->
+                    onProgress(
+                        RootfsArchiveTransferProgress(
+                            stage = RootfsArchiveTransferStage.DOWNLOADING_ARCHIVE,
+                            bytesRead = bytes,
+                            totalBytes = total,
+                        ),
+                    )
+                },
+            )
+        }
+
+        val resolvedChecksumUrl = checksumUrl?.takeIf(String::isNotBlank)
+            ?: deriveChecksumUrl(archiveUrl)
+        validateHttpsUrl(resolvedChecksumUrl, "Rootfs checksum manifest")
+        onProgress(
+            RootfsArchiveTransferProgress(
+                stage = RootfsArchiveTransferStage.DOWNLOADING_CHECKSUM,
+                message = "Retrieving optional SHA256SUMS manifest",
+            ),
+        )
+        val manifest = downloadOptionalManifest(resolvedChecksumUrl, sourceKey, archiveFileName)
+
+        onProgress(
+            RootfsArchiveTransferProgress(
+                stage = RootfsArchiveTransferStage.VERIFYING_ARCHIVE,
+                bytesRead = archive.length(),
+                totalBytes = archive.length(),
+                message = "Verifying Rootfs archive SHA-256",
+            ),
+        )
+
+        val manifestDigest = manifest?.let { parseManifestDigest(it, archiveFileName) }
+        if (manifest != null && manifestDigest == null) {
+            throw IOException(
+                "SHA256SUMS was downloaded but does not contain the selected archive: $archiveFileName",
+            )
+        }
+        if (expectedSha256 != null && manifestDigest != null &&
+            !expectedSha256.equals(manifestDigest, ignoreCase = true)
+        ) {
+            throw IOException(
+                "Catalog SHA-256 conflicts with downloaded SHA256SUMS for $archiveFileName",
+            )
+        }
+
+        val trustedDigest = expectedSha256 ?: manifestDigest
+        if (trustedDigest != null && !archiveDigest.equals(trustedDigest, ignoreCase = true)) {
+            archive.delete()
+            archiveComplete.delete()
+            throw IOException(
+                "Rootfs SHA-256 mismatch: expected $trustedDigest, got $archiveDigest",
+            )
+        }
+
+        val checksumState = when {
+            manifestDigest != null -> RootfsChecksumState.VERIFIED
+            expectedSha256 != null -> RootfsChecksumState.VERIFIED_FROM_CATALOG
+            else -> RootfsChecksumState.SKIPPED_MISSING
+        }
+        val message = when (checksumState) {
+            RootfsChecksumState.VERIFIED -> "Rootfs archive checksum verified using SHA256SUMS"
+            RootfsChecksumState.VERIFIED_FROM_CATALOG -> "Rootfs archive checksum verified using catalog digest"
+            RootfsChecksumState.SKIPPED_MISSING ->
+                "SHA256SUMS is unavailable; checksum verification skipped as configured"
+        }
+        onProgress(
+            RootfsArchiveTransferProgress(
+                stage = RootfsArchiveTransferStage.VERIFYING_ARCHIVE,
+                bytesRead = archive.length(),
+                totalBytes = archive.length(),
+                message = message,
+            ),
+        )
+        return RootfsArchiveDownload(
+            archive = archive,
+            archiveSha256 = archiveDigest,
+            checksumManifest = manifest,
+            checksumState = checksumState,
+        )
+    }
+
+    private fun downloadFile(
+        url: String,
+        sourceKey: String,
+        partial: File,
+        metadataFile: File,
+        destination: File,
+        onProgress: (Long, Long?) -> Unit,
+    ): String {
+        var attempt = 0
+        var delayMillis = INITIAL_RETRY_DELAY_MILLIS
+        var lastFailure: IOException? = null
+        while (attempt < MAX_TRANSFER_ATTEMPTS) {
+            checkInterrupted()
+            try {
+                transferOnce(url, sourceKey, partial, metadataFile, onProgress)
+                val actualDigest = partial.sha256()
+                if (destination.exists() && !destination.delete()) {
+                    throw IOException("Unable to replace cached Rootfs archive: $destination")
+                }
+                if (!partial.renameTo(destination)) {
+                    throw IOException("Unable to finalize Rootfs archive: $destination")
+                }
+                writeCompletedMarker(destination, sourceKey, actualDigest)
+                metadataFile.delete()
+                return actualDigest
+            } catch (failure: IOException) {
+                lastFailure = failure
+                attempt++
+                if (attempt >= MAX_TRANSFER_ATTEMPTS) break
+                Thread.sleep(delayMillis)
+                delayMillis = (delayMillis * 2L).coerceAtMost(MAX_RETRY_DELAY_MILLIS)
+            }
+        }
+        throw lastFailure ?: IOException("Unable to download Rootfs archive")
+    }
+
+    private fun transferOnce(
+        url: String,
+        sourceKey: String,
+        partial: File,
+        metadataFile: File,
+        onProgress: (Long, Long?) -> Unit,
+    ) {
+        partial.parentFile?.let {
+            if (!it.isDirectory && !it.mkdirs()) throw IOException("Unable to create download directory: $it")
+        }
+        var existingBytes = if (partial.isFile) partial.length() else 0L
+        var metadata = readProperties(metadataFile)
+        if (existingBytes > 0L && metadata.getProperty("sourceKey") != sourceKey) {
+            partial.delete()
+            metadataFile.delete()
+            existingBytes = 0L
+            metadata = Properties()
+        }
+        val validator = metadata.getProperty("etag")?.takeIf(String::isNotBlank)
+            ?: metadata.getProperty("lastModified")?.takeIf(String::isNotBlank)
+        if (existingBytes > 0L && validator == null) {
+            partial.delete()
+            metadataFile.delete()
+            existingBytes = 0L
+            metadata = Properties()
+        }
+
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = connectTimeoutMillis
+        connection.readTimeout = readTimeoutMillis
+        connection.instanceFollowRedirects = true
+        if (existingBytes > 0L) {
+            connection.setRequestProperty("Range", "bytes=$existingBytes-")
+            connection.setRequestProperty("If-Range", validator)
+        }
+
+        try {
+            val responseCode = connection.responseCode
+            if (responseCode == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE) {
+                val total = CONTENT_RANGE_UNSATISFIED.matchEntire(
+                    connection.getHeaderField("Content-Range").orEmpty(),
+                )?.groupValues?.getOrNull(1)?.toLongOrNull()
+                if (existingBytes > 0L && total == existingBytes) {
+                    return
+                }
+                resetPartial(partial, metadataFile)
+                throw IOException("Rootfs resume range is no longer valid; restarting transfer")
+            }
+            if (responseCode == 408 || responseCode == 429 || responseCode in 500..599) {
+                throw IOException("Transient Rootfs download failure: HTTP $responseCode")
+            }
+            if (responseCode != HttpURLConnection.HTTP_OK &&
+                responseCode != HttpURLConnection.HTTP_PARTIAL
+            ) {
+                throw IllegalStateException("Rootfs archive download failed: HTTP $responseCode")
+            }
+
+            val append = responseCode == HttpURLConnection.HTTP_PARTIAL
+            val responseEtag = connection.getHeaderField("ETag")?.takeIf(String::isNotBlank)
+            val responseLastModified = connection.getHeaderField("Last-Modified")?.takeIf(String::isNotBlank)
+            if (append) {
+                val range = CONTENT_RANGE.matchEntire(connection.getHeaderField("Content-Range").orEmpty())
+                    ?: run {
+                        resetPartial(partial, metadataFile)
+                        throw IOException("Rootfs resume response has an invalid Content-Range")
+                    }
+                val start = range.groupValues[1].toLong()
+                val end = range.groupValues[2].toLong()
+                val total = range.groupValues[3].takeIf { it != "*" }?.toLongOrNull()
+                if (start != existingBytes || end < start || (total != null && end >= total)) {
+                    resetPartial(partial, metadataFile)
+                    throw IOException("Rootfs resume Content-Range does not match the saved partial file")
+                }
+                val previousEtag = metadata.getProperty("etag")
+                val previousModified = metadata.getProperty("lastModified")
+                if (previousEtag != null && responseEtag != null && previousEtag != responseEtag ||
+                    previousModified != null && responseLastModified != null &&
+                    previousModified != responseLastModified
+                ) {
+                    resetPartial(partial, metadataFile)
+                    throw IOException("Rootfs remote resource changed during resumed download")
+                }
+                val responseLength = connection.contentLengthLong
+                val rangeLength = end - start + 1L
+                if (responseLength >= 0L && responseLength != rangeLength) {
+                    resetPartial(partial, metadataFile)
+                    throw IOException("Rootfs resume Content-Length does not match Content-Range")
+                }
+                val expectedTotal = total
+                val props = Properties().apply {
+                    setProperty("sourceKey", sourceKey)
+                    responseEtag?.let { setProperty("etag", it) }
+                    responseLastModified?.let { setProperty("lastModified", it) }
+                    expectedTotal?.let { setProperty("totalBytes", it.toString()) }
+                }
+                writePropertiesAtomically(metadataFile, props)
+            } else {
+                // A 200 response to a Range request means the server ignored If-Range
+                // or the resource changed. Truncate rather than append the new entity.
+                existingBytes = 0L
+                val props = Properties().apply {
+                    setProperty("sourceKey", sourceKey)
+                    responseEtag?.let { setProperty("etag", it) }
+                    responseLastModified?.let { setProperty("lastModified", it) }
+                    connection.contentLengthLong.takeIf { it >= 0L }
+                        ?.let { setProperty("totalBytes", it.toString()) }
+                }
+                writePropertiesAtomically(metadataFile, props)
+            }
+
+            val offset = if (append) existingBytes else 0L
+            val rangeTotal = if (append) {
+                CONTENT_RANGE.matchEntire(connection.getHeaderField("Content-Range").orEmpty())
+                    ?.groupValues?.getOrNull(3)?.takeIf { it != "*" }?.toLongOrNull()
+            } else null
+            val contentLength = connection.contentLengthLong.takeIf { it >= 0L }
+            val expectedTotal = rangeTotal ?: contentLength?.let { it + offset }
+            var received = offset
+            FileOutputStream(partial, append).use { output ->
+                connection.inputStream.use { input ->
+                    val buffer = ByteArray(BUFFER_SIZE)
+                    while (true) {
+                        checkInterrupted()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        received += count
+                        onProgress(received, expectedTotal)
+                    }
+                }
+                output.fd.sync()
+            }
+            if (expectedTotal != null && received != expectedTotal) {
+                throw IOException("Rootfs download is incomplete: expected $expectedTotal bytes, received $received")
+            }
+            if (append && rangeTotal != null && received != rangeTotal) {
+                throw IOException("Rootfs resumed download did not reach the advertised total length")
+            }
+            if (received <= 0L) throw IOException("Rootfs server returned an empty archive")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun downloadOptionalManifest(
+        checksumUrl: String,
+        sourceKey: String,
+        archiveFileName: String,
+    ): File? {
+        val manifest = File(workspaceDirectory, "rootfs-$sourceKey.SHA256SUMS")
+        val missingMarker = File(workspaceDirectory, "rootfs-$sourceKey.SHA256SUMS.missing")
+        if (manifest.isFile && manifest.length() > 0L) return manifest
+        if (missingMarker.isFile) return null
+
+        var attempt = 0
+        var delayMillis = INITIAL_RETRY_DELAY_MILLIS
+        var lastFailure: IOException? = null
+        while (attempt < MAX_TRANSFER_ATTEMPTS) {
+            checkInterrupted()
+            val connection = URL(checksumUrl).openConnection() as HttpURLConnection
+            connection.connectTimeout = connectTimeoutMillis
+            connection.readTimeout = readTimeoutMillis
+            connection.instanceFollowRedirects = true
+            try {
+                val responseCode = connection.responseCode
+                if (responseCode == HttpURLConnection.HTTP_NOT_FOUND ||
+                    responseCode == HttpURLConnection.HTTP_GONE
+                ) {
+                    writeTextAtomically(missingMarker, checksumUrl)
+                    return null
+                }
+                if (responseCode == 408 || responseCode == 429 || responseCode in 500..599) {
+                    throw IOException("Transient SHA256SUMS download failure: HTTP $responseCode")
+                }
+                if (responseCode !in 200..299) {
+                    throw IOException("Unable to download SHA256SUMS: HTTP $responseCode")
+                }
+                val temporary = File(workspaceDirectory, manifest.name + ".part")
+                val expectedLength = connection.contentLengthLong
+                connection.inputStream.use { input ->
+                    FileOutputStream(temporary).use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        var received = 0L
+                        while (true) {
+                            checkInterrupted()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            received += count
+                            if (received > MAX_MANIFEST_BYTES) {
+                                throw IOException("SHA256SUMS exceeds the supported size limit")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.fd.sync()
+                        if (expectedLength >= 0L && received != expectedLength) {
+                            throw IOException("SHA256SUMS download is incomplete")
+                        }
+                    }
+                }
+                if (temporary.length() == 0L) throw IOException("SHA256SUMS response is empty")
+                if (manifest.exists() && !manifest.delete()) throw IOException("Unable to replace cached SHA256SUMS")
+                if (!temporary.renameTo(manifest)) throw IOException("Unable to persist downloaded SHA256SUMS")
+                missingMarker.delete()
+                return manifest
+            } catch (failure: IOException) {
+                lastFailure = failure
+                attempt++
+                if (attempt >= MAX_TRANSFER_ATTEMPTS) break
+                Thread.sleep(delayMillis)
+                delayMillis = (delayMillis * 2L).coerceAtMost(MAX_RETRY_DELAY_MILLIS)
+            } finally {
+                connection.disconnect()
+            }
+        }
+        throw lastFailure ?: IOException("Unable to download SHA256SUMS for $archiveFileName")
+    }
+
+    private fun parseManifestDigest(manifest: File, archiveFileName: String): String? {
+        return manifest.useLines { lines ->
+            lines.mapNotNull { raw ->
+                val line = raw.trim()
+                if (line.length < 66) return@mapNotNull null
+                val digest = line.substring(0, 64)
+                if (!SHA256_PATTERN.matches(digest)) return@mapNotNull null
+                val listedName = line.substring(64).trim().removePrefix("*").trim()
+                    .replace('\\', '/').substringAfterLast('/')
+                digest.takeIf { listedName == archiveFileName }
+            }.firstOrNull()
+        }
+    }
+
+    private fun deriveChecksumUrl(archiveUrl: String): String {
+        val uri = URI(archiveUrl)
+        val path = uri.path.substringBeforeLast('/') + "/SHA256SUMS"
+        return URI(uri.scheme, uri.authority, path, null, null).toASCIIString()
+    }
+
+    private fun validateHttpsUrl(value: String, label: String) {
+        val uri = URI(value)
+        require(uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()) {
+            "$label URL must use HTTPS"
+        }
+        require(uri.userInfo == null && uri.fragment == null && (uri.port == -1 || uri.port == 443)) {
+            "$label URL contains unsupported authority components"
+        }
+    }
+
+    private fun isCompletedArchiveValid(archive: File, marker: File, sourceKey: String): Boolean {
+        if (!archive.isFile || archive.length() <= 0L || !marker.isFile) return false
+        val values = readProperties(marker)
+        if (values.getProperty("sourceKey") != sourceKey ||
+            values.getProperty("length")?.toLongOrNull() != archive.length()
+        ) return false
+        val expectedDigest = values.getProperty("sha256") ?: return false
+        return archive.sha256().equals(expectedDigest, ignoreCase = true)
+    }
+
+    private fun readCompletedDigest(marker: File): String =
+        readProperties(marker).getProperty("sha256")
+            ?: throw IOException("Completed Rootfs archive marker is malformed")
+
+    private fun writeCompletedMarker(archive: File, sourceKey: String, digest: String) {
+        val values = Properties().apply {
+            setProperty("sourceKey", sourceKey)
+            setProperty("length", archive.length().toString())
+            setProperty("sha256", digest)
+        }
+        writePropertiesAtomically(File(workspaceDirectory, "rootfs-$sourceKey.archive.complete"), values)
+    }
+
+    private fun readProperties(file: File): Properties = Properties().apply {
+        if (file.isFile) file.inputStream().buffered().use(::load)
+    }
+
+    private fun writePropertiesAtomically(file: File, properties: Properties) {
+        val temporary = File(file.parentFile, file.name + ".tmp")
+        try {
+            FileOutputStream(temporary).use { output ->
+                properties.store(output, null)
+                output.fd.sync()
+            }
+            if (file.exists() && !file.delete()) throw IOException("Unable to replace metadata file: $file")
+            if (!temporary.renameTo(file)) throw IOException("Unable to persist metadata file: $file")
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    private fun writeTextAtomically(file: File, value: String) {
+        val temporary = File(file.parentFile, file.name + ".tmp")
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(value.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            if (file.exists() && !file.delete()) throw IOException("Unable to replace marker: $file")
+            if (!temporary.renameTo(file)) throw IOException("Unable to persist marker: $file")
+        } finally {
+            temporary.delete()
+        }
+    }
+
+    private fun resetPartial(partial: File, metadata: File) {
+        if (partial.exists() && !partial.delete()) throw IOException("Unable to reset partial Rootfs archive")
+        metadata.delete()
+    }
+
+    private fun File.sha256(): String = inputStream().buffered().use { input ->
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(BUFFER_SIZE)
+        while (true) {
+            checkInterrupted()
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+        digest.digest().toHex()
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).toHex()
+
+    private fun ByteArray.toHex(): String =
+        joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
+    private fun checkInterrupted() {
+        if (Thread.currentThread().isInterrupted) {
+            throw InterruptedException("Rootfs archive transfer was cancelled")
+        }
+    }
+
+    private companion object {
+        const val BUFFER_SIZE = 64 * 1024
+        const val MAX_MANIFEST_BYTES = 2L * 1024L * 1024L
+        const val DEFAULT_CONNECT_TIMEOUT_MILLIS = 30_000
+        const val DEFAULT_READ_TIMEOUT_MILLIS = 60_000
+        const val MAX_TRANSFER_ATTEMPTS = 3
+        const val INITIAL_RETRY_DELAY_MILLIS = 1_000L
+        const val MAX_RETRY_DELAY_MILLIS = 8_000L
+        val SHA256_PATTERN = Regex("[a-fA-F0-9]{64}")
+        val CONTENT_RANGE = Regex("^bytes (\\d+)-(\\d+)/(\\d+|\\*)$")
+        val CONTENT_RANGE_UNSATISFIED = Regex("^bytes \\*/(\\d+)$")
+    }
+}
