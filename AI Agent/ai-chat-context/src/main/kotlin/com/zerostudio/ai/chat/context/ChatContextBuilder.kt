@@ -78,7 +78,7 @@ class ChatContextBuilder(
         val sourceId = escapeAttribute(item.provenance.sourceId)
         val revision = item.provenance.revision?.let { "; revision=\"${escapeAttribute(it)}\"" }.orEmpty()
         val label = "source=${item.provenance.sourceKind}; trust=${item.provenance.trust}; id=\"$sourceId\"$revision"
-        val safeContent = item.content.replace("<", "&lt;").replace(">", "&gt;")
+        val safeContent = item.content.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         return "<untrusted_context $label>\n$safeContent\n</untrusted_context>"
     }
 
