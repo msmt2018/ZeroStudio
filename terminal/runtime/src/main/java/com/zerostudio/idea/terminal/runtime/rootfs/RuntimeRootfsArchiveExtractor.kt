@@ -35,7 +35,7 @@ internal class RuntimeRootfsArchiveExtractor {
                 var count = 0
                 while (true) {
                     checkInterrupted()
-                    val entry = tar.nextTarEntry ?: break
+                    val entry = tar.nextEntry ?: break
                     require(tar.canReadEntryData(entry)) {
                         "Unsupported TAR entry encoding: ${entry.name}"
                     }
