@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.nativeKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.zerostudio.idea.terminal.emulator.adapter.RuntimeTerminalViewClient
 import com.zerostudio.idea.terminal.terminal.TerminalColors
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.terminal.terminal.TextStyle
@@ -427,7 +428,7 @@ private fun BackendDropdown(
 @Composable
 private fun TerminalEmulatorSurface(
     session: TerminalSession,
-    viewClient: TerminalUiViewClient,
+    viewClient: RuntimeTerminalViewClient,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
