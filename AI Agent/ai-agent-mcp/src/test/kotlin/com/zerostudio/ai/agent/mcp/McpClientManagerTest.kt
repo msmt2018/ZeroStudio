@@ -138,7 +138,7 @@ class McpClientManagerTest {
             listOf(McpRemoteResource("file:///readme", "readme"))
 
         override suspend fun readResource(uri: String) =
-            McpResourceReadResult(content = emptyList())
+            McpResourceReadResult(contents = emptyList())
 
         override suspend fun listPrompts() =
             listOf(McpRemotePrompt("summarize"))
