@@ -22,6 +22,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.asSink
@@ -130,10 +131,12 @@ class McpSdkProtocolConnector(
                 process = process,
             )
         } catch (failure: Throwable) {
-            runCatching { client.close() }
-            httpClient?.close()
-            process?.let { running ->
-                withContext(Dispatchers.IO) { terminateProcess(running) }
+            withContext(NonCancellable) {
+                runCatching { client.close() }
+                httpClient?.close()
+                process?.let { running ->
+                    withContext(Dispatchers.IO) { terminateProcess(running) }
+                }
             }
             throw failure
         }
@@ -333,18 +336,20 @@ private class SdkMcpProtocolConnection(
         } catch (failure: Throwable) {
             firstFailure = failure
         } finally {
-            httpClient?.close()
-            process?.let { running ->
-                try {
-                    withContext(Dispatchers.IO) {
-                        running.destroy()
-                        if (!running.waitFor(2, TimeUnit.SECONDS)) {
-                            running.destroyForcibly()
-                            running.waitFor(2, TimeUnit.SECONDS)
+            withContext(NonCancellable) {
+                httpClient?.close()
+                process?.let { running ->
+                    try {
+                        withContext(Dispatchers.IO) {
+                            running.destroy()
+                            if (!running.waitFor(2, TimeUnit.SECONDS)) {
+                                running.destroyForcibly()
+                                running.waitFor(2, TimeUnit.SECONDS)
+                            }
                         }
+                    } catch (failure: Throwable) {
+                        if (firstFailure == null) firstFailure = failure
                     }
-                } catch (failure: Throwable) {
-                    if (firstFailure == null) firstFailure = failure
                 }
             }
         }
