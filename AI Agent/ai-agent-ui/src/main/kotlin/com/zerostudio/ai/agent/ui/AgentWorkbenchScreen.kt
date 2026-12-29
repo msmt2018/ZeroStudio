@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import com.zerostudio.ai.agent.api.AgentRunStatus
 
 /**
  * Embedded Agent chat panel. Navigation between IDE tool windows remains the host IDE's
@@ -58,6 +59,9 @@ fun AgentWorkbenchScreen(
     onSend: () -> Unit,
     onCollapseEditor: () -> Unit,
     onApprovalDecision: ((approvalId: String, approved: Boolean, invocationDigest: String) -> Unit)? = null,
+    onPauseRun: (() -> Unit)? = null,
+    onResumeRun: (() -> Unit)? = null,
+    onCancelRun: (() -> Unit)? = null,
     onReloadSnapshot: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -94,7 +98,13 @@ fun AgentWorkbenchScreen(
             ) {
                 if (state.hasSequenceGap || state.runStatus != null) {
                     item(key = "agent-run-status") {
-                        RunStatusPanel(state = state, onReloadSnapshot = onReloadSnapshot)
+                        RunStatusPanel(
+                            state = state,
+                            onReloadSnapshot = onReloadSnapshot,
+                            onPauseRun = onPauseRun,
+                            onResumeRun = onResumeRun,
+                            onCancelRun = onCancelRun,
+                        )
                     }
                 }
                 if (state.plan.isNotEmpty()) {
@@ -364,6 +374,9 @@ private fun MessageItem(message: AgentWorkbenchMessage) {
 private fun RunStatusPanel(
     state: AgentWorkbenchUiState,
     onReloadSnapshot: (() -> Unit)?,
+    onPauseRun: (() -> Unit)?,
+    onResumeRun: (() -> Unit)?,
+    onCancelRun: (() -> Unit)?,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -393,6 +406,13 @@ private fun RunStatusPanel(
                 TextButton(onClick = onReloadSnapshot) {
                     Text("Reload")
                 }
+            } else if (!state.hasSequenceGap && state.runStatus != null && !state.runStatus.isTerminal) {
+                if (state.runStatus == AgentRunStatus.PAUSED) {
+                    if (onResumeRun != null) TextButton(onClick = onResumeRun) { Text("Resume") }
+                } else {
+                    if (onPauseRun != null) TextButton(onClick = onPauseRun) { Text("Pause") }
+                }
+                if (onCancelRun != null) TextButton(onClick = onCancelRun) { Text("Cancel") }
             }
         }
     }
