@@ -476,6 +476,14 @@ class RootfsArchiveDownloader private constructor(
                 throw IOException("Rootfs resumed download did not reach the advertised total length")
             }
             if (received <= 0L) throw IOException("Rootfs server returned an empty archive")
+            // Persist the observed final byte count even when the server omitted
+            // Content-Length. This is the recovery proof if the process dies after
+            // the partial file is atomically renamed but before its completion marker.
+            val completedMetadata = readProperties(metadataFile).apply {
+                setProperty("sourceKey", sourceKey)
+                setProperty("totalBytes", received.toString())
+            }
+            writePropertiesAtomically(metadataFile, completedMetadata)
         } finally {
             connection.disconnect()
         }
