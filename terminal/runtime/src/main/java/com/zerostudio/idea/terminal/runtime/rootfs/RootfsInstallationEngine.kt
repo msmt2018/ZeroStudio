@@ -105,78 +105,71 @@ class RootfsInstallationEngine(
                         installer.install(
                             root = request.rootfsId,
                             url = request.archiveUrl,
+                            checksumUrl = request.checksumUrl,
                             onProgress = { progress ->
                                 val stageChanged = previousStage != progress.stage
                                 if (stageChanged) {
-                                    when (progress.stage) {
-                                        RuntimeRootfsInstallStage.DOWNLOADING -> Unit
-                                        RuntimeRootfsInstallStage.EXTRACTING -> {
-                                            progressEvents.trySend(
-                                                DeploymentEngineEvent.PhaseChanged(
-                                                    DeploymentPhase.VERIFYING_ARCHIVE,
-                                                    "Verifying Rootfs archive checksum",
-                                                ),
-                                            )
-                                        }
-                                        RuntimeRootfsInstallStage.INITIALIZING -> {
-                                            progressEvents.trySend(
-                                                DeploymentEngineEvent.PhaseChanged(
-                                                    DeploymentPhase.INSTALLING_ROOTFS,
-                                                    "Activating and preparing Rootfs filesystem",
-                                                ),
-                                            )
-                                        }
-                                        RuntimeRootfsInstallStage.INSTALLED -> Unit
+                                    if (progress.stage == RuntimeRootfsInstallStage.INITIALIZING) {
+                                        progressEvents.trySend(
+                                            DeploymentEngineEvent.PhaseChanged(
+                                                DeploymentPhase.INSTALLING_ROOTFS,
+                                                "Activating and preparing Rootfs filesystem",
+                                            ),
+                                        )
                                     }
-
                                     val phase = when (progress.stage) {
                                         RuntimeRootfsInstallStage.DOWNLOADING -> DeploymentPhase.DOWNLOADING_ROOTFS
+                                        RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> DeploymentPhase.DOWNLOADING_CHECKSUM
+                                        RuntimeRootfsInstallStage.VERIFYING -> DeploymentPhase.VERIFYING_ARCHIVE
                                         RuntimeRootfsInstallStage.EXTRACTING -> DeploymentPhase.EXTRACTING_ROOTFS
                                         RuntimeRootfsInstallStage.INITIALIZING -> DeploymentPhase.INITIALIZING_ENVIRONMENT
                                         RuntimeRootfsInstallStage.INSTALLED -> DeploymentPhase.VERIFYING_ROOTFS
                                     }
-                                    val message = when (progress.stage) {
+                                    val message = progress.message ?: when (progress.stage) {
                                         RuntimeRootfsInstallStage.DOWNLOADING -> "Downloading Rootfs archive"
+                                        RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> "Downloading optional SHA256SUMS"
+                                        RuntimeRootfsInstallStage.VERIFYING -> "Verifying Rootfs archive"
                                         RuntimeRootfsInstallStage.EXTRACTING -> "Extracting Rootfs archive"
                                         RuntimeRootfsInstallStage.INITIALIZING -> progress.currentEntry
                                             ?: "Initializing Linux environment"
                                         RuntimeRootfsInstallStage.INSTALLED ->
                                             "Rootfs installation completed; verifying guest layout"
                                     }
-                                    progressEvents.trySend(
-                                        DeploymentEngineEvent.PhaseChanged(phase, message),
-                                    )
+                                    progressEvents.trySend(DeploymentEngineEvent.PhaseChanged(phase, message))
                                     previousStage = progress.stage
                                 }
 
                                 val shouldPublishProgress = when (progress.stage) {
-                                    RuntimeRootfsInstallStage.DOWNLOADING -> true
+                                    RuntimeRootfsInstallStage.DOWNLOADING,
+                                    RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> true
                                     RuntimeRootfsInstallStage.EXTRACTING ->
                                         progress.entriesExtracted == 1 || progress.entriesExtracted % 32 == 0
+                                    RuntimeRootfsInstallStage.VERIFYING,
                                     RuntimeRootfsInstallStage.INITIALIZING,
                                     RuntimeRootfsInstallStage.INSTALLED -> true
                                 }
-
                                 if (shouldPublishProgress) {
-                                    // Bootstrap and final integrity verification do not expose
-                                    // measurable sub-step counts. Do not reuse extraction entry
-                                    // counts or report 100% before integrity verification finishes.
                                     val deploymentProgress = when (progress.stage) {
-                                        RuntimeRootfsInstallStage.DOWNLOADING -> DeploymentProgress(
+                                        RuntimeRootfsInstallStage.DOWNLOADING,
+                                        RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM -> DeploymentProgress(
                                             completedBytes = progress.bytesRead,
                                             totalBytes = progress.totalBytes,
                                         )
                                         RuntimeRootfsInstallStage.EXTRACTING -> DeploymentProgress(
                                             completedSteps = progress.entriesExtracted,
                                         )
+                                        RuntimeRootfsInstallStage.VERIFYING,
                                         RuntimeRootfsInstallStage.INITIALIZING,
                                         RuntimeRootfsInstallStage.INSTALLED -> DeploymentProgress()
                                     }
-                                    val message = when (progress.stage) {
+                                    val message = progress.message ?: when (progress.stage) {
                                         RuntimeRootfsInstallStage.DOWNLOADING -> {
                                             val total = progress.totalBytes?.let { " / $it bytes" }.orEmpty()
                                             "Downloaded ${progress.bytesRead}$total"
                                         }
+                                        RuntimeRootfsInstallStage.DOWNLOADING_CHECKSUM ->
+                                            "Downloaded ${progress.bytesRead} checksum bytes"
+                                        RuntimeRootfsInstallStage.VERIFYING -> "Verifying Rootfs archive"
                                         RuntimeRootfsInstallStage.EXTRACTING -> progress.currentEntry
                                             ?: "Extracted ${progress.entriesExtracted} entries"
                                         RuntimeRootfsInstallStage.INITIALIZING ->
