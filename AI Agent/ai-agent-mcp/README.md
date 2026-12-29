@@ -1,26 +1,41 @@
 # AI Agent MCP
 
-This module owns the Agent-side MCP server configuration, connection state, protocol-facing operation contract, and connection lifecycle. It is a pure Kotlin/JVM module and has no dependency on the legacy `:core:chatai` runtime or Android APIs.
+This module owns Agent-side MCP server configuration, connection state, protocol operations, and connection lifecycle. It is a pure Kotlin/JVM module and has no dependency on the legacy core/chatai runtime or Android APIs.
 
 ## Current contracts
 
-- `McpServerConfig`: stable server identity, transport kind, endpoint, non-secret headers, credential-vault reference, enablement, and request timeout.
-- `McpProtocolConnector`: boundary for a concrete MCP SDK transport adapter.
-- `McpProtocolConnection`: initialized protocol session with first-class tools, resources, and prompts operations.
-- `McpClientManager`: serialized config reconciliation, connect/disconnect, catalog refresh, operation dispatch, state snapshots, and deterministic `closeAndJoin()`.
+- McpServerConfig: stable server identity, transport kind, endpoint, non-secret headers, credential-vault reference, stdio argument vector, enablement, and request timeout.
+- McpProtocolConnector: boundary for the official SDK transport adapter.
+- McpProtocolConnection: initialized protocol session with first-class tools, resources, and prompts operations.
+- McpClientManager: serialized config reconciliation, connect/disconnect, catalog refresh, operation dispatch, state snapshots, and deterministic closeAndJoin().
 
-The manager deliberately does not store bearer tokens in serialized configuration. A transport adapter must resolve `credentialReference` through the credential vault and must not expose secret values in snapshots or logs.
+The manager deliberately does not store bearer tokens in serialized configuration. HTTP credentials are resolved through McpCredentialResolver at connection time and are never included in snapshots or logs.
 
-## Protocol adapter boundary
+## Official SDK integration
 
-The connector must implement the MCP initialization handshake and negotiated protocol version/capabilities before returning a connection. It must map the negotiated server's tools, resources, and prompts to the module contracts and preserve JSON-RPC errors, cancellation, server notifications, and transport close/error signals.
+McpSdkProtocolConnector uses io.modelcontextprotocol:kotlin-sdk:0.16.0. The SDK owns JSON-RPC framing, initialize/initialized handshake, protocol-version negotiation, capability checks, request correlation, and transport message processing.
 
-Supported configuration transport identifiers are STDIO, SSE, and Streamable HTTP. At this stage, only the lifecycle and connector contracts are implemented here; concrete SDK-backed transports, stdio process supervision, automatic reconnect/resumption, resource subscriptions, server notifications, and permission-gated Agent Tool registration remain pending. Do not treat the transport enum as proof that all three transports are operational.
+Implemented transports:
 
-## Lifecycle
+- Streamable HTTP: SDK transport backed by a module-owned Ktor CIO client with SSE support for streaming responses.
+- SSE: SDK compatibility transport. MCP deprecates the legacy SSE transport; use Streamable HTTP for new servers.
+- STDIO: SDK transport backed by ProcessBuilder and an explicit executable plus commandArguments vector. It does not invoke a shell.
 
-Host owners should call `closeAndJoin()` from a suspending lifecycle boundary to await transport teardown. `close()` is a best-effort AutoCloseable bridge that schedules teardown on the manager-owned scope. Reconciliation rejects duplicate server IDs and replaces changed configurations rather than retaining stale sessions.
+Tools, Resources, and Prompts catalogs follow pagination cursors. Repeated cursors and catalogs exceeding 1,000 pages fail closed. Tool calls, resource reads, and prompt retrieval are mapped into the stable Agent MCP contracts.
+
+HTTP authorization is resolved from credentialReference. STDIO rejects HTTP headers and HTTP credential references. STDIO executable and arguments are passed directly to ProcessBuilder rather than through a shell.
+
+## Remaining protocol work
+
+- Manager-level reconnect/resume and expired-session replacement.
+- Resource subscriptions and notification fan-out.
+- Remote server logging and progress event forwarding.
+- Task-augmented tool execution.
+- Permission-bound approval summaries.
+- Agent application lifecycle wiring and credential-vault adapter.
+
+The SDK handles its own Streamable HTTP SSE stream reconnection, but an expired server session requires a new MCP client connection. Host owners should call closeAndJoin() from a suspending lifecycle boundary to await transport teardown. close() is a best-effort AutoCloseable bridge.
 
 ## Verification
 
-Unit tests cover initial catalog publication, config replacement/removal, disabled servers, duplicate IDs, failed initialization cleanup, and manager shutdown. CI compiles and tests this module through `:ai-agent:mcp:compileTestKotlin` and `:ai-agent:mcp:test`.
+Unit tests cover manager connection state, config replacement/removal, disabled servers, duplicate IDs, failed initialization cleanup, shutdown, and Agent Tool registration. CI compiles and tests through :ai-agent:mcp:compileTestKotlin and :ai-agent:mcp:test.
