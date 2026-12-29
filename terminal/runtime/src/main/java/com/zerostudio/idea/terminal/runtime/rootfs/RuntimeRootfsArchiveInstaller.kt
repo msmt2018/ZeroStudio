@@ -129,13 +129,13 @@ class RuntimeRootfsArchiveInstaller(
         }
     }
 
-    private fun isDownloadComplete(archive: File, marker: File, sourceKey: String): Boolean {
+    internal fun isDownloadComplete(archive: File, marker: File, sourceKey: String): Boolean {
         if (!archive.isFile || archive.length() <= 0L || !marker.isFile) return false
         val expected = "$sourceKey:${archive.length()}"
         return runCatching { marker.readText(Charsets.UTF_8).trim() == expected }.getOrDefault(false)
     }
 
-    private fun writeDownloadComplete(archive: File, marker: File, sourceKey: String) {
+    internal fun writeDownloadComplete(archive: File, marker: File, sourceKey: String) {
         require(archive.isFile && archive.length() > 0L) {
             "Rootfs download produced an empty archive"
         }
@@ -304,7 +304,7 @@ class RuntimeRootfsArchiveInstaller(
                 require(rangeEnd >= rangeStart) {
                     "Server returned an invalid Rootfs resume byte range"
                 }
-                require(rangeTotal == null || rangeEnd < rangeTotal!!) {
+                require(rangeTotal == null || rangeEnd!! < rangeTotal!!) {
                     "Server returned an invalid Rootfs resume total"
                 }
                 require(rangeTotal == null || rangeEnd == rangeTotal!! - 1L) {
