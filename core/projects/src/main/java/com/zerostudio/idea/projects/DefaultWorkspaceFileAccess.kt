@@ -9,6 +9,7 @@ import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.Paths
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 import java.util.Locale
@@ -201,7 +202,7 @@ class DefaultWorkspaceFileAccess(
     if (relativePath.length > 4_096 || '\u0000' in relativePath) {
       throw accessError(WorkspaceFileAccessException.Code.INVALID_PATH, "Invalid workspace-relative path")
     }
-    val supplied = Path.of(relativePath.ifEmpty { "." })
+    val supplied = Paths.get(relativePath.ifEmpty { "." })
     if (supplied.isAbsolute || supplied.any { it.toString() == ".." }) {
       throw accessError(WorkspaceFileAccessException.Code.INVALID_PATH, "Path must be workspace-relative")
     }
