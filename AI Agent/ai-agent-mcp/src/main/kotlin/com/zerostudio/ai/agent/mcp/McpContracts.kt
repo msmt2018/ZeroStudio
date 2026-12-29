@@ -186,6 +186,16 @@ sealed interface McpProtocolEvent {
         val total: Double?,
         val message: String?,
     ) : McpProtocolEvent
+
+    /** The remote peer rejected an existing Streamable HTTP session with 404. */
+    data object SessionExpired : McpProtocolEvent
+
+    /** A transport failure surfaced by the SDK; messages never include request headers. */
+    data class TransportFailure(
+        val statusCode: Int?,
+        val failureType: String,
+        val message: String,
+    ) : McpProtocolEvent
 }
 
 /** Server identity is attached at the manager boundary so consumers can route multi-server events. */
