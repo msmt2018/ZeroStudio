@@ -46,6 +46,9 @@ public final class PipeProcess implements AutoCloseable {
     private final int stdoutDescriptor;
     private final int stderrDescriptor;
     private final Listener listener;
+    private final FileDescriptor stdinFileDescriptor;
+    private final FileDescriptor stdoutFileDescriptor;
+    private final FileDescriptor stderrFileDescriptor;
     private final FileOutputStream stdin;
     private final FileInputStream stdout;
     private final FileInputStream stderr;
@@ -67,9 +70,12 @@ public final class PipeProcess implements AutoCloseable {
         this.stderrDescriptor = descriptors[4];
         this.listener = listener;
 
-        this.stdin = new FileOutputStream(wrapFileDescriptor(stdinDescriptor));
-        this.stdout = new FileInputStream(wrapFileDescriptor(stdoutDescriptor));
-        this.stderr = new FileInputStream(wrapFileDescriptor(stderrDescriptor));
+        this.stdinFileDescriptor = wrapFileDescriptor(stdinDescriptor);
+        this.stdoutFileDescriptor = wrapFileDescriptor(stdoutDescriptor);
+        this.stderrFileDescriptor = wrapFileDescriptor(stderrDescriptor);
+        this.stdin = new FileOutputStream(stdinFileDescriptor);
+        this.stdout = new FileInputStream(stdoutFileDescriptor);
+        this.stderr = new FileInputStream(stderrFileDescriptor);
 
         this.stdoutThread = new Thread(
                 () -> readOutput(this.stdout, Stream.STDOUT),
@@ -223,6 +229,9 @@ public final class PipeProcess implements AutoCloseable {
 
     public boolean areResourcesClosed() {
         return closed.get()
+                && !stdinFileDescriptor.valid()
+                && !stdoutFileDescriptor.valid()
+                && !stderrFileDescriptor.valid()
                 && !stdoutThread.isAlive()
                 && !stderrThread.isAlive()
                 && !waiterThread.isAlive();
