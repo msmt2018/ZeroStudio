@@ -34,6 +34,13 @@ class RuntimeRootfsBootstrapScriptsTest {
         assertFalse(script.contains("cmake"))
         assertFalse(script.contains("ninja-build"))
         assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains("mkdir -p /root /run /var/run /var/lock"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+        assertTrue(script.contains("locale-gen en_US.UTF-8"))
+        assertTrue(script.contains("LANG=C.UTF-8"))
+        assertTrue(script.contains("ldconfig -p >/dev/null"))
+        assertTrue(script.contains("command -v python3"))
+        assertTrue(script.contains("apt-get clean"))
         assertTrue(script.contains(".zerostudio-runtime-bootstrap-ready"))
         assertFalse(script.contains("/system/bin/sh"))
     }
