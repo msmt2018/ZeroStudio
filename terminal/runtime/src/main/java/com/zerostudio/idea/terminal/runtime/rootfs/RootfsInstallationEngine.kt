@@ -242,6 +242,9 @@ class RootfsInstallationEngine(
         ) {
             "Rootfs SHA-256 digest is malformed"
         }
+        require(request.checksumUrl == null || request.checksumUrl.startsWith("https://", ignoreCase = true)) {
+            "Rootfs checksum URL must use HTTPS"
+        }
         require(request.backendId.lowercase() in SUPPORTED_SESSION_BACKENDS) {
             "Unsupported Rootfs session backend: ${request.backendId}"
         }
