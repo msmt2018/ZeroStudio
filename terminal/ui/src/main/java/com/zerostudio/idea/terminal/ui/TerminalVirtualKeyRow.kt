@@ -20,6 +20,7 @@ import com.zerostudio.idea.terminal.terminal.TerminalSession
 @Composable
 internal fun TerminalVirtualKeyRow(
     session: TerminalSession,
+    viewClient: TerminalUiViewClient,
     modifier: Modifier = Modifier,
 ) {
     var control by remember(session) { mutableStateOf(false) }
@@ -59,15 +60,27 @@ internal fun TerminalVirtualKeyRow(
             FilledTonalButton(
                 onClick = {
                     when (label) {
-                        "CTRL" -> control = !control
-                        "ALT" -> alt = !alt
-                        "SHIFT" -> shift = !shift
+                        "CTRL" -> {
+                            control = !control
+                            viewClient.controlPressed = control
+                        }
+                        "ALT" -> {
+                            alt = !alt
+                            viewClient.altPressed = alt
+                        }
+                        "SHIFT" -> {
+                            shift = !shift
+                            viewClient.shiftPressed = shift
+                        }
                         else -> {
                             val bytes = payload ?: return@FilledTonalButton
                             sendVirtualKey(session, bytes, control, alt, shift)
                             control = false
                             alt = false
                             shift = false
+                            viewClient.controlPressed = false
+                            viewClient.altPressed = false
+                            viewClient.shiftPressed = false
                         }
                     }
                 },
