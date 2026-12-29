@@ -112,6 +112,11 @@ class RootfsInstallationEngine(
                     null
                 }
                 if (recovered != null) {
+                    installer.cleanupCachedArchive(
+                        root = request.rootfsId,
+                        archiveUrl = request.archiveUrl,
+                        checksumUrl = request.checksumUrl,
+                    )
                     emit(
                         DeploymentEngineEvent.PhaseChanged(
                             DeploymentPhase.VERIFYING_ROOTFS,
