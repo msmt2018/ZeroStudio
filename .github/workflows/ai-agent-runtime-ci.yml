@@ -5,23 +5,9 @@ on:
     branches:
       - feat/ai-agent-platform
     paths:
-      - "AI Agent/ai-agent-api/**"
-      - "AI Agent/ai-agent-mcp/**"
-      - "AI Agent/ai-credential/**"
-      - "AI Agent/ai-agent-runtime/**"
-      - "AI Agent/ai-agent-planner/**"
-      - "AI Agent/ai-agent-storage-android/**"
-      - "AI Agent/ai-agent-application/**"
-      - "AI Agent/ai-agent-ui/**"
-      - "AI Agent/ai-chat-model/**"
-      - "AI Agent/ai-chat-runtime/**"
-      - "AI Agent/ai-chat-context/**"
-      - "AI Agent/ai-provider-api/**"
-      - "AI Agent/ai-chat-provider-*/**"
-      - "core/app/src/main/java/com/zerostudio/idea/ai/agent/**"
+      - "AI Agent/**"
+      - "core/app/**"
       - "core/projects/**"
-      - "core/projects/**"
-      - "core/app/src/test/java/com/zerostudio/idea/ai/agent/**"
       - "gradle/**"
       - "build-logic/**"
       - "settings.gradle.kts"
@@ -31,22 +17,9 @@ on:
     branches:
       - main
     paths:
-      - "AI Agent/ai-agent-api/**"
-      - "AI Agent/ai-agent-mcp/**"
-      - "AI Agent/ai-credential/**"
-      - "AI Agent/ai-agent-runtime/**"
-      - "AI Agent/ai-agent-planner/**"
-      - "AI Agent/ai-agent-storage-android/**"
-      - "AI Agent/ai-agent-application/**"
-      - "AI Agent/ai-agent-ui/**"
-      - "AI Agent/ai-chat-model/**"
-      - "AI Agent/ai-chat-runtime/**"
-      - "AI Agent/ai-chat-context/**"
-      - "AI Agent/ai-provider-api/**"
-      - "AI Agent/ai-chat-provider-*/**"
-      - "core/app/src/main/java/com/zerostudio/idea/ai/agent/**"
+      - "AI Agent/**"
+      - "core/app/**"
       - "core/projects/**"
-      - "core/app/src/test/java/com/zerostudio/idea/ai/agent/**"
       - "gradle/**"
       - "build-logic/**"
       - "settings.gradle.kts"
@@ -103,26 +76,36 @@ jobs:
       - name: Compile Agent API, chat contracts and Agent Runtime
         run: |
           ./gradlew \
-            :ai-agent:api:compileKotlin \
+            :ai-agent:api:compileTestKotlin \
             :ai-agent:mcp:compileTestKotlin \
             :ai-agent:credential:compileTestKotlin \
-            :ai-agent:chat-model:compileKotlin \
-            :ai-agent:chat-runtime:compileKotlin \
-            :ai-agent:agent-runtime:compileKotlin \
-            :ai-agent:planner:compileKotlin \
+            :ai-agent:credential-android:assembleDebug \
+            :ai-agent:credential-google:compileTestKotlin \
+            :ai-agent:provider-api:compileKotlin \
+            :ai-agent:provider-discovery:compileTestKotlin \
+            :ai-agent:model-registry:compileTestKotlin \
+            :ai-agent:provider-openai:compileTestKotlin \
+            :ai-agent:provider-compatible:compileTestKotlin \
+            :ai-agent:provider-anthropic:compileTestKotlin \
+            :ai-agent:provider-gemini:compileTestKotlin \
+            :ai-agent:provider-vertex:compileTestKotlin \
+            :ai-agent:provider-vertex-adc:compileKotlin \
+            :ai-agent:chat-model:compileTestKotlin \
+            :ai-agent:chat-storage:compileTestKotlin \
+            :ai-agent:chat-storage-android:assembleDebug \
+            :ai-agent:chat-context:compileTestKotlin \
+            :ai-agent:chat-runtime:compileTestKotlin \
+            :ai-agent:agent-runtime:compileTestKotlin \
+            :ai-agent:planner:compileTestKotlin \
             :ai-agent:agent-storage-android:assembleDebug \
             :ai-agent:application:assembleDebug \
             :ai-agent:ui:compileDebugKotlin \
-            :ai-agent:chat-provider-openai:compileKotlin \
-            :ai-agent:chat-provider-anthropic:compileKotlin \
-            :ai-agent:chat-provider-gemini:compileKotlin \
-            :ai-agent:chat-provider-vertex:compileKotlin \
             :ai-agent:chat-provider-openai:compileTestKotlin \
             :ai-agent:chat-provider-anthropic:compileTestKotlin \
             :ai-agent:chat-provider-gemini:compileTestKotlin \
             :ai-agent:chat-provider-vertex:compileTestKotlin \
             :core:projects:compileDebugKotlin \
-            :core:projects:testDebugUnitTest \
+            :core:app:compileDebugKotlin \
             --stacktrace --console=plain --no-daemon --max-workers=2
 
       - name: Run Agent API and runtime unit tests
@@ -131,17 +114,26 @@ jobs:
             :ai-agent:api:test \
             :ai-agent:mcp:test \
             :ai-agent:credential:test \
+            :ai-agent:credential-google:test \
+            :ai-agent:provider-discovery:test \
+            :ai-agent:model-registry:test \
+            :ai-agent:provider-openai:test \
+            :ai-agent:provider-compatible:test \
+            :ai-agent:provider-anthropic:test \
+            :ai-agent:provider-gemini:test \
+            :ai-agent:provider-vertex:test \
             :ai-agent:chat-model:test \
+            :ai-agent:chat-storage:test \
+            :ai-agent:chat-context:test \
             :ai-agent:chat-runtime:test \
             :ai-agent:agent-runtime:test \
             :ai-agent:planner:test \
             :ai-agent:agent-storage-android:testDebugUnitTest \
             :ai-agent:application:testDebugUnitTest \
             :ai-agent:ui:testDebugUnitTest \
-            :ai-agent:chat-provider-openai:test \
-            :ai-agent:chat-provider-anthropic:test \
-            :ai-agent:chat-provider-gemini:test \
-            :ai-agent:chat-provider-vertex:test \
+            :ai-agent:chat-storage-android:testDebugUnitTest \
+            :core:projects:testDebugUnitTest \
+            :core:app:testDebugUnitTest \
             --stacktrace --console=plain --no-daemon --max-workers=2
 
       - name: Upload Agent Runtime test reports
