@@ -150,13 +150,9 @@ class DefaultAgentRuntime(
                 finish(runId, AgentRunStatus.CANCELLED, "Runtime closed before execution started")
                 return store.get(runId) ?: snapshot
             }
-            val job = scope.launch(start = CoroutineStart.LAZY) { execute(runId, request) }
+            val job = scope.launch(start = CoroutineStart.ATOMIC) { execute(runId, request) }
             jobs[runId] = job
             job.invokeOnCompletion { jobs.remove(runId, job) }
-            if (!job.start()) {
-                jobs.remove(runId, job)
-                finish(runId, AgentRunStatus.CANCELLED, "Runtime closed before execution could start")
-            }
             return store.get(runId) ?: snapshot
         } catch (failure: Throwable) {
             createdRunId?.let { runId ->
