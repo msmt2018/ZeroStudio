@@ -10,6 +10,10 @@ on:
       - "terminal/shell/**"
       - "core/rootfs-catalog/**"
       - "flow-event/flow-event-core/**"
+      - "gradle/libs.versions.toml"
+      - "gradle/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
       - ".github/workflows/terminal-runtime-ci.yml"
   pull_request:
     branches:
