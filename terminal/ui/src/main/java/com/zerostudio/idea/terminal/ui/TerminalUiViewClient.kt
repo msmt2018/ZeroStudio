@@ -16,6 +16,7 @@ import java.io.Closeable
 
 internal class TerminalUiViewClient(
     private val context: Context,
+    private val onExit: (Int) -> Unit = {},
 ) : TerminalSessionClient, TerminalViewClient, Closeable {
     @Volatile private var terminalView: TerminalView? = null
     @Volatile private var closed = false
@@ -34,12 +35,17 @@ internal class TerminalUiViewClient(
         if (terminalView === view) terminalView = null
     }
 
+    fun detachFromCurrentView() {
+        terminalView = null
+    }
+
     override fun onTextChanged(changedSession: TerminalSession) {
         terminalView?.post { terminalView?.onScreenUpdated() }
     }
     override fun onTitleChanged(changedSession: TerminalSession) = Unit
     override fun onSessionFinished(finishedSession: TerminalSession) {
         terminalView?.post { terminalView?.onScreenUpdated() }
+        if (!closed) onExit(finishedSession.exitStatus)
     }
     override fun onCopyTextToClipboard(session: TerminalSession, text: String) {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
