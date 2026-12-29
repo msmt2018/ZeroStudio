@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.zerostudio.idea.activities.MainActivity
 import com.zerostudio.idea.activities.PreferencesActivity
-import com.zerostudio.idea.terminal.ui.activities.terminal.MainActivity as TerminalMainActivity
+import com.zerostudio.idea.activities.TerminalRuntimeActivity
 import com.zerostudio.idea.ui.components.project.DeleteDialogState
 import com.zerostudio.idea.ui.components.project.DeleteProjectConfirmDialog
 import com.zerostudio.idea.ui.components.project.DeleteProjectProgressDialog
@@ -438,7 +438,7 @@ class MainHomeScreenState(
               activity.startActivity(Intent(activity, PreferencesActivity::class.java))
             },
             Triple(Icons.Default.Terminal, Color(0xFFC8E6C9)) {
-              activity.startActivity(Intent(activity, TerminalMainActivity::class.java))
+              activity.startActivity(Intent(activity, TerminalRuntimeActivity::class.java))
             },
             Triple(Icons.Default.Code, Color(0xFFE1BEE7)) {
               Toast.makeText(context, R.string.msg_unimplemented_feature, Toast.LENGTH_SHORT).show()
