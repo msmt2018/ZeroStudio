@@ -104,6 +104,7 @@ class RuntimeRootfsBootstrapCoordinator(
                 guestCommand = listOf("/bin/sh", "-c", script),
             ),
         )
+        File(rootfsDirectory, READY_MARKER).delete()
         execute(plan) { line ->
             onProgress(
                 RuntimeRootfsInstallProgress(
@@ -111,6 +112,9 @@ class RuntimeRootfsBootstrapCoordinator(
                     currentEntry = line,
                 ),
             )
+        }
+        check(File(rootfsDirectory, READY_MARKER).isFile) {
+            "Rootfs bootstrap exited successfully without writing its readiness marker"
         }
     }
 
@@ -204,7 +208,8 @@ class RuntimeRootfsBootstrapCoordinator(
         }
     }
 
-    private companion object {
+    companion object {
+        const val READY_MARKER = ".zerostudio-runtime-bootstrap-ready"
         const val BOOTSTRAP_TIMEOUT_MILLIS = 45 * 60 * 1000L
         const val WAIT_POLL_MILLIS = 250L
         const val TERMINATE_GRACE_MILLIS = 5_000L
