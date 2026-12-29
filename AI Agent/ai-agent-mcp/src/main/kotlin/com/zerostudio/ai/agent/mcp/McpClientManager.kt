@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -179,8 +180,10 @@ class McpClientManager(
             publish(snapshotOf(previousConfig, McpConnectionPhase.CLOSING))
         }
         try {
-            connection?.operationGate?.withLock {
-                connection.protocol.close()
+            withContext(NonCancellable) {
+                connection?.operationGate?.withLock {
+                    connection.protocol.close()
+                }
             }
         } finally {
             if (previousConfig != null && publish) {
@@ -247,17 +250,18 @@ class McpClientManager(
         configs.clear()
         snapshots.value = emptyMap()
         var firstFailure: Throwable? = null
-        active.forEach { connection ->
-            try {
-                connection.operationGate.withLock {
-                    connection.protocol.close()
+        withContext(NonCancellable) {
+            active.forEach { connection ->
+                try {
+                    connection.operationGate.withLock {
+                        connection.protocol.close()
+                    }
+                } catch (failure: Throwable) {
+                    if (firstFailure == null) firstFailure = failure
                 }
-            } catch (failure: Throwable) {
-                rethrowCancellation(failure)
-                if (firstFailure == null) firstFailure = failure
             }
+            scope.cancel()
         }
-        scope.cancel()
         firstFailure?.let { throw it }
     }
 }
