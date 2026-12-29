@@ -21,7 +21,7 @@ class RuntimeRootfsArchiveInstaller(
     private val deploymentWorkspaceDirectory: File,
     private val patcher: RuntimeRootfsPatcher = RuntimeRootfsPatcher(),
     private val initializeRootfs: (String, File, String, String, Boolean, (RuntimeRootfsInstallProgress) -> Unit) -> Unit,
-    private val archiveDownloader: RootfsArchiveDownloader = RootfsArchiveDownloader(),
+    private val archiveDownloader: RootfsArchiveTransfer = RootfsArchiveDownloader(File(deploymentWorkspaceDirectory, ".archive-cache")),
 ) {
     fun install(
         root: String,
