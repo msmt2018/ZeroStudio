@@ -99,7 +99,10 @@ class TerminalUiController(context: Context) : Closeable {
                 val data = withContext(Dispatchers.IO) {
                     val installed = registry.listInstalled()
                     val entries = RootfsCatalog.load(appContext)
-                    val options = entries.mapNotNull { entry -> entry.toInstallOption() }
+                    val latestEntries = RootfsCatalog.sources.flatMap { source ->
+                        RootfsCatalog.versions(entries, source.id, Build.SUPPORTED_ABIS).map { it.latest }
+                    }
+                    val options = latestEntries.mapNotNull { entry -> entry.toInstallOption() }
                         .distinctBy { it.rootfsId }
                         .sortedWith(compareByDescending<TerminalInstallOption> { it.recommended }
                             .thenBy { it.distribution }
