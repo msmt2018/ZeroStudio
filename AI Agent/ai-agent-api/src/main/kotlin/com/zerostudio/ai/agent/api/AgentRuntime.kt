@@ -43,6 +43,7 @@ data class AgentPermissionResult(
     val approvalId: String? = null,
     val expiresAtEpochMillis: Long? = null,
     val grantedCapabilities: Set<String> = emptySet(),
+    val invocationDigest: String? = null,
 )
 
 interface AgentPermissionGate {
