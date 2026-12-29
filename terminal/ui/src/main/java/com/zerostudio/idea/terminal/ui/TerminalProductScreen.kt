@@ -122,6 +122,7 @@ fun TerminalProductScreen(
                 )
                 TerminalEmulatorSurface(
                     session = selectedSession.attachment.terminalSession,
+                    viewClient = selectedSession.viewClient,
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                 )
                 TerminalVirtualKeyRow(
@@ -420,6 +421,7 @@ private fun BackendDropdown(
 @Composable
 private fun TerminalEmulatorSurface(
     session: TerminalSession,
+    viewClient: TerminalUiViewClient,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -434,8 +436,7 @@ private fun TerminalEmulatorSurface(
                 isFocusableInTouchMode = true
                 setTextSize(textSize)
                 setBackgroundColor(colors.surface.toArgb())
-                setTerminalViewClient(TerminalUiViewClient(viewContext))
-                attachSession(session)
+                viewClient.attach(this, session)
                 onScreenUpdated()
                 applyTerminalTheme(
                     background = colors.surface.toArgb(),
@@ -450,7 +451,7 @@ private fun TerminalEmulatorSurface(
         },
         update = { view ->
             view.setBackgroundColor(colors.surface.toArgb())
-            if (view.currentSession !== session) view.attachSession(session)
+            viewClient.attach(view, session)
             view.onScreenUpdated()
             applyTerminalTheme(
                 background = colors.surface.toArgb(),
@@ -463,6 +464,9 @@ private fun TerminalEmulatorSurface(
             )
         },
     )
+    DisposableEffect(viewClient, session) {
+        onDispose { viewClient.detachFromCurrentView() }
+    }
 }
 
 private fun applyTerminalTheme(
