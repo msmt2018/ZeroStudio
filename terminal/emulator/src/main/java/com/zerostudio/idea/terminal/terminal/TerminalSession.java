@@ -388,10 +388,8 @@ public final class TerminalSession extends TerminalOutput {
             Thread processWaiter = new Thread("TermSessionWaiter[pid=" + sessionProcessId + "]") {
                 @Override
                 public void run() {
-                    try {
-                        int processExitCode = JNI.waitFor(sessionProcessId);
-                        requestProcessExit(processExitCode);
-                    }
+                    int processExitCode = JNI.waitFor(sessionProcessId);
+                    requestProcessExit(processExitCode);
                 }
             };
 
