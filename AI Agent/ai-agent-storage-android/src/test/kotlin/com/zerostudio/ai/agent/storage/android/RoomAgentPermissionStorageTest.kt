@@ -39,6 +39,7 @@ class RoomAgentPermissionStorageTest {
             decision = AgentPermissionDecision.ALLOW,
             reasonCode = "ALLOWED",
             occurredAtEpochMillis = 1234L,
+            invocationDigest = "a".repeat(64),
         )
 
         try {
