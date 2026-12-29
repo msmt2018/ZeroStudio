@@ -118,7 +118,9 @@ class TerminalUiController(context: Context) : Closeable {
                     backends = backends,
                     selectedRootfsId = data.first.firstOrNull()?.rootfsId,
                     selectedInstallRootfsId = data.second.firstOrNull()?.rootfsId,
-                    selectedBackendId = data.first.firstOrNull()?.backendId ?: "proot",
+                    selectedBackendId = data.first.firstOrNull()?.backendId?.takeIf { it in backends }
+                        ?: backends.firstOrNull()
+                        ?: "proot",
                 )
                 recoverDeployment()
                 restoreSessions()
@@ -413,9 +415,13 @@ class TerminalUiController(context: Context) : Closeable {
                 ?: mutableState.value.selectedRootfsId?.takeIf { id -> installed.any { it.rootfsId == id } }
                 ?: installed.firstOrNull()?.rootfsId,
             selectedBackendId = if (preferredId != null && installed.any { it.rootfsId == preferredId }) {
-                "proot"
+                "proot".takeIf { it in mutableState.value.backends }
+                    ?: mutableState.value.backends.firstOrNull()
+                    ?: "proot"
             } else {
-                mutableState.value.selectedBackendId
+                mutableState.value.selectedBackendId.takeIf { it in mutableState.value.backends }
+                    ?: mutableState.value.backends.firstOrNull()
+                    ?: "proot"
             },
         )
     }
