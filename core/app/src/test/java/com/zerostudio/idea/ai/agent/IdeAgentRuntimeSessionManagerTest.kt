@@ -14,6 +14,20 @@ import java.util.concurrent.atomic.AtomicInteger
 class IdeAgentRuntimeSessionManagerTest {
 
     @Test
+    fun sessionDatabaseNamesAreStableIsolatedAndDoNotExposeSessionId() {
+        val first = agentSessionDatabaseName("zerostudio-agent-runs.db", "editor/session/one")
+        val sameSession = agentSessionDatabaseName("zerostudio-agent-runs.db", "editor/session/one")
+        val second = agentSessionDatabaseName("zerostudio-agent-runs.db", "editor/session/two")
+
+        assertEquals(first, sameSession)
+        assertFalse(first == second)
+        assertFalse(first.contains("editor"))
+        assertTrue(first.startsWith("zerostudio-agent-runs-"))
+        assertTrue(first.endsWith(".db"))
+    }
+
+
+    @Test
     fun openStoresCreatedSessionAndRejectsDuplicateIdentity() = runBlocking {
         val registry = RuntimeSessionRegistry<FakeSession>()
         val created = FakeSession()
