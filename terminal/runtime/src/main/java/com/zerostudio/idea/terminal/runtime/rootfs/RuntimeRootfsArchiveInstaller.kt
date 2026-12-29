@@ -426,7 +426,7 @@ class RuntimeRootfsArchiveInstaller(
 
     private fun createSymlink(root: File, target: File, linkName: String) {
         require(linkName.isNotBlank()) { "Rootfs symlink target is blank: ${target.path}" }
-        require(!linkName.contains('\\u0000')) { "Rootfs symlink target contains an invalid character" }
+        require(!linkName.contains('\u0000')) { "Rootfs symlink target contains an invalid character" }
 
         // Absolute symlink targets in a Linux archive are guest-root absolute,
         // not Android-host absolute. Store them as relative links inside the
