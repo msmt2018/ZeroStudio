@@ -1,14 +1,11 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
-import java.io.EOFException
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
-import java.nio.file.Paths
 import java.nio.file.attribute.PosixFilePermission
 import java.util.EnumSet
-import org.apache.commons.compress.archivers.tar.TarArchiveEntry
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 
 /**
