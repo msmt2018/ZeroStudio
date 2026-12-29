@@ -175,7 +175,15 @@ class TerminalSessionService : Service() {
                 }
             }
             if (ptyControllerInitialized()) runCatching { ptyController.close() }
-            if (supervisorInitialized()) runCatching { supervisor.close() }
+            if (supervisorInitialized()) {
+                runCatching {
+                    runBlocking {
+                        withContext(Dispatchers.IO) {
+                            supervisor.closeAndJoin()
+                        }
+                    }
+                }
+            }
             if (authorizationProviderDelegate.isInitialized()) runCatching { authorizationProvider.close() }
             lifecycleScope.cancel()
             ipcThread.quitSafely()
