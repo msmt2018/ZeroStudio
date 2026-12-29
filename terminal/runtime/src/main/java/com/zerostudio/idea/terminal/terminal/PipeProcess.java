@@ -206,7 +206,7 @@ public final class PipeProcess implements AutoCloseable {
     public void closeStdin() {
         synchronized (stdinLock) {
             if (!stdinClosed.compareAndSet(false, true)) return;
-            closeDescriptor(stdinDescriptor);
+            closeStream(stdin);
         }
     }
 
@@ -237,8 +237,8 @@ public final class PipeProcess implements AutoCloseable {
         synchronized (stdinLock) {
             if (stdinClosed.compareAndSet(false, true)) closeDescriptor(stdinDescriptor);
         }
-        closeDescriptor(stdoutDescriptor);
-        closeDescriptor(stderrDescriptor);
+        closeStream(stdout);
+        closeStream(stderr);
 
         join(stdoutThread, CLOSE_TIMEOUT_MILLIS);
         join(stderrThread, CLOSE_TIMEOUT_MILLIS);
@@ -267,11 +267,10 @@ public final class PipeProcess implements AutoCloseable {
         }
     }
 
-    private static void closeDescriptor(int descriptor) {
-        if (descriptor < 0) return;
+    private static void closeStream(java.io.Closeable stream) {
         try {
-            JNI.close(descriptor);
-        } catch (RuntimeException ignored) {
+            stream.close();
+        } catch (IOException ignored) {
         }
     }
 
