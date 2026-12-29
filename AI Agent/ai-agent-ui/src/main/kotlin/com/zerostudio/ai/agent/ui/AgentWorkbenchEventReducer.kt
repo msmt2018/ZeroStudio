@@ -132,6 +132,7 @@ object AgentWorkbenchEventReducer {
                     toolId = event.toolId.value,
                     summary = event.summary,
                     expiresAtEpochMillis = event.expiresAtEpochMillis,
+                    invocationDigest = event.invocationDigest,
                 ),
                 plan = base.plan.map { step ->
                     if (step.status == AgentStepStatus.RUNNING) {
