@@ -295,6 +295,15 @@ class TerminalUiController(context: Context) : Closeable {
         mutableState.value = mutableState.value.copy(selectedSessionId = sessionId)
     }
 
+    fun selectAdjacentSession(direction: Int) {
+        val sessions = mutableState.value.sessions
+        if (sessions.size < 2) return
+        val currentIndex = sessions.indexOfFirst { it.id == mutableState.value.selectedSessionId }
+            .takeIf { it >= 0 } ?: 0
+        val nextIndex = (currentIndex + direction).mod(sessions.size)
+        mutableState.value = mutableState.value.copy(selectedSessionId = sessions[nextIndex].id)
+    }
+
     fun closeSession(sessionId: String) {
         val current = mutableState.value.sessions.firstOrNull { it.id == sessionId } ?: return
         scope.launch {
