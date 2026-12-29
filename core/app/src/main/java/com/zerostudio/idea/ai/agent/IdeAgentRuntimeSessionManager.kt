@@ -48,9 +48,9 @@ class IdeAgentRuntimeSessionManager(
                 parentScope = parentScope,
                 dependencies = dependencies,
                 workspaceBindings = workspaceBindings,
-                runDatabaseName = sessionDatabaseName(DEFAULT_RUN_DATABASE, sessionId),
-                recoveryDatabaseName = sessionDatabaseName(DEFAULT_RECOVERY_DATABASE, sessionId),
-                permissionDatabaseName = sessionDatabaseName(DEFAULT_PERMISSION_DATABASE, sessionId),
+                runDatabaseName = agentSessionDatabaseName(DEFAULT_RUN_DATABASE, sessionId),
+                recoveryDatabaseName = agentSessionDatabaseName(DEFAULT_RECOVERY_DATABASE, sessionId),
+                permissionDatabaseName = agentSessionDatabaseName(DEFAULT_PERMISSION_DATABASE, sessionId),
             )
             try {
                 component.recoverAfterToolRegistration()
@@ -68,20 +68,22 @@ class IdeAgentRuntimeSessionManager(
 
     /** Closes every open runtime and permanently rejects further session creation. */
     suspend fun closeAll() = registry.closeAll { component -> component.closeAndJoin() }
-    private fun sessionDatabaseName(baseName: String, sessionId: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(sessionId.toByteArray(Charsets.UTF_8))
-            .take(12)
-            .joinToString("") { byte -> "%02x".format(byte) }
-        val stem = baseName.removeSuffix(".db")
-        return "$stem-$digest.db"
-    }
-
     private companion object {
         const val DEFAULT_RUN_DATABASE = "zerostudio-agent-runs.db"
         const val DEFAULT_RECOVERY_DATABASE = "zerostudio-agent-recovery.db"
         const val DEFAULT_PERMISSION_DATABASE = "zerostudio-agent-permissions.db"
     }
+}
+
+/** Stable, path-safe database filename scoped to one IDE session identity. */
+internal fun agentSessionDatabaseName(baseName: String, sessionId: String): String {
+    require(baseName.isNotBlank() && sessionId.isNotBlank())
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest(sessionId.toByteArray(Charsets.UTF_8))
+        .take(12)
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    val stem = baseName.removeSuffix(".db")
+    return "$stem-$digest.db"
 }
 
 /**
