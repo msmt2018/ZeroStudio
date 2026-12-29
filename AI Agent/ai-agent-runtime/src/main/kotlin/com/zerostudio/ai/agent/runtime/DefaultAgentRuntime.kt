@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -958,21 +959,71 @@ class DefaultAgentRuntime(
     }
 
     private fun AgentToolResult.bounded(maxOutputBytes: Long): AgentToolResult {
-        val bytes = content.toByteArray(Charsets.UTF_8)
-        if (bytes.size.toLong() <= maxOutputBytes) return this
-        var end = maxOutputBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        val decoder = Charsets.UTF_8.newDecoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        val limit = maxOutputBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        val structuredText = structuredContent.toString()
+        val structuredBytes = if (structuredText.length > limit) limit + 1
+            else structuredText.toByteArray(Charsets.UTF_8).size
+        val contentBytes = content.toByteArray(Charsets.UTF_8)
+        val artifactBytes = artifactIds.fold(0L) { total, artifactId ->
+            (total + artifactId.toByteArray(Charsets.UTF_8).size + 4L).coerceAtMost(limit.toLong() + 1L)
+        }
+        val conservativeEstimate = structuredBytes.toLong() +
+            contentBytes.size.toLong() * 6L +
+            artifactBytes + 192L
+
+        if (conservativeEstimate <= limit.toLong()) {
+            val encodedSize = Json.encodeToString(AgentToolResult.serializer(), this)
+                .toByteArray(Charsets.UTF_8).size
+            if (encodedSize <= limit) return this
+        }
+
+        val reducedBase = copy(
+            content = "",
+            structuredContent = JsonObject(emptyMap()),
+            artifactIds = emptyList(),
+            truncated = true,
+        )
+        fun encodedSize(candidate: AgentToolResult): Int =
+            Json.encodeToString(AgentToolResult.serializer(), candidate)
+                .toByteArray(Charsets.UTF_8).size
+
+        if (encodedSize(reducedBase) > limit) {
+            throw AgentExecutionException(
+                "TOOL_OUTPUT_BUDGET_TOO_SMALL",
+                "Tool output budget cannot contain the minimum result envelope",
+            )
+        }
+
+        var low = 0
+        var high = contentBytes.size
+        var best = reducedBase
+        while (low <= high) {
+            val middle = low + (high - low) / 2
+            val candidate = reducedBase.copy(content = utf8Prefix(contentBytes, middle))
+            if (encodedSize(candidate) <= limit) {
+                best = candidate
+                low = middle + 1
+            } else {
+                high = middle - 1
+            }
+        }
+        return best
+    }
+
+    private fun utf8Prefix(bytes: ByteArray, maxBytes: Int): String {
+        var end = maxBytes.coerceIn(0, bytes.size)
         while (end > 0) {
             try {
-                val safeContent = decoder.reset().decode(ByteBuffer.wrap(bytes, 0, end)).toString()
-                return copy(content = safeContent, truncated = true)
+                return Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes, 0, end))
+                    .toString()
             } catch (_: java.nio.charset.CharacterCodingException) {
                 end--
             }
         }
-        return copy(content = "", truncated = true)
+        return ""
     }
 
     /**
