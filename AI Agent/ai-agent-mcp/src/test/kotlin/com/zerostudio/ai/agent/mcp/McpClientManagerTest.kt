@@ -139,6 +139,7 @@ class McpClientManagerTest {
         val manager = McpClientManager(connector, coroutineContext)
         val config = config()
         manager.connect(config)
+        yield()
         val connection = connector.connections.single()
 
         connection.events.emit(McpProtocolEvent.CatalogChanged(McpCatalogKind.TOOLS))
