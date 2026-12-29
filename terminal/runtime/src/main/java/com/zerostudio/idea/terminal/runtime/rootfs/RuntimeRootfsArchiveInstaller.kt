@@ -489,11 +489,13 @@ class RuntimeRootfsArchiveInstaller(
                         }
                     }
                     output.fd.sync()
-                    require(totalBytes == null || bytesRead == totalBytes) {
-                        "Rootfs download is incomplete: expected $totalBytes bytes, received $bytesRead"
+                    if (totalBytes != null && bytesRead != totalBytes) {
+                        throw IOException(
+                            "Rootfs download is incomplete: expected $totalBytes bytes, received $bytesRead"
+                        )
                     }
-                    require(!append || rangeEnd == null || bytesRead == rangeEnd!! + 1L) {
-                        "Rootfs resume ended before the advertised Content-Range boundary"
+                    if (append && rangeEnd != null && bytesRead != rangeEnd!! + 1L) {
+                        throw IOException("Rootfs resume ended before the advertised Content-Range boundary")
                     }
                     if (bytesRead == offset) {
                         onProgress(
