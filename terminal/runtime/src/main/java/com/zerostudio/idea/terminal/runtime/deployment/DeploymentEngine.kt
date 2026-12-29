@@ -24,6 +24,7 @@ data class DeploymentRequest(
     val release: String,
     val architecture: String,
     val archiveUrl: String,
+    val checksumUrl: String? = null,
     val expectedSha256: String?,
     val installationDirectory: File,
     val backendId: String,
