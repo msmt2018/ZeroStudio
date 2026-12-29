@@ -20,6 +20,7 @@ android {
 
 dependencies {
     api(project(":ai-agent:agent-runtime"))
+    api(project(":ai-agent:mcp"))
     api(project(":ai-agent:agent-storage-android"))
     api(project(":ai-agent:chat-runtime"))
     implementation(libs.kotlinx.coroutines.core)
