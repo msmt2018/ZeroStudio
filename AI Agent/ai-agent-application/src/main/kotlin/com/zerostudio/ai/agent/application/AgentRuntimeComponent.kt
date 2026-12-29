@@ -59,7 +59,7 @@ data class AgentApplicationDependencies(
 )
 
 /**
- * Application-scoped owner of the Agent runtime, tool registry, and durable Room stores.
+ * Session-scoped owner of the Agent runtime, tool registry, and durable Room stores.
  *
  * The host must register every persisted tool adapter before calling
  * [recoverAfterToolRegistration]. Recovery is deliberately not started from Application.onCreate:
