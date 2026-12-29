@@ -71,14 +71,14 @@ class RuntimeRootfsPatcherTest {
         val rootfs = Files.createTempDirectory("rootfs-patcher-profile").toFile()
         try {
             File(rootfs, "etc").mkdirs()
-            File(rootfs, "etc/os-release").writeText("ID=ubuntu\\n")
+            File(rootfs, "etc/os-release").writeText("ID=ubuntu\n")
 
             RuntimeRootfsPatcher().patch(rootfs)
 
             val hook = File(rootfs, "etc/profile.d/zerostudio-environment.sh")
             assertTrue(hook.isFile)
             assertTrue(hook.readText().contains("TERMIX_ENV_FILE"))
-            assertTrue(hook.readText().contains(". \"\\u0024TERMIX_ENV_FILE\""))
+            assertTrue(hook.readText().contains(". \"\u0024" + "TERMIX_ENV_FILE\""))
         } finally {
             rootfs.deleteRecursively()
         }
