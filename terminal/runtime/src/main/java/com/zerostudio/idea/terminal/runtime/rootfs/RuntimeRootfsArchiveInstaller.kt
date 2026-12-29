@@ -184,6 +184,13 @@ class RuntimeRootfsArchiveInstaller(
         }
     }
 
+    internal fun patchExistingRootfs(rootfsDirectory: File) {
+        require(rootfsDirectory.isDirectory) {
+            "Existing Rootfs directory is missing: $rootfsDirectory"
+        }
+        patcher.patch(rootfsDirectory)
+    }
+
     internal fun cleanupCachedArchive(root: String, archiveUrl: String, checksumUrl: String?) {
         val tempDirectory = managedTemporaryDirectory(root, create = false) ?: return
         archiveDownloaderFactory(tempDirectory).cleanup(archiveUrl, checksumUrl)
