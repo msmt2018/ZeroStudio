@@ -49,6 +49,7 @@ class RuntimeRootfsArchiveInstaller(
         // Keep an incomplete download across retries; it is promoted to an installed
         // Rootfs only after checksum verification, extraction and layout validation.
         val archive = File(tempDir, "rootfs.${format.extension}.$sourceKey.part")
+        val completionMarker = File(tempDir, "rootfs.${format.extension}.$sourceKey.complete")
         val stagingDir = File(tempDir, "rootfs-staging")
         val backupDir = File(tempDir, "rootfs-previous")
         val linuxDir = File(rootfsBaseDirectory, root)
@@ -56,25 +57,38 @@ class RuntimeRootfsArchiveInstaller(
         var installationCommitted = false
         try {
             stagingDir.deleteRecursively()
-            stagingDir.mkdirs()
-            download(archiveUrl, archive, onProgress)
+            check(stagingDir.mkdirs()) { "Unable to create Rootfs staging directory" }
+
+            // A completed archive is durable input, independent from the disposable
+            // extraction directory. Keep it across process death and extraction retries.
+            if (isDownloadComplete(archive, completionMarker, sourceKey)) {
+                onProgress(
+                    RuntimeRootfsInstallProgress(
+                        stage = RuntimeRootfsInstallStage.DOWNLOADING,
+                        bytesRead = archive.length(),
+                        totalBytes = archive.length(),
+                    ),
+                )
+            } else {
+                completionMarker.delete()
+                download(archiveUrl, archive, onProgress)
+                writeDownloadComplete(archive, completionMarker, sourceKey)
+            }
+
             try {
                 verifyChecksumIfAvailable(archiveUrl, archive, expectedSha256)
             } catch (failure: IllegalStateException) {
-                if (failure.message.orEmpty().let {
-                    it.contains("SHA-256 mismatch") || it.contains("does not contain")
-                }) {
+                if (failure.message.orEmpty().contains("SHA-256 mismatch")) {
                     archive.delete()
+                    completionMarker.delete()
                 }
                 throw failure
             }
-            try {
-                extractTar(archive, stagingDir, format, onProgress)
-                validateRootfsLayout(stagingDir)
-            } catch (failure: Throwable) {
-                if (failure !is InterruptedException) archive.delete()
-                throw failure
-            }
+
+            // Extraction failures must never discard a checksum-verified archive.
+            // Only staging is disposable; a retry starts extraction from the same bytes.
+            extractTar(archive, stagingDir, format, onProgress)
+            validateRootfsLayout(stagingDir)
 
             backupDir.deleteRecursively()
             if (linuxDir.exists()) {
@@ -104,11 +118,41 @@ class RuntimeRootfsArchiveInstaller(
                 throw failure
             }
         } finally {
-            if (installationCommitted) archive.delete()
+            if (installationCommitted) {
+                archive.delete()
+                completionMarker.delete()
+            }
             stagingDir.deleteRecursively()
             if (installationCommitted && backupDir.exists()) {
                 backupDir.deleteRecursively()
             }
+        }
+    }
+
+    private fun isDownloadComplete(archive: File, marker: File, sourceKey: String): Boolean {
+        if (!archive.isFile || archive.length() <= 0L || !marker.isFile) return false
+        val expected = "$sourceKey:${archive.length()}"
+        return runCatching { marker.readText(Charsets.UTF_8).trim() == expected }.getOrDefault(false)
+    }
+
+    private fun writeDownloadComplete(archive: File, marker: File, sourceKey: String) {
+        require(archive.isFile && archive.length() > 0L) {
+            "Rootfs download produced an empty archive"
+        }
+        val temporary = File(marker.parentFile, marker.name + ".tmp")
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write("$sourceKey:${archive.length()}".toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            if (marker.exists()) check(marker.delete()) {
+                "Unable to replace Rootfs download completion marker"
+            }
+            check(temporary.renameTo(marker)) {
+                "Unable to persist Rootfs download completion marker"
+            }
+        } finally {
+            temporary.delete()
         }
     }
 
