@@ -13,6 +13,7 @@ import com.zerostudio.idea.terminal.runtime.client.TerminalSessionStartRequest
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsInstallStatus
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
 import java.io.Closeable
 import java.util.UUID
@@ -98,7 +99,9 @@ class TerminalUiController(context: Context) : Closeable {
         scope.launch {
             try {
                 val data = withContext(Dispatchers.IO) {
-                    val installed = registry.listInstalled()
+                    val installed = registry.listInstalled().filter {
+                        it.status == RootfsInstallStatus.INSTALLED && it.verified
+                    }
                     val entries = RootfsCatalog.load(appContext)
                     val latestEntries = RootfsCatalog.sources.flatMap { source ->
                         RootfsCatalog.versions(entries, source.id, Build.SUPPORTED_ABIS).map { it.latest }
@@ -428,7 +431,11 @@ class TerminalUiController(context: Context) : Closeable {
     }
 
     private suspend fun refreshInstalledRootfs(preferredId: String?) {
-        val installed = withContext(Dispatchers.IO) { registry.listInstalled() }
+        val installed = withContext(Dispatchers.IO) {
+            registry.listInstalled().filter {
+                it.status == RootfsInstallStatus.INSTALLED && it.verified
+            }
+        }
         mutableState.value = mutableState.value.copy(
             installedRootfs = installed,
             selectedRootfsId = preferredId?.takeIf { id -> installed.any { it.rootfsId == id } }
