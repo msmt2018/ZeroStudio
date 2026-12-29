@@ -22,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -221,6 +222,7 @@ class TerminalUiController(context: Context) : Closeable {
             val bridge = RuntimeTerminalViewClient(appContext) { exitCode ->
                 mutableState.value = mutableState.value.copy(lastExitCode = exitCode)
             }
+            var attachedSession: AttachedRuntimeTerminalSession? = null
             try {
                 runtime.connect()
                 val attached = adapter.startAndAttach(
@@ -242,8 +244,9 @@ class TerminalUiController(context: Context) : Closeable {
                     ),
                     sessionClient = bridge,
                 )
+                attachedSession = attached
                 if (closed) {
-                    attached.terminateAndJoin()
+                    withContext(NonCancellable) { attached.terminateAndJoin() }
                     bridge.close()
                     return@launch
                 }
@@ -265,6 +268,9 @@ class TerminalUiController(context: Context) : Closeable {
                 )
                 persistSessions(updatedSessions)
             } catch (cancelled: CancellationException) {
+                attachedSession?.let { attachment ->
+                    withContext(NonCancellable) { runCatching { attachment.terminateAndJoin() } }
+                }
                 bridge.close()
                 throw cancelled
             } catch (failure: Throwable) {
@@ -285,7 +291,7 @@ class TerminalUiController(context: Context) : Closeable {
     fun closeSession(sessionId: String) {
         val current = mutableState.value.sessions.firstOrNull { it.id == sessionId } ?: return
         scope.launch {
-            runCatching { current.attachment.terminateAndJoin() }
+            withContext(NonCancellable) { runCatching { current.attachment.terminateAndJoin() } }
             sessionClients.remove(sessionId)?.close()
             val remaining = mutableState.value.sessions.filterNot { it.id == sessionId }
             mutableState.value = mutableState.value.copy(
