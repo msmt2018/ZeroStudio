@@ -58,6 +58,23 @@ class McpClientManagerTest {
     }
 
     @Test
+    fun serverConfigRejectsEmbeddedCredentialsAndUnsafeHeaders() {
+        assertThrows(IllegalArgumentException::class.java) {
+            config().copy(endpoint = "https://user:secret@example.test/mcp")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            config().copy(headers = mapOf("X-Test" to "value\\r\\nInjected: true"))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            config().copy(
+                transport = McpTransportKind.STDIO,
+                endpoint = "/usr/bin/node",
+                headers = mapOf("X-Test" to "value"),
+            )
+        }
+    }
+
+    @Test
     fun duplicateIdsAreRejectedBeforeMutatingState() = runTest {
         val manager = McpClientManager(FakeConnector(), coroutineContext)
         val config = config()
