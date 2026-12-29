@@ -51,6 +51,7 @@ class RuntimeRootfsArchiveInstallerTest {
                     TarTestEntry("bin", 0x1ed, '2', "/usr/bin"),
                     TarTestEntry("usr/", 0x1ed, '5'),
                     TarTestEntry("usr/bin/", 0x1ed, '5'),
+                    TarTestEntry("usr/bin/sh-hardlink", 0x1ed, '1', linkName = "usr/bin/sh"),
                     TarTestEntry("usr/bin/sh", 0x1ed, '0', data = "guest-shell"),
                     TarTestEntry("etc/", 0x1ed, '5'),
                     TarTestEntry("etc/os-release", 0x1a4, '0', data = "ID=ubuntu\n"),
@@ -77,6 +78,13 @@ class RuntimeRootfsArchiveInstallerTest {
                 java.nio.file.Files.readSymbolicLink(bin.toPath()),
             )
             assertEquals("guest-shell", java.io.File(rootfs, "bin/sh").readText())
+            assertEquals(
+                true,
+                java.nio.file.Files.isSameFile(
+                    java.io.File(rootfs, "usr/bin/sh").toPath(),
+                    java.io.File(rootfs, "usr/bin/sh-hardlink").toPath(),
+                ),
+            )
             assertEquals(false, java.io.File(rootfs, "dev/console").exists())
             assertEquals(true, java.io.File(rootfs, "dev/pts").isDirectory)
             assertEquals(true, java.io.File(rootfs, "dev/shm").isDirectory)
