@@ -284,6 +284,9 @@ class RootfsArchiveDownloader(
 
         try {
             val responseCode = connection.responseCode
+            if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+                throw IOException("Rootfs download redirect downgraded HTTPS")
+            }
             if (responseCode == 416) {
                 val total = CONTENT_RANGE_UNSATISFIED.matchEntire(
                     connection.getHeaderField("Content-Range").orEmpty(),
@@ -390,8 +393,11 @@ class RootfsArchiveDownloader(
                     }
                 }
             } finally {
-                output.fd.sync()
-                output.close()
+                try {
+                    output.fd.sync()
+                } finally {
+                    output.close()
+                }
             }
             if (expectedTotal != null && received != expectedTotal) {
                 throw IOException("Rootfs download is incomplete: expected $expectedTotal bytes, received $received")
@@ -414,10 +420,12 @@ class RootfsArchiveDownloader(
         val manifest = File(workspaceDirectory, "rootfs-$sourceKey-$checksumKey.SHA256SUMS")
         val missingMarker = File(workspaceDirectory, "rootfs-$sourceKey-$checksumKey.SHA256SUMS.missing")
         if (manifest.isFile && manifest.length() > 0L) {
-            val cachedDigest = RootfsChecksumManifest.parseDigest(
-                manifest.readText(Charsets.UTF_8),
-                archiveFileName,
-            )
+            val cachedDigest = runCatching {
+                RootfsChecksumManifest.parseDigest(
+                    manifest.readText(Charsets.UTF_8),
+                    archiveFileName,
+                )
+            }.getOrNull()
             if (cachedDigest != null) return manifest
             if (!manifest.delete()) throw IOException("Unable to discard malformed cached SHA256SUMS")
         }
@@ -434,6 +442,9 @@ class RootfsArchiveDownloader(
             connection.instanceFollowRedirects = true
             try {
                 val responseCode = connection.responseCode
+                if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+                    throw IOException("SHA256SUMS redirect downgraded HTTPS")
+                }
                 if (responseCode == HttpURLConnection.HTTP_NOT_FOUND ||
                     responseCode == HttpURLConnection.HTTP_GONE
                 ) {
@@ -527,7 +538,10 @@ class RootfsArchiveDownloader(
     }
 
     private fun readProperties(file: File): Properties = Properties().apply {
-        if (file.isFile) file.inputStream().buffered().use(::load)
+        if (file.isFile) {
+            runCatching { file.inputStream().buffered().use(::load) }
+                .onFailure { file.delete() }
+        }
     }
 
     private fun writePropertiesAtomically(file: File, properties: Properties) {
@@ -537,7 +551,11 @@ class RootfsArchiveDownloader(
                 properties.store(output, null)
                 output.fd.sync()
             }
-            Os.rename(temporary.absolutePath, file.absolutePath)
+            try {
+                Os.rename(temporary.absolutePath, file.absolutePath)
+            } catch (failure: Exception) {
+                throw IOException("Unable to atomically persist metadata file: $file", failure)
+            }
         } finally {
             temporary.delete()
         }
@@ -550,7 +568,11 @@ class RootfsArchiveDownloader(
                 output.write(value.toByteArray(Charsets.UTF_8))
                 output.fd.sync()
             }
-            Os.rename(temporary.absolutePath, file.absolutePath)
+            try {
+                Os.rename(temporary.absolutePath, file.absolutePath)
+            } catch (failure: Exception) {
+                throw IOException("Unable to atomically persist marker file: $file", failure)
+            }
         } finally {
             temporary.delete()
         }
