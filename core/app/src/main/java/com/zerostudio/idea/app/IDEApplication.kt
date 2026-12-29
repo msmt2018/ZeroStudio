@@ -43,11 +43,16 @@ import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.resources.localization.LocaleProvider
 import com.zerostudio.idea.utils.RecyclableObjectPool
+import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths
 import com.zerostudio.idea.utils.flashError
 import dagger.hilt.android.HiltAndroidApp
 import kotlin.system.exitProcess
 import javax.inject.Inject
+import javax.inject.Provider
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -76,13 +81,16 @@ class IDEApplication : BaseApplication() {
 
   private var ideLogcatReader: IDELogcatReader? = null
 
-  @Inject lateinit var settingsEventBridge: SettingsEventBridge
+  @Inject lateinit var settingsEventBridgeProvider: Provider<SettingsEventBridge>
 
-  @Inject lateinit var connectivityEventBridge: ConnectivityEventBridge
+  @Inject lateinit var connectivityEventBridgeProvider: Provider<ConnectivityEventBridge>
 
-  @Inject lateinit var flowEventRuntime: ApplicationEventRuntime
+  @Inject lateinit var flowEventRuntimeProvider: Provider<ApplicationEventRuntime>
 
-  @Inject lateinit var diagnosticsController: ApplicationDiagnosticsController
+  private val activeFlowEventRuntime = AtomicReference<ApplicationEventRuntime?>(null)
+  private val flowEventRuntimeStartRequested = AtomicBoolean(false)
+
+  @Inject lateinit var diagnosticsControllerProvider: Provider<ApplicationDiagnosticsController>
 
 
   @Inject
@@ -98,6 +106,7 @@ class IDEApplication : BaseApplication() {
 
     instance = this
     super.onCreate()
+    TermuxRuntimePaths.initialize(applicationContext)
 
     // ChatAI's Koin graph and QuickJS native runtime are owned by
     // RikkaHubRuntime and are started when a ChatAI entry point is opened.
@@ -142,16 +151,29 @@ class IDEApplication : BaseApplication() {
         .onFailure { log.warn("Editor EventBus index is unavailable; using reflective subscriber lookup", it) }
     eventBusBuilder.installDefaultEventBus(true)
 
-    flowEventScope.launch(start = CoroutineStart.UNDISPATCHED) {
-      settingsEventBridge.run(
-        setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
-        onEvent = ::onSettingsEvent,
-      )
-    }
-    flowEventScope.launch { connectivityEventBridge.run() }
+    // Event bridges and optional diagnostics are not part of the first-frame critical path.
+    // Start them on the application background dispatcher through the transactional owner.
+    // Long-lived event infrastructure is started by MainActivity after its first frame.
 
 
     log.info("IDEApplication onCreate completed in {} ms", System.currentTimeMillis() - bootStart)
+  }
+
+  fun startDeferredRuntime() {
+    if (!flowEventRuntimeStartRequested.compareAndSet(false, true)) return
+    flowEventScope.launch(Dispatchers.Default) {
+      try {
+        startFlowEventRuntime()
+      } catch (cancelled: CancellationException) {
+        closeFlowEventRuntime()
+        flowEventRuntimeStartRequested.set(false)
+        throw cancelled
+      } catch (failure: Throwable) {
+        closeFlowEventRuntime()
+        flowEventRuntimeStartRequested.set(false)
+        log.error("Unable to start the deferred Flow Event runtime", failure)
+      }
+    }
   }
 
   fun showChangelog() {
@@ -174,15 +196,17 @@ class IDEApplication : BaseApplication() {
   private suspend fun startFlowEventRuntime() {
     val transaction = RuntimeStartupTransaction()
     val startedBridges = ArrayList<StartedEventBridge>(2)
+    val runtime = flowEventRuntimeProvider.get()
+    activeFlowEventRuntime.set(runtime)
     transaction.start(
       listOf(
         RuntimeStartupStep("application-domain") {
-          flowEventRuntime.applicationDomain()
-          RuntimeStartupCompensation { flowEventRuntime.close() }
+          runtime.applicationDomain()
+          RuntimeStartupCompensation { closeFlowEventRuntime() }
         },
         RuntimeStartupStep("settings-event-bridge") {
           startEventBridge("Settings") { onStarted ->
-            settingsEventBridge.run(
+            settingsEventBridgeProvider.get().run(
               setPreferenceFlowEventSink = { sink -> prefManager.setPreferenceFlowEventSink(sink) },
               onEvent = ::onSettingsEvent,
               onStarted = onStarted,
@@ -191,7 +215,7 @@ class IDEApplication : BaseApplication() {
         },
         RuntimeStartupStep("connectivity-event-bridge") {
           startEventBridge("Connectivity") { onStarted ->
-            connectivityEventBridge.run(onStarted)
+            connectivityEventBridgeProvider.get().run(onStarted)
           }.also { startedBridges += it }
         },
       )
@@ -200,9 +224,18 @@ class IDEApplication : BaseApplication() {
     // long-lived bridge lifetime after commit and tears down the Runtime if one exits.
     superviseEventBridges(startedBridges.toList())
     try {
-      diagnosticsController.startIfConsented()
+      diagnosticsControllerProvider.get().startIfConsented()
     } catch (failure: Exception) {
       log.warn("Flow Event diagnostics sampling could not be started", failure)
+    }
+  }
+
+  private fun closeFlowEventRuntime() {
+    val runtime = activeFlowEventRuntime.getAndSet(null) ?: return
+    try {
+      runtime.close()
+    } finally {
+      flowEventRuntimeStartRequested.set(false)
     }
   }
 
@@ -264,7 +297,7 @@ class IDEApplication : BaseApplication() {
           bridge.job.cancelAndJoin()
         }
         try {
-          flowEventRuntime.close()
+          closeFlowEventRuntime()
         } catch (closeFailure: Throwable) {
           log.error("Flow Event Runtime close failed after bridge termination", closeFailure)
         }

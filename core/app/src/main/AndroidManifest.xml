@@ -73,6 +73,7 @@
 <activity
                android:exported="true"
                android:name=".activities.MainActivity"
+               android:launchMode="singleTop"
                android:theme="@style/Theme.AndroidIDE">
                <intent-filter>
                     <action android:name="android.intent.action.MAIN" />
@@ -81,10 +82,9 @@
           </activity>
 
           <activity
+               android:name=".activities.TerminalRuntimeActivity"
                android:exported="false"
-               android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density"
-               android:name=".activities.OnboardingActivity"/>
-          
+               android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
 
           <activity
                android:configChanges="orientation|screenSize"
@@ -131,6 +131,12 @@
                android:name=".services.builder.GradleBuildService" />
 
           <service
+               android:name="androidx.work.impl.foreground.SystemForegroundService"
+               android:foregroundServiceType="dataSync"
+               tools:node="merge"
+               tools:replace="android:foregroundServiceType" />
+
+          <service
                android:exported="true"
                android:name=".services.log.LogReceiverService"
                android:permission="com.zerostudio.idea.permission.BIND_LOG_SERVICE">
@@ -174,11 +180,6 @@
           <meta-data
                android:name="firebase_performance_logcat_enabled"
                android:value="true" />
-
-          <activity
-               android:name=".activities.TerminalRuntimeActivity"
-               android:exported="false"
-               android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
 
      </application>
 </manifest>

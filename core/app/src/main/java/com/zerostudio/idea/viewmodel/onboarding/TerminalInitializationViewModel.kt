@@ -10,10 +10,14 @@ import android.content.Context
 import android.os.Build
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.zerostudio.idea.ui.onboarding.RuntimeEmbeddedTerminalClient
+import com.zerostudio.idea.ui.components.terminal.RuntimeEmbeddedTerminalClient
 import com.zerostudio.idea.terminal.terminal.TerminalSession
 import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRootfsLaunchConfig
+import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRuntimeSelection
+import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRuntimeRepository
+import com.zerostudio.idea.domain.usecase.toolchain.OnboardingRuntimeCallbacks
 import me.zerostudio.rootfscatalog.RootfsCatalog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -28,9 +32,9 @@ import java.util.UUID
 import java.io.File
 import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import com.zerostudio.idea.terminal.runtime.api.RootfsRuntimeBackend
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
 import com.zerostudio.idea.terminal.runtime.api.DeploymentTaskId
-import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
@@ -72,11 +76,8 @@ data class TerminalInitializationUiState(
 
 class TerminalInitializationViewModel(application: Application) : AndroidViewModel(application) {
 
-  val backends: List<OnboardingRuntimeBackend> = listOf(
-    OnboardingRuntimeBackend("proot"),
-    OnboardingRuntimeBackend("proroot"),
-    OnboardingRuntimeBackend("chroot"),
-  )
+  val backends: List<OnboardingRuntimeBackend> =
+    RootfsRuntimeBackend.available().map { backend -> OnboardingRuntimeBackend(backend.id) }
 
   private val applicationContext = application.applicationContext
   private val catalogEntries = runCatching {
@@ -209,6 +210,11 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       _uiState.update { it.copy(error = "Rootfs Terminal session exited with status $exitCode") }
     }
   }
+  private val runtimeRepository = OnboardingRuntimeRepository(
+    applicationContext,
+    terminalClient::createBuildSession,
+    deploymentClient,
+  )
   init {
     persistSelection()
     startMonitoring()
@@ -297,18 +303,27 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
 
   fun selectedBackendId(): String = _uiState.value.selectedBackendId
 
+  fun toolchainRuntimeSelection(): OnboardingRuntimeSelection {
+    val state = _uiState.value
+    return OnboardingRuntimeSelection(
+      backendId = state.selectedBackendId,
+      distroId = state.selectedDistroId,
+      versionUrl = state.selectedVersion,
+      rootMode = state.rootMode,
+      rootAccessConfirmed = state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed,
+    )
+  }
+
   fun isChrootRootAccessConfirmed(): Boolean {
     val state = _uiState.value
     return state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed
   }
 
   fun createOnboardingBuildSession(rootfsId: String): RuntimeBuildSession =
-    terminalClient.createBuildSession(rootfsId)
+    runtimeRepository.createBuildSession(rootfsId)
 
-  suspend fun isSelectedRootfsInstalled(): Boolean {
-    val artifact = resolveSelectedArtifact(_uiState.value) ?: return false
-    return withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null }
-  }
+  suspend fun isSelectedRootfsInstalled(): Boolean =
+    runtimeRepository.isRootfsInstalled(toolchainRuntimeSelection())
 
   suspend fun createOnboardingSession(launch: OnboardingRootfsLaunchConfig): TerminalSession {
     val state = _uiState.value
@@ -334,39 +349,6 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     _uiState.update { it.copy(sessionRequested = true, error = null) }
     return session
   }
-  private fun createOnboardingLaunchConfig(
-    artifact: ResolvedRootfsArtifact,
-    rootMode: Boolean,
-    backendId: String,
-  ): OnboardingRootfsLaunchConfig {
-    val filesDir = applicationContext.filesDir
-    val prefix = filesDir.parentFile ?: error("Unable to resolve Terminal PREFIX directory")
-    val localBin = File(prefix, "local/bin").apply { mkdirs() }
-    val localLib = File(prefix, "local/lib").apply { mkdirs() }
-    val hostPath = System.getenv("PATH").orEmpty()
-    val tempDir = File(prefix, "tmp/onboarding-rootfs").apply { mkdirs() }
-    val linker = if (File("/system/bin/linker64").isFile) "/system/bin/linker64" else "/system/bin/linker"
-    val environment = linkedMapOf(
-      "TERMIX_PREFIX" to prefix.absolutePath,
-      "TERMIX_ROOTFS_ID" to artifact.rootfsId.value,
-      "TERMIX_ROOTFS_DISTRIBUTION" to artifact.distribution,
-      "TERMIX_ROOTFS_ARCHIVE" to artifact.archiveFileName,
-      "TERMIX_ROOTFS_RUNTIME" to backendId,
-      "TERMIX_ROOTFS_ROOT" to if (rootMode) "1" else "0",
-      "TERMIX_ROOTFS_HOME" to if (rootMode) "/root" else "/home/zerostudio",
-      "PROOT_TMP_DIR" to tempDir.absolutePath,
-      "LD_LIBRARY_PATH" to "${'$'}{filesDir.absolutePath}:${'$'}{localLib.absolutePath}",
-      "LINKER" to linker,
-      "PATH" to "/system/bin:/system/xbin:${localBin.absolutePath}:$hostPath",
-    )
-    return OnboardingRootfsLaunchConfig(
-      rootfsId = artifact.rootfsId.value,
-      distribution = artifact.distribution,
-      archiveFileName = artifact.archiveFileName,
-      environmentOverrides = environment,
-    )
-  }
-
   suspend fun prepareRootfs(
     rootfsCommand: String? = null,
     extraEnvironmentOverrides: Map<String, String> = emptyMap(),
@@ -375,13 +357,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     onDownloadProgress: (Long, Long) -> Unit = { _, _ -> },
     onLog: (String) -> Unit = {},
   ): OnboardingRootfsLaunchConfig {
-    val state = _uiState.value
-    val artifact = resolveSelectedArtifact(state)
-      ?: error("当前 Rootfs 版本没有可用的官方安装条目或设备架构不匹配。")
-    require(state.selectedBackendId != "chroot" || state.chrootRootAccessConfirmed) {
-      "使用 Chroot 前必须明确确认 Root 权限授权。"
-    }
-    persistSelection()
+    val selection = toolchainRuntimeSelection()
     _uiState.update {
       it.copy(
         isPreparingRootfs = true,
@@ -393,93 +369,49 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
         error = null,
       )
     }
-    onStage("PREPARING_RUNTIME")
-    onLog("[runtime] Preparing ${artifact.distribution} ${artifact.release} using ${state.selectedBackendId}")
     try {
-      val alreadyInstalled = withContext(Dispatchers.IO) {
-        RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null
-      }
-      if (alreadyInstalled) {
-        val existingLaunch = createOnboardingLaunchConfig(
-          artifact,
-          state.rootMode || state.selectedBackendId == "chroot",
-          state.selectedBackendId,
-        )
-        val environment = existingLaunch.environmentOverrides.toMutableMap()
-        if (!rootfsCommand.isNullOrBlank()) environment["TERMIX_ROOTFS_COMMAND"] = rootfsCommand
-        environment.putAll(extraEnvironmentOverrides)
-        onProgress(1f)
-        onStage("ROOTFS_READY")
-        onLog("[runtime] Reusing verified Rootfs registration; no archive download is required")
-        _uiState.update {
-          it.copy(
-            isPreparingRootfs = false,
-            preparationProgress = 1f,
-            rootfsReady = true,
-            deploymentPhase = DeploymentPhase.COMPLETED,
-            deploymentMessage = "复用已验证的 Rootfs 安装",
-            error = null,
-          )
-        }
-        return existingLaunch.copy(environmentOverrides = environment)
-      }
-      val request = RuntimeDeploymentRequest(
-        rootfsId = artifact.rootfsId,
-        distribution = artifact.distribution,
-        release = artifact.release,
-        architecture = artifact.architecture,
-        archiveUrl = artifact.archiveUrl,
-        expectedSha256 = null,
-        backendId = state.selectedBackendId,
-        rootAccessConfirmed = state.selectedBackendId == "chroot" && state.chrootRootAccessConfirmed,
-        labels = mapOf("owner" to "onboarding", "profile" to "rootfs-initialization"),
+      val launch = runtimeRepository.prepareRootfs(
+        selection = selection,
+        rootfsCommand = rootfsCommand,
+        extraEnvironmentOverrides = extraEnvironmentOverrides,
+        callbacks = OnboardingRuntimeCallbacks(
+          onProgress = { progress ->
+            onProgress(progress)
+            _uiState.update { it.copy(preparationProgress = progress.coerceIn(0f, 1f)) }
+          },
+          onStage = { stage ->
+            onStage(stage)
+            val phase = when (stage) {
+              "DOWNLOADING_ROOTFS" -> DeploymentPhase.DOWNLOADING_ROOTFS
+              "VERIFYING_ROOTFS" -> DeploymentPhase.VERIFYING_ARCHIVE
+              "EXTRACTING_ROOTFS" -> DeploymentPhase.EXTRACTING_ROOTFS
+              "ACTIVATING_ROOTFS" -> DeploymentPhase.INSTALLING_ROOTFS
+              "INITIALIZING_ROOTFS" -> DeploymentPhase.INITIALIZING_ENVIRONMENT
+              "VERIFYING_ROOTFS_RUNTIME" -> DeploymentPhase.VERIFYING_ROOTFS
+              "REGISTERING_ENVIRONMENT" -> DeploymentPhase.REGISTERING_ROOTFS
+              "ROOTFS_READY" -> DeploymentPhase.COMPLETED
+              "FAILED" -> DeploymentPhase.FAILED
+              "CANCELLED" -> DeploymentPhase.CANCELLED
+              else -> DeploymentPhase.PREPARING
+            }
+            _uiState.update {
+              it.copy(
+                deploymentPhase = phase,
+                deploymentMessage = phase.name,
+              )
+            }
+          },
+          onDownloadProgress = { downloaded, total ->
+            onDownloadProgress(downloaded, total)
+          },
+          onLog = { line ->
+            onLog(line)
+            _uiState.update { current ->
+              current.copy(preparationLogs = (current.preparationLogs + line).takeLast(100))
+            }
+          },
+        ),
       )
-      val taskId = deploymentClient.start(request)
-      deploymentClient.observe(taskId).collect { snapshot ->
-        val percent = snapshot.progress?.percentage
-        val stage = when (snapshot.phase) {
-          DeploymentPhase.DOWNLOADING_ROOTFS -> "DOWNLOADING_ROOTFS"
-          DeploymentPhase.VERIFYING_ARCHIVE -> "VERIFYING_ROOTFS"
-          DeploymentPhase.EXTRACTING_ROOTFS -> "EXTRACTING_ROOTFS"
-          DeploymentPhase.INSTALLING_ROOTFS -> "ACTIVATING_ROOTFS"
-          DeploymentPhase.INITIALIZING_ENVIRONMENT -> "INITIALIZING_ROOTFS"
-          DeploymentPhase.VERIFYING_ROOTFS -> "VERIFYING_ROOTFS_RUNTIME"
-          DeploymentPhase.REGISTERING_ROOTFS -> "REGISTERING_ENVIRONMENT"
-          DeploymentPhase.COMPLETED -> "ROOTFS_READY"
-          DeploymentPhase.FAILED -> "FAILED"
-          DeploymentPhase.CANCELLED -> "CANCELLED"
-          else -> "PREPARING_RUNTIME"
-        }
-        onStage(stage)
-        if (percent != null) onProgress((percent / 100f).coerceIn(0f, 1f))
-        if (snapshot.phase == DeploymentPhase.DOWNLOADING_ROOTFS) {
-          val progress = snapshot.progress
-          onDownloadProgress(progress?.completedBytes ?: 0L, progress?.totalBytes ?: -1L)
-        }
-        _uiState.update { current ->
-          val nextLog = snapshot.message.takeIf { it.isNotBlank() && it != current.deploymentMessage }
-          current.copy(
-            deploymentPhase = snapshot.phase,
-            deploymentMessage = snapshot.message,
-            preparationProgress = percent?.div(100f) ?: current.preparationProgress,
-            preparationLogs = if (nextLog == null) current.preparationLogs
-              else (current.preparationLogs + nextLog).takeLast(100),
-          )
-        }
-        if (snapshot.phase == DeploymentPhase.FAILED) error(snapshot.errorMessage ?: snapshot.message.ifBlank { "Rootfs 部署失败" })
-        if (snapshot.phase == DeploymentPhase.CANCELLED) error("Rootfs 部署已取消")
-      }
-      check(withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null }) {
-        "Runtime 部署结束，但 Rootfs 注册表中没有找到已验证的安装记录。"
-      }
-      val launch = createOnboardingLaunchConfig(artifact, state.rootMode || state.selectedBackendId == "chroot", state.selectedBackendId)
-      val environment = launch.environmentOverrides.toMutableMap()
-      if (!rootfsCommand.isNullOrBlank()) environment["TERMIX_ROOTFS_COMMAND"] = rootfsCommand
-      environment.putAll(extraEnvironmentOverrides)
-      val result = launch.copy(environmentOverrides = environment)
-      onProgress(1f)
-      onStage("ROOTFS_READY")
-      onLog("[runtime] Rootfs installed, initialized, integrity-checked and registered")
       _uiState.update {
         it.copy(
           isPreparingRootfs = false,
@@ -490,13 +422,23 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
           error = null,
         )
       }
-      return result
+      return launch
+    } catch (cancelled: CancellationException) {
+      _uiState.update {
+        it.copy(
+          isPreparingRootfs = false,
+          sessionRequested = false,
+          deploymentPhase = DeploymentPhase.CANCELLED,
+          deploymentMessage = "Rootfs 部署已取消",
+          error = null,
+        )
+      }
+      throw cancelled
     } catch (failure: Throwable) {
       _uiState.update {
         it.copy(
           isPreparingRootfs = false,
           rootfsReady = false,
-          deploymentMessage = it.deploymentMessage,
           error = failure.message ?: "Runtime Rootfs 部署失败",
         )
       }
@@ -509,7 +451,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     if (state.isPreparingRootfs || (state.sessionRequested && !state.rootfsReady)) return
     if (_terminalSession.value?.isRunning == true) return
     viewModelScope.launch {
-      runCatching {
+      runCatchingCancellable {
         val launch = prepareRootfs()
         createOnboardingSession(launch)
       }.onSuccess {
@@ -542,14 +484,14 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
   fun pauseTerminalSession(): Boolean {
     if (_terminalSession.value?.isRunning != true) return false
-    viewModelScope.launch { runCatching { terminalClient.pauseSession() } }
+    viewModelScope.launch { runCatchingCancellable { terminalClient.pauseSession() } }
     _terminalPaused.value = true
     return true
   }
 
   fun resumeTerminalSession(): Boolean {
     if (_terminalSession.value?.isRunning != true) return false
-    viewModelScope.launch { runCatching { terminalClient.resumeSession() } }
+    viewModelScope.launch { runCatchingCancellable { terminalClient.resumeSession() } }
     _terminalPaused.value = false
     return true
   }
@@ -567,7 +509,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
   }
 
   override fun onCleared() {
-    deploymentClient.close()
+    runtimeRepository.close()
     terminalClient.close()
     super.onCleared()
   }
@@ -623,16 +565,26 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     }
   }
 
+  private suspend fun <T> runCatchingCancellable(
+    block: suspend () -> T
+  ): Result<T> = try {
+    Result.success(block())
+  } catch (cancelled: CancellationException) {
+    throw cancelled
+  } catch (failure: Exception) {
+    Result.failure(failure)
+  }
+
   private fun startMonitoring() {
     if (monitorJob?.isActive == true) return
     monitorJob = viewModelScope.launch {
-      runCatching { recoverActiveDeployment() }
+      runCatchingCancellable { recoverActiveDeployment() }
         .onFailure { failure ->
           _uiState.update {
             it.copy(error = failure.message ?: "无法恢复 Runtime Rootfs 部署状态")
           }
         }
-      runCatching {
+      runCatchingCancellable {
         withContext(Dispatchers.IO) { RootfsRegistry(applicationContext).listInstalled() }
       }.onSuccess {
         _uiState.update { it.copy(runtimeReady = true, error = null) }
@@ -655,7 +607,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       _uiState.update { it.copy(rootfsReady = false, isChecking = false) }
       return
     }
-    runCatching {
+    runCatchingCancellable {
       val ready = withContext(Dispatchers.IO) {
         RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null
       }

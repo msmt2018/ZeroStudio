@@ -27,7 +27,7 @@ import com.zerostudio.idea.layouteditor.activities.LayoutsEditorActivity
 import com.zerostudio.idea.layouteditor.managers.ProjectManager
 import com.zerostudio.idea.layouteditor.utils.Constants
 import androidx.core.content.ContextCompat
-import com.blankj.utilcode.util.KeyboardUtils
+import com.zerostudio.idea.utils.isImeVisible
 import com.zerostudio.idea.actions.ActionData
 import com.zerostudio.idea.actions.EditorRelatedAction
 import com.zerostudio.idea.activities.editor.EditorHandlerActivity
@@ -107,7 +107,7 @@ class PreviewLayoutAction(context: Context, override val order: Int) : EditorRel
 
   override fun getShowAsActionFlags(data: ActionData): Int {
     val activity = data.getActivity() ?: return super.getShowAsActionFlags(data)
-    return if (KeyboardUtils.isSoftInputVisible(activity)) {
+    return if (activity.isImeVisible()) {
       MenuItem.SHOW_AS_ACTION_IF_ROOM
     } else {
       MenuItem.SHOW_AS_ACTION_ALWAYS

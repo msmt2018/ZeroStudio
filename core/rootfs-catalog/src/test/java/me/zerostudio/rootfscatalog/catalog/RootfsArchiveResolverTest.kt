@@ -88,4 +88,34 @@ class RootfsArchiveResolverTest {
         assertEquals(first?.rootfsId, second?.rootfsId)
         assertEquals(first?.checksumUrl, second?.checksumUrl)
     }
+    @Test
+    fun resolvesSha256ForExactArchiveName() {
+        val digest = "0123456789abcdef".repeat(4)
+        val manifest = """
+            $digest  unrelated.tar.gz
+            $digest *nested/ubuntu-rootfs.tar.gz
+        """.trimIndent()
+
+        assertEquals(
+            digest,
+            RootfsArchiveResolver.resolveSha256(manifest, "ubuntu-rootfs.tar.gz"),
+        )
+    }
+
+    @Test
+    fun doesNotReuseDigestFromDifferentArchive() {
+        val digest = "abcdef0123456789".repeat(4)
+        val manifest = "$digest  another-rootfs.tar.gz"
+
+        assertNull(RootfsArchiveResolver.resolveSha256(manifest, "ubuntu-rootfs.tar.gz"))
+    }
+
+    @Test
+    fun rejectsMalformedDigestAndEmptyArchiveName() {
+        val manifest = "not-a-sha256  ubuntu-rootfs.tar.gz"
+
+        assertNull(RootfsArchiveResolver.resolveSha256(manifest, "ubuntu-rootfs.tar.gz"))
+        assertNull(RootfsArchiveResolver.resolveSha256("".padEnd(64, 'a'), ""))
+    }
+
 }
