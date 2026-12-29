@@ -289,21 +289,37 @@ class RuntimeRootfsArchiveInstaller(
             }
 
             val append = code == HttpURLConnection.HTTP_PARTIAL
+            var rangeEnd: Long? = null
+            var rangeTotal: Long? = null
             val offset = if (append) {
                 val range = Regex("""^bytes (\d+)-(\d+)/(\d+|\*)$""")
                     .matchEntire(connection.getHeaderField("Content-Range").orEmpty())
                     ?: throw IOException("Server returned an invalid Content-Range for Rootfs resume")
                 val rangeStart = range.groupValues[1].toLong()
+                rangeEnd = range.groupValues[2].toLong()
+                rangeTotal = range.groupValues[3].takeIf { it != "*" }?.toLong()
                 require(rangeStart == existingBytes) {
                     "Rootfs resume offset mismatch: expected $existingBytes, got $rangeStart"
+                }
+                require(rangeEnd >= rangeStart) {
+                    "Server returned an invalid Rootfs resume byte range"
+                }
+                require(rangeTotal == null || rangeEnd < rangeTotal!!) {
+                    "Server returned an invalid Rootfs resume total"
+                }
+                require(rangeTotal == null || rangeEnd == rangeTotal!! - 1L) {
+                    "Server returned an incomplete Rootfs resume range"
                 }
                 existingBytes
             } else {
                 0L // The server ignored Range; restart safely instead of appending a full body.
             }
             val responseBytes = connection.contentLengthLong.takeIf { it >= 0L }
-            val rangeTotal = connection.getHeaderField("Content-Range")
-                ?.let { Regex("""^bytes \d+-\d+/(\d+)$""").matchEntire(it)?.groupValues?.get(1)?.toLongOrNull() }
+            if (append && responseBytes != null) {
+                require(responseBytes == rangeEnd!! - offset + 1L) {
+                    "Rootfs resume Content-Length does not match Content-Range"
+                }
+            }
             val totalBytes = rangeTotal ?: responseBytes?.let { offset + it }
 
             connection.inputStream.use { input ->
@@ -331,6 +347,9 @@ class RuntimeRootfsArchiveInstaller(
                     output.fd.sync()
                     require(totalBytes == null || bytesRead == totalBytes) {
                         "Rootfs download is incomplete: expected $totalBytes bytes, received $bytesRead"
+                    }
+                    require(!append || rangeEnd == null || bytesRead == rangeEnd!! + 1L) {
+                        "Rootfs resume ended before the advertised Content-Range boundary"
                     }
                     if (bytesRead == offset) {
                         onProgress(
