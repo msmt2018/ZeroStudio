@@ -1,6 +1,8 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -135,9 +137,9 @@ class RuntimeRootfsArchiveInstaller(
     }
 
     /**
-     * Official Ubuntu, WSL and Linux Containers directories publish a
-     * SHA256SUMS file beside the archive. Verify it when available; custom
-     * HTTPS mirrors without a checksum manifest remain importable.
+     * Rootfs archives must be authenticated by an explicitly supplied digest
+     * or by the source-published SHA256SUMS manifest. A missing manifest is
+     * treated as an integrity failure.
      */
     private fun verifyChecksumIfAvailable(
         archiveUrl: String,
@@ -362,7 +364,6 @@ class RuntimeRootfsArchiveInstaller(
     }
 
     companion object {
-        private const val TAR_BLOCK_SIZE = 512
         private const val BUFFER_SIZE = 64 * 1024
         private const val PROGRESS_STEP_BYTES = 512 * 1024
         private const val CONNECT_TIMEOUT_MS = 30_000
