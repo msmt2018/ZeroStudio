@@ -83,7 +83,7 @@ class AgentJsonSchemaValidator(
         rejectUnsupportedKeywords(schema, path)
 
         val errors = mutableListOf<String>()
-        val reference = stringKeyword(schema, "$ref", path)
+        val reference = stringKeyword(schema, "\\$ref", path)
         if (reference != null) {
             val referenceKey = reference + "@" + path
             if (!activeReferences.add(referenceKey)) {
@@ -503,7 +503,7 @@ class AgentJsonSchemaValidator(
     }
 
     private companion object {
-        val EMAIL_PATTERN = Pattern.compile("^[^\\\\s@]+@[^\\\\s@]+\\\\.[^\\\\s@]+$")
-        val HOSTNAME_PATTERN = Pattern.compile("(?i)^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$")
+        val EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+        val HOSTNAME_PATTERN = Pattern.compile("(?i)^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$")
     }
 }
