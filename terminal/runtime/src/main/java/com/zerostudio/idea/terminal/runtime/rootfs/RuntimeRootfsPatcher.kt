@@ -2,6 +2,7 @@ package com.zerostudio.idea.terminal.runtime.rootfs
 
 import java.io.File
 import java.nio.file.Files
+import android.system.Os
 
 class RuntimeRootfsPatcher {
     fun patch(
@@ -16,7 +17,7 @@ class RuntimeRootfsPatcher {
         ensureHostname(etcDir, options.hostname)
         ensureLocale(etcDir, options.locale)
         ensureGroupNames(etcDir, options.groupIds.ifEmpty { currentSupplementaryGroupIds() })
-        ensureTempDirs(linuxDir)
+        ensureRuntimeDirectories(linuxDir)
     }
 
     private fun ensureRootfsDns(
@@ -143,19 +144,49 @@ class RuntimeRootfsPatcher {
         )
     }
 
-    private fun ensureTempDirs(linuxDir: File) {
-        listOf("tmp", "var/tmp", "root").forEach { path ->
-            File(linuxDir, path).mkdirs()
+    private fun ensureRuntimeDirectories(linuxDir: File) {
+        val directories = listOf(
+            "tmp",
+            "var/tmp",
+            "root",
+            "home/zerostudio",
+            "run",
+            "proc",
+            "sys",
+            "dev",
+            "dev/pts",
+            "dev/shm",
+            "opt",
+            "opt/zerostudio",
+            "sdcard",
+            "storage",
+        )
+        directories.forEach { relative ->
+            val directory = File(linuxDir, relative)
+            require(!Files.isSymbolicLink(directory.toPath())) {
+                "Rootfs runtime mount point must not be a symbolic link: /$relative"
+            }
+            require(directory.isDirectory || (!directory.exists() && directory.mkdirs())) {
+                "Unable to prepare Rootfs runtime directory: /$relative"
+            }
         }
-        listOf(File(linuxDir, "tmp"), File(linuxDir, "var/tmp")).forEach { dir ->
-            dir.setReadable(true, false)
-            dir.setWritable(true, false)
-            dir.setExecutable(true, false)
-        }
-        File(linuxDir, "root").apply {
-            setReadable(true, true)
-            setWritable(true, true)
-            setExecutable(true, true)
+
+        setMode(File(linuxDir, "tmp"), 0x3ff)
+        setMode(File(linuxDir, "var/tmp"), 0x3ff)
+        setMode(File(linuxDir, "root"), 0x1c0)
+        setMode(File(linuxDir, "home/zerostudio"), 0x1ed)
+        setMode(File(linuxDir, "run"), 0x1ed)
+        setMode(File(linuxDir, "dev/pts"), 0x1ed)
+        setMode(File(linuxDir, "dev/shm"), 0x3ff)
+    }
+
+    private fun setMode(directory: File, mode: Int) {
+        try {
+            Os.chmod(directory.absolutePath, mode)
+        } catch (_: Exception) {
+            directory.setReadable(true, mode and 0x4 != 0)
+            directory.setWritable(true, mode and 0x2 != 0)
+            directory.setExecutable(true, mode and 0x1 != 0)
         }
     }
 
