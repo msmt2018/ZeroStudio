@@ -15,6 +15,7 @@ class ChatContextBuilder(
 
         val ordered = unique.values.sortedWith(
             compareBy<ChatContextItem> { it.priority.ordinal }
+                .thenBy { it.selectionOrder ?: Int.MAX_VALUE }
                 .thenBy { it.provenance.trust.ordinal }
                 .thenByDescending { it.provenance.capturedAtEpochMillis }
                 .thenBy { it.id }
