@@ -63,7 +63,7 @@ class RootfsInstallationEngine(
     ): DeploymentEngineResult = coroutineScope {
         validateRequest(request)
 
-        val orphanedChrootMarkers = File(File(applicationContext.filesDir, "files"), TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS)
+        val orphanedChrootMarkers = File(applicationContext.filesDir, TerminalBackendPaths.CHROOT_NAMESPACE_MARKERS)
             .listFiles()
             .orEmpty()
             .filter { it.isFile && it.name.endsWith(".mntns") }
