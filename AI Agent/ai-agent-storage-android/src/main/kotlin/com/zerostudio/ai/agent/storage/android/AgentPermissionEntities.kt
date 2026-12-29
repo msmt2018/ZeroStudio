@@ -33,4 +33,5 @@ data class AgentPermissionAuditEntity(
     val decision: String,
     val reasonCode: String,
     val occurredAtEpochMillis: Long,
+    val invocationDigest: String? = null,
 )
