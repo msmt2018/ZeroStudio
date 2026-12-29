@@ -39,6 +39,9 @@ class DeploymentCoordinator(
             return stateMachine.snapshot.value
         }
         try {
+            if (!resumeExisting && stateMachine.snapshot.value.isActive) {
+                return stateMachine.snapshot.value
+            }
             if (!resumeExisting) {
                 taskStore.writeRequest(request)
             }
