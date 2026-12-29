@@ -452,6 +452,7 @@ private fun TerminalEmulatorSurface(
                     error = colors.error.toArgb(),
                     surfaceVariant = colors.surfaceVariant.toArgb(),
                 )
+                mEmulator?.mColors?.reset()
             }
         },
         update = { view ->
@@ -467,6 +468,7 @@ private fun TerminalEmulatorSurface(
                 error = colors.error.toArgb(),
                 surfaceVariant = colors.surfaceVariant.toArgb(),
             )
+            view.mEmulator?.mColors?.reset()
         },
     )
     DisposableEffect(viewClient, session) {
