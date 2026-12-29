@@ -27,6 +27,9 @@ fun IdeAgentWorkbenchRoute(
         onThinkingDepthChange = viewModel::setThinkingDepth,
         onSend = viewModel::send,
         onCollapseEditor = onCollapseEditor,
+        onPauseRun = viewModel::pauseRun,
+        onResumeRun = viewModel::resumeRun,
+        onCancelRun = viewModel::cancelRun,
         onApprovalDecision = { approvalId, approved, invocationDigest ->
             viewModel.approve(
                 approvalId = approvalId,
