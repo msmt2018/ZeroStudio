@@ -39,6 +39,17 @@ class DeploymentStateMachineTest {
     }
 
     @Test
+    fun terminalDeploymentCannotBeResumed() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-terminal")
+        machine.complete("task-terminal")
+
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            machine.resume("task-terminal")
+        }
+    }
+
+    @Test
     fun progressDoesNotInventPercentageWhenTotalIsUnknown() {
         val progress = DeploymentProgress(completedBytes = 4096L, totalBytes = null)
 
