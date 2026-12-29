@@ -39,9 +39,11 @@ class AttachedRuntimeTerminalSession internal constructor(
     val processGroupId: Int,
     val terminalSession: TerminalSession,
     private val detachAction: () -> Unit,
+    private val detachAndJoinAction: suspend () -> Unit,
     private val terminateAction: suspend () -> Unit,
 ) : Closeable {
     fun detach() = detachAction()
+    suspend fun detachAndJoin() = detachAndJoinAction()
     suspend fun terminateAndJoin() = terminateAction()
     override fun close() = detach()
 }
@@ -223,6 +225,14 @@ class RuntimeExternalTerminalSessionAdapter(
             control,
         )
 
+        try {
+            client.subscribe(sessionId, lastOutputSequence)
+        } catch (failure: Throwable) {
+            closePipes()
+            scope.cancel()
+            throw failure
+        }
+
         inputJob = scope.launch {
             try {
                 for (chunk in inputQueue) {
@@ -260,7 +270,6 @@ class RuntimeExternalTerminalSessionAdapter(
         outputJob = scope.launch {
             var exitDelivered = false
             try {
-                client.subscribe(sessionId, lastOutputSequence)
                 client.observeSessionEvents(sessionId).collect { event ->
                     if (closed.get()) return@collect
                     when (event) {
@@ -325,6 +334,7 @@ class RuntimeExternalTerminalSessionAdapter(
             detachAction = {
                 scope.launch { cleanup(stopRemote = false) }
             },
+            detachAndJoinAction = { cleanup(stopRemote = false) },
             terminateAction = { cleanup(stopRemote = true) },
         )
     }
