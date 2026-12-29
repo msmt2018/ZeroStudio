@@ -154,6 +154,33 @@ class McpClientManagerTest {
     }
 
     @Test
+    fun expiredSessionDrainsAndReplacesTheConnection() = runTest {
+        val connector = FakeConnector()
+        val manager = McpClientManager(
+            connector = connector,
+            parentContext = coroutineContext,
+            recovery = McpSessionRecovery(
+                maxAttempts = 2,
+                initialDelayMillis = 0,
+                maxDelayMillis = 0,
+                delayStrategy = {},
+                jitterFactor = { 1.0 },
+            ),
+        )
+        val config = config()
+        manager.connect(config)
+        val expired = connector.connections.single()
+
+        expired.events.emit(McpProtocolEvent.SessionExpired)
+        repeat(20) { yield() }
+
+        assertEquals(2, connector.connectCount)
+        assertEquals(1, expired.closeCount)
+        assertEquals(McpConnectionPhase.READY, manager.state.value.getValue(config.id).phase)
+        manager.closeAndJoin()
+    }
+
+    @Test
     fun resourceSubscriptionOperationsAreForwardedToProtocolConnection() = runTest {
         val connector = FakeConnector()
         val manager = McpClientManager(connector, coroutineContext)
