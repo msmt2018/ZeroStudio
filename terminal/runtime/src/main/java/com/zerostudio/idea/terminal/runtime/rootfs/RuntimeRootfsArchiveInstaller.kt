@@ -52,10 +52,12 @@ class RuntimeRootfsArchiveInstaller(
         val completionMarker = File(tempDir, "rootfs.${format.extension}.$sourceKey.complete")
         val stagingDir = File(tempDir, "rootfs-staging")
         val backupDir = File(tempDir, "rootfs-previous")
+        val activationMarker = File(tempDir, "rootfs-activation.state")
         val linuxDir = File(rootfsBaseDirectory, root)
 
         var installationCommitted = false
         try {
+            recoverInterruptedActivation(linuxDir, backupDir, activationMarker)
             stagingDir.deleteRecursively()
             check(stagingDir.mkdirs()) { "Unable to create Rootfs staging directory" }
 
@@ -90,7 +92,10 @@ class RuntimeRootfsArchiveInstaller(
             extractTar(archive, stagingDir, format, onProgress)
             validateRootfsLayout(stagingDir)
 
-            backupDir.deleteRecursively()
+            check(!backupDir.exists()) {
+                "An unrecovered Rootfs backup exists at ${backupDir.absolutePath}"
+            }
+            writeActivationState(activationMarker, "PREPARED")
             if (linuxDir.exists()) {
                 require(linuxDir.renameTo(backupDir)) {
                     "Failed to preserve the currently installed Rootfs"
@@ -105,8 +110,12 @@ class RuntimeRootfsArchiveInstaller(
                 validateRootfsLayout(linuxDir)
                 initializeRootfs(root, linuxDir, backendId, architecture, rootAccessConfirmed, onProgress)
                 validateRootfsLayout(linuxDir)
+                writeActivationState(activationMarker, "COMMITTED")
                 installationCommitted = true
                 backupDir.deleteRecursively()
+                check(activationMarker.delete() || !activationMarker.exists()) {
+                    "Rootfs was committed but its activation marker could not be removed"
+                }
                 onProgress(RuntimeRootfsInstallProgress(stage = RuntimeRootfsInstallStage.INSTALLED))
             } catch (failure: Throwable) {
                 linuxDir.deleteRecursively()
@@ -114,6 +123,9 @@ class RuntimeRootfsArchiveInstaller(
                     check(backupDir.renameTo(linuxDir)) {
                         "Rootfs activation failed and the previous Rootfs could not be restored; backup retained at ${backupDir.absolutePath}"
                     }
+                }
+                check(activationMarker.delete() || !activationMarker.exists()) {
+                    "Rootfs activation failed; recovery marker retained at ${activationMarker.absolutePath}"
                 }
                 throw failure
             }
@@ -126,6 +138,74 @@ class RuntimeRootfsArchiveInstaller(
             if (installationCommitted && backupDir.exists()) {
                 backupDir.deleteRecursively()
             }
+        }
+    }
+
+    internal fun recoverInterruptedActivation(
+        linuxDirectory: File,
+        backupDirectory: File,
+        marker: File,
+    ) {
+        if (!marker.isFile) {
+            if (backupDirectory.exists() && !linuxDirectory.exists()) {
+                check(backupDirectory.renameTo(linuxDirectory)) {
+                    "Unable to restore interrupted Rootfs backup: ${backupDirectory.absolutePath}"
+                }
+            } else {
+                check(!backupDirectory.exists()) {
+                    "Rootfs backup exists without an activation journal; refusing to delete either copy"
+                }
+            }
+            return
+        }
+
+        val state = runCatching { marker.readText(Charsets.UTF_8).trim() }
+            .getOrElse { throw IOException("Unable to read Rootfs activation journal", it) }
+        when (state) {
+            "COMMITTED" -> {
+                if (!linuxDirectory.exists() && backupDirectory.exists()) {
+                    check(backupDirectory.renameTo(linuxDirectory)) {
+                        "Committed Rootfs is missing and the previous Rootfs could not be restored"
+                    }
+                } else if (linuxDirectory.exists()) {
+                    backupDirectory.deleteRecursively()
+                }
+            }
+
+            "PREPARED" -> {
+                if (backupDirectory.exists()) {
+                    linuxDirectory.deleteRecursively()
+                    check(backupDirectory.renameTo(linuxDirectory)) {
+                        "Unable to roll back interrupted Rootfs activation"
+                    }
+                }
+            }
+
+            else -> throw IOException(
+                "Unknown Rootfs activation journal state '$state'; preserving all files for manual recovery"
+            )
+        }
+        check(marker.delete() || !marker.exists()) {
+            "Unable to clear recovered Rootfs activation journal"
+        }
+    }
+
+    internal fun writeActivationState(marker: File, state: String) {
+        require(state == "PREPARED" || state == "COMMITTED")
+        val temporary = File(marker.parentFile, marker.name + ".tmp")
+        try {
+            FileOutputStream(temporary).use { output ->
+                output.write(state.toByteArray(Charsets.UTF_8))
+                output.fd.sync()
+            }
+            if (marker.exists()) check(marker.delete()) {
+                "Unable to replace Rootfs activation journal"
+            }
+            check(temporary.renameTo(marker)) {
+                "Unable to persist Rootfs activation journal"
+            }
+        } finally {
+            temporary.delete()
         }
     }
 
