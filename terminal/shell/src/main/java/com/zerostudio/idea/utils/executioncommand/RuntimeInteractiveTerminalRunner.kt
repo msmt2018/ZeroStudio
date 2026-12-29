@@ -69,7 +69,8 @@ class RuntimeInteractiveTerminalRunner(
      */
     suspend fun closeAndJoin() {
         closeRequested.set(true)
-        lifecycleMutex.withLock {
+        try {
+            lifecycleMutex.withLock {
             if (closed) return@withLock
             closed = true
             val active = sessions.values.toList()
@@ -84,9 +85,11 @@ class RuntimeInteractiveTerminalRunner(
                 }
             }
             runtimeClient.close()
-            firstFailure?.let { throw it }
+                firstFailure?.let { throw it }
+            }
+        } finally {
+            closeScope.cancel()
         }
-        closeScope.cancel()
     }
 
     /**
