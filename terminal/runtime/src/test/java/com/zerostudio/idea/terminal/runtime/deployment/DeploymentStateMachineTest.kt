@@ -20,6 +20,25 @@ class DeploymentStateMachineTest {
     }
 
     @Test
+    fun interruptedActiveTaskCanResumeWithSameIdentityAndFreshPreparationPhase() {
+        var now = 100L
+        val machine = DeploymentStateMachine(clock = { now })
+        val started = machine.begin("task-resume").snapshot
+        machine.transition("task-resume", DeploymentPhase.DOWNLOADING_ROOTFS, "Downloading")
+        now = 200L
+
+        val resumed = machine.resume("task-resume")
+
+        assertEquals("task-resume", resumed.taskId)
+        assertEquals(DeploymentPhase.PREPARING, resumed.phase)
+        assertEquals("Resuming interrupted deployment", resumed.message)
+        assertNull(resumed.progress)
+        assertEquals(started.startedAtEpochMillis, resumed.startedAtEpochMillis)
+        assertTrue(resumed.revision > started.revision)
+        assertEquals(200L, resumed.updatedAtEpochMillis)
+    }
+
+    @Test
     fun progressDoesNotInventPercentageWhenTotalIsUnknown() {
         val progress = DeploymentProgress(completedBytes = 4096L, totalBytes = null)
 
