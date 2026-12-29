@@ -58,6 +58,49 @@ class RuntimeRootfsActivationRecoveryTest {
     }
 
     @Test
+    fun preparedJournalWithoutBackupPreservesExistingRootfs() {
+        val workspace = Files.createTempDirectory("rootfs-activation-before-rename").toFile()
+        try {
+            val active = File(workspace, "LinuxSystem/ubuntu")
+            val backup = File(workspace, "workspace/rootfs-previous")
+            val marker = File(workspace, "workspace/rootfs-activation.state")
+            File(active, "etc").mkdirs()
+            File(active, "etc/os-release").writeText("ID=stable")
+            marker.parentFile?.mkdirs()
+            marker.writeText("PREPARED")
+
+            installer(workspace).recoverInterruptedActivation(active, backup, marker)
+
+            assertEquals("ID=stable", File(active, "etc/os-release").readText())
+            assertFalse(backup.exists())
+            assertFalse(marker.exists())
+        } finally {
+            workspace.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun committedJournalWithNoActiveOrBackupRootfsFailsClosed() {
+        val workspace = Files.createTempDirectory("rootfs-activation-missing").toFile()
+        try {
+            val active = File(workspace, "LinuxSystem/ubuntu")
+            val backup = File(workspace, "workspace/rootfs-previous")
+            val marker = File(workspace, "workspace/rootfs-activation.state")
+            marker.parentFile?.mkdirs()
+            marker.writeText("COMMITTED")
+
+            val failure = runCatching {
+                installer(workspace).recoverInterruptedActivation(active, backup, marker)
+            }.exceptionOrNull()
+
+            assertTrue(failure is java.io.IOException)
+            assertTrue(marker.isFile)
+        } finally {
+            workspace.deleteRecursively()
+        }
+    }
+
+    @Test
     fun activationJournalTransitionsByReplacingExistingState() {
         val workspace = Files.createTempDirectory("rootfs-activation-journal").toFile()
         try {
