@@ -218,16 +218,17 @@ class AgentRuntimeComponent private constructor(
                     val binding = McpAgentToolBinding(manager, registry)
                     mcpBinding = binding
                     manager.state.value.keys.forEach { serverId -> binding.synchronize(serverId) }
-                    val initialServerIds = manager.state.value.keys.toSet()
                     mcpStateJob = parentScope.launch {
-                        var previousServerIds = initialServerIds
+                        var previousSnapshots = manager.state.value
                         manager.state.collect { snapshots ->
-                            val currentServerIds = snapshots.keys
-                            (previousServerIds - currentServerIds).forEach { removedId ->
-                                binding.unregisterServer(removedId)
+                            val removedIds = previousSnapshots.keys - snapshots.keys
+                            removedIds.forEach { removedId -> binding.unregisterServer(removedId) }
+                            snapshots.forEach { (serverId, snapshot) ->
+                                if (previousSnapshots[serverId] != snapshot) {
+                                    binding.synchronize(serverId)
+                                }
                             }
-                            currentServerIds.forEach { serverId -> binding.synchronize(serverId) }
-                            previousServerIds = currentServerIds
+                            previousSnapshots = snapshots
                         }
                     }
                 }
