@@ -98,3 +98,13 @@ interface AgentToolRegistry {
 
     suspend fun unregister(toolId: AgentToolId)
 }
+
+/** A registry lease pins one tool implementation until its active invocation is complete. */
+interface AgentToolLease : AutoCloseable {
+    val tool: AgentTool
+}
+
+/** Optional lifecycle-aware registry contract used to drain active invocations before removal. */
+interface LeasedAgentToolRegistry : AgentToolRegistry {
+    suspend fun acquire(toolId: AgentToolId): AgentToolLease?
+}
