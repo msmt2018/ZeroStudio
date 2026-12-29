@@ -468,14 +468,15 @@ class DefaultAgentRuntime(
                     if (priorInvocation != null && priorInvocation.state != AgentToolInvocationRecoveryState.PREPARED) {
                         throw AgentExecutionException("RECOVERY_INVOCATION_NOT_REPLAYABLE", "Tool invocation is not in a replay-safe PREPARED state")
                     }
-                    val permission = permissions.evaluate(AgentPermissionRequest(
+                    val permissionRequest = AgentPermissionRequest(
                         runId = runId,
                         permissionProfileId = request.permissionProfileId,
                         invocation = invocation,
                         descriptor = tool.descriptor,
                         targetSummary = "${tool.descriptor.title}: ${call.arguments}",
-                        requestedCapabilities = tool.descriptor.requiredCapabilities
-                    ))
+                        requestedCapabilities = tool.descriptor.requiredCapabilities,
+                    )
+                    val permission = permissions.evaluate(permissionRequest)
                     if (permission.decision == AgentPermissionDecision.DENY) {
                         throw AgentExecutionException(
                             "TOOL_PERMISSION_DENIED", permission.reason.ifBlank { "Tool execution denied" }
@@ -507,13 +508,23 @@ class DefaultAgentRuntime(
                             val approvalId = permission.approvalId ?: UUID.randomUUID().toString()
                             val expiresAt = permission.expiresAtEpochMillis
                                 ?: (clock() + defaultApprovalTimeoutMillis)
+                            val invocationDigest = permission.invocationDigest
+                                ?: AgentInvocationDigest.compute(permissionRequest, expiresAt)
                             val approval = CompletableDeferred<Boolean>()
-                            check(approvals.putIfAbsent(approvalId, ApprovalWaiter(runId, approval)) == null) {
+                            check(approvals.putIfAbsent(
+                                approvalId,
+                                ApprovalWaiter(runId, invocationDigest, approval),
+                            ) == null) {
                                 "Duplicate approval identifier"
                             }
                             updateStatus(runId, AgentRunStatus.AWAITING_APPROVAL)
                             emit(runId, AgentEvent.ApprovalRequested(
-                                approvalId, invocationId, descriptorId, permission.reason, expiresAt
+                                approvalId = approvalId,
+                                invocationId = invocationId,
+                                toolId = descriptorId,
+                                summary = permissionRequest.targetSummary + " — " + permission.reason,
+                                expiresAtEpochMillis = expiresAt,
+                                invocationDigest = invocationDigest,
                             ))
                             val approvalWaitMillis = minOf(
                                 (expiresAt - clock()).coerceAtLeast(1L),
@@ -533,6 +544,12 @@ class DefaultAgentRuntime(
                                         )
                                     }
                                 }
+                            }
+                            if (approved && AgentInvocationDigest.compute(permissionRequest, expiresAt) != invocationDigest) {
+                                throw AgentExecutionException(
+                                    "APPROVAL_DIGEST_MISMATCH",
+                                    "Approved tool operation no longer matches its immutable invocation digest",
+                                )
                             }
                             if (!approved) {
                                 if (clock() >= deadline) {
@@ -1089,7 +1106,8 @@ class DefaultAgentRuntime(
 
     private data class ApprovalWaiter(
         val runId: AgentRunId,
-        val deferred: CompletableDeferred<Boolean>
+        val invocationDigest: String,
+        val deferred: CompletableDeferred<Boolean>,
     )
 
     private class RunControl {
