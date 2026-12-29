@@ -33,6 +33,7 @@ data class RuntimeDeploymentRequest(
     val release: String,
     val architecture: String,
     val archiveUrl: String,
+    val checksumUrl: String? = null,
     val expectedSha256: String? = null,
     val backendId: String = "proot",
     val replaceExisting: Boolean = false,
