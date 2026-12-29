@@ -14,4 +14,7 @@ dependencies {
     implementation(projects.core.resources)
     implementation(projects.terminal.shared)
     implementation(projects.terminal.emulator)
+    implementation(projects.terminal.runtime)
+
+    testImplementation(libs.tests.junit)
 }

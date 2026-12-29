@@ -34,5 +34,6 @@ class TextDecoderPipelineTest {
         ) { }
       }
     }
+    Unit
   }
 }

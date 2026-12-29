@@ -24,6 +24,7 @@ class RootfsInstaller(
         root: String,
         url: String,
         onProgress: (RootfsInstallProgress) -> Unit = {},
+        expectedSha256: String? = null,
     ) {
         val archiveUrl = RootfsSourceCatalog.validateArchiveUrl(url)
         manager.ensureWorkspace(root)
@@ -48,7 +49,7 @@ class RootfsInstaller(
             stagingDir.mkdirs()
             download(archiveUrl, archive, onProgress)
             try {
-                verifyChecksumIfAvailable(archiveUrl, archive)
+                verifyChecksumIfAvailable(archiveUrl, archive, expectedSha256)
             } catch (failure: IllegalStateException) {
                 if (failure.message.orEmpty().let {
                     it.contains("SHA-256 mismatch") || it.contains("does not contain")
@@ -119,7 +120,21 @@ class RootfsInstaller(
      * SHA256SUMS file beside the archive. Verify it when available; custom
      * HTTPS mirrors without a checksum manifest remain importable.
      */
-    private fun verifyChecksumIfAvailable(archiveUrl: String, archive: File) {
+    private fun verifyChecksumIfAvailable(
+        archiveUrl: String,
+        archive: File,
+        expectedSha256: String?,
+    ) {
+        if (expectedSha256 != null) {
+            require(expectedSha256.matches(Regex("[a-fA-F0-9]{64}"))) {
+                "Invalid expected Rootfs SHA-256 value"
+            }
+            val actual = archive.sha256()
+            require(actual.equals(expectedSha256, ignoreCase = true)) {
+                "Rootfs SHA-256 mismatch: expected $expectedSha256, got $actual"
+            }
+            return
+        }
         val cleanUrl = archiveUrl.substringBefore('?').substringBefore('#')
         val checksumUrl = cleanUrl.substringBeforeLast('/') + "/SHA256SUMS"
         val connection = URL(checksumUrl).openConnection() as HttpURLConnection

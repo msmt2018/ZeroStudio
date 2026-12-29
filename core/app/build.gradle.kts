@@ -385,6 +385,7 @@ dependencies {
   implementation(projects.logging.idestats)
   implementation(projects.logging.logsender)
   implementation(projects.terminal.view)
+  implementation(projects.terminal.runtime)
   implementation(projects.terminal.shared)
   implementation(projects.terminal.emulator)
   implementation(projects.terminal.shell)
@@ -411,7 +412,6 @@ dependencies {
   implementation(projects.modules.zeroSymbolInputV2Compose)
   implementation(projects.core.git)
   implementation(projects.core.layoutEditor)
-  implementation(project(":terminal:app"))
   implementation(projects.core.chatai.app)
   // QuickJS 原生库 —— IDEApplication.onCreate() 调用 QuickJSLoader.init() 加载 .so,
   // chatai 模块 (highlight/common/search) 虽然用 api(libs.quickjs) 声明,

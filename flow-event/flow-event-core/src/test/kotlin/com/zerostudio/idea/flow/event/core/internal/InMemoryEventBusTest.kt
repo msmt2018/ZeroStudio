@@ -237,15 +237,16 @@ class InMemoryEventBusTest {
     assertTrue(bus.publish(topic, Signal(1), metadata(scope)) is DeliveryResult.Accepted)
     received.await()
 
-    // The channelFlow rendezvous hand-off and SharedFlow buffer are separate bounded stages.
-    // Probe the actual admission boundary instead of assuming one configured capacity describes
-    // the complete in-flight pipeline.
-    var nextValue = 2
-    var result: DeliveryResult
-    do {
-      result = bus.tryPublish(topic, Signal(nextValue++), metadata(scope))
-    } while (result is DeliveryResult.Accepted && nextValue <= 8)
-    assertEquals(DeliveryResult.Rejected(RejectionReason.BUFFER_FULL), result)
+    // The first event is being processed by the slow collector. Exactly one additional
+    // event fits in the configured partition buffer; the next admission must be rejected.
+    assertEquals(
+      DeliveryResult.Accepted(1),
+      bus.tryPublish(topic, Signal(2), metadata(scope)),
+    )
+    assertEquals(
+      DeliveryResult.Rejected(RejectionReason.BUFFER_FULL),
+      bus.tryPublish(topic, Signal(3), metadata(scope)),
+    )
 
     collector.cancelAndJoin()
     bus.close()
@@ -259,6 +260,58 @@ class InMemoryEventBusTest {
     assertThrows(IllegalArgumentException::class.java) {
       InMemoryEventBus(EventDeliveryOptions(replay = 1))
     }
+  }
+
+  @Test
+  fun slowestCollectorAppliesSharedBackpressureWithoutBlockingOtherPartitions() = runBlocking {
+    val bus = InMemoryEventBus(BufferPolicy(capacity = 1))
+    val topic = EventTopic.of<Signal>("test.multi-subscriber-backpressure")
+    val scope = ScopeId("workspace:multi-subscriber-backpressure")
+    val isolatedScope = ScopeId("workspace:isolated-partition")
+    val slowCollectorEntered = CompletableDeferred<Unit>()
+    val releaseSlowCollector = CompletableDeferred<Unit>()
+    val fastValues = ArrayList<Int>()
+    val fastCollector = launch(start = CoroutineStart.UNDISPATCHED) {
+      bus.events(topic, scope).collect { fastValues += it.payload.value }
+    }
+    val slowCollector = launch(start = CoroutineStart.UNDISPATCHED) {
+      bus.events(topic, scope).collect { envelope ->
+        if (envelope.payload.value == 1) {
+          slowCollectorEntered.complete(Unit)
+          releaseSlowCollector.await()
+        }
+      }
+    }
+    val isolatedCollector = async(start = CoroutineStart.UNDISPATCHED) {
+      bus.events(topic, isolatedScope).first()
+    }
+    awaitSubscribers(bus, topic, scope, expected = 2)
+    awaitSubscribers(bus, topic, isolatedScope)
+
+    assertEquals(DeliveryResult.Accepted(2), bus.publish(topic, Signal(1), metadata(scope)))
+    slowCollectorEntered.await()
+    assertEquals(DeliveryResult.Accepted(2), bus.publish(topic, Signal(2), metadata(scope)))
+
+    val blockedPublisher = async(start = CoroutineStart.UNDISPATCHED) {
+      bus.publish(topic, Signal(3), metadata(scope))
+    }
+    yield()
+    assertTrue("A slow subscriber must apply backpressure to the shared partition", blockedPublisher.isActive)
+
+    assertEquals(
+      DeliveryResult.Accepted(1),
+      bus.publish(topic, Signal(9), metadata(isolatedScope)),
+    )
+    assertEquals(9, isolatedCollector.await().payload.value)
+
+    releaseSlowCollector.complete(Unit)
+    assertEquals(DeliveryResult.Accepted(2), withTimeout(2_000) { blockedPublisher.await() })
+    assertTrue(fastValues.containsAll(listOf(1, 2, 3)))
+
+    fastCollector.cancelAndJoin()
+    slowCollector.cancelAndJoin()
+    awaitNoPartitions(bus)
+    bus.close()
   }
 
   @Test

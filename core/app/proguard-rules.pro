@@ -315,3 +315,12 @@
 
 # 忽略 BlockHound 的缺失引用
 -dontwarn reactor.blockhound.integration.BlockHoundIntegration
+
+
+# WorkManager persists worker class names and serialized task payloads in its database.
+# Keep the worker constructor and stable Gson DTO fields for process-death/app-update recovery.
+-keep class com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+-keep class com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallTaskSpec { *; }
+-keep class com.zerostudio.idea.domain.usecase.toolchain.ToolchainInstallOptions { *; }

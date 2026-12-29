@@ -1,196 +1,310 @@
 /*
- *  This file is part of AndroidIDE.
- *
- *  AndroidIDE is free software: you can redistribute it and/or modify
- *  it under the terms of the GNU General Public License as published by
- *  the Free Software Foundation, either version 3 of the License, or
- *  (at your option) any later version.
- *
- *  AndroidIDE is distributed in the hope that it will be useful,
- *  but WITHOUT ANY WARRANTY; without even the implied warranty of
- *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- *  GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License
- *   along with AndroidIDE.  If not, see <https://www.gnu.org/licenses/>.
- *
- * @author android_zero
+ * ZeroStudio single-Activity application entry point.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
  */
 package com.zerostudio.idea.activities
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Environment
 import android.view.View
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.ui.Modifier
+import androidx.core.provider.DocumentsContractCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.documentfile.provider.DocumentFile
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.zerostudio.idea.R
+import com.zerostudio.idea.resources.R as ResourcesR
 import com.zerostudio.idea.activities.editor.EditorActivityKt
 import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
-import com.zerostudio.idea.app.traceStartupSection
-import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
-import com.zerostudio.idea.fragments.MainFragment
-import com.zerostudio.idea.fragments.TemplateDetailsFragment
-import com.zerostudio.idea.fragments.TemplateListFragment
-import com.zerostudio.idea.templates.ITemplateProvider
+import com.zerostudio.idea.app.IDEApplication
+import com.zerostudio.idea.startup.bootstrap.StartupDestination
+import com.zerostudio.idea.startup.bootstrap.StartupViewModel
+import com.zerostudio.idea.ui.screens.home.TemplateDetailsScreen
+import com.zerostudio.idea.ui.screens.home.TemplateListScreen
+import com.zerostudio.idea.ui.screens.onboarding.OnboardingFlowScreen
+import com.zerostudio.idea.ui.screens.home.MainHomeScreenState
+import com.zerostudio.idea.ui.screens.startup.StartupRootScreen
+import com.zerostudio.idea.ui.screens.startup.StartupLoadingScreen
+import com.zerostudio.idea.ui.screens.recovery.RecoveryScreen
 import com.zerostudio.idea.utils.DialogUtils
 import com.zerostudio.idea.utils.flashError
 import com.zerostudio.idea.utils.flashInfo
+import com.zerostudio.idea.utils.flashSuccess
 import com.zerostudio.idea.viewmodel.MainEvent
 import com.zerostudio.idea.viewmodel.MainViewModel
+import com.zerostudio.idea.viewmodel.onboarding.OnboardingHostViewModel
+import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
+import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import java.io.File
-import kotlinx.coroutines.launch
 
 /**
- * A modern MainActivity built with Compose + MVM architecture + Material3
- *
- * @author android_zero
+ * The only launcher Activity. Installation onboarding, recovery and IDE home are
+ * rendered as root destinations inside this Activity.
  */
 class MainActivity : EdgeToEdgeIDEActivity() {
 
   private val viewModel by viewModels<MainViewModel>()
+  private val startupViewModel by viewModels<StartupViewModel>()
+  private val setupViewModel by viewModels<ToolchainInstallViewModel>()
+  private val terminalViewModel by viewModels<TerminalInitializationViewModel>()
+  private val onboardingHostViewModel by viewModels<OnboardingHostViewModel>()
 
-  private val onBackPressedCallback =
-      object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() {
-          viewModel.apply {
-            if (creatingProject.value == true) return@apply
+  private var directoryCallback: ((File) -> Unit)? = null
+  private var didStartIdeHome = false
 
-            val newScreen =
-                when (currentScreen.value) {
-                  MainViewModel.SCREEN_TEMPLATE_DETAILS -> MainViewModel.SCREEN_TEMPLATE_LIST
-                  MainViewModel.SCREEN_TEMPLATE_LIST -> MainViewModel.SCREEN_MAIN
-                  else -> MainViewModel.SCREEN_MAIN
+  private val directoryPicker =
+    registerForActivityResult(StartActivityForResult()) { result ->
+      val callback = directoryCallback
+      directoryCallback = null
+      val uri = result.data?.data ?: return@registerForActivityResult
+
+      lifecycleScope.launch {
+        val resolution = withContext(Dispatchers.IO) {
+          runCatching {
+            val pickedDirectory = DocumentFile.fromTreeUri(this@MainActivity, uri)
+            check(pickedDirectory != null && pickedDirectory.exists()) {
+              "The selected document tree is unavailable."
+            }
+            val treeDocumentId = DocumentsContractCompat.getTreeDocumentId(uri)
+              ?: error("The selected document tree has no document ID.")
+            val documentUri = DocumentsContractCompat.buildDocumentUriUsingTree(uri, treeDocumentId)
+              ?: error("Unable to resolve the selected document URI.")
+            val documentId = DocumentsContractCompat.getDocumentId(documentUri)
+              ?: error("The selected document has no ID.")
+            when (documentUri.authority) {
+              ANDROIDIDE_DOCUMENTS_AUTHORITY -> File(documentId)
+              ANDROID_DOCUMENTS_AUTHORITY -> {
+                val segments = documentId.split(':')
+                require(segments.size >= 2 && segments[0] == "primary") {
+                  "Select a directory from primary shared storage."
                 }
-
-            if (currentScreen.value != newScreen) {
-              setScreen(newScreen)
-            } else {
-              isEnabled = false
-              onBackPressedDispatcher.onBackPressed()
+                @Suppress("DEPRECATION")
+                File(
+                  Environment.getExternalStorageDirectory(),
+                  segments.drop(1).joinToString(":")
+                )
+              }
+              else -> error(
+                getString(
+                  ResourcesR.string.err_authority_not_allowed,
+                  documentUri.authority.orEmpty()
+                )
+              )
+            }.also { directory ->
+              check(directory.isDirectory) { "The selected path is not a directory." }
             }
           }
         }
-      }
 
-  override fun bindLayout(): View {
-    return FrameLayout(this).apply { id = android.R.id.content }
-  }
-
-  override fun onCreate(savedInstanceState: Bundle?) {
-    // Read only the persisted setup marker and two saved integrity anchors.
-    // Do not run SDK/JDK discovery or permission enumeration on the launcher path.
-    val setupReady = traceStartupSection("StartupGate.readPersistedState") {
-      StartupStateStore.isSetupComplete(this)
-    }
-
-    traceStartupSection("MainActivity.superOnCreate") { super.onCreate(savedInstanceState) }
-
-    if (!setupReady) {
-      startActivity(Intent(this, OnboardingActivity::class.java))
-      finish()
-      return
-    }
-
-    // if (savedInstanceState == null) {
-    // supportFragmentManager
-    // .beginTransaction()
-    // .add(android.R.id.content, MainFragment(), "tag_main")
-    // .add(android.R.id.content, TemplateListFragment(), "tag_list")
-    // .add(android.R.id.content, TemplateDetailsFragment(), "tag_details")
-    // .commitNowAllowingStateLoss()
-    // }
-
-    viewModel.currentScreen.observe(this) { screen ->
-      if (screen == -1) return@observe
-
-      val fm = supportFragmentManager
-      val transaction = fm.beginTransaction()
-
-      var mainFrag = fm.findFragmentByTag("tag_main")
-      var listFrag = fm.findFragmentByTag("tag_list")
-      var detailsFrag = fm.findFragmentByTag("tag_details")
-
-      // 懒加载：仅在需要显示该 Fragment 时才进行实例化并添加
-      // 可选项优化方案：Navigation Component
-      if (screen == MainViewModel.SCREEN_MAIN && mainFrag == null) {
-        mainFrag = MainFragment()
-        transaction.add(android.R.id.content, mainFrag, "tag_main")
-      }
-      if (screen == MainViewModel.SCREEN_TEMPLATE_LIST && listFrag == null) {
-        listFrag = TemplateListFragment()
-        transaction.add(android.R.id.content, listFrag, "tag_list")
-      }
-      if (screen == MainViewModel.SCREEN_TEMPLATE_DETAILS && detailsFrag == null) {
-        detailsFrag = TemplateDetailsFragment()
-        transaction.add(android.R.id.content, detailsFrag, "tag_details")
-      }
-
-      mainFrag?.let {
-        if (screen == MainViewModel.SCREEN_MAIN) transaction.show(it) else transaction.hide(it)
-      }
-      listFrag?.let {
-        if (screen == MainViewModel.SCREEN_TEMPLATE_LIST) transaction.show(it)
-        else transaction.hide(it)
-      }
-      detailsFrag?.let {
-        if (screen == MainViewModel.SCREEN_TEMPLATE_DETAILS) transaction.show(it)
-        else transaction.hide(it)
-      }
-
-      transaction.commitAllowingStateLoss()
-
-      onBackPressedCallback.isEnabled = screen != MainViewModel.SCREEN_MAIN
-    }
-
-    lifecycleScope.launch {
-      viewModel.mainEvents.collect { event ->
-        when (event) {
-          is MainEvent.OpenProjectSuccess -> {
-            // Opening a project is not gated by optional toolchain discovery. The editor
-            // becomes interactive first; build/debug/language features bootstrap their
-            // own prerequisites when the corresponding feature is invoked.
-            val intent =
-                Intent(this@MainActivity, EditorActivityKt::class.java).apply {
-                  addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                  addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                }
-            startActivity(intent)
-          }
-          is MainEvent.ShowMessage -> {
-            if (event.isError) flashError(event.messageResId) else flashInfo(event.messageResId)
-          }
-          is MainEvent.RequestConfirmOpen -> askProjectOpenPermission(event.projectDir)
+        resolution.onSuccess { directory ->
+          callback?.invoke(directory)
+        }.onFailure { failure ->
+          flashError(
+            failure.message?.takeIf(String::isNotBlank)
+              ?: getString(ResourcesR.string.err_invalid_data_by_intent)
+          )
         }
       }
     }
 
-    traceStartupSection("MainActivity.lastProjectCheck") { viewModel.checkAndOpenLastProject() }
+  private val onBackPressedCallback =
+    object : OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() {
+        if (startupViewModel.uiState.value.destination != StartupDestination.IDE_HOME) {
+          isEnabled = false
+          onBackPressedDispatcher.onBackPressed()
+          isEnabled = true
+          return
+        }
+        if (viewModel.creatingProject.value == true) return
 
-    if (viewModel.currentScreen.value == -1 && viewModel.previousScreen == -1) {
-      viewModel.setScreen(MainViewModel.SCREEN_MAIN)
+        val current = viewModel.currentScreen.value ?: MainViewModel.SCREEN_MAIN
+        val newScreen = when (current) {
+          MainViewModel.SCREEN_TEMPLATE_DETAILS -> MainViewModel.SCREEN_TEMPLATE_LIST
+          MainViewModel.SCREEN_TEMPLATE_LIST -> MainViewModel.SCREEN_MAIN
+          else -> MainViewModel.SCREEN_MAIN
+        }
+
+        if (current != newScreen) {
+          viewModel.setScreen(newScreen)
+        } else {
+          isEnabled = false
+          onBackPressedDispatcher.onBackPressed()
+          isEnabled = true
+        }
+      }
+    }
+
+  override fun bindLayout(): View = FrameLayout(this).apply {
+    id = android.R.id.content
+  }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    val splashScreen = installSplashScreen()
+    super.onCreate(savedInstanceState)
+    splashScreen.setKeepOnScreenCondition {
+      startupViewModel.uiState.value.destination == StartupDestination.BOOTSTRAPPING
     }
 
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
+
+    setContent {
+      val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
+      MaterialTheme {
+        Surface(modifier = Modifier.fillMaxSize()) {
+          StartupRootScreen(
+            destination = startup.destination,
+            loading = { StartupLoadingScreen() },
+            onboarding = {
+              val hostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
+              OnboardingFlowScreen(
+                setupViewModel = setupViewModel,
+                terminalViewModel = terminalViewModel,
+                hostState = hostState,
+                onFinish = onboardingHostViewModel::completeSetup,
+                onExit = { finish() },
+                onClearCompletionError = onboardingHostViewModel::clearCompletionError,
+                onStepChanged = { step -> onboardingHostViewModel.updateStepProgress(step) },
+                onStepCompleted = { step ->
+                  onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
+                },
+                onToolchainOptionsConfirmed = onboardingHostViewModel::confirmToolchainSelection
+              )
+            },
+            ideHome = {
+              val mainViewModel = viewModel
+              val currentScreen by mainViewModel.currentScreen.observeAsState(MainViewModel.SCREEN_MAIN)
+              val homeScreen = remember(this, mainViewModel) {
+                MainHomeScreenState(
+                  activity = this,
+                  viewModel = mainViewModel,
+                  onPickDirectory = ::pickDirectory
+                )
+              }
+
+              LaunchedEffect(Unit) {
+                if (mainViewModel.currentScreen.value == -1) {
+                  mainViewModel.setScreen(MainViewModel.SCREEN_MAIN)
+                }
+                if (!didStartIdeHome) {
+                  didStartIdeHome = true
+                  withFrameNanos { }
+                  (application as? IDEApplication)?.startDeferredRuntime()
+                  mainViewModel.checkAndOpenLastProject()
+                }
+                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                  mainViewModel.mainEvents.collect { event ->
+                    when (event) {
+                      is MainEvent.OpenProjectSuccess -> {
+                        val intent = Intent(this@MainActivity, EditorActivityKt::class.java).apply {
+                          addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                          addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        }
+                        startActivity(intent)
+                      }
+                      is MainEvent.ShowMessage -> {
+                        if (event.isError) flashError(event.messageResId) else flashInfo(event.messageResId)
+                      }
+                      is MainEvent.RequestConfirmOpen -> askProjectOpenPermission(event.projectDir)
+                    }
+                  }
+                }
+              }
+
+              when (currentScreen) {
+                MainViewModel.SCREEN_MAIN -> homeScreen.Content()
+                MainViewModel.SCREEN_TEMPLATE_LIST -> {
+                  TemplateListScreen(
+                    mainViewModel = mainViewModel,
+                    onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_MAIN) },
+                  )
+                }
+                MainViewModel.SCREEN_TEMPLATE_DETAILS -> {
+                  TemplateDetailsScreen(
+                    mainViewModel = mainViewModel,
+                    onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_TEMPLATE_LIST) },
+                    onProjectCreated = { projectDir ->
+                      openProject(projectDir)
+                      flashSuccess(R.string.project_created_successfully)
+                    },
+                  )
+                }
+                else -> homeScreen.Content()
+              }
+            },
+            recovery = {
+              RecoveryScreen(
+                message = startup.initializationFailure
+                  ?: "安装状态或关键组件完整性验证失败。请重新执行环境检查与修复流程。",
+                onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery
+              )
+            },
+            migration = {
+              RecoveryScreen(
+                message = "安装状态需要迁移。请重新执行引导流程以建立当前版本所需的安装状态。",
+                onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery
+              )
+            }
+          )
+        }
+      }
+    }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
+      onboardingHostViewModel.validateAndNavigateIfReady()
+    }
+  }
+
+  private fun pickDirectory(onPicked: (File) -> Unit) {
+    directoryCallback = onPicked
+    try {
+      directoryPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+    } catch (failure: Exception) {
+      directoryCallback = null
+      flashError(getString(ResourcesR.string.msg_dir_picker_failed, failure.message))
+    }
   }
 
   private fun askProjectOpenPermission(root: File) {
     DialogUtils.newMaterialDialogBuilder(this)
-        .setTitle(R.string.title_confirm_open_project)
-        .setMessage(getString(R.string.msg_confirm_open_project, root.absolutePath))
-        .setCancelable(false)
-        .setPositiveButton(R.string.yes) { _, _ -> openProject(root) }
-        .setNegativeButton(R.string.no, null)
-        .show()
+      .setTitle(R.string.title_confirm_open_project)
+      .setMessage(getString(R.string.msg_confirm_open_project, root.absolutePath))
+      .setCancelable(false)
+      .setPositiveButton(R.string.yes) { _, _ -> openProject(root) }
+      .setNegativeButton(R.string.no, null)
+      .show()
   }
 
   fun openProject(root: File) {
     viewModel.openProject(this, root)
   }
 
-  override fun onDestroy() {
-    ITemplateProvider.getInstance().release()
-    super.onDestroy()
+  private companion object {
+    const val ANDROID_DOCUMENTS_AUTHORITY = "com.android.externalstorage.documents"
+    const val ANDROIDIDE_DOCUMENTS_AUTHORITY = "com.zerostudio.idea.documents"
   }
 }

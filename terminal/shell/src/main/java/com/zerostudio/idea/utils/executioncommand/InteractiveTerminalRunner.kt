@@ -27,6 +27,10 @@ import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
  *
  * @author android_zero
  */
+@Deprecated(
+    message = "Use RuntimeInteractiveTerminalRunner with an explicit RuntimeShellRequest; legacy TermuxSession execution is retained only for source migration.",
+    replaceWith = ReplaceWith("RuntimeInteractiveTerminalRunner(context)"),
+)
 class InteractiveTerminalRunner(
     private val context: Context,
     private val terminalClient: TerminalSessionClient,

@@ -10,7 +10,7 @@
 
 - :core:app:baselineprofile：独立 AndroidX Baseline Profile / Macrobenchmark 测试模块。
 - ZeroStudioBaselineProfile：从 Launcher 启动应用，采集真实启动热路径，并允许纳入 Startup Profile。
-- ZeroStudioStartupBenchmark：使用 StartupTimingMetric 对比无 Profile 与要求 Baseline Profile 的编译模式。
+- ZeroStudioStartupBenchmark：使用 StartupTimingMetric + FrameTimingMetric 测量冷启动（无 Profile / 要求 Baseline Profile）与温启动（无 Profile）。
 - IDEApplication：为 attachBaseContext、BaseApplication、Terminal Runtime、Locale、Koin、QuickJS、EventBus、Flow bridge、Theme、EditorColorScheme 添加稳定 Perfetto trace section。
 - MainActivity：为 Activity 基础初始化和最近项目检查添加 trace section。
 
@@ -40,6 +40,7 @@ Trace section 只暴露同步阶段的耗时边界，不会自动优化该阶段
 ## 指标解释
 
 - StartupTimingMetric 当前用于 TTID（Time To Initial Display）：系统启动流程到应用首帧显示。
+- FrameTimingMetric 记录启动期间的帧时长与帧超时，用于定位首屏期间的掉帧；不能只看平均值，应同时查看 p90/p95 与具体 Perfetto trace。
 - TTFD（Time To Fully Drawn）必须在主界面真正达到可交互状态后调用 reportFullyDrawn() 才能可靠测量。当前先不伪造 TTFD，也不把 startActivityAndWait() 返回时间当成 TTFD。
 - Perfetto trace 中的 App.* 和 MainActivity.* 区段用于分离 Application / Activity 同步执行成本。
 - Baseline Profile 只能减少启动热路径代码的解释执行/JIT 等成本；不能消除同步文件 I/O、目录扫描、子进程启动、Binder 等待、锁竞争、Provider 初始化或人为 Splash 等待。
@@ -60,23 +61,27 @@ Trace section 只暴露同步阶段的耗时边界，不会自动优化该阶段
 - 当前 Macrobenchmark 只报告 TTID；TTFD 需在主界面真实首屏完成点补充 reportFullyDrawn() 后再纳入。
 - CI 构建成功不能替代物理设备性能测量。
 
-## Launcher 路由与持久化环境就绪状态
+## Single-Activity Bootstrap Architecture
 
-启动路由已调整为由 MainActivity 直接承接 Launcher intent，不再创建 SplashActivity：
+The launcher and onboarding routing contract has been superseded by the single-Activity implementation on `feat/single-activity-startup-architecture`.
 
-- 已完成 Onboarding 的用户：MainActivity 读取一个 SharedPreferences completion marker、schema version，以及两个持久化环境锚点（精确的 JDK java executable 和 SDK component directory）。只执行固定数量的文件元数据/权限检查，不枚举 JDK 目录、不扫描 SDK 包目录、不遍历文件树。
-- 首次安装或 marker 缺失/过期/关键锚点失效：MainActivity 只负责启动 OnboardingActivity 并 finish；不会创建 ViewModel、扫描项目或启动主界面观察者。
-- Onboarding 完成时才执行完整 JDK/SDK 检查，并持久化 marker 和锚点。只有完整检查成功才允许进入 MainActivity。
-- 普通启动不再执行 Onboarding 的权限枚举。权限是可由用户在系统设置中随时撤销的动态授权，应在实际使用受保护功能时检查并引导授权，而不是每次启动都把用户送回 Onboarding。
-- OnboardingActivity 不再在每次 onResume 重复完整环境检查；用户显式完成引导、SDK 安装完成回调时才执行完整检查。
-- marker 带 schema version。未来改变最低工具链要求时递增 schema，令旧状态失效并重新执行必要检查。
-- `StartupStateStoreTest` 覆盖 marker 缺失、锚点存在、JDK/SDK 锚点丢失、schema 过期和显式失效。
+- `MainActivity` is the only Launcher Activity. `OnboardingActivity` is removed from the application manifest and source.
+- First install, interrupted onboarding, completed IDE startup and recovery are root destinations rendered inside MainActivity. No Activity-to-Activity onboarding transition is used.
+- The root destination is selected by a state-driven router. Navigation Compose is reserved for feature-internal navigation; it is not the source of truth for installation completion.
+- A versioned Preferences DataStore record owns installation phase, integrity version, failure details, onboarding page, completed workflow steps and confirmed toolchain selection.
+- Legacy SharedPreferences setup markers are read only during the one-time DataStore migration. Normal startup does not repeat SDK/JDK directory scans or full environment verification.
+- A completed installation is committed only after the onboarding workflow and final environment validation succeed. Future schema versions fail closed to Recovery; older supported schemas are migrated before routing.
+- The onboarding page index and confirmed toolchain choices are persisted. Process recreation restores the last committed step; background deployment state remains owned by its runtime service rather than by the Activity.
+- The root router does not recompose for every onboarding progress write. It changes only when the destination or recovery message changes; the onboarding ViewModel owns step-level UI state.
+- `MainViewModel`, recent-project checks and IDE event collection are created only after entering IDE Home. Onboarding ViewModels are created only while the onboarding destination is visible.
+- AndroidX SplashScreen is held only while lightweight installation metadata is resolved. Long-lived Flow Event infrastructure starts after the first Compose frame.
+- Permission revocation is checked when the protected feature is used or during an explicit recovery/verification operation, not by a full permission scan on every normal launch.
 
-### 启动路由约束
+### Startup routing constraints
 
-持久化 marker 不是永久信任凭据。它只缓存上次成功验证的结果；启动时检查两个精确锚点是否仍然存在且可用。完整 SDK inventory、JDK 目录枚举、权限清单和工具版本验证只在首次引导、工具链安装/修复或对应功能确实需要时执行。
+Persistent state is a cached record of the last successful installation workflow, not a permanent guarantee that all files still exist. Normal launch reads only the small state record and routes directly to IDE Home. Targeted component verification belongs to explicit repair, installation completion, or the feature that needs the component. A damaged or unsupported metadata record routes to Recovery rather than silently masquerading as a new installation.
 
-Android 的 Application.onCreate 必须在 Launcher Activity 创建之前完成。SplashActivity 无法并行等待 Application 启动；保留 Splash 中转只会在 Application 已完成后再增加一次 Activity 创建/切换。因此直接 MainActivity Launcher 是正确的结构简化，但 Application 内的同步工作仍需独立拆分和延迟。
+The `IDEDocumentsProvider` remains a lightweight provider: its `onCreate()` does not initialize IDE features. The app-level `TermuxRuntimePaths` provider is initialized from the application context; it publishes paths only and does not create or scan runtime directories.
 
 ## Environment staged preparation architecture
 

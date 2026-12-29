@@ -1,5 +1,8 @@
 # ZeroStudio 启动、环境与功能生命周期架构审查
 
+> **架构更新（2026-12-29）**：本文的目标架构审查基于历史 PR #652 分支，不应被视为当前实现状态。当前启动方案已经进一步收敛为 MainActivity 唯一 Launcher + state-driven root router；OnboardingActivity 已移除，安装状态由版本化 Preferences DataStore 持久化，步骤与工具链选项可恢复。旧文中关于同步 MainActivity 门禁、OnboardingActivity 生命周期和旧 SharedPreferences 状态的描述是历史基线。当前实现和待验证项见 [zero-studio-startup-benchmark.md](./zero-studio-startup-benchmark.md) 与 PR #678。
+
+
 > 审查对象：PR #652 分支 `perf/zerostudio-startup-baselineprofile`，HEAD `7a5ee0789b321376efe3c23dc1bbb0cde955f8db`。
 > 本文区分源码已确认的问题、目标架构与尚待动态验证的事项。静态审查不等于真机性能结论；没有 Perfetto/Macrobenchmark 证据的耗时一律不作推断。
 

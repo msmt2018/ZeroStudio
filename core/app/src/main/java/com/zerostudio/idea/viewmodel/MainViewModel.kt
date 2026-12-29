@@ -30,7 +30,9 @@ import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.templates.Template
 import com.zerostudio.idea.utils.RecentProjectsManager
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -75,6 +77,7 @@ class MainViewModel : ViewModel() {
   val mainEvents: SharedFlow<MainEvent> = _mainEvents.asSharedFlow()
 
   private var isOpeningProject = false
+  private val hasCheckedLastProject = AtomicBoolean(false)
 
   fun setScreen(screen: Int) {
     _previousScreen.set(_currentScreen.value ?: SCREEN_MAIN)
@@ -123,6 +126,8 @@ class MainViewModel : ViewModel() {
 
         // 通知主线程切换界面
         _mainEvents.emit(MainEvent.OpenProjectSuccess(root))
+      } catch (cancelled: CancellationException) {
+        throw cancelled
       } catch (e: Exception) {
         e.printStackTrace()
       } finally {
@@ -132,13 +137,14 @@ class MainViewModel : ViewModel() {
   }
 
   fun checkAndOpenLastProject() {
+    if (!hasCheckedLastProject.compareAndSet(false, true)) return
     if (!GeneralPreferences.autoOpenProjects) return
     val openedProject = GeneralPreferences.lastOpenedProject
     if (openedProject == GeneralPreferences.NO_OPENED_PROJECT || openedProject.isEmpty()) return
 
     viewModelScope.launch(Dispatchers.Default) {
       val project = File(openedProject)
-      val exists = withContext(Dispatchers.IO) { project.exists() }
+      val exists = withContext(Dispatchers.IO) { project.exists() && project.isDirectory }
 
       if (!exists) {
         _mainEvents.emit(

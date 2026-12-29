@@ -6,7 +6,9 @@ plugins {
 dependencies {
     implementation(libs.common.brotli.dec)
     testImplementation(libs.tests.junit)
-    testImplementation(libs.tests.robolectric)
+    androidTestImplementation(libs.tests.androidx.junit)
+    androidTestImplementation(libs.tests.androidx.test.core)
+    androidTestImplementation(libs.tests.androidx.test.runner)
 }
 
 android {
@@ -14,6 +16,7 @@ android {
 
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     compileOptions {
@@ -21,4 +24,3 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
-

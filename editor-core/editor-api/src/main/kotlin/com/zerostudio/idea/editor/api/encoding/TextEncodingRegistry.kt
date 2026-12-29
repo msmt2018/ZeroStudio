@@ -183,7 +183,7 @@ class CompositeTextEncodingRegistry(
         maximumBytesPerCharacter <= 1f -> TextEncodingFamily.LEGACY_SINGLE_BYTE
         else -> TextEncodingFamily.LEGACY_MULTIBYTE
       }
-      TextEncodingDescriptor(
+      descriptors[id] = TextEncodingDescriptor(
         id = id,
         displayName = id.canonicalName,
         aliases = aliases,
@@ -195,8 +195,8 @@ class CompositeTextEncodingRegistry(
       )
     }
 
-    charsetById = charsets.toMap()
-    descriptorById = descriptors
+    charsetById = usableCharsets.toMap()
+    descriptorById = descriptors.toMap()
     val mutableNames = linkedMapOf<String, MutableList<TextEncodingDescriptor>>()
     descriptors.values.forEach { descriptor ->
       (descriptor.aliases + descriptor.id.canonicalName).forEach { name ->
