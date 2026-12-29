@@ -176,6 +176,7 @@ class DeploymentService : Service() {
                 ?: throw IllegalArgumentException("Missing Rootfs architecture"),
             archiveUrl = bundle.getString(RuntimeIpcProtocol.KEY_ARCHIVE_URL)
                 ?: throw IllegalArgumentException("Missing Rootfs archive URL"),
+            checksumUrl = bundle.getString(RuntimeIpcProtocol.KEY_CHECKSUM_URL),
             expectedSha256 = bundle.getString(RuntimeIpcProtocol.KEY_EXPECTED_SHA256),
             installationDirectory = File(installationPath),
             backendId = bundle.getString(RuntimeIpcProtocol.KEY_BACKEND_ID) ?: "proot",
