@@ -10,6 +10,7 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -102,12 +103,12 @@ class RuntimeCommandRunnerTest {
         override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle =
             object : RuntimeCommandHandle {
                 override val commandId = result.commandId
-                override val output: Flow<RuntimeOutputEvent> = flowOf(
-                    *this@FakeExecutor.output.map { event ->
+                override val output: Flow<RuntimeOutputEvent> = flow {
+                    this@FakeExecutor.output.forEach { event ->
                         drainedEvents += 1
-                        event
-                    }.toTypedArray(),
-                )
+                        emit(event)
+                    }
+                }
                 override val result: Flow<RuntimeCommandResult> = flowOf(this@FakeExecutor.result)
                 override suspend fun cancel() = Unit
             }
