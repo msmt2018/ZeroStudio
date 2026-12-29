@@ -1,0 +1,248 @@
+package com.zerostudio.ai.agent.mcp
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.CoroutineContext
+
+/**
+ * Owns MCP connection lifetimes and exposes protocol operations without leaking SDK types
+ * into Agent Core. A concrete connector is responsible for MCP wire transport and handshake.
+ */
+class McpClientManager(
+    private val connector: McpProtocolConnector,
+    parentContext: CoroutineContext = Dispatchers.IO,
+    private val clock: () -> Long = System::currentTimeMillis,
+) : AutoCloseable {
+    private val scope = CoroutineScope(parentContext + SupervisorJob(parentContext[ kotlinx.coroutines.Job ]))
+    private val mutex = Mutex()
+    private val connections = LinkedHashMap<String, McpProtocolConnection>()
+    private val configs = LinkedHashMap<String, McpServerConfig>()
+    private val snapshots = MutableStateFlow<Map<String, McpServerSnapshot>>(emptyMap())
+    private var closed = false
+
+    val state: StateFlow<Map<String, McpServerSnapshot>> = snapshots.asStateFlow()
+
+    suspend fun reconcile(serverConfigs: List<McpServerConfig>) = mutex.withLock {
+        checkOpen()
+        require(serverConfigs.map { it.id }.distinct().size == serverConfigs.size) {
+            "MCP server configuration contains duplicate ids"
+        }
+        val incoming = serverConfigs.associateBy { it.id }
+        val removals = configs.values.filter { previous ->
+            val next = incoming[previous.id]
+            next == null || next != previous || !next.enabled
+        }
+        removals.forEach { disconnectLocked(it.id, publish = false) }
+        incoming.values.filter { it.enabled }.forEach { config ->
+            if (configs[config.id] != config || config.id !in connections) {
+                connectLocked(config)
+            }
+        }
+        incoming.values.filterNot { it.enabled }.forEach { config ->
+            configs[config.id] = config
+            publish(
+                McpServerSnapshot(
+                    config = config,
+                    phase = McpConnectionPhase.DISABLED,
+                    updatedAtEpochMillis = clock(),
+                )
+            )
+        }
+        val removedIds = configs.keys - incoming.keys
+        removedIds.forEach { configs.remove(it) }
+        publishAll()
+    }
+
+    suspend fun connect(config: McpServerConfig) = mutex.withLock {
+        checkOpen()
+        require(config.enabled) { "Cannot connect a disabled MCP server" }
+        disconnectLocked(config.id, publish = false)
+        connectLocked(config)
+        publishAll()
+    }
+
+    suspend fun disconnect(serverId: String) = mutex.withLock {
+        checkOpen()
+        disconnectLocked(serverId, publish = true)
+    }
+
+    suspend fun refresh(serverId: String) = mutex.withLock {
+        checkOpen()
+        val connection = requireConnection(serverId)
+        val config = configs.getValue(serverId)
+        publish(snapshotOf(config, McpConnectionPhase.INITIALIZING))
+        try {
+            val tools = connection.listTools()
+            val resources = connection.listResources()
+            val prompts = connection.listPrompts()
+            val current = snapshots.value[serverId]
+            publish(
+                McpServerSnapshot(
+                    config = config,
+                    phase = McpConnectionPhase.READY,
+                    identity = current?.identity,
+                    tools = tools,
+                    resources = resources,
+                    prompts = prompts,
+                    updatedAtEpochMillis = clock(),
+                )
+            )
+        } catch (failure: Throwable) {
+            rethrowCancellation(failure)
+            publish(snapshotOf(config, McpConnectionPhase.FAILED, errorMessage(failure)))
+            throw failure
+        }
+    }
+
+    suspend fun callTool(serverId: String, toolName: String, arguments: JsonObject): McpToolCallResult {
+        val connection = connectionForOperation(serverId)
+        return connection.callTool(toolName, arguments)
+    }
+
+    suspend fun readResource(serverId: String, uri: String): McpResourceReadResult {
+        val connection = connectionForOperation(serverId)
+        return connection.readResource(uri)
+    }
+
+    suspend fun getPrompt(
+        serverId: String,
+        promptName: String,
+        arguments: JsonObject = JsonObject(emptyMap()),
+    ): McpPromptResult {
+        val connection = connectionForOperation(serverId)
+        return connection.getPrompt(promptName, arguments)
+    }
+
+    private suspend fun connectionForOperation(serverId: String): McpProtocolConnection =
+        mutex.withLock {
+            checkOpen()
+            requireConnection(serverId)
+        }
+
+    private suspend fun connectLocked(config: McpServerConfig) {
+        configs[config.id] = config
+        publish(snapshotOf(config, McpConnectionPhase.CONNECTING))
+        var connection: McpProtocolConnection? = null
+        try {
+            connection = connector.connect(config)
+            publish(snapshotOf(config, McpConnectionPhase.INITIALIZING))
+            val identity = connection.initialize()
+            val tools = connection.listTools()
+            val resources = connection.listResources()
+            val prompts = connection.listPrompts()
+            connections[config.id] = connection
+            publish(
+                McpServerSnapshot(
+                    config = config,
+                    phase = McpConnectionPhase.READY,
+                    identity = identity,
+                    tools = tools,
+                    resources = resources,
+                    prompts = prompts,
+                    updatedAtEpochMillis = clock(),
+                )
+            )
+        } catch (failure: Throwable) {
+            rethrowCancellation(failure)
+            runCatching { connection?.close() }
+            publish(snapshotOf(config, McpConnectionPhase.FAILED, errorMessage(failure)))
+            throw failure
+        }
+    }
+
+    private suspend fun disconnectLocked(serverId: String, publish: Boolean) {
+        val previousConfig = configs.remove(serverId)
+        val connection = connections.remove(serverId)
+        if (previousConfig != null && publish) {
+            publish(snapshotOf(previousConfig, McpConnectionPhase.CLOSING))
+        }
+        try {
+            connection?.close()
+        } finally {
+            if (previousConfig != null && publish) {
+                this.publish(snapshotOf(previousConfig, McpConnectionPhase.DISCONNECTED))
+            } else if (previousConfig != null) {
+                snapshots.value = snapshots.value - serverId
+            }
+        }
+    }
+
+    private fun requireConnection(serverId: String): McpProtocolConnection =
+        connections[serverId] ?: error("MCP server '$serverId' is not connected")
+
+    private fun snapshotOf(
+        config: McpServerConfig,
+        phase: McpConnectionPhase,
+        error: String? = null,
+    ) = McpServerSnapshot(
+        config = config,
+        phase = phase,
+        lastError = error,
+        updatedAtEpochMillis = clock(),
+    )
+
+    private fun publish(snapshot: McpServerSnapshot) {
+        snapshots.value = snapshots.value + (snapshot.config.id to snapshot)
+    }
+
+    private fun publishAll() {
+        snapshots.value = snapshots.value.toMap()
+    }
+
+    private fun checkOpen() {
+        check(!closed) { "MCP client manager is closed" }
+    }
+
+    private suspend fun rethrowCancellation(failure: Throwable) {
+        if (failure is CancellationException) throw failure
+        currentCoroutineContext().ensureActive()
+    }
+
+    private fun errorMessage(failure: Throwable): String =
+        failure.message?.takeIf { it.isNotBlank() } ?: failure::class.java.name
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        scope.cancel()
+        val active = connections.values.toList()
+        connections.clear()
+        configs.clear()
+        snapshots.value = emptyMap()
+        active.forEach { connection ->
+            // Connection close is suspending; close() only cancels the manager-owned scope.
+            // Call closeAndJoin() from lifecycle owners that need deterministic transport teardown.
+            runCatching { connection.hashCode() }
+        }
+    }
+
+    suspend fun closeAndJoin() = mutex.withLock {
+        if (closed && connections.isEmpty()) return@withLock
+        closed = true
+        val active = connections.values.toList()
+        connections.clear()
+        configs.clear()
+        snapshots.value = emptyMap()
+        var firstFailure: Throwable? = null
+        active.forEach { connection ->
+            try {
+                connection.close()
+            } catch (failure: Throwable) {
+                rethrowCancellation(failure)
+                if (firstFailure == null) firstFailure = failure
+            }
+        }
+        scope.cancel()
+        firstFailure?.let { throw it }
+    }
+}
