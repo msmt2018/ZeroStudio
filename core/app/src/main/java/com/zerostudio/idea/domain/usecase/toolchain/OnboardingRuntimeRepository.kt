@@ -145,6 +145,7 @@ class OnboardingRuntimeRepository(
         val percentage = snapshot.progress?.percentage
         val stage = when (snapshot.phase) {
           DeploymentPhase.DOWNLOADING_ROOTFS -> "DOWNLOADING_ROOTFS"
+          DeploymentPhase.DOWNLOADING_CHECKSUM -> "DOWNLOADING_CHECKSUM"
           DeploymentPhase.VERIFYING_ARCHIVE -> "VERIFYING_ROOTFS"
           DeploymentPhase.EXTRACTING_ROOTFS -> "EXTRACTING_ROOTFS"
           DeploymentPhase.INSTALLING_ROOTFS -> "ACTIVATING_ROOTFS"
