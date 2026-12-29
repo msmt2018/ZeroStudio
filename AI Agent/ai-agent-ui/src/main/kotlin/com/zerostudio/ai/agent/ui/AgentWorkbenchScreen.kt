@@ -57,7 +57,7 @@ fun AgentWorkbenchScreen(
     onThinkingDepthChange: (AgentThinkingDepth) -> Unit,
     onSend: () -> Unit,
     onCollapseEditor: () -> Unit,
-    onApprovalDecision: ((approvalId: String, approved: Boolean) -> Unit)? = null,
+    onApprovalDecision: ((approvalId: String, approved: Boolean, invocationDigest: String) -> Unit)? = null,
     onReloadSnapshot: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -444,7 +444,7 @@ private fun PlanPanel(steps: List<com.zerostudio.ai.agent.api.AgentPlanStep>) {
 @Composable
 private fun ApprovalPanel(
     approvals: List<AgentWorkbenchApproval>,
-    onApprovalDecision: ((approvalId: String, approved: Boolean) -> Unit)?,
+    onApprovalDecision: ((approvalId: String, approved: Boolean, invocationDigest: String) -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space8)) {
         Text("Approval required · ${approvals.size}", style = MaterialTheme.typography.labelLarge)
@@ -459,16 +459,21 @@ private fun ApprovalPanel(
                 ) {
                     Text(approval.summary, style = MaterialTheme.typography.bodyMedium)
                     Text(
+                        "Approval digest: " + approval.invocationDigest,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
                         approval.toolId,
                         style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (onApprovalDecision != null) {
                         Row(horizontalArrangement = Arrangement.spacedBy(AgentWorkbenchDimensions.space8)) {
-                            TextButton(onClick = { onApprovalDecision(approval.approvalId, false) }) {
+                            TextButton(onClick = { onApprovalDecision(approval.approvalId, false, approval.invocationDigest) }) {
                                 Text("Deny")
                             }
-                            Button(onClick = { onApprovalDecision(approval.approvalId, true) }) {
+                            Button(onClick = { onApprovalDecision(approval.approvalId, true, approval.invocationDigest) }) {
                                 Text("Approve")
                             }
                         }
