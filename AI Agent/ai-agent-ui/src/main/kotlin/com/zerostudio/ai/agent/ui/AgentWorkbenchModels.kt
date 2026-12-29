@@ -46,6 +46,7 @@ data class AgentWorkbenchApproval(
     val toolId: String,
     val summary: String,
     val expiresAtEpochMillis: Long,
+    val invocationDigest: String = "",
 )
 
 enum class AgentWorkbenchToolPhase {
