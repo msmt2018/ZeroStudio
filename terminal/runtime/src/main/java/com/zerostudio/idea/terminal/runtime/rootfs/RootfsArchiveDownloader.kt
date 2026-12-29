@@ -70,6 +70,8 @@ data class RootfsArchiveDownload(
  * If-Range prevents bytes from different remote representations being joined.
  */
 interface RootfsArchiveTransfer {
+    fun cleanup(archiveUrl: String, checksumUrl: String?) = Unit
+
     fun downloadAndVerify(
         archiveUrl: String,
         checksumUrl: String?,
@@ -210,6 +212,23 @@ class RootfsArchiveDownloader(
             checksumManifest = manifest,
             checksumState = checksumState,
         )
+    }
+
+    override fun cleanup(archiveUrl: String, checksumUrl: String?) {
+        val sourceKey = sha256(archiveUrl.toByteArray(Charsets.UTF_8)).take(32)
+        val checksumSource = checksumUrl?.takeIf(String::isNotBlank) ?: deriveChecksumUrl(archiveUrl)
+        val checksumKey = sha256(checksumSource.toByteArray(Charsets.UTF_8)).take(32)
+        listOf(
+            "rootfs-$sourceKey.archive",
+            "rootfs-$sourceKey.archive.part",
+            "rootfs-$sourceKey.archive.properties",
+            "rootfs-$sourceKey.archive.complete",
+            "rootfs-$sourceKey.archive.properties.tmp",
+            "rootfs-$sourceKey-$checksumKey.SHA256SUMS",
+            "rootfs-$sourceKey-$checksumKey.SHA256SUMS.part",
+            "rootfs-$sourceKey-$checksumKey.SHA256SUMS.missing",
+            "rootfs-$sourceKey-$checksumKey.SHA256SUMS.missing.tmp",
+        ).forEach { File(workspaceDirectory, it).delete() }
     }
 
     private fun downloadFile(
