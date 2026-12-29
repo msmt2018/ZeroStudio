@@ -184,9 +184,9 @@ class RuntimeRootfsPatcher {
         try {
             Os.chmod(directory.absolutePath, mode)
         } catch (_: Exception) {
-            directory.setReadable(true, mode and 0x4 != 0)
-            directory.setWritable(true, mode and 0x2 != 0)
-            directory.setExecutable(true, mode and 0x1 != 0)
+            directory.setReadable(mode and 0x124 != 0, false)
+            directory.setWritable(mode and 0x92 != 0, false)
+            directory.setExecutable(mode and 0x49 != 0, false)
         }
     }
 
