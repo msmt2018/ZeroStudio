@@ -5,7 +5,7 @@ on:
     branches:
       - feat/ai-agent-platform
     paths:
-      - "AI Agent/**"
+      - "ai-agent/**"
       - "core/app/**"
       - "core/projects/**"
       - "gradle/**"
@@ -17,7 +17,7 @@ on:
     branches:
       - main
     paths:
-      - "AI Agent/**"
+      - "ai-agent/**"
       - "core/app/**"
       - "core/projects/**"
       - "gradle/**"
@@ -142,31 +142,31 @@ jobs:
         with:
           name: ai-agent-runtime-test-reports
           path: |
-            AI Agent/ai-agent-api/build/reports/tests/
-            AI Agent/ai-agent-mcp/build/reports/tests/
-            AI Agent/ai-agent-runtime/build/reports/tests/
-            AI Agent/ai-agent-planner/build/reports/tests/
-            AI Agent/ai-agent-storage-android/build/reports/tests/
-            AI Agent/ai-agent-application/build/reports/tests/
-            AI Agent/ai-agent-ui/build/reports/tests/
-            AI Agent/ai-chat-model/build/reports/tests/
-            AI Agent/ai-chat-runtime/build/reports/tests/
-            AI Agent/ai-chat-provider-openai/build/reports/tests/
-            AI Agent/ai-chat-provider-anthropic/build/reports/tests/
-            AI Agent/ai-chat-provider-gemini/build/reports/tests/
-            AI Agent/ai-chat-provider-vertex/build/reports/tests/
-            AI Agent/ai-agent-api/build/test-results/
-            AI Agent/ai-agent-mcp/build/test-results/
-            AI Agent/ai-agent-runtime/build/test-results/
-            AI Agent/ai-agent-planner/build/test-results/
-            AI Agent/ai-agent-storage-android/build/test-results/
-            AI Agent/ai-agent-application/build/test-results/
-            AI Agent/ai-agent-ui/build/test-results/
-            AI Agent/ai-chat-model/build/test-results/
-            AI Agent/ai-chat-runtime/build/test-results/
-            AI Agent/ai-chat-provider-openai/build/test-results/
-            AI Agent/ai-chat-provider-anthropic/build/test-results/
-            AI Agent/ai-chat-provider-gemini/build/test-results/
-            AI Agent/ai-chat-provider-vertex/build/test-results/
+            ai-agent/api/build/reports/tests/
+            ai-agent/mcp/build/reports/tests/
+            ai-agent/agent-runtime/build/reports/tests/
+            ai-agent/planner/build/reports/tests/
+            ai-agent/agent-storage-android/build/reports/tests/
+            ai-agent/application/build/reports/tests/
+            ai-agent/ui/build/reports/tests/
+            ai-agent/chat-model/build/reports/tests/
+            ai-agent/chat-runtime/build/reports/tests/
+            ai-agent/chat-provider-openai/build/reports/tests/
+            ai-agent/chat-provider-anthropic/build/reports/tests/
+            ai-agent/chat-provider-gemini/build/reports/tests/
+            ai-agent/chat-provider-vertex/build/reports/tests/
+            ai-agent/api/build/test-results/
+            ai-agent/mcp/build/test-results/
+            ai-agent/agent-runtime/build/test-results/
+            ai-agent/planner/build/test-results/
+            ai-agent/agent-storage-android/build/test-results/
+            ai-agent/application/build/test-results/
+            ai-agent/ui/build/test-results/
+            ai-agent/chat-model/build/test-results/
+            ai-agent/chat-runtime/build/test-results/
+            ai-agent/chat-provider-openai/build/test-results/
+            ai-agent/chat-provider-anthropic/build/test-results/
+            ai-agent/chat-provider-gemini/build/test-results/
+            ai-agent/chat-provider-vertex/build/test-results/
           if-no-files-found: warn
           retention-days: 14
