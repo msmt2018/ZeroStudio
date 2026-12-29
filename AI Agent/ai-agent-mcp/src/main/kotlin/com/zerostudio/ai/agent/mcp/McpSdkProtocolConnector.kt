@@ -68,6 +68,7 @@ fun interface McpCredentialResolver {
  */
 class McpSdkProtocolConnector(
     private val credentialResolver: McpCredentialResolver = McpCredentialResolver { null },
+    private val stdioCommandPolicy: McpStdioCommandPolicy = McpStdioCommandPolicy { _, _ -> false },
     private val clientName: String = "ZeroStudio",
     private val clientVersion: String = "1.0.0",
 ) : McpProtocolConnector {
@@ -131,6 +132,9 @@ class McpSdkProtocolConnector(
                 McpTransportKind.STDIO -> {
                     require(authorizationValue == null && config.headers.isEmpty()) {
                         "HTTP headers and credential references are not valid for STDIO MCP servers"
+                    }
+                    require(stdioCommandPolicy.isAllowed(config.endpoint, config.commandArguments)) {
+                        "MCP STDIO executable is not allowed by the host command policy"
                     }
                     val command = buildList {
                         add(config.endpoint)
