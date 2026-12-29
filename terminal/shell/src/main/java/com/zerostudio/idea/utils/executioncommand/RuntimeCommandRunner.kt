@@ -8,13 +8,11 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
 import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
 import java.io.ByteArrayOutputStream
-import java.io.Closeable
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.cancelAndJoin
@@ -127,51 +125,5 @@ class RuntimeCommandRunner(
     companion object {
         const val DEFAULT_MAX_COLLECTED_OUTPUT_BYTES = 8L * 1024L * 1024L
         const val MAX_OUTPUT_LIMIT_BYTES = 1024L * 1024L * 1024L
-    }
-}
-
-/**
- * Adapter from the Android Messenger client to the Runtime command executor
- * contract. It deliberately does not create a second process/session owner.
- */
-class TerminalRuntimeCommandExecutor(
-    private val client: com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeClient,
-) : RuntimeCommandExecutor, Closeable {
-    override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle {
-        val runtimeCommandId = com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId(
-            client.executeCommand(request),
-        )
-        return object : RuntimeCommandHandle {
-            override val commandId = runtimeCommandId
-            override val output: Flow<com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent> =
-                client.observeCommandOutput(runtimeCommandId)
-
-            override val result: Flow<RuntimeCommandResult> =
-                client.observeCommandResult(runtimeCommandId)
-
-            override suspend fun cancel() {
-                client.cancelCommand(runtimeCommandId.value)
-            }
-        }
-    }
-
-    override suspend fun cancel(
-        commandId: com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId,
-    ) {
-        client.cancelCommand(commandId.value)
-    }
-
-    override fun observeOutput(
-        commandId: com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId,
-    ): Flow<com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent> =
-        client.observeCommandOutput(commandId)
-
-    override fun observeResult(
-        commandId: com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId,
-    ): Flow<RuntimeCommandResult> =
-        client.observeCommandResult(commandId)
-
-    override fun close() {
-        client.close()
     }
 }
