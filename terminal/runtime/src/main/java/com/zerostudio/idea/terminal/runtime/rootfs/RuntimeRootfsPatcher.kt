@@ -59,6 +59,11 @@ class RuntimeRootfsPatcher {
 
     private fun ensureHosts(etcDir: File, hostname: String) {
         val hosts = File(etcDir, "hosts")
+        // Match terminal:app's host bootstrap behavior: never follow an
+        // archive-provided absolute /etc/hosts symlink outside the Rootfs.
+        if (Files.isSymbolicLink(hosts.toPath())) {
+            Files.delete(hosts.toPath())
+        }
         val lines = if (hosts.isFile) hosts.readLines() else emptyList()
         val hasIpv4Localhost = lines.any { line ->
             val normalized = line.substringBefore('#').trim().split(WHITESPACE_REGEX)
