@@ -91,6 +91,10 @@ fun TerminalProductScreen(
                         selectedSession?.let { controller.closeSession(it.id) }
                         true
                     }
+                    ctrl && key.keyCode == AndroidKeyEvent.KEYCODE_TAB -> {
+                        controller.selectAdjacentSession(if (shift) -1 else 1)
+                        true
+                    }
                     ctrl && key.keyCode == AndroidKeyEvent.KEYCODE_C && selectedSession != null -> {
                         sendBytes(selectedSession.attachment.terminalSession, byteArrayOf(0x03))
                         true
