@@ -11,6 +11,7 @@ import com.zerostudio.ai.agent.api.AgentToolRisk
 import com.zerostudio.idea.projects.IProjectManager
 import com.zerostudio.idea.projects.IWorkspace
 import com.zerostudio.idea.projects.WorkspaceFileAccessLimits
+import com.zerostudio.idea.projects.WorkspaceFileAccessException
 import java.io.IOException
 import java.nio.file.Path
 import java.util.Locale
@@ -84,6 +85,8 @@ class ProjectModelWorkspaceAgentTools(
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (failure: WorkspaceFileAccessException) {
+                failure(failure.code.name)
             } catch (failure: SecurityException) {
                 failure("PROJECT_ACCESS_DENIED")
             } catch (failure: IOException) {
