@@ -3,6 +3,8 @@ package com.zerostudio.ai.agent.mcp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
@@ -23,7 +25,7 @@ class McpClientManager(
     parentContext: CoroutineContext = Dispatchers.IO,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : AutoCloseable {
-    private val scope = CoroutineScope(parentContext + SupervisorJob(parentContext[ kotlinx.coroutines.Job ]))
+    private val scope = CoroutineScope(parentContext + SupervisorJob(parentContext[Job]))
     private val mutex = Mutex()
     private val connections = LinkedHashMap<String, McpProtocolConnection>()
     private val configs = LinkedHashMap<String, McpServerConfig>()
@@ -213,16 +215,10 @@ class McpClientManager(
 
     override fun close() {
         if (closed) return
-        closed = true
-        scope.cancel()
-        val active = connections.values.toList()
-        connections.clear()
-        configs.clear()
-        snapshots.value = emptyMap()
-        active.forEach { connection ->
-            // Connection close is suspending; close() only cancels the manager-owned scope.
-            // Call closeAndJoin() from lifecycle owners that need deterministic transport teardown.
-            runCatching { connection.hashCode() }
+        // AutoCloseable cannot suspend. Schedule deterministic transport teardown on the
+        // manager-owned scope; lifecycle owners should prefer closeAndJoin() and await it.
+        scope.launch {
+            closeAndJoin()
         }
     }
 
