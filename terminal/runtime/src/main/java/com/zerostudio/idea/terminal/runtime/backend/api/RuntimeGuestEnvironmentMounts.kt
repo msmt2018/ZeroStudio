@@ -27,6 +27,9 @@ object RuntimeGuestEnvironmentMounts {
 
         val developmentEnvironment = File(appPrefix, "dev-environment")
         ensureDirectory(developmentEnvironment, appPrefix)
+        listOf("bin", "android-sdk", "sdkman", "rustup", "cargo", "env.d").forEach { name ->
+            ensureDirectory(File(developmentEnvironment, name), developmentEnvironment)
+        }
         ensureActivationScript(developmentEnvironment)
         val definitions = listOf(
             File(files, "usr") to "prefix/usr",
@@ -82,7 +85,7 @@ object RuntimeGuestEnvironmentMounts {
                 ).joinToString("\n"),
             )
             try {
-                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                Files.move(temporary.toPath(), target.toPath())
             } catch (_: java.nio.file.FileAlreadyExistsException) {
                 // Another session initialized the same shared environment first.
             }
