@@ -25,7 +25,17 @@ on:
       - editor-core/**
       - .github/workflows/build-apk.yml
       - core/common/**
-      - terminal/**
+      - terminal/am/**
+      - terminal/components/**
+      - terminal/emulator/**
+      - terminal/emulator-adapter/**
+      - terminal/proot/**
+      - terminal/runtime/**
+      - terminal/shared/**
+      - terminal/shell/**
+      - terminal/standalone/**
+      - terminal/ui/**
+      - terminal/view/**
       - build-logic/**
       - gradle/**
       - settings.gradle.kts
