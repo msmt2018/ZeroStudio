@@ -58,7 +58,7 @@ class WorkspaceFileAccessTest {
     val root = Files.createTempDirectory("workspace-access")
     try {
       Files.createDirectories(root.resolve("config"))
-      Files.writeString(root.resolve("config/settings.toml"), "theme = \"dark\"\neditor = \"zero\"")
+      Files.writeString(root.resolve("config/settings.toml"), "theme = \"dark\"\nproject = \"ZeroStudio\"")
       Files.writeString(root.resolve("notes.md"), "ZeroStudio workspace")
 
       val result = access(root).searchText(
