@@ -86,7 +86,7 @@ private class McpAgentTool(
     private val remote: McpRemoteTool,
 ) : AgentTool {
     override val descriptor: AgentToolDescriptor = AgentToolDescriptor(
-        id = AgentToolId("mcp.${stableId(server.id)}.${remote.name}"),
+        id = AgentToolId("mcp.${stableId(server.id)}.${stableId(remote.name)}"),
         version = "1",
         title = "${server.displayName}: ${remote.name}",
         description = remote.description?.takeIf { it.isNotBlank() }
@@ -109,10 +109,19 @@ private class McpAgentTool(
             "MCP invocation workspace does not match its execution context"
         }
         val result = manager.callTool(server.id, remote.name, invocation.arguments)
+        val completeContent = result.content.joinToString(separator = "\n") { it.toString() }
+        val completeBytes = completeContent.toByteArray(Charsets.UTF_8)
+        val truncated = completeBytes.size > MAX_OUTPUT_BYTES
+        val boundedContent = if (truncated) {
+            String(completeBytes.copyOf(MAX_OUTPUT_BYTES), Charsets.UTF_8)
+        } else {
+            completeContent
+        }
         return AgentToolResult(
             isError = result.isError,
-            content = result.content.joinToString(separator = "\n") { it.toString() },
+            content = boundedContent,
             structuredContent = result.structuredContent ?: JsonObject(emptyMap()),
+            truncated = truncated,
         )
     }
 }
@@ -127,6 +136,8 @@ private fun normalizedSchema(schema: JsonObject): JsonObject {
         schema.forEach { (key, value) -> put(key, value) }
     }
 }
+
+private const val MAX_OUTPUT_BYTES = 1024 * 1024
 
 private fun stableId(value: String): String =
     MessageDigest.getInstance("SHA-256")
