@@ -32,6 +32,7 @@ class RuntimeRootfsArchiveInstaller(
         backendId: String,
         architecture: String,
         rootAccessConfirmed: Boolean,
+        verifyRootfs: (File) -> Unit = {},
     ) {
         val archiveUrl = validateArchiveUrl(url)
         val workspace = File(deploymentWorkspaceDirectory, root)
@@ -117,6 +118,7 @@ class RuntimeRootfsArchiveInstaller(
                 validateRootfsLayout(linuxDir)
                 initializeRootfs(root, linuxDir, backendId, architecture, rootAccessConfirmed, onProgress)
                 validateRootfsLayout(linuxDir)
+                verifyRootfs(linuxDir)
                 writeActivationState(activationMarker, "COMMITTED")
                 installationCommitted = true
             } catch (failure: Throwable) {
