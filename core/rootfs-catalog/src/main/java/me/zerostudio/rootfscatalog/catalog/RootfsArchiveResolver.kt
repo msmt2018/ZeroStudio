@@ -71,8 +71,8 @@ object RootfsArchiveResolver {
                 "ubuntu-base" in parts &&
                 (fileName.endsWith(".tar.gz", true) || fileName.endsWith(".tgz", true)) -> {
                 val index = parts.indexOf("ubuntu-base")
-                release = if (parts.getOrNull(index + 1) == "releases") parts.getOrNull(index + 2)
-                else parts.getOrNull(index + 1)
+                release = (if (parts.getOrNull(index + 1) == "releases") parts.getOrNull(index + 2)
+                else parts.getOrNull(index + 1)) ?: return null
                 distribution = "ubuntu"
                 profile = "minimal"
                 format = if (fileName.endsWith(".tgz", true)) "tgz" else "tar.gz"
@@ -81,8 +81,8 @@ object RootfsArchiveResolver {
                 "wsl" in parts &&
                 (fileName.endsWith(".rootfs.tar.gz", true) || fileName.endsWith(".wsl", true)) -> {
                 val index = parts.indexOf("wsl")
-                release = if (parts.getOrNull(index + 1) == "releases") parts.getOrNull(index + 2)
-                else parts.getOrNull(index + 1)
+                release = (if (parts.getOrNull(index + 1) == "releases") parts.getOrNull(index + 2)
+                else parts.getOrNull(index + 1)) ?: return null
                 distribution = "ubuntu"
                 profile = "standard"
                 format = if (fileName.endsWith(".wsl", true)) "wsl" else "tar.gz"
@@ -91,7 +91,7 @@ object RootfsArchiveResolver {
                 "debian" in parts &&
                 fileName == "rootfs.tar.xz" -> {
                 val index = parts.indexOf("debian")
-                release = parts.getOrNull(index + 1)
+                release = parts.getOrNull(index + 1) ?: return null
                 profile = parts.getOrNull(index + 3)?.takeIf { it == "default" || it == "cloud" } ?: return null
                 distribution = "debian"
                 format = "tar.xz"
