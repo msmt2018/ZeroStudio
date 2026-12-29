@@ -108,6 +108,10 @@ class McpAgentToolBindingTest {
         override suspend fun readResource(uri: String) =
             McpResourceReadResult(contents = emptyList())
 
+        override suspend fun subscribeResource(uri: String) = Unit
+
+        override suspend fun unsubscribeResource(uri: String) = Unit
+
         override suspend fun listPrompts() = emptyList<McpRemotePrompt>()
 
         override suspend fun getPrompt(name: String, arguments: JsonObject) =
