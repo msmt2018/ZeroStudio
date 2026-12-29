@@ -277,6 +277,8 @@ class RuntimeExternalTerminalSessionAdapter(
                             exitDelivered = true
                             runCatching { outputWriter.close() }
                             terminalSession.finishExternalSession(event.exitCode)
+                            scope.launch { cleanup(stopRemote = false) }
+                            return@collect
                         }
                         is TerminalRuntimeEvent.StateChanged -> {
                             val phase = event.snapshot.phase
@@ -284,12 +286,16 @@ class RuntimeExternalTerminalSessionAdapter(
                                 exitDelivered = true
                                 runCatching { outputWriter.close() }
                                 terminalSession.finishExternalSession(event.snapshot.exitCode ?: -1)
+                                scope.launch { cleanup(stopRemote = false) }
+                                return@collect
                             }
                         }
                         is TerminalRuntimeEvent.Disconnected -> {
                             exitDelivered = true
                             runCatching { outputWriter.close() }
                             terminalSession.finishExternalSession(125)
+                            scope.launch { cleanup(stopRemote = true) }
+                            return@collect
                         }
                         is TerminalRuntimeEvent.CommandOutput,
                         is TerminalRuntimeEvent.CommandCompleted -> Unit
@@ -298,11 +304,15 @@ class RuntimeExternalTerminalSessionAdapter(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Throwable) {
-                if (!closed.get()) runCatching { terminalSession.finishExternalSession(125) }
+                if (!closed.get()) {
+                    runCatching { terminalSession.finishExternalSession(125) }
+                    scope.launch { cleanup(stopRemote = true) }
+                }
             } finally {
                 runCatching { outputWriter.close() }
                 if (!exitDelivered && !closed.get()) {
                     runCatching { terminalSession.finishExternalSession(-1) }
+                    scope.launch { cleanup(stopRemote = true) }
                 }
             }
         }
