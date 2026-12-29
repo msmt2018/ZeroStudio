@@ -61,26 +61,22 @@ class RootfsIntegrityVerifier {
                 "lib64/ld-linux-aarch64.so.1",
                 "lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
                 "usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1",
-                "lib/ld-musl-aarch64.so.1",
             )
             40 -> listOf(
                 "lib/ld-linux-armhf.so.3",
                 "lib/arm-linux-gnueabihf/ld-linux-armhf.so.3",
                 "usr/lib/arm-linux-gnueabihf/ld-linux-armhf.so.3",
                 "lib/ld-linux.so.3",
-                "lib/ld-musl-armhf.so.1",
             )
             62 -> listOf(
                 "lib64/ld-linux-x86-64.so.2",
                 "lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
                 "usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
-                "lib/ld-musl-x86_64.so.1",
             )
             else -> listOf(
                 "lib/ld-linux.so.2",
                 "lib/i386-linux-gnu/ld-linux.so.2",
                 "usr/lib/i386-linux-gnu/ld-linux.so.2",
-                "lib/ld-musl-i386.so.1",
             )
         }
         val loader = loaderCandidates.firstNotNullOfOrNull { relative ->
