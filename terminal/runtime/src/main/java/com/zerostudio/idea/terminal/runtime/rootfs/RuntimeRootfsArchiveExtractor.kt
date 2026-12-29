@@ -170,41 +170,67 @@ internal class RuntimeRootfsArchiveExtractor {
         root: File,
         links: MutableList<PendingHardLink>,
     ) {
-        var unresolved = links.toList()
-        while (unresolved.isNotEmpty()) {
+        if (links.isEmpty()) return
+
+        val pendingBySource = links
+            .groupBy(PendingHardLink::sourcePath)
+            .mapValuesTo(linkedMapOf()) { (_, pending) -> pending.toMutableList() }
+        val resolvableSources = java.util.ArrayDeque<String>()
+
+        pendingBySource.keys.forEach { sourcePath ->
             checkInterrupted()
-            var resolvedAny = false
-            val remaining = mutableListOf<PendingHardLink>()
-            unresolved.forEach { hardLink ->
-                val source = safeResolve(root, hardLink.sourcePath)
-                if (Files.exists(source.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-                    hardLink.target.parentFile?.let { parent ->
-                        check(parent.isDirectory || parent.mkdirs()) {
-                            "Unable to create Rootfs hard-link parent: ${parent.absolutePath}"
-                        }
+            val source = safeResolve(root, sourcePath)
+            if (Files.exists(source.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                resolvableSources.addLast(sourcePath)
+            }
+        }
+
+        while (resolvableSources.isNotEmpty()) {
+            checkInterrupted()
+            val sourcePath = resolvableSources.removeFirst()
+            val dependents = pendingBySource.remove(sourcePath) ?: continue
+            val source = safeResolve(root, sourcePath)
+
+            dependents.forEach { hardLink ->
+                checkInterrupted()
+                hardLink.target.parentFile?.let { parent ->
+                    check(parent.isDirectory || parent.mkdirs()) {
+                        "Unable to create Rootfs hard-link parent: ${parent.absolutePath}"
                     }
-                    Files.deleteIfExists(hardLink.target.toPath())
-                    try {
-                        Files.createLink(hardLink.target.toPath(), source.toPath())
-                    } catch (_: IOException) {
-                        copyHardLinkFallback(source, hardLink.target)
-                    } catch (_: UnsupportedOperationException) {
-                        copyHardLinkFallback(source, hardLink.target)
-                    } catch (_: SecurityException) {
-                        copyHardLinkFallback(source, hardLink.target)
-                    }
-                    resolvedAny = true
-                } else {
-                    remaining += hardLink
+                }
+                Files.deleteIfExists(hardLink.target.toPath())
+                try {
+                    Files.createLink(hardLink.target.toPath(), source.toPath())
+                } catch (_: IOException) {
+                    copyHardLinkFallback(source, hardLink.target)
+                } catch (_: UnsupportedOperationException) {
+                    copyHardLinkFallback(source, hardLink.target)
+                } catch (_: SecurityException) {
+                    copyHardLinkFallback(source, hardLink.target)
+                }
+
+                val targetRelativePath = root.toPath()
+                    .relativize(hardLink.target.toPath())
+                    .toString()
+                    .replace(File.separatorChar, '/')
+                if (pendingBySource.containsKey(targetRelativePath)) {
+                    resolvableSources.addLast(targetRelativePath)
                 }
             }
-            if (!resolvedAny) {
-                val unresolvedNames = remaining.joinToString {
-                    "${it.target.name} -> ${it.sourcePath}"
+        }
+
+        if (pendingBySource.isNotEmpty()) {
+            val unresolvedNames = pendingBySource.entries
+                .asSequence()
+                .flatMap { (sourcePath, pending) ->
+                    pending.asSequence().map { "${it.target.name} -> $sourcePath" }
                 }
-                throw IOException("Rootfs archive contains unresolved hard links: $unresolvedNames")
-            }
-            unresolved = remaining
+                .take(MAX_UNRESOLVED_HARD_LINK_DETAILS)
+                .joinToString()
+            val remainingCount = pendingBySource.values.sumOf(List<PendingHardLink>::size)
+            throw IOException(
+                "Rootfs archive contains $remainingCount unresolved hard links: $unresolvedNames"
+            )
         }
         links.clear()
     }
@@ -303,5 +329,6 @@ internal class RuntimeRootfsArchiveExtractor {
     private companion object {
         const val COPY_BUFFER_SIZE = 64 * 1024
         const val MIN_FREE_SPACE_RESERVE_BYTES = 128L * 1024L * 1024L
+        const val MAX_UNRESOLVED_HARD_LINK_DETAILS = 32
     }
 }
