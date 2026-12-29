@@ -57,15 +57,19 @@ class DeploymentService : Service() {
     override fun onCreate() {
         super.onCreate()
         val persisted = runCatching { taskStore.read() }.getOrElse { DeploymentSnapshot() }
-        snapshot = if (persisted.isActive) {
+        val persistedRequest = runCatching { taskStore.readRequest() }.getOrNull()
+        snapshot = if (persisted.isActive && persistedRequest == null) {
             persisted.copy(
                 revision = persisted.revision + 1L,
                 phase = DeploymentPhase.FAILED,
-                message = "Deployment interrupted because the deployment process was restarted",
-                errorCode = "DEPLOYMENT_PROCESS_RESTARTED",
-                errorMessage = "The previous deployment process ended before committing a terminal state",
+                message = "Deployment cannot resume because its persisted request is missing",
+                errorCode = "DEPLOYMENT_REQUEST_MISSING",
+                errorMessage = "The previous deployment process ended and no replayable request was found",
                 updatedAtEpochMillis = System.currentTimeMillis(),
-            ).also { recovered -> runCatching { taskStore.write(recovered) } }
+            ).also { recovered ->
+                runCatching { taskStore.write(recovered) }
+                runCatching { taskStore.clearRequest() }
+            }
         } else {
             persisted
         }
@@ -90,10 +94,22 @@ class DeploymentService : Service() {
     override fun onBind(intent: Intent?): IBinder = messenger.binder
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val persistedRequest = runCatching { taskStore.readRequest() }.getOrNull()
+        if (persistedRequest != null) {
+            val recoveringActiveTask = snapshot.isActive &&
+                snapshot.taskId == persistedRequest.taskId
+            promoteForeground(
+                "Rootfs deployment",
+                if (recoveringActiveTask) "Resuming interrupted deployment" else
+                    "Recovering a deployment request",
+            )
+            startDeployment(persistedRequest, resumeExisting = recoveringActiveTask)
+            return START_STICKY
+        }
         if (intent?.action == ACTION_START) {
             promoteForeground("Deployment service ready", "Waiting for deployment request")
         }
-        return START_NOT_STICKY
+        return if (snapshot.isActive) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -128,14 +144,19 @@ class DeploymentService : Service() {
         promoteForeground("Rootfs deployment · ${phase.name}", message)
     }
 
-    private fun startDeployment(request: DeploymentRequest): Boolean {
+    private fun startDeployment(
+        request: DeploymentRequest,
+        resumeExisting: Boolean = false,
+    ): Boolean {
         val current = coordinator.snapshot()
-        if (current.isActive || deploymentJob?.isActive == true) return true
+        if (deploymentJob?.isActive == true) return true
+        if (current.isActive && !resumeExisting) return true
+        if (resumeExisting && current.taskId != request.taskId) return false
 
         promoteForeground("Rootfs deployment", "Preparing ${request.distribution} ${request.release}")
         val job = serviceScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
-                coordinator.execute(request)
+                if (resumeExisting) coordinator.resume(request) else coordinator.execute(request)
             } catch (_: CancellationException) {
                 // The coordinator persists CANCELLED before propagating cancellation.
             } catch (_: Throwable) {
