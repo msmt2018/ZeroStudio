@@ -325,7 +325,7 @@ private fun TerminalSetupPanel(
         }
 
         state.deployment?.let { deployment ->
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Deployment · ${deployment.phase}", style = MaterialTheme.typography.titleSmall)
                     Text(deployment.message, style = MaterialTheme.typography.bodySmall)
