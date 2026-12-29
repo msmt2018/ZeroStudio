@@ -82,7 +82,6 @@ import com.zerostudio.idea.domain.usecase.toolchain.ToolchainDeploymentPhase
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
-import com.zerostudio.idea.terminal.ui.components.EmbeddedTerminalView
 import kotlinx.coroutines.delay
 
 @Composable
@@ -398,7 +397,7 @@ fun OnboardingInstallScreen(
       }
       HorizontalDivider(color = ZeroStudioExtendedTheme.colors.terminalDivider)
       if (terminalSession != null) {
-        EmbeddedTerminalView(
+        RuntimeEmbeddedTerminalView(
           session = terminalSession!!,
           client = terminalViewModel.terminalClient,
           modifier = Modifier.fillMaxWidth().height(112.dp)

@@ -18,14 +18,15 @@ import com.zerostudio.idea.app.configuration.IDEBuildConfigProvider
 import com.zerostudio.idea.preferences.internal.prefManager
 import com.zerostudio.idea.repository.sdkmanager.SdkChecker
 import com.zerostudio.idea.repository.sdkmanager.StartupStateStore
-import com.zerostudio.idea.terminal.model.WorkingMode
-import com.zerostudio.idea.terminal.settings.Settings as TerminalSettings
-import com.zerostudio.idea.terminal.ui.screens.terminal.Rootfs
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
 import com.zerostudio.idea.terminal.shared.termux.TermuxConstants
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
+import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
+import me.zerostudio.rootfscatalog.RootfsCatalog
+import java.security.MessageDigest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -122,9 +123,35 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
 
   private suspend fun verifySetupReady(): Boolean = withContext(Dispatchers.IO) {
     Environment.init(appContext)
-    val workingMode = TerminalSettings.working_Mode
-    workingMode != WorkingMode.ANDROID &&
-      Rootfs.isFilesDownloaded(workingMode) &&
+    val terminalPreferences = appContext.getSharedPreferences("Settings", android.content.Context.MODE_PRIVATE)
+    val workingMode = terminalPreferences.getInt("workingMode", OnboardingWorkingMode.ALPINE)
+    val isDebian = workingMode == OnboardingWorkingMode.DEBIAN || workingMode == OnboardingWorkingMode.DEBIAN_ROOT
+    val distribution = if (isDebian) "debian" else "ubuntu"
+    val selectedVersion = if (isDebian &&
+      !terminalPreferences.getString("linux_distribution_version", "24.04").orEmpty().startsWith("https://", ignoreCase = true)
+    ) terminalPreferences.getString("debian_distribution_version", "bookworm").orEmpty() else terminalPreferences.getString("linux_distribution_version", "24.04").orEmpty()
+    val selectedEntry = RootfsCatalog.load(appContext).firstOrNull { it.url == selectedVersion }
+    val expectedArchitecture = Build.SUPPORTED_ABIS.firstNotNullOfOrNull(RootfsCatalog::archiveArchitecture)
+    val registry = RootfsRegistry(appContext)
+    val selectedRootfsId = selectedEntry?.let { entry ->
+      val digest = MessageDigest.getInstance("SHA-256")
+        .digest(entry.url.toByteArray(Charsets.UTF_8))
+        .take(6)
+        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+      runCatching {
+        RootfsId("${entry.distribution}-${entry.release}-${entry.profile}-${entry.architecture}-$digest").value
+      }.getOrNull()
+    }
+    val rootfsReady = workingMode != OnboardingWorkingMode.ANDROID &&
+      expectedArchitecture != null &&
+      if (selectedRootfsId != null) {
+        registry.findInstalled(selectedRootfsId) != null
+      } else {
+        registry.listInstalled().any { installed ->
+          installed.distribution == distribution && installed.architecture == expectedArchitecture
+        }
+      }
+    rootfsReady &&
       SdkChecker.verifyRequired() &&
       Environment.SDKMAN_INIT_SCRIPT.isFile &&
       java.io.File(Environment.SDKMAN_DIR, "java-selected.txt").let { selected ->

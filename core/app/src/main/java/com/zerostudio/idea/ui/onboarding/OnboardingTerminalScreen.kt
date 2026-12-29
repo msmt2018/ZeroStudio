@@ -5,6 +5,11 @@
  */
 package com.zerostudio.idea.ui.onboarding
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,25 +20,31 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Laptop
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +57,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
-import com.zerostudio.idea.terminal.rootfs.RootfsRuntimeBackend
 import com.zerostudio.idea.viewmodel.onboarding.OnboardingRootfsDistro
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
 
@@ -68,40 +78,33 @@ fun OnboardingTerminalScreen(
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   val haptic = LocalHapticFeedback.current
+  var rootfsVersionsExpanded by rememberSaveable { mutableStateOf(false) }
   val selectedDistro = viewModel.distros.first { it.id == state.selectedDistroId }
   val supportedBackendIds = viewModel.backends.map { it.id }.toSet()
   val backendOptions = listOf(
     OnboardingBackendOption(
-      id = RootfsRuntimeBackend.PROOT.id,
+      id = "proot",
       title = "PRoot",
       subtitle = "免 Root 通用挂载，兼容性最佳",
       icon = Icons.Rounded.Terminal,
       recommended = true,
-      enabled = RootfsRuntimeBackend.PROOT.id in supportedBackendIds
+      enabled = "proot" in supportedBackendIds
     ),
     OnboardingBackendOption(
-      id = RootfsRuntimeBackend.PROROOT.id,
+      id = "proroot",
       title = "ProRoot",
       subtitle = "增强信号转发与文件锁支持",
       icon = Icons.Rounded.Cloud,
       recommended = false,
-      enabled = RootfsRuntimeBackend.PROROOT.id in supportedBackendIds
+      enabled = "proroot" in supportedBackendIds
     ),
     OnboardingBackendOption(
       id = "chroot",
       title = "Chroot",
-      subtitle = "原生内核性能；挂载隔离审计尚未完成",
+      subtitle = "需要设备 Root 授权；部署和运行均由 Runtime 管理",
       icon = Icons.Rounded.Dns,
       recommended = false,
-      enabled = false
-    ),
-    OnboardingBackendOption(
-      id = "android-shell",
-      title = "Android Shell",
-      subtitle = "不具备完整 Linux 包管理器支持",
-      icon = Icons.Rounded.Laptop,
-      recommended = false,
-      enabled = false
+      enabled = "chroot" in supportedBackendIds
     )
   )
 
@@ -112,8 +115,7 @@ fun OnboardingTerminalScreen(
     Column(
       modifier = Modifier
         .weight(1f)
-        .fillMaxWidth()
-        .verticalScroll(rememberScrollState()),
+        .fillMaxWidth(),
       verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
       Row(
@@ -174,14 +176,40 @@ fun OnboardingTerminalScreen(
             )
           }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-          backendOptions.drop(2).forEach { option ->
-            BackendOptionCard(
-              option = option,
-              selected = false,
-              modifier = Modifier.weight(1f),
-              onClick = {}
-            )
+
+        backendOptions.firstOrNull { it.id == "chroot" }?.let { option ->
+          BackendOptionCard(
+            option = option,
+            selected = state.selectedBackendId == option.id,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+              if (option.enabled && state.selectedBackendId != option.id) {
+                viewModel.selectBackend(option.id)
+                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                onTelemetry("SegmentTick")
+              }
+            }
+          )
+          if (state.selectedBackendId == "chroot") {
+            Row(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+              Checkbox(
+                checked = state.chrootRootAccessConfirmed,
+                onCheckedChange = viewModel::confirmChrootRootAccess
+              )
+              Text(
+                "我确认允许 ZeroStudio 请求设备 Root 权限，用于安装和启动 Chroot 环境。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface
+              )
+            }
           }
         }
       }
@@ -238,61 +266,128 @@ fun OnboardingTerminalScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
           )
 
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            selectedDistro.versions.forEachIndexed { index, version ->
-              val selected = state.selectedVersion == version
-              Row(
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .clip(RoundedCornerShape(12.dp))
-                  .background(
-                    if (selected) MaterialTheme.colorScheme.secondaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerLow
-                  )
-                  .border(
-                    width = if (selected) 1.5.dp else 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(12.dp)
-                  )
-                  .clickable {
-                    if (!selected) {
-                      viewModel.selectVersion(version)
-                      haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                      onTelemetry("SegmentTick")
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(12.dp))
+              .background(MaterialTheme.colorScheme.surfaceContainerLow)
+              .border(
+                width = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                shape = RoundedCornerShape(12.dp)
+              )
+              .clickable { rootfsVersionsExpanded = !rootfsVersionsExpanded }
+              .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+          ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(
+                viewModel.versionLabel(selectedDistro.id, state.selectedVersion),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+              )
+              Text(
+                "已选择版本 · 点击展开全部版本",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+              )
+            }
+            Icon(
+              if (rootfsVersionsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+              contentDescription = if (rootfsVersionsExpanded) "收起版本列表" else "展开版本列表",
+              tint = MaterialTheme.colorScheme.primary
+            )
+          }
+
+          AnimatedVisibility(
+            visible = rootfsVersionsExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+          ) {
+            LazyColumn(
+              modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 240.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .padding(5.dp),
+              verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+              itemsIndexed(selectedDistro.versions, key = { _, version -> version }) { index, version ->
+                val selected = state.selectedVersion == version
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(
+                      if (selected) MaterialTheme.colorScheme.secondaryContainer
+                      else androidx.compose.ui.graphics.Color.Transparent
+                    )
+                    .clickable {
+                      if (!selected) {
+                        viewModel.selectVersion(version)
+                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onTelemetry("SegmentTick")
+                      }
+                      rootfsVersionsExpanded = false
                     }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                  Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                      viewModel.versionLabel(selectedDistro.id, version),
+                      style = MaterialTheme.typography.titleSmall,
+                      fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                    Text(
+                      if (selectedDistro.id == "ubuntu" && index == 0) "当前设备 ABI · 目录版本"
+                      else "当前设备 ABI · 可安装版本",
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                   }
-                  .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-              ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                  Text(
-                    viewModel.versionLabel(selectedDistro.id, version),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                  )
-                  Text(
-                    when {
-                      selectedDistro.id == "ubuntu" && index == 0 -> "当前设备 ABI · 目录版本"
-                      else -> "当前设备 ABI · 可安装版本"
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                  )
-                }
-                if (selected) {
-                  Icon(
-                    Icons.Rounded.CheckCircle,
-                    contentDescription = "当前选择",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                  )
+                  if (selected) {
+                    Icon(
+                      Icons.Rounded.CheckCircle,
+                      contentDescription = "当前选择",
+                      tint = MaterialTheme.colorScheme.primary,
+                      modifier = Modifier.size(20.dp)
+                    )
+                  }
                 }
               }
             }
           }
         }
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+      ) {
+        Icon(
+          Icons.Rounded.Dns,
+          contentDescription = null,
+          tint = if (state.rootfsReady) MaterialTheme.colorScheme.primary
+          else MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.size(16.dp)
+        )
+        Text(
+          when {
+            state.isPreparingRootfs -> "Terminal Runtime 正在部署 Rootfs · " +
+              (state.preparationProgress * 100f).toInt().coerceIn(0, 100) + "%"
+            !state.runtimeReady -> "正在检查 Terminal Runtime 状态"
+            state.isChecking -> "正在检查已安装的 Rootfs"
+            state.rootfsReady -> "所选 Rootfs 已由 Terminal Runtime 安装并验证"
+            else -> "Rootfs 将在下一步由 Terminal Runtime 下载、校验并初始化"
+          },
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
       }
 
       state.error?.let { error ->
@@ -330,7 +425,8 @@ fun OnboardingTerminalScreen(
         text = "配置工具链",
         icon = Icons.AutoMirrored.Rounded.ArrowForward,
         contentDescriptionText = "配置工具链，第 3 页共 5 页",
-        enabled = state.selectedVersion.isNotBlank() && state.selectedBackendId in supportedBackendIds,
+        enabled = state.selectedVersion.isNotBlank() && state.selectedBackendId in supportedBackendIds &&
+          (state.selectedBackendId != "chroot" || state.chrootRootAccessConfirmed),
         onClick = {
           haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
           onTelemetry("ToggleOn")

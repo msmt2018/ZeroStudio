@@ -27,7 +27,9 @@ object IoBenchmarkFixtures {
     repetitions: Long,
   ) : InputStream() {
     private var remainingBlocks = repetitions
-    private var offset = 0
+    // Force the first read through the block-boundary transition. Otherwise the
+    // initial block is emitted without decrementing repetitions, producing N + 1 blocks.
+    private var offset = block.size
 
     override fun read(): Int {
       while (offset >= block.size) {
