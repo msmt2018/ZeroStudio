@@ -344,6 +344,27 @@ class RuntimeRootfsArchiveInstaller(
         target: File,
         onProgress: (RuntimeRootfsInstallProgress) -> Unit,
     ) {
+        var retry = 0
+        var delayMillis = INITIAL_RETRY_DELAY_MS
+        while (true) {
+            checkInterrupted()
+            try {
+                downloadOnce(url, target, onProgress)
+                return
+            } catch (failure: IOException) {
+                if (retry >= MAX_DOWNLOAD_RETRIES) throw failure
+                retry++
+                Thread.sleep(delayMillis)
+                delayMillis = (delayMillis * 2L).coerceAtMost(MAX_RETRY_DELAY_MS)
+            }
+        }
+    }
+
+    private fun downloadOnce(
+        url: String,
+        target: File,
+        onProgress: (RuntimeRootfsInstallProgress) -> Unit,
+    ) {
         target.parentFile?.mkdirs()
         val existingBytes = target.takeIf(File::isFile)?.length() ?: 0L
         val connection = URL(url).openConnection() as HttpURLConnection
@@ -363,8 +384,11 @@ class RuntimeRootfsArchiveInstaller(
                 target.delete()
                 throw IOException("Rootfs server rejected the resume range; partial download was reset")
             }
-            require(code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_PARTIAL) {
-                "Rootfs download failed: HTTP $code"
+            if (code == 408 || code == 429 || code in 500..599) {
+                throw IOException("Transient Rootfs download failure: HTTP $code")
+            }
+            if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
+                throw IOException("Rootfs download failed: HTTP $code")
             }
 
             val append = code == HttpURLConnection.HTTP_PARTIAL
@@ -510,5 +534,8 @@ class RuntimeRootfsArchiveInstaller(
         private const val PROGRESS_STEP_BYTES = 512 * 1024
         private const val CONNECT_TIMEOUT_MS = 30_000
         private const val READ_TIMEOUT_MS = 60_000
+        private const val MAX_DOWNLOAD_RETRIES = 3
+        private const val INITIAL_RETRY_DELAY_MS = 1_000L
+        private const val MAX_RETRY_DELAY_MS = 8_000L
     }
 }
