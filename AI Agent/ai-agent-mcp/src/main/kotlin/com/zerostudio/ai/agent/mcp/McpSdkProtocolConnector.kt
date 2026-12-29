@@ -14,7 +14,6 @@ import io.modelcontextprotocol.kotlin.sdk.types.CallToolRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequest
 import io.modelcontextprotocol.kotlin.sdk.types.GetPromptRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
-import io.modelcontextprotocol.kotlin.sdk.types.LATEST_PROTOCOL_VERSION
 import io.modelcontextprotocol.kotlin.sdk.types.ListPromptsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
@@ -172,13 +171,13 @@ private class SdkMcpProtocolConnection(
         val server = requireNotNull(client.serverVersion) {
             "MCP SDK completed connect without server implementation metadata"
         }
-        // SDK 0.16.0 validates the server response against SUPPORTED_PROTOCOL_VERSIONS
-        // but does not expose the selected response version on Client.
-        val protocolVersion = LATEST_PROTOCOL_VERSION
+        // SDK 0.16.0 validates the server response against its supported versions,
+        // but does not expose the selected response version on Client. Keep it unknown
+        // rather than reporting the requested version as if it were the negotiated value.
         return McpServerIdentity(
             name = server.name,
             version = server.version,
-            protocolVersion = protocolVersion,
+            protocolVersion = null,
         )
     }
 
