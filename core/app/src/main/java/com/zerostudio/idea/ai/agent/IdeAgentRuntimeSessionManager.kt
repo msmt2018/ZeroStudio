@@ -48,17 +48,18 @@ class IdeAgentRuntimeSessionManager(
                 component.recoverAfterToolRegistration()
                 component
             } catch (failure: Throwable) {
-                component.close()
+                component.closeAndJoin()
                 throw failure
             }
         }
     }
 
     /** Closes exactly one session. Returns false when the ID is not currently open. */
-    suspend fun closeSession(sessionId: String): Boolean = registry.close(sessionId)
+    suspend fun closeSession(sessionId: String): Boolean =
+        registry.close(sessionId) { component -> component.closeAndJoin() }
 
     /** Closes every open runtime and permanently rejects further session creation. */
-    suspend fun closeAll() = registry.closeAll()
+    suspend fun closeAll() = registry.closeAll { component -> component.closeAndJoin() }
 }
 
 /**
@@ -78,13 +79,18 @@ internal class RuntimeSessionRegistry<T : AutoCloseable> {
         created
     }
 
-    suspend fun close(sessionId: String): Boolean = mutex.withLock {
+    suspend fun close(
+        sessionId: String,
+        closeSession: suspend (T) -> Unit = { session -> session.close() },
+    ): Boolean = mutex.withLock {
         val session = sessions.remove(sessionId) ?: return@withLock false
-        session.close()
+        closeSession(session)
         true
     }
 
-    suspend fun closeAll() = mutex.withLock {
+    suspend fun closeAll(
+        closeSession: suspend (T) -> Unit = { session -> session.close() },
+    ) = mutex.withLock {
         if (closed) return@withLock
         closed = true
         val active = sessions.values.toList().asReversed()
@@ -92,7 +98,7 @@ internal class RuntimeSessionRegistry<T : AutoCloseable> {
         var closeFailure: Throwable? = null
         active.forEach { session ->
             try {
-                session.close()
+                closeSession(session)
             } catch (failure: Throwable) {
                 if (closeFailure == null) closeFailure = failure
                 else closeFailure!!.addSuppressed(failure)
