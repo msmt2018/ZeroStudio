@@ -90,14 +90,9 @@ public final class PtyProcess implements AutoCloseable {
             throw new IOException("Unable to create PTY subprocess");
         }
 
-        final int pgid;
-        try {
-            pgid = Os.getpgid(pid[0]);
-            if (pgid <= 0) throw new IOException("PTY process has an invalid process group");
-        } catch (ErrnoException error) {
-            JNI.close(fd);
-            throw new IOException("Unable to identify PTY process group", error);
-        }
+        // JNI.createSubprocess returns only after the child has completed setsid().
+        // A session leader's process-group ID is therefore exactly its PID.
+        final int pgid = pid[0];
 
         PtyProcess process;
         try {
