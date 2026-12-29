@@ -3,6 +3,7 @@ package com.zerostudio.idea.terminal.runtime.rootfs
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import android.system.Os
 import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
@@ -26,6 +27,32 @@ enum class RootfsChecksumState {
     VERIFIED,
     VERIFIED_FROM_CATALOG,
     SKIPPED_MISSING,
+}
+
+data class RootfsChecksumDecision(
+    val digest: String?,
+    val state: RootfsChecksumState,
+)
+
+object RootfsChecksumPolicy {
+    fun resolve(expectedSha256: String?, manifestSha256: String?): RootfsChecksumDecision {
+        expectedSha256?.let {
+            require(it.matches(Regex("[a-fA-F0-9]{64}"))) { "Invalid catalog SHA-256 value" }
+        }
+        manifestSha256?.let {
+            require(it.matches(Regex("[a-fA-F0-9]{64}"))) { "Invalid manifest SHA-256 value" }
+        }
+        if (expectedSha256 != null && manifestSha256 != null &&
+            !expectedSha256.equals(manifestSha256, ignoreCase = true)
+        ) {
+            throw IOException("Catalog SHA-256 conflicts with downloaded SHA256SUMS")
+        }
+        return when {
+            manifestSha256 != null -> RootfsChecksumDecision(manifestSha256, RootfsChecksumState.VERIFIED)
+            expectedSha256 != null -> RootfsChecksumDecision(expectedSha256, RootfsChecksumState.VERIFIED_FROM_CATALOG)
+            else -> RootfsChecksumDecision(null, RootfsChecksumState.SKIPPED_MISSING)
+        }
+    }
 }
 
 data class RootfsArchiveDownload(
@@ -75,7 +102,7 @@ class RootfsArchiveDownloader(
         checksumUrl: String?,
         archiveFileName: String,
         expectedSha256: String?,
-        onProgress: (RootfsArchiveTransferProgress) -> Unit = {},
+        onProgress: (RootfsArchiveTransferProgress) -> Unit,
     ): RootfsArchiveDownload {
         validateHttpsUrl(archiveUrl, "Rootfs archive")
         require(archiveFileName.isNotBlank() && '/' !in archiveFileName && '\\' !in archiveFileName) {
@@ -151,15 +178,8 @@ class RootfsArchiveDownloader(
                 "SHA256SUMS was downloaded but does not contain the selected archive: $archiveFileName",
             )
         }
-        if (expectedSha256 != null && manifestDigest != null &&
-            !expectedSha256.equals(manifestDigest, ignoreCase = true)
-        ) {
-            throw IOException(
-                "Catalog SHA-256 conflicts with downloaded SHA256SUMS for $archiveFileName",
-            )
-        }
-
-        val trustedDigest = expectedSha256 ?: manifestDigest
+        val checksumDecision = RootfsChecksumPolicy.resolve(expectedSha256, manifestDigest)
+        val trustedDigest = checksumDecision.digest
         if (trustedDigest != null && !archiveDigest.equals(trustedDigest, ignoreCase = true)) {
             archive.delete()
             archiveComplete.delete()
@@ -167,12 +187,7 @@ class RootfsArchiveDownloader(
                 "Rootfs SHA-256 mismatch: expected $trustedDigest, got $archiveDigest",
             )
         }
-
-        val checksumState = when {
-            manifestDigest != null -> RootfsChecksumState.VERIFIED
-            expectedSha256 != null -> RootfsChecksumState.VERIFIED_FROM_CATALOG
-            else -> RootfsChecksumState.SKIPPED_MISSING
-        }
+        val checksumState = checksumDecision.state
         val message = when (checksumState) {
             RootfsChecksumState.VERIFIED -> "Rootfs archive checksum verified using SHA256SUMS"
             RootfsChecksumState.VERIFIED_FROM_CATALOG -> "Rootfs archive checksum verified using catalog digest"
