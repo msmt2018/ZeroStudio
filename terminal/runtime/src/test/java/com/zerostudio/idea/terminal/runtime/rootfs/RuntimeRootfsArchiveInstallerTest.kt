@@ -56,7 +56,7 @@ class RuntimeRootfsArchiveInstallerTest {
                     TarTestEntry("etc/", 0x1ed, '5'),
                     TarTestEntry("etc/os-release", 0x1a4, '0', data = "ID=ubuntu\n"),
                     TarTestEntry("dev/", 0x1ed, '5'),
-                    TarTestEntry("dev/console", 0x1a4, '3'),
+                    TarTestEntry("././dev/console", 0x1a4, '3'),
                 ),
             )
             val installer = RuntimeRootfsArchiveInstaller(
@@ -142,6 +142,31 @@ class RuntimeRootfsArchiveInstallerTest {
     private fun putTarChecksum(header: ByteArray, checksum: Int) {
         val encoded = checksum.toString(8).padStart(6, '0') + "\u0000 "
         putTarString(header, 148, 8, encoded)
+    }
+
+    @Test
+    fun rejectsArchiveEntriesThatEscapeRootfs() {
+        val workspace = java.nio.file.Files.createTempDirectory("rootfs-tar-traversal-test").toFile()
+        try {
+            val archive = java.io.File(workspace, "rootfs.tar.gz")
+            val rootfs = java.io.File(workspace, "staging")
+            assertEquals(true, rootfs.mkdirs())
+            writeTarGzip(
+                archive,
+                listOf(TarTestEntry("../outside", 0x1a4, '0', data = "escape")),
+            )
+            val installer = RuntimeRootfsArchiveInstaller(
+                rootfsBaseDirectory = workspace,
+                deploymentWorkspaceDirectory = workspace,
+                initializeRootfs = { _, _, _, _, _, _ -> },
+            )
+            assertThrows(IllegalArgumentException::class.java) {
+                installer.extractTar(archive = archive, targetDir = rootfs, onProgress = {})
+            }
+            assertEquals(false, java.io.File(workspace.parentFile, "outside").exists())
+        } finally {
+            workspace.deleteRecursively()
+        }
     }
 
     @Test
