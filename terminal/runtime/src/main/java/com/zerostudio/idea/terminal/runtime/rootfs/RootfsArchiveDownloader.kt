@@ -469,14 +469,22 @@ class RootfsArchiveDownloader(
         val manifest = File(workspaceDirectory, "rootfs-$sourceKey-$checksumKey.SHA256SUMS")
         val missingMarker = File(workspaceDirectory, "rootfs-$sourceKey-$checksumKey.SHA256SUMS.missing")
         if (manifest.isFile && manifest.length() > 0L) {
-            val cachedDigest = runCatching {
-                RootfsChecksumManifest.parseDigest(
-                    manifest.readText(Charsets.UTF_8),
-                    archiveFileName,
-                )
-            }.getOrNull()
+            val manifestAgeMillis = System.currentTimeMillis() - manifest.lastModified()
+            val cacheIsFresh = manifestAgeMillis in 0 until MANIFEST_CACHE_TTL_MILLIS
+            val cachedDigest = if (cacheIsFresh) {
+                runCatching {
+                    RootfsChecksumManifest.parseDigest(
+                        manifest.readText(Charsets.UTF_8),
+                        archiveFileName,
+                    )
+                }.getOrNull()
+            } else {
+                null
+            }
             if (cachedDigest != null) return manifest
-            if (!manifest.delete()) throw IOException("Unable to discard malformed cached SHA256SUMS")
+            if (!manifest.delete()) {
+                throw IOException("Unable to discard stale or malformed cached SHA256SUMS")
+            }
         }
         if (missingMarker.isFile) {
             val markerAgeMillis = System.currentTimeMillis() - missingMarker.lastModified()
@@ -535,8 +543,11 @@ class RootfsArchiveDownloader(
                     }
                 }
                 if (temporary.length() == 0L) throw IOException("SHA256SUMS response is empty")
-                if (manifest.exists() && !manifest.delete()) throw IOException("Unable to replace cached SHA256SUMS")
-                if (!temporary.renameTo(manifest)) throw IOException("Unable to persist downloaded SHA256SUMS")
+                try {
+                    Os.rename(temporary.absolutePath, manifest.absolutePath)
+                } catch (failure: Exception) {
+                    throw IOException("Unable to atomically persist downloaded SHA256SUMS", failure)
+                }
                 missingMarker.delete()
                 return manifest
             } catch (failure: IOException) {
@@ -692,6 +703,7 @@ class RootfsArchiveDownloader(
         const val INITIAL_RETRY_DELAY_MILLIS = 1_000L
         const val MAX_RETRY_DELAY_MILLIS = 8_000L
         const val MISSING_MANIFEST_TTL_MILLIS = 24L * 60L * 60L * 1000L
+        const val MANIFEST_CACHE_TTL_MILLIS = 24L * 60L * 60L * 1000L
         val SHA256_PATTERN = Regex("[a-fA-F0-9]{64}")
         val CONTENT_RANGE = Regex("^bytes (\\d+)-(\\d+)/(\\d+|\\*)$")
         val CONTENT_RANGE_UNSATISFIED = Regex("^bytes \\*/(\\d+)$")
