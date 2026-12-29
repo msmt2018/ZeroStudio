@@ -100,12 +100,17 @@ class AgentContextAssembly(
         val truncated = linkedSetOf<String>()
         val sourceById = ordered.associateBy { it.sourceId }
         val items = ordered.mapNotNull { source ->
-            val boundedContent = source.content.take(budget.maxCharactersPerItem)
+            val sourceCodePoints = source.content.codePointCount(0, source.content.length)
+            val boundedEnd = source.content.offsetByCodePoints(
+                0,
+                minOf(sourceCodePoints, budget.maxCharactersPerItem),
+            )
+            val boundedContent = source.content.substring(0, boundedEnd)
             if (boundedContent.isBlank()) {
                 omitted += source.sourceId
                 return@mapNotNull null
             }
-            if (boundedContent.length < source.content.length) truncated += source.sourceId
+            if (boundedEnd < source.content.length) truncated += source.sourceId
             ChatContextItem(
                 id = source.sourceId,
                 content = boundedContent,
