@@ -365,7 +365,11 @@ class RuntimeRootfsArchiveInstaller(
         target: File,
         onProgress: (RuntimeRootfsInstallProgress) -> Unit,
     ) {
-        target.parentFile?.mkdirs()
+        target.parentFile?.let { parent ->
+            check(parent.isDirectory || parent.mkdirs()) {
+                "Unable to create Rootfs download directory: ${parent.absolutePath}"
+            }
+        }
         val existingBytes = target.takeIf(File::isFile)?.length() ?: 0L
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = CONNECT_TIMEOUT_MS
@@ -388,7 +392,7 @@ class RuntimeRootfsArchiveInstaller(
                 throw IOException("Transient Rootfs download failure: HTTP $code")
             }
             if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {
-                throw IOException("Rootfs download failed: HTTP $code")
+                throw IllegalStateException("Rootfs download failed: HTTP $code")
             }
 
             val append = code == HttpURLConnection.HTTP_PARTIAL
