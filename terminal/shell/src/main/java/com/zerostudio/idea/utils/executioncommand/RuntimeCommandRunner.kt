@@ -6,6 +6,7 @@ import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandRequest
 import com.zerostudio.idea.terminal.runtime.api.RuntimeCommandResult
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent
 import com.zerostudio.idea.terminal.runtime.api.RuntimeOutputStream
+import com.zerostudio.idea.terminal.runtime.api.RuntimeExecutionPhase
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.nio.charset.StandardCharsets
@@ -16,6 +17,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -33,7 +35,7 @@ data class RuntimeCommandExecution(
     val outputTruncated: Boolean,
 ) {
     val isSuccess: Boolean
-        get() = result.phase.name == "SUCCEEDED" && result.exitStatus == 0
+        get() = result.phase == RuntimeExecutionPhase.SUCCEEDED && result.exitStatus == 0
 }
 
 /**
@@ -76,8 +78,7 @@ class RuntimeCommandRunner(
         } catch (cancelled: CancellationException) {
             withContext(NonCancellable) {
                 runCatching { handle.cancel() }
-                outputJob.cancel()
-                outputJob.join()
+                outputJob.cancelAndJoin()
             }
             throw cancelled
         } catch (failure: Throwable) {
@@ -137,19 +138,19 @@ class TerminalRuntimeCommandExecutor(
     private val client: com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeClient,
 ) : RuntimeCommandExecutor, Closeable {
     override suspend fun execute(request: RuntimeCommandRequest): RuntimeCommandHandle {
-        val commandId = com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId(
+        val runtimeCommandId = com.zerostudio.idea.terminal.runtime.api.RuntimeCommandId(
             client.executeCommand(request),
         )
         return object : RuntimeCommandHandle {
-            override val commandId = commandId
+            override val commandId = runtimeCommandId
             override val output: Flow<com.zerostudio.idea.terminal.runtime.api.RuntimeOutputEvent> =
-                client.observeCommandOutput(commandId)
+                client.observeCommandOutput(runtimeCommandId)
 
             override val result: Flow<RuntimeCommandResult> =
-                client.observeCommandResult(commandId)
+                client.observeCommandResult(runtimeCommandId)
 
             override suspend fun cancel() {
-                client.cancelCommand(commandId.value)
+                client.cancelCommand(runtimeCommandId.value)
             }
         }
     }
