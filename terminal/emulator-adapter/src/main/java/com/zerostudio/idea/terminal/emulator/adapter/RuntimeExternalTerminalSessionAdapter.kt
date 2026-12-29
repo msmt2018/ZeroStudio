@@ -237,7 +237,7 @@ class RuntimeExternalTerminalSessionAdapter(
             } catch (failure: Throwable) {
                 if (!closed.get()) {
                     runCatching { terminalSession.finishExternalSession(125) }
-                    cleanup(stopRemote = true)
+                    scope.launch { cleanup(stopRemote = true) }
                 }
             }
         }
