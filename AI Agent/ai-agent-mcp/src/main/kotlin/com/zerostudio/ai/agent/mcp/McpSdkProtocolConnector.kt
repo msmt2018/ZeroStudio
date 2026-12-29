@@ -3,7 +3,6 @@ package com.zerostudio.ai.agent.mcp
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.sse.SSE
-import io.ktor.client.plugins.sse.SSEConfig
 import io.ktor.client.request.headers
 import io.ktor.http.HttpHeaders
 import io.modelcontextprotocol.kotlin.sdk.client.Client
@@ -18,6 +17,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ListPromptsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListResourcesRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
+import io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequest
 import io.modelcontextprotocol.kotlin.sdk.types.ReadResourceRequestParams
@@ -31,7 +31,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
-import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 fun interface McpCredentialResolver {
@@ -133,7 +132,9 @@ class McpSdkProtocolConnector(
         } catch (failure: Throwable) {
             runCatching { client.close() }
             httpClient?.close()
-            process?.let(::terminateProcess)
+            process?.let { running ->
+                withContext(Dispatchers.IO) { terminateProcess(running) }
+            }
             throw failure
         }
     }
@@ -151,6 +152,8 @@ class McpSdkProtocolConnector(
         }
     }
 }
+
+private const val MAX_PAGES_PER_CATALOG = 1_000
 
 private class SdkMcpProtocolConnection(
     private val config: McpServerConfig,
@@ -176,7 +179,14 @@ private class SdkMcpProtocolConnection(
     }
 
     override suspend fun listTools(): List<McpRemoteTool> = request {
-        client.listTools(ListToolsRequest()).tools.map { tool ->
+        val remoteTools = collectPages { cursor ->
+            val pageRequest = ListToolsRequest(
+                params = cursor?.let(::PaginatedRequestParams),
+            )
+            val page = client.listTools(pageRequest)
+            page.tools to page.nextCursor
+        }
+        remoteTools.map { tool ->
             McpRemoteTool(
                 name = tool.name,
                 description = tool.description,
@@ -208,7 +218,13 @@ private class SdkMcpProtocolConnection(
     }
 
     override suspend fun listResources(): List<McpRemoteResource> = request {
-        client.listResources(ListResourcesRequest()).resources.map { resource ->
+        collectPages { cursor ->
+            val pageRequest = ListResourcesRequest(
+                params = cursor?.let(::PaginatedRequestParams),
+            )
+            val page = client.listResources(pageRequest)
+            page.resources to page.nextCursor
+        }.map { resource ->
             McpRemoteResource(
                 uri = resource.uri,
                 name = resource.name,
@@ -228,7 +244,13 @@ private class SdkMcpProtocolConnection(
     }
 
     override suspend fun listPrompts(): List<McpRemotePrompt> = request {
-        client.listPrompts(ListPromptsRequest()).prompts.map { prompt ->
+        collectPages { cursor ->
+            val pageRequest = ListPromptsRequest(
+                params = cursor?.let(::PaginatedRequestParams),
+            )
+            val page = client.listPrompts(pageRequest)
+            page.prompts to page.nextCursor
+        }.map { prompt ->
             McpRemotePrompt(
                 name = prompt.name,
                 description = prompt.description,
@@ -268,6 +290,29 @@ private class SdkMcpProtocolConnection(
                 )
             },
         )
+    }
+
+    private suspend fun <T> collectPages(
+        fetchPage: suspend (cursor: String?) -> Pair<List<T>, String?>,
+    ): List<T> {
+        val items = ArrayList<T>()
+        val seenCursors = HashSet<String>()
+        var cursor: String? = null
+        var pageCount = 0
+        do {
+            check(++pageCount <= MAX_PAGES_PER_CATALOG) {
+                "MCP server exceeded the catalog pagination safety limit"
+            }
+            val (pageItems, nextCursor) = fetchPage(cursor)
+            items.addAll(pageItems)
+            if (nextCursor != null) {
+                check(seenCursors.add(nextCursor)) {
+                    "MCP server returned a repeated pagination cursor"
+                }
+            }
+            cursor = nextCursor
+        } while (cursor != null)
+        return items
     }
 
     private suspend fun <T> request(block: suspend () -> T): T {
