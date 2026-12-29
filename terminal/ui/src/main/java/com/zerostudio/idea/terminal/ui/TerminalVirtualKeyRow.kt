@@ -28,6 +28,14 @@ internal fun TerminalVirtualKeyRow(
     var alt by remember(session) { mutableStateOf(false) }
     var shift by remember(session) { mutableStateOf(false) }
 
+    androidx.compose.runtime.DisposableEffect(viewClient) {
+        onDispose {
+            viewClient.controlPressed = false
+            viewClient.altPressed = false
+            viewClient.shiftPressed = false
+        }
+    }
+
     val keys = listOf(
         "ESC" to byteArrayOf(0x1b),
         "TAB" to byteArrayOf(0x09),
