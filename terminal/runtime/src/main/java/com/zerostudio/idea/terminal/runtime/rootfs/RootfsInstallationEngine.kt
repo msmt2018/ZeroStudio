@@ -166,12 +166,14 @@ class RootfsInstallationEngine(
                                 val stageChanged = previousStage != progress.stage
                                 if (stageChanged) {
                                     if (progress.stage == RuntimeRootfsInstallStage.INITIALIZING) {
-                                        progressEvents.trySend(
-                                            DeploymentEngineEvent.PhaseChanged(
-                                                DeploymentPhase.INSTALLING_ROOTFS,
-                                                "Activating and preparing Rootfs filesystem",
-                                            ),
-                                        )
+                                        kotlinx.coroutines.runBlocking {
+                                            progressEvents.send(
+                                                DeploymentEngineEvent.PhaseChanged(
+                                                    DeploymentPhase.INSTALLING_ROOTFS,
+                                                    "Activating and preparing Rootfs filesystem",
+                                                ),
+                                            )
+                                        }
                                     }
                                     val phase = when (progress.stage) {
                                         RuntimeRootfsInstallStage.DOWNLOADING -> DeploymentPhase.DOWNLOADING_ROOTFS
@@ -191,7 +193,12 @@ class RootfsInstallationEngine(
                                         RuntimeRootfsInstallStage.INSTALLED ->
                                             "Rootfs installation completed; verifying guest layout"
                                     }
-                                    progressEvents.trySend(DeploymentEngineEvent.PhaseChanged(phase, message))
+                                    // Phase changes are state transitions, not telemetry. Apply
+                                    // backpressure instead of dropping one when progress fills the
+                                    // bounded queue. ProgressChanged events remain best-effort.
+                                    kotlinx.coroutines.runBlocking {
+                                        progressEvents.send(DeploymentEngineEvent.PhaseChanged(phase, message))
+                                    }
                                     previousStage = progress.stage
                                 }
 
