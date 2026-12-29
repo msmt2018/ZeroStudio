@@ -47,8 +47,7 @@ class McpSessionRecovery(
             when (event.statusCode) {
                 401, 403 -> false
                 408, 425, 429 -> true
-                in 500..599 -> true
-                else -> event.failureType == IOException::class.java.name ||
+                else -> event.statusCode?.let { it in 500..599 } == true || event.failureType == IOException::class.java.name ||
                     event.failureType.endsWith("SocketTimeoutException") ||
                     event.failureType.endsWith("ConnectException") ||
                     event.failureType.endsWith("UnknownHostException") ||
@@ -64,8 +63,7 @@ class McpSessionRecovery(
         if (httpFailure != null) {
             return when (httpFailure.code) {
                 408, 425, 429 -> true
-                in 500..599 -> true
-                else -> false
+                else -> httpFailure.code?.let { it in 500..599 } == true
             }
         }
         return causes.any { it is IOException }
