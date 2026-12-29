@@ -31,6 +31,7 @@ import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.agent.mcp.McpAgentToolBinding
 import com.zerostudio.ai.agent.mcp.McpClientManager
 import com.zerostudio.ai.agent.mcp.McpCredentialResolver
+import com.zerostudio.ai.agent.mcp.McpHttpEndpointPolicy
 import com.zerostudio.ai.agent.mcp.McpProtocolConnector
 import com.zerostudio.ai.agent.mcp.McpSdkProtocolConnector
 import com.zerostudio.ai.agent.mcp.McpServerConfig
@@ -57,6 +58,7 @@ data class AgentApplicationDependencies(
     val mcpConnector: McpProtocolConnector? = null,
     val mcpCredentialResolver: McpCredentialResolver? = null,
     val mcpStdioCommandPolicy: McpStdioCommandPolicy = McpStdioCommandPolicy { _, _ -> false },
+    val mcpHttpEndpointPolicy: McpHttpEndpointPolicy = McpHttpEndpointPolicy { false },
     val permissionProfiles: AgentPermissionProfileStore? = null,
     val permissionAudit: AgentPermissionAuditSink? = null,
     val tools: List<AgentTool> = emptyList(),
@@ -213,6 +215,7 @@ class AgentRuntimeComponent private constructor(
                         ?: McpSdkProtocolConnector(
                             credentialResolver = credentialResolver,
                             stdioCommandPolicy = dependencies.mcpStdioCommandPolicy,
+                            httpEndpointPolicy = dependencies.mcpHttpEndpointPolicy,
                         )
                     val manager = McpClientManager(
                         connector = connector,
