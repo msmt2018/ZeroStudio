@@ -108,7 +108,7 @@ class AgentContextAssembly(
             val boundedContent = source.content.substring(0, boundedEnd)
             if (boundedContent.isBlank()) {
                 omitted += source.sourceId
-                return@mapNotNull null
+                return@mapIndexedNotNull null
             }
             if (boundedEnd < source.content.length) truncated += source.sourceId
             ChatContextItem(
