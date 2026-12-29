@@ -59,6 +59,7 @@ sealed interface AgentEvent {
         val toolId: AgentToolId,
         val summary: String,
         val expiresAtEpochMillis: Long,
+        val invocationDigest: String = "",
     ) : AgentEvent
 
     @Serializable
