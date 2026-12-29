@@ -505,6 +505,14 @@ class RuntimeRootfsArchiveInstaller(
         if (read < TAR_BLOCK_SIZE) throw EOFException("Unexpected EOF while reading tar header")
         if (header.all { it == 0.toByte() }) return null
 
+        val expectedChecksum = header.octal(148, 8)
+        val actualChecksum = header.indices.sumOf { index ->
+            if (index in 148..155) 0x20 else header[index].toInt() and 0xff
+        }.toLong()
+        require(expectedChecksum == actualChecksum) {
+            "Invalid tar header checksum: expected $expectedChecksum, got $actualChecksum"
+        }
+
         val name = header.string(0, 100)
         val prefix = header.string(345, 155)
         val fullName = listOf(prefix, name)
@@ -617,15 +625,15 @@ class RuntimeRootfsArchiveInstaller(
     }
 
     private fun normalizeTarPath(path: String): String {
-        val normalized = path
-            .replace('\\', '/')
-            .trim()
-            .trimStart('/')
-            .removePrefix("./")
-        require(normalized.isNotBlank()) { "Rootfs entry path is blank" }
-        require(!normalized.contains('\u0000')) { "Rootfs entry path contains invalid character" }
-        require(normalized.split('/').none { it == ".." }) { "Rootfs entry escapes target directory: $path" }
-        return normalized
+        val raw = path.replace('\\', '/').trim()
+        require(raw.isNotEmpty()) { "Rootfs entry path is blank" }
+        require(!raw.contains('\u0000')) { "Rootfs entry path contains invalid character" }
+        require(!raw.startsWith('/')) { "Absolute Rootfs archive entry is not allowed: $path" }
+        val segments = raw.split('/').filter { it.isNotEmpty() && it != "." }
+        require(segments.none { it == ".." }) {
+            "Rootfs entry escapes target directory: $path"
+        }
+        return segments.joinToString("/")
     }
 
     private fun ByteArray.string(offset: Int, length: Int): String {
