@@ -277,10 +277,10 @@ class AgentRuntimeComponent private constructor(
             } catch (failure: Throwable) {
                 recoveryStartup?.close()
                 withContext(NonCancellable) {
+                    runtime?.closeAndJoin()
                     mcpStateJob?.cancelAndJoin()
                     runCatching { mcpBinding?.unregisterAll() }
                     runCatching { mcpManager?.closeAndJoin() }
-                    runtime?.closeAndJoin()
                     try {
                         permissionStorage?.close()
                     } finally {
