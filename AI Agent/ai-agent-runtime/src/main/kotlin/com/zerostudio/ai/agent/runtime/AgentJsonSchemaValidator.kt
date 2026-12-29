@@ -310,23 +310,25 @@ class AgentJsonSchemaValidator(
             if (value > it) errors += path + ": number is above maximum"
         }
         val exclusiveMinimum = schema["exclusiveMinimum"]
-        if (exclusiveMinimum is JsonPrimitive && !exclusiveMinimum.isString && exclusiveMinimum.booleanOrNull == null && exclusiveMinimum.content.toBigDecimalOrNull() != null) {
+        val exclusiveMinimumBoolean = (exclusiveMinimum as? JsonPrimitive)?.booleanOrNull
+        if (exclusiveMinimum is JsonPrimitive && !exclusiveMinimum.isString && exclusiveMinimumBoolean == null && exclusiveMinimum.content.toBigDecimalOrNull() != null) {
             if (value <= exclusiveMinimum.content.toBigDecimal()) errors += path + ": number is not above exclusiveMinimum"
-        } else if (exclusiveMinimum?.booleanOrNull == true) {
+        } else if (exclusiveMinimumBoolean == true) {
             numberKeyword(schema, "minimum", path)?.let {
                 if (value <= it) errors += path + ": number is not above exclusive minimum"
             }
-        } else if (exclusiveMinimum != null && exclusiveMinimum.booleanOrNull == null) {
+        } else if (exclusiveMinimum != null && exclusiveMinimumBoolean == null) {
             invalidSchema("exclusiveMinimum at " + path + " must be a number or boolean")
         }
         val exclusiveMaximum = schema["exclusiveMaximum"]
-        if (exclusiveMaximum is JsonPrimitive && !exclusiveMaximum.isString && exclusiveMaximum.booleanOrNull == null && exclusiveMaximum.content.toBigDecimalOrNull() != null) {
+        val exclusiveMaximumBoolean = (exclusiveMaximum as? JsonPrimitive)?.booleanOrNull
+        if (exclusiveMaximum is JsonPrimitive && !exclusiveMaximum.isString && exclusiveMaximumBoolean == null && exclusiveMaximum.content.toBigDecimalOrNull() != null) {
             if (value >= exclusiveMaximum.content.toBigDecimal()) errors += path + ": number is not below exclusiveMaximum"
-        } else if (exclusiveMaximum?.booleanOrNull == true) {
+        } else if (exclusiveMaximumBoolean == true) {
             numberKeyword(schema, "maximum", path)?.let {
                 if (value >= it) errors += path + ": number is not below exclusive maximum"
             }
-        } else if (exclusiveMaximum != null && exclusiveMaximum.booleanOrNull == null) {
+        } else if (exclusiveMaximum != null && exclusiveMaximumBoolean == null) {
             invalidSchema("exclusiveMaximum at " + path + " must be a number or boolean")
         }
         numberKeyword(schema, "multipleOf", path)?.let { divisor ->
@@ -345,9 +347,9 @@ class AgentJsonSchemaValidator(
         var current: JsonElement = root
         reference.removePrefix("#/").split("/").forEach { rawSegment ->
             val segment = rawSegment.replace("~1", "/").replace("~0", "~")
-            current = when (current) {
-                is JsonObject -> current[segment]
-                is JsonArray -> segment.toIntOrNull()?.let { current.getOrNull(it) }
+            current = when (val parent = current) {
+                is JsonObject -> parent[segment]
+                is JsonArray -> segment.toIntOrNull()?.let(parent::getOrNull)
                 else -> null
             } ?: invalidSchema("Unresolved local JSON Pointer reference: " + reference)
         }
