@@ -350,6 +350,22 @@ class RuntimeRootfsArchiveInstaller(
                     input.skipFully(header.size.paddingSize())
                     continue
                 }
+                // Match terminal:app's init-glibc-host.sh: Android app sandboxes
+                // cannot restore the device nodes shipped in Ubuntu WSL Rootfs archives.
+                // Exclude the complete guest /dev subtree before creating any host paths.
+                if (header.name == "dev" || header.name.startsWith("dev/")) {
+                    input.skipFully(header.size.paddedTarSize())
+                    entries++
+                    onProgress(
+                        RuntimeRootfsInstallProgress(
+                            stage = RuntimeRootfsInstallStage.EXTRACTING,
+                            entriesExtracted = entries,
+                            currentEntry = header.name,
+                        )
+                    )
+                    continue
+                }
+
                 val target = targetDir.safeResolve(header.name)
                 target.parentFile?.mkdirs()
                 when (header.type) {
@@ -387,22 +403,41 @@ class RuntimeRootfsArchiveInstaller(
                 )
             }
         }
+        // /dev is provided by the host backend at session startup. Keep only
+        // the mount points required by Linux userspace, as terminal:app does.
+        listOf("dev/pts", "dev/shm").forEach { path ->
+            val directory = File(targetDir, path)
+            check(directory.isDirectory || directory.mkdirs()) {
+                "Unable to create Rootfs device mount point: ${directory.absolutePath}"
+            }
+        }
     }
 
     private fun createSymlink(root: File, target: File, linkName: String) {
-        if (linkName.isBlank()) return
-        val linkTarget = if (File(linkName).isAbsolute) {
-            File(linkName)
-        } else {
-            val resolved = File(target.parentFile ?: root, linkName).canonicalFile
-            val rootFile = root.canonicalFile
-            require(resolved.path == rootFile.path || resolved.path.startsWith(rootFile.path + File.separator)) {
-                "Symlink escapes rootfs: ${target.name}"
-            }
-            (target.parentFile ?: root).toPath().relativize(resolved.toPath()).toFile()
+        require(linkName.isNotBlank()) { "Rootfs symlink target is blank: ${target.path}" }
+        require(!linkName.contains('\\u0000')) { "Rootfs symlink target contains an invalid character" }
+
+        // Absolute symlink targets in a Linux archive are guest-root absolute,
+        // not Android-host absolute. Store them as relative links inside the
+        // extracted tree so canonical path checks never resolve into /system,
+        // /usr or another directory on the Android host.
+        val rootPath = root.canonicalFile.toPath()
+        val linkPath = target.absoluteFile.toPath().normalize()
+        val linkParent = requireNotNull(linkPath.parent) {
+            "Rootfs symlink has no parent directory: ${target.path}"
         }
-        target.delete()
-        Files.createSymbolicLink(target.toPath(), linkTarget.toPath())
+        val resolvedTarget = if (File(linkName).isAbsolute) {
+            val guestPath = java.nio.file.Paths.get(linkName).normalize()
+            rootPath.resolve(guestPath.toString().removePrefix(File.separator)).normalize()
+        } else {
+            linkParent.resolve(linkName).normalize()
+        }
+        require(resolvedTarget.startsWith(rootPath)) {
+            "Symlink escapes rootfs: ${target.name} -> $linkName"
+        }
+        val relativeTarget = linkParent.relativize(resolvedTarget)
+        Files.deleteIfExists(target.toPath())
+        Files.createSymbolicLink(target.toPath(), relativeTarget)
     }
 
     private fun createHardLink(root: File, target: File, linkName: String) {
