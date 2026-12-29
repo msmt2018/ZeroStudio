@@ -246,7 +246,7 @@ class RootfsArchiveDownloader(
 
         try {
             val responseCode = connection.responseCode
-            if (responseCode == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE) {
+            if (responseCode == 416) {
                 val total = CONTENT_RANGE_UNSATISFIED.matchEntire(
                     connection.getHeaderField("Content-Range").orEmpty(),
                 )?.groupValues?.getOrNull(1)?.toLongOrNull()
@@ -277,7 +277,7 @@ class RootfsArchiveDownloader(
                 val start = range.groupValues[1].toLong()
                 val end = range.groupValues[2].toLong()
                 val total = range.groupValues[3].takeIf { it != "*" }?.toLongOrNull()
-                if (start != existingBytes || end < start || (total != null && end >= total)) {
+                if (start != existingBytes || end < start || (total != null && end != total - 1L)) {
                     resetPartial(partial, metadataFile)
                     throw IOException("Rootfs resume Content-Range does not match the saved partial file")
                 }
@@ -357,8 +357,9 @@ class RootfsArchiveDownloader(
         sourceKey: String,
         archiveFileName: String,
     ): File? {
-        val manifest = File(workspaceDirectory, "rootfs-$sourceKey.SHA256SUMS")
-        val missingMarker = File(workspaceDirectory, "rootfs-$sourceKey.SHA256SUMS.missing")
+        val checksumKey = sha256(checksumUrl.toByteArray(Charsets.UTF_8)).take(32)
+        val manifest = File(workspaceDirectory, "rootfs-$sourceKey-$checksumKey.SHA256SUMS")
+        val missingMarker = File(workspaceDirectory, "rootfs-$sourceKey-$checksumKey.SHA256SUMS.missing")
         if (manifest.isFile && manifest.length() > 0L) return manifest
         if (missingMarker.isFile) return null
 
