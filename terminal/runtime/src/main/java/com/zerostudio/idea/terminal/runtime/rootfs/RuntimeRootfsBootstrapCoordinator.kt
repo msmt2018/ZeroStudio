@@ -171,6 +171,9 @@ class RuntimeRootfsBootstrapCoordinator(
         }, "rootfs-bootstrap-output").apply { isDaemon = true }
 
         try {
+            // Bootstrap scripts are non-interactive. Closing stdin prevents a
+            // guest command from waiting forever for input that is never sent.
+            process.outputStream.close()
             reader.start()
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BOOTSTRAP_TIMEOUT_MILLIS)
             while (true) {
