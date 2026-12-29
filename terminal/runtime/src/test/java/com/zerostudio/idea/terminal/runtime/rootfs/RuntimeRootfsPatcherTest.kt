@@ -43,7 +43,11 @@ class RuntimeRootfsPatcherTest {
             val backing = File(rootfs, "usr/bin/.l2s.123")
             backing.writeText("guest-bash")
             val bash = File(rootfs, "usr/bin/bash")
-            Files.createSymbolicLink(bash.toPath(), java.nio.file.Paths.get("bash.l2s.123"))
+            Files.setPosixFilePermissions(
+                backing.toPath(),
+                java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"),
+            )
+            Files.createSymbolicLink(bash.toPath(), java.nio.file.Paths.get(".l2s.123"))
 
             RuntimeRootfsPatcher().patch(rootfs)
 
@@ -53,6 +57,10 @@ class RuntimeRootfsPatcherTest {
             assertFalse(Files.isSymbolicLink(bash.toPath()))
             assertTrue(bash.isFile)
             assertEquals("guest-bash", bash.readText())
+            assertEquals(
+                java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----"),
+                Files.getPosixFilePermissions(bash.toPath()),
+            )
         } finally {
             rootfs.deleteRecursively()
         }
