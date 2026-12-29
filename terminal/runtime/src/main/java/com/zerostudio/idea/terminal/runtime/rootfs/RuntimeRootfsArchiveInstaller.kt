@@ -112,31 +112,30 @@ class RuntimeRootfsArchiveInstaller(
                 validateRootfsLayout(linuxDir)
                 writeActivationState(activationMarker, "COMMITTED")
                 installationCommitted = true
-                backupDir.deleteRecursively()
-                check(activationMarker.delete() || !activationMarker.exists()) {
-                    "Rootfs was committed but its activation marker could not be removed"
-                }
-                onProgress(RuntimeRootfsInstallProgress(stage = RuntimeRootfsInstallStage.INSTALLED))
             } catch (failure: Throwable) {
-                linuxDir.deleteRecursively()
-                if (backupDir.exists()) {
-                    check(backupDir.renameTo(linuxDir)) {
-                        "Rootfs activation failed and the previous Rootfs could not be restored; backup retained at ${backupDir.absolutePath}"
+                if (!installationCommitted) {
+                    linuxDir.deleteRecursively()
+                    if (backupDir.exists()) {
+                        check(backupDir.renameTo(linuxDir)) {
+                            "Rootfs activation failed and the previous Rootfs could not be restored; backup retained at ${backupDir.absolutePath}"
+                        }
                     }
-                }
-                check(activationMarker.delete() || !activationMarker.exists()) {
-                    "Rootfs activation failed; recovery marker retained at ${activationMarker.absolutePath}"
+                    check(activationMarker.delete() || !activationMarker.exists()) {
+                        "Rootfs activation failed; recovery marker retained at ${activationMarker.absolutePath}"
+                    }
                 }
                 throw failure
             }
+            onProgress(RuntimeRootfsInstallProgress(stage = RuntimeRootfsInstallStage.INSTALLED))
         } finally {
             if (installationCommitted) {
                 archive.delete()
                 completionMarker.delete()
             }
             stagingDir.deleteRecursively()
-            if (installationCommitted && backupDir.exists()) {
-                backupDir.deleteRecursively()
+            if (installationCommitted) {
+                if (backupDir.exists()) backupDir.deleteRecursively()
+                if (!backupDir.exists()) activationMarker.delete()
             }
         }
     }
