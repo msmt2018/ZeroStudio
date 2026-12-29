@@ -1,145 +1,127 @@
 package com.zerostudio.idea.actions.compose.menubar.components
 
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuActionEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuCheckboxEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuCustomEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuRadioEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuSeparatorEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuStatusEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuSubmenuEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuSwitchEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuTextEntry
-import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuTextFieldEntry
-import com.zerostudio.idea.actions.core.tree.ResolvedActionTreeNode
+import com.zerostudio.idea.actions.core.model.ActionId
+import com.zerostudio.idea.actions.core.model.ActionNodeId
+import com.zerostudio.idea.actions.core.model.ActionProviderId
+import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.tree.ActionNode
+import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
+import com.zerostudio.idea.actions.core.tree.ActionTreeNode
+import com.zerostudio.idea.actions.core.tree.DynamicGroupNode
+import com.zerostudio.idea.actions.core.tree.GroupEnabledPolicy
+import com.zerostudio.idea.actions.core.tree.GroupNode
+import com.zerostudio.idea.actions.core.tree.GroupVisibilityPolicy
+import com.zerostudio.idea.actions.core.tree.HeaderNode
+import com.zerostudio.idea.actions.core.tree.SeparatorNode
+import com.zerostudio.idea.actions.core.tree.SubmenuNode
+
+/** Prevents accidentally invoking an outer menu DSL receiver from a nested menu block. */
+@DslMarker
+annotation class ActionMenuBarMenuDsl
 
 /**
- * Type-safe builder for one menu's entries.
+ * Type-safe DSL for one desktop menu's canonical Actions Core tree.
  *
- * IDs are unique per menu scope. Nested submenu scopes have their own ID namespace.
+ * All emitted nodes are the existing ActionTreeNode implementations. ActionTreeDefinition
+ * performs the final global identity and structural-bound validation when [build] is called.
  */
+@ActionMenuBarMenuDsl
 class ActionMenuBarMenuScope internal constructor() {
-    private val mutableEntries = mutableListOf<ActionMenuEntry>()
-
-    val entries: List<ActionMenuEntry>
-        get() = mutableEntries.toList()
+    private val nodes = mutableListOf<ActionTreeNode>()
 
     fun action(
-        id: String,
-        node: ResolvedActionTreeNode.Action,
-        enabled: Boolean = true,
-        visible: Boolean = true,
-        onInvoke: (ResolvedActionTreeNode.Action) -> Unit,
+        nodeId: ActionNodeId,
+        actionId: ActionId,
+        order: Int? = null,
     ) {
-        add(ActionMenuActionEntry(id, node, onInvoke, enabled, visible))
+        nodes += ActionNode(id = nodeId, actionId = actionId, order = order)
     }
 
-    fun checkbox(
-        id: String,
-        label: String,
-        checked: Boolean,
-        enabled: Boolean = true,
-        visible: Boolean = true,
-        onCheckedChange: (Boolean) -> Unit,
+    fun separator(
+        nodeId: ActionNodeId,
+        order: Int? = null,
     ) {
-        add(ActionMenuCheckboxEntry(id, label, checked, onCheckedChange, enabled, visible))
+        nodes += SeparatorNode(id = nodeId, order = order)
     }
 
-    fun radio(
-        id: String,
-        groupId: String,
-        label: String,
-        selected: Boolean,
-        enabled: Boolean = true,
-        visible: Boolean = true,
-        onSelect: () -> Unit,
+    fun header(
+        nodeId: ActionNodeId,
+        title: String,
+        order: Int? = null,
     ) {
-        add(ActionMenuRadioEntry(id, label, selected, onSelect, groupId, enabled, visible))
+        nodes += HeaderNode(id = nodeId, title = title, order = order)
     }
 
-    fun switch(
-        id: String,
-        label: String,
-        checked: Boolean,
-        enabled: Boolean = true,
-        visible: Boolean = true,
-        onCheckedChange: (Boolean) -> Unit,
+    fun group(
+        nodeId: ActionNodeId,
+        title: String? = null,
+        order: Int? = null,
+        visibilityPolicy: GroupVisibilityPolicy = GroupVisibilityPolicy.WHEN_ANY_CHILD_VISIBLE,
+        enabledPolicy: GroupEnabledPolicy = GroupEnabledPolicy.WHEN_ANY_CHILD_ENABLED,
+        block: ActionMenuBarMenuScope.() -> Unit,
     ) {
-        add(ActionMenuSwitchEntry(id, label, checked, onCheckedChange, enabled, visible))
-    }
-
-    fun text(
-        id: String,
-        value: String,
-        supportingText: String? = null,
-        visible: Boolean = true,
-    ) {
-        add(ActionMenuTextEntry(id, value, supportingText, enabled = false, visible = visible))
-    }
-
-    fun textField(
-        id: String,
-        label: String,
-        value: String,
-        placeholder: String? = null,
-        singleLine: Boolean = true,
-        enabled: Boolean = true,
-        visible: Boolean = true,
-        onValueChange: (String) -> Unit,
-    ) {
-        add(
-            ActionMenuTextFieldEntry(
-                id, label, value, onValueChange, placeholder, singleLine, enabled, visible
-            )
+        val nested = ActionMenuBarMenuScope().apply(block)
+        nodes += GroupNode(
+            id = nodeId,
+            title = title,
+            children = nested.nodes,
+            order = order,
+            visibilityPolicy = visibilityPolicy,
+            enabledPolicy = enabledPolicy,
         )
     }
 
-    fun status(
-        id: String,
-        text: String,
-        supportingText: String? = null,
-        busy: Boolean = false,
-        visible: Boolean = true,
-    ) {
-        add(ActionMenuStatusEntry(id, text, supportingText, busy, visible = visible))
-    }
-
-    fun separator(id: String, visible: Boolean = true) {
-        add(ActionMenuSeparatorEntry(id, visible))
-    }
-
-    fun custom(
-        id: String,
-        enabled: Boolean = true,
-        visible: Boolean = true,
-        content: @Composable ColumnScope.(Modifier) -> Unit,
-    ) {
-        add(ActionMenuCustomEntry(id, content, enabled, visible))
-    }
-
     fun submenu(
-        id: String,
-        label: String,
-        enabled: Boolean = true,
-        visible: Boolean = true,
-        content: ActionMenuBarMenuScope.() -> Unit,
+        nodeId: ActionNodeId,
+        title: String,
+        order: Int? = null,
+        block: ActionMenuBarMenuScope.() -> Unit,
     ) {
-        val childScope = ActionMenuBarMenuScope().apply(content)
-        add(ActionMenuSubmenuEntry(id, label, childScope.entries, enabled, visible))
+        val nested = ActionMenuBarMenuScope().apply(block)
+        nodes += SubmenuNode(
+            id = nodeId,
+            title = title,
+            children = nested.nodes,
+            order = order,
+        )
     }
 
-    private fun add(entry: ActionMenuEntry) {
-        require(mutableEntries.none { it.id == entry.id }) {
-            "Duplicate menu entry ID: ${entry.id}"
-        }
-        mutableEntries += entry
+    fun dynamicGroup(
+        nodeId: ActionNodeId,
+        providerId: ActionProviderId,
+        groupKey: String,
+        title: String? = null,
+        pageSize: Int = 50,
+        order: Int? = null,
+    ) {
+        nodes += DynamicGroupNode(
+            id = nodeId,
+            providerId = providerId,
+            groupKey = groupKey,
+            title = title,
+            pageSize = pageSize,
+            order = order,
+        )
     }
+
+    internal fun build(
+        treeId: ActionTreeId,
+        revision: Long,
+    ): ActionTreeDefinition = ActionTreeDefinition(
+        id = treeId,
+        children = nodes,
+        revision = revision,
+    )
 }
 
-/** Builds an immutable entry snapshot for a menu contribution. */
-fun actionMenuEntries(
-    content: ActionMenuBarMenuScope.() -> Unit,
-): List<ActionMenuEntry> = ActionMenuBarMenuScope().apply(content).entries
+/** Creates a validated immutable ActionTreeDefinition for one desktop menu. */
+fun actionMenuBarMenu(
+    treeId: ActionTreeId,
+    revision: Long = 0L,
+    block: ActionMenuBarMenuScope.() -> Unit,
+): ActionTreeDefinition {
+    require(revision >= 0L) { "Menu tree revision cannot be negative" }
+    return ActionMenuBarMenuScope()
+        .apply(block)
+        .build(treeId = treeId, revision = revision)
+}

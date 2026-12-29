@@ -218,6 +218,7 @@ class EditorSelectionActionProvider(
       priority = 100,
       keywords = keywords,
       surfaces = setOf(
+        ActionSurface.DROPDOWN_MENU,
         ActionSurface.CONTEXT_MENU,
         ActionSurface.COMMAND_PALETTE,
       ),

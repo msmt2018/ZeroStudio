@@ -169,7 +169,11 @@ class EditorHistoryActionProvider(
       order = order,
       priority = 100,
       keywords = keywords,
-      surfaces = setOf(ActionSurface.CONTEXT_MENU, ActionSurface.COMMAND_PALETTE),
+      surfaces = setOf(
+        ActionSurface.DROPDOWN_MENU,
+        ActionSurface.CONTEXT_MENU,
+        ActionSurface.COMMAND_PALETTE,
+      ),
       presentationKind = ActionPresentationKind.MENU_ITEM,
       capabilities = ActionCapabilities(
         requiresForeground = true,
