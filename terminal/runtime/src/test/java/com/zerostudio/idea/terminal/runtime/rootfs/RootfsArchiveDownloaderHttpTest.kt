@@ -1,10 +1,13 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
+import java.io.BufferedReader
 import java.io.File
-import java.net.InetSocketAddress
+import java.io.InputStreamReader
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -15,141 +18,163 @@ import org.junit.Test
 class RootfsArchiveDownloaderHttpTest {
     @Test
     fun downloadsArchiveAndVerifiesDownloadedSha256SumsBeforeReturning() {
-        val archiveBytes = "verified-rootfs-archive".toByteArray()
-        val expectedDigest = archiveBytes.sha256()
-        val server = startServer { exchange ->
-            when (exchange.requestURI.path) {
-                "/ubuntu.tar.gz" -> exchange.respond(200, archiveBytes)
-                "/SHA256SUMS" -> exchange.respond(
-                    200,
-                    "$expectedDigest  ubuntu.tar.gz\n".toByteArray(),
-                )
-                else -> exchange.respond(404, ByteArray(0))
+        val bytes = "verified-rootfs-archive".toByteArray()
+        val digest = bytes.sha256()
+        val server = LocalHttpServer { request ->
+            when (request.path) {
+                "/ubuntu.tar.gz" -> HttpResponse(200, body = bytes)
+                "/SHA256SUMS" -> HttpResponse(200, body = (digest + "  ubuntu.tar.gz\n").toByteArray())
+                else -> HttpResponse(404)
             }
         }
         val workspace = createWorkspace()
         try {
             val result = RootfsArchiveDownloader(workspace, allowHttpForTests = true)
-                .downloadAndVerify(
-                    archiveUrl = server.url("/ubuntu.tar.gz"),
-                    checksumUrl = server.url("/SHA256SUMS"),
-                    archiveFileName = "ubuntu.tar.gz",
-                    expectedSha256 = null,
-                )
-
-            assertArrayEquals(archiveBytes, result.archive.readBytes())
-            assertEquals(expectedDigest, result.archiveSha256)
+                .downloadAndVerify(server.url("/ubuntu.tar.gz"), server.url("/SHA256SUMS"),
+                    "ubuntu.tar.gz", null)
+            assertArrayEquals(bytes, result.archive.readBytes())
+            assertEquals(digest, result.archiveSha256)
             assertEquals(RootfsChecksumState.VERIFIED, result.checksumState)
             assertNotNull(result.checksumManifest)
         } finally {
-            server.stop(0)
+            server.close()
             workspace.deleteRecursively()
         }
     }
 
     @Test
     fun skipsChecksumOnlyWhenManifestReturnsNotFound() {
-        val archiveBytes = "rootfs-without-manifest".toByteArray()
-        val server = startServer { exchange ->
-            when (exchange.requestURI.path) {
-                "/ubuntu.tar.gz" -> exchange.respond(200, archiveBytes)
-                "/SHA256SUMS" -> exchange.respond(404, ByteArray(0))
-                else -> exchange.respond(404, ByteArray(0))
-            }
+        val bytes = "rootfs-without-manifest".toByteArray()
+        val server = LocalHttpServer { request ->
+            if (request.path == "/ubuntu.tar.gz") HttpResponse(200, body = bytes)
+            else HttpResponse(404)
         }
         val workspace = createWorkspace()
         try {
             val result = RootfsArchiveDownloader(workspace, allowHttpForTests = true)
-                .downloadAndVerify(
-                    archiveUrl = server.url("/ubuntu.tar.gz"),
-                    checksumUrl = server.url("/SHA256SUMS"),
-                    archiveFileName = "ubuntu.tar.gz",
-                    expectedSha256 = null,
-                )
-
+                .downloadAndVerify(server.url("/ubuntu.tar.gz"), server.url("/SHA256SUMS"),
+                    "ubuntu.tar.gz", null)
             assertEquals(RootfsChecksumState.SKIPPED_MISSING, result.checksumState)
             assertNull(result.checksumManifest)
-            assertArrayEquals(archiveBytes, result.archive.readBytes())
+            assertArrayEquals(bytes, result.archive.readBytes())
         } finally {
-            server.stop(0)
+            server.close()
             workspace.deleteRecursively()
         }
     }
 
     @Test
     fun resumesTruncatedTransferUsingRangeAndIfRangeValidator() {
-        val archiveBytes = ByteArray(128 * 1024) { index -> (index % 251).toByte() }
-        val firstResponseCount = AtomicInteger(0)
+        val bytes = ByteArray(128 * 1024) { index -> (index % 251).toByte() }
+        val initialRequests = AtomicInteger()
         val observedRange = AtomicInteger(-1)
-        val server = startServer { exchange ->
-            when (exchange.requestURI.path) {
-                "/ubuntu.tar.gz" -> {
-                    exchange.responseHeaders.add("ETag", "\"rootfs-v1\"")
-                    val range = exchange.requestHeaders.getFirst("Range")
-                    if (range == null && firstResponseCount.getAndIncrement() == 0) {
-                        exchange.sendResponseHeaders(200, archiveBytes.size.toLong())
-                        exchange.responseBody.use { output ->
-                            output.write(archiveBytes, 0, archiveBytes.size / 2)
-                        }
-                    } else if (range != null) {
-                        val start = range.removePrefix("bytes=").removeSuffix("-").toInt()
-                        observedRange.set(start)
-                        exchange.responseHeaders.add(
-                            "Content-Range",
-                            "bytes $start-${archiveBytes.lastIndex}/${archiveBytes.size}",
-                        )
-                        exchange.sendResponseHeaders(206, (archiveBytes.size - start).toLong())
-                        exchange.responseBody.use { output ->
-                            output.write(archiveBytes, start, archiveBytes.size - start)
-                        }
-                    } else {
-                        exchange.respond(200, archiveBytes)
-                    }
+        val server = LocalHttpServer { request ->
+            if (request.path == "/SHA256SUMS") {
+                HttpResponse(404)
+            } else {
+                val etag = mapOf("ETag" to "\"rootfs-v1\"")
+                val range = request.headers["range"]
+                if (range == null && initialRequests.getAndIncrement() == 0) {
+                    HttpResponse(200, etag, bytes.copyOfRange(0, bytes.size / 2), bytes.size.toLong())
+                } else if (range != null) {
+                    val start = range.removePrefix("bytes=").removeSuffix("-").toInt()
+                    observedRange.set(start)
+                    HttpResponse(206, etag + ("Content-Range" to
+                        ("bytes " + start + "-" + bytes.lastIndex + "/" + bytes.size)),
+                        bytes.copyOfRange(start, bytes.size))
+                } else {
+                    HttpResponse(200, etag, bytes)
                 }
-                "/SHA256SUMS" -> exchange.respond(404, ByteArray(0))
-                else -> exchange.respond(404, ByteArray(0))
             }
         }
         val workspace = createWorkspace()
         try {
-            val result = RootfsArchiveDownloader(
-                workspaceDirectory = workspace,
-                allowHttpForTests = true,
-            ).downloadAndVerify(
-                archiveUrl = server.url("/ubuntu.tar.gz"),
-                checksumUrl = server.url("/SHA256SUMS"),
-                archiveFileName = "ubuntu.tar.gz",
-                expectedSha256 = archiveBytes.sha256(),
-            )
-
-            assertEquals(archiveBytes.size / 2, observedRange.get())
-            assertArrayEquals(archiveBytes, result.archive.readBytes())
+            val result = RootfsArchiveDownloader(workspace, allowHttpForTests = true)
+                .downloadAndVerify(server.url("/ubuntu.tar.gz"), server.url("/SHA256SUMS"),
+                    "ubuntu.tar.gz", bytes.sha256())
+            assertEquals(bytes.size / 2, observedRange.get())
+            assertArrayEquals(bytes, result.archive.readBytes())
             assertEquals(RootfsChecksumState.VERIFIED_FROM_CATALOG, result.checksumState)
         } finally {
-            server.stop(0)
+            server.close()
             workspace.deleteRecursively()
         }
     }
 
-    private fun startServer(handler: (HttpExchange) -> Unit): HttpServer =
-        HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-            createContext("/") { exchange ->
-                try {
-                    handler(exchange)
-                } catch (failure: Throwable) {
-                    runCatching { exchange.close() }
-                    throw failure
-                }
-            }
+    private data class HttpRequest(val path: String, val headers: Map<String, String>)
+    private data class HttpResponse(
+        val status: Int,
+        val headers: Map<String, String> = emptyMap(),
+        val body: ByteArray = ByteArray(0),
+        val declaredLength: Long = body.size.toLong(),
+    )
+
+    /** Loopback HTTP fixture using java.net only; JDK internal server APIs are unavailable on Android. */
+    private class LocalHttpServer(
+        private val handler: (HttpRequest) -> HttpResponse,
+    ) : AutoCloseable {
+        private val socket = ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"))
+        @Volatile private var closed = false
+        private val worker = Thread(::serve).apply {
+            name = "rootfs-http-test-server"
+            isDaemon = true
             start()
         }
 
-    private fun HttpServer.url(path: String): String =
-        "http://127.0.0.1:${address.port}$path"
+        fun url(path: String) = "http://127.0.0.1:" + socket.localPort + path
 
-    private fun HttpExchange.respond(status: Int, bytes: ByteArray) {
-        sendResponseHeaders(status, bytes.size.toLong())
-        responseBody.use { output -> output.write(bytes) }
+        override fun close() {
+            closed = true
+            socket.close()
+            worker.join(2_000)
+        }
+
+        private fun serve() {
+            while (!closed) {
+                val client = try {
+                    socket.accept()
+                } catch (_: Exception) {
+                    if (closed) return
+                    continue
+                }
+                client.use { runCatching { handle(it) } }
+            }
+        }
+
+        private fun handle(client: Socket) {
+            client.soTimeout = 5_000
+            val reader = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.ISO_8859_1))
+            val requestLine = reader.readLine() ?: return
+            val parts = requestLine.split(' ')
+            if (parts.size < 2) return
+            val headers = linkedMapOf<String, String>()
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (line.isEmpty()) break
+                val index = line.indexOf(':')
+                if (index > 0) headers[line.substring(0, index).trim().lowercase(Locale.ROOT)] =
+                    line.substring(index + 1).trim()
+            }
+            val response = handler(HttpRequest(parts[1].substringBefore('?'), headers))
+            val reason = when (response.status) {
+                200 -> "OK"
+                206 -> "Partial Content"
+                404 -> "Not Found"
+                410 -> "Gone"
+                else -> "Test Response"
+            }
+            val output = client.getOutputStream()
+            val responseHead = StringBuilder()
+                .append("HTTP/1.1 ").append(response.status).append(' ').append(reason).append("\r\n")
+                .append("Content-Length: ").append(response.declaredLength).append("\r\n")
+            response.headers.forEach { entry ->
+                responseHead.append(entry.key).append(": ").append(entry.value).append("\r\n")
+            }
+            responseHead.append("Connection: close\r\n\r\n")
+            output.write(responseHead.toString().toByteArray(Charsets.ISO_8859_1))
+            output.write(response.body)
+            output.flush()
+        }
     }
 
     private fun createWorkspace(): File =
