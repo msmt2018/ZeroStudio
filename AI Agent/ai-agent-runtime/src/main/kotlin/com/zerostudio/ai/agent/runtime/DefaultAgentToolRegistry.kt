@@ -79,6 +79,7 @@ class DefaultAgentToolRegistry : LeasedAgentToolRegistry, ObservableAgentToolReg
         check(!closed.get()) { "Agent tool registry is closed" }
         validateDescriptor(tool.descriptor)
         mutex.withLock {
+            check(!closed.get()) { "Agent tool registry is closed" }
             check(!isDraining(tool.descriptor.id)) {
                 "Agent tool is draining and cannot be registered: " + tool.descriptor.id.value
             }
@@ -107,7 +108,8 @@ class DefaultAgentToolRegistry : LeasedAgentToolRegistry, ObservableAgentToolReg
     /** Stops registration and drains every active invocation before releasing tool resources. */
     suspend fun closeAndJoin() {
         closed.set(true)
-        toolsById.keys.toList().forEach { toolId ->
+        val toolIds = mutex.withLock { toolsById.keys.toList() }
+        toolIds.forEach { toolId ->
             drainAndReplace(toolId, expectedVersion = null, replacement = null)
         }
     }
