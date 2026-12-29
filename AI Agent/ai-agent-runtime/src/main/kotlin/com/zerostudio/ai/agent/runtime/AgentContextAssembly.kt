@@ -83,7 +83,7 @@ data class AgentContextAssemblyResult(
 
 class AgentContextAssembly(
     private val budget: AgentContextBudget = AgentContextBudget(),
-    tokenEstimator: (String) -> Int = ChatContextBuilder::estimateTokens,
+    tokenEstimator: (String) -> Int = { value -> ChatContextBuilder.estimateTokens(value) },
 ) {
     private val contextBuilder = ChatContextBuilder(tokenEstimator)
     private val estimateTokens = tokenEstimator
@@ -147,7 +147,7 @@ class AgentContextAssembly(
             val rendered = render(selectedItem)
             val renderedTokens = estimateTokens(rendered).coerceAtLeast(1)
             if (rendered.length <= remainingCharacters && renderedTokens <= remainingTokens) {
-                output += selectedItem.toModelContext(rendered, renderedTokens, sourceById)
+                output += selectedItem.toModelContext(rendered, sourceById)
                 usedCharacters += rendered.length
                 usedTokens += renderedTokens
                 remainingCharacters -= rendered.length
@@ -167,7 +167,7 @@ class AgentContextAssembly(
             }
             val boundedRendered = render(boundedItem)
             val boundedTokens = estimateTokens(boundedRendered).coerceAtLeast(1)
-            output += boundedItem.toModelContext(boundedRendered, boundedTokens, sourceById)
+            output += boundedItem.toModelContext(boundedRendered, sourceById)
             usedCharacters += boundedRendered.length
             usedTokens += boundedTokens
             remainingCharacters -= boundedRendered.length
@@ -224,7 +224,6 @@ class AgentContextAssembly(
 
     private fun com.zerostudio.ai.chat.context.SelectedContextItem.toModelContext(
         rendered: String,
-        renderedTokens: Int,
         sources: Map<String, AgentContextSource>,
     ): ChatModelContext {
         val source = sources[id]
