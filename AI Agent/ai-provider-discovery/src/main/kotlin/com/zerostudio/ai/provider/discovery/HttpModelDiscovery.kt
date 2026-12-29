@@ -203,7 +203,7 @@ abstract class HttpModelDiscoveryAdapter(
 class OpenAiModelsAdapter(client: OkHttpClient) :
     HttpModelDiscoveryAdapter(client, ProviderProtocol.OPENAI_COMPATIBLE) {
 
-    override fun buildUrl(provider: ProviderProfile, cursor: String?): HttpUrl {
+    public override fun buildUrl(provider: ProviderProfile, cursor: String?): HttpUrl {
         val base = endpoint(provider)
         val builder = base.newBuilder()
         if (cursor != null) {
@@ -214,7 +214,7 @@ class OpenAiModelsAdapter(client: OkHttpClient) :
         return builder.build()
     }
 
-    override fun parsePage(provider: ProviderProfile, payload: JsonObject): ModelDiscoveryPage {
+    public override fun parsePage(provider: ProviderProfile, payload: JsonObject): ModelDiscoveryPage {
         val models = payload.objectArray("data").mapNotNull { item ->
             val id = item.string("id") ?: return@mapNotNull null
             model(
