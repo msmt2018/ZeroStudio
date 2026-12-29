@@ -167,9 +167,11 @@ class DefaultAgentRuntime(
     override suspend fun submitApproval(
         approvalId: String,
         approved: Boolean,
-        reason: String?
+        reason: String?,
+        invocationDigest: String?,
     ): Boolean {
         val waiter = approvals[approvalId] ?: return false
+        if (invocationDigest.isNullOrBlank() || invocationDigest != waiter.invocationDigest) return false
         permissions.recordApproval(approvalId, approved, reason)
         if (!approvals.remove(approvalId, waiter)) return false
         return waiter.deferred.complete(approved)
