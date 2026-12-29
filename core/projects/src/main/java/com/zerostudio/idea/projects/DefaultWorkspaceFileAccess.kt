@@ -38,7 +38,7 @@ class DefaultWorkspaceFileAccess(
     var truncated = false
     val visitor = object : SimpleFileVisitor<Path>() {
       override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-        if (dir != directory && !filter.shouldInclude(relative(dir), true)) {
+        if (dir != directory && !filter.shouldInclude(root.relativize(dir), true)) {
           return FileVisitResult.SKIP_SUBTREE
         }
         val depth = directory.relativize(dir).nameCount
@@ -60,7 +60,7 @@ class DefaultWorkspaceFileAccess(
       }
 
       override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-        if (!filter.shouldInclude(relative(file), false)) return FileVisitResult.CONTINUE
+        if (!filter.shouldInclude(root.relativize(file), false)) return FileVisitResult.CONTINUE
         if (entries.size >= limits.maxEntries) {
           truncated = true
           return FileVisitResult.TERMINATE
@@ -151,12 +151,12 @@ class DefaultWorkspaceFileAccess(
     var truncated = false
     val visitor = object : SimpleFileVisitor<Path>() {
       override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-        if (dir != start && !filter.shouldInclude(relative(dir), true)) return FileVisitResult.SKIP_SUBTREE
+        if (dir != start && !filter.shouldInclude(root.relativize(dir), true)) return FileVisitResult.SKIP_SUBTREE
         return FileVisitResult.CONTINUE
       }
 
       override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-        if (!attrs.isRegularFile || !filter.shouldInclude(relative(file), false)) return FileVisitResult.CONTINUE
+        if (!attrs.isRegularFile || !filter.shouldInclude(root.relativize(file), false)) return FileVisitResult.CONTINUE
         if (scannedFiles >= limits.maxSearchFiles || scannedBytes >= limits.maxSearchTotalBytes ||
           matches.size >= limits.maxSearchResults
         ) {
@@ -191,7 +191,7 @@ class DefaultWorkspaceFileAccess(
       }
     }
     try {
-      Files.walkFileTree(start, emptySet(), Int.MAX_VALUE, visitor)
+      Files.walkFileTree(start, emptySet(), limits.maxDepth + 1, visitor)
     } catch (failure: java.io.IOException) {
       throw accessError(WorkspaceFileAccessException.Code.ACCESS_DENIED, "Unable to search workspace files", failure)
     }
