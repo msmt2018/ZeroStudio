@@ -83,7 +83,7 @@ class AgentJsonSchemaValidator(
         rejectUnsupportedKeywords(schema, path)
 
         val errors = mutableListOf<String>()
-        val reference = stringKeyword(schema, "\\$ref", path)
+        val reference = stringKeyword(schema, "\$ref", path)
         if (reference != null) {
             val referenceKey = reference + "@" + path
             if (!activeReferences.add(referenceKey)) {
