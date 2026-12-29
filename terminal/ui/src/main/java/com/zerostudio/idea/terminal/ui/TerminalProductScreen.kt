@@ -132,6 +132,7 @@ fun TerminalProductScreen(
                 )
                 TerminalVirtualKeyRow(
                     session = selectedSession.attachment.terminalSession,
+                    viewClient = selectedSession.viewClient,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
