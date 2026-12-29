@@ -184,6 +184,7 @@ public final class TerminalSession extends TerminalOutput {
                         // Runtime session shutdown closes the stream to unblock this reader.
                     } finally {
                         markInputReaderReachedEof();
+                        clearWorkerReference(Thread.currentThread());
                     }
                 }
             };
@@ -204,6 +205,8 @@ public final class TerminalSession extends TerminalOutput {
                         }
                     } catch (IOException ignored) {
                         // Runtime session shutdown closes the stream and queue.
+                    } finally {
+                        clearWorkerReference(Thread.currentThread());
                     }
                 }
             };
@@ -365,6 +368,7 @@ public final class TerminalSession extends TerminalOutput {
                         // Stream closure is part of normal session teardown.
                     } finally {
                         markInputReaderReachedEof();
+                        clearWorkerReference(Thread.currentThread());
                     }
                 }
             };
@@ -381,6 +385,8 @@ public final class TerminalSession extends TerminalOutput {
                         }
                     } catch (IOException ignored) {
                         // Stream closure is part of normal session teardown.
+                    } finally {
+                        clearWorkerReference(Thread.currentThread());
                     }
                 }
             };
@@ -388,8 +394,12 @@ public final class TerminalSession extends TerminalOutput {
             Thread processWaiter = new Thread("TermSessionWaiter[pid=" + sessionProcessId + "]") {
                 @Override
                 public void run() {
-                    int processExitCode = JNI.waitFor(sessionProcessId);
-                    requestProcessExit(processExitCode);
+                    try {
+                        int processExitCode = JNI.waitFor(sessionProcessId);
+                        requestProcessExit(processExitCode);
+                    } finally {
+                        clearWorkerReference(Thread.currentThread());
+                    }
                 }
             };
 
@@ -491,6 +501,14 @@ public final class TerminalSession extends TerminalOutput {
         };
         reaper.setDaemon(true);
         reaper.start();
+    }
+
+    private void clearWorkerReference(Thread worker) {
+        synchronized (this) {
+            if (mInputReaderThread == worker) mInputReaderThread = null;
+            if (mOutputWriterThread == worker) mOutputWriterThread = null;
+            if (mProcessWaiterThread == worker) mProcessWaiterThread = null;
+        }
     }
 
     private static void joinUninterruptibly(Thread thread) {
@@ -679,13 +697,14 @@ public final class TerminalSession extends TerminalOutput {
         }
         if (timeoutMillis < 0) throw new IllegalArgumentException("timeoutMillis must not be negative");
         long timeoutNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(timeoutMillis);
-        long deadlineNanos = System.nanoTime() + timeoutNanos;
+        long startNanos = System.nanoTime();
         Thread current = Thread.currentThread();
         Thread[] workers = {mInputReaderThread, mOutputWriterThread, mProcessWaiterThread};
         for (Thread worker : workers) {
             if (worker == null || worker == current) continue;
             while (worker.isAlive()) {
-                long remainingNanos = deadlineNanos - System.nanoTime();
+                long elapsedNanos = System.nanoTime() - startNanos;
+                long remainingNanos = timeoutNanos - elapsedNanos;
                 if (remainingNanos <= 0) return false;
                 long waitMillis = Math.max(1L, remainingNanos / 1_000_000L);
                 worker.join(waitMillis);
