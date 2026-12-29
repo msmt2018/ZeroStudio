@@ -23,7 +23,7 @@ class DeploymentStateMachineTest {
     fun interruptedActiveTaskCanResumeWithSameIdentityAndFreshPreparationPhase() {
         var now = 100L
         val machine = DeploymentStateMachine(clock = { now })
-        val started = machine.begin("task-resume").snapshot
+        val started = (machine.begin("task-resume") as DeploymentStartResult.Started).snapshot
         machine.transition("task-resume", DeploymentPhase.DOWNLOADING_ROOTFS, "Downloading")
         now = 200L
 
