@@ -29,7 +29,7 @@ fun IdeAgentWorkbenchRoute(
         onCollapseEditor = onCollapseEditor,
         onPauseRun = viewModel::pauseRun,
         onResumeRun = viewModel::resumeRun,
-        onCancelRun = viewModel::cancelRun,
+        onCancelRun = { viewModel.cancelRun() },
         onApprovalDecision = { approvalId, approved, invocationDigest ->
             viewModel.approve(
                 approvalId = approvalId,
