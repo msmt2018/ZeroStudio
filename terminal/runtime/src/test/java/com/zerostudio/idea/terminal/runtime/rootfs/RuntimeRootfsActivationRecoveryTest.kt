@@ -58,6 +58,23 @@ class RuntimeRootfsActivationRecoveryTest {
     }
 
     @Test
+    fun activationJournalTransitionsByReplacingExistingState() {
+        val workspace = Files.createTempDirectory("rootfs-activation-journal").toFile()
+        try {
+            val marker = File(workspace, "rootfs-activation.state")
+            val installer = installer(workspace)
+
+            installer.writeActivationState(marker, "PREPARED")
+            assertEquals("PREPARED", marker.readText())
+
+            installer.writeActivationState(marker, "COMMITTED")
+            assertEquals("COMMITTED", marker.readText())
+        } finally {
+            workspace.deleteRecursively()
+        }
+    }
+
+    @Test
     fun refusesToGuessWhenBackupExistsWithoutJournal() {
         val workspace = Files.createTempDirectory("rootfs-activation-orphan").toFile()
         try {
