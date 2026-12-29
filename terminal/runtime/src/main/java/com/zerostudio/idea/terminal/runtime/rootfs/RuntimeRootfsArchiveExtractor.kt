@@ -212,10 +212,33 @@ internal class RuntimeRootfsArchiveExtractor {
     // Android filesystems and providers may not support hard links. In that case
     // preserve file contents and basic access flags without swallowing fatal Errors.
     private fun copyHardLinkFallback(source: File, target: File) {
-        source.copyTo(target, overwrite = true)
-        target.setReadable(source.canRead(), false)
+        target.parentFile?.let { parent ->
+            check(parent.isDirectory || parent.mkdirs()) {
+                "Unable to create Rootfs hard-link fallback directory: $parent"
+            }
+        }
+        try {
+            Files.copy(
+                source.toPath(),
+                target.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.COPY_ATTRIBUTES,
+            )
+        } catch (failure: UnsupportedOperationException) {
+            source.copyTo(target, overwrite = true)
+            preserveFallbackAccessBits(source, target)
+        } catch (failure: IOException) {
+            source.copyTo(target, overwrite = true)
+            preserveFallbackAccessBits(source, target)
+        }
+    }
+
+    private fun preserveFallbackAccessBits(source: File, target: File) {
+        // Keep fallback permissions owner-scoped. Never broaden an archive
+        // entry to world-readable, world-writable or world-executable.
+        target.setReadable(source.canRead(), true)
         target.setWritable(source.canWrite(), true)
-        target.setExecutable(source.canExecute(), false)
+        target.setExecutable(source.canExecute(), true)
     }
 
     private fun safeResolve(root: File, path: String): File {
