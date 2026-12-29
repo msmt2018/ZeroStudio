@@ -1,7 +1,9 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import android.system.Os
 
 class RuntimeRootfsPatcher {
@@ -12,12 +14,70 @@ class RuntimeRootfsPatcher {
         val etcDir = File(linuxDir, "etc")
         if (!etcDir.isDirectory) return
 
+        ensureUsrMergeLinks(linuxDir)
+        normalizeProotHardlinkSymlinks(linuxDir)
         ensureRootfsDns(etcDir, options.nameservers)
         ensureHosts(etcDir, options.hostname)
         ensureHostname(etcDir, options.hostname)
         ensureLocale(etcDir, options.locale)
         ensureGroupNames(etcDir, options.groupIds.ifEmpty { currentSupplementaryGroupIds() })
         ensureRuntimeDirectories(linuxDir)
+    }
+
+    private fun ensureUsrMergeLinks(rootfs: File) {
+        listOf(
+            "bin" to "usr/bin",
+            "sbin" to "usr/sbin",
+            "lib" to "usr/lib",
+            "lib64" to "usr/lib64",
+        ).forEach { (linkName, targetName) ->
+            val link = File(rootfs, linkName)
+            val target = File(rootfs, targetName)
+            if (Files.isSymbolicLink(link.toPath()) || link.exists() || !target.isDirectory) return@forEach
+            Files.createSymbolicLink(link.toPath(), java.nio.file.Paths.get(targetName))
+        }
+    }
+
+    /**
+     * Legacy PRoot tar extraction could materialize hardlinks as .l2s.* symlinks.
+     * The new archive extractor creates native links or copies, but normalize
+     * old Rootfs layouts as well so multi-call coreutils remain executable.
+     */
+    private fun normalizeProotHardlinkSymlinks(rootfs: File) {
+        val canonicalRoot = rootfs.canonicalFile
+        rootfs.walkTopDown().forEach { entry ->
+            if (!Files.isSymbolicLink(entry.toPath())) return@forEach
+            val target = runCatching { Files.readSymbolicLink(entry.toPath()).toString() }
+                .getOrNull() ?: return@forEach
+            val normalizedTarget = target.replace('\\\\', '/')
+            if (!normalizedTarget.contains("/.l2s.") && !normalizedTarget.startsWith(".l2s.")) {
+                return@forEach
+            }
+            val resolved = if (target.startsWith("/")) {
+                File(canonicalRoot, target.removePrefix("/"))
+            } else {
+                File(entry.parentFile, target)
+            }.canonicalFile
+            if (!resolved.path.startsWith(canonicalRoot.path + File.separator) || !resolved.isFile) {
+                return@forEach
+            }
+            val temporary = File.createTempFile("zerostudio-l2s-", ".copy", entry.parentFile)
+            try {
+                Files.copy(
+                    resolved.toPath(),
+                    temporary.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.COPY_ATTRIBUTES,
+                )
+                temporary.setExecutable(true, false)
+                Files.delete(entry.toPath())
+                if (!temporary.renameTo(entry)) {
+                    throw IOException("Unable to normalize legacy PRoot hardlink: $entry")
+                }
+            } finally {
+                temporary.delete()
+            }
+        }
     }
 
     private fun ensureRootfsDns(
