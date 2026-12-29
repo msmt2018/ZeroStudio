@@ -43,7 +43,8 @@ data class ChatContextItem(
     val priority: ContextPriority = ContextPriority.NORMAL,
     val estimatedTokens: Int? = null,
     val allowTruncation: Boolean = true,
-    val providerSharingApproved: Boolean = false
+    val providerSharingApproved: Boolean = false,
+    val selectionOrder: Int? = null,
 ) {
     init {
         require(id.isNotBlank())
