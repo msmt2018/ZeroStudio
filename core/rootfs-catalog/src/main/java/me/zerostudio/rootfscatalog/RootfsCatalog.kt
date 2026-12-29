@@ -153,6 +153,21 @@ object RootfsCatalog {
         bytes.size >= 18 && bytes[0] == 0x1f.toByte() && bytes[1] == 0x8b.toByte()
 
     /**
+     * Read Brotli output through scalar reads. Some decoder bulk-read paths
+     * can report EOF without yielding the decoded payload under Robolectric.
+     */
+    private fun readBrotliWithoutBulkReads(bytes: ByteArray): String =
+        BrotliInputStream(ByteArrayInputStream(bytes)).use { brotli ->
+            val output = java.io.ByteArrayOutputStream()
+            while (true) {
+                val value = brotli.read()
+                if (value < 0) break
+                output.write(value)
+            }
+            output.toByteArray().toString(Charsets.UTF_8)
+        }
+
+    /**
      * Android's asset merger validates and expands .gz files before packaging.
      * The checked-in legacy index has a valid DEFLATE body but an invalid GZIP
      * trailer, so keep it as .bin and decode its body without trusting the
