@@ -39,7 +39,12 @@ import com.zerostudio.ai.agent.mcp.McpProtocolConnector
 import com.zerostudio.ai.agent.mcp.McpSdkProtocolConnector
 import com.zerostudio.ai.agent.mcp.McpServerConfig
 import com.zerostudio.ai.agent.mcp.McpStdioCommandPolicy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -109,6 +114,9 @@ class AgentRuntimeComponent private constructor(
         get() = permissionStorage?.auditRepository
 
     private val closed = AtomicBoolean(false)
+    private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val cleanupMutex = Mutex()
+    private var cleanupComplete = false
     private val storageClosed = AtomicBoolean(false)
 
     suspend fun registerTool(tool: AgentTool) {
@@ -139,26 +147,46 @@ class AgentRuntimeComponent private constructor(
         recoveryStartup.close()
         mcpStateJob?.cancel()
         runtime.close()
-        mcpManager?.close()
-        runtime.invokeOnTermination(::closeStorage)
+        runtime.invokeOnTermination {
+            cleanupScope.launch { runCatching { cleanupResources() } }
+        }
     }
 
-    /** Waits for active runs and MCP requests to terminate before closing durable storage. */
+    /** Waits for active runs and all owned adapters before closing durable storage. */
     suspend fun closeAndJoin() {
         if (closed.compareAndSet(false, true)) {
             recoveryStartup.close()
             mcpStateJob?.cancel()
             runtime.close()
         }
-        try {
-            runtime.closeAndJoin()
-            mcpStateJob?.cancelAndJoin()
-            mcpBinding?.unregisterAll()
-            mcpManager?.closeAndJoin()
-            toolRegistry.closeAndJoin()
-        } finally {
-            closeStorage()
+        runtime.closeAndJoin()
+        cleanupResources()
+    }
+
+    private suspend fun cleanupResources() = cleanupMutex.withLock {
+        if (cleanupComplete) return@withLock
+        var cleanupFailure: Throwable? = null
+        suspend fun attempt(action: suspend () -> Unit) {
+            try {
+                action()
+            } catch (failure: Throwable) {
+                if (cleanupFailure == null) cleanupFailure = failure
+                else cleanupFailure!!.addSuppressed(failure)
+            }
         }
+        attempt { mcpStateJob?.cancelAndJoin() }
+        attempt { mcpBinding?.unregisterAll() }
+        attempt { mcpManager?.closeAndJoin() }
+        attempt { toolRegistry.closeAndJoin() }
+        try {
+            closeStorage()
+        } catch (failure: Throwable) {
+            if (cleanupFailure == null) cleanupFailure = failure
+            else cleanupFailure!!.addSuppressed(failure)
+        }
+        cleanupComplete = true
+        cleanupScope.cancel()
+        cleanupFailure?.let { throw it }
     }
 
     private fun closeStorage() {
