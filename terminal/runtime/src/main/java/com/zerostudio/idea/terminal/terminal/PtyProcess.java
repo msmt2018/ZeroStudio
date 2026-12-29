@@ -112,12 +112,12 @@ public final class PtyProcess implements AutoCloseable {
         }
 
         try {
-            listener.onProcessStarted(pid[0], pgid);
             process.readerThread.start();
             process.waiterThread.start();
+            listener.onProcessStarted(pid[0], pgid);
             return process;
         } catch (Throwable error) {
-            process.terminate(OsConstants.SIGKILL);
+            process.terminate(false);
             process.close();
             if (error instanceof RuntimeException) throw (RuntimeException) error;
             if (error instanceof Error) throw (Error) error;
