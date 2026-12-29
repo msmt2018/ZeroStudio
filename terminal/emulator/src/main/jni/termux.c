@@ -48,6 +48,7 @@ static int create_subprocess(JNIEnv* env,
             ptsname_r(ptm, devname, sizeof(devname))
 #endif
        ) {
+        close(ptm);
         return throw_runtime_exception(env, "Cannot grantpt()/unlockpt()/ptsname_r() on /dev/ptmx");
     }
 
@@ -62,20 +63,55 @@ static int create_subprocess(JNIEnv* env,
     struct winsize sz = { .ws_row = (unsigned short) rows, .ws_col = (unsigned short) columns, .ws_xpixel = (unsigned short) (columns * cell_width), .ws_ypixel = (unsigned short) (rows * cell_height)};
     ioctl(ptm, TIOCSWINSZ, &sz);
 
+    int ready_pipe[2];
+    if (pipe(ready_pipe) != 0) {
+        close(ptm);
+        return throw_runtime_exception(env, "Unable to create PTY process-group handshake");
+    }
+
     pid_t pid = fork();
     if (pid < 0) {
+        close(ready_pipe[0]);
+        close(ready_pipe[1]);
+        close(ptm);
         return throw_runtime_exception(env, "Fork failed");
     } else if (pid > 0) {
+        close(ready_pipe[1]);
+        char ready = 0;
+        ssize_t ready_count;
+        do {
+            ready_count = read(ready_pipe[0], &ready, sizeof(ready));
+        } while (ready_count < 0 && errno == EINTR);
+        close(ready_pipe[0]);
+
+        if (ready_count != sizeof(ready) || ready != 1) {
+            close(ptm);
+            kill(pid, SIGKILL);
+            int status;
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
+            }
+            return throw_runtime_exception(env, "Unable to establish isolated PTY process group");
+        }
+
         *pProcessId = (int) pid;
         return ptm;
     } else {
+        close(ready_pipe[0]);
+
         // Clear signals which the Android java process may have blocked:
         sigset_t signals_to_unblock;
         sigfillset(&signals_to_unblock);
         sigprocmask(SIG_UNBLOCK, &signals_to_unblock, 0);
 
         close(ptm);
-        setsid();
+        if (setsid() < 0) {
+            const char failed = 0;
+            (void) write(ready_pipe[1], &failed, sizeof(failed));
+            _exit(126);
+        }
+        const char ready = 1;
+        if (write(ready_pipe[1], &ready, sizeof(ready)) != sizeof(ready)) _exit(126);
+        close(ready_pipe[1]);
 
         int pts = open(devname, O_RDWR);
         if (pts < 0) exit(-1);
