@@ -184,7 +184,6 @@ public final class TerminalSession extends TerminalOutput {
                         // Runtime session shutdown closes the stream to unblock this reader.
                     } finally {
                         markInputReaderReachedEof();
-                        clearWorkerReference(Thread.currentThread());
                     }
                 }
             };
@@ -205,8 +204,6 @@ public final class TerminalSession extends TerminalOutput {
                         }
                     } catch (IOException ignored) {
                         // Runtime session shutdown closes the stream and queue.
-                    } finally {
-                        clearWorkerReference(Thread.currentThread());
                     }
                 }
             };
@@ -368,7 +365,6 @@ public final class TerminalSession extends TerminalOutput {
                         // Stream closure is part of normal session teardown.
                     } finally {
                         markInputReaderReachedEof();
-                        clearWorkerReference(Thread.currentThread());
                     }
                 }
             };
@@ -385,8 +381,6 @@ public final class TerminalSession extends TerminalOutput {
                         }
                     } catch (IOException ignored) {
                         // Stream closure is part of normal session teardown.
-                    } finally {
-                        clearWorkerReference(Thread.currentThread());
                     }
                 }
             };
@@ -397,8 +391,6 @@ public final class TerminalSession extends TerminalOutput {
                     try {
                         int processExitCode = JNI.waitFor(sessionProcessId);
                         requestProcessExit(processExitCode);
-                    } finally {
-                        clearWorkerReference(Thread.currentThread());
                     }
                 }
             };
@@ -501,14 +493,6 @@ public final class TerminalSession extends TerminalOutput {
         };
         reaper.setDaemon(true);
         reaper.start();
-    }
-
-    private void clearWorkerReference(Thread worker) {
-        synchronized (this) {
-            if (mInputReaderThread == worker) mInputReaderThread = null;
-            if (mOutputWriterThread == worker) mOutputWriterThread = null;
-            if (mProcessWaiterThread == worker) mProcessWaiterThread = null;
-        }
     }
 
     private static void joinUninterruptibly(Thread thread) {
@@ -626,6 +610,36 @@ public final class TerminalSession extends TerminalOutput {
             closeQuietly(terminalInput);
             closeQuietly(terminalOutput);
         }
+        startIoReaper();
+    }
+
+    private void startIoReaper() {
+        final Thread inputReader = mInputReaderThread;
+        final Thread outputWriter = mOutputWriterThread;
+        final Thread processWaiter = mProcessWaiterThread;
+        if (inputReader == null && outputWriter == null && processWaiter == null) return;
+
+        Thread reaper = new Thread("TermSessionIoCleanupReaper") {
+            @Override
+            public void run() {
+                if (inputReader != null && inputReader != Thread.currentThread()) {
+                    joinUninterruptibly(inputReader);
+                }
+                if (outputWriter != null && outputWriter != Thread.currentThread()) {
+                    joinUninterruptibly(outputWriter);
+                }
+                if (processWaiter != null && processWaiter != Thread.currentThread()) {
+                    joinUninterruptibly(processWaiter);
+                }
+                synchronized (TerminalSession.this) {
+                    if (mInputReaderThread == inputReader) mInputReaderThread = null;
+                    if (mOutputWriterThread == outputWriter) mOutputWriterThread = null;
+                    if (mProcessWaiterThread == processWaiter) mProcessWaiterThread = null;
+                }
+            }
+        };
+        reaper.setDaemon(true);
+        reaper.start();
     }
 
     @Override
