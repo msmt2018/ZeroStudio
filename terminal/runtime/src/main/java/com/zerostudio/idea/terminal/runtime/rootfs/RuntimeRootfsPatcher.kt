@@ -53,10 +53,10 @@ class RuntimeRootfsPatcher {
             if (!normalizedTarget.contains("/.l2s.") && !normalizedTarget.startsWith(".l2s.")) {
                 return@forEach
             }
-            val resolved = (if (target.startsWith("/")) {
-                File(canonicalRoot, target.removePrefix("/"))
+            val resolved = (if (normalizedTarget.startsWith("/")) {
+                File(canonicalRoot, normalizedTarget.removePrefix("/"))
             } else {
-                File(entry.parentFile, target)
+                File(entry.parentFile, normalizedTarget)
             }).canonicalFile
             if (!resolved.path.startsWith(canonicalRoot.path + File.separator) || !resolved.isFile) {
                 return@forEach
