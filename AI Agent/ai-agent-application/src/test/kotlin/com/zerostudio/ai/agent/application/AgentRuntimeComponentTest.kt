@@ -162,9 +162,10 @@ class AgentRuntimeComponentTest {
     @Test
     fun selectedMcpResourcesAndPromptsBecomeUntrustedContextSources() = runBlocking {
         val connection = FakeMcpConnection()
+        val parentScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val manager = McpClientManager(
             connector = McpProtocolConnector { connection },
-            parentContext = CoroutineScope(SupervisorJob() + Dispatchers.Default).coroutineContext,
+            parentContext = parentScope.coroutineContext,
         )
         val config = McpServerConfig(
             id = "context-server",
@@ -199,6 +200,7 @@ class AgentRuntimeComponentTest {
             assertTrue(sources.last().content.contains("user: MCP prompt text"))
         } finally {
             manager.closeAndJoin()
+            parentScope.cancel()
         }
     }
 
