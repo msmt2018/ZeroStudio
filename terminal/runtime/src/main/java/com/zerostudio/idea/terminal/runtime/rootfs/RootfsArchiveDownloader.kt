@@ -125,7 +125,7 @@ class RootfsArchiveDownloader(
 
         val archiveIsReusable = isCompletedArchiveValid(archive, archiveComplete, sourceKey) ||
             recoverCompletedTransfer(archive, archivePartial, archiveMetadata, archiveComplete, sourceKey)
-        val archiveDigest = if (archiveIsReusable) {
+        var archiveDigest = if (archiveIsReusable) {
             onProgress(
                 RootfsArchiveTransferProgress(
                     stage = RootfsArchiveTransferStage.DOWNLOADING_ARCHIVE,
@@ -185,11 +185,38 @@ class RootfsArchiveDownloader(
         val checksumDecision = RootfsChecksumPolicy.resolve(expectedSha256, manifestDigest)
         val trustedDigest = checksumDecision.digest
         if (trustedDigest != null && !archiveDigest.equals(trustedDigest, ignoreCase = true)) {
-            archive.delete()
-            archiveComplete.delete()
-            throw IOException(
-                "Rootfs SHA-256 mismatch: expected $trustedDigest, got $archiveDigest",
-            )
+            if (archiveIsReusable) {
+                // A previously cached archive may belong to an older catalog representation.
+                // Invalidate it and perform one fresh transfer in this same deployment attempt.
+                if (archive.exists() && !archive.delete()) {
+                    throw IOException("Unable to invalidate stale cached Rootfs archive: $archive")
+                }
+                archiveComplete.delete()
+                archiveDigest = downloadFile(
+                    url = archiveUrl,
+                    sourceKey = sourceKey,
+                    partial = archivePartial,
+                    metadataFile = archiveMetadata,
+                    destination = archive,
+                    onProgress = { bytes, total ->
+                        onProgress(
+                            RootfsArchiveTransferProgress(
+                                stage = RootfsArchiveTransferStage.DOWNLOADING_ARCHIVE,
+                                bytesRead = bytes,
+                                totalBytes = total,
+                                message = "Refreshing stale cached Rootfs archive",
+                            ),
+                        )
+                    },
+                )
+            }
+            if (!archiveDigest.equals(trustedDigest, ignoreCase = true)) {
+                archive.delete()
+                archiveComplete.delete()
+                throw IOException(
+                    "Rootfs SHA-256 mismatch: expected $trustedDigest, got $archiveDigest",
+                )
+            }
         }
         val checksumState = checksumDecision.state
         val message = when (checksumState) {
@@ -247,11 +274,12 @@ class RootfsArchiveDownloader(
             try {
                 transferOnce(url, sourceKey, partial, metadataFile, onProgress)
                 val actualDigest = partial.sha256()
-                if (destination.exists() && !destination.delete()) {
-                    throw IOException("Unable to replace cached Rootfs archive: $destination")
-                }
-                if (!partial.renameTo(destination)) {
-                    throw IOException("Unable to finalize Rootfs archive: $destination")
+                try {
+                    // Both files live in the same workspace filesystem. POSIX rename
+                    // atomically replaces an existing destination without a delete gap.
+                    Os.rename(partial.absolutePath, destination.absolutePath)
+                } catch (failure: Exception) {
+                    throw IOException("Unable to atomically finalize Rootfs archive: $destination", failure)
                 }
                 writeCompletedMarker(destination, sourceKey, actualDigest)
                 metadataFile.delete()
@@ -450,7 +478,13 @@ class RootfsArchiveDownloader(
             if (cachedDigest != null) return manifest
             if (!manifest.delete()) throw IOException("Unable to discard malformed cached SHA256SUMS")
         }
-        if (missingMarker.isFile) return null
+        if (missingMarker.isFile) {
+            val markerAgeMillis = System.currentTimeMillis() - missingMarker.lastModified()
+            if (markerAgeMillis in 0 until MISSING_MANIFEST_TTL_MILLIS) return null
+            if (!missingMarker.delete()) {
+                throw IOException("Unable to refresh expired missing SHA256SUMS marker")
+            }
+        }
 
         var attempt = 0
         var delayMillis = INITIAL_RETRY_DELAY_MILLIS
@@ -548,7 +582,8 @@ class RootfsArchiveDownloader(
         val metadata = readProperties(metadataFile)
         if (metadata.getProperty("sourceKey") != sourceKey) return false
         val expectedLength = metadata.getProperty("totalBytes")?.toLongOrNull()
-        if (expectedLength != null && expectedLength != archive.length()) return false
+            ?: return false
+        if (expectedLength <= 0L || expectedLength != archive.length()) return false
         val digest = archive.sha256()
         writeCompletedMarker(archive, sourceKey, digest)
         metadataFile.delete()
@@ -656,6 +691,7 @@ class RootfsArchiveDownloader(
         const val MAX_TRANSFER_ATTEMPTS = 3
         const val INITIAL_RETRY_DELAY_MILLIS = 1_000L
         const val MAX_RETRY_DELAY_MILLIS = 8_000L
+        const val MISSING_MANIFEST_TTL_MILLIS = 24L * 60L * 60L * 1000L
         val SHA256_PATTERN = Regex("[a-fA-F0-9]{64}")
         val CONTENT_RANGE = Regex("^bytes (\\d+)-(\\d+)/(\\d+|\\*)$")
         val CONTENT_RANGE_UNSATISFIED = Regex("^bytes \\*/(\\d+)$")
