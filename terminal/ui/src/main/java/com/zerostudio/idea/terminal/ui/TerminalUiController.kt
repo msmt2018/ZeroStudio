@@ -474,8 +474,8 @@ class TerminalUiController(context: Context) : Closeable {
         persistSessions(sessions)
         scope.launch {
             sessions.forEach { session ->
-                runCatching { session.attachment.detachAndJoin() }
                 sessionClients.remove(session.id)?.close()
+                runCatching { session.attachment.detachAndJoin() }
             }
             sessionClients.clear()
             runtime.close()
