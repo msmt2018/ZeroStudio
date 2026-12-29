@@ -22,6 +22,7 @@ class RuntimeRootfsPatcher {
         ensureHosts(etcDir, options.hostname)
         ensureHostname(etcDir, options.hostname)
         ensureLocale(etcDir, options.locale)
+        ensureEnvironmentProfileHook(etcDir)
         ensureGroupNames(etcDir, options.groupIds.ifEmpty { currentSupplementaryGroupIds() })
         ensureRuntimeDirectories(linuxDir)
     }
@@ -171,6 +172,30 @@ class RuntimeRootfsPatcher {
         if (lines.any { it.trim().startsWith("LANG=") }) return
         lines += "LANG=$locale"
         target.writeText(lines.joinToString(separator = "\n", postfix = "\n"))
+    }
+
+    /**
+     * Restores the legacy init-glibc-host behavior that applies the selected
+     * session environment after the distribution's login profile defaults.
+     */
+    private fun ensureEnvironmentProfileHook(etcDir: File) {
+        val profileDirectory = File(etcDir, "profile.d")
+        require(!Files.isSymbolicLink(profileDirectory.toPath())) {
+            "Rootfs profile.d directory must not be a symbolic link"
+        }
+        check(profileDirectory.isDirectory || profileDirectory.mkdirs()) {
+            "Unable to create Rootfs profile.d directory"
+        }
+        val hook = File(profileDirectory, "zerostudio-environment.sh")
+        require(!Files.isSymbolicLink(hook.toPath())) {
+            "ZeroStudio environment profile hook must not be a symbolic link"
+        }
+        if (hook.isFile) return
+        hook.writeText(
+            "if [ -n \"\u0024{TERMIX_ENV_FILE:-}\" ] && [ -f \"\u0024TERMIX_ENV_FILE\" ]; then\\n" +
+                "  . \"\u0024TERMIX_ENV_FILE\"\\n" +
+                "fi\\n",
+        )
     }
 
     private fun ensureGroupNames(etcDir: File, groupIds: List<Long>) {
