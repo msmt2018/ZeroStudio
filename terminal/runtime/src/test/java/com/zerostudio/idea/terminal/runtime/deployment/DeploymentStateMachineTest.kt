@@ -86,6 +86,7 @@ class DeploymentStateMachineTest {
         machine.begin("task-1")
         machine.transition("task-1", DeploymentPhase.PREPARING, "Prepared")
         machine.transition("task-1", DeploymentPhase.DOWNLOADING_ROOTFS, "Downloaded")
+        machine.transition("task-1", DeploymentPhase.DOWNLOADING_CHECKSUM, "Downloaded SHA256SUMS")
         machine.transition("task-1", DeploymentPhase.VERIFYING_ARCHIVE, "Verified archive")
         machine.transition("task-1", DeploymentPhase.EXTRACTING_ROOTFS, "Extracted")
         machine.transition("task-1", DeploymentPhase.INSTALLING_ROOTFS, "Installing")
@@ -94,6 +95,16 @@ class DeploymentStateMachineTest {
         machine.transition("task-1", DeploymentPhase.REGISTERING_ROOTFS, "Registering")
 
         assertEquals(DeploymentPhase.COMPLETED, machine.complete("task-1").phase)
+    }
+
+    @Test
+    fun checksumDownloadIsARequiredOptionalStageBeforeArchiveVerification() {
+        val machine = DeploymentStateMachine()
+        machine.begin("task-1")
+        machine.transition("task-1", DeploymentPhase.DOWNLOADING_ROOTFS, "Archive downloaded")
+        machine.transition("task-1", DeploymentPhase.DOWNLOADING_CHECKSUM, "Checksum file missing")
+        machine.transition("task-1", DeploymentPhase.VERIFYING_ARCHIVE, "No checksum; continuing")
+        assertEquals(DeploymentPhase.VERIFYING_ARCHIVE, machine.snapshot.value.phase)
     }
 
     @Test
