@@ -274,7 +274,7 @@ class RuntimeRootfsArchiveInstaller(
                 "Invalid expected Rootfs SHA-256 value"
             }
             val actual = archive.sha256()
-            require(actual.equals(expectedSha256, ignoreCase = true)) {
+            check(actual.equals(expectedSha256, ignoreCase = true)) {
                 "Rootfs SHA-256 mismatch: expected $expectedSha256, got $actual"
             }
             return
