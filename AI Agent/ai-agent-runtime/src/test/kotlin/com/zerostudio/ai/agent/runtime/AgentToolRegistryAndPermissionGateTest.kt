@@ -44,11 +44,11 @@ class AgentToolRegistryAndPermissionGateTest {
         assertFalse(registry.replace(testTool("workspace.read", "2"), "0"))
         assertTrue(registry.replace(testTool("workspace.read", "2"), "1"))
         assertEquals("2", registry.find(AgentToolId("workspace.read"))?.descriptor?.version)
-        assertEquals(3L, registry.snapshots.value.revision)
+        assertEquals(4L, registry.snapshots.value.revision)
 
         registry.unregister(AgentToolId("workspace.write"))
         assertNull(registry.find(AgentToolId("workspace.write")))
-        assertEquals(4L, registry.snapshots.value.revision)
+        assertEquals(5L, registry.snapshots.value.revision)
     }
 
     @Test
