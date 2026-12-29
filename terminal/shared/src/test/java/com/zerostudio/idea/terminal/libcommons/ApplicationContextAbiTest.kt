@@ -10,7 +10,10 @@ class ApplicationContextAbiTest {
 
     @Test
     fun applicationIsExposedAsPublicStaticVolatileJvmField() {
-        val field = ApplicationContextKt::class.java.getField("application")
+        val facade = Class.forName(
+            "com.zerostudio.idea.terminal.libcommons.ApplicationContextKt"
+        )
+        val field = facade.getField("application")
 
         assertEquals(Application::class.java, field.type)
         assertTrue(Modifier.isPublic(field.modifiers))
