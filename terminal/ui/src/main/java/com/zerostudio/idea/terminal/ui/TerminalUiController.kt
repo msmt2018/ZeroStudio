@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import com.zerostudio.idea.terminal.emulator.adapter.AttachedRuntimeTerminalSession
 import com.zerostudio.idea.terminal.emulator.adapter.RuntimeExternalTerminalSessionAdapter
+import com.zerostudio.idea.terminal.emulator.adapter.RuntimeTerminalViewClient
 import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import com.zerostudio.idea.terminal.runtime.api.RuntimeDeploymentRequest
 import com.zerostudio.idea.terminal.runtime.client.TerminalDeploymentClient
@@ -52,7 +53,7 @@ data class TerminalUiSession(
     val backendId: String,
     val label: String,
     val attachment: AttachedRuntimeTerminalSession,
-    val viewClient: TerminalUiViewClient,
+    val viewClient: RuntimeTerminalViewClient,
 )
 
 data class TerminalUiState(
@@ -90,7 +91,7 @@ class TerminalUiController(context: Context) : Closeable {
 
     @Volatile private var closed = false
     private var deploymentObserver: Job? = null
-    private val sessionClients = LinkedHashMap<String, TerminalUiViewClient>()
+    private val sessionClients = LinkedHashMap<String, RuntimeTerminalViewClient>()
 
     fun load() {
         if (closed || mutableState.value.isLoading.not()) return
@@ -216,7 +217,7 @@ class TerminalUiController(context: Context) : Closeable {
         scope.launch {
             mutableState.value = mutableState.value.copy(isStartingSession = true, error = null)
             val sessionId = "terminal-" + UUID.randomUUID().toString().replace("-", "")
-            val bridge = TerminalUiViewClient(appContext) { exitCode ->
+            val bridge = RuntimeTerminalViewClient(appContext) { exitCode ->
                 mutableState.value = mutableState.value.copy(lastExitCode = exitCode)
             }
             try {
@@ -313,7 +314,7 @@ class TerminalUiController(context: Context) : Closeable {
         for (record in stored) {
             if (closed) break
             if (record.rootfsId !in installedIds || record.processId <= 0) continue
-            val bridge = TerminalUiViewClient(appContext) { exitCode ->
+            val bridge = RuntimeTerminalViewClient(appContext) { exitCode ->
                 mutableState.value = mutableState.value.copy(lastExitCode = exitCode)
             }
             try {
