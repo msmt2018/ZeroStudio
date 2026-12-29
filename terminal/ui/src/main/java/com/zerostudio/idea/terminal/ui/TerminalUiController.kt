@@ -281,17 +281,29 @@ class TerminalUiController(context: Context) : Closeable {
                 )
                 persistSessions(updatedSessions)
             } catch (cancelled: CancellationException) {
-                attachedSession?.let { attachment ->
-                    withContext(NonCancellable) { runCatching { attachment.terminateAndJoin() } }
+                withContext(NonCancellable) {
+                    attachedSession?.let { attachment ->
+                        runCatching { attachment.terminateAndJoin() }
+                    }
+                    bridge.close()
+                    if (!closed) {
+                        mutableState.value = mutableState.value.copy(isStartingSession = false)
+                    }
                 }
-                bridge.close()
                 throw cancelled
             } catch (failure: Throwable) {
-                bridge.close()
-                mutableState.value = mutableState.value.copy(
-                    isStartingSession = false,
-                    error = failure.message ?: "Unable to start Linux session",
-                )
+                withContext(NonCancellable) {
+                    attachedSession?.let { attachment ->
+                        runCatching { attachment.terminateAndJoin() }
+                    }
+                    bridge.close()
+                    if (!closed) {
+                        mutableState.value = mutableState.value.copy(
+                            isStartingSession = false,
+                            error = failure.message ?: "Unable to start Linux session",
+                        )
+                    }
+                }
             }
         }
     }
