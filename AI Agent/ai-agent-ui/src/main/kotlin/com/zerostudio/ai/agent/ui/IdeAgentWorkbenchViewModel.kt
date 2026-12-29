@@ -147,13 +147,19 @@ class IdeAgentWorkbenchViewModel(
         }
     }
 
-    fun approve(approvalId: String, approved: Boolean, reason: String? = null) {
+    fun approve(
+        approvalId: String,
+        approved: Boolean,
+        invocationDigest: String,
+        reason: String? = null,
+    ) {
         viewModelScope.launch {
             runCatching {
                 runtime.submitApproval(
                     approvalId = approvalId,
                     approved = approved,
                     reason = reason,
+                    invocationDigest = invocationDigest,
                 )
             }.onFailure { failure ->
                 if (failure is CancellationException) throw failure
