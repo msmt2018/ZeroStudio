@@ -156,7 +156,9 @@ class CompositeTextEncodingRegistry(
       }
     }
 
-    val descriptors = charsets.mapValues { (id, charset) ->
+    val usableCharsets = linkedMapOf<TextEncodingId, Charset>()
+    val descriptors = linkedMapOf<TextEncodingId, TextEncodingDescriptor>()
+    charsets.forEach { (id, charset) ->
       // Some Android/JVM charset providers expose aliases through unsupported provider hooks.
       // Canonical names remain authoritative; an unavailable alias set must not disable the
       // entire registry.
@@ -183,6 +185,7 @@ class CompositeTextEncodingRegistry(
         maximumBytesPerCharacter <= 1f -> TextEncodingFamily.LEGACY_SINGLE_BYTE
         else -> TextEncodingFamily.LEGACY_MULTIBYTE
       }
+      usableCharsets[id] = charset
       descriptors[id] = TextEncodingDescriptor(
         id = id,
         displayName = id.canonicalName,
