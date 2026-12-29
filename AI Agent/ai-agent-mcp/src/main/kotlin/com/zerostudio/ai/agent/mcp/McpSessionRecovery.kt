@@ -44,10 +44,11 @@ class McpSessionRecovery(
     fun shouldRecover(event: McpProtocolEvent): Boolean = when (event) {
         McpProtocolEvent.SessionExpired -> true
         is McpProtocolEvent.TransportFailure -> {
-            when (event.statusCode) {
-                401, 403 -> false
-                408, 425, 429 -> true
-                else -> event.statusCode?.let { it in 500..599 } == true || event.failureType == IOException::class.java.name ||
+            val statusCode = event.statusCode
+            if (statusCode != null) {
+                statusCode == 408 || statusCode == 425 || statusCode == 429 || statusCode in 500..599
+            } else {
+                event.failureType == IOException::class.java.name ||
                     event.failureType.endsWith("SocketTimeoutException") ||
                     event.failureType.endsWith("ConnectException") ||
                     event.failureType.endsWith("UnknownHostException") ||
