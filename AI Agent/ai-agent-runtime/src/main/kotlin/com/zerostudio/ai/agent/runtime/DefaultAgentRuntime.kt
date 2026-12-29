@@ -4,6 +4,7 @@ import com.zerostudio.ai.agent.planner.AgentEvaluationContext
 import com.zerostudio.ai.agent.planner.AgentEvaluationDecision
 import com.zerostudio.ai.agent.planner.AgentEvaluationEvidence
 import com.zerostudio.ai.agent.planner.AgentEvaluator
+import com.zerostudio.ai.agent.planner.ConservativeAgentEvaluator
 import com.zerostudio.ai.agent.planner.AgentPlanner
 import com.zerostudio.ai.agent.planner.AgentPlanningContext
 import com.zerostudio.ai.agent.planner.AgentPlanningObservation
@@ -74,7 +75,7 @@ class DefaultAgentRuntime(
     private val recoveryStore: AgentRunRecoveryStore? = null,
     private val recoveryLeaseMillis: Long = 60_000L,
     private val planner: AgentPlanner = SingleGoalAgentPlanner(),
-    private val evaluator: AgentEvaluator? = null,
+    private val evaluator: AgentEvaluator = ConservativeAgentEvaluator(),
     private val evaluationEvidenceProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentEvaluationEvidence> = { _, _ -> emptyList() },
     private val contextSourceProvider: suspend (AgentRunRequest, List<AgentPlanStep>) -> List<AgentContextSource> = { _, _ -> emptyList() },
     private val contextAssembly: AgentContextAssembly = AgentContextAssembly(),
@@ -230,8 +231,13 @@ class DefaultAgentRuntime(
             restoredCheckpoint.safePoint == AgentRecoverySafePoint.MODEL_TURN_COMMITTED &&
             restoredAssistantText.isNotBlank()
         ) {
-            finish(runId, AgentRunStatus.SUCCEEDED, restoredAssistantText)
-            return
+            history += ChatMessage(
+                conversationId = ConversationId(runId.value),
+                role = ChatMessageRole.ASSISTANT,
+                parts = listOf(ChatMessagePart.Text(restoredAssistantText)),
+                createdAtEpochMillis = clock().coerceAtLeast(1L),
+            )
+            restoredAssistantText = ""
         }
         try {
             awaitResume(runId)
@@ -627,26 +633,10 @@ class DefaultAgentRuntime(
                         .filterIsInstance<ChatMessagePart.Text>()
                         .joinToString("") { it.text }
                         .takeIf(String::isNotBlank)
-                    val configuredEvaluator = evaluator
-                    if (configuredEvaluator == null) {
-                        if (activePlan.any { it.status != AgentStepStatus.SUCCEEDED }) {
-                            history += ChatMessage(
-                                conversationId = ConversationId(runId.value),
-                                role = ChatMessageRole.ASSISTANT,
-                                parts = assistantParts.toList(),
-                                createdAtEpochMillis = clock().coerceAtLeast(1L),
-                            )
-                            updateStatus(runId, AgentRunStatus.EVALUATING, "The plan contains remaining steps")
-                            continue
-                        }
-                        finish(runId, AgentRunStatus.SUCCEEDED, assistantSummary)
-                        return
-                    }
-
                     val evidence = evidencePipeline?.verify(
                         evidenceCandidateProvider(request, activePlan),
                     )?.accepted ?: evaluationEvidenceProvider(request, activePlan)
-                    val evaluation = ValidatingAgentEvaluator(configuredEvaluator).evaluate(
+                    val evaluation = ValidatingAgentEvaluator(evaluator).evaluate(
                         request,
                         AgentEvaluationContext(
                             currentPlan = activePlan,
@@ -1015,6 +1005,20 @@ class DefaultAgentRuntime(
             }
         }
         return copy(content = "", truncated = true)
+    }
+
+    /**
+     * Requests shutdown and suspends until every child run has completed its cancellation path.
+     * Callers must await this before releasing stores used by run-finalization and recovery.
+     */
+    suspend fun closeAndJoin() {
+        close()
+        runtimeJob.join()
+    }
+
+    /** Registers cleanup that must run only after all runtime child jobs have terminated. */
+    fun invokeOnTermination(handler: () -> Unit) {
+        runtimeJob.invokeOnCompletion { handler() }
     }
 
     override fun close() {
