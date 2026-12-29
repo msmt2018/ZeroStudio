@@ -154,6 +154,9 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Validate Runtime terminal modules
+        env:
+          ZEROSTUDIO_SKIP_NYX: "true"
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g' -Dorg.gradle.daemon=false"
         run: |
           set -euo pipefail
           ./gradlew :terminal:emulator-adapter:testDebugUnitTest :terminal:ui:testDebugUnitTest --build-cache --max-workers=2 --stacktrace --console=plain
