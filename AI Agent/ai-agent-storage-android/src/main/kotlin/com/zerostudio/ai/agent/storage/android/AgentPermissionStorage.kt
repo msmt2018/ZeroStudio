@@ -102,6 +102,7 @@ private class RoomAgentPermissionAuditRepository(
                     decision = record.decision.name,
                     reasonCode = record.reasonCode,
                     occurredAtEpochMillis = record.occurredAtEpochMillis,
+                    invocationDigest = record.invocationDigest,
                 ),
             )
             dao.trimAudit(MAX_AUDIT_RECORDS)
@@ -130,6 +131,7 @@ private class RoomAgentPermissionAuditRepository(
             decision = com.zerostudio.ai.agent.api.AgentPermissionDecision.valueOf(entity.decision),
             reasonCode = entity.reasonCode,
             occurredAtEpochMillis = entity.occurredAtEpochMillis,
+            invocationDigest = entity.invocationDigest,
         )
 
     private companion object {
