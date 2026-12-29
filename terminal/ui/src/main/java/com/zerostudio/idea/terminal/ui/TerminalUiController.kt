@@ -14,7 +14,6 @@ import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
 import com.zerostudio.idea.terminal.runtime.deployment.DeploymentSnapshot
 import com.zerostudio.idea.terminal.runtime.rootfs.InstalledRootfs
 import com.zerostudio.idea.terminal.runtime.rootfs.RootfsRegistry
-import com.zerostudio.idea.terminal.terminal.TerminalSessionClient
 import java.io.Closeable
 import java.util.UUID
 import org.json.JSONArray
