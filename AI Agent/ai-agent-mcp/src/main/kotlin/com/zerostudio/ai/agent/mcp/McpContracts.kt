@@ -54,7 +54,7 @@ enum class McpConnectionPhase {
 data class McpServerIdentity(
     val name: String,
     val version: String,
-    val protocolVersion: String,
+    val protocolVersion: String?,
 )
 
 @Serializable
