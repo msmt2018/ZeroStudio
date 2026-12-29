@@ -7,6 +7,7 @@ on:
     paths:
       - "terminal/emulator/**"
       - "terminal/runtime/**"
+      - "terminal/shell/**"
       - "core/rootfs-catalog/**"
       - "flow-event/flow-event-core/**"
       - ".github/workflows/terminal-runtime-ci.yml"
@@ -15,6 +16,7 @@ on:
       - main
     paths:
       - "terminal/runtime/**"
+      - "terminal/shell/**"
       - "core/rootfs-catalog/**"
       - "scripts/rootfs/**"
       - "core/app/src/main/java/com/zerostudio/idea/viewmodel/onboarding/**"
@@ -75,6 +77,8 @@ jobs:
           ./gradlew \
             :terminal:runtime:compileDebugKotlin \
             :terminal:runtime:compileDebugUnitTestKotlin \
+            :terminal:shell:compileDebugKotlin \
+            :terminal:shell:compileDebugUnitTestKotlin \
             :terminal:emulator:externalNativeBuildDebug \
             :terminal:emulator:compileDebugJavaWithJavac \
             :terminal:emulator:compileDebugUnitTestJavaWithJavac \
@@ -86,6 +90,7 @@ jobs:
         run: |
           ./gradlew \
             :terminal:runtime:testDebugUnitTest \
+            :terminal:shell:testDebugUnitTest \
             :terminal:emulator:testDebugUnitTest \
             :core:rootfs-catalog:testDebugUnitTest \
             --stacktrace --console=plain --no-daemon --max-workers=2
