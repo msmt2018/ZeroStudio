@@ -50,4 +50,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.common.kotlin.coroutines.android)
 
+    testImplementation(libs.tests.junit)
+
 }
