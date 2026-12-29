@@ -28,11 +28,15 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
@@ -91,46 +95,101 @@ class DefaultAgentRuntime(
     private val stateMutex = Mutex()
     private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
     private val schemaValidator = AgentJsonSchemaValidator()
+    private val startLock = Any()
+    private var activeStarts = 0
+    private var startsDrained = CompletableDeferred<Unit>().also { it.complete(Unit) }
+    private val termination = CompletableDeferred<Unit>()
+
+    init {
+        runtimeJob.invokeOnCompletion {
+            val pendingStarts = synchronized(startLock) { startsDrained }
+            pendingStarts.invokeOnCompletion { termination.complete(Unit) }
+        }
+    }
 
     override suspend fun start(request: AgentRunRequest): AgentRunSnapshot {
-        check(!closed.get()) { "Agent runtime is closed" }
-        val runId = AgentRunId(UUID.randomUUID().toString())
-        val now = clock()
-        val snapshot = AgentRunSnapshot(
-            runId = runId,
-            agentId = request.agentId,
-            workspaceId = request.workspaceId,
-            status = AgentRunStatus.CREATED,
-            createdAtEpochMillis = now,
-            updatedAtEpochMillis = now,
-            sequence = 0
-        )
-        store.create(snapshot)
-        controls[runId] = RunControl()
-        recoveryStore?.let { recovery ->
-            val checkpoint = AgentRunRecoveryCheckpoint(
+        beginStart()
+        var createdRunId: AgentRunId? = null
+        try {
+            check(!closed.get() && runtimeJob.isActive) { "Agent runtime is closed" }
+            val runId = AgentRunId(UUID.randomUUID().toString())
+            createdRunId = runId
+            val now = clock()
+            val snapshot = AgentRunSnapshot(
                 runId = runId,
-                request = request,
-                checkpointVersion = 1L,
-                createdAtEpochMillis = now.coerceAtLeast(1L),
-                updatedAtEpochMillis = now.coerceAtLeast(1L),
-                deadlineEpochMillis = Math.addExact(now.coerceAtLeast(1L), request.maxDurationMillis),
-                completedSteps = 0,
-                completedToolCalls = 0,
-                modelTurnIndex = 0,
-                conversationStateSchema = RECOVERY_CONVERSATION_SCHEMA,
-                conversationState = emptyRecoveryState(),
-                safePoint = AgentRecoverySafePoint.MODEL_TURN_COMMITTED,
+                agentId = request.agentId,
+                workspaceId = request.workspaceId,
+                status = AgentRunStatus.CREATED,
+                createdAtEpochMillis = now,
+                updatedAtEpochMillis = now,
+                sequence = 0,
             )
-            check(recovery.saveCheckpoint(checkpoint, expectedVersion = null)) {
-                "Could not persist initial Agent recovery checkpoint"
+            store.create(snapshot)
+            controls[runId] = RunControl()
+            recoveryStore?.let { recovery ->
+                val checkpoint = AgentRunRecoveryCheckpoint(
+                    runId = runId,
+                    request = request,
+                    checkpointVersion = 1L,
+                    createdAtEpochMillis = now.coerceAtLeast(1L),
+                    updatedAtEpochMillis = now.coerceAtLeast(1L),
+                    deadlineEpochMillis = Math.addExact(now.coerceAtLeast(1L), request.maxDurationMillis),
+                    completedSteps = 0,
+                    completedToolCalls = 0,
+                    modelTurnIndex = 0,
+                    conversationStateSchema = RECOVERY_CONVERSATION_SCHEMA,
+                    conversationState = emptyRecoveryState(),
+                    safePoint = AgentRecoverySafePoint.MODEL_TURN_COMMITTED,
+                )
+                check(recovery.saveCheckpoint(checkpoint, expectedVersion = null)) {
+                    "Could not persist initial Agent recovery checkpoint"
+                }
             }
+            emit(runId, AgentEvent.RunStatusChanged(null, AgentRunStatus.CREATED))
+            if (closed.get() || !runtimeJob.isActive) {
+                finish(runId, AgentRunStatus.CANCELLED, "Runtime closed before execution started")
+                return store.get(runId) ?: snapshot
+            }
+            val job = scope.launch(start = CoroutineStart.LAZY) { execute(runId, request) }
+            jobs[runId] = job
+            job.invokeOnCompletion { jobs.remove(runId, job) }
+            if (!job.start()) {
+                jobs.remove(runId, job)
+                finish(runId, AgentRunStatus.CANCELLED, "Runtime closed before execution could start")
+            }
+            return store.get(runId) ?: snapshot
+        } catch (failure: Throwable) {
+            createdRunId?.let { runId ->
+                withContext(NonCancellable) {
+                    jobs[runId]?.cancelAndJoin()
+                    val terminalStatus = if (failure is CancellationException) {
+                        AgentRunStatus.CANCELLED
+                    } else {
+                        AgentRunStatus.FAILED
+                    }
+                    finish(runId, terminalStatus, failure.message ?: "Agent run startup failed")
+                }
+            }
+            throw failure
+        } finally {
+            endStart()
         }
-        emit(runId, AgentEvent.RunStatusChanged(null, AgentRunStatus.CREATED))
-        val job = scope.launch { execute(runId, request) }
-        jobs[runId] = job
-        job.invokeOnCompletion { jobs.remove(runId, job) }
-        return store.get(runId) ?: snapshot
+    }
+
+    private fun beginStart() {
+        synchronized(startLock) {
+            check(!closed.get() && runtimeJob.isActive) { "Agent runtime is closed" }
+            if (activeStarts == 0) startsDrained = CompletableDeferred()
+            activeStarts++
+        }
+    }
+
+    private fun endStart() {
+        synchronized(startLock) {
+            check(activeStarts > 0) { "Agent runtime start counter underflow" }
+            activeStarts--
+            if (activeStarts == 0) startsDrained.complete(Unit)
+        }
     }
 
     override fun observe(runId: AgentRunId): Flow<AgentEventEnvelope> = store.observe(runId)
@@ -1074,12 +1133,12 @@ class DefaultAgentRuntime(
      */
     suspend fun closeAndJoin() {
         close()
-        runtimeJob.join()
+        termination.await()
     }
 
-    /** Registers cleanup that must run only after all runtime child jobs have terminated. */
+    /** Registers cleanup after child runs and concurrent start operations have fully terminated. */
     fun invokeOnTermination(handler: () -> Unit) {
-        runtimeJob.invokeOnCompletion { handler() }
+        termination.invokeOnCompletion { handler() }
     }
 
     override fun close() {
