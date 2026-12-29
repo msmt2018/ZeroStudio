@@ -19,6 +19,7 @@ interface AgentRuntime {
         approvalId: String,
         approved: Boolean,
         reason: String? = null,
+        invocationDigest: String? = null,
     ): Boolean
 }
 
