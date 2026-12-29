@@ -50,6 +50,30 @@ class RuntimeSessionSupervisorTest {
     }
 
     @Test
+    fun closeAndJoinWaitsForProcessExitAndRootfsLeaseRelease() = runTest {
+        val fixture = Fixture(testScheduler)
+        fixture.supervisor.create(fixture.request())
+        val process = fixture.factory.processes.single()
+        process.autoExitOnTerminate = false
+
+        val shutdown = async { fixture.supervisor.closeAndJoin() }
+        runCurrent()
+        advanceTimeBy(2_001L)
+        runCurrent()
+
+        assertFalse(shutdown.isCompleted)
+        assertEquals(0, fixture.leases.closedCount)
+        assertFalse(process.closed)
+
+        process.confirmExit(-9)
+        advanceUntilIdle()
+
+        assertTrue(shutdown.isCompleted)
+        assertEquals(1, fixture.leases.closedCount)
+        assertTrue(process.closed)
+    }
+
+    @Test
     fun activeProcessQueryIgnoresTerminalHistoryAfterCleanup() = runTest {
         val fixture = Fixture(testScheduler)
         assertFalse(fixture.supervisor.hasActiveProcesses())
@@ -253,12 +277,17 @@ class RuntimeSessionSupervisorTest {
             private set
         var closed = false
             private set
+        var autoExitOnTerminate = true
 
         override suspend fun awaitExit(): Int? = exit.await()
 
         override suspend fun terminate(graceful: Boolean) {
             if (graceful) gracefulTerminated = true else forceTerminated = true
-            exit.complete(if (graceful) 0 else -9)
+            if (autoExitOnTerminate) exit.complete(if (graceful) 0 else -9)
+        }
+
+        fun confirmExit(exitCode: Int) {
+            exit.complete(exitCode)
         }
 
         override fun close() {
