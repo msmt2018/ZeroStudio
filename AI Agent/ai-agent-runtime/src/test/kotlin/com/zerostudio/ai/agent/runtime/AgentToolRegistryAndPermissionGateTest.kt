@@ -15,6 +15,9 @@ import com.zerostudio.ai.agent.api.AgentToolInvocation
 import com.zerostudio.ai.agent.api.AgentToolResult
 import com.zerostudio.ai.agent.api.AgentToolRisk
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.async
+import kotlinx.coroutines.yield
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
@@ -46,6 +49,66 @@ class AgentToolRegistryAndPermissionGateTest {
         registry.unregister(AgentToolId("workspace.write"))
         assertNull(registry.find(AgentToolId("workspace.write")))
         assertEquals(4L, registry.snapshots.value.revision)
+    }
+
+    @Test
+    fun unregisterHidesToolAndWaitsForActiveLeaseBeforeClosingIt() = runBlocking {
+        val registry = DefaultAgentToolRegistry()
+        val closeCount = AtomicInteger()
+        val tool = object : AgentTool, AutoCloseable {
+            override val descriptor = testTool("workspace.read", "1").descriptor
+            override suspend fun execute(
+                invocation: AgentToolInvocation,
+                context: AgentToolExecutionContext,
+            ) = AgentToolResult(isError = false, content = "leased")
+
+            override fun close() {
+                closeCount.incrementAndGet()
+            }
+        }
+        registry.register(tool)
+        val lease = checkNotNull(registry.acquire(AgentToolId("workspace.read")))
+        val unregister = async { registry.unregister(AgentToolId("workspace.read")) }
+        yield()
+
+        assertNull(registry.find(AgentToolId("workspace.read")))
+        assertEquals(0, closeCount.get())
+        lease.close()
+        unregister.await()
+
+        assertEquals(1, closeCount.get())
+        assertTrue(registry.descriptors().isEmpty())
+    }
+
+    @Test
+    fun replacementWaitsForOldToolLeaseAndPublishesNewVersionAtomically() = runBlocking {
+        val registry = DefaultAgentToolRegistry()
+        val closeCount = AtomicInteger()
+        val oldTool = object : AgentTool, AutoCloseable {
+            override val descriptor = testTool("workspace.read", "1").descriptor
+            override suspend fun execute(
+                invocation: AgentToolInvocation,
+                context: AgentToolExecutionContext,
+            ) = AgentToolResult(isError = false, content = "old")
+
+            override fun close() {
+                closeCount.incrementAndGet()
+            }
+        }
+        registry.register(oldTool)
+        val lease = checkNotNull(registry.acquire(AgentToolId("workspace.read")))
+        val replacement = async {
+            registry.replace(testTool("workspace.read", "2"), expectedCurrentVersion = "1")
+        }
+        yield()
+
+        assertNull(registry.find(AgentToolId("workspace.read")))
+        assertEquals(0, closeCount.get())
+        lease.close()
+
+        assertTrue(replacement.await())
+        assertEquals(1, closeCount.get())
+        assertEquals("2", registry.find(AgentToolId("workspace.read"))?.descriptor?.version)
     }
 
     @Test
