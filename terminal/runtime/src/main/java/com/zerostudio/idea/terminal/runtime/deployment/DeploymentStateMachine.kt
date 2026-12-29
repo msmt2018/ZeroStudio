@@ -162,6 +162,7 @@ class DeploymentStateMachine(
             ),
             DeploymentPhase.VERIFYING_ARCHIVE to setOf(
                 DeploymentPhase.VERIFYING_ARCHIVE,
+                DeploymentPhase.DOWNLOADING_ROOTFS,
                 DeploymentPhase.EXTRACTING_ROOTFS,
             ),
             DeploymentPhase.EXTRACTING_ROOTFS to setOf(
