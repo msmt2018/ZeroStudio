@@ -40,7 +40,8 @@ class AgentRuntimeComponentTest {
 
         assertTrue(component.recoverAfterToolRegistration().isEmpty())
         component.close()
-        component.close()
+        component.closeAndJoin()
+        component.closeAndJoin()
         parentScope.cancel()
     }
     @Test
@@ -69,7 +70,7 @@ class AgentRuntimeComponentTest {
             profiles.put(profile)
             assertTrue(profiles.find(profile.id) == profile)
         } finally {
-            component.close()
+            component.closeAndJoin()
             parentScope.cancel()
             context.deleteDatabase(databaseName)
         }
