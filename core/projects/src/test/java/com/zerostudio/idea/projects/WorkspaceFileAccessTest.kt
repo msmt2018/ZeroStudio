@@ -107,9 +107,74 @@ class WorkspaceFileAccessTest {
     }
   }
 
-  private fun access(root: java.nio.file.Path): IWorkspaceFileAccess {
+  @Test
+  fun searchRespectsMaximumDirectoryDepth() {
+    val root = Files.createTempDirectory("workspace-search-depth")
+    try {
+      Files.createDirectories(root.resolve("level-one/level-two"))
+      Files.writeString(root.resolve("root.txt"), "needle")
+      Files.writeString(root.resolve("level-one/one.txt"), "needle")
+      Files.writeString(root.resolve("level-one/level-two/two.txt"), "needle")
+
+      val result = access(root).searchText(
+        query = "needle",
+        limits = WorkspaceFileAccessLimits(
+          maxDepth = 1,
+          maxSearchFiles = 10,
+          maxSearchFileBytes = 1_024,
+          maxSearchTotalBytes = 4_096,
+          maxSearchResults = 10,
+        ),
+      )
+
+      assertEquals(2, result.matches.size)
+      assertTrue(result.matches.any { it.relativePath == "root.txt" })
+      assertTrue(result.matches.any { it.relativePath == "level-one/one.txt" })
+      assertFalse(result.matches.any { it.relativePath.endsWith("two.txt") })
+    } finally {
+      root.toFile().deleteRecursively()
+    }
+  }
+
+  @Test
+  fun customFilterReceivesWorkspaceRelativePaths() {
+    val root = Files.createTempDirectory("workspace-filter-path")
+    val observed = linkedSetOf<String>()
+    try {
+      Files.createDirectories(root.resolve("private"))
+      Files.createDirectories(root.resolve("public"))
+      Files.writeString(root.resolve("private/secret.txt"), "secret")
+      Files.writeString(root.resolve("public/readme.txt"), "public")
+
+      val filter = WorkspaceFileFilter { path, _ ->
+        observed += path.toString().replace(path.fileSystem.separator, "/")
+        path.none { it.toString() == "private" }
+      }
+      val result = access(root, filter).searchText(
+        query = "public",
+        limits = WorkspaceFileAccessLimits(maxDepth = 3),
+      )
+
+      assertEquals(1, result.matches.size)
+      assertEquals("public/readme.txt", result.matches.single().relativePath)
+      assertTrue(observed.contains("private"))
+      assertTrue(observed.contains("public"))
+      assertTrue(observed.none { it.startsWith(root.toString()) })
+    } finally {
+      root.toFile().deleteRecursively()
+    }
+  }
+
+  private fun access(
+    root: java.nio.file.Path,
+    filter: WorkspaceFileFilter? = null,
+  ): IWorkspaceFileAccess {
     val workspace = mockk<IWorkspace>()
     every { workspace.getProjectDir() } returns root.toFile()
-    return DefaultWorkspaceFileAccess(workspace)
+    return if (filter == null) {
+      DefaultWorkspaceFileAccess(workspace)
+    } else {
+      DefaultWorkspaceFileAccess(workspace, filter)
+    }
   }
 }
