@@ -176,11 +176,19 @@ internal class RuntimeRootfsArchiveExtractor {
                     Files.deleteIfExists(hardLink.target.toPath())
                     try {
                         Files.createLink(hardLink.target.toPath(), source.toPath())
-                    } catch (error: IOException) {
-                        throw IOException(
-                            "Unable to create Rootfs hard link ${hardLink.target.path} -> ${source.path}",
-                            error,
-                        )
+                    } catch (error: Throwable) {
+                        if (error !is IOException &&
+                            error !is UnsupportedOperationException &&
+                            error !is SecurityException
+                        ) {
+                            throw error
+                        }
+                        // Some Android filesystems or runtime providers do not expose
+                        // hard-link creation. Preserve the guest file and its basic mode.
+                        source.copyTo(hardLink.target, overwrite = true)
+                        hardLink.target.setReadable(source.canRead(), false)
+                        hardLink.target.setWritable(source.canWrite(), true)
+                        hardLink.target.setExecutable(source.canExecute(), false)
                     }
                     resolvedAny = true
                 } else {
