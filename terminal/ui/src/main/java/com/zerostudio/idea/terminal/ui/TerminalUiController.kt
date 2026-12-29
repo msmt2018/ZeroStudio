@@ -324,6 +324,7 @@ class TerminalUiController(context: Context) : Closeable {
             val bridge = RuntimeTerminalViewClient(appContext) { exitCode ->
                 mutableState.value = mutableState.value.copy(lastExitCode = exitCode)
             }
+            var attachedSession: AttachedRuntimeTerminalSession? = null
             try {
                 val attached = adapter.attachToRunningSession(
                     sessionId = record.sessionId,
@@ -333,6 +334,12 @@ class TerminalUiController(context: Context) : Closeable {
                     rows = 24,
                     sessionClient = bridge,
                 )
+                attachedSession = attached
+                if (closed) {
+                    withContext(NonCancellable) { attached.detachAndJoin() }
+                    bridge.close()
+                    break
+                }
                 sessionClients[record.sessionId] = bridge
                 restored += TerminalUiSession(
                     id = record.sessionId,
@@ -343,6 +350,9 @@ class TerminalUiController(context: Context) : Closeable {
                     viewClient = bridge,
                 )
             } catch (cancelled: CancellationException) {
+                attachedSession?.let { attachment ->
+                    withContext(NonCancellable) { runCatching { attachment.detachAndJoin() } }
+                }
                 bridge.close()
                 throw cancelled
             } catch (_: Throwable) {
