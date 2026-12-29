@@ -189,6 +189,7 @@ class RootfsInstallationEngine(
                             backendId = request.backendId,
                             architecture = request.architecture,
                             rootAccessConfirmed = request.rootAccessConfirmed,
+                            verifyRootfs = { rootfs -> integrityVerifier.verify(rootfs, request) },
                         )
                     }
                 } catch (interrupted: InterruptedException) {
@@ -215,7 +216,6 @@ class RootfsInstallationEngine(
             }
 
             val installedDirectory = File(linuxSystemDirectory, request.rootfsId).canonicalFile
-            integrityVerifier.verify(installedDirectory, request)
             emit(
                 DeploymentEngineEvent.Log(
                     DeploymentLogLevel.INFO,
