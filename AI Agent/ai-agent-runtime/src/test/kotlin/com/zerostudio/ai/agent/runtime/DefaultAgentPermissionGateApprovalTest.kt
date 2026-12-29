@@ -38,6 +38,8 @@ class DefaultAgentPermissionGateApprovalTest {
         val result = gate.evaluate(request())
         assertEquals(AgentPermissionDecision.REQUIRE_APPROVAL, result.decision)
         assertEquals("approval-1", result.approvalId)
+        assertEquals(64, result.invocationDigest?.length)
+        assertEquals(result.invocationDigest, audit.snapshot().single().invocationDigest)
         assertEquals(AgentPermissionDecision.REQUIRE_APPROVAL, audit.snapshot().single().decision)
 
         gate.recordApproval(checkNotNull(result.approvalId), approved = true)
@@ -47,6 +49,7 @@ class DefaultAgentPermissionGateApprovalTest {
         assertEquals(AgentPermissionDecision.ALLOW, records.last().decision)
         assertEquals("USER_APPROVED", records.last().reasonCode)
         assertEquals("invocation-1", records.last().invocationId)
+        assertEquals(result.invocationDigest, records.last().invocationDigest)
     }
 
     @Test
