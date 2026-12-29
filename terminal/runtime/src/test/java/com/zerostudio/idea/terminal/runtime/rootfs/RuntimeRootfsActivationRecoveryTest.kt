@@ -34,6 +34,28 @@ class RuntimeRootfsActivationRecoveryTest {
     }
 
     @Test
+    fun preparedActivationWithoutPreviousRootfsRemovesUncommittedDirectory() {
+        val workspace = Files.createTempDirectory("rootfs-activation-no-previous").toFile()
+        try {
+            val active = File(workspace, "LinuxSystem/ubuntu")
+            val backup = File(workspace, "workspace/rootfs-previous")
+            val marker = File(workspace, "workspace/rootfs-activation.state")
+            File(active, "etc").mkdirs()
+            File(active, "etc/os-release").writeText("ID=partial")
+            marker.parentFile?.mkdirs()
+            marker.writeText("PREPARED:0")
+
+            installer(workspace).recoverInterruptedActivation(active, backup, marker)
+
+            assertFalse(active.exists())
+            assertFalse(backup.exists())
+            assertFalse(marker.exists())
+        } finally {
+            workspace.deleteRecursively()
+        }
+    }
+
+    @Test
     fun committedActivationKeepsNewRootfsAndCleansPreviousBackup() {
         val workspace = Files.createTempDirectory("rootfs-activation-commit").toFile()
         try {
