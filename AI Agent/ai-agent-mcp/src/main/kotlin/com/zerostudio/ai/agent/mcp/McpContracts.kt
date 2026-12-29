@@ -21,6 +21,7 @@ data class McpServerConfig(
     val enabled: Boolean = true,
     val headers: Map<String, String> = emptyMap(),
     val credentialReference: String? = null,
+    val commandArguments: List<String> = emptyList(),
     val requestTimeoutMillis: Long = 120_000L,
 ) {
     init {
