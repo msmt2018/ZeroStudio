@@ -82,8 +82,7 @@ class RuntimeCommandRunner(
         } catch (failure: Throwable) {
             withContext(NonCancellable) {
                 runCatching { handle.cancel() }
-                outputJob.cancel()
-                outputJob.join()
+                outputJob.cancelAndJoin()
             }
             throw failure
         }
