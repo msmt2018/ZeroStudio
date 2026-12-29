@@ -20,6 +20,10 @@ android {
     }
 }
 
+configurations.configureEach {
+    exclude(group = "org.jetbrains.kotlin", module = "kotlin-android-extensions-runtime")
+}
+
 dependencies {
     implementation(projects.terminal.ui)
 
