@@ -46,7 +46,6 @@ class RuntimeRootfsArchiveInstaller(
         val linuxDir = File(rootfsBaseDirectory, root)
 
         var installationCommitted = false
-        var downloadedArchive: File? = null
         try {
             recoverInterruptedActivation(linuxDir, backupDir, activationMarker)
             stagingDir.deleteRecursively()
@@ -74,7 +73,6 @@ class RuntimeRootfsArchiveInstaller(
                 )
             }
             val archive = download.archive
-            downloadedArchive = archive
 
             when (download.checksumState) {
                 RootfsChecksumState.VERIFIED ->
@@ -138,7 +136,7 @@ class RuntimeRootfsArchiveInstaller(
             onProgress(RuntimeRootfsInstallProgress(stage = RuntimeRootfsInstallStage.INSTALLED))
         } finally {
             if (installationCommitted) {
-                downloadedArchive?.delete()
+                archiveDownloaderFactory(tempDir).cleanup(archiveUrl, checksumUrl)
             }
             stagingDir.deleteRecursively()
             if (installationCommitted) {
@@ -146,6 +144,13 @@ class RuntimeRootfsArchiveInstaller(
                 if (!backupDir.exists()) activationMarker.delete()
             }
         }
+    }
+
+    internal fun cleanupCachedArchive(root: String, archiveUrl: String, checksumUrl: String?) {
+        require(root.matches(Regex("[A-Za-z0-9._-]{1,128}"))) { "Invalid Rootfs id" }
+        val workspace = File(deploymentWorkspaceDirectory.canonicalFile, root)
+        val tempDirectory = File(workspace, "tmp")
+        archiveDownloaderFactory(tempDirectory).cleanup(archiveUrl, checksumUrl)
     }
 
     internal fun recoverInterruptedActivation(
