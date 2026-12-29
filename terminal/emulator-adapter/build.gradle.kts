@@ -34,8 +34,4 @@ dependencies {
     api(projects.terminal.emulator)
     api(projects.terminal.view)
     implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.androidx.annotation)
-
-    testImplementation(libs.tests.junit)
-    testImplementation(libs.tests.kotlinx.coroutines.test)
 }
