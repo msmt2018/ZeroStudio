@@ -69,7 +69,7 @@ class WorkspaceFileAccessException(
   val code: Code,
   message: String,
   cause: Throwable? = null,
-) : IOExceptionWithCode(message, cause) {
+) : java.io.IOException(message, cause) {
   enum class Code {
     INVALID_PATH,
     PATH_OUTSIDE_WORKSPACE,
@@ -83,5 +83,3 @@ class WorkspaceFileAccessException(
   }
 }
 
-open class IOExceptionWithCode(message: String, cause: Throwable?) :
-  java.io.IOException(message, cause)
