@@ -383,6 +383,7 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
             onStage(stage)
             val phase = when (stage) {
               "DOWNLOADING_ROOTFS" -> DeploymentPhase.DOWNLOADING_ROOTFS
+              "DOWNLOADING_CHECKSUM" -> DeploymentPhase.DOWNLOADING_CHECKSUM
               "VERIFYING_ROOTFS" -> DeploymentPhase.VERIFYING_ARCHIVE
               "EXTRACTING_ROOTFS" -> DeploymentPhase.EXTRACTING_ROOTFS
               "ACTIVATING_ROOTFS" -> DeploymentPhase.INSTALLING_ROOTFS
