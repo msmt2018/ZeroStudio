@@ -86,7 +86,6 @@ class RuntimeRootfsArchiveRetryTest {
             tar.putArchiveEntry(shellEntry)
             tar.write(shell)
             tar.closeArchiveEntry()
-            tar.finish()
         }
     }
 
