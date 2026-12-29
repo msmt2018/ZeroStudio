@@ -193,7 +193,7 @@ class RuntimeRootfsPatcher {
         if (hook.isFile) return
         hook.writeText(
             "if [ -n \"\u0024{TERMIX_ENV_FILE:-}\" ] && [ -f \"\u0024TERMIX_ENV_FILE\" ]; then\n" +
-                "  . "\u0024TERMIX_ENV_FILE"\n" +
+                "  . \"\u0024TERMIX_ENV_FILE\"\n" +
                 "fi\n",
         )
     }
