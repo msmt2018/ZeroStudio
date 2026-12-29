@@ -234,11 +234,16 @@ internal class RuntimeRootfsArchiveExtractor {
     }
 
     private fun preserveFallbackAccessBits(source: File, target: File) {
-        // Keep fallback permissions owner-scoped. Never broaden an archive
-        // entry to world-readable, world-writable or world-executable.
-        target.setReadable(source.canRead(), true)
-        target.setWritable(source.canWrite(), true)
-        target.setExecutable(source.canExecute(), true)
+        val sourcePermissions = try {
+            Files.getPosixFilePermissions(source.toPath())
+        } catch (failure: Exception) {
+            throw IOException("Unable to read exact permissions for Rootfs hard-link fallback: $source", failure)
+        }
+        try {
+            Files.setPosixFilePermissions(target.toPath(), sourcePermissions)
+        } catch (failure: Exception) {
+            throw IOException("Unable to preserve exact permissions for Rootfs hard-link fallback: $target", failure)
+        }
     }
 
     private fun safeResolve(root: File, path: String): File {
