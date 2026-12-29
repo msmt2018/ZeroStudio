@@ -3,6 +3,7 @@ package com.zerostudio.ai.agent.mcp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.SupervisorJob
@@ -28,7 +29,7 @@ class McpClientManager(
 ) : AutoCloseable {
     private val scope = CoroutineScope(parentContext + SupervisorJob(parentContext[Job]))
     private val mutex = Mutex()
-    private val connections = LinkedHashMap<String, McpProtocolConnection>()
+    private val connections = LinkedHashMap<String, ManagedConnection>()
     private val configs = LinkedHashMap<String, McpServerConfig>()
     private val snapshots = MutableStateFlow<Map<String, McpServerSnapshot>>(emptyMap())
     private var closed = false
@@ -81,7 +82,7 @@ class McpClientManager(
 
     suspend fun refresh(serverId: String) = mutex.withLock {
         checkOpen()
-        val connection = requireConnection(serverId)
+        val connection = requireConnection(serverId).protocol
         val config = configs.getValue(serverId)
         publish(snapshotOf(config, McpConnectionPhase.INITIALIZING))
         try {
@@ -107,30 +108,36 @@ class McpClientManager(
         }
     }
 
-    suspend fun callTool(serverId: String, toolName: String, arguments: JsonObject): McpToolCallResult {
-        val connection = connectionForOperation(serverId)
-        return connection.callTool(toolName, arguments)
-    }
+    suspend fun callTool(serverId: String, toolName: String, arguments: JsonObject): McpToolCallResult =
+        withConnectionOperation(serverId) { connection ->
+            connection.callTool(toolName, arguments)
+        }
 
-    suspend fun readResource(serverId: String, uri: String): McpResourceReadResult {
-        val connection = connectionForOperation(serverId)
-        return connection.readResource(uri)
-    }
+    suspend fun readResource(serverId: String, uri: String): McpResourceReadResult =
+        withConnectionOperation(serverId) { connection ->
+            connection.readResource(uri)
+        }
 
     suspend fun getPrompt(
         serverId: String,
         promptName: String,
         arguments: JsonObject = JsonObject(emptyMap()),
-    ): McpPromptResult {
-        val connection = connectionForOperation(serverId)
-        return connection.getPrompt(promptName, arguments)
+    ): McpPromptResult = withConnectionOperation(serverId) { connection ->
+        connection.getPrompt(promptName, arguments)
     }
 
-    private suspend fun connectionForOperation(serverId: String): McpProtocolConnection =
-        mutex.withLock {
+    private suspend fun <T> withConnectionOperation(
+        serverId: String,
+        operation: suspend (McpProtocolConnection) -> T,
+    ): T {
+        val managed = mutex.withLock {
             checkOpen()
             requireConnection(serverId)
         }
+        return managed.operationGate.withLock {
+            operation(managed.protocol)
+        }
+    }
 
     private suspend fun connectLocked(config: McpServerConfig) {
         configs[config.id] = config
@@ -143,7 +150,7 @@ class McpClientManager(
             val tools = connection.listTools()
             val resources = connection.listResources()
             val prompts = connection.listPrompts()
-            connections[config.id] = connection
+            connections[config.id] = ManagedConnection(connection)
             publish(
                 McpServerSnapshot(
                     config = config,
@@ -156,8 +163,10 @@ class McpClientManager(
                 )
             )
         } catch (failure: Throwable) {
-            rethrowCancellation(failure)
-            runCatching { connection?.close() }
+            withContext(NonCancellable) {
+                runCatching { connection?.close() }
+            }
+            if (failure is CancellationException) throw failure
             publish(snapshotOf(config, McpConnectionPhase.FAILED, errorMessage(failure)))
             throw failure
         }
@@ -170,7 +179,9 @@ class McpClientManager(
             publish(snapshotOf(previousConfig, McpConnectionPhase.CLOSING))
         }
         try {
-            connection?.close()
+            connection?.operationGate?.withLock {
+                connection.protocol.close()
+            }
         } finally {
             if (previousConfig != null && publish) {
                 this.publish(snapshotOf(previousConfig, McpConnectionPhase.DISCONNECTED))
@@ -180,8 +191,13 @@ class McpClientManager(
         }
     }
 
-    private fun requireConnection(serverId: String): McpProtocolConnection =
-        connections[serverId] ?: error("MCP server '$serverId' is not connected")
+    private fun requireConnection(serverId: String): ManagedConnection =
+        connections[serverId] ?: error("MCP server '${serverId}' is not connected")
+
+    private data class ManagedConnection(
+        val protocol: McpProtocolConnection,
+        val operationGate: Mutex = Mutex(),
+    )
 
     private fun snapshotOf(
         config: McpServerConfig,
@@ -233,7 +249,9 @@ class McpClientManager(
         var firstFailure: Throwable? = null
         active.forEach { connection ->
             try {
-                connection.close()
+                connection.operationGate.withLock {
+                    connection.protocol.close()
+                }
             } catch (failure: Throwable) {
                 rethrowCancellation(failure)
                 if (firstFailure == null) firstFailure = failure
