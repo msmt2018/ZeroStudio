@@ -121,7 +121,9 @@ class RootfsArchiveDownloader(
         val archiveMetadata = File(workspaceDirectory, "rootfs-$sourceKey.archive.properties")
         val archiveComplete = File(workspaceDirectory, "rootfs-$sourceKey.archive.complete")
 
-        val archiveDigest = if (isCompletedArchiveValid(archive, archiveComplete, sourceKey)) {
+        val archiveIsReusable = isCompletedArchiveValid(archive, archiveComplete, sourceKey) ||
+            recoverCompletedTransfer(archive, archivePartial, archiveMetadata, archiveComplete, sourceKey)
+        val archiveDigest = if (archiveIsReusable) {
             onProgress(
                 RootfsArchiveTransferProgress(
                     stage = RootfsArchiveTransferStage.DOWNLOADING_ARCHIVE,
@@ -512,6 +514,26 @@ class RootfsArchiveDownloader(
         require(uri.userInfo == null && uri.fragment == null && (uri.port == -1 || uri.port == 443)) {
             "$label URL contains unsupported authority components"
         }
+    }
+
+    private fun recoverCompletedTransfer(
+        archive: File,
+        partial: File,
+        metadataFile: File,
+        marker: File,
+        sourceKey: String,
+    ): Boolean {
+        if (marker.exists() || !archive.isFile || archive.length() <= 0L ||
+            partial.exists() || !metadataFile.isFile
+        ) return false
+        val metadata = readProperties(metadataFile)
+        if (metadata.getProperty("sourceKey") != sourceKey) return false
+        val expectedLength = metadata.getProperty("totalBytes")?.toLongOrNull()
+        if (expectedLength != null && expectedLength != archive.length()) return false
+        val digest = archive.sha256()
+        writeCompletedMarker(archive, sourceKey, digest)
+        metadataFile.delete()
+        return true
     }
 
     private fun isCompletedArchiveValid(archive: File, marker: File, sourceKey: String): Boolean {
