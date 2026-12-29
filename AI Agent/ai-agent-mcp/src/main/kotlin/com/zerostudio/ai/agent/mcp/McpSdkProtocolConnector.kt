@@ -73,8 +73,9 @@ class McpSdkProtocolConnector(
 ) : McpProtocolConnector {
     override suspend fun connect(config: McpServerConfig): McpProtocolConnection {
         require(config.enabled) { "Cannot start a disabled MCP server" }
-        val authorizationValue = config.credentialReference
-            ?.let(credentialResolver::resolveAuthorizationValue)
+        val authorizationValue = config.credentialReference?.let { reference ->
+            credentialResolver.resolveAuthorizationValue(reference)
+        }
 
         val client = Client(
             clientInfo = Implementation(
@@ -102,7 +103,9 @@ class McpSdkProtocolConnector(
                         requestBuilder = {
                             headers {
                                 config.headers.forEach { (name, value) -> append(name, value) }
-                                authorizationValue?.let { append(HttpHeaders.Authorization, it) }
+                                if (authorizationValue != null) {
+                                    append(HttpHeaders.Authorization, authorizationValue)
+                                }
                             }
                         },
                     ).also { streamableHttpTransport = it }
@@ -117,7 +120,9 @@ class McpSdkProtocolConnector(
                         requestBuilder = {
                             headers {
                                 config.headers.forEach { (name, value) -> append(name, value) }
-                                authorizationValue?.let { append(HttpHeaders.Authorization, it) }
+                                if (authorizationValue != null) {
+                                    append(HttpHeaders.Authorization, authorizationValue)
+                                }
                             }
                         },
                     )
