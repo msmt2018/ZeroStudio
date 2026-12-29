@@ -100,8 +100,7 @@ class RuntimeRootfsArchiveExtractorTest {
                     XZCompressorOutputStream(output)
             }
         }
-        compressed.use { encoded ->
-            TarArchiveOutputStream(encoded).use { tar ->
+        TarArchiveOutputStream(compressed).use { tar ->
                 tar.setLongFileMode(longFileMode)
                 val directory = TarArchiveEntry("etc/")
                 directory.mode = 0b111101101
@@ -126,8 +125,6 @@ class RuntimeRootfsArchiveExtractorTest {
                     tar.write(bytes)
                     tar.closeArchiveEntry()
                 }
-                tar.finish()
-            }
         }
     }
 
