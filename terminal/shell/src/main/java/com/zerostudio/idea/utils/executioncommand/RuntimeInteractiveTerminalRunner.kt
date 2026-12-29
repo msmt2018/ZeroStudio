@@ -71,20 +71,20 @@ class RuntimeInteractiveTerminalRunner(
         closeRequested.set(true)
         try {
             lifecycleMutex.withLock {
-            if (closed) return@withLock
-            closed = true
-            val active = sessions.values.toList()
-            sessions.clear()
-            var firstFailure: Throwable? = null
-            active.forEach { session ->
-                try {
-                    session.stop()
-                } catch (failure: Throwable) {
-                    if (firstFailure == null) firstFailure = failure
-                    else firstFailure?.addSuppressed(failure)
+                if (closed) return@withLock
+                closed = true
+                val active = sessions.values.toList()
+                sessions.clear()
+                var firstFailure: Throwable? = null
+                active.forEach { session ->
+                    try {
+                        session.stop()
+                    } catch (failure: Throwable) {
+                        if (firstFailure == null) firstFailure = failure
+                        else firstFailure?.addSuppressed(failure)
+                    }
                 }
-            }
-            runtimeClient.close()
+                runtimeClient.close()
                 firstFailure?.let { throw it }
             }
         } finally {
