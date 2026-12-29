@@ -511,7 +511,10 @@ class RuntimeRootfsArchiveInstaller(
         },
         TAR_XZ("tar.xz") {
             override fun wrapStream(input: InputStream): InputStream =
-                org.apache.commons.compress.compressors.xz.XZCompressorInputStream(input)
+                org.apache.commons.compress.compressors.xz.XZCompressorInputStream.builder()
+                    .setInputStream(input)
+                    .setMemoryLimitKiB(XZ_MEMORY_LIMIT_KIB)
+                    .get()
         };
 
         abstract fun wrapStream(input: InputStream): InputStream
@@ -541,5 +544,6 @@ class RuntimeRootfsArchiveInstaller(
         private const val MAX_DOWNLOAD_RETRIES = 3
         private const val INITIAL_RETRY_DELAY_MS = 1_000L
         private const val MAX_RETRY_DELAY_MS = 8_000L
+        private const val XZ_MEMORY_LIMIT_KIB = 128 * 1024
     }
 }
