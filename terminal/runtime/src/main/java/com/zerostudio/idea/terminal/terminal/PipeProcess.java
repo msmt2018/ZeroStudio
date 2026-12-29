@@ -235,7 +235,7 @@ public final class PipeProcess implements AutoCloseable {
         if (alive.get()) signalProcessGroup(processGroupId, OsConstants.SIGKILL);
 
         synchronized (stdinLock) {
-            if (stdinClosed.compareAndSet(false, true)) closeDescriptor(stdinDescriptor);
+            if (stdinClosed.compareAndSet(false, true)) closeStream(stdin);
         }
         closeStream(stdout);
         closeStream(stderr);
@@ -264,6 +264,14 @@ public final class PipeProcess implements AutoCloseable {
             if (error.errno != OsConstants.ESRCH) {
                 throw new IllegalStateException("Unable to signal command process group " + processGroupId, error);
             }
+        }
+    }
+
+    private static void closeDescriptor(int descriptor) {
+        if (descriptor < 0) return;
+        try {
+            JNI.close(descriptor);
+        } catch (RuntimeException ignored) {
         }
     }
 
