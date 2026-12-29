@@ -3,6 +3,19 @@ package com.zerostudio.ai.agent.application
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import com.zerostudio.ai.chat.runtime.ChatModelEvent
+import com.zerostudio.ai.agent.mcp.McpProtocolConnector
+import com.zerostudio.ai.agent.mcp.McpProtocolConnection
+import com.zerostudio.ai.agent.mcp.McpServerConfig
+import com.zerostudio.ai.agent.mcp.McpServerIdentity
+import com.zerostudio.ai.agent.mcp.McpRemoteTool
+import com.zerostudio.ai.agent.mcp.McpToolCallResult
+import com.zerostudio.ai.agent.mcp.McpResourceReadResult
+import com.zerostudio.ai.agent.mcp.McpPromptResult
+import com.zerostudio.ai.agent.mcp.McpTransportKind
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
 import com.zerostudio.ai.chat.runtime.ChatModelGateway
 import com.zerostudio.ai.agent.runtime.InMemoryAgentPermissionAuditSink
 import com.zerostudio.ai.agent.runtime.InMemoryAgentPermissionProfileStore
@@ -44,6 +57,76 @@ class AgentRuntimeComponentTest {
         component.closeAndJoin()
         parentScope.cancel()
     }
+    @Test
+    fun mcpServersAreConnectedBoundAndClosedWithTheAgentComponent() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val parentScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val connection = FakeMcpConnection()
+        val config = McpServerConfig(
+            id = "local-test-server",
+            displayName = "Local test server",
+            transport = McpTransportKind.STDIO,
+            endpoint = "fake-mcp-server",
+        )
+        val component = AgentRuntimeComponent.create(
+            context = context,
+            parentScope = parentScope,
+            dependencies = AgentApplicationDependencies(
+                gateway = ChatModelGateway { flowOf(ChatModelEvent.Completed()) },
+                permissionProfiles = InMemoryAgentPermissionProfileStore(),
+                permissionAudit = InMemoryAgentPermissionAuditSink(),
+                mcpServers = listOf(config),
+                mcpConnector = McpProtocolConnector { connection },
+            ),
+            runDatabaseName = "agent-mcp-test-runs.db",
+            recoveryDatabaseName = "agent-mcp-test-recovery.db",
+            permissionDatabaseName = "agent-mcp-test-permissions.db",
+        )
+
+        try {
+            assertTrue(component.toolRegistry.descriptors().any { it.id.value.startsWith("mcp.") })
+        } finally {
+            component.closeAndJoin()
+            parentScope.cancel()
+        }
+        assertEquals(1, connection.closeCount)
+    }
+
+    private class FakeMcpConnection : McpProtocolConnection {
+        var closeCount = 0
+            private set
+
+        override suspend fun initialize() =
+            McpServerIdentity("fake-mcp", "1.0", "2025-03-26")
+
+        override suspend fun listTools() = listOf(
+            McpRemoteTool(
+                name = "echo",
+                inputSchema = JsonObject(mapOf("type" to JsonPrimitive("object"))),
+            ),
+        )
+
+        override suspend fun callTool(name: String, arguments: JsonObject) =
+            McpToolCallResult(content = emptyList())
+
+        override suspend fun listResources() = emptyList<com.zerostudio.ai.agent.mcp.McpRemoteResource>()
+
+        override suspend fun readResource(uri: String) = McpResourceReadResult(emptyList())
+
+        override suspend fun subscribeResource(uri: String) = Unit
+
+        override suspend fun unsubscribeResource(uri: String) = Unit
+
+        override suspend fun listPrompts() = emptyList<com.zerostudio.ai.agent.mcp.McpRemotePrompt>()
+
+        override suspend fun getPrompt(name: String, arguments: JsonObject) =
+            McpPromptResult(messages = emptyList())
+
+        override suspend fun close() {
+            closeCount++
+        }
+    }
+
     @Test
     fun createsDurablePermissionStorageWhenHostDoesNotOverrideIt() = runBlocking {
         val context = ApplicationProvider.getApplicationContext<Context>()
