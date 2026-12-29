@@ -4,6 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import java.net.URI
 
 @Serializable
 enum class McpTransportKind {
@@ -32,8 +33,34 @@ data class McpServerConfig(
             "MCP request timeout must be between 1ms and 10 minutes"
         }
         require(headers.keys.none { it.isBlank() }) { "MCP header names must not be blank" }
+        require(headers.values.none { '\\r' in it || '\\n' in it }) {
+            "MCP header values must not contain line breaks"
+        }
         require(headers.keys.none { it.equals("authorization", ignoreCase = true) }) {
             "Authorization credentials must be supplied through the credential vault"
+        }
+        require(credentialReference == null || credentialReference.isNotBlank()) {
+            "MCP credential reference must not be blank"
+        }
+        require(commandArguments.size <= 128) {
+            "MCP STDIO command cannot contain more than 128 arguments"
+        }
+        require(commandArguments.sumOf { it.length } <= 65_536) {
+            "MCP STDIO command arguments exceed the 64 KiB limit"
+        }
+        if (transport == McpTransportKind.STDIO) {
+            require(headers.isEmpty() && credentialReference == null) {
+                "STDIO MCP servers cannot define HTTP headers or HTTP credentials"
+            }
+        } else {
+            val uri = URI(endpoint)
+            require(uri.scheme.equals("https", ignoreCase = true) ||
+                uri.scheme.equals("http", ignoreCase = true)) {
+                "HTTP MCP transports require an http or https endpoint"
+            }
+            require(!uri.host.isNullOrBlank() && uri.userInfo == null) {
+                "MCP endpoint must contain a host and must not embed user credentials"
+            }
         }
     }
 }
