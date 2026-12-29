@@ -14,7 +14,12 @@ import com.zerostudio.ai.agent.runtime.DefaultAgentRuntime
 import com.zerostudio.ai.agent.runtime.DefaultAgentToolRegistry
 import com.zerostudio.ai.agent.runtime.AgentContextSource
 import com.zerostudio.ai.agent.runtime.AgentEvidenceCandidate
+import com.zerostudio.ai.agent.runtime.AgentEvidencePipeline
 import com.zerostudio.ai.agent.planner.AgentEvaluationEvidence
+import com.zerostudio.ai.agent.planner.AgentEvaluator
+import com.zerostudio.ai.agent.planner.AgentPlanner
+import com.zerostudio.ai.agent.planner.ConservativeAgentEvaluator
+import com.zerostudio.ai.agent.planner.SingleGoalAgentPlanner
 import com.zerostudio.ai.agent.api.AgentPlanStep
 import com.zerostudio.ai.agent.api.AgentRunRequest
 import com.zerostudio.ai.agent.storage.android.AgentRecoveryStorage
@@ -32,6 +37,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 data class AgentApplicationDependencies(
     val gateway: ChatModelGateway,
+    val planner: AgentPlanner = SingleGoalAgentPlanner(),
+    val evaluator: AgentEvaluator = ConservativeAgentEvaluator(),
+    val evidencePipeline: AgentEvidencePipeline? = null,
     val permissionProfiles: AgentPermissionProfileStore? = null,
     val permissionAudit: AgentPermissionAuditSink? = null,
     val tools: List<AgentTool> = emptyList(),
@@ -72,6 +80,7 @@ class AgentRuntimeComponent private constructor(
         get() = permissionStorage?.auditRepository
 
     private val closed = AtomicBoolean(false)
+    private val storageClosed = AtomicBoolean(false)
 
     suspend fun registerTool(tool: AgentTool) {
         check(!closed.get()) { "Agent runtime component is closed" }
@@ -92,10 +101,29 @@ class AgentRuntimeComponent private constructor(
         return recoveryStartup.recoverAfterToolRegistration()
     }
 
+    /**
+     * Non-blocking close request. Durable stores remain open until every runtime child has
+     * completed its cancellation/finalization path.
+     */
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         recoveryStartup.close()
         runtime.close()
+        runtime.invokeOnTermination(::closeStorage)
+    }
+
+    /** Waits for active runs to terminate before closing the Room database owners. */
+    suspend fun closeAndJoin() {
+        if (closed.compareAndSet(false, true)) {
+            recoveryStartup.close()
+            runtime.close()
+        }
+        runtime.closeAndJoin()
+        closeStorage()
+    }
+
+    private fun closeStorage() {
+        if (!storageClosed.compareAndSet(false, true)) return
         try {
             permissionStorage?.close()
         } finally {
@@ -155,6 +183,9 @@ class AgentRuntimeComponent private constructor(
                     contextSourceProvider = dependencies.contextSourceProvider,
                     evaluationEvidenceProvider = dependencies.evaluationEvidenceProvider,
                     evidenceCandidateProvider = dependencies.evidenceCandidateProvider,
+                    planner = dependencies.planner,
+                    evaluator = dependencies.evaluator,
+                    evidencePipeline = dependencies.evidencePipeline,
                 )
                 runtime = createdRuntime
                 val startup = AgentRuntimeRecoveryStartup {
@@ -171,7 +202,7 @@ class AgentRuntimeComponent private constructor(
                 )
             } catch (failure: Throwable) {
                 recoveryStartup?.close()
-                runtime?.close()
+                runtime?.closeAndJoin()
                 try {
                     permissionStorage?.close()
                 } finally {
