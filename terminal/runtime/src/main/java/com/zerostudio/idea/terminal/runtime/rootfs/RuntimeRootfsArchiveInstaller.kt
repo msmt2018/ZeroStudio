@@ -4,6 +4,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
 
 enum class RuntimeRootfsInstallStage { DOWNLOADING, DOWNLOADING_CHECKSUM, VERIFYING, EXTRACTING, INITIALIZING, INSTALLED }
 
@@ -35,15 +36,48 @@ class RuntimeRootfsArchiveInstaller(
         verifyRootfs: (File) -> Unit = {},
     ) {
         val archiveUrl = validateArchiveUrl(url)
-        val workspace = File(deploymentWorkspaceDirectory, root)
+        require(root.matches(Regex("[A-Za-z0-9._-]{1,128}"))) { "Invalid Rootfs id" }
+        val canonicalWorkspaceBase = deploymentWorkspaceDirectory.canonicalFile
+        check(canonicalWorkspaceBase.isDirectory || canonicalWorkspaceBase.mkdirs()) {
+            "Unable to create Rootfs deployment workspace"
+        }
+        val workspacePath = File(canonicalWorkspaceBase, root)
+        require(!Files.isSymbolicLink(workspacePath.toPath())) {
+            "Rootfs deployment workspace must not be a symbolic link"
+        }
+        val workspace = workspacePath.canonicalFile
+        require(workspace.parentFile == canonicalWorkspaceBase) {
+            "Rootfs deployment workspace resolves outside its managed directory"
+        }
         val tempDirectory = File(workspace, "tmp")
-        check(tempDirectory.isDirectory || tempDirectory.mkdirs()) { "Unable to create Rootfs deployment workspace" }
+        require(!Files.isSymbolicLink(tempDirectory.toPath())) {
+            "Rootfs temporary workspace must not be a symbolic link"
+        }
+        check(tempDirectory.isDirectory || tempDirectory.mkdirs()) {
+            "Unable to create Rootfs temporary workspace"
+        }
         val format = ArchiveFormat.fromUrl(archiveUrl)
-        val tempDir = tempDirectory
+        val tempDir = tempDirectory.canonicalFile
+        require(tempDir.parentFile == workspace) {
+            "Rootfs temporary workspace resolves outside its managed directory"
+        }
         val stagingDir = File(tempDir, "rootfs-staging")
         val backupDir = File(tempDir, "rootfs-previous")
         val activationMarker = File(tempDir, "rootfs-activation.state")
-        val linuxDir = File(rootfsBaseDirectory, root)
+        require(
+            !Files.isSymbolicLink(stagingDir.toPath()) &&
+                !Files.isSymbolicLink(backupDir.toPath()) &&
+                !Files.isSymbolicLink(activationMarker.toPath())
+        ) { "Rootfs activation files must not be symbolic links" }
+        val canonicalRootfsBase = rootfsBaseDirectory.canonicalFile
+        val linuxPath = File(canonicalRootfsBase, root)
+        require(!Files.isSymbolicLink(linuxPath.toPath())) {
+            "Managed Rootfs directory must not be a symbolic link"
+        }
+        val linuxDir = linuxPath.canonicalFile
+        require(linuxDir.parentFile == canonicalRootfsBase) {
+            "Managed Rootfs directory resolves outside LinuxSystem"
+        }
 
         var installationCommitted = false
         try {
@@ -147,10 +181,47 @@ class RuntimeRootfsArchiveInstaller(
     }
 
     internal fun cleanupCachedArchive(root: String, archiveUrl: String, checksumUrl: String?) {
-        require(root.matches(Regex("[A-Za-z0-9._-]{1,128}"))) { "Invalid Rootfs id" }
-        val workspace = File(deploymentWorkspaceDirectory.canonicalFile, root)
-        val tempDirectory = File(workspace, "tmp")
+        val tempDirectory = managedTemporaryDirectory(root, create = false) ?: return
         archiveDownloaderFactory(tempDirectory).cleanup(archiveUrl, checksumUrl)
+    }
+
+    internal fun recoverInterruptedActivation(root: String, linuxDirectory: File) {
+        val tempDirectory = managedTemporaryDirectory(root, create = false)
+            ?: return
+        recoverInterruptedActivation(
+            linuxDirectory = linuxDirectory,
+            backupDirectory = File(tempDirectory, "rootfs-previous"),
+            marker = File(tempDirectory, "rootfs-activation.state"),
+        )
+    }
+
+    private fun managedTemporaryDirectory(root: String, create: Boolean): File? {
+        require(root.matches(Regex("[A-Za-z0-9._-]{1,128}"))) { "Invalid Rootfs id" }
+        val base = deploymentWorkspaceDirectory.canonicalFile
+        if (create) check(base.isDirectory || base.mkdirs()) {
+            "Unable to create Rootfs deployment workspace"
+        }
+        val workspacePath = File(base, root)
+        require(!Files.isSymbolicLink(workspacePath.toPath())) {
+            "Rootfs deployment workspace must not be a symbolic link"
+        }
+        val workspace = workspacePath.canonicalFile
+        require(workspace.parentFile == base) {
+            "Rootfs deployment workspace resolves outside its managed directory"
+        }
+        val temporaryPath = File(workspace, "tmp")
+        require(!Files.isSymbolicLink(temporaryPath.toPath())) {
+            "Rootfs temporary workspace must not be a symbolic link"
+        }
+        if (!temporaryPath.exists() && !create) return null
+        if (create) check(temporaryPath.isDirectory || temporaryPath.mkdirs()) {
+            "Unable to create Rootfs temporary workspace"
+        }
+        val temporary = temporaryPath.canonicalFile
+        require(temporary.parentFile == workspace) {
+            "Rootfs temporary workspace resolves outside its managed directory"
+        }
+        return temporary
     }
 
     internal fun recoverInterruptedActivation(
