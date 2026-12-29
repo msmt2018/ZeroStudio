@@ -53,6 +53,14 @@ class RuntimeRootfsBootstrapScriptsTest {
         assertFalse(script.contains("/system/bin/sh"))
     }
 
+    @Test
+    fun debianBootstrapSupportsI386MultiarchRootfs() {
+        val script = DebianBootstrapper().bootstrapScript()
+
+        assertTrue(script.contains("arm64|armhf|amd64|i386"))
+        assertTrue(script.contains("i386) test -e /lib/ld-linux.so.2"))
+    }
+
     private fun assertEqualsSet(expected: Set<String>, actual: Set<String>) {
         assertTrue("Expected $expected but was $actual", expected == actual)
     }
