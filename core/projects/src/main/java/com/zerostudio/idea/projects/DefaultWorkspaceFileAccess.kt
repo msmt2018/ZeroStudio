@@ -41,7 +41,21 @@ class DefaultWorkspaceFileAccess(
           return FileVisitResult.SKIP_SUBTREE
         }
         val depth = directory.relativize(dir).nameCount
-        return if (depth > limits.maxDepth) FileVisitResult.SKIP_SUBTREE else FileVisitResult.CONTINUE
+        if (depth > limits.maxDepth) return FileVisitResult.SKIP_SUBTREE
+        if (dir != directory) {
+          if (entries.size >= limits.maxEntries) {
+            truncated = true
+            return FileVisitResult.TERMINATE
+          }
+          entries += WorkspaceFileEntry(
+            name = dir.fileName?.toString() ?: dir.toString(),
+            relativePath = relative(dir),
+            kind = WorkspaceFileEntry.Kind.DIRECTORY,
+            sizeBytes = null,
+            modifiedEpochMillis = attrs.lastModifiedTime().toMillis(),
+          )
+        }
+        return FileVisitResult.CONTINUE
       }
 
       override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
