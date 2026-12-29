@@ -170,12 +170,16 @@ class RuntimeRootfsArchiveInstaller(
         connection.instanceFollowRedirects = true
         try {
             val responseCode = connection.responseCode
-            // A missing sibling manifest is valid for custom archives. Network
-            // failures and server errors are not: silently skipping verification
-            // would turn a transient outage into an integrity bypass.
+            // Every archive exposed by the bundled Rootfs catalogue is expected
+            // to have a source-published checksum manifest. Missing manifests are
+            // integrity failures, not permission to install an unverified archive.
             if (responseCode == HttpURLConnection.HTTP_NOT_FOUND ||
                 responseCode == HttpURLConnection.HTTP_GONE
-            ) return
+            ) {
+                throw IllegalStateException(
+                    "Required Rootfs SHA256SUMS manifest is missing: $checksumUrl"
+                )
+            }
             require(responseCode in 200..299) {
                 "Unable to retrieve Rootfs SHA256SUMS: HTTP $responseCode"
             }
