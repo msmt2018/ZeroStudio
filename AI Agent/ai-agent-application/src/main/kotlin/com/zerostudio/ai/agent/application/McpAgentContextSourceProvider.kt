@@ -1,6 +1,7 @@
 package com.zerostudio.ai.agent.application
 
 import com.zerostudio.ai.agent.mcp.McpClientManager
+import com.zerostudio.ai.agent.mcp.McpConnectionPhase
 import com.zerostudio.ai.agent.runtime.AgentContextSource
 import com.zerostudio.ai.agent.runtime.AgentContextSourceKind
 import com.zerostudio.ai.agent.runtime.AgentContextTrust
@@ -58,7 +59,7 @@ class McpAgentContextSourceProvider(
         resources.forEach { selection ->
             val snapshot = manager.state.value[selection.serverId]
                 ?: error("MCP server is not configured: " + selection.serverId)
-            check(snapshot.phase.name == "READY") {
+            check(snapshot.phase == McpConnectionPhase.READY) {
                 "MCP server is not ready: " + selection.serverId
             }
             check(snapshot.resources.any { it.uri == selection.uri }) {
