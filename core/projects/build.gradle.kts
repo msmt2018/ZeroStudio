@@ -63,4 +63,7 @@ dependencies {
   implementation(libs.common.kotlin.coroutines.android)
   implementation(libs.google.auto.service.annotations)
   implementation(libs.google.guava)
+
+  testImplementation(libs.tests.junit)
+  testImplementation(libs.tests.mockk)
 }
