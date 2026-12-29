@@ -159,7 +159,9 @@ class OnboardingRuntimeRepository(
         }
         callbacks.onStage(stage)
         if (percentage != null) callbacks.onProgress((percentage / 100f).coerceIn(0f, 1f))
-        if (snapshot.phase == DeploymentPhase.DOWNLOADING_ROOTFS) {
+        if (snapshot.phase == DeploymentPhase.DOWNLOADING_ROOTFS ||
+          snapshot.phase == DeploymentPhase.DOWNLOADING_CHECKSUM
+        ) {
           val progress = snapshot.progress
           callbacks.onDownloadProgress(
             progress?.completedBytes ?: 0L,
