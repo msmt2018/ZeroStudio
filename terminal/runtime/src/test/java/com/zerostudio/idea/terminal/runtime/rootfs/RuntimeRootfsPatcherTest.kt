@@ -67,6 +67,24 @@ class RuntimeRootfsPatcherTest {
     }
 
     @Test
+    fun restoresSessionEnvironmentProfileHook() {
+        val rootfs = Files.createTempDirectory("rootfs-patcher-profile").toFile()
+        try {
+            File(rootfs, "etc").mkdirs()
+            File(rootfs, "etc/os-release").writeText("ID=ubuntu\\n")
+
+            RuntimeRootfsPatcher().patch(rootfs)
+
+            val hook = File(rootfs, "etc/profile.d/zerostudio-environment.sh")
+            assertTrue(hook.isFile)
+            assertTrue(hook.readText().contains("TERMIX_ENV_FILE"))
+            assertTrue(hook.readText().contains(". \"\\u0024TERMIX_ENV_FILE\""))
+        } finally {
+            rootfs.deleteRecursively()
+        }
+    }
+
+    @Test
     fun refusesSymlinkRuntimeMountPoint() {
         val rootfs = Files.createTempDirectory("rootfs-patcher-mount-symlink").toFile()
         val outside = Files.createTempDirectory("rootfs-patcher-outside").toFile()
