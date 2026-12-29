@@ -49,7 +49,7 @@ class UbuntuRootfsCatalogTest {
         assertNotNull(artifact)
         assertEquals("custom.tar.gz", artifact!!.archiveFileName)
         assertTrue(artifact.checksumRequired)
-        assertTrue(artifact.downloadUrl.endsWith("/rootfs/custom.tar.gz"))
+        assertEquals("https://example.org/rootfs/arm64/custom.tar.gz", artifact.downloadUrl)
     }
 
     @Test
