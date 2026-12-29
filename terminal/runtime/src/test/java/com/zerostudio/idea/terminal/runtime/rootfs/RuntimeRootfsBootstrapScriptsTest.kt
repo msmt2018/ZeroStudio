@@ -25,8 +25,14 @@ class RuntimeRootfsBootstrapScriptsTest {
         val script = UbuntuBootstrapper().bootstrapScript()
 
         assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
+        assertTrue(script.contains("old-releases.ubuntu.com/ubuntu"))
         assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
         assertTrue(script.contains("apt-get install -y --no-install-recommends"))
+        assertTrue(script.contains("bash-completion"))
+        assertTrue(script.contains("iproute2"))
+        assertFalse(script.contains("build-essential"))
+        assertFalse(script.contains("cmake"))
+        assertFalse(script.contains("ninja-build"))
         assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
         assertFalse(script.contains("/system/bin/sh"))
     }
@@ -37,6 +43,11 @@ class RuntimeRootfsBootstrapScriptsTest {
 
         assertTrue(script.contains("Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg"))
         assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
+        assertTrue(script.contains("bash-completion"))
+        assertTrue(script.contains("iproute2"))
+        assertFalse(script.contains("build-essential"))
+        assertFalse(script.contains("clang"))
+        assertFalse(script.contains("cmake"))
         assertTrue(script.contains("ld-linux-aarch64.so.1"))
         assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
         assertFalse(script.contains("/system/bin/sh"))
