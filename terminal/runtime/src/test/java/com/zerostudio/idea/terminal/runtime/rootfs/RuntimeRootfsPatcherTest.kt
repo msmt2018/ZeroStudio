@@ -31,6 +31,34 @@ class RuntimeRootfsPatcherTest {
     }
 
     @Test
+    fun repairsUsrMergeLinksAndNormalizesLegacyProotHardlinkSymlinks() {
+        val rootfs = Files.createTempDirectory("rootfs-patcher-usrmerge").toFile()
+        try {
+            File(rootfs, "etc").mkdirs()
+            File(rootfs, "etc/os-release").writeText("ID=ubuntu\n")
+            File(rootfs, "usr/bin").mkdirs()
+            File(rootfs, "usr/sbin").mkdirs()
+            File(rootfs, "usr/lib").mkdirs()
+            File(rootfs, "usr/lib64").mkdirs()
+            val backing = File(rootfs, "usr/bin/bash.l2s.123")
+            backing.writeText("guest-bash")
+            val bash = File(rootfs, "usr/bin/bash")
+            Files.createSymbolicLink(bash.toPath(), java.nio.file.Paths.get("bash.l2s.123"))
+
+            RuntimeRootfsPatcher().patch(rootfs)
+
+            listOf("bin", "sbin", "lib", "lib64").forEach { name ->
+                assertTrue("Missing usr-merge symlink /$name", Files.isSymbolicLink(File(rootfs, name).toPath()))
+            }
+            assertFalse(Files.isSymbolicLink(bash.toPath()))
+            assertTrue(bash.isFile)
+            assertEquals("guest-bash", bash.readText())
+        } finally {
+            rootfs.deleteRecursively()
+        }
+    }
+
+    @Test
     fun refusesSymlinkRuntimeMountPoint() {
         val rootfs = Files.createTempDirectory("rootfs-patcher-mount-symlink").toFile()
         val outside = Files.createTempDirectory("rootfs-patcher-outside").toFile()
