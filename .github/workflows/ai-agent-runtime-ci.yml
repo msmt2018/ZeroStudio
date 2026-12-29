@@ -78,7 +78,7 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Install Android SDK platform 37 extension 2
+      - name: Install Android SDK platform 37
         shell: bash
         run: |
           set -euo pipefail
@@ -87,7 +87,7 @@ jobs:
           set +o pipefail
           yes | "$sdkmanager" --licenses >/dev/null
           set -o pipefail
-          "$sdkmanager" "platforms;android-37-ext2"
+          "$sdkmanager" "platforms;android-37.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
