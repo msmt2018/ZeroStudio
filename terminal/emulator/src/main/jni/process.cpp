@@ -261,7 +261,7 @@ Java_com_zerostudio_idea_terminal_terminal_ProcessJNI_createPipeSubprocess(
     } while (readyCount < 0 && errno == EINTR);
     closeIfOpen(&readyPipe[0]);
 
-    if (readyCount != sizeof(ready) || ready != 1 || getpgid(pid) != pid) {
+    if (readyCount != sizeof(ready) || ready != 1) {
         const int error = errno;
         closeAllPipes(inputPipe, outputPipe, errorPipe, readyPipe);
         kill(-pid, SIGKILL);
