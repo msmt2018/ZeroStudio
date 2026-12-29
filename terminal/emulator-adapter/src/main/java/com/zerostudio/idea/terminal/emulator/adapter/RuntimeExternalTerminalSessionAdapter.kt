@@ -22,6 +22,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -37,10 +39,10 @@ class AttachedRuntimeTerminalSession internal constructor(
     val processGroupId: Int,
     val terminalSession: TerminalSession,
     private val detachAction: () -> Unit,
-    private val terminateAction: () -> Unit,
+    private val terminateAction: suspend () -> Unit,
 ) : Closeable {
     fun detach() = detachAction()
-    fun terminate() = terminateAction()
+    suspend fun terminateAndJoin() = terminateAction()
     override fun close() = detach()
 }
 
@@ -111,6 +113,9 @@ class RuntimeExternalTerminalSessionAdapter(
         val resizeQueue = Channel<ResizeCommand>(Channel.CONFLATED)
         var inputJob: Job? = null
         var outputJob: Job? = null
+        val cleanupMutex = Mutex()
+        var localClosed = false
+        var remoteStopped = false
 
         val terminalSession = TerminalSession(
             "/system/bin/true",
@@ -126,28 +131,28 @@ class RuntimeExternalTerminalSessionAdapter(
             runCatching { outputReader.close() }
         }
 
-        fun cleanup(stopRemote: Boolean) {
-            if (!closed.compareAndSet(false, true)) return
-            inputQueue.close()
-            resizeQueue.close()
-            closePipes()
-            scope.launch {
-                try {
+        suspend fun cleanup(stopRemote: Boolean) {
+            cleanupMutex.withLock {
+                if (!localClosed) {
+                    closed.set(true)
+                    inputQueue.close()
+                    resizeQueue.close()
+                    closePipes()
                     inputJob?.cancelAndJoin()
                     outputJob?.cancelAndJoin()
                     while (true) {
                         val chunk = inputQueue.tryReceive().getOrNull() ?: break
                         pendingInputBytes.addAndGet(-chunk.size.toLong())
                     }
-                    if (stopRemote) {
-                        runCatching { client.stopSession(sessionId) }
-                        runCatching { client.releaseSessionEvents(sessionId) }
-                    } else {
-                        runCatching { client.unsubscribe(sessionId) }
-                    }
-                } finally {
-                    scope.cancel()
+                    runCatching { client.unsubscribe(sessionId) }
+                    localClosed = true
                 }
+                if (stopRemote && !remoteStopped) {
+                    runCatching { client.stopSession(sessionId) }
+                    runCatching { client.releaseSessionEvents(sessionId) }
+                    remoteStopped = true
+                }
+                scope.cancel()
             }
         }
 
@@ -201,7 +206,7 @@ class RuntimeExternalTerminalSessionAdapter(
             }
 
             override fun terminate() {
-                cleanup(stopRemote = true)
+                scope.launch { cleanup(stopRemote = true) }
             }
         }
 
@@ -307,7 +312,9 @@ class RuntimeExternalTerminalSessionAdapter(
             processId = processId,
             processGroupId = processGroupId,
             terminalSession = terminalSession,
-            detachAction = { cleanup(stopRemote = false) },
+            detachAction = {
+                scope.launch { cleanup(stopRemote = false) }
+            },
             terminateAction = { cleanup(stopRemote = true) },
         )
     }
