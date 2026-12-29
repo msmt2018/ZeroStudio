@@ -40,7 +40,7 @@ class RuntimeRootfsPatcherTest {
             File(rootfs, "usr/sbin").mkdirs()
             File(rootfs, "usr/lib").mkdirs()
             File(rootfs, "usr/lib64").mkdirs()
-            val backing = File(rootfs, "usr/bin/bash.l2s.123")
+            val backing = File(rootfs, "usr/bin/.l2s.123")
             backing.writeText("guest-bash")
             val bash = File(rootfs, "usr/bin/bash")
             Files.createSymbolicLink(bash.toPath(), java.nio.file.Paths.get("bash.l2s.123"))
