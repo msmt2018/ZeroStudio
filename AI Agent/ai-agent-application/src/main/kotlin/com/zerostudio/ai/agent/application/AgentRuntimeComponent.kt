@@ -13,6 +13,9 @@ import com.zerostudio.ai.agent.runtime.DefaultAgentPermissionGate
 import com.zerostudio.ai.agent.runtime.DefaultAgentRuntime
 import com.zerostudio.ai.agent.runtime.DefaultAgentToolRegistry
 import com.zerostudio.ai.agent.runtime.AgentContextSource
+import com.zerostudio.ai.agent.runtime.AgentContextAssembly
+import com.zerostudio.ai.agent.runtime.AgentContextBudget
+import com.zerostudio.ai.chat.context.ChatContextBuilder
 import com.zerostudio.ai.agent.runtime.AgentEvidenceCandidate
 import com.zerostudio.ai.agent.runtime.AgentEvidencePipeline
 import com.zerostudio.ai.agent.planner.AgentEvaluationEvidence
@@ -63,6 +66,8 @@ data class AgentApplicationDependencies(
     val permissionAudit: AgentPermissionAuditSink? = null,
     val tools: List<AgentTool> = emptyList(),
     val editorDocumentResolver: EditorDocumentResolver? = null,
+    val contextBudget: AgentContextBudget = AgentContextBudget(),
+    val contextTokenEstimator: (String) -> Int = { value -> ChatContextBuilder.estimateTokens(value) },
     val contextSourceProvider: suspend (
         AgentRunRequest,
         List<AgentPlanStep>,
@@ -255,6 +260,10 @@ class AgentRuntimeComponent private constructor(
                     store = runStorage.store,
                     recoveryStore = openedRecoveryStorage.store,
                     contextSourceProvider = dependencies.contextSourceProvider,
+                    contextAssembly = AgentContextAssembly(
+                        budget = dependencies.contextBudget,
+                        tokenEstimator = dependencies.contextTokenEstimator,
+                    ),
                     evaluationEvidenceProvider = dependencies.evaluationEvidenceProvider,
                     evidenceCandidateProvider = dependencies.evidenceCandidateProvider,
                     planner = dependencies.planner,
