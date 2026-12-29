@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * A local emulator facade for a PTY that remains owned by Terminal Runtime.
@@ -84,8 +85,10 @@ class RuntimeExternalTerminalSessionAdapter(
                 lastOutputSequence = 0L,
             )
         } catch (failure: Throwable) {
-            runCatching { client.stopSession(started.sessionId) }
-            runCatching { client.releaseSessionEvents(started.sessionId) }
+            withContext(kotlinx.coroutines.NonCancellable) {
+                runCatching { client.stopSession(started.sessionId) }
+                runCatching { client.releaseSessionEvents(started.sessionId) }
+            }
             throw failure
         }
     }
@@ -328,7 +331,9 @@ class RuntimeExternalTerminalSessionAdapter(
         try {
             client.subscribe(sessionId, lastOutputSequence)
         } catch (failure: Throwable) {
-            cleanup(stopRemote = false)
+            withContext(kotlinx.coroutines.NonCancellable) {
+                cleanup(stopRemote = false)
+            }
             throw failure
         }
 
