@@ -313,7 +313,6 @@ class UprootBackend(
             RuntimeGuestEnvironmentMount(
                 driver,
                 "/usr/lib/.uproot/uproot_drv_video.so",
-                required = false,
             ),
             RuntimeGuestEnvironmentMount(
                 driver,
@@ -390,6 +389,9 @@ class UprootBackend(
         val READ_ONLY_PATHS = setOf(
             "/system", "/apex", "/odm", "/product", "/system_ext", "/vendor",
             "/linkerconfig", "/plat_property_contexts", "/property_contexts",
+            "/usr/lib/libuproot_mediacodec.so",
+            "/usr/lib/.uproot/uproot_drv_video.so",
+            "/usr/lib/dri/uproot_drv_video.so",
         )
         val MUSL_INTERPRETERS = listOf(
             "lib/ld-musl-aarch64.so.1", "lib/ld-musl-x86_64.so.1",
