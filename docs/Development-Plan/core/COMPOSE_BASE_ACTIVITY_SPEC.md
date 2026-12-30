@@ -159,7 +159,7 @@ Activity
 以下只用于说明调用边界，不是要求照抄的最终源码：
 
 ```kotlin
-abstract class ComposeBaseActivity : ComponentActivity() {
+abstract class ComposeBaseActivity : AppCompatActivity() {
     final override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCommonWindowBehavior()
@@ -175,7 +175,7 @@ abstract class ComposeBaseActivity : ComponentActivity() {
 }
 ```
 
-实际实现应评估 Kotlin/Compose 对抽象 Composable 成员的兼容性、Activity Result 注册时机、SavedState、主题状态来源和测试替身。若抽象 Composable 设计不合适，可采用 final `setContent` + 子类提供 Composable lambda/内容描述的模式。
+实际实现应评估 Kotlin/Compose 对抽象 Composable 成员的兼容性、Activity Result 注册时机、SavedState、主题状态来源和测试替身。ZeroStudio 使用 AppCompatActivity 作为 Compose 宿主是有意的：AppCompatActivity 本身继承 ComponentActivity，仍可通过 activity-compose.setContent 承载 Compose；同时提供 AppCompatDelegate 的应用语言与资源配置集成。这里不是自定义 ComposeActivity 与 AndroidX Activity 的二选一，因为 Jetpack Compose 并未提供独立的 ComposeActivity 平台基类。若抽象 Composable 设计不合适，可采用 final `setContent` + 子类提供 Composable lambda/内容描述的模式。
 
 子类目标使用方式应尽量精简，例如只提供页面内容和必要的页面级配置，不重复调用 `enableEdgeToEdge()`、不重复建立 MaterialTheme、不重复收集全局主题/语言/窗口状态。
 
@@ -400,9 +400,10 @@ abstract class ComposeBaseActivity : ComponentActivity() {
 
 实现边界：
 
-- 新基类直接继承 AppCompatActivity，以保留现有 AppCompat 应用语言/资源配置兼容；UI 内容由 `activity-compose` 的 `setContent` 托管。
-- `EdgeToEdgeIDEActivity` 已废弃并从仓库删除；Compose Activity 只能由 `ComposeActivityWindowController` 使用 AndroidX `WindowCompat.enableEdgeToEdge(window)` 统一配置 Window，不得继承、调用或复制旧类的 WindowInsets/系统栏实现。
-- 仍采用 View 的旧页面必须独立迁移到 AndroidX Window API，不得重新引入 `EdgeToEdgeIDEActivity`，也不得让 ComposeBaseActivity 继承旧 View Activity 基类。
+- 新基类直接继承 AppCompatActivity。AppCompatActivity 是 ComponentActivity 的子类，Compose 通过 `activity-compose` 的 `setContent` 安装；保留 AppCompatDelegate 的应用语言与资源配置能力，不额外发明 ComposeActivity 平台类。
+- `EdgeToEdgeIDEActivity` 保留原源码与继承关系，并标记 `@Deprecated`；仅供尚未迁移的旧 View Activity 维持构建兼容。新 Compose Activity 不得继承或调用它；迁移完成后再另行评估删除。
+- Compose Activity 只能由 `ComposeActivityWindowController` 使用 AndroidX `WindowCompat.enableEdgeToEdge(window)` 统一配置 Window，不得复制旧类的 WindowInsets/系统栏实现。
+- 仍采用 View 的旧页面可暂时继续继承已 Deprecated 的 `EdgeToEdgeIDEActivity`，以保证迁移期间兼容；新建或已迁移的 View 页面应独立使用 AndroidX Window API，不得让 ComposeBaseActivity 继承旧 View Activity 基类。
 - 新基类不继承旧 `BaseIDEActivity`，不提供旧 View 布局绑定，也不自动注册 Greenrobot EventBus。
 - 新基类持有 Activity 级任务调度器；STARTED 收集器、WindowInfoTracker 折叠特征观察均受生命周期约束。
 - Material 3 主题复用现有 `ZeroStudioThemePreferenceStore` 和 `ZeroStudioTheme`，不重复创建主题持久化机制。
