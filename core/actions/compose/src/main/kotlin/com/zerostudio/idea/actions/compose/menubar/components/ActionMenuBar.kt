@@ -12,11 +12,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -58,6 +66,7 @@ import com.zerostudio.idea.actions.compose.menubar.interaction.CascadingMenuStat
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuId
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarStyle
 import com.zerostudio.idea.actions.core.model.ActionDefinition
 import com.zerostudio.idea.actions.core.model.ActionNodeId
 import com.zerostudio.idea.actions.core.model.ActionPresentationKind
@@ -84,6 +93,7 @@ fun ActionMenuBar(
     header: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
     footer: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
     auxiliaryEntries: Map<ActionMenuBarMenuId, List<ActionMenuBarAuxiliaryEntry>> = emptyMap(),
+    style: ActionMenuBarStyle = ActionMenuBarStyle.Default,
 ) {
     var state by remember { mutableStateOf(CascadingMenuState()) }
     val orderedMenus = remember(menus) { menus.sortedBy(ActionMenuBarMenuDefinition::order) }
@@ -158,12 +168,13 @@ fun ActionMenuBar(
                                 "Collapsed"
                             }
                         }
-                        .padding(horizontal = MenuBarHorizontalPadding, vertical = MenuBarVerticalPadding),
-                    style = MaterialTheme.typography.labelLarge,
+                        .heightIn(min = menu.style.triggerMinHeight)
+                        .padding(horizontal = menu.style.triggerHorizontalPadding, vertical = menu.style.triggerVerticalPadding),
+                    style = menu.style.triggerTextStyle ?: style.triggerTextStyle ?: MaterialTheme.typography.labelLarge,
                     color = if (state.activeMenuId == menu.id) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
+                        menu.style.triggerSelectedContent ?: style.triggerSelectedContent ?: MaterialTheme.colorScheme.onSecondaryContainer
                     } else {
-                        MaterialTheme.colorScheme.onSurface
+                        menu.style.triggerContent ?: style.triggerContent ?: MaterialTheme.colorScheme.onSurface
                     },
                 )
 
@@ -176,9 +187,9 @@ fun ActionMenuBar(
                             properties = PopupProperties(focusable = true),
                         ) {
                             Surface(
-                                shape = MaterialTheme.shapes.small,
-                                tonalElevation = MenuBarPopupElevation,
-                                shadowElevation = MenuBarPopupElevation,
+                                shape = RoundedCornerShape(menu.style.popupCornerRadius),
+                                tonalElevation = menu.style.popupElevation,
+                                shadowElevation = menu.style.popupElevation,
                             ) {
                                 val focusManager = LocalFocusManager.current
                                 LaunchedEffect(menu.id) {
@@ -205,8 +216,12 @@ fun ActionMenuBar(
                                                 }
                                             }
                                         }
-                                        .padding(vertical = MenuBarPopupVerticalPadding),
+                                        .then(if (menu.style.popupWidth != null) Modifier.width(menu.style.popupWidth) else Modifier.widthIn(min = menu.style.popupMinWidth, max = menu.style.popupMaxWidth))
+                                        .heightIn(max = menu.style.popupMaxHeight)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(horizontal = menu.style.popupHorizontalPadding, vertical = menu.style.popupVerticalPadding),
                                 ) {
+                                    CompositionLocalProvider(LocalTextStyle provides (menu.style.itemTextStyle ?: style.itemTextStyle ?: MaterialTheme.typography.bodyMedium)) {
                                     header?.invoke(this, menu)
                                     CascadingMenuNodes(
                                         nodes = snapshot.nodes,
@@ -229,8 +244,10 @@ fun ActionMenuBar(
                                         onLoadMore = { nodeId, continuation ->
                                             onLoadMore?.invoke(menu, nodeId, continuation)
                                         },
+                                        style = menu.style,
                                     )
                                     footer?.invoke(this, menu)
+                                    }
                                 }
                             }
                         }
@@ -253,6 +270,7 @@ private fun CascadingMenuNodes(
     shortcutLabel: ((ActionDefinition) -> String?)?,
     onLoadMore: ((ActionNodeId, DynamicGroupContinuation) -> Unit)?,
     ancestorsEnabled: Boolean = true,
+    style: ActionMenuBarStyle,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val forwardKey = if (layoutDirection == LayoutDirection.Ltr) Key.DirectionRight else Key.DirectionLeft
@@ -333,6 +351,7 @@ private fun CascadingMenuNodes(
                     shortcutLabel = shortcutLabel,
                     onLoadMore = onLoadMore,
                     ancestorsEnabled = ancestorsEnabled && node.enabled,
+                    style = style,
                 )
                 node.continuation?.let { continuation ->
                     androidx.compose.material3.DropdownMenuItem(
@@ -420,9 +439,9 @@ private fun CascadingMenuNodes(
                                 properties = PopupProperties(focusable = true),
                             ) {
                                 Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    tonalElevation = MenuBarPopupElevation,
-                                    shadowElevation = MenuBarPopupElevation,
+                                    shape = RoundedCornerShape(style.popupCornerRadius),
+                                    tonalElevation = style.popupElevation,
+                                    shadowElevation = style.popupElevation,
                                 ) {
                                     val focusManager = LocalFocusManager.current
                                     LaunchedEffect(expanded) {
@@ -448,7 +467,10 @@ private fun CascadingMenuNodes(
                                                     else -> false
                                                 }
                                             }
-                                            .padding(vertical = MenuBarPopupVerticalPadding),
+                                            .then(if (style.popupWidth != null) Modifier.width(style.popupWidth) else Modifier.widthIn(min = style.popupMinWidth, max = style.popupMaxWidth))
+                                            .heightIn(max = style.popupMaxHeight)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(horizontal = style.popupHorizontalPadding, vertical = style.popupVerticalPadding),
                                     ) {
                                         CascadingMenuNodes(
                                             nodes = node.children,
@@ -461,6 +483,7 @@ private fun CascadingMenuNodes(
                                             shortcutLabel = shortcutLabel,
                                             onLoadMore = onLoadMore,
                                             ancestorsEnabled = ancestorsEnabled && node.enabled,
+                                            style = style,
                                         )
                                     }
                                 }
@@ -585,9 +608,5 @@ internal object CascadingPopupPositionProvider : PopupPositionProvider {
     }
 }
 
-private val MenuBarHorizontalPadding = androidx.compose.ui.unit.Dp(12f)
-private val MenuBarVerticalPadding = androidx.compose.ui.unit.Dp(8f)
 private val MenuBarGroupHorizontalPadding = androidx.compose.ui.unit.Dp(16f)
 private val MenuBarGroupVerticalPadding = androidx.compose.ui.unit.Dp(6f)
-private val MenuBarPopupVerticalPadding = androidx.compose.ui.unit.Dp(6f)
-private val MenuBarPopupElevation = androidx.compose.ui.unit.Dp(6f)
