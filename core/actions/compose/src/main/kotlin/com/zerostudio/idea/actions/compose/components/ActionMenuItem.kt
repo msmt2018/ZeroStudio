@@ -280,16 +280,19 @@ private fun ActionMenuItemContent(
                 ) {
                     when (selectionKind) {
                         ActionPresentationKind.CHECKBOX_MENU_ITEM -> Checkbox(
+                            modifier = Modifier.size(18.dp),
                             checked = state.checked,
                             onCheckedChange = null,
                             enabled = enabled,
                         )
                         ActionPresentationKind.RADIO_MENU_ITEM -> RadioButton(
+                            modifier = Modifier.size(18.dp),
                             selected = state.checked,
                             onClick = null,
                             enabled = enabled,
                         )
                         ActionPresentationKind.SWITCH_MENU_ITEM -> Switch(
+                            modifier = Modifier.size(width = 30.dp, height = 18.dp),
                             checked = state.checked,
                             onCheckedChange = null,
                             enabled = enabled,
