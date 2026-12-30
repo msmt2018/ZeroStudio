@@ -204,7 +204,7 @@ terminal-emulator-adapter -> runtime-client + terminal-emulator
 android-host-shell -> host-shell-api (post-install feature only)
 ```
 
-No dependency from runtime core to `:terminal:app`. During migration, adapters may depend on existing low-level components, but the dependency direction must be inverted before legacy terminal ownership is removed.
+Runtime core has no dependency on an application module. The legacy `:terminal:app` has been removed; UI and host integrations depend inward on Runtime contracts, never the reverse.
 
 ## 11. Observability and validation
 
