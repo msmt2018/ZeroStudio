@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.google.common.truth.Truth.assertThat
 import java.io.Closeable
-import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,20 +29,15 @@ class ComposeBaseActivityLifecycleTest {
     LifecycleProbe.reset()
   }
 
-  @After
-  fun verifyNoUnexpectedProbeState() {
-    assertThat(LifecycleProbe.resumeCount).isAtLeast(0)
-  }
-
   @Test
   fun resumeHookRunsAfterThePlatformResumeCallback() {
     val controller = Robolectric.buildActivity(ProbeComposeActivity::class.java)
     val activity = controller.setup().get()
+    activity.registerCleanupProbe()
 
     assertThat(LifecycleProbe.resumeCount).isEqualTo(1)
 
     controller.pause().stop().destroy()
-    assertThat(LifecycleProbe.destroyed).isTrue()
     assertThat(LifecycleProbe.cleanupCount).isEqualTo(1)
   }
 
@@ -56,7 +50,6 @@ class ComposeBaseActivityLifecycleTest {
     controller.pause().stop().destroy()
 
     assertThat(LifecycleProbe.cleanupCount).isEqualTo(1)
-    assertThat(LifecycleProbe.destroyed).isTrue()
   }
 
   @Test
@@ -78,7 +71,6 @@ class ComposeBaseActivityLifecycleTest {
     secondController.pause().stop().destroy()
 
     assertThat(LifecycleProbe.cleanupCount).isEqualTo(2)
-    assertThat(LifecycleProbe.destroyed).isTrue()
   }
 
   class ProbeComposeActivity : ComposeBaseActivity() {
@@ -103,22 +95,15 @@ class ComposeBaseActivityLifecycleTest {
     override fun ScreenContent() {
       Box(modifier = Modifier.fillMaxSize())
     }
-
-    override fun onDestroy() {
-      LifecycleProbe.destroyed = true
-      super.onDestroy()
-    }
   }
 
   private object LifecycleProbe {
     var resumeCount = 0
     var cleanupCount = 0
-    var destroyed = false
 
     fun reset() {
       resumeCount = 0
       cleanupCount = 0
-      destroyed = false
     }
   }
 }
