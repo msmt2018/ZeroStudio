@@ -121,23 +121,40 @@ class TerminalUiController(context: Context) : Closeable {
                 }
                 runtime.connect()
                 val backends = runtime.listBackends().map { it.id.persistedValue }.ifEmpty { listOf("proot") }
+                val requestedRootfsAvailable = initialRootfsId == null ||
+                    data.first.any { it.rootfsId == initialRootfsId }
+                val requestedBackendAvailable = initialBackendId == null || initialBackendId in backends
+                val launchError = when {
+                    !requestedRootfsAvailable ->
+                        "The Rootfs selected during onboarding is not registered as installed."
+                    !requestedBackendAvailable ->
+                        "The execution backend selected during onboarding is unavailable."
+                    else -> null
+                }
                 mutableState.value = mutableState.value.copy(
                     isLoading = false,
                     installedRootfs = data.first,
                     installOptions = data.second,
                     backends = backends,
-                    selectedRootfsId = initialRootfsId?.takeIf { id ->
-                        data.first.any { it.rootfsId == id }
-                    } ?: data.first.firstOrNull()?.rootfsId,
+                    selectedRootfsId = if (initialRootfsId != null) {
+                        initialRootfsId.takeIf { requestedRootfsAvailable }
+                    } else {
+                        data.first.firstOrNull()?.rootfsId
+                    },
                     selectedInstallRootfsId = data.second.firstOrNull()?.rootfsId,
-                    selectedBackendId = initialBackendId?.takeIf { it in backends }
+                    selectedBackendId = initialBackendId?.takeIf { requestedBackendAvailable }
                         ?: data.first.firstOrNull()?.backendId?.takeIf { it in backends }
                         ?: backends.firstOrNull()
                         ?: "proot",
+                    error = launchError,
                 )
                 recoverDeployment()
                 restoreSessions()
-                if (autoStartSession && mutableState.value.sessions.isEmpty()) {
+                if (
+                    autoStartSession &&
+                    launchError == null &&
+                    mutableState.value.sessions.isEmpty()
+                ) {
                     startSession(rootAccessConfirmed = rootAccessConfirmed)
                 }
             } catch (cancelled: CancellationException) {
