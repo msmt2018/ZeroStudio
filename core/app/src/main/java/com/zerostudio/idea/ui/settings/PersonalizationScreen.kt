@@ -5,7 +5,6 @@
  */
 package com.zerostudio.idea.ui.settings
 
-import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,6 +49,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +74,6 @@ import com.zerostudio.idea.common.compose.adaptive.rememberZeroStudioWindowClass
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioMonetTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioPresetTheme
-import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemeSettings
 import org.json.JSONObject
@@ -84,15 +83,12 @@ import org.json.JSONObject
 fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
   val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
-  var settings by remember {
-    mutableStateOf(ZeroStudioThemePreferenceStore.read(context))
-  }
+  val settings by ZeroStudioThemePreferenceStore.observe(context).collectAsStateWithLifecycle()
   var showCreateDialog by rememberSaveable { mutableStateOf(false) }
   var customName by rememberSaveable { mutableStateOf(settings.customThemeName) }
   var customHex by rememberSaveable { mutableStateOf("#6750A4") }
 
   fun updateSettings(next: ZeroStudioThemeSettings) {
-    settings = next
     ZeroStudioThemePreferenceStore.write(context, next)
   }
 
@@ -123,14 +119,6 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
     }
   }
 
-  ZeroStudioTheme(
-    colorMode = settings.colorMode,
-    preset = settings.preset,
-    monet = settings.monet,
-    dynamicColor = settings.dynamicColor,
-    amoledDark = settings.amoledDark,
-    seedColor = settings.customSeedColor
-  ) {
     Column(
       modifier = Modifier
         .fillMaxSize()
@@ -287,7 +275,6 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
         }
       )
     }
-  }
 }
 
 @Composable
