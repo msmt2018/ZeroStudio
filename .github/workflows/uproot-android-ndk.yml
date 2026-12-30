@@ -63,7 +63,7 @@ jobs:
 
       - name: Install Android NDK and GNU Make
         run: |
-          sdkmanager --install "ndk;29.0.14206865"
+          sdkmanager --install "ndk;29.0.14206865" "cmake;3.31.1"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends make
 
