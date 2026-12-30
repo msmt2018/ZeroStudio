@@ -117,7 +117,6 @@ class TerminalUiController(context: Context) : Closeable {
                 runtime.connect()
                 val backends = runtime.listBackends().map { it.id.persistedValue }.ifEmpty { listOf("proot") }
                 mutableState.value = mutableState.value.copy(
-                    isLoading = false,
                     installedRootfs = data.first,
                     installOptions = data.second,
                     backends = backends,
@@ -129,6 +128,7 @@ class TerminalUiController(context: Context) : Closeable {
                 )
                 recoverDeployment()
                 restoreSessions()
+                mutableState.value = mutableState.value.copy(isLoading = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
