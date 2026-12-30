@@ -173,100 +173,100 @@ class MainActivity : ComposeBaseActivity() {
   override fun ScreenContent() {
     val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
     StartupRootScreen(
-            destination = startup.destination,
-            loading = { StartupLoadingScreen() },
-            onboarding = {
-              val hostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
-              OnboardingFlowScreen(
-                setupViewModel = setupViewModel,
-                terminalViewModel = terminalViewModel,
-                hostState = hostState,
-                onFinish = onboardingHostViewModel::completeSetup,
-                onExit = { finish() },
-                onClearCompletionError = onboardingHostViewModel::clearCompletionError,
-                onStepChanged = { step -> onboardingHostViewModel.updateStepProgress(step) },
-                onStepCompleted = { step ->
-                  onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
-                },
-                onToolchainOptionsConfirmed = onboardingHostViewModel::confirmToolchainSelection,
-                specialAccess = activitySpecialAccess
-              )
-            },
-            ideHome = {
-              val mainViewModel = viewModel
-              val currentScreen by mainViewModel.currentScreen.observeAsState(MainViewModel.SCREEN_MAIN)
-              val homeScreen = remember(this, mainViewModel) {
-                MainHomeScreenState(
-                  activity = this,
-                  viewModel = mainViewModel,
-                  onPickDirectory = ::pickDirectory
-                )
-              }
-
-              LaunchedEffect(Unit) {
-                if (mainViewModel.currentScreen.value == -1) {
-                  mainViewModel.setScreen(MainViewModel.SCREEN_MAIN)
-                }
-                if (!didStartIdeHome) {
-                  didStartIdeHome = true
-                  withFrameNanos { }
-                  (application as? IDEApplication)?.startDeferredRuntime()
-                  mainViewModel.checkAndOpenLastProject()
-                }
-                lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                  mainViewModel.mainEvents.collect { event ->
-                    when (event) {
-                      is MainEvent.OpenProjectSuccess -> {
-                        val intent = Intent(this@MainActivity, EditorActivityKt::class.java).apply {
-                          addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                          addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                        }
-                        startActivity(intent)
-                      }
-                      is MainEvent.ShowMessage -> {
-                        if (event.isError) flashError(event.messageResId) else flashInfo(event.messageResId)
-                      }
-                      is MainEvent.RequestConfirmOpen -> askProjectOpenPermission(event.projectDir)
-                    }
-                  }
-                }
-              }
-
-              when (currentScreen) {
-                MainViewModel.SCREEN_MAIN -> homeScreen.Content()
-                MainViewModel.SCREEN_TEMPLATE_LIST -> {
-                  TemplateListScreen(
-                    mainViewModel = mainViewModel,
-                    onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_MAIN) },
-                  )
-                }
-                MainViewModel.SCREEN_TEMPLATE_DETAILS -> {
-                  TemplateDetailsScreen(
-                    mainViewModel = mainViewModel,
-                    onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_TEMPLATE_LIST) },
-                    onProjectCreated = { projectDir ->
-                      openProject(projectDir)
-                      flashSuccess(R.string.project_created_successfully)
-                    },
-                  )
-                }
-                else -> homeScreen.Content()
-              }
-            },
-            recovery = {
-              RecoveryScreen(
-                message = startup.initializationFailure
-                  ?: "安装状态或关键组件完整性验证失败。请重新执行环境检查与修复流程。",
-                onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery
-              )
-            },
-            migration = {
-              RecoveryScreen(
-                message = "安装状态需要迁移。请重新执行引导流程以建立当前版本所需的安装状态。",
-                onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery
-              )
-            }
+      destination = startup.destination,
+      loading = { StartupLoadingScreen() },
+      onboarding = {
+        val hostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
+        OnboardingFlowScreen(
+          setupViewModel = setupViewModel,
+          terminalViewModel = terminalViewModel,
+          hostState = hostState,
+          onFinish = onboardingHostViewModel::completeSetup,
+          onExit = { finish() },
+          onClearCompletionError = onboardingHostViewModel::clearCompletionError,
+          onStepChanged = { step -> onboardingHostViewModel.updateStepProgress(step) },
+          onStepCompleted = { step ->
+            onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
+          },
+          onToolchainOptionsConfirmed = onboardingHostViewModel::confirmToolchainSelection,
+          specialAccess = activitySpecialAccess,
+        )
+      },
+      ideHome = {
+        val mainViewModel = viewModel
+        val currentScreen by mainViewModel.currentScreen.observeAsState(MainViewModel.SCREEN_MAIN)
+        val homeScreen = remember(this, mainViewModel) {
+          MainHomeScreenState(
+            activity = this,
+            viewModel = mainViewModel,
+            onPickDirectory = ::pickDirectory,
           )
+        }
+
+        LaunchedEffect(Unit) {
+          if (mainViewModel.currentScreen.value == -1) {
+            mainViewModel.setScreen(MainViewModel.SCREEN_MAIN)
+          }
+          if (!didStartIdeHome) {
+            didStartIdeHome = true
+            withFrameNanos { }
+            (application as? IDEApplication)?.startDeferredRuntime()
+            mainViewModel.checkAndOpenLastProject()
+          }
+          lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            mainViewModel.mainEvents.collect { event ->
+              when (event) {
+                is MainEvent.OpenProjectSuccess -> {
+                  val intent = Intent(this@MainActivity, EditorActivityKt::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                  }
+                  startActivity(intent)
+                }
+                is MainEvent.ShowMessage -> {
+                  if (event.isError) flashError(event.messageResId) else flashInfo(event.messageResId)
+                }
+                is MainEvent.RequestConfirmOpen -> askProjectOpenPermission(event.projectDir)
+              }
+            }
+          }
+        }
+
+        when (currentScreen) {
+          MainViewModel.SCREEN_MAIN -> homeScreen.Content()
+          MainViewModel.SCREEN_TEMPLATE_LIST -> {
+            TemplateListScreen(
+              mainViewModel = mainViewModel,
+              onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_MAIN) },
+            )
+          }
+          MainViewModel.SCREEN_TEMPLATE_DETAILS -> {
+            TemplateDetailsScreen(
+              mainViewModel = mainViewModel,
+              onBack = { mainViewModel.setScreen(MainViewModel.SCREEN_TEMPLATE_LIST) },
+              onProjectCreated = { projectDir ->
+                openProject(projectDir)
+                flashSuccess(R.string.project_created_successfully)
+              },
+            )
+          }
+          else -> homeScreen.Content()
+        }
+      },
+      recovery = {
+        RecoveryScreen(
+          message = startup.initializationFailure
+            ?: "安装状态或关键组件完整性验证失败。请重新执行环境检查与修复流程。",
+          onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery,
+        )
+      },
+      migration = {
+        RecoveryScreen(
+          message = "安装状态需要迁移。请重新执行引导流程以建立当前版本所需的安装状态。",
+          onResumeOnboarding = startupViewModel::resumeOnboardingFromRecovery,
+        )
+      },
+    )
   }
 
 
