@@ -96,17 +96,19 @@ class ModelDiscoveryServiceTest {
     }
 
     @Test
-    fun repeatedPaginationCursorIsRejected() = runBlocking {
-        val adapter = PagedAdapter(
-            listOf(
-                ModelDiscoveryPage(listOf(model("one")), "repeat", true),
-                ModelDiscoveryPage(listOf(model("two")), "repeat", true)
+    fun repeatedPaginationCursorIsRejected() {
+        runBlocking {
+            val adapter = PagedAdapter(
+                listOf(
+                    ModelDiscoveryPage(listOf(model("one")), "repeat", true),
+                    ModelDiscoveryPage(listOf(model("two")), "repeat", true)
+                )
             )
-        )
-        val service = ModelDiscoveryService(setOf(adapter), credentials, InMemoryProviderModelCatalogStore())
+            val service = ModelDiscoveryService(setOf(adapter), credentials, InMemoryProviderModelCatalogStore())
 
-        assertThrows(IllegalStateException::class.java) {
-            runBlocking { service.synchronize(provider) }
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { service.synchronize(provider) }
+            }
         }
     }
 
