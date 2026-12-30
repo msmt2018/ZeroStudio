@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -33,6 +34,7 @@ fun ActionSubmenuItem(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    textStyle: TextStyle? = null,
     ancestorsEnabled: Boolean = true,
     enabledOverride: Boolean = true,
     expanded: Boolean = false,
@@ -83,7 +85,7 @@ fun ActionSubmenuItem(
                     else -> false
                 }
             },
-        text = { Text(node.title, style = MaterialTheme.typography.bodyLarge) },
+        text = { Text(node.title, style = textStyle ?: MaterialTheme.typography.bodyLarge) },
         onClick = onOpen,
         enabled = enabled,
         contentPadding = contentPadding,
