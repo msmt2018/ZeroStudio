@@ -62,6 +62,43 @@ class DirectBackendLaunchTest {
     }
 
     @Test
+    fun prootUsesNonLoginWrapperAndPreservesInteractiveBashLogin() {
+        val root = Files.createTempDirectory("zerostudio-proot-interactive-test").toFile()
+        try {
+            val files = File(root, "app/files").apply { mkdirs() }
+            val rootfs = File(files, "LinuxSystem/test-rootfs").apply { mkdirs() }
+            File(rootfs, "bin/sh").apply { parentFile?.mkdirs(); writeText("#!/bin/sh"); setExecutable(true) }
+            File(rootfs, "bin/bash").apply { parentFile?.mkdirs(); writeText("#!/bin/bash"); setExecutable(true) }
+            File(rootfs, "tmp").mkdirs()
+            val native = File(root, "native").apply { mkdirs() }
+            File(native, "libproot.so").apply {
+                writeBytes(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(), 2))
+                setReadable(true)
+                setExecutable(true)
+            }
+            File(native, "libloader.so").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
+            val linker = File(root, "linker64").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
+            val linker32 = File(root, "linker32").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
+
+            val plan = ProotBackend(
+                linker64 = linker,
+                linker32 = linker32,
+                mountProvider = NoOpGuestMountProvider,
+            ).createLaunchPlan(request(files, rootfs, native))
+
+            val flagIndex = plan.arguments.indexOf("-c")
+            assertTrue(flagIndex >= 0)
+            assertEquals("/bin/sh", plan.arguments[flagIndex - 1])
+            assertFalse(plan.arguments.contains("-lc"))
+            assertTrue(plan.environment.contains("TERMIX_GUEST_SHELL=/bin/bash"))
+            assertTrue(plan.arguments[flagIndex + 1].contains("exec \"\\$TERMIX_GUEST_SHELL\" -l"))
+            plan.cleanupResources()
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun prootSelectsThe32BitLinkerForA32BitElfPayload() {
         val root = Files.createTempDirectory("zerostudio-proot-32-test").toFile()
         try {
@@ -143,7 +180,7 @@ class DirectBackendLaunchTest {
         files: File,
         rootfs: File,
         native: File,
-        guestCommand: List<String>,
+        guestCommand: List<String> = emptyList(),
     ) = RootfsBackendLaunchRequest(
         sessionId = "backend-test-session",
         rootfsId = "test-rootfs",
