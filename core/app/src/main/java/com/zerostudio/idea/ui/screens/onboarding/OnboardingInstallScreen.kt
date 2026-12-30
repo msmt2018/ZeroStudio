@@ -319,7 +319,7 @@ fun OnboardingInstallScreen(
               ToolchainDeploymentPhase.REGISTERING_ENVIRONMENT,
               ToolchainDeploymentPhase.INITIALIZING_ROOTFS
             ),
-            installState.phase in setOf(
+            rootfsReady || installState.phase in setOf(
               ToolchainDeploymentPhase.INSTALLING_JDK,
               ToolchainDeploymentPhase.INSTALLING_ANDROID_SDK,
               ToolchainDeploymentPhase.VERIFYING_TOOLCHAIN,
@@ -425,17 +425,7 @@ fun OnboardingInstallScreen(
           modifier = Modifier.fillMaxWidth().height(112.dp).padding(10.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-          if (rootfsUiState.preparationLogs.isNotEmpty()) {
-            rootfsUiState.preparationLogs.takeLast(6).forEach { line ->
-              Text(
-                line,
-                color = ZeroStudioExtendedTheme.colors.terminalText,
-                fontFamily = FontFamily.Monospace,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 2
-              )
-            }
-          } else if (logs.isEmpty()) {
+          if (logs.isEmpty()) {
             Text(
               "$ 等待开始安装…",
               color = ZeroStudioExtendedTheme.colors.terminalText,
