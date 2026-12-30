@@ -110,6 +110,9 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
    */
   protected open suspend fun collectStartedEvents(scope: CoroutineScope) = Unit
 
+  /** Called after the Activity resumes and shared platform state has been refreshed. */
+  protected open fun onActivityResumed() = Unit
+
   /** Receives uncaught failures from ActivityTaskScheduler on the main thread. */
   protected open fun onActivityTaskFailure(failure: Throwable) {
     diagnostics.recordTaskFailure(failure)
@@ -226,6 +229,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     if (specialAccessCoordinatorDelegate.isInitialized()) {
       specialAccessCoordinatorDelegate.value.refresh()
     }
+    onActivityResumed()
   }
 
   final override fun onDestroy() {
