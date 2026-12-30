@@ -13,16 +13,24 @@ import androidx.activity.result.ActivityResultContract
 import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.Composable
+import com.zerostudio.idea.flow.event.core.api.Event
+import com.zerostudio.idea.flow.event.core.api.EventTopic
+import com.zerostudio.idea.flow.event.core.model.EventEnvelope
+import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
+import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
+import com.zerostudio.idea.flow.event.runtime.domain.EventDomain
 import java.io.Closeable
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.StateFlow
 import org.slf4j.LoggerFactory
 
 /**
  * Thin Compose/Material 3 Activity host for ZeroStudio.
  *
  * The base class owns platform lifecycle entry points and composes independent runtime
- * controllers. Theme calculation, window/fold handling and task scheduling are delegated
- * to dedicated components so this class does not become a page or application service.
+ * controllers. Theme calculation, window/fold handling, Flow Event domains and task scheduling
+ * are delegated to dedicated components so this class does not become a page or application
+ * service.
  *
  * New Compose Activities must not inherit BaseIDEActivity and must not auto-register with
  * Greenrobot EventBus. Activity-visible Flow collection belongs in collectStartedEvents;
@@ -44,6 +52,13 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     ),
   )
 
+  private val eventCoordinator = activityResources.own(
+    ComposeActivityEventCoordinator(
+      activity = this,
+      taskScheduler = taskScheduler,
+    ),
+  )
+
   private val permissionCoordinatorDelegate =
     lazy(LazyThreadSafetyMode.NONE) {
       activityResources.own(ComposeActivityPermissionCoordinator(this))
@@ -56,6 +71,10 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   protected val activityPermissions: ComposeActivityPermissionCoordinator
     get() = permissionCoordinatorDelegate.value
 
+  /** StateFlow exposing Pending, Ready, Failed and Closed Activity event-domain states. */
+  protected val activityEventState: StateFlow<ComposeActivityEventState>
+    get() = eventCoordinator.state
+
   /**
    * Called before super.onCreate. Use only for APIs that explicitly require this timing,
    * such as SplashScreen.installSplashScreen().
@@ -67,7 +86,8 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 
   /**
    * Collect Activity-visible events while STARTED. This scope is cancelled on STOP and
-   * restarted on the next START. Application-lifetime work must not be launched here.
+   * restarted on the next START. Use [collectActivityEvents] so subscriptions are always
+   * cancelled and joined when the STARTED scope stops.
    */
   protected open suspend fun collectStartedEvents(scope: CoroutineScope) = Unit
 
@@ -87,6 +107,35 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   /** Registers an idempotent cleanup action for an Activity-bound platform resource. */
   protected fun registerActivityCleanup(cleanup: () -> Unit): Closeable =
     activityResources.register(cleanup)
+
+  /** Waits until this Activity's child event domain is ready. */
+  protected suspend fun awaitActivityEventDomain(): EventDomain =
+    checkNotNull(eventCoordinator.awaitDomain()) {
+      "Activity event domain is no longer available"
+    }
+
+  /**
+   * Collects one topic for the lifetime of the caller's STARTED scope.
+   *
+   * This method owns the returned subscription handle and always cancels/joins it on STOP.
+   */
+  protected suspend fun <T : Event> collectActivityEvents(
+    topic: EventTopic<T>,
+    mode: EventScopeMatcher.Mode = EventScopeMatcher.Mode.EXACT,
+    options: SubscriptionOptions<T> = SubscriptionOptions(),
+    onEvent: suspend (EventEnvelope<T>) -> Unit,
+  ) = eventCoordinator.collect(topic, mode, options, onEvent)
+
+  /** Awaits the first matching event and cancels its subscription immediately afterward. */
+  protected suspend fun <T : Event> awaitOneShotActivityEvent(
+    topic: EventTopic<T>,
+    mode: EventScopeMatcher.Mode = EventScopeMatcher.Mode.EXACT,
+    options: SubscriptionOptions<T> = SubscriptionOptions(),
+  ): EventEnvelope<T> = eventCoordinator.awaitOneShot(topic, mode, options)
+
+  /** Creates a UI effect token whose payload can be consumed successfully only once. */
+  protected fun <T> oneShotActivityEvent(payload: T): ComposeActivityOneShotEvent<T> =
+    eventCoordinator.oneShot(payload)
 
   @Composable
   protected abstract fun ScreenContent()
@@ -121,6 +170,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     permissionCoordinatorDelegate.value.refresh()
     onComposeHostCreated(savedInstanceState)
     windowController.startObserving()
+    eventCoordinator.start()
     observeStartedEvents()
 
     setContent {
