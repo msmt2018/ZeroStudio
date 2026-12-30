@@ -319,4 +319,94 @@ abstract class ComposeBaseActivity : ComponentActivity() {
 
 ---
 
+## 11. 扩展的 Activity 平台职责（补充要求）
+
+以下能力属于 Activity 平台协调层的完整性要求。它们不意味着所有实现都必须写进 BaseActivity；应由基类统一接入、由独立组件负责具体实现。
+
+### 11.1 统一任务调度与结构化并发
+
+- Activity 必须有唯一的 Activity-owned SupervisorJob 和统一任务调度入口。
+- 提供 Main.immediate、Default、IO 调度入口；禁止子类自行创建无父 Job 的 CoroutineScope。
+- 所有 Activity-owned Job 必须在 onDestroy 中取消并等待必要的清理完成；长任务若需要跨配置变化，应迁移到 ViewModel；若需要跨 Activity/进程，则由 Repository/Application/Service 明确持有。
+- STARTED/RESUMED 级别的收集器使用 repeatOnLifecycle；STOP 后停止 UI 事件收集，重新 START 后按定义重新订阅。
+- 一个子任务失败不能取消无关任务；异常必须进入统一诊断回调，UI 操作回到 Main.immediate。
+- 不允许无界重试、无界 Channel、无上限并发或 Activity 退出后仍运行的孤儿任务。
+- 对需要并行的子任务提供明确的并发上限、取消策略和超时策略；默认遵循结构化并发。
+
+### 11.2 统一资源所有权与释放
+
+- Activity 绑定的 Window、WindowInsets listener、WindowInfoTracker collector、折叠姿态观察器、系统服务回调、BroadcastReceiver、ContentObserver、传感器监听器、键盘监听器和临时文件句柄必须有明确的所有者。
+- 资源注册与释放应成对出现，释放操作必须幂等。
+- 优先使用 Lifecycle-aware API；没有生命周期 API 的资源由统一 Disposable/Closeable 注册表托管。
+- Activity 销毁后不得保留 Activity、View、Window、ComposeView 或 Activity Context 的静态/单例强引用。
+- 配置变化时区分可重建的 Activity 资源与应由 ViewModel 保留的状态，不得重复注册全局观察器。
+
+### 11.3 Activity Result、权限与系统返回
+
+- 所有 Activity Result Launcher 必须在 Activity 至少达到 STARTED 前注册，优先在属性初始化阶段完成注册。
+- 结果回调只负责校验平台结果并转交 ViewModel/UseCase，不在回调中堆积业务流程。
+- 权限请求必须统一处理已授予、首次拒绝、永久拒绝/不再询问、系统限制和权限撤销状态；不得把权限弹窗直接散落到页面业务组件。
+- Back 与 Predictive Back 使用 OnBackPressedDispatcher/平台回调，不再实现或调用已弃用的 Activity.onBackPressed。
+- 页面级 Back 行为由生命周期绑定的 callback 管理，Activity 销毁后自动移除；优先级和启用条件必须可观察、可测试。
+- 外部 Intent、文件选择、拍照/媒体选择等平台结果均应有类型化契约和失败处理。
+
+### 11.4 系统 UI、IME 与输入焦点协调
+
+- BaseActivity 只建立 Edge-to-edge 和 WindowInsets 的统一入口，不得把 systemBars Padding 全局硬编码到根容器。
+- 提供统一的 Insets 状态访问/策略，页面在正确层级消费 systemBars、displayCutout、ime、safeDrawing 和 safeGestures。
+- IME 动画、窗口 resize、焦点变化和滚动到可见区域必须保持一致；不得同时使用多套互相冲突的键盘高度计算逻辑。
+- 系统栏图标明暗应跟随最终生效的 Material 3 主题，而不是只跟随系统夜间模式。
+- 多窗口、自由窗口、横竖屏和窗口连续缩放期间，窗口状态应通过 Compose 状态更新，不应通过强制 recreate 实现布局适配。
+
+### 11.5 多窗口、画中画和窗口能力
+
+- 窗口尺寸以当前 Activity Window 为准，不使用物理屏幕尺寸或设备型号推断布局。
+- 统一接入折叠/展开姿态、分屏、自由窗口、画中画状态及窗口焦点状态；页面仅订阅自己需要的能力。
+- 窗口状态快照必须去重，避免重复回调导致无意义重组。
+- 多 Activity 同时可见时，每个 Activity 的前台任务、Back 行为、IME 和 Window 引用必须彼此隔离。
+
+### 11.6 应用事件与页面事件的边界
+
+- Application 级事件 Runtime 由 Application 持有，Activity 不能启动或关闭全局 Runtime。
+- Activity 仅收集当前生命周期可见的事件；事件源优先使用项目 Flow Event 契约。
+- 新 Compose Activity 禁止默认注册 Greenrobot EventBus，也不得为了接收主题事件而注册一个没有订阅方法的对象。
+- 对仍保留 EventBus 的旧 View Activity，订阅必须显式 opt-in，且注册/反注册必须严格成对。
+- 一次性事件必须有明确消费语义；可恢复 UI 状态应建模为 StateFlow/State，不得依赖一次性广播恢复页面。
+
+### 11.7 诊断、错误边界与可观测性
+
+- BaseActivity 为启动、首帧、恢复、窗口变化和销毁提供统一 Trace/日志上下文。
+- 任务异常、Activity Result 失败、权限拒绝、Window/Insets 接入失败和资源释放失败必须分类记录。
+- 可恢复页面错误交给页面状态模型呈现；不可恢复错误由统一错误处理策略处理，不得静默吞掉 Throwable。
+- 日志不得包含访问令牌、凭据、用户文件内容或其他敏感数据。
+- 性能诊断至少覆盖首帧时间、主线程阻塞、重组热点、Activity 重建次数、活动 Job 数量和资源注册/释放数量。
+
+### 11.8 无障碍、字体和输入设备
+
+- 统一保留系统字体缩放、显示缩放、触摸目标、键盘 Tab/方向键导航和 TalkBack 语义。
+- RTL、超长本地化文本、高对比度/颜色校正和横屏下不得依赖固定宽高。
+- 窗口尺寸和字体缩放变化只更新 Compose 状态，不应清空 ViewModel 或用户输入。
+- Activity 根节点不得覆盖页面语义树或无障碍焦点。
+
+## 12. 新基类实现约束与当前实施状态
+
+新基类文件为：
+
+- `core/common/src/main/java/com/zerostudio/idea/app/ComposeBaseActivity.kt`
+- `core/common/src/main/java/com/zerostudio/idea/app/ActivityTaskScheduler.kt`
+- `core/common/src/main/java/com/zerostudio/idea/app/ActivityResourceScope.kt`
+- `core/common/src/main/java/com/zerostudio/idea/app/ComposeActivityWindowController.kt`
+- `core/common/src/main/java/com/zerostudio/idea/app/ComposeActivityRoot.kt`
+
+实现边界：
+
+- 新基类直接继承 AppCompatActivity，以保留现有 AppCompat 应用语言/资源配置兼容；UI 内容由 `activity-compose` 的 `setContent` 托管。
+- 新基类不继承旧 `BaseIDEActivity`，不提供旧 View 布局绑定，也不自动注册 Greenrobot EventBus。
+- 新基类持有 Activity 级任务调度器；STARTED 收集器、WindowInfoTracker 折叠特征观察均受生命周期约束。
+- Material 3 主题复用现有 `ZeroStudioThemePreferenceStore` 和 `ZeroStudioTheme`，不重复创建主题持久化机制。
+- 窗口尺寸类别通过当前 Compose 根约束计算，并通过 `LocalAdaptiveWindowInfo` 提供给页面；Insets 仍由页面/组件在正确层级消费。
+- Activity Result 与 Back callback 提供统一注册入口，具体业务契约仍由子类声明。
+- 新基类当前属于第一阶段基础宿主实现；在构建、测试和设备验证完成前，不应把尚未实现的 Insets/IME 控制器、Locale 策略、权限协调、对比度审计或完整诊断能力视为已交付。
+- MainActivity 和其他现有 Activity 的迁移必须在基类回归验证后逐个进行；不得一次性删除旧基类或破坏仍依赖 View 的 Activity。
+
 **变更规则：** 新增或调整 BaseActivity 的公共职责、主题优先级、窗口策略和状态来源时，必须同步更新本文。不得通过在各个 Activity 复制逻辑绕过公共架构。

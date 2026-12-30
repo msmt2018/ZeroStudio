@@ -144,14 +144,6 @@
                     <action android:name="com.zerostudio.idea.LOG_SERVICE_ACTION" />
                </intent-filter>
           </service>
-          <service
-               android:enabled="false"
-               android:exported="false"
-               android:name="androidx.appcompat.app.AppLocalesMetadataHolderService">
-               <meta-data
-                    android:name="autoStoreLocales"
-                    android:value="true" />
-          </service>
 
           <activity
                android:name=".activities.SdkManagerActivity"
