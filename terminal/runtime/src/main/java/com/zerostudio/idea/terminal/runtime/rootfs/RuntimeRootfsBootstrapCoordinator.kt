@@ -1,6 +1,9 @@
 package com.zerostudio.idea.terminal.runtime.rootfs
 
 import android.content.Context
+import android.os.Build
+import android.os.Process
+import java.util.zip.ZipFile
 import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
@@ -41,12 +44,7 @@ class RuntimeRootfsBootstrapCoordinator(
             throw SecurityException("Chroot requires explicit user confirmation before Rootfs deployment")
         }
         when (backend.id) {
-            TerminalBackendId.PROOT -> {
-                val proot = File(nativeLibraryDirectory, "libproot.so")
-                val loader = File(nativeLibraryDirectory, "libloader.so")
-                check(proot.isFile && proot.canRead()) { "Bundled :terminal:proot executable is missing: $proot" }
-                check(loader.isFile && loader.canExecute()) { "Bundled PRoot loader is missing: $loader" }
-            }
+            TerminalBackendId.PROOT -> verifyBundledProotPayload()
             TerminalBackendId.PROROOT -> {
                 val nativeProroot = File(nativeLibraryDirectory, "libproroot.so")
                 if (!(nativeProroot.isFile && nativeProroot.canExecute())) {
@@ -55,6 +53,49 @@ class RuntimeRootfsBootstrapCoordinator(
             }
             TerminalBackendId.CHROOT -> Unit
         }
+    }
+
+    
+    /**
+     * PRoot is an executable ELF payload, not a JNI library loaded by System.loadLibrary().
+     * Android must extract it from the APK into nativeLibraryDir before the system linker
+     * can execute it. Report both installed and APK state to distinguish packaging from
+     * application-context/path mismatches.
+     */
+    private fun verifyBundledProotPayload() {
+        val applicationInfo = appContext.applicationInfo
+        val nativeDirectory = File(applicationInfo.nativeLibraryDir).canonicalFile
+        val proot = File(nativeDirectory, "libproot.so")
+        val loader = File(nativeDirectory, "libloader.so")
+        val missingOrInvalid = !proot.isFile || !proot.canRead() || !proot.canExecute() ||
+            !loader.isFile || !loader.canRead() || !loader.canExecute()
+        if (!missingOrInvalid) return
+
+        val installedEntries = nativeDirectory.list()?.sorted()?.joinToString() ?: "<unreadable-or-missing>"
+        val apkNativeEntries = runCatching {
+            ZipFile(applicationInfo.sourceDir).use { apk ->
+                apk.entries().asSequence()
+                    .map { it.name }
+                    .filter { it.startsWith("lib/") && (it.endsWith("/libproot.so") || it.endsWith("/libloader.so")) }
+                    .sorted()
+                    .joinToString()
+                    .ifBlank { "<no PRoot entries>" }
+            }
+        }.getOrElse { "<unable to inspect APK: ${it.javaClass.simpleName}: ${it.message}>" }
+
+        throw IllegalStateException(
+            "Bundled :terminal:proot payload is not executable from nativeLibraryDir. " +
+                "package=${appContext.packageName}, " +
+                "processIs64Bit=${Process.is64Bit()}, " +
+                "supportedAbis=${Build.SUPPORTED_ABIS.joinToString()}, " +
+                "sourceDir=${applicationInfo.sourceDir}, " +
+                "nativeLibraryDir=${nativeDirectory}, " +
+                "proot(isFile=${proot.isFile},canRead=${proot.canRead()},canExecute=${proot.canExecute()}), " +
+                "loader(isFile=${loader.isFile},canRead=${loader.canRead()},canExecute=${loader.canExecute()}), " +
+                "installedNativeEntries=[${installedEntries}], " +
+                "apkNativeEntries=[${apkNativeEntries}]. " +
+                "Check extractNativeLibs and the final APK ABI entries.",
+        )
     }
 
     fun initialize(

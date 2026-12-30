@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
@@ -258,9 +259,21 @@ private fun ActionMenuItemContent(
     val progressStyle = actionProgressStyle()
     val feedbackColors = actionFeedbackColorsOverride()
     val showTrailingProgress = hasProgress && progressStyle != ActionProgressStyle.LINEAR
+    val supporting = state.progressText ?: state.subtitle ?: definition.subtitle
+    val itemHeight = if (supporting.isNullOrBlank() && !hasProgress) {
+        MENU_ITEM_COMPACT_HEIGHT
+    } else {
+        MENU_ITEM_EXPANDED_HEIGHT
+    }
+    val compactTextStyle = style.toTextStyle().let { textStyle ->
+        textStyle.copy(
+            fontSize = textStyle.fontSize * MENU_ITEM_CONTENT_SCALE,
+            lineHeight = textStyle.lineHeight * MENU_ITEM_CONTENT_SCALE,
+        )
+    }
 
     DropdownMenuItem(
-        modifier = modifier.semantics {
+        modifier = modifier.height(itemHeight).semantics {
             contentDescription = buildString {
                 append(definition.accessibilityLabel ?: definition.title)
                 shortcut?.let { append(", shortcut ").append(it) }
@@ -291,6 +304,7 @@ private fun ActionMenuItemContent(
                 disabledReason != null -> stateDescription = disabledReason
             }
         },
+        contentPadding = PaddingValues(horizontal = MENU_ITEM_HORIZONTAL_PADDING, vertical = 0.dp),
         text = {
             Column {
                 Text(
@@ -304,7 +318,6 @@ private fun ActionMenuItemContent(
                         else -> contentColorOverride ?: MaterialTheme.colorScheme.onSurface
                     },
                 )
-                val supporting = state.progressText ?: state.subtitle ?: definition.subtitle
                 if (!supporting.isNullOrBlank()) {
                     Text(
                         text = supporting,
@@ -345,16 +358,19 @@ private fun ActionMenuItemContent(
                 ) {
                     when (selectionKind) {
                         ActionPresentationKind.CHECKBOX_MENU_ITEM -> Checkbox(
+                            modifier = Modifier.size(18.dp),
                             checked = state.checked,
                             onCheckedChange = null,
                             enabled = enabled,
                         )
                         ActionPresentationKind.RADIO_MENU_ITEM -> RadioButton(
+                            modifier = Modifier.size(18.dp),
                             selected = state.checked,
                             onClick = null,
                             enabled = enabled,
                         )
                         ActionPresentationKind.SWITCH_MENU_ITEM -> Switch(
+                            modifier = Modifier.size(width = 30.dp, height = 18.dp),
                             checked = state.checked,
                             onCheckedChange = null,
                             enabled = enabled,
@@ -362,13 +378,13 @@ private fun ActionMenuItemContent(
                         else -> when {
                             showTrailingProgress -> ActionProgressIndicator(
                                 progress = state.progress,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(16.dp),
                                 style = progressStyle,
                                 status = ActionFeedbackStatus.RUNNING,
                                 feedbackColors = feedbackColors,
                                 showPercentage = false,
-                                indicatorSize = 20.dp,
-                                strokeWidth = 2.dp,
+                                indicatorSize = 16.dp,
+                                strokeWidth = 1.6.dp,
                             )
                             !badgeText.isNullOrBlank() -> androidx.compose.material3.Badge { Text(badgeText) }
                         }
@@ -376,13 +392,13 @@ private fun ActionMenuItemContent(
                     if (showTrailingProgress && selectionKind != null) {
                         ActionProgressIndicator(
                             progress = state.progress,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(16.dp),
                             style = progressStyle,
                             status = ActionFeedbackStatus.RUNNING,
                             feedbackColors = feedbackColors,
                             showPercentage = false,
-                            indicatorSize = 20.dp,
-                            strokeWidth = 2.dp,
+                            indicatorSize = 16.dp,
+                            strokeWidth = 1.6.dp,
                         )
                     }
                     shortcut?.let {
@@ -397,3 +413,8 @@ private fun ActionMenuItemContent(
         } else null,
     )
 }
+
+private const val MENU_ITEM_CONTENT_SCALE = 0.8f
+private val MENU_ITEM_COMPACT_HEIGHT = 38.dp
+private val MENU_ITEM_EXPANDED_HEIGHT = 46.dp
+private val MENU_ITEM_HORIZONTAL_PADDING = 8.dp

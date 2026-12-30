@@ -56,7 +56,7 @@ fun ActionSubmenuItem(
     }
 
     DropdownMenuItem(
-        modifier = modifier
+        modifier = modifier.height(SUBMENU_ITEM_HEIGHT)
             .semantics {
                 role = Role.Button
                 contentDescription = openSubmenuLabel(node.title)
@@ -90,7 +90,16 @@ fun ActionSubmenuItem(
         enabled = enabled,
         contentPadding = contentPadding,
         trailingIcon = trailingContent ?: {
-            Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "›",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = MaterialTheme.typography.titleLarge.fontSize * SUBMENU_CONTENT_SCALE,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         },
     )
 }
+
+private const val SUBMENU_CONTENT_SCALE = 0.8f
+private val SUBMENU_ITEM_HEIGHT = 38.dp

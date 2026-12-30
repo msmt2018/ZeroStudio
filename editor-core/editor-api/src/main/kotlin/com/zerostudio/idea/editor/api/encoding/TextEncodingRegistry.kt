@@ -185,6 +185,7 @@ class CompositeTextEncodingRegistry(
         maximumBytesPerCharacter <= 1f -> TextEncodingFamily.LEGACY_SINGLE_BYTE
         else -> TextEncodingFamily.LEGACY_MULTIBYTE
       }
+      usableCharsets[id] = charset
       descriptors[id] = TextEncodingDescriptor(
         id = id,
         displayName = id.canonicalName,

@@ -81,6 +81,7 @@ jobs:
           ./gradlew \
             :terminal:runtime:compileDebugKotlin \
             :terminal:runtime:compileDebugUnitTestKotlin \
+            :terminal:runtime:compileDebugAndroidTestKotlin \
             :terminal:shell:compileDebugKotlin \
             :terminal:shell:compileDebugUnitTestKotlin \
             :terminal:emulator:externalNativeBuildDebug \

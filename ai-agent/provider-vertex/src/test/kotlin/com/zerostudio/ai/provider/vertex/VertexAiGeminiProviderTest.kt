@@ -178,3 +178,5 @@ class VertexAiGeminiProviderTest {
         .message("OK")
         .body(body.toResponseBody(contentType.toMediaType()))
         .build()
+
+}

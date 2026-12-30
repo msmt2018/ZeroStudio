@@ -5,6 +5,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.GuestMountProvider
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsExecutionBackend
+import com.zerostudio.idea.terminal.runtime.backend.api.RuntimeGuestMountArguments
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendCapabilities
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
@@ -41,15 +42,17 @@ class ProotBackend(
         val loader = canonicalChild(File(native, LOADER_64_NAME), native)
         val loader32 = canonicalChild(File(native, LOADER_32_NAME), native)
 
-        if (!proot.isFile || !proot.canRead()) {
-            throw TerminalBackendException.RuntimeUnavailable("Bundled :terminal:proot binary is missing: $proot")
+        if (!proot.isFile || !proot.canRead() || !proot.canExecute()) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "Bundled :terminal:proot binary is missing, unreadable or not executable: " +
+                    "$proot (isFile=${proot.isFile}, canRead=${proot.canRead()}, canExecute=${proot.canExecute()})",
+            )
         }
         if (!loader.isFile || !loader.canExecute()) {
             throw TerminalBackendException.RuntimeUnavailable("Bundled PRoot loader is missing or not executable: $loader")
         }
 
-        val linker = listOf(linker64, linker32).firstOrNull { it.isFile && it.canExecute() }
-            ?: throw TerminalBackendException.RuntimeUnavailable("Android system linker is unavailable")
+        val linker = resolveSystemLinker(proot)
         val prefix = files.parentFile?.canonicalFile
             ?: throw TerminalBackendException.RuntimeUnavailable("Application prefix directory is unavailable")
         val rootfs = request.rootfsDirectory.canonicalFile
@@ -87,12 +90,6 @@ class ProotBackend(
 
             val args = ArrayList<String>()
             args.addAll(listOf("--kill-on-exit", "-w", guestWorkdir))
-            listOf(
-                "/apex", "/odm", "/product", "/system", "/system_ext", "/vendor",
-                "/linkerconfig/ld.config.txt", "/linkerconfig/com.android.art/ld.config.txt",
-                "/plat_property_contexts", "/property_contexts", "/sdcard", "/storage",
-                "/dev", "/proc", "/sys",
-            ).forEach { if (File(it).exists()) args.addAll(listOf("-b", it)) }
             args.addAll(listOf("-b", "/dev/urandom:/dev/random"))
 
             val devEnvironment = File(prefix, "dev-environment")
@@ -100,9 +97,7 @@ class ProotBackend(
             if (mountProvider.mountsDevelopmentEnvironmentRoot && devEnvironment.isDirectory) {
                 args.addAll(listOf("-b", devEnvironment.path + ":/opt/zerostudio"))
             }
-            environmentMounts.forEach { mount ->
-                args.addAll(listOf("-b", "${mount.source.absolutePath}:${mount.guestPath}"))
-            }
+            RuntimeGuestMountArguments.append(rootfs, args, environmentMounts)
 
             val rootfsTmp = File(rootfs, "tmp")
             if (!rootfsTmp.exists() && !rootfsTmp.mkdirs()) {
@@ -116,10 +111,12 @@ class ProotBackend(
                 throw TerminalBackendException.InvalidRootfs("Rootfs /dev/shm is not a directory")
             }
             args.addAll(listOf("-b", rootfsTmp.path + ":/dev/shm"))
-            if (File("/proc/self/fd").exists()) args.addAll(listOf("-b", "/proc/self/fd:/dev/fd"))
-            if (File("/proc/self/fd/0").exists()) args.addAll(listOf("-b", "/proc/self/fd/0:/dev/stdin"))
-            if (File("/proc/self/fd/1").exists()) args.addAll(listOf("-b", "/proc/self/fd/1:/dev/stdout"))
-            if (File("/proc/self/fd/2").exists()) args.addAll(listOf("-b", "/proc/self/fd/2:/dev/stderr"))
+            // Do not bind /proc/self/fd or individual stdio descriptors.
+            // The bootstrap launcher closes the child stdin pipe before waiting, and
+            // ProcessBuilder owns the host pipe descriptors. PRoot cannot canonicalize
+            // those transient pipe targets as filesystem paths ("can't sanitize binding").
+            // Standard streams are inherited by PRoot; the guest /proc and /dev mounts
+            // provide the normal /proc/self/fd and /dev/std* views.
             args.addAll(listOf("-r", rootfs.path))
             if (env.firstOrNull { it.startsWith("TERMIX_ROOTFS_ROOT=") }?.substringAfter('=') != "0") {
                 args.add("-0")
@@ -173,6 +170,46 @@ class ProotBackend(
             runCatching { temp.deleteRecursively() }
             throw error
         }
+    }
+
+    private fun resolveSystemLinker(proot: File): File {
+        val header = ByteArray(5)
+        proot.inputStream().use { input ->
+            var offset = 0
+            while (offset < header.size) {
+                val count = input.read(header, offset, header.size - offset)
+                if (count < 0) break
+                offset += count
+            }
+            if (offset != header.size) {
+                throw TerminalBackendException.RuntimeUnavailable(
+                    "Bundled PRoot executable has a truncated ELF header: $proot",
+                )
+            }
+        }
+        if (
+            (header[0].toInt() and 0xff) != 0x7f ||
+            header[1].toInt() != 'E'.code ||
+            header[2].toInt() != 'L'.code ||
+            header[3].toInt() != 'F'.code
+        ) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "Bundled PRoot payload is not an ELF executable: $proot",
+            )
+        }
+        val linker = when (header[4].toInt() and 0xff) {
+            1 -> linker32
+            2 -> linker64
+            else -> throw TerminalBackendException.RuntimeUnavailable(
+                "Bundled PRoot ELF class is unsupported: ${header[4].toInt() and 0xff}",
+            )
+        }
+        if (!linker.isFile || !linker.canExecute()) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "Android system linker for PRoot ELF class ${header[4].toInt() and 0xff} is unavailable: $linker",
+            )
+        }
+        return linker.canonicalFile
     }
 
     private fun resolveGuestShell(rootfs: File): String =

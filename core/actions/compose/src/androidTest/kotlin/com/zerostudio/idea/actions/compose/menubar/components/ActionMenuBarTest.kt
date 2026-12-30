@@ -9,6 +9,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
@@ -95,7 +96,7 @@ class ActionMenuBarTest {
 
         composeRule.onNodeWithText("Export").assertIsDisplayed()
         composeRule.onNodeWithText("Formats").assertIsDisplayed()
-        composeRule.onNodeWithText("Deep menu content").assertIsDisplayed()
+        composeRule.onNodeWithText("Deep menu content").assertDoesNotExist()
     }
 
     @Test
@@ -198,7 +199,7 @@ class ActionMenuBarTest {
         composeRule.onNodeWithText("File").performKeyInput {
             pressKey(Key.DirectionDown)
         }
-        composeRule.onNodeWithText("Keyboard opened").assertIsDisplayed()
+        composeRule.onNodeWithText("Keyboard opened").assertDoesNotExist()
         composeRule.onNodeWithTag("root-keyboard-first").assertIsFocused()
     }
 
@@ -264,7 +265,7 @@ class ActionMenuBarTest {
             pressKey(Key.DirectionRight)
         }
         composeRule.onNodeWithText("Export").assertIsDisplayed()
-        composeRule.onNodeWithText("Export formats").assertIsDisplayed()
+        composeRule.onNodeWithText("Export formats").assertDoesNotExist()
         composeRule.onNodeWithTag("child-keyboard-first").assertIsFocused()
     }
 
@@ -618,7 +619,7 @@ class ActionMenuBarTest {
         }
 
         composeRule.onNodeWithText("Edit").performClick()
-        composeRule.onNodeWithText("Edit actions").assertIsDisplayed()
+        composeRule.onNodeWithText("Edit actions").assertDoesNotExist()
         composeRule.onNodeWithText("Edit").performClick()
         composeRule.onNodeWithText("Edit actions").assertDoesNotExist()
     }

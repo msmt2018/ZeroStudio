@@ -177,7 +177,9 @@ class DefaultAgentToolRegistry : LeasedAgentToolRegistry, ObservableAgentToolReg
                     idleWaiters.remove(toolId)
                     drainCompletions.remove(toolId)
                 }
-                publish(updated)
+                if (closeFailure == null && replacement != null) {
+                    publish(updated)
+                }
             }
             plan.completion?.complete(Unit)
         }

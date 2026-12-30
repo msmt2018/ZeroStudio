@@ -25,7 +25,17 @@ on:
       - editor-core/**
       - .github/workflows/build-apk.yml
       - core/common/**
-      - terminal/**
+      - terminal/am/**
+      - terminal/components/**
+      - terminal/emulator/**
+      - terminal/emulator-adapter/**
+      - terminal/proot/**
+      - terminal/runtime/**
+      - terminal/shared/**
+      - terminal/shell/**
+      - terminal/standalone/**
+      - terminal/ui/**
+      - terminal/view/**
       - build-logic/**
       - gradle/**
       - settings.gradle.kts
@@ -65,13 +75,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-
-      - name: Validate Terminal RootFS launcher shell syntax
-        run: |
-          for script in terminal/app/src/main/assets/init*.sh; do
-            echo "Checking $script"
-            bash -n "$script"
-          done
 
       - name: Install basic system dependency packages
         run: |
@@ -153,6 +156,14 @@ jobs:
       - name: Grant execution permissions to the Gradle wrapper
         run: chmod +x ./gradlew
 
+      - name: Validate Runtime terminal modules
+        env:
+          ZEROSTUDIO_SKIP_NYX: "true"
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g' -Dorg.gradle.daemon=false"
+        run: |
+          set -euo pipefail
+          ./gradlew :terminal:emulator-adapter:testDebugUnitTest :terminal:ui:testDebugUnitTest --build-cache --max-workers=2 --stacktrace --console=plain
+
       - name: Compile APK
         env:
           # APK CI 不生成 Nyx 发布版本元数据；跳过 Nyx 插件，避免 Maven Central 限流导致构建中断
@@ -180,7 +191,7 @@ jobs:
             fi
             echo "Running custom Gradle command: ${GRADLE_ARGS[*]}"
           else
-            GRADLE_ARGS=("$BUILD_TYPE")
+            GRADLE_ARGS=(":core:app:$BUILD_TYPE")
             echo "Running default APK build type: $BUILD_TYPE"
           fi
           ./gradlew "${GRADLE_ARGS[@]}" --build-cache --max-workers=2 --stacktrace --console=plain 2>&1 | tee build-apk-gradle.log

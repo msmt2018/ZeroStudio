@@ -19,5 +19,5 @@ object NoOpGuestMountProvider : GuestMountProvider {
 object ZeroStudioGuestMountProvider : GuestMountProvider {
     override val mountsDevelopmentEnvironmentRoot: Boolean = true
     override fun prepare(appFilesDirectory: File): List<RuntimeGuestEnvironmentMount> =
-        RuntimeGuestEnvironmentMounts.prepare(appFilesDirectory)
+        RuntimeGuestEnvironmentMounts.prepare(appFilesDirectory) + AndroidHostMounts.prepare(appFilesDirectory)
 }
