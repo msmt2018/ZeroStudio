@@ -6,7 +6,6 @@
 package com.zerostudio.idea.app
 
 import androidx.activity.ComponentActivity
-import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.window.layout.WindowInfoTracker
@@ -39,7 +38,7 @@ class ComposeActivityWindowController internal constructor(
   fun install(edgeToEdgeEnabled: Boolean) {
     check(!closed.get()) { "Window controller is already closed" }
     if (edgeToEdgeEnabled) {
-      activity.enableEdgeToEdge()
+      WindowCompat.enableEdgeToEdge(activity.window)
     } else {
       WindowCompat.setDecorFitsSystemWindows(activity.window, true)
     }
