@@ -125,6 +125,9 @@ class RuntimeRootfsBootstrapCoordinator(
             return
         }
 
+        // Validate the selected backend before preparing any guest process.
+        // Generic filesystem-only Rootfs images have already returned above.
+        preflight(backendId, rootAccessConfirmed)
         val backend = backendRegistry.require(backendId)
         if (backend.id == TerminalBackendId.PROROOT) {
             val nativeProroot = File(nativeLibraryDirectory, "libproroot.so")
