@@ -49,8 +49,10 @@ class RuntimeRootfsBootstrapScriptsTest {
     fun ubuntuBootstrapPreparesAptAndVerifiesGuestGlibc() {
         val script = UbuntuBootstrapper().bootstrapScript()
         assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
-        assertTrue(script.contains("old-releases.ubuntu.com/ubuntu"))
+        assertFalse("Active and development releases must not be redirected to old-releases", script.contains("old-releases.ubuntu.com/ubuntu"))
         assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
+        assertTrue(script.contains("Existing APT sources were preserved"))
+        assertTrue(script.contains("dpkg configuration is incomplete"))
         assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
         assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
     }
