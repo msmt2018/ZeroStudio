@@ -30,9 +30,9 @@ data class ActionMenuBarStyle(
     val dividerColor: Color? = null,
     val groupContentColor: Color? = null,
     val popupWidth: Dp? = null,
-    val popupMinWidth: Dp = 232.dp,
-    val popupMaxWidth: Dp = 360.dp,
-    val popupMaxHeight: Dp = 480.dp,
+    val popupMinWidth: Dp = 0.dp,
+    val popupMaxWidth: Dp = Dp.Infinity,
+    val popupMaxHeight: Dp = Dp.Infinity,
     val popupHorizontalPadding: Dp = 0.dp,
     val popupVerticalPadding: Dp = 4.dp,
     val popupCornerRadius: Dp = 12.dp,
@@ -85,10 +85,10 @@ data class ActionMenuBarStyle(
             triggerCornerRadius = 6.dp,
             menuSpacing = 1.dp,
             triggerTextStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp),
-            popupWidth = 248.dp,
-            popupMinWidth = 224.dp,
-            popupMaxWidth = 280.dp,
-            popupMaxHeight = 360.dp,
+            popupWidth = null,
+            popupMinWidth = 0.dp,
+            popupMaxWidth = Dp.Infinity,
+            popupMaxHeight = Dp.Infinity,
             popupVerticalPadding = 3.dp,
             popupCornerRadius = 8.dp,
             popupElevation = 4.dp,
@@ -105,6 +105,34 @@ data class ActionMenuBarStyle(
         )
 
         val Default = ActionMenuBarStyle()
+    }
+
+    /**
+     * Resolves popup geometry against the current application window, not the device's
+     * physical display. Defaults use 40% of each window dimension and never exceed 50%.
+     * Explicit per-menu dimensions are retained only when they fit within the 50% boundary.
+     */
+    fun resolveForWindow(windowWidth: Dp, windowHeight: Dp): ActionMenuBarStyle {
+        require(windowWidth > 0.dp)
+        require(windowHeight > 0.dp)
+
+        val widthLimit = windowWidth * 0.5f
+        val heightLimit = windowHeight * 0.5f
+        val resolvedWidth = (popupWidth ?: (windowWidth * 0.4f)).coerceAtMost(widthLimit)
+        val resolvedHeight = (if (popupMaxHeight == Dp.Infinity) {
+            windowHeight * 0.4f
+        } else {
+            popupMaxHeight
+        }).coerceAtMost(heightLimit)
+        val resolvedMaxWidth = popupMaxWidth.coerceAtMost(widthLimit)
+        val resolvedMinWidth = popupMinWidth.coerceAtMost(resolvedWidth)
+
+        return copy(
+            popupWidth = resolvedWidth,
+            popupMinWidth = resolvedMinWidth,
+            popupMaxWidth = resolvedMaxWidth.coerceAtLeast(resolvedMinWidth),
+            popupMaxHeight = resolvedHeight,
+        )
     }
 }
 
