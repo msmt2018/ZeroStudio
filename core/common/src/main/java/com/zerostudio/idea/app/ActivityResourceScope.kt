@@ -54,7 +54,7 @@ class ActivityResourceScope : Closeable {
       } catch (closeFailure: Throwable) {
         if (failure == null) {
           failure = closeFailure
-        } else {
+        } else if (failure !== closeFailure) {
           failure.addSuppressed(closeFailure)
         }
       }
