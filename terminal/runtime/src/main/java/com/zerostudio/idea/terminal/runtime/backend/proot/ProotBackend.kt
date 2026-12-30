@@ -90,6 +90,12 @@ class ProotBackend(
 
             val args = ArrayList<String>()
             args.addAll(listOf("--kill-on-exit", "-w", guestWorkdir))
+            // Rootfs deployment uses a one-shot bootstrap session. Keep PRoot's
+            // trace enabled there so failures in ptrace/tracee ELF loading are
+            // visible in the deployment log instead of collapsing to exit code 1.
+            if (request.sessionId.startsWith(BOOTSTRAP_SESSION_PREFIX)) {
+                args.addAll(listOf("-v", BOOTSTRAP_PROOT_VERBOSE_LEVEL.toString()))
+            }
             // /dev is bound as a directory below. Do not add a second file bind
             // to /dev/random: minimal Rootfs archives may omit device-node targets.
 
