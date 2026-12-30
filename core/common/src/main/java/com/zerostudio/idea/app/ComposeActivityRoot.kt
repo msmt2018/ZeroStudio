@@ -17,6 +17,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowLayoutInfo
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
@@ -27,6 +29,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Whether the current Activity window contains a separating fold/hinge. */
 val LocalHasSeparatingHinge = staticCompositionLocalOf { false }
+
+/** Complete platform fold/hinge geometry for layouts that need more than a boolean. */
+val LocalWindowLayoutInfo = staticCompositionLocalOf<WindowLayoutInfo?> { null }
 
 /** Shared window-size and fold posture snapshot for all ComposeBaseActivity descendants. */
 val LocalAdaptiveWindowInfo = staticCompositionLocalOf<AdaptiveWindowInfo> {
@@ -40,7 +45,7 @@ val LocalAdaptiveWindowInfo = staticCompositionLocalOf<AdaptiveWindowInfo> {
 @Composable
 internal fun ComposeActivityRoot(
   applicationContext: Context,
-  separatingHinge: StateFlow<Boolean>,
+  windowLayoutInfo: StateFlow<WindowLayoutInfo?>,
   onSystemBarAppearanceChanged: (darkTheme: Boolean) -> Unit,
   content: @Composable () -> Unit,
 ) {
@@ -52,7 +57,10 @@ internal fun ComposeActivityRoot(
     ZeroStudioColorMode.LIGHT -> false
     ZeroStudioColorMode.DARK -> true
   }
-  val hasSeparatingHinge by separatingHinge.collectAsStateWithLifecycle()
+  val currentWindowLayoutInfo by windowLayoutInfo.collectAsStateWithLifecycle()
+  val hasSeparatingHinge = currentWindowLayoutInfo?.displayFeatures?.any { feature ->
+    feature is FoldingFeature && feature.isSeparating
+  } == true
 
   SideEffect {
     onSystemBarAppearanceChanged(darkTheme)
@@ -75,6 +83,7 @@ internal fun ComposeActivityRoot(
       )
       CompositionLocalProvider(
         LocalHasSeparatingHinge provides hasSeparatingHinge,
+        LocalWindowLayoutInfo provides currentWindowLayoutInfo,
         LocalAdaptiveWindowInfo provides adaptiveInfo,
       ) {
         Surface(modifier = Modifier.fillMaxSize()) {
