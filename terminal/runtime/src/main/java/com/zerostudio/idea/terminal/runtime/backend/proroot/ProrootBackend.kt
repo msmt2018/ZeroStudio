@@ -97,7 +97,8 @@ class ProrootBackend(
             args.addAll(listOf("-b", rootfsTmp.path + ":/dev/shm"))
             if (File("/proc/self/fd").exists()) args.addAll(listOf("-b", "/proc/self/fd:/dev/fd"))
 
-            val bootstrapShell = resolveGuestShell(rootfs)
+            val hasExplicitCommand = request.guestCommand.isNotEmpty()
+            val bootstrapShell = resolveGuestShell(rootfs, preferPosix = hasExplicitCommand)
             val requestedShell = request.environment
                 .firstOrNull { it.startsWith("TERMIX_SHELL=") }
                 ?.substringAfter('=')
@@ -110,7 +111,9 @@ class ProrootBackend(
             val safeSessionId = request.sessionId.replace(Regex("[^A-Za-z0-9_-]"), "_")
             val sessionEnvironmentFile = File(devEnvironment, "env.d/sessions/$safeSessionId.sh")
             val bootstrap = GuestShellBootstrap.buildInteractiveOrCommand()
-            val shellFlag = if (bootstrapShell.endsWith("bash")) "-lc" else "-c"
+            // One-shot deployment/command execution must not source user login profiles.
+            // Interactive terminal sessions retain normal login-shell behavior.
+            val shellFlag = if (!hasExplicitCommand && bootstrapShell.endsWith("bash")) "-lc" else "-c"
             env.add("TERMIX_GUEST_SHELL=" + guestShell)
 
             val command = buildList {
@@ -169,10 +172,15 @@ class ProrootBackend(
         )
     }
 
-    private fun resolveGuestShell(rootfs: File): String =
-        listOf("/bin/bash", "/usr/bin/bash", "/bin/sh", "/usr/bin/sh")
-            .firstOrNull { File(rootfs, it.removePrefix("/")).canExecute() }
+    private fun resolveGuestShell(rootfs: File, preferPosix: Boolean): String {
+        val candidates = if (preferPosix) {
+            listOf("/bin/sh", "/usr/bin/sh", "/bin/bash", "/usr/bin/bash")
+        } else {
+            listOf("/bin/bash", "/usr/bin/bash", "/bin/sh", "/usr/bin/sh")
+        }
+        return candidates.firstOrNull { File(rootfs, it.removePrefix("/")).canExecute() }
             ?: throw TerminalBackendException.InvalidRootfs("Rootfs has no executable guest shell")
+    }
 
     private fun resolveInteractiveShell(rootfs: File, requestedPath: String): String {
         if (!requestedPath.startsWith("/") || '\u0000' in requestedPath || requestedPath.split('/').any { it == ".." }) {
