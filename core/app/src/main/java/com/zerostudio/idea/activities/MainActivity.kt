@@ -8,22 +8,16 @@ package com.zerostudio.idea.activities
 import android.content.Intent
 import android.os.Bundle
 import android.os.Environment
-import android.view.View
-import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.ui.Modifier
 import androidx.core.provider.DocumentsContractCompat
+import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
@@ -36,8 +30,7 @@ import kotlinx.coroutines.withContext
 import com.zerostudio.idea.R
 import com.zerostudio.idea.resources.R as ResourcesR
 import com.zerostudio.idea.activities.editor.EditorActivityKt
-import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
-import com.zerostudio.idea.app.ComposeActivitySpecialAccessCoordinator
+import com.zerostudio.idea.app.ComposeBaseActivity
 import com.zerostudio.idea.app.IDEApplication
 import com.zerostudio.idea.startup.bootstrap.StartupDestination
 import com.zerostudio.idea.startup.bootstrap.StartupViewModel
@@ -63,21 +56,13 @@ import java.io.File
  * The only launcher Activity. Installation onboarding, recovery and IDE home are
  * rendered as root destinations inside this Activity.
  */
-class MainActivity : EdgeToEdgeIDEActivity() {
+class MainActivity : ComposeBaseActivity() {
 
   private val viewModel by viewModels<MainViewModel>()
   private val startupViewModel by viewModels<StartupViewModel>()
   private val setupViewModel by viewModels<ToolchainInstallViewModel>()
   private val terminalViewModel by viewModels<TerminalInitializationViewModel>()
   private val onboardingHostViewModel by viewModels<OnboardingHostViewModel>()
-  private val specialAccessCoordinatorDelegate =
-    lazy(LazyThreadSafetyMode.NONE) {
-      ComposeActivitySpecialAccessCoordinator(this)
-    }
-
-  private val specialAccessCoordinator: ComposeActivitySpecialAccessCoordinator
-    get() = specialAccessCoordinatorDelegate.value
-
   private var directoryCallback: ((File) -> Unit)? = null
   private var didStartIdeHome = false
 
@@ -164,23 +149,28 @@ class MainActivity : EdgeToEdgeIDEActivity() {
       }
     }
 
-  override fun bindLayout(): View = FrameLayout(this).apply {
-    id = android.R.id.content
+  private var splashScreen: SplashScreen? = null
+
+  override fun onBeforeSuperOnCreate(savedInstanceState: Bundle?) {
+    splashScreen = installSplashScreen()
   }
 
-  override fun onCreate(savedInstanceState: Bundle?) {
-    val splashScreen = installSplashScreen()
-    super.onCreate(savedInstanceState)
-    splashScreen.setKeepOnScreenCondition {
+  override fun onComposeHostCreated(savedInstanceState: Bundle?) {
+    splashScreen?.setKeepOnScreenCondition {
       startupViewModel.uiState.value.destination == StartupDestination.BOOTSTRAPPING
     }
-
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
+  }
 
-    setContent {
-      val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
-      MaterialTheme {
-        Surface(modifier = Modifier.fillMaxSize()) {
+  override fun onActivityResumed() {
+    if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
+      onboardingHostViewModel.validateAndNavigateIfReady()
+    }
+  }
+
+  @androidx.compose.runtime.Composable
+  override fun ScreenContent() {
+    val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
           StartupRootScreen(
             destination = startup.destination,
             loading = { StartupLoadingScreen() },
@@ -198,7 +188,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
                   onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
                 },
                 onToolchainOptionsConfirmed = onboardingHostViewModel::confirmToolchainSelection,
-                specialAccess = specialAccessCoordinator
+                specialAccess = activitySpecialAccess
               )
             },
             ideHome = {
@@ -276,27 +266,8 @@ class MainActivity : EdgeToEdgeIDEActivity() {
               )
             }
           )
-        }
-      }
-    }
   }
 
-  override fun onResume() {
-    super.onResume()
-    if (specialAccessCoordinatorDelegate.isInitialized()) {
-      specialAccessCoordinator.refresh()
-    }
-    if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
-      onboardingHostViewModel.validateAndNavigateIfReady()
-    }
-  }
-
-  override fun onDestroy() {
-    if (specialAccessCoordinatorDelegate.isInitialized()) {
-      specialAccessCoordinator.close()
-    }
-    super.onDestroy()
-  }
 
   private fun pickDirectory(onPicked: (File) -> Unit) {
     directoryCallback = onPicked
