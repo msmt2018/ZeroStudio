@@ -12,7 +12,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings as SystemSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -70,6 +69,8 @@ import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
 import com.zerostudio.idea.common.compose.components.LiquidGlassWell
 import com.zerostudio.idea.common.compose.components.SquircleProgressButton
+import com.zerostudio.idea.app.ComposeActivitySpecialAccessCoordinator
+import com.zerostudio.idea.app.ComposeSpecialAccess
 
 private data class OnboardingPermission(
   val id: String,
@@ -88,7 +89,8 @@ private val onboardingPermissions = listOf(
 fun OnboardingPermissionsScreen(
   onPrevious: () -> Unit,
   onNext: () -> Unit,
-  onTelemetry: (String) -> Unit
+  onTelemetry: (String) -> Unit,
+  specialAccess: ComposeActivitySpecialAccessCoordinator,
 ) {
   val context = LocalContext.current
   val haptic = LocalHapticFeedback.current
@@ -107,7 +109,15 @@ fun OnboardingPermissionsScreen(
     ActivityResultContracts.StartActivityForResult()
   ) { refreshToken++ }
 
-  val permissionStates = onboardingPermissions.map { it to isOnboardingPermissionGranted(context, it.id) }
+  val specialAccessState by specialAccess.state.collectAsStateWithLifecycle()
+  val permissionStates = onboardingPermissions.map { permission ->
+    val granted = if (permission.id == "allfiles") {
+      specialAccessState.isGranted(ComposeSpecialAccess.ALL_FILES)
+    } else {
+      isOnboardingPermissionGranted(context, permission.id)
+    }
+    permission to granted
+  }
   val grantedCount = permissionStates.count { it.second }
   val allGranted = grantedCount == onboardingPermissions.size
 
@@ -123,6 +133,9 @@ fun OnboardingPermissionsScreen(
     requestOnboardingPermission(
       context = context,
       permissionId = permissionId,
+      requestSpecialAccess = {
+        runCatching { specialAccess.request(ComposeSpecialAccess.ALL_FILES) }
+      },
       requestRuntime = { permissionName -> notificationLauncher.launch(permissionName) },
       requestStorage = { permissionNames -> storageLauncher.launch(permissionNames) },
       requestSettings = { intent ->
@@ -139,7 +152,11 @@ fun OnboardingPermissionsScreen(
   LaunchedEffect(grantAllRequested, refreshToken) {
     if (!grantAllRequested) return@LaunchedEffect
     val nextMissing = onboardingPermissions.firstOrNull {
-      !isOnboardingPermissionGranted(context, it.id)
+      if (it.id == "allfiles") {
+        !specialAccess.state.value.isGranted(ComposeSpecialAccess.ALL_FILES)
+      } else {
+        !isOnboardingPermissionGranted(context, it.id)
+      }
     }
     when {
       nextMissing == null -> {
@@ -367,7 +384,6 @@ private fun isOnboardingPermissionGranted(context: Context, id: String): Boolean
     Build.VERSION.SDK_INT >= 23 -> ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
     else -> true
   }
-  "allfiles" -> Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
   "install" -> Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
   else -> true
 }
@@ -375,6 +391,7 @@ private fun isOnboardingPermissionGranted(context: Context, id: String): Boolean
 private fun requestOnboardingPermission(
   context: Context,
   permissionId: String,
+  requestSpecialAccess: () -> Unit,
   requestRuntime: (String) -> Unit,
   requestStorage: (Array<String>) -> Unit,
   requestSettings: (Intent) -> Unit
@@ -392,14 +409,7 @@ private fun requestOnboardingPermission(
         requestStorage(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE))
       }
     }
-    "allfiles" -> {
-      if (Build.VERSION.SDK_INT >= 30) {
-        requestSettings(
-          Intent(SystemSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
-            .setData(Uri.parse("package:${context.packageName}"))
-        )
-      }
-    }
+    "allfiles" -> requestSpecialAccess()
     "install" -> {
       if (Build.VERSION.SDK_INT >= 26) {
         requestSettings(
