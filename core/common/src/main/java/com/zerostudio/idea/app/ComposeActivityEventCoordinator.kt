@@ -11,6 +11,7 @@ import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
 import com.zerostudio.idea.flow.event.core.scope.EventScopeType
+import com.zerostudio.idea.flow.event.core.subscription.CompletionAwareSubscriptionHandle
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.runtime.domain.EventDomain
 import dagger.hilt.android.EntryPointAccessors
@@ -21,7 +22,6 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -96,22 +96,23 @@ class ComposeActivityEventCoordinator(
       var createdDomain: EventDomain? = null
       try {
         val applicationDomain = entryPoint.applicationEventRuntime().applicationDomain()
-        createdDomain = applicationDomain.createChild(
+        val domain = applicationDomain.createChild(
           id = activityScopeId,
           type = EventScopeType.ACTIVITY,
         )
+        createdDomain = domain
         currentCoroutineContext().ensureActive()
         val accepted = synchronized(stateLock) {
           if (closed.get()) {
             false
           } else {
-            mutableState.value = ComposeActivityEventState.Ready(createdDomain)
-            domainReady.complete(createdDomain)
+            mutableState.value = ComposeActivityEventState.Ready(domain)
+            domainReady.complete(domain)
             true
           }
         }
         if (!accepted) {
-          releaseDomain(createdDomain)
+          releaseDomain(domain)
           domainReady.complete(null)
         }
       } catch (cancelled: CancellationException) {
@@ -156,7 +157,8 @@ class ComposeActivityEventCoordinator(
       onEvent = onEvent,
     )
     try {
-      awaitCancellation()
+      handle.join()
+      error("Activity event subscription completed before its STARTED owner was cancelled")
     } finally {
       withContext(NonCancellable) {
         handle.cancelAndJoin()
@@ -185,9 +187,18 @@ class ComposeActivityEventCoordinator(
     ) { envelope ->
       result.complete(envelope)
     }
+    val completionHandle =
+      (handle as? CompletionAwareSubscriptionHandle)?.invokeOnCompletion { cause ->
+        if (!result.isCompleted) {
+          result.completeExceptionally(
+            cause ?: IllegalStateException("One-shot Activity event subscription completed without an event"),
+          )
+        }
+      }
     try {
       return result.await()
     } finally {
+      completionHandle?.dispose()
       withContext(NonCancellable) {
         handle.cancelAndJoin()
       }
