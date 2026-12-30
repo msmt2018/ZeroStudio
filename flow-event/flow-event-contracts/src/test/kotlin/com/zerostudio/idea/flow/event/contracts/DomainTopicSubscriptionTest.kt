@@ -248,6 +248,10 @@ class DomainTopicSubscriptionTest {
         EventScopeType.APPLICATION, EventScopeType.WINDOW,
       )
       assertHierarchicalTopicDelivers(
+        bus, InteractionTopics.events, ActionTriggered(ActionId("activity.command.palette")),
+        EventScopeType.APPLICATION, EventScopeType.ACTIVITY,
+      )
+      assertHierarchicalTopicDelivers(
         bus, EditorTopics.events,
         DocumentDirtyChanged(DocumentId("document:hierarchy"), EventVersion(2), dirty = true),
         EventScopeType.PROJECT, EventScopeType.DOCUMENT,
@@ -326,6 +330,10 @@ class DomainTopicSubscriptionTest {
       assertHierarchicalTopicDelivers(
         bus, LifecycleTopics.events, AppModeChanged(AppMode.NORMAL),
         EventScopeType.APPLICATION, EventScopeType.WINDOW,
+      )
+      assertHierarchicalTopicDelivers(
+        bus, LifecycleTopics.events, AppModeChanged(AppMode.NORMAL),
+        EventScopeType.APPLICATION, EventScopeType.ACTIVITY,
       )
       assertHierarchicalTopicDelivers(
         bus, CollaborationTopics.events,
