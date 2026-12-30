@@ -25,6 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -67,6 +68,7 @@ class MainActivity : ComposeBaseActivity() {
   private var directoryCallback: ((File) -> Unit)? = null
   private var didStartIdeHome = false
   private var didLaunchTerminalAfterOnboarding = false
+  private var isLaunchingTerminalAfterOnboarding = false
 
   private val directoryPicker =
     registerForActivityResult(StartActivityForResult()) { result ->
@@ -183,19 +185,29 @@ class MainActivity : ComposeBaseActivity() {
     val onboardingHostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(onboardingHostState.navigateToMain) {
-      if (onboardingHostState.navigateToMain && !didLaunchTerminalAfterOnboarding) {
-        didLaunchTerminalAfterOnboarding = true
-        runCatching { terminalViewModel.handoffTerminalSessionToProduct() }
-          .onFailure { failure ->
-            flashError(
-              failure.message?.takeIf(String::isNotBlank)
-                ?: "Unable to transfer the onboarding Linux session."
-            )
-          }
+      if (
+        onboardingHostState.navigateToMain &&
+        !didLaunchTerminalAfterOnboarding &&
+        !isLaunchingTerminalAfterOnboarding
+      ) {
+        isLaunchingTerminalAfterOnboarding = true
+        try {
+          terminalViewModel.handoffTerminalSessionToProduct()
+        } catch (cancelled: CancellationException) {
+          isLaunchingTerminalAfterOnboarding = false
+          throw cancelled
+        } catch (failure: Throwable) {
+          flashError(
+            failure.message?.takeIf(String::isNotBlank)
+              ?: "Unable to transfer the onboarding Linux session."
+          )
+        }
         startActivity(
           Intent(this@MainActivity, TerminalRuntimeActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
+        didLaunchTerminalAfterOnboarding = true
+        isLaunchingTerminalAfterOnboarding = false
       }
     }
 
