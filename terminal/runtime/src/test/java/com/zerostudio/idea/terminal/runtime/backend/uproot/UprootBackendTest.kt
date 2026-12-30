@@ -183,6 +183,27 @@ class UprootBackendTest {
     }
 
     @Test
+    fun gpuNoneAliasDoesNotRequireGpuArtifacts() {
+        val fixture = Fixture()
+        val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(arguments = listOf("--gpu=none")),
+        )
+        assertTrue(plan.arguments.contains("--gpu=none"))
+        plan.cleanupResources()
+    }
+
+    @Test
+    fun vdrmAliasDoesNotRequireGuestEglIcd() {
+        val fixture = Fixture()
+        fixture.createGpuAssets("glibc", includeEgl = false)
+        val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(arguments = listOf("--gpu=vdrm")),
+        )
+        assertTrue(plan.arguments.contains("--gpu=vdrm"))
+        plan.cleanupResources()
+    }
+
+    @Test
     fun drmGpuModeDoesNotRequireGuestEglIcd() {
         val fixture = Fixture()
         fixture.createGpuAssets("glibc", includeEgl = false)
