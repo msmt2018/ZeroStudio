@@ -386,7 +386,7 @@
      <string name="msg_get_package_failed">获取软件包名称失败！</string>
      <string name="msg_need_help">如果您在使用 ZeroStudio 或构建 Android 应用时遇到问题，您可以加入 Telegram 群组寻求帮助。\n\n您也可以发送建议到我们的电子邮件地址。</string>
      <string name="need_help">需要帮助？</string>
-     <string name="ide_preferences">IDE 设置</string>
+     <string name="ide_settings">IDE 设置</string>
      <string name="discussions_on_telegram">在 Telegram 上讨论</string>
      <string name="official_tg_channel">官方 Telegram 频道</string>
      <string name="msg_empty_view">没有数据</string>
