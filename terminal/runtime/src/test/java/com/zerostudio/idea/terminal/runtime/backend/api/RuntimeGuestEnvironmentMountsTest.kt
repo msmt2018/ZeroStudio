@@ -86,7 +86,7 @@ class RuntimeGuestEnvironmentMountsTest {
         envDefinitions.mkdirs()
 
         RuntimeGuestEnvironmentMounts.prepare(files)
-        envDefinitions.resolve("10-valid.sh").writeText("export ZS_ENV_TEST=loaded\\n")
+        envDefinitions.resolve("10-valid.sh").writeText("export ZS_ENV_TEST=loaded\n")
 
         val activation = environment.resolve("activate.sh")
         val loadedExit = runActivation(
@@ -96,7 +96,7 @@ class RuntimeGuestEnvironmentMountsTest {
         )
         assertEquals("A valid env.d script was not loaded", 0, loadedExit)
 
-        envDefinitions.resolve("90-failure.sh").writeText("false\\n")
+        envDefinitions.resolve("90-failure.sh").writeText("false\n")
         val failureExit = runActivation(activation, envDefinitions, ":")
         assertTrue("A failing env.d script must fail activation", failureExit != 0)
     }
@@ -136,7 +136,7 @@ class RuntimeGuestEnvironmentMountsTest {
         val activation = environment.resolve("activate.sh")
         activation.writeText(
             "# Shared ZeroStudio development environment mounted at /opt/zerostudio.\\n" +
-                "exit 99\\n",
+                "exit 99\n",
         )
 
         RuntimeGuestEnvironmentMounts.prepare(files)
