@@ -401,7 +401,7 @@ abstract class ComposeBaseActivity : ComponentActivity() {
 实现边界：
 
 - 新基类直接继承 AppCompatActivity，以保留现有 AppCompat 应用语言/资源配置兼容；UI 内容由 `activity-compose` 的 `setContent` 托管。
-- `EdgeToEdgeIDEActivity` 已废弃并从仓库删除；Compose Activity 只能由 `ComposeActivityWindowController` 使用 AndroidX `enableEdgeToEdge()` 统一配置 Window，不得继承、调用或复制旧类的 WindowInsets/系统栏实现。
+- `EdgeToEdgeIDEActivity` 已废弃并从仓库删除；Compose Activity 只能由 `ComposeActivityWindowController` 使用 AndroidX `WindowCompat.enableEdgeToEdge(window)` 统一配置 Window，不得继承、调用或复制旧类的 WindowInsets/系统栏实现。
 - 仍采用 View 的旧页面必须独立迁移到 AndroidX Window API，不得重新引入 `EdgeToEdgeIDEActivity`，也不得让 ComposeBaseActivity 继承旧 View Activity 基类。
 - 新基类不继承旧 `BaseIDEActivity`，不提供旧 View 布局绑定，也不自动注册 Greenrobot EventBus。
 - 新基类持有 Activity 级任务调度器；STARTED 收集器、WindowInfoTracker 折叠特征观察均受生命周期约束。
