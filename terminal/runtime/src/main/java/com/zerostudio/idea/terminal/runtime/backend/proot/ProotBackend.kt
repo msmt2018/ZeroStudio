@@ -118,10 +118,12 @@ class ProotBackend(
                 throw TerminalBackendException.InvalidRootfs("Rootfs /dev/shm is not a directory")
             }
             args.addAll(listOf("-b", rootfsTmp.path + ":/dev/shm"))
-            if (File("/proc/self/fd").exists()) args.addAll(listOf("-b", "/proc/self/fd:/dev/fd"))
-            if (File("/proc/self/fd/0").exists()) args.addAll(listOf("-b", "/proc/self/fd/0:/dev/stdin"))
-            if (File("/proc/self/fd/1").exists()) args.addAll(listOf("-b", "/proc/self/fd/1:/dev/stdout"))
-            if (File("/proc/self/fd/2").exists()) args.addAll(listOf("-b", "/proc/self/fd/2:/dev/stderr"))
+            // Do not bind /proc/self/fd or individual stdio descriptors.
+            // The bootstrap launcher closes the child stdin pipe before waiting, and
+            // ProcessBuilder owns the host pipe descriptors. PRoot cannot canonicalize
+            // those transient pipe targets as filesystem paths ("can't sanitize binding").
+            // Standard streams are inherited by PRoot; the guest /proc and /dev mounts
+            // provide the normal /proc/self/fd and /dev/std* views.
             args.addAll(listOf("-r", rootfs.path))
             if (env.firstOrNull { it.startsWith("TERMIX_ROOTFS_ROOT=") }?.substringAfter('=') != "0") {
                 args.add("-0")
