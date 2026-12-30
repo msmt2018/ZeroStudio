@@ -41,15 +41,17 @@ class ProotBackend(
         val loader = canonicalChild(File(native, LOADER_64_NAME), native)
         val loader32 = canonicalChild(File(native, LOADER_32_NAME), native)
 
-        if (!proot.isFile || !proot.canRead()) {
-            throw TerminalBackendException.RuntimeUnavailable("Bundled :terminal:proot binary is missing: $proot")
+        if (!proot.isFile || !proot.canRead() || !proot.canExecute()) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "Bundled :terminal:proot binary is missing, unreadable or not executable: " +
+                    "$proot (isFile=${proot.isFile}, canRead=${proot.canRead()}, canExecute=${proot.canExecute()})",
+            )
         }
         if (!loader.isFile || !loader.canExecute()) {
             throw TerminalBackendException.RuntimeUnavailable("Bundled PRoot loader is missing or not executable: $loader")
         }
 
-        val linker = listOf(linker64, linker32).firstOrNull { it.isFile && it.canExecute() }
-            ?: throw TerminalBackendException.RuntimeUnavailable("Android system linker is unavailable")
+        val linker = resolveSystemLinker(proot)
         val prefix = files.parentFile?.canonicalFile
             ?: throw TerminalBackendException.RuntimeUnavailable("Application prefix directory is unavailable")
         val rootfs = request.rootfsDirectory.canonicalFile
@@ -173,6 +175,46 @@ class ProotBackend(
             runCatching { temp.deleteRecursively() }
             throw error
         }
+    }
+
+    private fun resolveSystemLinker(proot: File): File {
+        val header = ByteArray(5)
+        proot.inputStream().use { input ->
+            var offset = 0
+            while (offset < header.size) {
+                val count = input.read(header, offset, header.size - offset)
+                if (count < 0) break
+                offset += count
+            }
+            if (offset != header.size) {
+                throw TerminalBackendException.RuntimeUnavailable(
+                    "Bundled PRoot executable has a truncated ELF header: $proot",
+                )
+            }
+        }
+        if (
+            header[0].toInt() and 0xff != 0x7f ||
+            header[1].toInt() != 'E'.code ||
+            header[2].toInt() != 'L'.code ||
+            header[3].toInt() != 'F'.code
+        ) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "Bundled PRoot payload is not an ELF executable: $proot",
+            )
+        }
+        val linker = when (header[4].toInt() and 0xff) {
+            1 -> linker32
+            2 -> linker64
+            else -> throw TerminalBackendException.RuntimeUnavailable(
+                "Bundled PRoot ELF class is unsupported: ${header[4].toInt() and 0xff}",
+            )
+        }
+        if (!linker.isFile || !linker.canExecute()) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "Android system linker for PRoot ELF class ${header[4].toInt() and 0xff} is unavailable: $linker",
+            )
+        }
+        return linker.canonicalFile
     }
 
     private fun resolveGuestShell(rootfs: File): String =
