@@ -244,13 +244,15 @@ abstract class BaseEditorActivity :
 
   private var isImeVisible = false
   private var systemBarInsets: Insets? = null
+  private var editorAppBarBaseTopPadding: Int? = null
+  private var editorToolbarBaseHorizontalPadding: Pair<Int, Int>? = null
 
   /**
    * 缓存 contentCard 在没有任何 IME 弹出时的原始高度.
    *
    * 【关键】必须用这个值作为基线手动调整 contentCard.height, 而不是依赖
-   * `windowSoftInputMode="adjustResize"`. 原因: BaseEditorActivity 继承自
-   * BaseEditorActivity 在 onCreate 中调用 AndroidX `enableEdgeToEdge()`, 也就是 edge-to-edge
+   * `windowSoftInputMode="adjustResize"`. BaseEditorActivity 在 onCreate 中调用
+   * AndroidX `enableEdgeToEdge()`, 也就是 edge-to-edge
    * 模式. 在 edge-to-edge 模式下, `adjustResize` **不会自动 resize activity
    * 内容视图** 来给 IME 让位 (这是 Android 11+ 官方行为, 见
    * https://developer.android.com/develop/ui/views/layout/edge-to-edge#resize).
@@ -400,10 +402,17 @@ abstract class BaseEditorActivity :
       drawerSidebar.getFragment<EditorSidebarFragment>().onApplyWindowInsets(insets)
 
       content.apply {
-        editorAppBarLayout.updatePadding(top = insets.top)
+        val appBarBaseTop = editorAppBarBaseTopPadding
+          ?: editorAppBarLayout.paddingTop.also { editorAppBarBaseTopPadding = it }
+        editorAppBarLayout.updatePadding(top = appBarBaseTop + insets.top)
+
+        val toolbarBasePadding = editorToolbarBaseHorizontalPadding
+          ?: (editorToolbar.paddingStart to editorToolbar.paddingEnd).also {
+            editorToolbarBaseHorizontalPadding = it
+          }
         editorToolbar.updatePaddingRelative(
-            start = editorToolbar.paddingStart + insets.left,
-            end = editorToolbar.paddingEnd + insets.right,
+          start = toolbarBasePadding.first + insets.left,
+          end = toolbarBasePadding.second + insets.right,
         )
       }
     }
