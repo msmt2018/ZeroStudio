@@ -37,6 +37,7 @@ import com.zerostudio.idea.R
 import com.zerostudio.idea.resources.R as ResourcesR
 import com.zerostudio.idea.activities.editor.EditorActivityKt
 import com.zerostudio.idea.app.EdgeToEdgeIDEActivity
+import com.zerostudio.idea.app.ComposeActivitySpecialAccessCoordinator
 import com.zerostudio.idea.app.IDEApplication
 import com.zerostudio.idea.startup.bootstrap.StartupDestination
 import com.zerostudio.idea.startup.bootstrap.StartupViewModel
@@ -69,6 +70,9 @@ class MainActivity : EdgeToEdgeIDEActivity() {
   private val setupViewModel by viewModels<ToolchainInstallViewModel>()
   private val terminalViewModel by viewModels<TerminalInitializationViewModel>()
   private val onboardingHostViewModel by viewModels<OnboardingHostViewModel>()
+  private val specialAccessCoordinator by lazy(LazyThreadSafetyMode.NONE) {
+    ComposeActivitySpecialAccessCoordinator(this)
+  }
 
   private var directoryCallback: ((File) -> Unit)? = null
   private var didStartIdeHome = false
@@ -189,7 +193,8 @@ class MainActivity : EdgeToEdgeIDEActivity() {
                 onStepCompleted = { step ->
                   onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
                 },
-                onToolchainOptionsConfirmed = onboardingHostViewModel::confirmToolchainSelection
+                onToolchainOptionsConfirmed = onboardingHostViewModel::confirmToolchainSelection,
+                specialAccess = specialAccessCoordinator
               )
             },
             ideHome = {
@@ -274,9 +279,22 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
   override fun onResume() {
     super.onResume()
+    if (this::class.java.isInstance(this) && specialAccessCoordinatorInitialized()) {
+      specialAccessCoordinator.refresh()
+    }
     if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
       onboardingHostViewModel.validateAndNavigateIfReady()
     }
+  }
+
+  private fun specialAccessCoordinatorInitialized(): Boolean =
+    runCatching { specialAccessCoordinator }.isSuccess
+
+  override fun onDestroy() {
+    if (specialAccessCoordinatorInitialized()) {
+      specialAccessCoordinator.close()
+    }
+    super.onDestroy()
   }
 
   private fun pickDirectory(onPicked: (File) -> Unit) {
