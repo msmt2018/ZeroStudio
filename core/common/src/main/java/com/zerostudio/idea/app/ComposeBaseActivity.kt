@@ -118,7 +118,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     setContent {
       ComposeActivityRoot(
         applicationContext = applicationContext,
-        separatingHinge = windowController.separatingHinge,
+        windowLayoutInfo = windowController.windowLayoutInfo,
         onSystemBarAppearanceChanged = windowController::updateSystemBarAppearance,
       ) {
         ScreenContent()
