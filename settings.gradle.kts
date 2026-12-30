@@ -277,6 +277,7 @@ include(
     ":terminal:emulator",
     ":terminal:emulator-adapter",
     ":terminal:proot",
+    ":terminal:uproot",
     ":terminal:runtime",
     ":terminal:shared",
     ":terminal:shell",
