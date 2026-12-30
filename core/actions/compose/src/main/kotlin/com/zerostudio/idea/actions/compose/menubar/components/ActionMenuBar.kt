@@ -338,7 +338,16 @@ private fun CascadingMenuNodes(
                 )
                 node.continuation?.let { continuation ->
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("Load more") },
+                        modifier = Modifier.heightIn(min = 34.dp),
+                        text = {
+                            Text(
+                                "Load more",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * MenuBarContentScale,
+                                    lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * MenuBarContentScale,
+                                ),
+                            )
+                        },
                         onClick = { onLoadMore?.invoke(node.id, continuation) },
                         enabled = ancestorsEnabled && node.enabled && onLoadMore != null,
                     )
@@ -494,12 +503,18 @@ private fun RenderAuxiliaryMenuEntry(entry: ActionMenuBarAuxiliaryEntry) {
         is ActionMenuBarAuxiliaryEntry.Text -> Text(
             text = entry.text,
             modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = MaterialTheme.typography.bodyMedium.fontSize * MenuBarContentScale,
+                lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * MenuBarContentScale,
+            ),
         )
         is ActionMenuBarAuxiliaryEntry.Status -> Text(
             text = entry.text,
             modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = MaterialTheme.typography.labelMedium.fontSize * MenuBarContentScale,
+                lineHeight = MaterialTheme.typography.labelMedium.lineHeight * MenuBarContentScale,
+            ),
             color = when (entry.tone) {
                 ActionMenuBarAuxiliaryEntry.Status.Tone.NEUTRAL ->
                     MaterialTheme.colorScheme.onSurfaceVariant
