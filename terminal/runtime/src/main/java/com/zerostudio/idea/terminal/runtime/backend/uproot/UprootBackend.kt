@@ -224,6 +224,14 @@ class UprootBackend(
         }
         if (mode in VDRM_GPU_MODES) return
 
+        val customVulkan = optionValue(options, "--gpu-vk-icd")
+        if (customVulkan != null && (!File(customVulkan).isAbsolute ||
+                !File(customVulkan).isFile || !File(customVulkan).canRead())
+        ) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "The requested uProot Vulkan ICD is unavailable: " + customVulkan,
+            )
+        }
         val customEgl = optionValue(options, "--gpu-lib")
         if (customEgl != null) {
             if (!File(customEgl).isAbsolute || !File(customEgl).isFile || !File(customEgl).canRead()) {
@@ -232,14 +240,6 @@ class UprootBackend(
                 )
             }
             return
-        }
-        val customVulkan = optionValue(options, "--gpu-vk-icd")
-        if (customVulkan != null && (!File(customVulkan).isAbsolute ||
-                !File(customVulkan).isFile || !File(customVulkan).canRead())
-        ) {
-            throw TerminalBackendException.RuntimeUnavailable(
-                "The requested uProot Vulkan ICD is unavailable: " + customVulkan,
-            )
         }
         val bionic = isBionicRootfs(rootfs)
         val musl = MUSL_INTERPRETERS.any { File(rootfs, it).exists() }
@@ -612,6 +612,13 @@ internal object UprootArguments {
             }
             if (!outputAdded) output += token
             index++
+        }
+        val uniqueGpuOptions = setOf("--gpu", "--gpu-sock", "--gpu-lib", "--gpu-vk-icd")
+        uniqueGpuOptions.forEach { name ->
+            val occurrences = output.count { it == name || it.startsWith(name + "=") }
+            if (occurrences > 1) {
+                throw TerminalBackendException.InvalidArguments("uProot option may only be specified once: " + name)
+            }
         }
         return output
     }
