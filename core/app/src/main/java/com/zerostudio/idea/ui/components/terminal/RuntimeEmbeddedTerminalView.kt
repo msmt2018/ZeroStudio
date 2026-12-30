@@ -334,6 +334,43 @@ class RuntimeEmbeddedTerminalClient(
         return true
     }
 
+    /**
+     * Stops an onboarding PTY when it cannot be handed off, and releases every
+     * client-side worker before the product screen starts a replacement session.
+     */
+    suspend fun closeAndStopSession() {
+        if (!closed.compareAndSet(false, true)) return
+        val id = sessionId
+        withContext(Dispatchers.IO) {
+            inputChannel?.close()
+            withTimeoutOrNull(INPUT_DRAIN_TIMEOUT_MILLIS) { inputWriterJob?.join() }
+            inputWriterJob?.cancelAndJoin()
+            inputChannel?.let(::discardQueuedInput)
+            inputChannel = null
+            inputWriterJob = null
+            if (id != null) {
+                runCatching { runtime.stopSession(id) }
+            }
+            withContext(Dispatchers.Main.immediate) {
+                session?.takeIf { it.isRunning }?.finishExternalSession(125)
+            }
+            runCatching { outputWriter?.close() }
+            runCatching { outputReader?.close() }
+            eventJob?.cancelAndJoin()
+            if (id != null) {
+                runCatching { runtime.unsubscribe(id) }
+                runtime.releaseSessionEvents(id)
+            }
+            runtime.close()
+            scope.cancel()
+        }
+        session = null
+        sessionId = null
+        outputReader = null
+        outputWriter = null
+        eventJob = null
+    }
+
     suspend fun pauseSession(): Boolean {
         val id = sessionId ?: return false
         runtime.signal(id, OsConstants.SIGSTOP)
