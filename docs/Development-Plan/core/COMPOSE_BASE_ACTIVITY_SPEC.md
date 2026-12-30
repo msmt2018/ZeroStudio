@@ -410,7 +410,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 - 窗口尺寸类别通过当前 Compose 根约束计算，并通过 `LocalAdaptiveWindowInfo` 提供给页面；Insets 仍由页面/组件在正确层级消费。
 - Activity Result 与 Back callback 提供统一注册入口，具体业务契约仍由子类声明。
 - `onBeforeSuperOnCreate`、`onComposeHostCreated` 与 `onActivityResumed` 是唯一允许子类接入对应生命周期阶段的受控 Hook；生命周期入口本身保持 final，避免子类绕过统一资源和状态刷新。
-- 新基类当前属于第一阶段基础宿主实现；在构建、测试和设备验证完成前，不应把尚未实现的 Insets/IME 控制器、Locale 策略、权限协调、对比度审计或完整诊断能力视为已交付。
+- 新基类及其独立控制器已经包含 Window/Insets、IME、Locale、运行时与特殊权限、Material 3 主题/对比度审计、Flow Event 和启动/首帧诊断的初版实现；在 Gradle 编译、自动化测试和设备矩阵验证完成前，这些能力仍不得标记为最终验收。
 - MainActivity 与 SdkManagerActivity 已迁移到 ComposeBaseActivity；其他现有 Activity 仍须在逐项审计其 View/Compose、Window、Insets、主题和生命周期职责后迁移。迁移期间保留 Deprecated 的 EdgeToEdgeIDEActivity，确保未迁移 View Activity 可继续构建。
 
 **变更规则：** 新增或调整 BaseActivity 的公共职责、主题优先级、窗口策略和状态来源时，必须同步更新本文。不得通过在各个 Activity 复制逻辑绕过公共架构。
