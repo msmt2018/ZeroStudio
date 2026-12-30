@@ -1,10 +1,12 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -30,6 +32,7 @@ fun ActionSubmenuItem(
     node: ResolvedActionTreeNode.Submenu,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
     ancestorsEnabled: Boolean = true,
     enabledOverride: Boolean = true,
     expanded: Boolean = false,
@@ -83,6 +86,7 @@ fun ActionSubmenuItem(
         text = { Text(node.title, style = MaterialTheme.typography.bodyLarge) },
         onClick = onOpen,
         enabled = enabled,
+        contentPadding = contentPadding,
         trailingIcon = trailingContent ?: {
             Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         },
