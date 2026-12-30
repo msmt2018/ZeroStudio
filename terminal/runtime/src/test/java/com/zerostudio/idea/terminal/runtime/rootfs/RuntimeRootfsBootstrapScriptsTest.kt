@@ -46,6 +46,259 @@ class RuntimeRootfsBootstrapScriptsTest {
     }
 
     @Test
+    fun ubuntuAndDebianBootstrapPreserveShellVariableExpansion() {
+        val ubuntu = UbuntuBootstrapper().bootstrapScript()
+        assertTrue(
+            ubuntu.contains(
+                "suite=${'
+        val script = UbuntuBootstrapper().bootstrapScript()
+        assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
+        assertFalse("Active and development releases must not be redirected to old-releases", script.contains("old-releases.ubuntu.com/ubuntu"))
+        assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
+        assertTrue(script.contains("Existing APT sources were preserved"))
+        assertTrue(script.contains("dpkg configuration is incomplete"))
+        assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+    }
+
+    @Test
+    fun debianBootstrapUsesSignedRepositoryMetadataAndSupportsI386() {
+        val script = DebianBootstrapper().bootstrapScript()
+        assertTrue(script.contains("Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg"))
+        assertTrue(script.contains("arm64|armhf|amd64|i386"))
+        assertTrue(script.contains("i386) test -e /lib/ld-linux.so.2"))
+        assertNotNull(RuntimeRootfsBootstrapperRegistry().resolve(mapOf("ID" to "debian")))
+    }
+
+    private fun assertShellSyntax(name: String, script: String) {
+        val file = Files.createTempFile("bootstrap-$name-", ".sh").toFile()
+        try {
+            file.writeText(script, Charsets.UTF_8)
+            val process = ProcessBuilder("/bin/sh", "-n", file.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertTrue("$name bootstrap has invalid POSIX shell syntax:\n$output", process.waitFor() == 0)
+        } finally {
+            file.delete()
+        }
+    }
+}}CODENAME architecture=${'
+        val script = UbuntuBootstrapper().bootstrapScript()
+        assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
+        assertFalse("Active and development releases must not be redirected to old-releases", script.contains("old-releases.ubuntu.com/ubuntu"))
+        assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
+        assertTrue(script.contains("Existing APT sources were preserved"))
+        assertTrue(script.contains("dpkg configuration is incomplete"))
+        assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+    }
+
+    @Test
+    fun debianBootstrapUsesSignedRepositoryMetadataAndSupportsI386() {
+        val script = DebianBootstrapper().bootstrapScript()
+        assertTrue(script.contains("Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg"))
+        assertTrue(script.contains("arm64|armhf|amd64|i386"))
+        assertTrue(script.contains("i386) test -e /lib/ld-linux.so.2"))
+        assertNotNull(RuntimeRootfsBootstrapperRegistry().resolve(mapOf("ID" to "debian")))
+    }
+
+    private fun assertShellSyntax(name: String, script: String) {
+        val file = Files.createTempFile("bootstrap-$name-", ".sh").toFile()
+        try {
+            file.writeText(script, Charsets.UTF_8)
+            val process = ProcessBuilder("/bin/sh", "-n", file.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertTrue("$name bootstrap has invalid POSIX shell syntax:\n$output", process.waitFor() == 0)
+        } finally {
+            file.delete()
+        }
+    }
+}}ARCH mirror=${'
+        val script = UbuntuBootstrapper().bootstrapScript()
+        assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
+        assertFalse("Active and development releases must not be redirected to old-releases", script.contains("old-releases.ubuntu.com/ubuntu"))
+        assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
+        assertTrue(script.contains("Existing APT sources were preserved"))
+        assertTrue(script.contains("dpkg configuration is incomplete"))
+        assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+    }
+
+    @Test
+    fun debianBootstrapUsesSignedRepositoryMetadataAndSupportsI386() {
+        val script = DebianBootstrapper().bootstrapScript()
+        assertTrue(script.contains("Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg"))
+        assertTrue(script.contains("arm64|armhf|amd64|i386"))
+        assertTrue(script.contains("i386) test -e /lib/ld-linux.so.2"))
+        assertNotNull(RuntimeRootfsBootstrapperRegistry().resolve(mapOf("ID" to "debian")))
+    }
+
+    private fun assertShellSyntax(name: String, script: String) {
+        val file = Files.createTempFile("bootstrap-$name-", ".sh").toFile()
+        try {
+            file.writeText(script, Charsets.UTF_8)
+            val process = ProcessBuilder("/bin/sh", "-n", file.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertTrue("$name bootstrap has invalid POSIX shell syntax:\n$output", process.waitFor() == 0)
+        } finally {
+            file.delete()
+        }
+    }
+}}MIRROR",
+            ),
+        )
+        assertTrue(
+            ubuntu.contains(
+                "Ubuntu suite ${'
+        val script = UbuntuBootstrapper().bootstrapScript()
+        assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
+        assertFalse("Active and development releases must not be redirected to old-releases", script.contains("old-releases.ubuntu.com/ubuntu"))
+        assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
+        assertTrue(script.contains("Existing APT sources were preserved"))
+        assertTrue(script.contains("dpkg configuration is incomplete"))
+        assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+    }
+
+    @Test
+    fun debianBootstrapUsesSignedRepositoryMetadataAndSupportsI386() {
+        val script = DebianBootstrapper().bootstrapScript()
+        assertTrue(script.contains("Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg"))
+        assertTrue(script.contains("arm64|armhf|amd64|i386"))
+        assertTrue(script.contains("i386) test -e /lib/ld-linux.so.2"))
+        assertNotNull(RuntimeRootfsBootstrapperRegistry().resolve(mapOf("ID" to "debian")))
+    }
+
+    private fun assertShellSyntax(name: String, script: String) {
+        val file = Files.createTempFile("bootstrap-$name-", ".sh").toFile()
+        try {
+            file.writeText(script, Charsets.UTF_8)
+            val process = ProcessBuilder("/bin/sh", "-n", file.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertTrue("$name bootstrap has invalid POSIX shell syntax:\n$output", process.waitFor() == 0)
+        } finally {
+            file.delete()
+        }
+    }
+}}CODENAME (${'
+        val script = UbuntuBootstrapper().bootstrapScript()
+        assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
+        assertFalse("Active and development releases must not be redirected to old-releases", script.contains("old-releases.ubuntu.com/ubuntu"))
+        assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
+        assertTrue(script.contains("Existing APT sources were preserved"))
+        assertTrue(script.contains("dpkg configuration is incomplete"))
+        assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+    }
+
+    @Test
+    fun debianBootstrapUsesSignedRepositoryMetadataAndSupportsI386() {
+        val script = DebianBootstrapper().bootstrapScript()
+        assertTrue(script.contains("Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg"))
+        assertTrue(script.contains("arm64|armhf|amd64|i386"))
+        assertTrue(script.contains("i386) test -e /lib/ld-linux.so.2"))
+        assertNotNull(RuntimeRootfsBootstrapperRegistry().resolve(mapOf("ID" to "debian")))
+    }
+
+    private fun assertShellSyntax(name: String, script: String) {
+        val file = Files.createTempFile("bootstrap-$name-", ".sh").toFile()
+        try {
+            file.writeText(script, Charsets.UTF_8)
+            val process = ProcessBuilder("/bin/sh", "-n", file.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertTrue("$name bootstrap has invalid POSIX shell syntax:\n$output", process.waitFor() == 0)
+        } finally {
+            file.delete()
+        }
+    }
+}}ARCH)",
+            ),
+        )
+
+        val debian = DebianBootstrapper().bootstrapScript()
+        assertTrue(
+            debian.contains(
+                "suite=${'
+        val script = UbuntuBootstrapper().bootstrapScript()
+        assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
+        assertFalse("Active and development releases must not be redirected to old-releases", script.contains("old-releases.ubuntu.com/ubuntu"))
+        assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
+        assertTrue(script.contains("Existing APT sources were preserved"))
+        assertTrue(script.contains("dpkg configuration is incomplete"))
+        assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+    }
+
+    @Test
+    fun debianBootstrapUsesSignedRepositoryMetadataAndSupportsI386() {
+        val script = DebianBootstrapper().bootstrapScript()
+        assertTrue(script.contains("Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg"))
+        assertTrue(script.contains("arm64|armhf|amd64|i386"))
+        assertTrue(script.contains("i386) test -e /lib/ld-linux.so.2"))
+        assertNotNull(RuntimeRootfsBootstrapperRegistry().resolve(mapOf("ID" to "debian")))
+    }
+
+    private fun assertShellSyntax(name: String, script: String) {
+        val file = Files.createTempFile("bootstrap-$name-", ".sh").toFile()
+        try {
+            file.writeText(script, Charsets.UTF_8)
+            val process = ProcessBuilder("/bin/sh", "-n", file.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertTrue("$name bootstrap has invalid POSIX shell syntax:\n$output", process.waitFor() == 0)
+        } finally {
+            file.delete()
+        }
+    }
+}}CODENAME architecture=${'
+        val script = UbuntuBootstrapper().bootstrapScript()
+        assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
+        assertFalse("Active and development releases must not be redirected to old-releases", script.contains("old-releases.ubuntu.com/ubuntu"))
+        assertTrue(script.contains("apt-get update -o Acquire::Retries=3"))
+        assertTrue(script.contains("Existing APT sources were preserved"))
+        assertTrue(script.contains("dpkg configuration is incomplete"))
+        assertTrue(script.contains("getconf GNU_LIBC_VERSION"))
+        assertTrue(script.contains("chmod 1777 /tmp /var/tmp"))
+    }
+
+    @Test
+    fun debianBootstrapUsesSignedRepositoryMetadataAndSupportsI386() {
+        val script = DebianBootstrapper().bootstrapScript()
+        assertTrue(script.contains("Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg"))
+        assertTrue(script.contains("arm64|armhf|amd64|i386"))
+        assertTrue(script.contains("i386) test -e /lib/ld-linux.so.2"))
+        assertNotNull(RuntimeRootfsBootstrapperRegistry().resolve(mapOf("ID" to "debian")))
+    }
+
+    private fun assertShellSyntax(name: String, script: String) {
+        val file = Files.createTempFile("bootstrap-$name-", ".sh").toFile()
+        try {
+            file.writeText(script, Charsets.UTF_8)
+            val process = ProcessBuilder("/bin/sh", "-n", file.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertTrue("$name bootstrap has invalid POSIX shell syntax:\n$output", process.waitFor() == 0)
+        } finally {
+            file.delete()
+        }
+    }
+}}ARCH",
+            ),
+        )
+    }
+
+    @Test
     fun ubuntuBootstrapPreparesAptAndVerifiesGuestGlibc() {
         val script = UbuntuBootstrapper().bootstrapScript()
         assertTrue(script.contains("ports.ubuntu.com/ubuntu-ports"))
