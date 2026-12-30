@@ -71,7 +71,7 @@ class UprootBackend(
                 ?.substringAfter('=')
             if (!identityOverridden && rootIdentity != "0") args += "--root-id"
 
-            validateGpuRequest(options, native, rootfs)
+            validateGpuRequest(options, native, rootfs, request.workingDirectory)
             val skippedMounts = ArrayList<RuntimeGuestMountArguments.SkippedMount>()
             val seenDestinations = HashSet<String>()
             val bionicGuest = isBionicRootfs(rootfs)
@@ -194,7 +194,12 @@ class UprootBackend(
         args += listOf("--bind", source.path + ":" + guest + if (readOnly) ":ro" else "")
     }
 
-    private fun validateGpuRequest(options: List<String>, native: File, rootfs: File) {
+    private fun validateGpuRequest(
+        options: List<String>,
+        native: File,
+        rootfs: File,
+        hostWorkingDirectory: File,
+    ) {
         val gpuOption = options.firstOrNull { it == "--gpu" || it.startsWith("--gpu=") } ?: return
         if (gpuOption == "--gpu=off") return
         val mode = gpuOption.substringAfter('=', "auto")
@@ -203,7 +208,7 @@ class UprootBackend(
         }
         val externalSocket = optionValue(options, "--gpu-sock")
         if (externalSocket != null) {
-            if (!File(externalSocket).isAbsolute || !File(externalSocket).exists()) {
+            if (!resolveHostOptionPath(externalSocket, hostWorkingDirectory).exists()) {
                 throw TerminalBackendException.RuntimeUnavailable(
                     "The requested uproot-gpud socket does not exist: " + externalSocket,
                 )
@@ -225,8 +230,8 @@ class UprootBackend(
         if (mode in VDRM_GPU_MODES) return
 
         val customVulkan = optionValue(options, "--gpu-vk-icd")
-        if (customVulkan != null && (!File(customVulkan).isAbsolute ||
-                !File(customVulkan).isFile || !File(customVulkan).canRead())
+        if (customVulkan != null && (!resolveHostOptionPath(customVulkan, hostWorkingDirectory).isFile ||
+                !resolveHostOptionPath(customVulkan, hostWorkingDirectory).canRead())
         ) {
             throw TerminalBackendException.RuntimeUnavailable(
                 "The requested uProot Vulkan ICD is unavailable: " + customVulkan,
@@ -234,7 +239,9 @@ class UprootBackend(
         }
         val customEgl = optionValue(options, "--gpu-lib")
         if (customEgl != null) {
-            if (!File(customEgl).isAbsolute || !File(customEgl).isFile || !File(customEgl).canRead()) {
+            if (!resolveHostOptionPath(customEgl, hostWorkingDirectory).isFile ||
+                !resolveHostOptionPath(customEgl, hostWorkingDirectory).canRead()
+            ) {
                 throw TerminalBackendException.RuntimeUnavailable(
                     "The requested uProot EGL ICD is unavailable: " + customEgl,
                 )
@@ -253,6 +260,11 @@ class UprootBackend(
                 "GPU was requested but the matching guest EGL ICD is missing: " + eglName,
             )
         }
+    }
+
+    private fun resolveHostOptionPath(path: String, workingDirectory: File): File {
+        val candidate = File(path)
+        return (if (candidate.isAbsolute) candidate else File(workingDirectory, path)).canonicalFile
     }
 
     private fun optionValue(options: List<String>, name: String): String? {
