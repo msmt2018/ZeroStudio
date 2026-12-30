@@ -66,14 +66,31 @@ fun runUprootBuildCommand(
     return output
 }
 
+fun verifyNdkRevision(directory: File, expectedVersion: String): File {
+    if (expectedVersion == "latest-installed") return directory.canonicalFile
+
+    val sourceProperties = directory.resolve("source.properties")
+    check(sourceProperties.isFile) {
+        "NDK source.properties is missing: $sourceProperties"
+    }
+    val properties = Properties()
+    sourceProperties.inputStream().use { input -> properties.load(input) }
+    val actualVersion = properties.getProperty("Pkg.Revision")
+    check(actualVersion == expectedVersion) {
+        "uProot requires Android NDK $expectedVersion, but $directory is $actualVersion"
+    }
+    return directory.canonicalFile
+}
+
 fun resolveAndroidNdk(): File {
+    val requestedVersion = uprootNdkVersion.get()
     val explicitNdk = sequenceOf(
         System.getenv("ANDROID_NDK_HOME"),
         System.getenv("ANDROID_NDK_ROOT"),
         System.getenv("NDK_HOME"),
     ).filterNotNull().map(::File).firstOrNull { it.isDirectory }
 
-    if (explicitNdk != null) return explicitNdk.canonicalFile
+    if (explicitNdk != null) return verifyNdkRevision(explicitNdk, requestedVersion)
 
     val sdkCandidates = mutableListOf<File>()
     sequenceOf(
@@ -84,7 +101,7 @@ fun resolveAndroidNdk(): File {
     val localPropertiesFile = rootProject.file("local.properties")
     if (localPropertiesFile.isFile) {
         val properties = Properties()
-        localPropertiesFile.inputStream().use(properties::load)
+        localPropertiesFile.inputStream().use { input -> properties.load(input) }
         properties.getProperty("sdk.dir")
             ?.takeIf(String::isNotBlank)
             ?.let(::File)
@@ -110,7 +127,7 @@ fun resolveAndroidNdk(): File {
         .filter { ndkVersion == "latest-installed" || it.name == ndkVersion }
         .sortedByDescending(File::getName)
 
-    return ndkCandidates.firstOrNull()?.canonicalFile
+    return ndkCandidates.firstOrNull()?.let { verifyNdkRevision(it, requestedVersion) }
         ?: throw GradleException(
             "Android NDK was not found. Install an NDK from Android SDK Manager, " +
                 "or set ANDROID_NDK_HOME/ANDROID_NDK_ROOT. " +
