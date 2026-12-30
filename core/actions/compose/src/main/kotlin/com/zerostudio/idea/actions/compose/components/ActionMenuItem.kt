@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -55,6 +56,8 @@ fun ActionMenuItem(
     textStyle: TextStyle? = null,
     supportingTextStyle: TextStyle? = null,
     shortcutTextStyle: TextStyle? = null,
+    iconSizeOverride: Dp? = null,
+    iconTextSpacing: Dp = 8.dp,
     ancestorsEnabled: Boolean = true,
     surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
     iconContent: ActionIconContent? = null,
@@ -68,6 +71,8 @@ fun ActionMenuItem(
         textStyle = textStyle,
         supportingTextStyle = supportingTextStyle,
         shortcutTextStyle = shortcutTextStyle,
+        iconSizeOverride = iconSizeOverride,
+        iconTextSpacing = iconTextSpacing,
         ancestorsEnabled = ancestorsEnabled,
         surface = surface,
         iconContent = iconContent,
@@ -173,6 +178,8 @@ private fun ActionMenuItemContent(
     textStyle: TextStyle?,
     supportingTextStyle: TextStyle?,
     shortcutTextStyle: TextStyle?,
+    iconSizeOverride: Dp?,
+    iconTextSpacing: Dp,
     ancestorsEnabled: Boolean,
     surface: ActionSurface,
     iconContent: ActionIconContent?,
@@ -274,7 +281,7 @@ private fun ActionMenuItemContent(
             {
                 iconContent.Content(
                     actionIcon,
-                    Modifier.size(style.layout.iconSizeDp.dp),
+                    Modifier.size(iconSizeOverride ?: style.layout.iconSizeDp.dp),
                     null,
                 )
             }
@@ -284,7 +291,7 @@ private fun ActionMenuItemContent(
         ) {
             {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(iconTextSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     when (selectionKind) {
