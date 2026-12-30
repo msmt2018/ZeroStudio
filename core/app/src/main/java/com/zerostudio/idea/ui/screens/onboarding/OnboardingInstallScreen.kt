@@ -82,6 +82,7 @@ import com.zerostudio.idea.domain.usecase.toolchain.ToolchainDeploymentPhase
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import com.zerostudio.idea.viewmodel.onboarding.ToolchainInstallViewModel
 import com.zerostudio.idea.viewmodel.onboarding.TerminalInitializationViewModel
+import com.zerostudio.idea.terminal.runtime.deployment.DeploymentPhase
 import com.zerostudio.idea.ui.components.terminal.RuntimeEmbeddedTerminalView
 import kotlinx.coroutines.delay
 
@@ -105,9 +106,12 @@ fun OnboardingInstallScreen(
   val rootfsUiState by terminalViewModel.uiState.collectAsStateWithLifecycle()
   val sdkmanSelected by setupViewModel.sdkmanSelectedJavaVersion.collectAsStateWithLifecycle()
   val isInstalling = installState.isInstalling
+  val isRuntimeDeploying = rootfsUiState.isPreparingRootfs
   val isComplete = installState.isComplete
-  val progress = installState.progress.coerceIn(0f, 1f)
-  val logs = installState.logLines
+  val progress = (
+    if (isRuntimeDeploying) rootfsUiState.preparationProgress else installState.progress
+  ).coerceIn(0f, 1f)
+  val logs = (rootfsUiState.preparationLogs + installState.logLines).takeLast(100)
   var downloadRateBytesPerSecond by remember { mutableLongStateOf(0L) }
   var lastDownloadSample by remember { mutableStateOf(0L to 0L) }
   LaunchedEffect(installState.downloadedBytes, isInstalling) {
@@ -181,8 +185,9 @@ fun OnboardingInstallScreen(
     }
   }
   val stateLabel = when {
-    installState.phase == ToolchainDeploymentPhase.CANCELLED -> ToolchainDeploymentPhase.CANCELLED.label
     installState.error != null || rootfsUiState.error != null -> ToolchainDeploymentPhase.FAILED.label
+    isRuntimeDeploying -> rootfsUiState.deploymentMessage.ifBlank { "Runtime Rootfs 部署中" }
+    installState.phase == ToolchainDeploymentPhase.CANCELLED -> ToolchainDeploymentPhase.CANCELLED.label
     isInstalling -> installState.phase.label
     !rootfsReady -> "Rootfs 待安装"
     isComplete -> ToolchainDeploymentPhase.READY.label
@@ -249,11 +254,13 @@ fun OnboardingInstallScreen(
           }
           Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, fontFamily = FontFamily.Monospace)
         }
-        if (isInstalling &&
-          (installState.phase == ToolchainDeploymentPhase.DOWNLOADING_ROOTFS ||
-            installState.phase == ToolchainDeploymentPhase.DOWNLOADING_CHECKSUM ||
-            installState.phase == ToolchainDeploymentPhase.DOWNLOADING_RUNTIME) &&
-          installState.totalBytes <= 0L
+        if (
+          (isInstalling &&
+            (installState.phase == ToolchainDeploymentPhase.DOWNLOADING_ROOTFS ||
+              installState.phase == ToolchainDeploymentPhase.DOWNLOADING_CHECKSUM ||
+              installState.phase == ToolchainDeploymentPhase.DOWNLOADING_RUNTIME) &&
+            installState.totalBytes <= 0L) ||
+          (isRuntimeDeploying && rootfsUiState.preparationProgress <= 0f)
         ) {
           LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         } else {
@@ -273,7 +280,7 @@ fun OnboardingInstallScreen(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
           StepStatus(
             "Rootfs",
-            isInstalling && installState.phase in setOf(
+            isRuntimeDeploying || isInstalling && installState.phase in setOf(
               ToolchainDeploymentPhase.PREPARING_RUNTIME,
               ToolchainDeploymentPhase.DOWNLOADING_RUNTIME,
               ToolchainDeploymentPhase.DOWNLOADING_ROOTFS,
@@ -296,7 +303,14 @@ fun OnboardingInstallScreen(
           )
           StepStatus(
             "初始化",
-            isInstalling && installState.phase in setOf(
+            (isRuntimeDeploying && rootfsUiState.deploymentPhase in setOf(
+              DeploymentPhase.VERIFYING_ARCHIVE,
+              DeploymentPhase.EXTRACTING_ROOTFS,
+              DeploymentPhase.INSTALLING_ROOTFS,
+              DeploymentPhase.INITIALIZING_ENVIRONMENT,
+              DeploymentPhase.VERIFYING_ROOTFS,
+              DeploymentPhase.REGISTERING_ROOTFS
+            )) || isInstalling && installState.phase in setOf(
               ToolchainDeploymentPhase.EXTRACTING_ROOTFS,
               ToolchainDeploymentPhase.ACTIVATING_ROOTFS,
               ToolchainDeploymentPhase.CONFIGURING_APT,
@@ -331,7 +345,7 @@ fun OnboardingInstallScreen(
           )
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          TelemetryCell(Modifier.weight(1f), "网络", if (isInstalling) "活动" else "待命")
+          TelemetryCell(Modifier.weight(1f), "网络", if (isInstalling || isRuntimeDeploying) "活动" else "待命")
           TelemetryCell(Modifier.weight(1f), "ABI", Build.SUPPORTED_ABIS.firstOrNull() ?: "unknown")
           TelemetryCell(
             Modifier.weight(1f),
