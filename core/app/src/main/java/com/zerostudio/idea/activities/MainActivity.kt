@@ -184,7 +184,10 @@ class MainActivity : EdgeToEdgeIDEActivity() {
       LaunchedEffect(onboardingHost.navigateToMain) {
         if (onboardingHost.navigateToMain && !didLaunchTerminalAfterOnboarding) {
           val rootfsId = terminalViewModel.selectedRootfsId()
-          if (!rootfsId.isNullOrBlank()) {
+          if (rootfsId.isNullOrBlank()) {
+            didLaunchTerminalAfterOnboarding = true
+            flashError("安装完成，但无法解析所选 Rootfs，未能自动启动终端。")
+          } else {
             didLaunchTerminalAfterOnboarding = true
             startActivity(
               Intent(this@MainActivity, TerminalRuntimeActivity::class.java).apply {
