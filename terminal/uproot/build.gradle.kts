@@ -402,12 +402,12 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                 if (hostTag.startsWith("windows")) {
                     wrapper.writeText(
                         "@echo off\r\n" +
-                            "${pythonCommand} -m ziglang cc -target=${targetTriple} %*\r\n"
+                            "${pythonCommand} -m ziglang cc -target=${targetTriple} -I${zigVulkanIncludeRoot.absolutePath} %*\r\n"
                     )
                 } else {
                     wrapper.writeText(
                         "#!/bin/sh\nexec ${shellQuote(pythonCommand)} -m ziglang cc " +
-                            "-target=${targetTriple} \"$@\"\n"
+                            "-target=${targetTriple} -I${shellQuote(zigVulkanIncludeRoot.absolutePath)} \"$@\"\n"
                     )
                     check(wrapper.setExecutable(true, false)) {
                         "Unable to mark Zig cross-compiler wrapper executable: $wrapper"
