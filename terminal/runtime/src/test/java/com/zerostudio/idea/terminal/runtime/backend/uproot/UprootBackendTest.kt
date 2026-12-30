@@ -1,6 +1,7 @@
 package com.zerostudio.idea.terminal.runtime.backend.uproot
 
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
+import com.zerostudio.idea.terminal.runtime.backend.api.RuntimeGuestEnvironmentMount
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import java.io.File
@@ -131,13 +132,22 @@ class UprootBackendTest {
             writeText("linker")
         }
         fixture.createGpuAssets("bionic")
-        val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
-            fixture.request(arguments = listOf("--gpu=auto")),
-        )
+        val hostSystem = File(fixture.root, "host-system").apply { mkdirs() }
+        val hostStorage = File(fixture.root, "host-storage").apply { mkdirs() }
+        val plan = UprootBackend(
+            hostMounts = {
+                listOf(
+                    RuntimeGuestEnvironmentMount(hostSystem, "/system"),
+                    RuntimeGuestEnvironmentMount(hostStorage, "/storage"),
+                )
+            },
+        ).createLaunchPlan(fixture.request(arguments = listOf("--gpu=auto")))
         assertTrue(plan.arguments.contains(
             fixture.native.resolve("libuproot_mediacodec_bionic.so").canonicalPath +
                 ":/system/lib64/libuproot_mediacodec.so:ro",
         ))
+        assertFalse(plan.arguments.any { it.startsWith(hostSystem.canonicalPath + ":") })
+        assertTrue(plan.arguments.any { it.startsWith(hostStorage.canonicalPath + ":/storage") })
         plan.cleanupResources()
     }
 
