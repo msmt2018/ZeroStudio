@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.components
 import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -23,6 +24,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.theme.actionStyle
 import com.zerostudio.idea.actions.compose.theme.actionProgressStyle
@@ -182,9 +184,15 @@ private fun ActionMenuItemContent(
     val progressStyle = actionProgressStyle()
     val feedbackColors = actionFeedbackColorsOverride()
     val showTrailingProgress = hasProgress && progressStyle != ActionProgressStyle.LINEAR
+    val compactTextStyle = style.toTextStyle().let { textStyle ->
+        textStyle.copy(
+            fontSize = textStyle.fontSize * MENU_ITEM_CONTENT_SCALE,
+            lineHeight = textStyle.lineHeight * MENU_ITEM_CONTENT_SCALE,
+        )
+    }
 
     DropdownMenuItem(
-        modifier = modifier.semantics {
+        modifier = modifier.height(MENU_ITEM_HEIGHT).semantics {
             contentDescription = buildString {
                 append(definition.accessibilityLabel ?: definition.title)
                 shortcut?.let { append(", shortcut ").append(it) }
@@ -215,11 +223,12 @@ private fun ActionMenuItemContent(
                 disabledReason != null -> stateDescription = disabledReason
             }
         },
+        contentPadding = PaddingValues(horizontal = MENU_ITEM_HORIZONTAL_PADDING, vertical = 0.dp),
         text = {
             Column {
                 Text(
                     text = definition.title,
-                    style = style.toTextStyle(),
+                    style = compactTextStyle,
                     maxLines = style.typography.maxLines,
                     overflow = style.typography.overflow.toComposeOverflow(),
                     color = when {
@@ -232,7 +241,10 @@ private fun ActionMenuItemContent(
                 if (!supporting.isNullOrBlank()) {
                     Text(
                         text = supporting,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = MaterialTheme.typography.bodySmall.fontSize * MENU_ITEM_CONTENT_SCALE,
+                            lineHeight = MaterialTheme.typography.bodySmall.lineHeight * MENU_ITEM_CONTENT_SCALE,
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -253,7 +265,7 @@ private fun ActionMenuItemContent(
             {
                 iconContent.Content(
                     actionIcon,
-                    Modifier.size(style.layout.iconSizeDp.dp),
+                    Modifier.size(style.layout.iconSizeDp.dp * MENU_ITEM_CONTENT_SCALE),
                     null,
                 )
             }
@@ -263,7 +275,7 @@ private fun ActionMenuItemContent(
         ) {
             {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     when (selectionKind) {
@@ -285,13 +297,13 @@ private fun ActionMenuItemContent(
                         else -> when {
                             showTrailingProgress -> ActionProgressIndicator(
                                 progress = state.progress,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(16.dp),
                                 style = progressStyle,
                                 status = ActionFeedbackStatus.RUNNING,
                                 feedbackColors = feedbackColors,
                                 showPercentage = false,
-                                indicatorSize = 20.dp,
-                                strokeWidth = 2.dp,
+                                indicatorSize = 16.dp,
+                                strokeWidth = 1.6.dp,
                             )
                             !badgeText.isNullOrBlank() -> androidx.compose.material3.Badge { Text(badgeText) }
                         }
@@ -311,7 +323,10 @@ private fun ActionMenuItemContent(
                     shortcut?.let {
                         Text(
                             text = it,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                fontSize = MaterialTheme.typography.labelMedium.fontSize * MENU_ITEM_CONTENT_SCALE,
+                                lineHeight = MaterialTheme.typography.labelMedium.lineHeight * MENU_ITEM_CONTENT_SCALE,
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -320,3 +335,7 @@ private fun ActionMenuItemContent(
         } else null,
     )
 }
+
+private const val MENU_ITEM_CONTENT_SCALE = 0.8f
+private val MENU_ITEM_HEIGHT = 38.dp
+private val MENU_ITEM_HORIZONTAL_PADDING = 8.dp
