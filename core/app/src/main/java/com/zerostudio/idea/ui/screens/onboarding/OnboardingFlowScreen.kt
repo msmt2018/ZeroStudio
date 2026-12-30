@@ -113,103 +113,103 @@ fun OnboardingFlowScreen(
     mutableStateOf("轻触上方胶囊体验触觉反馈与环境说明")
   }
   val blockingError = hostState.blockingError
-    if (blockingError != null) {
-      OnboardingAmbientBackground(
-        pageIndex = pagerState.currentPage,
-        darkTheme = isDark,
-        hazeState = hazeState
+  if (blockingError != null) {
+    OnboardingAmbientBackground(
+      pageIndex = pagerState.currentPage,
+      darkTheme = isDark,
+      hazeState = hazeState
+    ) {
+      OnboardingBlockingErrorScreen(error = blockingError, onExit = onExit)
+  }
+  } else {
+    OnboardingAmbientBackground(
+      pageIndex = pagerState.currentPage,
+      darkTheme = isDark,
+      hazeState = hazeState
+    ) {
+    ZeroStudioContentWidth(maxWidth = 448.dp) {
+      Column(
+        modifier = Modifier
+          .fillMaxSize()
+          .windowInsetsPadding(WindowInsets.systemBars)
+          .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
       ) {
-        OnboardingBlockingErrorScreen(error = blockingError, onExit = onExit)
-      }
-    } else {
-      OnboardingAmbientBackground(
-        pageIndex = pagerState.currentPage,
-        darkTheme = isDark,
-        hazeState = hazeState
-      ) {
-        ZeroStudioContentWidth(maxWidth = 448.dp) {
-          Column(
-            modifier = Modifier
-              .fillMaxSize()
-              .windowInsetsPadding(WindowInsets.systemBars)
-              .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-          ) {
-            OnboardingHeader(
-              stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 05",
-              hapticLabel = telemetryLabel,
+        OnboardingHeader(
+          stepText = "${(pagerState.currentPage + 1).toString().padStart(2, '0')} / 05",
+          hapticLabel = telemetryLabel,
+          onTelemetry = { telemetryLabel = it }
+        )
+
+        hostState.warningMessage?.let { warning ->
+          LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(14.dp)) {
+            Text(
+              warning,
+          modifier = Modifier.padding(12.dp),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.tertiary
+            )
+  }
+  }
+
+        HorizontalPager(
+          state = pagerState,
+          modifier = Modifier.weight(1f),
+          userScrollEnabled = false
+        ) { page ->
+          when (page) {
+            0 -> OnboardingWelcomeScreen(
+              activeCapabilityCaption = capabilityCaption,
+              onSelectCapability = { capabilityCaption = it },
+              onTelemetry = { telemetryLabel = it },
+              onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
+            )
+            1 -> OnboardingPermissionsScreen(
+              onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
+              onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_PERMISSIONS); scope.launch { pagerState.animateScrollToPage(2) } },
+              onTelemetry = { telemetryLabel = it },
+              specialAccess = specialAccess
+            )
+            2 -> OnboardingTerminalScreen(
+              viewModel = terminalViewModel,
+              onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
+              onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_ROOTFS); scope.launch { pagerState.animateScrollToPage(3) } },
               onTelemetry = { telemetryLabel = it }
             )
-
-            hostState.warningMessage?.let { warning ->
-              LiquidGlassSurface(level = LiquidGlassLevel.WELL, shape = RoundedCornerShape(14.dp)) {
-                Text(
-                  warning,
-                  modifier = Modifier.padding(12.dp),
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.tertiary
-                )
-              }
-            }
-
-            HorizontalPager(
-              state = pagerState,
-              modifier = Modifier.weight(1f),
-              userScrollEnabled = false
-            ) { page ->
-              when (page) {
-                0 -> OnboardingWelcomeScreen(
-                  activeCapabilityCaption = capabilityCaption,
-                  onSelectCapability = { capabilityCaption = it },
-                  onTelemetry = { telemetryLabel = it },
-                  onNext = { scope.launch { pagerState.animateScrollToPage(1) } }
-                )
-                1 -> OnboardingPermissionsScreen(
-                  onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
-                  onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_PERMISSIONS); scope.launch { pagerState.animateScrollToPage(2) } },
-                  onTelemetry = { telemetryLabel = it },
-                  specialAccess = specialAccess
-                )
-                2 -> OnboardingTerminalScreen(
-                  viewModel = terminalViewModel,
-                  onPrevious = { scope.launch { pagerState.animateScrollToPage(1) } },
-                  onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_ROOTFS); scope.launch { pagerState.animateScrollToPage(3) } },
-                  onTelemetry = { telemetryLabel = it }
-                )
-                3 -> OnboardingToolchainScreen(
-                  setupViewModel = setupViewModel,
-                  initialOptions = selectedToolchainOptions,
-                  errorMessage = sdkmanError,
-                  onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
-                  onNext = { options ->
-                    selectedToolchainOptions = options
-                    scope.launch {
-                      if (onToolchainOptionsConfirmed(options)) {
-                        pagerState.animateScrollToPage(4)
-                      }
-                    }
-                  },
-                  onTelemetry = { telemetryLabel = it }
-                )
-                else -> OnboardingInstallScreen(
-                  setupViewModel = setupViewModel,
-                  options = selectedToolchainOptions,
-                  rootfsSummary = rootfsSummary,
-                  rootfsReady = rootfsState.rootfsReady,
-                  terminalViewModel = terminalViewModel,
-                  onPrevious = { scope.launch { pagerState.animateScrollToPage(3) } },
-                  onFinish = onFinish,
-                  completionError = hostState.completionError,
-                  isCompleting = hostState.isCompleting,
-                  onClearCompletionError = onClearCompletionError,
-                  onTelemetry = { telemetryLabel = it }
-                )
-              }
-            }
-          }
-        }
-      }
-    }
+            3 -> OnboardingToolchainScreen(
+              setupViewModel = setupViewModel,
+              initialOptions = selectedToolchainOptions,
+              errorMessage = sdkmanError,
+              onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
+              onNext = { options ->
+                selectedToolchainOptions = options
+                scope.launch {
+                  if (onToolchainOptionsConfirmed(options)) {
+                    pagerState.animateScrollToPage(4)
+                  }
+                }
+  },
+              onTelemetry = { telemetryLabel = it }
+            )
+            else -> OnboardingInstallScreen(
+              setupViewModel = setupViewModel,
+              options = selectedToolchainOptions,
+              rootfsSummary = rootfsSummary,
+              rootfsReady = rootfsState.rootfsReady,
+              terminalViewModel = terminalViewModel,
+              onPrevious = { scope.launch { pagerState.animateScrollToPage(3) } },
+              onFinish = onFinish,
+              completionError = hostState.completionError,
+              isCompleting = hostState.isCompleting,
+              onClearCompletionError = onClearCompletionError,
+              onTelemetry = { telemetryLabel = it }
+            )
+  }
+  }
+  }
+  }
+  }
+  }
 }
 private fun OnboardingToolchainSelection.toToolchainInstallOptions() =
   ToolchainInstallOptions(
