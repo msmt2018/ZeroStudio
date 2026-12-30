@@ -71,6 +71,10 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   protected val activityPermissions: ComposeActivityPermissionCoordinator
     get() = permissionCoordinatorDelegate.value
 
+  /** StateFlow exposing the process Application event domain owned by ApplicationEventRuntime. */
+  protected val applicationEventDomain: StateFlow<EventDomain?>
+    get() = eventCoordinator.applicationDomain
+
   /** StateFlow exposing Pending, Ready, Failed and Closed Activity event-domain states. */
   protected val activityEventState: StateFlow<ComposeActivityEventState>
     get() = eventCoordinator.state
@@ -107,6 +111,12 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   /** Registers an idempotent cleanup action for an Activity-bound platform resource. */
   protected fun registerActivityCleanup(cleanup: () -> Unit): Closeable =
     activityResources.register(cleanup)
+
+  /** Waits for the shared Application domain; this Activity never closes it. */
+  protected suspend fun awaitApplicationEventDomain(): EventDomain =
+    checkNotNull(eventCoordinator.awaitApplicationDomain()) {
+      "Application event domain is no longer available"
+    }
 
   /** Waits until this Activity's child event domain is ready. */
   protected suspend fun awaitActivityEventDomain(): EventDomain =
