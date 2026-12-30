@@ -8,6 +8,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -104,7 +105,7 @@ fun ActionMenuBar(
         state = state.closeDeepestOrMenu()
     }
 
-    Row(modifier = modifier.focusGroup()) {
+    Row(modifier = modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(style.menuSpacing)) {
         orderedMenus.forEach { menu ->
             val menuStyle = menu.style ?: style
             val interaction = remember(menu.id) { MutableInteractionSource() }
@@ -178,7 +179,7 @@ fun ActionMenuBar(
                             } else {
                                 menuStyle.triggerContainer ?: androidx.compose.ui.graphics.Color.Transparent
                             },
-                            shape = RoundedCornerShape(menuStyle.triggerMinHeight / 2),
+                            shape = RoundedCornerShape(menuStyle.triggerCornerRadius),
                         )
                         .padding(horizontal = menuStyle.triggerHorizontalPadding, vertical = menuStyle.triggerVerticalPadding),
                     style = menuStyle.triggerTextStyle ?: style.triggerTextStyle ?: MaterialTheme.typography.labelLarge,
@@ -366,8 +367,8 @@ private fun CascadingMenuNodes(
                     Text(
                         text = groupTitle,
                         modifier = Modifier.padding(
-                            horizontal = MenuBarGroupHorizontalPadding,
-                            vertical = MenuBarGroupVerticalPadding,
+                            horizontal = style.groupHorizontalPadding,
+                            vertical = style.groupVerticalPadding,
                         ),
                         style = style.groupTextStyle ?: MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
@@ -535,8 +536,8 @@ private fun CascadingMenuNodes(
                 Text(
                     text = node.title,
                     modifier = Modifier.padding(
-                        horizontal = MenuBarGroupHorizontalPadding,
-                        vertical = MenuBarGroupVerticalPadding,
+                        horizontal = style.groupHorizontalPadding,
+                        vertical = style.groupVerticalPadding,
                     ),
                     style = style.groupTextStyle ?: MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
@@ -644,6 +645,3 @@ internal object CascadingPopupPositionProvider : PopupPositionProvider {
         return IntOffset(x, y)
     }
 }
-
-private val MenuBarGroupHorizontalPadding = androidx.compose.ui.unit.Dp(16f)
-private val MenuBarGroupVerticalPadding = androidx.compose.ui.unit.Dp(6f)
