@@ -208,13 +208,8 @@ class ChrootBackend(
     }
 
     private fun resolveGuestCommand(rootfs: File, supplied: List<String>): List<String> {
-        val shellCandidates = if (supplied.isNotEmpty()) {
-            // Deployment commands are POSIX scripts, not interactive login sessions.
-            listOf("/bin/sh", "/usr/bin/sh", "/bin/bash", "/usr/bin/bash")
-        } else {
-            listOf("/bin/bash", "/usr/bin/bash", "/bin/sh", "/usr/bin/sh")
-        }
-        val shell = shellCandidates.firstOrNull { File(rootfs, it.removePrefix("/")).canExecute() }
+        val shell = listOf("/bin/sh", "/usr/bin/sh", "/bin/bash", "/usr/bin/bash")
+            .firstOrNull { File(rootfs, it.removePrefix("/")).canExecute() }
             ?: throw TerminalBackendException.InvalidRootfs("Rootfs has no executable guest shell")
         if (supplied.isNotEmpty()) {
             val executable = supplied.first()
@@ -233,8 +228,9 @@ class ChrootBackend(
             "exec " + supplied.joinToString(" ", transform = ::shellQuote)
         } else null
         val bootstrap = GuestShellBootstrap.buildInteractiveOrCommand(explicitExecLine)
-        val shellFlag = if (supplied.isEmpty() && shell.endsWith("bash")) "-lc" else "-c"
-        return listOf(shell, shellFlag, bootstrap)
+        // The wrapper is always non-login. The explicit guest command or the
+        // GuestShellBootstrap interactive-shell branch owns login semantics.
+        return listOf(shell, "-c", bootstrap)
     }
 
     private fun createHelperScript(
