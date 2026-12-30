@@ -14,6 +14,14 @@ android {
     buildFeatures {
         compose = true
     }
+    // PRoot is an executable ELF payload named *.so, not a JNI-loaded library.
+    // It must be extracted into ApplicationInfo.nativeLibraryDir so the system
+    // linker can execute it directly; APK-internal mmap packaging is insufficient.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
