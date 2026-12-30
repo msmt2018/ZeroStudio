@@ -104,6 +104,7 @@ fun ActionMenuBar(
 
     Row(modifier = modifier.focusGroup()) {
         orderedMenus.forEach { menu ->
+            val menuStyle = menu.style ?: style
             val interaction = remember(menu.id) { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
             LaunchedEffect(hovered, state.activeMenuId, menu.id) {
@@ -168,13 +169,13 @@ fun ActionMenuBar(
                                 "Collapsed"
                             }
                         }
-                        .heightIn(min = menu.style.triggerMinHeight)
-                        .padding(horizontal = menu.style.triggerHorizontalPadding, vertical = menu.style.triggerVerticalPadding),
-                    style = menu.style.triggerTextStyle ?: style.triggerTextStyle ?: MaterialTheme.typography.labelLarge,
+                        .heightIn(min = menuStyle.triggerMinHeight)
+                        .padding(horizontal = menuStyle.triggerHorizontalPadding, vertical = menuStyle.triggerVerticalPadding),
+                    style = menuStyle.triggerTextStyle ?: style.triggerTextStyle ?: MaterialTheme.typography.labelLarge,
                     color = if (state.activeMenuId == menu.id) {
-                        menu.style.triggerSelectedContent ?: style.triggerSelectedContent ?: MaterialTheme.colorScheme.onSecondaryContainer
+                        menuStyle.triggerSelectedContent ?: style.triggerSelectedContent ?: MaterialTheme.colorScheme.onSecondaryContainer
                     } else {
-                        menu.style.triggerContent ?: style.triggerContent ?: MaterialTheme.colorScheme.onSurface
+                        menuStyle.triggerContent ?: style.triggerContent ?: MaterialTheme.colorScheme.onSurface
                     },
                 )
 
@@ -187,9 +188,9 @@ fun ActionMenuBar(
                             properties = PopupProperties(focusable = true),
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(menu.style.popupCornerRadius),
-                                tonalElevation = menu.style.popupElevation,
-                                shadowElevation = menu.style.popupElevation,
+                                shape = RoundedCornerShape(menuStyle.popupCornerRadius),
+                                tonalElevation = menuStyle.popupElevation,
+                                shadowElevation = menuStyle.popupElevation,
                             ) {
                                 val focusManager = LocalFocusManager.current
                                 LaunchedEffect(menu.id) {
@@ -216,12 +217,12 @@ fun ActionMenuBar(
                                                 }
                                             }
                                         }
-                                        .then(if (menu.style.popupWidth != null) Modifier.width(menu.style.popupWidth) else Modifier.widthIn(min = menu.style.popupMinWidth, max = menu.style.popupMaxWidth))
-                                        .heightIn(max = menu.style.popupMaxHeight)
+                                        .then(if (menuStyle.popupWidth != null) Modifier.width(menuStyle.popupWidth) else Modifier.widthIn(min = menuStyle.popupMinWidth, max = menuStyle.popupMaxWidth))
+                                        .heightIn(max = menuStyle.popupMaxHeight)
                                         .verticalScroll(rememberScrollState())
-                                        .padding(horizontal = menu.style.popupHorizontalPadding, vertical = menu.style.popupVerticalPadding),
+                                        .padding(horizontal = menuStyle.popupHorizontalPadding, vertical = menuStyle.popupVerticalPadding),
                                 ) {
-                                    CompositionLocalProvider(LocalTextStyle provides (menu.style.itemTextStyle ?: style.itemTextStyle ?: MaterialTheme.typography.bodyMedium)) {
+                                    CompositionLocalProvider(LocalTextStyle provides (menuStyle.itemTextStyle ?: style.itemTextStyle ?: MaterialTheme.typography.bodyMedium)) {
                                     header?.invoke(this, menu)
                                     CascadingMenuNodes(
                                         nodes = snapshot.nodes,
@@ -244,7 +245,7 @@ fun ActionMenuBar(
                                         onLoadMore = { nodeId, continuation ->
                                             onLoadMore?.invoke(menu, nodeId, continuation)
                                         },
-                                        style = menu.style,
+                                        style = menuStyle,
                                     )
                                     footer?.invoke(this, menu)
                                     }
