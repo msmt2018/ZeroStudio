@@ -307,6 +307,11 @@ class UprootBackend(
                 "/usr/lib/.uproot/uproot_drv_video.so",
                 required = false,
             ),
+            RuntimeGuestEnvironmentMount(
+                driver,
+                "/usr/lib/dri/uproot_drv_video.so",
+                required = false,
+            ),
         )
     }
 
