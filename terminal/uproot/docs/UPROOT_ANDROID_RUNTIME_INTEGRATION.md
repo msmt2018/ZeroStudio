@@ -8,22 +8,22 @@ The persisted backend id is `uproot`. It is an unprivileged, interactive Rootfs 
 
 ## CLI option contract
 
-The Runtime session API carries uProot options in `backendArguments`, separately from the guest command. The native argument order and option spelling are preserved unless an optional short argument needs normalization.
+The Runtime session API carries uProot options in `backendArguments`, separately from the guest command. The native option set is preserved. Runtime-owned Rootfs/workdir options are verified and removed; short options are normalized only where needed for safe path ownership and value parsing.
 
 | Upstream option family | Runtime behavior |
 | --- | --- |
 | `-r`, `--rootfs` | Runtime owns the selected Rootfs. A caller may repeat the option only when its canonical path equals the selected Rootfs; the duplicate is removed before launch. |
 | `-w`, `--workdir`, `--cwd`, `--pwd` | Runtime owns the guest working directory. A repeated option is accepted only when it resolves to the selected guest directory. |
-| `-b`, `--bind`, `-m`, `--mount` | Passed through unchanged. Android host mappings are appended as additional binds. |
+| `-b`, `--bind`, `-m`, `--mount` | Passed through as bind specifications. Attached and bundled short forms are normalized; Android host mappings are appended as additional binds. |
 | `-0`, `--root-id`, `-i`, `--change-id` | Passed through. Runtime defaults to virtual root identity unless the session explicitly selects a non-root identity. |
 | `-k`, `--kernel-release`, `--hostname` | Passed through. |
-| `-e`, `--env`, `--keep-env` | Passed through; Runtime session environment entries are added as repeatable `--env` values. Host GPU variables remain host-side. |
-| `-l`, `--link2symlink`, `--no-link2symlink`, `--sysvipc`, `--no-sysvipc`, `--kill-on-exit`, `-H`, `-L` | Passed through. Runtime enables `--kill-on-exit` by default to keep child processes within the session lifecycle. |
-| `-p`, `--port`, `--port-offset`, `-n`, `--netcoop`, `--no-host-abstract`, `--pid1` | Passed through. The short optional port and verbosity values are normalized to their long-option equivalent. |
+| `-e`, `--env`, `--keep-env` | Passed through; attached/bundled `-e` is normalized. Runtime session environment entries are added as repeatable `--env` values. Host GPU variables remain host-side. |
+| `-l`, `--link2symlink`, `--no-link2symlink`, `--sysvipc`, `--no-sysvipc`, `--ashmem-memfd`, `--shm-helper`, `--kill-on-exit`, `-H`, `-L` | Passed through. Runtime enables `--kill-on-exit` by default to keep child processes within the session lifecycle. |
+| `-p`, `--port`, `--port-offset`, `-n`, `--netcoop`, `--host-abstract`, `--no-host-abstract`, `--pid1` | Passed through. Short optional port and verbosity values support attached, separate and bundled forms. |
 | `--upper`, `--lower`, `--ephemeral`, `--diff`, `--export-diff` | Passed through for OverlayFS, ephemeral sessions, diff inspection, and diff export. |
 | `--anti-lmkd`, `--oom-adj`, `--fake-ram`, `--hard-ram`, `--fake-cpus`, `--cpu-pin`, `--max-procs`, `--bg`, `--low-prio` | Passed through for resource virtualization and scheduling controls. |
-| `--gpu[=auto|gles|uproot|memfd|turnip|panvk|drm|virgl|venus|off]` | Passed through after ABI/libc asset validation. `off` does not require GPU assets. VDRM modes require the sidecar but do not require the guest EGL ICD. |
-| `--gpu-sock`, `--gpu-lib`, `--gpu-vk-icd` | Passed through. Custom paths are host paths; relative paths resolve against the session working directory and are checked before launch. |
+| `--gpu[=auto|1|on|gles|uproot|memfd|turnip|panvk|drm|vdrm|virgl|venus|off|0|none]` | Passed through after ABI/libc asset validation. `off`, `0` and `none` do not require GPU assets. VDRM modes do not require the guest EGL ICD. |
+| `--gpu-sock`, `--gpu-lib`, `--gpu-vk-icd` | Passed through. `--gpu-sock` alone enables automatic GPU mode and can bypass the sidecar; effective mode follows native option order. `--gpu-lib` and `--gpu-vk-icd` require an active GPU mode. Relative custom paths resolve against the session working directory. |
 | `--no-recvmsg-trap`, `--no-fast-svc`, `-v`, `--verbose`, `-V`, `--version`, `--about`, `-h`, `--help`, `--usage` | Passed through. Help/version options intentionally exit the session after printing their output. |
 
 The `--` delimiter and guest command are owned by Runtime. Supply the guest command through the separate `command` field; Runtime appends exactly one delimiter and then the command. Unknown options fail closed before starting the process. Rootfs/workdir overrides that do not match the session are rejected.
