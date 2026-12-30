@@ -30,6 +30,7 @@ internal fun EditorAppMenuBar(
 
     ActionMenuBarHost(
         registry = menuRuntime.registry,
+        modifier = Modifier.fillMaxWidth(),
         runtime = menuRuntime.runtime,
         owner = menuRuntime.taskOwner,
         context = menuRuntime.context,
