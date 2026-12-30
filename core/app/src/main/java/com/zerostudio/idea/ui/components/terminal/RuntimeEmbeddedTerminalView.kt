@@ -313,7 +313,8 @@ class RuntimeEmbeddedTerminalClient(
         }
         withContext(Dispatchers.IO) {
             inputChannel?.close()
-            inputWriterJob?.join()
+            withTimeoutOrNull(INPUT_DRAIN_TIMEOUT_MILLIS) { inputWriterJob?.join() }
+            inputWriterJob?.cancelAndJoin()
             inputChannel?.let(::discardQueuedInput)
             inputChannel = null
             inputWriterJob = null
