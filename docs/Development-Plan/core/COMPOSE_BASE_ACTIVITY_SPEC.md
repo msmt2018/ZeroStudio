@@ -394,6 +394,7 @@ abstract class ComposeBaseActivity : ComponentActivity() {
 
 - `core/common/src/main/java/com/zerostudio/idea/app/ComposeBaseActivity.kt`
 - `core/common/src/main/java/com/zerostudio/idea/app/ActivityTaskScheduler.kt`
+- `core/common/src/main/java/com/zerostudio/idea/app/ActivityResourceScope.kt`
 - `core/common/src/main/java/com/zerostudio/idea/app/ComposeActivityWindowController.kt`
 - `core/common/src/main/java/com/zerostudio/idea/app/ComposeActivityRoot.kt`
 
