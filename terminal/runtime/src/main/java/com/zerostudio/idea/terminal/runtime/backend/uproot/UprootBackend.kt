@@ -200,9 +200,16 @@ class UprootBackend(
         rootfs: File,
         hostWorkingDirectory: File,
     ) {
-        val gpuOption = options.firstOrNull { it == "--gpu" || it.startsWith("--gpu=") } ?: return
-        if (gpuOption.substringAfter('=', "auto") in GPU_OFF_MODES) return
-        val mode = gpuOption.substringAfter('=', "auto")
+        val mode = effectiveGpuMode(options)
+        if (mode == null) {
+            if (optionValue(options, "--gpu-lib") != null || optionValue(options, "--gpu-vk-icd") != null) {
+                throw TerminalBackendException.InvalidArguments(
+                    "--gpu-lib and --gpu-vk-icd require --gpu or --gpu-sock",
+                )
+            }
+            return
+        }
+        if (mode in GPU_OFF_MODES) return
         if (mode !in GPU_MODES) {
             throw TerminalBackendException.InvalidArguments("Unsupported uProot GPU mode: " + mode)
         }
@@ -262,6 +269,20 @@ class UprootBackend(
         }
     }
 
+    private fun effectiveGpuMode(options: List<String>): String? {
+        var mode: String? = null
+        options.forEach { token ->
+            when {
+                token == "--gpu" -> mode = "auto"
+                token.startsWith("--gpu=") -> mode = token.substringAfter('=')
+                token == "--gpu-sock" || token.startsWith("--gpu-sock=") -> {
+                    if (mode == null || mode in GPU_OFF_MODES) mode = "auto"
+                }
+            }
+        }
+        return mode
+    }
+
     private fun resolveHostOptionPath(path: String, workingDirectory: File): File {
         val candidate = File(path)
         return (if (candidate.isAbsolute) candidate else File(workingDirectory, path)).canonicalFile
@@ -279,8 +300,8 @@ class UprootBackend(
         rootfs: File,
         architecture: String,
     ): List<RuntimeGuestEnvironmentMount> {
-        val gpuOption = options.firstOrNull { it == "--gpu" || it.startsWith("--gpu=") } ?: return emptyList()
-        if (gpuOption.substringAfter('=', "auto") in GPU_OFF_MODES) return emptyList()
+        val mode = effectiveGpuMode(options) ?: return emptyList()
+        if (mode in GPU_OFF_MODES) return emptyList()
         val bionic = isBionicRootfs(rootfs)
         val musl = MUSL_INTERPRETERS.any { File(rootfs, it).exists() }
         val mediaCodecName = when {
