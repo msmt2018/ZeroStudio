@@ -45,6 +45,7 @@ dependencies {
   api(libs.androidx.nav.fragment)
 
   api(libs.androidx.core.ktx)
+  api(libs.androidx.activity.compose)
   api(libs.common.kotlin)
 
 
