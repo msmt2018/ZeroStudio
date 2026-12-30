@@ -37,6 +37,9 @@ class UprootBackend(
         val files = request.appFilesDirectory.canonicalFile
         val rootfs = request.rootfsDirectory.canonicalFile
         val executable = File(native, "libuproot.so").canonicalFile
+        if (executable.parentFile != native) {
+            throw TerminalBackendException.RuntimeUnavailable("uProot executable resolves outside nativeLibraryDir")
+        }
         if (!native.isDirectory || !executable.isFile || !executable.canRead() || !executable.canExecute()) {
             throw TerminalBackendException.RuntimeUnavailable(
                 "Bundled uProot static executable is missing or not executable: " + executable,
@@ -45,7 +48,11 @@ class UprootBackend(
         verifyElfArchitecture(executable, request.architecture)
         val workdir = validateGuestWorkingDirectory(rootfs, request.guestWorkingDirectory)
         val options = UprootArguments.validate(request.arguments, rootfs, workdir)
-        val temp = File(files, "runtime/tmp/uproot/" + request.sessionId).canonicalFile
+        val tempRoot = File(files, "runtime/tmp/uproot").canonicalFile
+        val temp = File(tempRoot, request.sessionId).canonicalFile
+        if (temp.parentFile != tempRoot) {
+            throw TerminalBackendException.InvalidArguments("uProot session id escapes its private temp directory")
+        }
         if (temp.exists() && !temp.deleteRecursively()) {
             throw TerminalBackendException.RuntimeUnavailable("Unable to reset uProot temp directory: " + temp)
         }
@@ -156,6 +163,10 @@ class UprootBackend(
         }
 
         val target = File(rootfs, guest.removePrefix("/"))
+        val canonicalTarget = target.canonicalFile
+        if (canonicalTarget != rootfs && !canonicalTarget.path.startsWith(rootfs.path + File.separator)) {
+            throw TerminalBackendException.InvalidRootfs("uProot bind destination escapes Rootfs: " + guest)
+        }
         val parent = if (source.isDirectory) target else target.parentFile
         if (parent == null || (!parent.exists() && !parent.mkdirs() && !parent.isDirectory)) {
             if (mount.required) throw TerminalBackendException.InvalidRootfs("Cannot prepare bind target: " + guest)
