@@ -85,9 +85,27 @@ class ActivityTaskScheduler internal constructor(
   fun launchStarted(
     start: CoroutineStart = CoroutineStart.DEFAULT,
     block: suspend CoroutineScope.() -> Unit,
-  ): Job = scope.launch(start = start) {
-    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-      block(this)
+  ): Job = launchAtLeast(Lifecycle.State.STARTED, start, block)
+
+  /** Runs [block] only while the Activity is RESUMED. */
+  fun launchResumed(
+    start: CoroutineStart = CoroutineStart.DEFAULT,
+    block: suspend CoroutineScope.() -> Unit,
+  ): Job = launchAtLeast(Lifecycle.State.RESUMED, start, block)
+
+  /** Runs [block] while the Activity is at least in [state]. */
+  fun launchAtLeast(
+    state: Lifecycle.State,
+    start: CoroutineStart = CoroutineStart.DEFAULT,
+    block: suspend CoroutineScope.() -> Unit,
+  ): Job {
+    require(state != Lifecycle.State.INITIALIZED && state != Lifecycle.State.DESTROYED) {
+      "repeatOnLifecycle requires a state between CREATED and RESUMED"
+    }
+    return scope.launch(start = start) {
+      lifecycle.repeatOnLifecycle(state) {
+        block(this)
+      }
     }
   }
 
