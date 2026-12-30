@@ -197,6 +197,7 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
     inputs.file(providers.provider { resolveAndroidNdk().resolve("source.properties") })
     inputs.property("androidApi", uprootAndroidApi)
     inputs.property("ndkVersion", uprootNdkVersion)
+    inputs.property("gpuCrossCompiler", "ziglang-0.13.0")
     outputDirectory.set(generatedUprootJniLibs)
 
     doLast {
