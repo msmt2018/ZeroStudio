@@ -267,12 +267,12 @@ internal object UprootArguments {
         "--root-id", "--link2symlink", "--no-link2symlink", "--sysvipc", "--no-sysvipc",
         "--ashmem-memfd", "--shm-helper", "--kill-on-exit", "--pid1", "--no-recvmsg-trap",
         "--no-fast-svc", "--keep-env", "--no-host-abstract", "--host-abstract", "--netcoop",
-        "--ephemeral", "--diff", "--anti-lmkd", "--bg", "--low-prio",
+        "--ephemeral", "--diff", "--anti-lmkd", "--bg", "--low-prio", "--version", "--about", "--help", "--usage",
     )
     private val values = setOf(
         "--change-id", "--kernel-release", "--hostname", "--env", "--port-offset", "--upper",
         "--lower", "--export-diff", "--oom-adj", "--fake-ram", "--hard-ram", "--fake-cpus",
-        "--cpu-pin", "--max-procs", "--gpu-sock", "--gpu-lib", "--gpu-vk-icd",
+        "--cpu-pin", "--max-procs", "--gpu-sock", "--gpu-lib", "--gpu-vk-icd", "--bind", "--mount",
     )
     private val optional = setOf("--port", "--verbose", "--gpu")
     private val shortValues = setOf('b', 'm', 'k', 'i', 'e')
@@ -305,6 +305,9 @@ internal object UprootArguments {
                         if (token == "--verbose" && index + 1 < input.size &&
                             input[index + 1].toIntOrNull() != null
                         ) index++
+                        if (token == "--port" && index + 1 < input.size &&
+                            input[index + 1].matches(Regex("[0-9]+:[0-9]+"))
+                        ) index++
                     }
                     else -> throw TerminalBackendException.InvalidArguments("Unsupported uProot option: " + token)
                 }
@@ -326,6 +329,23 @@ internal object UprootArguments {
                         }
                         index++
                     }
+                    break
+                }
+                if (option == 'p') {
+                    if (cursor == token.lastIndex && index + 1 < input.size &&
+                        input[index + 1].matches(Regex("[0-9]+:[0-9]+"))
+                    ) index++
+                    break
+                }
+                if (option == 'v') {
+                    val attached = token.substring(cursor + 1)
+                    if (attached.isNotEmpty()) {
+                        require(attached.toIntOrNull() != null) { "Invalid -v verbosity level: " + attached }
+                        break
+                    }
+                    if (cursor == token.lastIndex && index + 1 < input.size &&
+                        input[index + 1].toIntOrNull() != null
+                    ) index++
                     break
                 }
                 require(option in shortFlags) { "Unsupported uProot short option: -" + option }
