@@ -191,7 +191,10 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
     description = "Builds uProot static ELF executables for Android ABIs using the installed NDK and the upstream Makefile."
 
     inputs.files(fileTree("src/main/cpp") {
-        exclude("uproot", "prebuilt/**", "**/*.o", "**/*.d", "**/*.a")
+        exclude(
+            "uproot", "prebuilt/**", "**/*.o", "**/*.d", "**/*.a",
+            "gpu/uproot-gpud", "gpu/*.so", "gpu/*.so.*", "gpu/tests/test_tahap1_transport",
+        )
     }).withPropertyName("uprootSourceAndMakefiles")
         .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
     inputs.file(providers.provider { resolveAndroidNdk().resolve("source.properties") })
