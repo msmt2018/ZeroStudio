@@ -411,6 +411,6 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 - Activity Result 与 Back callback 提供统一注册入口，具体业务契约仍由子类声明。
 - `onBeforeSuperOnCreate`、`onComposeHostCreated` 与 `onActivityResumed` 是唯一允许子类接入对应生命周期阶段的受控 Hook；生命周期入口本身保持 final，避免子类绕过统一资源和状态刷新。
 - 新基类当前属于第一阶段基础宿主实现；在构建、测试和设备验证完成前，不应把尚未实现的 Insets/IME 控制器、Locale 策略、权限协调、对比度审计或完整诊断能力视为已交付。
-- MainActivity 和其他现有 Activity 的迁移必须在基类回归验证后逐个进行；不得一次性删除旧基类或破坏仍依赖 View 的 Activity。
+- MainActivity 与 SdkManagerActivity 已迁移到 ComposeBaseActivity；其他现有 Activity 仍须在逐项审计其 View/Compose、Window、Insets、主题和生命周期职责后迁移。迁移期间保留 Deprecated 的 EdgeToEdgeIDEActivity，确保未迁移 View Activity 可继续构建。
 
 **变更规则：** 新增或调整 BaseActivity 的公共职责、主题优先级、窗口策略和状态来源时，必须同步更新本文。不得通过在各个 Activity 复制逻辑绕过公共架构。
