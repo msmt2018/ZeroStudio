@@ -454,8 +454,8 @@ abstract class BaseEditorActivity :
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    WindowCompat.enableEdgeToEdge(window)
 
     ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { _, insets ->
       handleWindowInsets(insets)
