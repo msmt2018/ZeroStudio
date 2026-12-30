@@ -4,10 +4,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
- * Per-menu presentation contract. Every value is overridable by a menu contribution;
- * null colors and text styles inherit from the active Material theme.
+ * Complete immutable presentation profile for one Actions menu surface.
+ *
+ * A host supplies the baseline profile. A menu may either replace that profile with [style]
+ * or provide [ActionMenuBarStyleOverride] to override only selected tokens.
  */
 data class ActionMenuBarStyle(
     val triggerHorizontalPadding: Dp = 8.dp,
@@ -71,21 +74,117 @@ data class ActionMenuBarStyle(
     }
 
     companion object {
+        /**
+         * Compact IDE menu profile. These are conservative defaults, not HTML prototype
+         * measurements; a product host should replace them with its measured design tokens.
+         */
         val Compact = ActionMenuBarStyle(
-            triggerHorizontalPadding = 8.dp,
-            triggerVerticalPadding = 2.dp,
-            triggerMinHeight = 30.dp,
-            triggerCornerRadius = 8.dp,
-            menuSpacing = 2.dp,
-            popupWidth = 292.dp,
-            popupMinWidth = 248.dp,
-            popupMaxWidth = 320.dp,
-            popupMaxHeight = 440.dp,
-            popupCornerRadius = 12.dp,
-            itemMinHeight = 48.dp,
-            itemHorizontalPadding = 16.dp,
+            triggerHorizontalPadding = 7.dp,
+            triggerVerticalPadding = 1.dp,
+            triggerMinHeight = 28.dp,
+            triggerCornerRadius = 6.dp,
+            menuSpacing = 1.dp,
+            triggerTextStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp),
+            popupWidth = 248.dp,
+            popupMinWidth = 224.dp,
+            popupMaxWidth = 280.dp,
+            popupMaxHeight = 360.dp,
+            popupVerticalPadding = 3.dp,
+            popupCornerRadius = 8.dp,
+            popupElevation = 4.dp,
+            itemMinHeight = 36.dp,
+            itemHorizontalPadding = 12.dp,
+            itemVerticalPadding = 2.dp,
+            itemTextStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+            secondaryTextStyle = TextStyle(fontSize = 11.sp, lineHeight = 14.sp),
+            groupTextStyle = TextStyle(fontSize = 11.sp, lineHeight = 14.sp),
+            iconSize = 16.dp,
+            iconTextSpacing = 8.dp,
+            groupHorizontalPadding = 12.dp,
+            groupVerticalPadding = 4.dp,
         )
 
         val Default = ActionMenuBarStyle()
     }
+}
+
+/**
+ * Sparse per-menu override. Null means inherit the corresponding host/profile token.
+ *
+ * TextStyle and Color remain Compose-layer values; Actions Core stays UI-framework independent.
+ */
+data class ActionMenuBarStyleOverride(
+    val triggerHorizontalPadding: Dp? = null,
+    val triggerVerticalPadding: Dp? = null,
+    val triggerMinHeight: Dp? = null,
+    val triggerCornerRadius: Dp? = null,
+    val menuSpacing: Dp? = null,
+    val triggerTextStyle: TextStyle? = null,
+    val triggerSelectedContainer: Color? = null,
+    val triggerSelectedContent: Color? = null,
+    val triggerContainer: Color? = null,
+    val triggerContent: Color? = null,
+    val popupContainerColor: Color? = null,
+    val popupContentColor: Color? = null,
+    val itemContentColor: Color? = null,
+    val secondaryContentColor: Color? = null,
+    val dividerColor: Color? = null,
+    val groupContentColor: Color? = null,
+    val popupWidth: Dp? = null,
+    val popupMinWidth: Dp? = null,
+    val popupMaxWidth: Dp? = null,
+    val popupMaxHeight: Dp? = null,
+    val popupHorizontalPadding: Dp? = null,
+    val popupVerticalPadding: Dp? = null,
+    val popupCornerRadius: Dp? = null,
+    val popupElevation: Dp? = null,
+    val itemMinHeight: Dp? = null,
+    val itemHorizontalPadding: Dp? = null,
+    val itemVerticalPadding: Dp? = null,
+    val itemTextStyle: TextStyle? = null,
+    val secondaryTextStyle: TextStyle? = null,
+    val groupTextStyle: TextStyle? = null,
+    val dividerThickness: Dp? = null,
+    val iconSize: Dp? = null,
+    val iconTextSpacing: Dp? = null,
+    val groupHorizontalPadding: Dp? = null,
+    val groupVerticalPadding: Dp? = null,
+) {
+    fun applyTo(base: ActionMenuBarStyle): ActionMenuBarStyle = ActionMenuBarStyle(
+        triggerHorizontalPadding = triggerHorizontalPadding ?: base.triggerHorizontalPadding,
+        triggerVerticalPadding = triggerVerticalPadding ?: base.triggerVerticalPadding,
+        triggerMinHeight = triggerMinHeight ?: base.triggerMinHeight,
+        triggerCornerRadius = triggerCornerRadius ?: base.triggerCornerRadius,
+        menuSpacing = menuSpacing ?: base.menuSpacing,
+        triggerTextStyle = triggerTextStyle ?: base.triggerTextStyle,
+        triggerSelectedContainer = triggerSelectedContainer ?: base.triggerSelectedContainer,
+        triggerSelectedContent = triggerSelectedContent ?: base.triggerSelectedContent,
+        triggerContainer = triggerContainer ?: base.triggerContainer,
+        triggerContent = triggerContent ?: base.triggerContent,
+        popupContainerColor = popupContainerColor ?: base.popupContainerColor,
+        popupContentColor = popupContentColor ?: base.popupContentColor,
+        itemContentColor = itemContentColor ?: base.itemContentColor,
+        secondaryContentColor = secondaryContentColor ?: base.secondaryContentColor,
+        dividerColor = dividerColor ?: base.dividerColor,
+        groupContentColor = groupContentColor ?: base.groupContentColor,
+        popupWidth = popupWidth ?: base.popupWidth,
+        popupMinWidth = popupMinWidth ?: base.popupMinWidth,
+        popupMaxWidth = popupMaxWidth ?: base.popupMaxWidth,
+        popupMaxHeight = popupMaxHeight ?: base.popupMaxHeight,
+        popupHorizontalPadding = popupHorizontalPadding ?: base.popupHorizontalPadding,
+        popupVerticalPadding = popupVerticalPadding ?: base.popupVerticalPadding,
+        popupCornerRadius = popupCornerRadius ?: base.popupCornerRadius,
+        popupElevation = popupElevation ?: base.popupElevation,
+        itemMinHeight = itemMinHeight ?: base.itemMinHeight,
+        itemHorizontalPadding = itemHorizontalPadding ?: base.itemHorizontalPadding,
+        itemVerticalPadding = itemVerticalPadding ?: base.itemVerticalPadding,
+        itemTextStyle = itemTextStyle ?: base.itemTextStyle,
+        secondaryTextStyle = secondaryTextStyle ?: base.secondaryTextStyle,
+        groupTextStyle = groupTextStyle ?: base.groupTextStyle,
+        dividerThickness = dividerThickness ?: base.dividerThickness,
+        iconSize = iconSize ?: base.iconSize,
+        iconTextSpacing = iconTextSpacing ?: base.iconTextSpacing,
+        groupHorizontalPadding = groupHorizontalPadding ?: base.groupHorizontalPadding,
+        groupVerticalPadding = groupVerticalPadding ?: base.groupVerticalPadding,
+    )
 }
