@@ -44,7 +44,7 @@ class ActivityResourceScope : Closeable {
   override fun close() {
     val owned = synchronized(lock) {
       if (!closed.compareAndSet(false, true)) return
-      resources.asReversed().also { resources.clear() }
+      resources.asReversed().toList().also { resources.clear() }
     }
 
     var failure: Throwable? = null
