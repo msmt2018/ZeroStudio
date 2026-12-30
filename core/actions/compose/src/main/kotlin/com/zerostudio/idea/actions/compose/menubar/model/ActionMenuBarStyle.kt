@@ -22,6 +22,8 @@ data class ActionMenuBarStyle(
     val triggerContent: Color? = null,
     val popupContainerColor: Color? = null,
     val popupContentColor: Color? = null,
+    val itemContentColor: Color? = null,
+    val secondaryContentColor: Color? = null,
     val dividerColor: Color? = null,
     val groupContentColor: Color? = null,
     val popupWidth: Dp? = null,
