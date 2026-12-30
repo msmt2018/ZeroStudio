@@ -1,10 +1,10 @@
 package com.zerostudio.idea.common.compose.theme.deviceconnection
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 
 private val LocalDeviceConnectionColors = staticCompositionLocalOf<DeviceConnectionColors> {
@@ -12,30 +12,34 @@ private val LocalDeviceConnectionColors = staticCompositionLocalOf<DeviceConnect
 }
 
 /**
- * 设备连接页专属主题。
+ * Feature-level semantic colors derived from the active ZeroStudio Material 3 theme.
  *
- * - 强制深色科技感配色
- * - 通过 [LocalDeviceConnectionColors] 暴露 [DeviceConnectionColors]
- * - 同时覆盖 Material3 colorScheme，让卡片/按钮等 M3 组件也能拿到深色基调
+ * This adapter does not install another MaterialTheme or force dark mode. It maps the shared
+ * application ColorScheme to device-connection-specific roles while retaining stable status and
+ * connection-channel colors.
  */
 @Composable
 fun DeviceConnectionTheme(content: @Composable () -> Unit) {
-    val colors = DeviceConnectionDarkColors
-    val materialColors = darkColorScheme(
-        primary = colors.primary,
-        onPrimary = colors.textPrimary,
-        background = colors.background,
-        onBackground = colors.textPrimary,
-        surface = colors.surfacePanel,
-        onSurface = colors.textPrimary,
-        surfaceVariant = colors.surfaceHighlight,
-        onSurfaceVariant = colors.textSecondary,
-        outline = colors.border,
-        error = colors.statusRed,
-    )
-    CompositionLocalProvider(LocalDeviceConnectionColors provides colors) {
-        MaterialTheme(colorScheme = materialColors, content = content)
+    val scheme = MaterialTheme.colorScheme
+    val colors = remember(scheme) {
+        DeviceConnectionDarkColors.copy(
+            background = scheme.background,
+            surfacePanel = scheme.surfaceContainer,
+            surfaceHighlight = scheme.surfaceContainerHigh,
+            border = scheme.outlineVariant,
+            primary = scheme.primary,
+            primaryGradientStart = scheme.primary,
+            primaryGradientEnd = scheme.tertiary,
+            textPrimary = scheme.onSurface,
+            textSecondary = scheme.onSurfaceVariant,
+            consoleBackground = scheme.surfaceContainerLowest,
+            consoleText = scheme.onSurface,
+            consoleCommand = scheme.tertiary,
+            consolePath = scheme.primary,
+            consoleError = scheme.error,
+        )
     }
+    CompositionLocalProvider(LocalDeviceConnectionColors provides colors, content = content)
 }
 
 val deviceConnectionColors: DeviceConnectionColors
