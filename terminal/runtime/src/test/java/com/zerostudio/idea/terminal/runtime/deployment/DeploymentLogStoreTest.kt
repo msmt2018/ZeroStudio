@@ -60,6 +60,35 @@ class DeploymentLogStoreTest {
     }
 
     @Test
+    fun preservesFullProotBootstrapFailureTail() {
+        val detail = buildString {
+            append("Rootfs bootstrap via proot failed (exit 1):\\n")
+            repeat(12 * 1024) { index ->
+                append("bootstrap-output-")
+                append(index)
+                append('\\n')
+            }
+            append("E: Unable to locate package ubuntu-keyring")
+        }
+
+        store.append(
+            event(
+                taskId = "task-bootstrap",
+                sequence = 1L,
+                phase = DeploymentPhase.FAILED,
+                level = DeploymentLogLevel.ERROR,
+                message = detail,
+            ),
+        )
+
+        assertEquals(detail, store.read("task-bootstrap").single().message)
+        assertEquals(
+            "[FAILED] [ERROR] $detail",
+            store.readLines("task-bootstrap").single(),
+        )
+    }
+
+    @Test
     fun isolatesEventsByDeploymentTaskId() {
         store.append(event(taskId = "task-a", sequence = 1L, message = "first task"))
         store.append(event(taskId = "task-b", sequence = 1L, message = "second task"))
