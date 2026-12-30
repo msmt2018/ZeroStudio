@@ -62,7 +62,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,8 +87,7 @@ import com.zerostudio.idea.fragments.editor.components.FrostedIconButton
 import com.zerostudio.idea.fragments.editor.components.FrostedText
 import com.zerostudio.idea.fragments.editor.components.FrostedToggleIconButton
 import com.zerostudio.idea.ui.SymbolInputVisibilityManager
-import com.zerostudio.idea.ui.compose.ProvideDarkMode
-import com.zerostudio.webpreview.backend.BackendRuntime
+import import com.zerostudio.webpreview.backend.BackendRuntime
 import com.zerostudio.webpreview.backend.RuntimeSession
 import com.zerostudio.webpreview.backend.TermuxBackendRuntime
 import com.zerostudio.webpreview.device.DevicePresets
@@ -184,16 +182,14 @@ class WebPreviewFragment : Fragment() {
         return ComposeView(ctx).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                MaterialTheme {
-                    ProvideDarkMode {
-                        WebPreviewScreen(
+                ZeroStudioAppTheme {
+                    WebPreviewScreen(
                             state = state,
                             filePath = path,
                             devToolsBridge = bridge,
                             backendRuntime = runtime,
                             onBackendSessionChange = { session -> backendSession = session },
                         )
-                    }
                 }
             }
         }
