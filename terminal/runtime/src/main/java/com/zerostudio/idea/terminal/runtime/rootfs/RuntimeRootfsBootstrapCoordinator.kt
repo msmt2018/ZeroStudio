@@ -201,7 +201,9 @@ class RuntimeRootfsBootstrapCoordinator(
 
     private fun execute(plan: BackendLaunchPlan, onOutput: (String) -> Unit) {
         val rootfsArgumentIndex = plan.arguments.indexOf("-r")
-        val rootfsArgument = plan.arguments.getOrNull(rootfsArgumentIndex + 1)
+        val rootfsArgument = if (rootfsArgumentIndex >= 0) {
+            plan.arguments.getOrNull(rootfsArgumentIndex + 1)
+        } else null
         val shellFlagIndex = plan.arguments.indexOfFirst { it == "-c" || it == "-lc" }
         val guestShell = plan.arguments.getOrNull(shellFlagIndex - 1) ?: "<backend-defined>"
         onOutput(
