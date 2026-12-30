@@ -24,18 +24,18 @@ import androidx.fragment.app.Fragment
 import com.zerostudio.idea.R
 import com.zerostudio.idea.actions.ActionData
 import com.zerostudio.idea.actions.requireContext
-import com.zerostudio.idea.activities.PreferencesActivity
+import com.zerostudio.idea.activities.SettingActivity
 import kotlin.reflect.KClass
 
 /**
- * A sidebar action to navigate the user to IDE Preferences.
+ * A sidebar action to navigate the user to IDE Settings.
  *
  * @author Akash Yadav
  */
-class PreferencesSidebarAction(context: Context, override val order: Int) :
+class SettingsSidebarAction(context: Context, override val order: Int) :
     AbstractSidebarAction() {
 
-  override val id: String = "ide.editor.sidebar.preferences"
+  override val id: String = "ide.editor.sidebar.settings"
 
   // TODO : Should we show the preferences in the sidebar itself?
   override val fragmentClass: KClass<out Fragment>? = null
@@ -47,6 +47,6 @@ class PreferencesSidebarAction(context: Context, override val order: Int) :
 
   override suspend fun execAction(data: ActionData): Any {
     val context = data.requireContext()
-    return context.startActivity(Intent(context, PreferencesActivity::class.java))
+    return context.startActivity(Intent(context, SettingActivity::class.java))
   }
 }
