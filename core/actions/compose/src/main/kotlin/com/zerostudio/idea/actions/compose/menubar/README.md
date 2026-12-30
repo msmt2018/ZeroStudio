@@ -16,6 +16,20 @@ It does not define a second action registry, handler system, or execution lifecy
 - Compose-only auxiliary entries provide text, status, editable text fields and custom content
   without adding UI callbacks or Composable values to Actions Core.
 
+## Presentation contract
+
+Each menu can override `ActionMenuBarStyle`; otherwise the host-level style is inherited.
+The style controls trigger spacing, minimum height, typography and colors, popup width bounds,
+maximum height, corner radius, elevation, content padding, item sizing and icon metrics. Null
+colors and text styles inherit from Material 3. The compact Editor App profile uses a fixed
+292 dp popup width (248–320 dp bounds), a 440 dp maximum height, 42 dp menu rows and a 30 dp
+trigger height. Long menus scroll inside the popup instead of expanding beyond the available
+viewport. Root menus remain anchored below their trigger and are clamped to the available window;
+child menus retain independent cascading placement and flip at the window edge.
+
+These values are defaults, not global hard-coded component constants: a host can provide a
+different profile and an individual menu can override it without changing other menu providers.
+
 ## Runtime boundary
 
 `ActionMenuBarHost` observes the registry and creates one existing `ComposeActionHost` binding
