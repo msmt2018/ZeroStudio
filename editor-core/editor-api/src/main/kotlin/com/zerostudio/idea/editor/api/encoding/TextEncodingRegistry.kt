@@ -196,10 +196,11 @@ class CompositeTextEncodingRegistry(
         isUnicode = unicode,
         isStateful = stateful,
       )
+      usableCharsets[id] = charset
     }
 
-    charsetById = usableCharsets.toMap()
-    descriptorById = descriptors.toMap()
+    charsetById = Collections.unmodifiableMap(usableCharsets)
+    descriptorById = Collections.unmodifiableMap(descriptors)
     val mutableNames = linkedMapOf<String, MutableList<TextEncodingDescriptor>>()
     descriptors.values.forEach { descriptor ->
       (descriptor.aliases + descriptor.id.canonicalName).forEach { name ->
@@ -207,7 +208,7 @@ class CompositeTextEncodingRegistry(
       }
     }
     names = mutableNames.mapValues { (_, values) ->
-      values.distinctBy { it.id }.sortedBy { it.id.canonicalName }
+      Collections.unmodifiableList(values.distinctBy { it.id }.sortedBy { it.id.canonicalName })
     }
   }
 

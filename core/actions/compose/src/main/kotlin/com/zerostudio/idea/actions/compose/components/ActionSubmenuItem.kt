@@ -1,12 +1,12 @@
 package com.zerostudio.idea.actions.compose.components
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -33,6 +33,8 @@ fun ActionSubmenuItem(
     node: ResolvedActionTreeNode.Submenu,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    textStyle: TextStyle? = null,
     ancestorsEnabled: Boolean = true,
     enabledOverride: Boolean = true,
     expanded: Boolean = false,
@@ -83,18 +85,10 @@ fun ActionSubmenuItem(
                     else -> false
                 }
             },
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-        text = {
-            Text(
-                node.title,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = MaterialTheme.typography.bodyLarge.fontSize * SUBMENU_CONTENT_SCALE,
-                    lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * SUBMENU_CONTENT_SCALE,
-                ),
-            )
-        },
+        text = { Text(node.title, style = textStyle ?: MaterialTheme.typography.bodyLarge) },
         onClick = onOpen,
         enabled = enabled,
+        contentPadding = contentPadding,
         trailingIcon = trailingContent ?: {
             Text(
                 "›",

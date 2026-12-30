@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.actions.compose.menubar.host.ActionMenuBarHost
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarStyle
 import com.zerostudio.idea.editorcore.app.IdeState
 
 @Composable
@@ -29,9 +30,11 @@ internal fun EditorAppMenuBar(
 
     ActionMenuBarHost(
         registry = menuRuntime.registry,
+        modifier = Modifier.fillMaxWidth(),
         runtime = menuRuntime.runtime,
         owner = menuRuntime.taskOwner,
         context = menuRuntime.context,
+        style = ActionMenuBarStyle.Compact,
     )
 }
 

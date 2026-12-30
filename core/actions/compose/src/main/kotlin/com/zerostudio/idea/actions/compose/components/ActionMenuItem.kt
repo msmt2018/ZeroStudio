@@ -17,6 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +54,14 @@ fun ActionMenuItem(
     node: ResolvedActionTreeNode.Action,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    textStyle: TextStyle? = null,
+    supportingTextStyle: TextStyle? = null,
+    shortcutTextStyle: TextStyle? = null,
+    iconSizeOverride: Dp? = null,
+    iconTextSpacing: Dp = 8.dp,
+    contentColorOverride: Color? = null,
+    secondaryContentColorOverride: Color? = null,
     ancestorsEnabled: Boolean = true,
     surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
     iconContent: ActionIconContent? = null,
@@ -60,6 +71,14 @@ fun ActionMenuItem(
         node = node,
         onClick = onClick,
         modifier = modifier,
+        contentPadding = contentPadding,
+        textStyle = textStyle,
+        supportingTextStyle = supportingTextStyle,
+        shortcutTextStyle = shortcutTextStyle,
+        iconSizeOverride = iconSizeOverride,
+        iconTextSpacing = iconTextSpacing,
+        contentColorOverride = contentColorOverride,
+        secondaryContentColorOverride = secondaryContentColorOverride,
         ancestorsEnabled = ancestorsEnabled,
         surface = surface,
         iconContent = iconContent,
@@ -78,6 +97,14 @@ fun ActionCheckboxMenuItem(
     node: ResolvedActionTreeNode.Action,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    textStyle: TextStyle? = null,
+    supportingTextStyle: TextStyle? = null,
+    shortcutTextStyle: TextStyle? = null,
+    iconSizeOverride: Dp? = null,
+    iconTextSpacing: Dp = 8.dp,
+    contentColorOverride: Color? = null,
+    secondaryContentColorOverride: Color? = null,
     ancestorsEnabled: Boolean = true,
     surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
     iconContent: ActionIconContent? = null,
@@ -90,6 +117,14 @@ fun ActionCheckboxMenuItem(
         node = node,
         onClick = onClick,
         modifier = modifier,
+        contentPadding = contentPadding,
+        textStyle = textStyle,
+        supportingTextStyle = supportingTextStyle,
+        shortcutTextStyle = shortcutTextStyle,
+        iconSizeOverride = iconSizeOverride,
+        iconTextSpacing = iconTextSpacing,
+        contentColorOverride = contentColorOverride,
+        secondaryContentColorOverride = secondaryContentColorOverride,
         ancestorsEnabled = ancestorsEnabled,
         surface = surface,
         iconContent = iconContent,
@@ -104,6 +139,14 @@ fun ActionSwitchMenuItem(
     node: ResolvedActionTreeNode.Action,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    textStyle: TextStyle? = null,
+    supportingTextStyle: TextStyle? = null,
+    shortcutTextStyle: TextStyle? = null,
+    iconSizeOverride: Dp? = null,
+    iconTextSpacing: Dp = 8.dp,
+    contentColorOverride: Color? = null,
+    secondaryContentColorOverride: Color? = null,
     ancestorsEnabled: Boolean = true,
     surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
     iconContent: ActionIconContent? = null,
@@ -116,6 +159,14 @@ fun ActionSwitchMenuItem(
         node = node,
         onClick = onClick,
         modifier = modifier,
+        contentPadding = contentPadding,
+        textStyle = textStyle,
+        supportingTextStyle = supportingTextStyle,
+        shortcutTextStyle = shortcutTextStyle,
+        iconSizeOverride = iconSizeOverride,
+        iconTextSpacing = iconTextSpacing,
+        contentColorOverride = contentColorOverride,
+        secondaryContentColorOverride = secondaryContentColorOverride,
         ancestorsEnabled = ancestorsEnabled,
         surface = surface,
         iconContent = iconContent,
@@ -130,6 +181,14 @@ fun ActionRadioMenuItem(
     node: ResolvedActionTreeNode.Action,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    textStyle: TextStyle? = null,
+    supportingTextStyle: TextStyle? = null,
+    shortcutTextStyle: TextStyle? = null,
+    iconSizeOverride: Dp? = null,
+    iconTextSpacing: Dp = 8.dp,
+    contentColorOverride: Color? = null,
+    secondaryContentColorOverride: Color? = null,
     ancestorsEnabled: Boolean = true,
     surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
     iconContent: ActionIconContent? = null,
@@ -142,6 +201,14 @@ fun ActionRadioMenuItem(
         node = node,
         onClick = onClick,
         modifier = modifier,
+        contentPadding = contentPadding,
+        textStyle = textStyle,
+        supportingTextStyle = supportingTextStyle,
+        shortcutTextStyle = shortcutTextStyle,
+        iconSizeOverride = iconSizeOverride,
+        iconTextSpacing = iconTextSpacing,
+        contentColorOverride = contentColorOverride,
+        secondaryContentColorOverride = secondaryContentColorOverride,
         ancestorsEnabled = ancestorsEnabled,
         surface = surface,
         iconContent = iconContent,
@@ -155,6 +222,14 @@ private fun ActionMenuItemContent(
     node: ResolvedActionTreeNode.Action,
     onClick: () -> Unit,
     modifier: Modifier,
+    contentPadding: PaddingValues,
+    textStyle: TextStyle?,
+    supportingTextStyle: TextStyle?,
+    shortcutTextStyle: TextStyle?,
+    iconSizeOverride: Dp?,
+    iconTextSpacing: Dp,
+    contentColorOverride: Color?,
+    secondaryContentColorOverride: Color?,
     ancestorsEnabled: Boolean,
     surface: ActionSurface,
     iconContent: ActionIconContent?,
@@ -234,23 +309,20 @@ private fun ActionMenuItemContent(
             Column {
                 Text(
                     text = definition.title,
-                    style = compactTextStyle,
+                    style = textStyle ?: style.toTextStyle(),
                     maxLines = style.typography.maxLines,
                     overflow = style.typography.overflow.toComposeOverflow(),
                     color = when {
                         !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                         definition.destructive -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurface
+                        else -> contentColorOverride ?: MaterialTheme.colorScheme.onSurface
                     },
                 )
                 if (!supporting.isNullOrBlank()) {
                     Text(
                         text = supporting,
-                        style = MaterialTheme.typography.bodySmall.copy(
-                            fontSize = MaterialTheme.typography.bodySmall.fontSize * MENU_ITEM_CONTENT_SCALE,
-                            lineHeight = MaterialTheme.typography.bodySmall.lineHeight * MENU_ITEM_CONTENT_SCALE,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = supportingTextStyle ?: MaterialTheme.typography.bodySmall,
+                        color = secondaryContentColorOverride ?: MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (hasProgress && progressStyle == ActionProgressStyle.LINEAR) {
@@ -266,11 +338,12 @@ private fun ActionMenuItemContent(
         },
         onClick = onClick,
         enabled = enabled,
+        contentPadding = contentPadding,
         leadingIcon = if (actionIcon != null && iconContent != null) {
             {
                 iconContent.Content(
                     actionIcon,
-                    Modifier.size(style.layout.iconSizeDp.dp * MENU_ITEM_CONTENT_SCALE),
+                    Modifier.size(iconSizeOverride ?: style.layout.iconSizeDp.dp),
                     null,
                 )
             }
@@ -280,7 +353,7 @@ private fun ActionMenuItemContent(
         ) {
             {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(iconTextSpacing),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     when (selectionKind) {
@@ -331,11 +404,8 @@ private fun ActionMenuItemContent(
                     shortcut?.let {
                         Text(
                             text = it,
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontSize = MaterialTheme.typography.labelMedium.fontSize * MENU_ITEM_CONTENT_SCALE,
-                                lineHeight = MaterialTheme.typography.labelMedium.lineHeight * MENU_ITEM_CONTENT_SCALE,
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = shortcutTextStyle ?: MaterialTheme.typography.labelMedium,
+                            color = secondaryContentColorOverride ?: MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
