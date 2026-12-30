@@ -256,6 +256,7 @@ class RuntimeRootfsBootstrapCoordinator(
             }
         }, "rootfs-bootstrap-output").apply { isDaemon = true }
 
+        var primaryFailure: Throwable? = null
         try {
             process.outputStream.close()
             reader.start()
@@ -264,11 +265,6 @@ class RuntimeRootfsBootstrapCoordinator(
                 if (Thread.currentThread().isInterrupted) throw InterruptedException("Rootfs bootstrap was cancelled")
                 if (process.waitFor(WAIT_POLL_MILLIS, TimeUnit.MILLISECONDS)) break
                 if (System.nanoTime() >= deadline) {
-                    process.destroy()
-                    if (!process.waitFor(TERMINATE_GRACE_MILLIS, TimeUnit.MILLISECONDS)) {
-                        process.destroyForcibly()
-                        process.waitFor(TERMINATE_GRACE_MILLIS, TimeUnit.MILLISECONDS)
-                    }
                     throw IllegalStateException("Rootfs bootstrap timed out after 45 minutes")
                 }
             }
@@ -296,18 +292,76 @@ class RuntimeRootfsBootstrapCoordinator(
                 )
             }
             onOutput("[bootstrap] guest process exited successfully (exit 0)")
-        } catch (interrupted: InterruptedException) {
-            process.destroy()
-            if (!process.waitFor(TERMINATE_GRACE_MILLIS, TimeUnit.MILLISECONDS)) process.destroyForcibly()
-            Thread.currentThread().interrupt()
-            throw interrupted
+        } catch (error: Throwable) {
+            primaryFailure = error
+            throw error
         } finally {
-            if (process.isAlive) process.destroyForcibly()
-            runCatching { reader.join(READER_JOIN_MILLIS) }
-            runCatching { process.inputStream.close() }
-            runCatching { process.outputStream.close() }
-            runCatching { process.errorStream.close() }
-            plan.cleanupResources()
+            var cleanupFailure: Throwable? = null
+            var interruptedDuringCleanup = Thread.interrupted()
+            try {
+                if (process.isAlive) {
+                    process.destroy()
+                    var stopped = try {
+                        process.waitFor(TERMINATE_GRACE_MILLIS, TimeUnit.MILLISECONDS)
+                    } catch (_: InterruptedException) {
+                        interruptedDuringCleanup = true
+                        false
+                    }
+                    if (!stopped) {
+                        process.destroyForcibly()
+                        stopped = try {
+                            process.waitFor(TERMINATE_GRACE_MILLIS, TimeUnit.MILLISECONDS)
+                        } catch (_: InterruptedException) {
+                            interruptedDuringCleanup = true
+                            false
+                        }
+                    }
+                    check(stopped) {
+                        "Unable to confirm Rootfs bootstrap backend process termination; backend resources were retained"
+                    }
+                }
+            } catch (error: Throwable) {
+                cleanupFailure = error
+            }
+            try {
+                runCatching { process.inputStream.close() }
+                runCatching { process.outputStream.close() }
+                runCatching { process.errorStream.close() }
+                if (reader.isAlive) {
+                    try {
+                        reader.join(READER_JOIN_MILLIS)
+                    } catch (_: InterruptedException) {
+                        interruptedDuringCleanup = true
+                    }
+                }
+                if (reader.isAlive) {
+                    runCatching { process.inputStream.close() }
+                    try {
+                        reader.join(READER_JOIN_MILLIS)
+                    } catch (_: InterruptedException) {
+                        interruptedDuringCleanup = true
+                    }
+                }
+            } catch (error: Throwable) {
+                if (cleanupFailure == null) cleanupFailure = error else cleanupFailure.addSuppressed(error)
+            }
+            if (process.isAlive) {
+                val error = IllegalStateException(
+                    "Rootfs bootstrap backend is still alive; refusing to delete its temporary runtime resources",
+                )
+                if (cleanupFailure == null) cleanupFailure = error else cleanupFailure.addSuppressed(error)
+            } else {
+                try {
+                    plan.cleanupResources()
+                } catch (error: Throwable) {
+                    if (cleanupFailure == null) cleanupFailure = error else cleanupFailure.addSuppressed(error)
+                }
+            }
+            if (primaryFailure is InterruptedException) interruptedDuringCleanup = true
+            if (interruptedDuringCleanup) Thread.currentThread().interrupt()
+            cleanupFailure?.let { cleanupError ->
+                if (primaryFailure != null) primaryFailure.addSuppressed(cleanupError) else throw cleanupError
+            }
         }
     }
 
