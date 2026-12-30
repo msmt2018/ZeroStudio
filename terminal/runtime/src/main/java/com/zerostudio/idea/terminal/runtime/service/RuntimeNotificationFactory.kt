@@ -43,10 +43,16 @@ internal object RuntimeNotificationFactory {
                 ?.getString(NOTIFICATION_ACTIVITY_META_DATA)
                 ?.takeIf(String::isNotBlank)
         }.getOrNull()
-        val targetActivity = configuredActivity ?: "com.zerostudio.idea.activities.OnboardingActivity"
+        val isDeployment = channelId == DEPLOYMENT_CHANNEL_ID
+        val defaultActivity = if (isDeployment) {
+            "com.zerostudio.idea.activities.MainActivity"
+        } else {
+            "com.zerostudio.idea.activities.TerminalRuntimeActivity"
+        }
+        val targetActivity = configuredActivity ?: defaultActivity
         val action = when {
-            configuredActivity == null -> "com.zerostudio.idea.action.OPEN_ONBOARDING"
-            channelId == DEPLOYMENT_CHANNEL_ID -> "com.zerostudio.idea.action.OPEN_DEPLOYMENT"
+            isDeployment && configuredActivity == null -> "com.zerostudio.idea.action.OPEN_ONBOARDING"
+            isDeployment -> "com.zerostudio.idea.action.OPEN_DEPLOYMENT"
             else -> "com.zerostudio.idea.action.OPEN_TERMINAL"
         }
         val contentIntent = PendingIntent.getActivity(
@@ -55,7 +61,7 @@ internal object RuntimeNotificationFactory {
             Intent().apply {
                 component = ComponentName(context.packageName, targetActivity)
                 this.action = action
-                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
