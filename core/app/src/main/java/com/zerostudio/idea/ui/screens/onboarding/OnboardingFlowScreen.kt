@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.zerostudio.idea.common.compose.components.rememberZeroStudioHazeState
+import com.zerostudio.idea.app.ComposeActivitySpecialAccessCoordinator
 import com.zerostudio.idea.common.compose.adaptive.ZeroStudioContentWidth
 import com.zerostudio.idea.common.compose.components.LiquidGlassLevel
 import com.zerostudio.idea.common.compose.components.LiquidGlassSurface
@@ -59,7 +60,8 @@ fun OnboardingFlowScreen(
   onClearCompletionError: () -> Unit,
   onStepChanged: (String) -> Unit,
   onStepCompleted: (String) -> Unit,
-  onToolchainOptionsConfirmed: suspend (ToolchainInstallOptions) -> Boolean
+  onToolchainOptionsConfirmed: suspend (ToolchainInstallOptions) -> Boolean,
+  specialAccess: ComposeActivitySpecialAccessCoordinator,
 ) {
   val context = LocalContext.current
   val themeSettings = rememberZeroStudioThemeSettings()
@@ -186,7 +188,8 @@ fun OnboardingFlowScreen(
                 1 -> OnboardingPermissionsScreen(
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(0) } },
                   onNext = { onStepCompleted(OnboardingWorkflowContract.STEP_PERMISSIONS); scope.launch { pagerState.animateScrollToPage(2) } },
-                  onTelemetry = { telemetryLabel = it }
+                  onTelemetry = { telemetryLabel = it },
+                  specialAccess = specialAccess
                 )
                 2 -> OnboardingTerminalScreen(
                   viewModel = terminalViewModel,
