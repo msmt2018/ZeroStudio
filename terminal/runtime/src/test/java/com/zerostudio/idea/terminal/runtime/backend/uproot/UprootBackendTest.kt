@@ -206,6 +206,11 @@ class UprootBackendTest {
             File(native, "libuproot.so").setExecutable(true)
         }
 
+        private fun executable(file: File) {
+            file.writeText("#!/system/bin/sh\n")
+            check(file.setExecutable(true, false))
+        }
+
         fun createGpuAssets(libc: String, includeEgl: Boolean = true) {
             executable(File(native, "libuproot-gpud.so"))
             val suffix = when (libc) {
