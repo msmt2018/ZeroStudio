@@ -15,6 +15,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
 import com.zerostudio.idea.terminal.runtime.backend.chroot.ChrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.proot.ProotBackend
 import com.zerostudio.idea.terminal.runtime.backend.proroot.ProrootBackend
+import com.zerostudio.idea.terminal.runtime.backend.uproot.UprootBackend
 import com.zerostudio.idea.terminal.runtime.command.RuntimeCommandExecutorImpl
 import com.zerostudio.idea.terminal.runtime.ipc.RuntimeIpcProtocol
 import com.zerostudio.idea.terminal.runtime.pty.RuntimePtyControllerImpl
@@ -52,7 +53,7 @@ class TerminalSessionService : Service() {
     private val authorizationProviderDelegate = lazy { RuntimeBackendAuthorizationProvider() }
     private val authorizationProvider by authorizationProviderDelegate
     private val backendRegistry by lazy {
-        TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend(), ChrootBackend()))
+        TerminalBackendRegistry(listOf(ProotBackend(), ProrootBackend(), UprootBackend(), ChrootBackend()))
     }
     private val supervisorDelegate = lazy {
         RuntimeSessionSupervisor(

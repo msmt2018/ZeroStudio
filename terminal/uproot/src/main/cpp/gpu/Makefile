@@ -57,7 +57,7 @@ uproot-gpud: common/uproot_gpu_proto.h common/uproot_gpu_ring.h common/gles_opco
              host/vk_host_exec.c host/vk_bcn_emu.h host/vk_bcn_emu.c host/vk_bcn_shaders.h \
              host/soc_bypass.h host/soc_bypass.c host/vdrm_host.h host/vdrm_host.c \
              host/mc_host.h host/mc_host.c
-	$(HOST_CC) $(CFLAGS) -pthread \
+	$(HOST_CC) $(CFLAGS) -fPIE -pie -pthread \
 	  common/uproot_gpu_ring.c host/uproot_gpud.c host/gles_host_exec.c host/vk_host_exec.c \
 	  host/vk_bcn_emu.c host/soc_bypass.c host/vdrm_host.c host/mc_host.c -ldl -o $@ && chmod 0755 $@
 

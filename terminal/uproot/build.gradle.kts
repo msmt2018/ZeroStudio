@@ -191,12 +191,16 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
     description = "Builds uProot static ELF executables for Android ABIs using the installed NDK and the upstream Makefile."
 
     inputs.files(fileTree("src/main/cpp") {
-        exclude("uproot", "prebuilt/**", "**/*.o", "**/*.d", "**/*.a")
+        exclude(
+            "uproot", "prebuilt/**", "**/*.o", "**/*.d", "**/*.a",
+            "gpu/uproot-gpud", "gpu/*.so", "gpu/*.so.*", "gpu/tests/test_tahap1_transport",
+        )
     }).withPropertyName("uprootSourceAndMakefiles")
         .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
     inputs.file(providers.provider { resolveAndroidNdk().resolve("source.properties") })
     inputs.property("androidApi", uprootAndroidApi)
     inputs.property("ndkVersion", uprootNdkVersion)
+    inputs.property("gpuCrossCompiler", "ziglang-0.13.0")
     outputDirectory.set(generatedUprootJniLibs)
 
     doLast {
@@ -212,9 +216,8 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
         val clang = toolchainBin.resolve(if (hostTag.startsWith("windows")) "clang.exe" else "clang")
         val clangxx = toolchainBin.resolve(if (hostTag.startsWith("windows")) "clang++.exe" else "clang++")
         val llvmReadelf = toolchainBin.resolve(if (hostTag.startsWith("windows")) "llvm-readelf.exe" else "llvm-readelf")
-        val lld = toolchainBin.resolve(if (hostTag.startsWith("windows")) "ld.lld.exe" else "ld.lld")
-        check(clang.isFile && clangxx.isFile && llvmReadelf.isFile && lld.isFile) {
-            "Incomplete NDK LLVM toolchain at $toolchainBin; clang, clang++, ld.lld, and llvm-readelf are required"
+        check(clang.isFile && clangxx.isFile && llvmReadelf.isFile) {
+            "Incomplete NDK LLVM toolchain at $toolchainBin"
         }
 
         val sourceRoot = layout.projectDirectory.dir("src/main/cpp").asFile
@@ -244,12 +247,23 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             val abi: String,
             val triple: String,
             val expectedMachine: String,
+            val glibcTriple: String,
+            val muslTriple: String,
         )
 
         val targets = listOf(
-            AndroidTarget("aarch64", "arm64-v8a", "aarch64-linux-android", "AArch64"),
-            AndroidTarget("armv7l", "armeabi-v7a", "armv7a-linux-androideabi", "ARM"),
-            AndroidTarget("x86_64", "x86_64", "x86_64-linux-android", "Advanced Micro Devices X86-64"),
+            AndroidTarget(
+                "aarch64", "arm64-v8a", "aarch64-linux-android", "AArch64",
+                "aarch64-linux-gnu", "aarch64-linux-musl",
+            ),
+            AndroidTarget(
+                "armv7l", "armeabi-v7a", "armv7a-linux-androideabi", "ARM",
+                "arm-linux-gnueabihf", "arm-linux-musleabihf",
+            ),
+            AndroidTarget(
+                "x86_64", "x86_64", "x86_64-linux-android", "Advanced Micro Devices X86-64",
+                "x86_64-linux-gnu", "x86_64-linux-musl",
+            ),
         )
 
         val outputRoot = outputDirectory.get().asFile
@@ -266,6 +280,24 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
         check(wrapperDirectory.exists() || wrapperDirectory.mkdirs()) {
             "Unable to create NDK wrapper directory: $wrapperDirectory"
         }
+        val ndkVulkanHeaders = ndk.resolve("toolchains/llvm/prebuilt/$hostTag/sysroot/usr/include/vulkan")
+        check(ndkVulkanHeaders.isDirectory) {
+            "The NDK Vulkan headers are missing: $ndkVulkanHeaders"
+        }
+        val zigVulkanIncludeRoot = wrapperDirectory.resolve("zig-vulkan-headers")
+        check(zigVulkanIncludeRoot.exists() || zigVulkanIncludeRoot.mkdirs()) {
+            "Unable to create Zig Vulkan include directory: $zigVulkanIncludeRoot"
+        }
+        val copiedVulkanHeaders = zigVulkanIncludeRoot.resolve("vulkan")
+        if (copiedVulkanHeaders.exists()) {
+            check(copiedVulkanHeaders.deleteRecursively()) {
+                "Unable to clear generated Vulkan header directory: $copiedVulkanHeaders"
+            }
+        }
+        ndkVulkanHeaders.copyRecursively(copiedVulkanHeaders, overwrite = true)
+        check(copiedVulkanHeaders.isDirectory) {
+            "Unable to stage NDK Vulkan headers for Zig guest cross-compilation"
+        }
 
         targets.forEach { target ->
             val androidTriple = "${target.triple}$apiLevel"
@@ -276,17 +308,17 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
 
             if (hostTag.startsWith("windows")) {
                 clangWrapper.writeText(
-                    "@echo off\r\n\"${clang.absolutePath}\" --target=$androidTriple %*\r\n"
+                    "@echo off\r\n\"${clang.absolutePath}\" %* --target=$androidTriple\r\n"
                 )
                 clangxxWrapper.writeText(
-                    "@echo off\r\n\"${clangxx.absolutePath}\" --target=$androidTriple %*\r\n"
+                    "@echo off\r\n\"${clangxx.absolutePath}\" %* --target=$androidTriple\r\n"
                 )
             } else {
                 clangWrapper.writeText(
-                    "#!/bin/sh\nexec ${shellQuote(clang.absolutePath)} --target=$androidTriple \"\$@\"\n"
+                    "#!/bin/sh\nexec ${shellQuote(clang.absolutePath)} \"\$@\" --target=$androidTriple\n"
                 )
                 clangxxWrapper.writeText(
-                    "#!/bin/sh\nexec ${shellQuote(clangxx.absolutePath)} --target=$androidTriple \"\$@\"\n"
+                    "#!/bin/sh\nexec ${shellQuote(clangxx.absolutePath)} \"\$@\" --target=$androidTriple\n"
                 )
                 check(clangWrapper.setExecutable(true, false) && clangxxWrapper.setExecutable(true, false)) {
                     "Unable to mark NDK compiler wrappers executable"
@@ -360,6 +392,108 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                 "Built ${packagedExecutable.relativeTo(outputRoot)} " +
                     "(${packagedExecutable.length()} bytes, SHA-256 ${packagedExecutable.sha256Hex()})"
             )
+
+            val gpuDirectory = sourceRoot.resolve("gpu")
+            check(gpuDirectory.resolve("Makefile").isFile) {
+                "The upstream uProot GPU Makefile is missing: $gpuDirectory"
+            }
+            val pythonCommand = if (hostTag.startsWith("windows")) "python" else "python3"
+            val zigVersion = runUprootBuildCommand(
+                listOf(pythonCommand, "-m", "ziglang", "version"),
+                sourceRoot,
+            ).trim()
+            check(zigVersion == "0.13.0") {
+                "uProot GPU cross-compilation requires Zig 0.13.0; found $zigVersion"
+            }
+
+            val zigWrapperExtension = if (hostTag.startsWith("windows")) ".cmd" else ".sh"
+            fun createZigWrapper(name: String, targetTriple: String): File {
+                val wrapper = wrapperDirectory.resolve(name + zigWrapperExtension)
+                if (hostTag.startsWith("windows")) {
+                    wrapper.writeText(
+                        "@echo off\r\n" +
+                            "${pythonCommand} -m ziglang cc -target=${targetTriple} -I${zigVulkanIncludeRoot.absolutePath} %*\r\n"
+                    )
+                } else {
+                    wrapper.writeText(
+                        "#!/bin/sh\nexec ${shellQuote(pythonCommand)} -m ziglang cc " +
+                            "-target=${targetTriple} -I${shellQuote(zigVulkanIncludeRoot.absolutePath)} \"$@\"\n"
+                    )
+                    check(wrapper.setExecutable(true, false)) {
+                        "Unable to mark Zig cross-compiler wrapper executable: $wrapper"
+                    }
+                }
+                return wrapper.canonicalFile
+            }
+
+            val guestCompiler = createZigWrapper("guest-${target.abi}", target.glibcTriple)
+            val muslCompiler = createZigWrapper("musl-${target.abi}", target.muslTriple)
+            val gpuEnvironment = mapOf(
+                "HOST_CC" to clangWrapper.canonicalPath,
+                "GUEST_CC" to guestCompiler.path,
+                "MUSL_CC" to muslCompiler.path,
+            )
+            runUprootBuildCommand(
+                listOf(makeCommand, "-C", gpuDirectory.absolutePath, "clean"),
+                sourceRoot,
+                gpuEnvironment,
+            )
+            runUprootBuildCommand(
+                listOf(
+                    makeCommand, "-C", gpuDirectory.absolutePath,
+                    "host", "guest", "vk", "mc", "vaapi",
+                    "guest-musl", "vk-musl", "mc-musl", "vaapi-musl",
+                    "bionic",
+                ),
+                sourceRoot,
+                gpuEnvironment,
+            )
+
+            val gpuArtifacts = listOf(
+                "uproot-gpud" to "libuproot-gpud.so",
+                "libEGL_uproot.so.0" to "libEGL_uproot.so",
+                "libEGL_uproot_musl.so.0" to "libEGL_uproot_musl.so",
+                "libEGL_uproot_bionic.so.0" to "libEGL_uproot_bionic.so",
+                "libvulkan_uproot.so" to "libvulkan_uproot.so",
+                "libvulkan_uproot_musl.so" to "libvulkan_uproot_musl.so",
+                "libvulkan_uproot_bionic.so" to "libvulkan_uproot_bionic.so",
+                "libuproot_mediacodec.so" to "libuproot_mediacodec.so",
+                "libuproot_mediacodec_musl.so" to "libuproot_mediacodec_musl.so",
+                "libuproot_mediacodec_bionic.so" to "libuproot_mediacodec_bionic.so",
+                "uproot_drv_video.so" to "uproot_drv_video.so",
+                "uproot_drv_video_musl.so" to "uproot_drv_video_musl.so",
+                "uproot_drv_video_bionic.so" to "uproot_drv_video_bionic.so",
+            )
+            gpuArtifacts.forEach { (sourceName, outputName) ->
+                val sourceArtifact = gpuDirectory.resolve(sourceName)
+                check(sourceArtifact.isFile && sourceArtifact.length() > 0L) {
+                    "The upstream GPU Makefile did not produce required artifact: $sourceArtifact"
+                }
+                val packagedArtifact = abiDirectory.resolve(outputName)
+                sourceArtifact.copyTo(packagedArtifact, overwrite = true)
+                check(packagedArtifact.setReadable(true, false)) {
+                    "Unable to mark packaged uProot GPU artifact readable: $packagedArtifact"
+                }
+                if (sourceName == "uproot-gpud") {
+                    check(packagedArtifact.setExecutable(true, false)) {
+                        "Unable to mark uproot-gpud sidecar executable for ${target.abi}"
+                    }
+                }
+                val artifactHeader = runUprootBuildCommand(
+                    listOf(llvmReadelf.absolutePath, "-h", packagedArtifact.absolutePath),
+                    sourceRoot,
+                )
+                check(artifactHeader.contains("Type:") && artifactHeader.contains("DYN")) {
+                    "uProot GPU artifact must be an ELF ET_DYN image: $packagedArtifact"
+                }
+                check(artifactHeader.contains(target.expectedMachine)) {
+                    "uProot GPU artifact has the wrong ELF machine for ${target.abi}: $artifactHeader"
+                }
+                logger.lifecycle(
+                    "Packaged ${target.abi}/$outputName " +
+                        "(${packagedArtifact.length()} bytes, SHA-256 ${packagedArtifact.sha256Hex()})"
+                )
+            }
         }
     }
 }

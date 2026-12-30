@@ -151,7 +151,7 @@ class RuntimeSessionProcessFactoryImpl(
             nativeLibraryDirectory = File(appContext.applicationInfo.nativeLibraryDir),
             workingDirectory = appContext.filesDir,
             guestWorkingDirectory = request.workingDirectory,
-            arguments = emptyList(),
+            arguments = request.backendArguments,
             environment = environment.map { (key, value) -> "$key=$value" },
             rows = size?.rows ?: DEFAULT_ROWS,
             columns = size?.columns ?: DEFAULT_COLUMNS,

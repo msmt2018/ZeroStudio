@@ -9,6 +9,17 @@ internal object BackendLauncherAssets {
         val relativeAsset = when (backendId) {
             TerminalBackendId.PROOT -> "backend/proot/start-rootfs.sh"
             TerminalBackendId.PROROOT -> "backend/proroot/start-rootfs.sh"
+            TerminalBackendId.UPROOT -> {
+                val nativeDirectory = File(context.applicationInfo.nativeLibraryDir).canonicalFile
+                val executable = File(nativeDirectory, "libuproot.so").canonicalFile
+                check(
+                    executable.parentFile == nativeDirectory &&
+                        executable.isFile && executable.canRead() && executable.canExecute(),
+                ) {
+                    "Bundled uProot static executable is missing or not executable: $executable"
+                }
+                return executable
+            }
             TerminalBackendId.CHROOT -> throw IllegalArgumentException("Chroot does not use a host launcher asset")
         }
         val targetDirectory = File(context.filesDir, "runtime/backend/${backendId.persistedValue}")

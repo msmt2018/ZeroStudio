@@ -1,4 +1,4 @@
-name: uProot Android NDK
+name: uProot Android NDK and GPU
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - main
     paths:
       - "terminal/uproot/**"
-      - "terminal/runtime/build.gradle.kts"
+      - "terminal/runtime/**"
       - "core/app/build.gradle.kts"
       - "core/actions/**"
       - "core/chatai/web/**"
@@ -16,7 +16,7 @@ on:
   pull_request:
     paths:
       - "terminal/uproot/**"
-      - "terminal/runtime/build.gradle.kts"
+      - "terminal/runtime/**"
       - "core/app/build.gradle.kts"
       - "settings.gradle.kts"
       - ".github/workflows/uproot-android-ndk.yml"
@@ -27,9 +27,9 @@ permissions:
 
 jobs:
   build-android-elf:
-    name: Build uProot Android ELF and APK
+    name: Build uProot, GPU sidecar, guest ICDs and APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
@@ -61,44 +61,87 @@ jobs:
         working-directory: core/chatai/web-ui
         run: pnpm install --frozen-lockfile
 
-      - name: Install Android NDK and GNU Make
+      - name: Install Android NDK and GPU cross-build dependencies
         run: |
           sdkmanager --install "ndk;29.0.14206865" "cmake;3.31.1"
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends make
+          sudo apt-get install -y --no-install-recommends make python3-pip libvulkan-dev
+          python3 -m pip install --user ziglang==0.13.0
 
-      - name: Build and verify all uProot Android ABI executables
+      - name: Run upstream GPU transport tests on the CI host
+        run: |
+          make -C terminal/uproot/src/main/cpp/gpu test HOST_CC=gcc
+
+      - name: Build uProot static ELF and every GPU ABI artifact
         run: |
           ./gradlew :terminal:uproot:buildUprootAndroidBinaries \
             --no-daemon --stacktrace
 
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            binary="terminal/uproot/build/generated/uproot/androidJniLibs/$abi/libuproot.so"
-            test -s "$binary"
-            test -x "$binary"
-            echo "Verified $binary"
+            abi_dir="terminal/uproot/build/generated/uproot/androidJniLibs/$abi"
+            for artifact in \
+              libuproot.so \
+              libuproot-gpud.so \
+              libEGL_uproot.so \
+              libEGL_uproot_musl.so \
+              libEGL_uproot_bionic.so \
+              libvulkan_uproot.so \
+              libvulkan_uproot_musl.so \
+              libvulkan_uproot_bionic.so \
+              libuproot_mediacodec.so \
+              libuproot_mediacodec_musl.so \
+              libuproot_mediacodec_bionic.so \
+              uproot_drv_video.so \
+              uproot_drv_video_musl.so \
+              uproot_drv_video_bionic.so; do
+              test -s "$abi_dir/$artifact"
+            done
+            test -x "$abi_dir/libuproot.so"
+            test -x "$abi_dir/libuproot-gpud.so"
           done
 
-      - name: Assemble application APK with uProot packaged
+      - name: Run terminal runtime unit tests
+        run: |
+          ./gradlew :terminal:runtime:test --no-daemon --stacktrace
+
+      - name: Assemble application APK with uProot and GPU assets
         run: |
           ./gradlew :core:app:assembleDebug \
             --no-daemon --stacktrace
 
-      - name: Verify APK contains uProot for each supported ABI
+      - name: Verify APK contains every uProot artifact for each ABI
         shell: bash
         run: |
           set -euo pipefail
           mapfile -t apks < <(find core/app/build/outputs/apk -type f -name '*.apk' | sort)
           test "${#apks[@]}" -gt 0
+          artifacts=(
+            libuproot.so
+            libuproot-gpud.so
+            libEGL_uproot.so
+            libEGL_uproot_musl.so
+            libEGL_uproot_bionic.so
+            libvulkan_uproot.so
+            libvulkan_uproot_musl.so
+            libvulkan_uproot_bionic.so
+            libuproot_mediacodec.so
+            libuproot_mediacodec_musl.so
+            libuproot_mediacodec_bionic.so
+            uproot_drv_video.so
+            uproot_drv_video_musl.so
+            uproot_drv_video_bionic.so
+          )
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            entry="lib/$abi/libuproot.so"
-            found=false
-            for apk in "${apks[@]}"; do
-              if unzip -Z1 "$apk" | grep -Fxq "$entry"; then
-                echo "Verified $entry in $apk"
-                found=true
-                break
-              fi
+            for artifact in "${artifacts[@]}"; do
+              entry="lib/$abi/$artifact"
+              found=false
+              for apk in "${apks[@]}"; do
+                if unzip -Z1 "$apk" | grep -Fxq "$entry"; then
+                  echo "Verified $entry in $apk"
+                  found=true
+                  break
+                fi
+              done
+              test "$found" = true
             done
-            test "$found" = true
           done
