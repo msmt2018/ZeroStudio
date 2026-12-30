@@ -34,6 +34,7 @@ class UprootBackend(
         request.validateBase()
         val native = request.nativeLibraryDirectory.canonicalFile
         val files = request.appFilesDirectory.canonicalFile
+        val hostWorkingDirectory = request.workingDirectory.canonicalFile
         val rootfs = request.rootfsDirectory.canonicalFile
         val executable = File(native, "libuproot.so").canonicalFile
         if (executable.parentFile != native) {
@@ -71,7 +72,7 @@ class UprootBackend(
                 ?.substringAfter('=')
             if (!identityOverridden && rootIdentity != "0") args += "--root-id"
 
-            validateGpuRequest(options, native, rootfs, request.workingDirectory)
+            validateGpuRequest(options, native, rootfs, hostWorkingDirectory)
             val skippedMounts = ArrayList<RuntimeGuestMountArguments.SkippedMount>()
             val seenDestinations = HashSet<String>()
             val bionicGuest = isBionicRootfs(rootfs)
@@ -139,7 +140,7 @@ class UprootBackend(
                 executable = executable,
                 arguments = args,
                 environment = hostEnvironment.map { (key, value) -> "$key=$value" },
-                workingDirectory = files,
+                workingDirectory = hostWorkingDirectory,
                 mountDiagnostics = skippedMounts,
                 cleanupAction = {
                     if (temp.exists() && !temp.deleteRecursively()) {
