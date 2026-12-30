@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.repository.materials.JavaDecompilerRuntime
 import com.zerostudio.idea.resources.localization.LocaleProvider
@@ -44,7 +43,6 @@ fun GeneralSettingsScreen(
   modifier: Modifier = Modifier,
   onBack: () -> Unit,
 ) {
-  val context = LocalContext.current
   var openLastProject by remember { mutableStateOf(GeneralPreferences.autoOpenProjects) }
   var confirmProjectOpen by remember { mutableStateOf(GeneralPreferences.confirmProjectOpen) }
   var useSystemShell by remember { mutableStateOf(GeneralPreferences.useSystemShell) }
