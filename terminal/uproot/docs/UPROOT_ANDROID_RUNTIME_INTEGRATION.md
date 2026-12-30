@@ -15,8 +15,8 @@ The Runtime session API carries uProot options in `backendArguments`, separately
 | `-r`, `--rootfs` | Runtime owns the selected Rootfs. A caller may repeat the option only when its canonical path equals the selected Rootfs; the duplicate is removed before launch. |
 | `-w`, `--workdir`, `--cwd`, `--pwd` | Runtime owns the guest working directory. A repeated option is accepted only when it resolves to the selected guest directory. |
 | `-b`, `--bind`, `-m`, `--mount` | Passed through as bind specifications. Attached and bundled short forms are normalized; Android host mappings are appended as additional binds. |
-| `-0`, `--root-id`, `-i`, `--change-id` | Passed through. Runtime defaults to virtual root identity unless the session explicitly selects a non-root identity. |
-| `-k`, `--kernel-release`, `--hostname` | Passed through. |
+| `-0`, `--root-id`, `-i`, `--change-id` | Passed through. Attached/bundled `-i` values normalize to `--change-id`. Runtime defaults to virtual root identity unless the session explicitly selects a non-root identity. |
+| `-k`, `--kernel-release`, `--hostname` | Passed through. Attached/bundled `-k` values normalize to `--kernel-release`. |
 | `-e`, `--env`, `--keep-env` | Passed through; attached/bundled `-e` is normalized. Runtime session environment entries are added as repeatable `--env` values. Host GPU variables remain host-side. |
 | `-l`, `--link2symlink`, `--no-link2symlink`, `--sysvipc`, `--no-sysvipc`, `--ashmem-memfd`, `--shm-helper`, `--kill-on-exit`, `-H`, `-L` | Passed through. Runtime enables `--kill-on-exit` by default to keep child processes within the session lifecycle. |
 | `-p`, `--port`, `--port-offset`, `-n`, `--netcoop`, `--host-abstract`, `--no-host-abstract`, `--pid1` | Passed through. Short optional port and verbosity values support attached, separate and bundled forms. |
@@ -26,7 +26,7 @@ The Runtime session API carries uProot options in `backendArguments`, separately
 | `--gpu-sock`, `--gpu-lib`, `--gpu-vk-icd` | Passed through. `--gpu-sock` alone enables automatic GPU mode and can bypass the sidecar; effective mode follows native option order. `--gpu-lib` and `--gpu-vk-icd` require an active GPU mode. Relative custom paths resolve against the session working directory. |
 | `--no-recvmsg-trap`, `--no-fast-svc`, `-v`, `--verbose`, `-V`, `--version`, `--about`, `-h`, `--help`, `--usage` | Passed through. Help/version options intentionally exit the session after printing their output. |
 
-The `--` delimiter and guest command are owned by Runtime. Supply the guest command through the separate `command` field; Runtime appends exactly one delimiter and then the command. Unknown options fail closed before starting the process. Rootfs/workdir overrides that do not match the session are rejected.
+The `--` delimiter and guest command are owned by Runtime. Supply the guest command through the separate `command` field; Runtime appends exactly one delimiter and then the command. Unknown options fail closed before starting the process. Rootfs/workdir overrides that do not match the session are rejected. Runtime enforces native limits of 64 total bind mounts (including Android mounts), 64 extra environment entries, and 16 lower directories.
 
 ## Android host mounts
 
