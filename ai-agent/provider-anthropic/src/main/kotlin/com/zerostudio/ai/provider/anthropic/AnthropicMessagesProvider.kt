@@ -318,9 +318,9 @@ class AnthropicMessagesProvider(
         signature = block.string("signature"),
         id = block.string("id"),
         name = block.string("name"),
-        input = block["input"] ?: block.string("__partial_json")?.let { partial ->
+        input = block.string("__partial_json")?.let { partial ->
             runCatching { json.parseToJsonElement(partial) }.getOrNull()
-        },
+        } ?: block["input"],
         raw = block
     )
 
