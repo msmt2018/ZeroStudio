@@ -402,7 +402,9 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                 listOf(pythonCommand, "-m", "ziglang", "version"),
                 sourceRoot,
             ).trim()
-            check(zigVersion.isNotBlank()) { "The Zig cross compiler package is not available" }
+            check(zigVersion == "0.13.0") {
+                "uProot GPU cross-compilation requires Zig 0.13.0; found $zigVersion"
+            }
 
             val zigWrapperExtension = if (hostTag.startsWith("windows")) ".cmd" else ".sh"
             fun createZigWrapper(name: String, targetTriple: String): File {
