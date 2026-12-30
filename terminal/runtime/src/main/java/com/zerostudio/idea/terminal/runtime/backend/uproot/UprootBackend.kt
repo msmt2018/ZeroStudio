@@ -526,14 +526,10 @@ internal object UprootArguments {
             while (cursor < token.length) {
                 val option = token[cursor]
                 if (option == 'r' || option == 'w') {
-                    if (cursor != 1) {
-                        throw TerminalBackendException.InvalidArguments(
-                            "Place -r/-w in a separate token so Runtime can verify their values",
-                        )
-                    }
+                    val prefix = token.substring(0, cursor)
                     val attached = token.substring(cursor + 1)
                     val supplied = if (attached.isNotEmpty()) attached else {
-                        if (index + 1 >= input.size) {
+                        if (index + 1 >= input.size || input[index + 1].isEmpty()) {
                             throw TerminalBackendException.InvalidArguments("Missing value for -" + option)
                         }
                         input[++index]
@@ -553,63 +549,67 @@ internal object UprootArguments {
                             "-$option cannot replace the Rootfs or working directory selected by Runtime",
                         )
                     }
+                    if (prefix.length > 1) output += prefix
                     runtimePathOption = true
                     break
                 }
                 if (option in shortValues) {
-                    if (cursor != 1) {
-                        throw TerminalBackendException.InvalidArguments(
-                            "Short value options must be supplied as separate tokens: " + token,
-                        )
+                    val prefix = token.substring(0, cursor)
+                    val attached = token.substring(cursor + 1).removePrefix("=")
+                    val longName = when (option) {
+                        'b' -> "--bind"
+                        'm' -> "--mount"
+                        'k' -> "--kernel-release"
+                        'i' -> "--change-id"
+                        else -> "--env"
                     }
-                    if (cursor == token.lastIndex) {
+                    val value = if (attached.isNotEmpty()) attached else {
                         if (index + 1 >= input.size || input[index + 1].isEmpty()) {
                             throw TerminalBackendException.InvalidArguments("Missing value for -" + option)
                         }
-                        output += token
-                        output += input[++index]
-                    } else {
-                        output += token
+                        input[++index]
                     }
+                    if (prefix.length > 1) output += prefix
+                    output += longName + "=" + value
                     outputAdded = true
                     break
                 }
                 if (option == 'p') {
-                    if (cursor != 1) {
-                        throw TerminalBackendException.InvalidArguments("-p must be supplied as a separate token")
-                    }
+                    val prefix = token.substring(0, cursor)
                     val attached = token.substring(cursor + 1).removePrefix("=")
                     when {
                         attached.isNotEmpty() -> {
                             if (!attached.matches(Regex("[0-9]+:[0-9]+"))) {
                                 throw TerminalBackendException.InvalidArguments("Invalid -p port mapping: " + attached)
                             }
+                            if (prefix.length > 1) output += prefix
                             output += "--port=" + attached
                         }
                         index + 1 < input.size && input[index + 1].matches(Regex("[0-9]+:[0-9]+")) -> {
+                            if (prefix.length > 1) output += prefix
                             output += "--port=" + input[++index]
                         }
-                        else -> output += "-p"
+                        else -> output += token
                     }
                     outputAdded = true
                     break
                 }
                 if (option == 'v') {
-                    if (cursor != 1) {
-                        throw TerminalBackendException.InvalidArguments("-v must be supplied as a separate token")
-                    }
+                    val prefix = token.substring(0, cursor)
                     val attached = token.substring(cursor + 1).removePrefix("=")
                     when {
                         attached.isNotEmpty() -> {
                             if (attached.toIntOrNull() == null) {
                                 throw TerminalBackendException.InvalidArguments("Invalid -v verbosity level: " + attached)
                             }
+                            if (prefix.length > 1) output += prefix
                             output += "--verbose=" + attached
                         }
                         index + 1 < input.size && input[index + 1].toIntOrNull() != null -> {
+                            if (prefix.length > 1) output += prefix
                             output += "--verbose=" + input[++index]
                         }
-                        else -> output += "-v"
+                        else -> output += token
                     }
                     outputAdded = true
                     break
