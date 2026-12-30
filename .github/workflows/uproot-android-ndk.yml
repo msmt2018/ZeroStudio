@@ -95,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t apks < <(find core/app/build/outputs/apk -type f -name '*.apk' | sort)
-          test "\${#apks[@]}" -gt 0
+          test "${#apks[@]}" -gt 0
           artifacts=(
             libuproot.so
             libuproot-gpud.so
@@ -113,10 +113,10 @@ jobs:
             uproot_drv_video_bionic.so
           )
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            for artifact in "\${artifacts[@]}"; do
+            for artifact in "${artifacts[@]}"; do
               entry="lib/$abi/$artifact"
               found=false
-              for apk in "\${apks[@]}"; do
+              for apk in "${apks[@]}"; do
                 if unzip -Z1 "$apk" | grep -Fxq "$entry"; then
                   echo "Verified $entry in $apk"
                   found=true
