@@ -156,10 +156,22 @@ class ComposeActivityEventCoordinator(
       options = options,
       onEvent = onEvent,
     )
+    val completion = CompletableDeferred<Throwable?>()
+    val completionHandle =
+      (handle as? CompletionAwareSubscriptionHandle)?.invokeOnCompletion { cause ->
+        completion.complete(cause)
+      }
     try {
-      handle.join()
+      val cause = if (completionHandle != null) {
+        completion.await()
+      } else {
+        handle.join()
+        null
+      }
+      if (cause != null) throw cause
       error("Activity event subscription completed before its STARTED owner was cancelled")
     } finally {
+      completionHandle?.dispose()
       withContext(NonCancellable) {
         handle.cancelAndJoin()
       }
