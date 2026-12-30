@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.zerostudio.idea.activities.MainActivity
-import com.zerostudio.idea.activities.PreferencesActivity
+import com.zerostudio.idea.activities.SettingActivity
 import com.zerostudio.idea.activities.TerminalRuntimeActivity
 import com.zerostudio.idea.ui.components.project.DeleteDialogState
 import com.zerostudio.idea.ui.components.project.DeleteProjectConfirmDialog
@@ -435,7 +435,7 @@ class MainHomeScreenState(
     val tools =
         listOf(
             Triple(Icons.Default.Settings, Color(0xFFFFCCBC)) {
-              activity.startActivity(Intent(activity, PreferencesActivity::class.java))
+              activity.startActivity(Intent(activity, SettingActivity::class.java))
             },
             Triple(Icons.Default.Terminal, Color(0xFFC8E6C9)) {
               activity.startActivity(Intent(activity, TerminalRuntimeActivity::class.java))
