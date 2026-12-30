@@ -19,6 +19,7 @@ class DirectBackendLaunchTest {
             val files = File(root, "app/files").apply { mkdirs() }
             val rootfs = File(files, "LinuxSystem/test-rootfs").apply { mkdirs() }
             File(rootfs, "bin/sh").apply { parentFile?.mkdirs(); writeText("#!/bin/sh"); setExecutable(true) }
+            File(rootfs, "bin/bash").apply { parentFile?.mkdirs(); writeText("#!/bin/bash"); setExecutable(true) }
             File(rootfs, "tmp").mkdirs()
             val native = File(root, "native").apply { mkdirs() }
             val proot = File(native, "libproot.so").apply {
@@ -48,7 +49,9 @@ class DirectBackendLaunchTest {
             )
 
             val flagIndex = plan.arguments.indexOf("-c")
-            assertTrue("Expected -c flag for /bin/sh", flagIndex >= 0)
+            assertTrue("Explicit commands must use a non-login shell", flagIndex >= 0)
+            assertEquals("/bin/sh", plan.arguments[flagIndex - 1])
+            assertFalse("Explicit commands must not load login profiles", plan.arguments.contains("-lc"))
             val script = plan.arguments[flagIndex + 1]
             assertInlineShellSyntax(script)
             assertFalse("Bootstrap script must not contain literal \${'$'}", script.contains("\${'$'}"))
@@ -65,6 +68,7 @@ class DirectBackendLaunchTest {
             val files = File(root, "app/files").apply { mkdirs() }
             val rootfs = File(files, "LinuxSystem/test-rootfs").apply { mkdirs() }
             File(rootfs, "bin/sh").apply { parentFile?.mkdirs(); writeText("#!/bin/sh"); setExecutable(true) }
+            File(rootfs, "bin/bash").apply { parentFile?.mkdirs(); writeText("#!/bin/bash"); setExecutable(true) }
             File(rootfs, "tmp").mkdirs()
             val native = File(root, "native").apply { mkdirs() }
             val proot = File(native, "libproot.so").apply {
