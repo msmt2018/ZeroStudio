@@ -150,9 +150,9 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 
   final override fun onCreate(savedInstanceState: Bundle?) {
     onBeforeSuperOnCreate(savedInstanceState)
+    installWindowBehavior()
     super.onCreate(savedInstanceState)
 
-    installWindowBehavior()
     onComposeHostCreated(savedInstanceState)
     observeWindowFeatures()
     observeStartedEvents()
