@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -308,6 +309,8 @@ private fun CascadingMenuNodes(
                         ActionPresentationKind.CHECKBOX_MENU_ITEM -> ActionCheckboxMenuItem(
                             node = node,
                             onClick = dispatch,
+                            modifier = Modifier.heightIn(min = style.itemMinHeight),
+                            contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -424,7 +427,8 @@ private fun CascadingMenuNodes(
                     ) {
                         ActionSubmenuItem(
                             node = node,
-                            modifier = Modifier.focusRequester(submenuFocusRequester),
+                            modifier = Modifier.focusRequester(submenuFocusRequester).heightIn(min = style.itemMinHeight),
+                            contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
                             onOpen = {
                                 onStateChange(
                                     if (expanded) state.closeSubmenu(node.id)
