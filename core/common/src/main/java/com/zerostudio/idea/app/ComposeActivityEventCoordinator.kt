@@ -80,6 +80,8 @@ class ComposeActivityEventCoordinator(
   private val closed = AtomicBoolean(false)
   private val started = AtomicBoolean(false)
   private val stateLock = Any()
+  private val applicationDomainReady = CompletableDeferred<EventDomain?>()
+  private val mutableApplicationDomain = MutableStateFlow<EventDomain?>(null)
   private val domainReady = CompletableDeferred<EventDomain?>()
   private val mutableState = MutableStateFlow<ComposeActivityEventState>(
     ComposeActivityEventState.Pending,
@@ -88,6 +90,7 @@ class ComposeActivityEventCoordinator(
   private val activityScopeId = "activity-${UUID.randomUUID()}"
 
   val state: StateFlow<ComposeActivityEventState> = mutableState
+  val applicationDomain: StateFlow<EventDomain?> = mutableApplicationDomain
 
   /** Starts domain creation once. The Application event runtime is a process singleton. */
   fun start() {
@@ -96,6 +99,8 @@ class ComposeActivityEventCoordinator(
       var createdDomain: EventDomain? = null
       try {
         val applicationDomain = entryPoint.applicationEventRuntime().applicationDomain()
+        mutableApplicationDomain.value = applicationDomain
+        applicationDomainReady.complete(applicationDomain)
         val domain = applicationDomain.createChild(
           id = activityScopeId,
           type = EventScopeType.ACTIVITY,
@@ -124,11 +129,18 @@ class ComposeActivityEventCoordinator(
           if (!closed.get()) {
             mutableState.value = ComposeActivityEventState.Failed(failure)
           }
+          applicationDomainReady.completeExceptionally(failure)
           domainReady.completeExceptionally(failure)
         }
         throw failure
       }
     }
+  }
+
+  /** Waits for the process Application domain without transferring ownership to this Activity. */
+  suspend fun awaitApplicationDomain(): EventDomain? {
+    check(started.get()) { "Activity event coordinator has not been started" }
+    return applicationDomainReady.await()
   }
 
   /** Waits for the Activity domain, returning null when the coordinator was closed. */
@@ -231,6 +243,9 @@ class ComposeActivityEventCoordinator(
       releaseDomain(domain)
     } else if (!domainReady.isCompleted) {
       domainReady.complete(null)
+    }
+    if (!applicationDomainReady.isCompleted) {
+      applicationDomainReady.complete(null)
     }
   }
 
