@@ -97,8 +97,7 @@ class ProrootBackend(
             args.addAll(listOf("-b", rootfsTmp.path + ":/dev/shm"))
             if (File("/proc/self/fd").exists()) args.addAll(listOf("-b", "/proc/self/fd:/dev/fd"))
 
-            val hasExplicitCommand = request.guestCommand.isNotEmpty()
-            val bootstrapShell = resolveGuestShell(rootfs, preferPosix = hasExplicitCommand)
+            val bootstrapShell = resolveGuestShell(rootfs, preferPosix = true)
             val requestedShell = request.environment
                 .firstOrNull { it.startsWith("TERMIX_SHELL=") }
                 ?.substringAfter('=')
@@ -106,14 +105,14 @@ class ProrootBackend(
             val guestShell = if (requestedShell != null) {
                 resolveInteractiveShell(rootfs, requestedShell)
             } else {
-                bootstrapShell
+                resolveGuestShell(rootfs, preferPosix = false)
             }
             val safeSessionId = request.sessionId.replace(Regex("[^A-Za-z0-9_-]"), "_")
             val sessionEnvironmentFile = File(devEnvironment, "env.d/sessions/$safeSessionId.sh")
             val bootstrap = GuestShellBootstrap.buildInteractiveOrCommand()
-            // One-shot deployment/command execution must not source user login profiles.
-            // Interactive terminal sessions retain normal login-shell behavior.
-            val shellFlag = if (!hasExplicitCommand && bootstrapShell.endsWith("bash")) "-lc" else "-c"
+            // This wrapper only prepares the runtime environment. GuestShellBootstrap
+            // starts the requested interactive login shell after preparation.
+            val shellFlag = "-c"
             env.add("TERMIX_GUEST_SHELL=" + guestShell)
 
             val command = buildList {
