@@ -1,10 +1,19 @@
 import com.android.build.api.dsl.LibraryExtension
+import com.android.build.api.variant.LibraryAndroidComponentsExtension
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.OutputDirectory
 import java.io.File
 import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.library)
+}
+
+abstract class UprootAndroidBinariesTask : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
 }
 
 val generatedUprootJniLibs = layout.buildDirectory.dir("generated/uproot/androidJniLibs")
@@ -14,7 +23,6 @@ val uprootNdkVersion = providers.gradleProperty("uproot.ndkVersion").orElse("30.
 extensions.configure<LibraryExtension> {
     namespace = "com.zerostudio.idea.terminal.uproot"
 
-    sourceSets.getByName("main").jniLibs.srcDir(generatedUprootJniLibs)
 
     packaging {
         jniLibs {
@@ -25,6 +33,14 @@ extensions.configure<LibraryExtension> {
 
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
+    }
+}
+
+extensions.configure<LibraryAndroidComponentsExtension> {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(buildUprootAndroidBinaries) { task ->
+            task.outputDirectory
+        }
     }
 }
 
@@ -145,7 +161,7 @@ fun resolveHostTag(): String {
     }
 }
 
-val buildUprootAndroidBinaries by tasks.registering {
+val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buildUprootAndroidBinaries") {
     group = "build"
     description = "Builds uProot static ELF executables for Android ABIs using the installed NDK and the upstream Makefile."
 
@@ -156,7 +172,7 @@ val buildUprootAndroidBinaries by tasks.registering {
     inputs.file(providers.provider { resolveAndroidNdk().resolve("source.properties") })
     inputs.property("androidApi", uprootAndroidApi)
     inputs.property("ndkVersion", uprootNdkVersion)
-    outputs.dir(generatedUprootJniLibs)
+    outputDirectory.set(generatedUprootJniLibs)
 
     doLast {
         val apiLevel = uprootAndroidApi.get().toIntOrNull()
@@ -210,7 +226,7 @@ val buildUprootAndroidBinaries by tasks.registering {
             AndroidTarget("x86_64", "x86_64", "x86_64-linux-android", "Advanced Micro Devices X86-64"),
         )
 
-        val outputRoot = generatedUprootJniLibs.get().asFile
+        val outputRoot = outputDirectory.get().asFile
         if (outputRoot.exists()) {
             check(outputRoot.deleteRecursively()) {
                 "Unable to clear stale generated uProot ABI outputs: $outputRoot"
