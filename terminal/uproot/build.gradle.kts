@@ -1,50 +1,302 @@
 import com.android.build.api.dsl.LibraryExtension
+import java.io.File
+import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.library)
 }
 
-val generatedProotJniLibs = layout.buildDirectory.dir("generated/uproot-jniLibs")
+val generatedUprootJniLibs = layout.buildDirectory.dir("generated/uproot/androidJniLibs")
+val uprootAndroidApi = providers.gradleProperty("uproot.androidApi").orElse("21")
+val uprootNdkVersion = providers.gradleProperty("uproot.ndkVersion").orElse("latest-installed")
 
 extensions.configure<LibraryExtension> {
-    // Keep the library resource namespace distinct from the host application.
-    // Kotlin/Java package names remain unchanged.
     namespace = "com.zerostudio.idea.terminal.uproot"
 
-    sourceSets.getByName("main").jniLibs.directories.add(generatedProotJniLibs.get().asFile.absolutePath)
+    sourceSets.getByName("main").jniLibs.srcDir(generatedUprootJniLibs)
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 
     defaultConfig {
         consumerProguardFiles("consumer-rules.pro")
-        externalNativeBuild {
-            cmake {
-                arguments += "-DPROOT_JNI_LIBS_DIR=${generatedProotJniLibs.get().asFile.absolutePath}"
+    }
+}
+
+fun File.sha256Hex(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    inputStream().buffered().use { input ->
+        val buffer = ByteArray(64 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+}
+
+fun shellQuote(value: String): String =
+    "'" + value.replace("'", "'\\''") + "'"
+
+fun runUprootBuildCommand(
+    command: List<String>,
+    workingDirectory: File,
+    environment: Map<String, String> = emptyMap(),
+): String {
+    val process = ProcessBuilder(command)
+        .directory(workingDirectory)
+        .redirectErrorStream(true)
+        .apply { environment().putAll(environment) }
+        .start()
+
+    val output = process.inputStream.bufferedReader().use { it.readText() }
+    val exitCode = process.waitFor()
+    if (output.isNotBlank()) {
+        logger.lifecycle(output.trimEnd())
+    }
+    check(exitCode == 0) {
+        "uProot Android build command failed (exit=$exitCode): \${command.joinToString(" ")}"
+    }
+    return output
+}
+
+fun resolveAndroidNdk(): File {
+    val explicitNdk = sequenceOf(
+        System.getenv("ANDROID_NDK_HOME"),
+        System.getenv("ANDROID_NDK_ROOT"),
+        System.getenv("NDK_HOME"),
+    ).filterNotNull().map(::File).firstOrNull { it.isDirectory }
+
+    if (explicitNdk != null) return explicitNdk.canonicalFile
+
+    val sdkCandidates = mutableListOf<File>()
+    sequenceOf(
+        System.getenv("ANDROID_SDK_ROOT"),
+        System.getenv("ANDROID_HOME"),
+    ).filterNotNull().map(::File).forEach(sdkCandidates::add)
+
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.isFile) {
+        val properties = Properties()
+        localPropertiesFile.inputStream().use(properties::load)
+        properties.getProperty("sdk.dir")
+            ?.takeIf(String::isNotBlank)
+            ?.let(::File)
+            ?.let(sdkCandidates::add)
+    }
+
+    val home = File(System.getProperty("user.home"))
+    sdkCandidates += File(home, "Android/Sdk")
+    System.getenv("LOCALAPPDATA")
+        ?.takeIf(String::isNotBlank)
+        ?.let { sdkCandidates += File(it, "Android/Sdk") }
+
+    val ndkVersion = uprootNdkVersion.get()
+    val ndkCandidates = sdkCandidates
+        .distinctBy { it.absolutePath }
+        .map { sdk -> File(sdk, "ndk") }
+        .filter(File::isDirectory)
+        .flatMap { ndkDirectory ->
+            ndkDirectory.listFiles()
+                ?.filter(File::isDirectory)
+                .orEmpty()
+        }
+        .filter { ndkVersion == "latest-installed" || it.name == ndkVersion }
+        .sortedByDescending(File::getName)
+
+    return ndkCandidates.firstOrNull()?.canonicalFile
+        ?: throw GradleException(
+            "Android NDK was not found. Install an NDK from Android SDK Manager, " +
+                "or set ANDROID_NDK_HOME/ANDROID_NDK_ROOT. " +
+                "Optional version pin: -Puproot.ndkVersion=<NDK revision>."
+        )
+}
+
+fun resolveHostTag(): String {
+    val osName = System.getProperty("os.name").lowercase()
+    return when {
+        osName.contains("win") -> "windows-x86_64"
+        osName.contains("mac") || osName.contains("darwin") -> "darwin-x86_64"
+        osName.contains("linux") -> "linux-x86_64"
+        else -> throw GradleException("Unsupported uProot NDK build host: $osName")
+    }
+}
+
+val buildUprootAndroidBinaries by tasks.registering {
+    group = "build"
+    description = "Builds uProot static ELF executables for Android ABIs using the installed NDK and the upstream Makefile."
+
+    inputs.dir(layout.projectDirectory.dir("src/main/cpp"))
+        .withPropertyName("uprootSourceAndMakefiles")
+        .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    inputs.property("androidApi", uprootAndroidApi)
+    inputs.property("ndkVersion", uprootNdkVersion)
+    outputs.dir(generatedUprootJniLibs)
+
+    doLast {
+        val apiLevel = uprootAndroidApi.get().toIntOrNull()
+            ?: throw GradleException("uproot.androidApi must be a positive Android API level")
+        check(apiLevel >= 21) {
+            "uProot Android targets require API 21 or newer; received API $apiLevel"
+        }
+
+        val ndk = resolveAndroidNdk()
+        val hostTag = resolveHostTag()
+        val toolchainBin = ndk.resolve("toolchains/llvm/prebuilt/$hostTag/bin")
+        val clang = toolchainBin.resolve(if (hostTag.startsWith("windows")) "clang.exe" else "clang")
+        val clangxx = toolchainBin.resolve(if (hostTag.startsWith("windows")) "clang++.exe" else "clang++")
+        val llvmReadelf = toolchainBin.resolve(if (hostTag.startsWith("windows")) "llvm-readelf.exe" else "llvm-readelf")
+        check(clang.isFile && clangxx.isFile && llvmReadelf.isFile) {
+            "Incomplete NDK LLVM toolchain at $toolchainBin"
+        }
+
+        val sourceRoot = layout.projectDirectory.dir("src/main/cpp").asFile
+        check(sourceRoot.resolve("Makefile").isFile && sourceRoot.resolve("src/Makefile").isFile) {
+            "The upstream uProot Makefile build entrypoints are missing from $sourceRoot"
+        }
+
+        val makeCandidates = if (hostTag.startsWith("windows")) {
+            listOf("make", "mingw32-make")
+        } else {
+            listOf("make")
+        }
+        val makeCommand = makeCandidates.firstOrNull { candidate ->
+            runCatching {
+                ProcessBuilder(candidate, "--version")
+                    .redirectErrorStream(true)
+                    .start()
+                    .waitFor() == 0
+            }.getOrDefault(false)
+        } ?: throw GradleException(
+            "GNU Make is required to build uProot from its upstream Makefile. " +
+                "Install make and ensure it is available on PATH."
+        )
+
+        data class AndroidTarget(
+            val upstreamArch: String,
+            val abi: String,
+            val triple: String,
+            val expectedMachine: String,
+        )
+
+        val targets = listOf(
+            AndroidTarget("aarch64", "arm64-v8a", "aarch64-linux-android", "AArch64"),
+            AndroidTarget("armv7l", "armeabi-v7a", "armv7a-linux-androideabi", "ARM"),
+            AndroidTarget("x86_64", "x86_64", "x86_64-linux-android", "Advanced Micro Devices X86-64"),
+        )
+
+        val outputRoot = generatedUprootJniLibs.get().asFile
+        check(outputRoot.exists() || outputRoot.mkdirs()) {
+            "Unable to create generated JNI library directory: $outputRoot"
+        }
+
+        val wrapperDirectory = temporaryDir.resolve("ndk-clang-wrappers")
+        check(wrapperDirectory.exists() || wrapperDirectory.mkdirs()) {
+            "Unable to create NDK wrapper directory: $wrapperDirectory"
+        }
+
+        targets.forEach { target ->
+            val androidTriple = "\${target.triple}$apiLevel"
+            val clangWrapperName = if (hostTag.startsWith("windows")) "clang.cmd" else "clang"
+            val clangxxWrapperName = if (hostTag.startsWith("windows")) "clang++.cmd" else "clang++"
+            val clangWrapper = wrapperDirectory.resolve(clangWrapperName)
+            val clangxxWrapper = wrapperDirectory.resolve(clangxxWrapperName)
+
+            if (hostTag.startsWith("windows")) {
+                clangWrapper.writeText(
+                    "@echo off\r\n\"\${clang.absolutePath}\" --target=$androidTriple -fuse-ld=lld %*\r\n"
+                )
+                clangxxWrapper.writeText(
+                    "@echo off\r\n\"\${clangxx.absolutePath}\" --target=$androidTriple -fuse-ld=lld %*\r\n"
+                )
+            } else {
+                clangWrapper.writeText(
+                    "#!/bin/sh\nexec \${shellQuote(clang.absolutePath)} --target=$androidTriple -fuse-ld=lld \"\$@\"\n"
+                )
+                clangxxWrapper.writeText(
+                    "#!/bin/sh\nexec \${shellQuote(clangxx.absolutePath)} --target=$androidTriple -fuse-ld=lld \"\$@\"\n"
+                )
+                check(clangWrapper.setExecutable(true, false) && clangxxWrapper.setExecutable(true, false)) {
+                    "Unable to mark NDK compiler wrappers executable"
+                }
             }
-        }
-    }
 
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro",
+            val inheritedPath = System.getenv("PATH").orEmpty()
+            val buildEnvironment = mapOf(
+                "PATH" to listOf(wrapperDirectory.absolutePath, toolchainBin.absolutePath, inheritedPath)
+                    .filter(String::isNotBlank)
+                    .joinToString(File.pathSeparator),
             )
-        }
-    }
 
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
+            logger.lifecycle("Building uProot for \${target.abi} using NDK target $androidTriple")
+            runUprootBuildCommand(listOf(makeCommand, "clean"), sourceRoot, buildEnvironment)
+            runUprootBuildCommand(
+                listOf(
+                    makeCommand,
+                    "ARCH=\${target.upstreamArch}",
+                    "CC=\${clangWrapperName.removeSuffix(".cmd")}",
+                    "LD=\${clangWrapperName.removeSuffix(".cmd")}",
+                ),
+                sourceRoot,
+                buildEnvironment,
+            )
+
+            val builtExecutable = sourceRoot.resolve("uproot")
+            check(builtExecutable.isFile && builtExecutable.length() > 0L) {
+                "The upstream Makefile did not produce the expected executable: $builtExecutable"
+            }
+
+            val header = runUprootBuildCommand(
+                listOf(llvmReadelf.absolutePath, "-h", builtExecutable.absolutePath),
+                sourceRoot,
+            )
+            check(header.contains("Type:") && header.contains("EXEC")) {
+                "uProot \${target.abi} must be a static ET_EXEC binary, not a shared object or PIE: $header"
+            }
+            check(header.contains("Machine:") && header.contains(target.expectedMachine)) {
+                "uProot \${target.abi} has the wrong ELF machine. Expected \${target.expectedMachine}: $header"
+            }
+
+            val programHeaders = runUprootBuildCommand(
+                listOf(llvmReadelf.absolutePath, "-l", builtExecutable.absolutePath),
+                sourceRoot,
+            )
+            check(!programHeaders.contains("INTERP")) {
+                "uProot \${target.abi} unexpectedly contains PT_INTERP and is not a freestanding static executable"
+            }
+
+            val dynamicInfo = runUprootBuildCommand(
+                listOf(llvmReadelf.absolutePath, "-d", builtExecutable.absolutePath),
+                sourceRoot,
+            )
+            check(!dynamicInfo.contains("(NEEDED)")) {
+                "uProot \${target.abi} unexpectedly depends on dynamic shared libraries"
+            }
+
+            val abiDirectory = outputRoot.resolve(target.abi)
+            check(abiDirectory.exists() || abiDirectory.mkdirs()) {
+                "Unable to create ABI output directory: $abiDirectory"
+            }
+
+            val packagedExecutable = abiDirectory.resolve("libuproot.so")
+            builtExecutable.copyTo(packagedExecutable, overwrite = true)
+            check(packagedExecutable.setExecutable(true, false)) {
+                "Unable to mark packaged uProot executable for \${target.abi}"
+            }
+
+            logger.lifecycle(
+                "Built \${packagedExecutable.relativeTo(outputRoot)} " +
+                    "(\${packagedExecutable.length()} bytes, SHA-256 \${packagedExecutable.sha256Hex()})"
+            )
         }
     }
 }
 
-dependencies {
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.appcompat)
-    implementation(libs.google.material)
-    testImplementation(libs.tests.junit)
-    androidTestImplementation(libs.tests.androidx.junit)
-    androidTestImplementation(libs.tests.androidx.espresso.core)
+tasks.named("preBuild").configure {
+    dependsOn(buildUprootAndroidBinaries)
 }
