@@ -232,6 +232,7 @@ class TerminalBackendTest {
             directory("files/LinuxSystem/ubuntu-noble-arm64/tmp")
             directory("files/LinuxSystem/ubuntu-noble-arm64/dev")
             File(rootfs, "etc/os-release").writeText("ID=ubuntu\n")
+            executable(File(rootfs, "bin/sh"))
             executable(File(rootfs, "bin/bash"))
         }
 
