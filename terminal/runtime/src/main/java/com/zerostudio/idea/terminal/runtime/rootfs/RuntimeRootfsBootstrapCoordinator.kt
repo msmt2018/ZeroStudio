@@ -2,6 +2,7 @@ package com.zerostudio.idea.terminal.runtime.rootfs
 
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import java.util.zip.ZipFile
 import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
@@ -85,7 +86,7 @@ class RuntimeRootfsBootstrapCoordinator(
         throw IllegalStateException(
             "Bundled :terminal:proot payload is not executable from nativeLibraryDir. " +
                 "package=${appContext.packageName}, " +
-                "primaryCpuAbi=${applicationInfo.primaryCpuAbi}, " +
+                "processIs64Bit=${Process.is64Bit()}, " +
                 "supportedAbis=${Build.SUPPORTED_ABIS.joinToString()}, " +
                 "sourceDir=${applicationInfo.sourceDir}, " +
                 "nativeLibraryDir=${nativeDirectory}, " +
