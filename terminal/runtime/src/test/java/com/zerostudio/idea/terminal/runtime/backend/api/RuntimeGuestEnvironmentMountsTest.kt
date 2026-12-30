@@ -135,7 +135,7 @@ class RuntimeGuestEnvironmentMountsTest {
         val environment = appPrefix.resolve("dev-environment").apply { mkdirs() }
         val activation = environment.resolve("activate.sh")
         activation.writeText(
-            "# Shared ZeroStudio development environment mounted at /opt/zerostudio.\\n" +
+            "# Shared ZeroStudio development environment mounted at /opt/zerostudio.\n" +
                 "exit 99\n",
         )
 
