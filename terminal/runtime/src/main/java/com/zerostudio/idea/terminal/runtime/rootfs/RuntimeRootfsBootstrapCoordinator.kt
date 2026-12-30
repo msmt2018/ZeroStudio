@@ -200,6 +200,17 @@ class RuntimeRootfsBootstrapCoordinator(
     }
 
     private fun execute(plan: BackendLaunchPlan, onOutput: (String) -> Unit) {
+        val rootfsArgumentIndex = plan.arguments.indexOf("-r")
+        val rootfsArgument = plan.arguments.getOrNull(rootfsArgumentIndex + 1)
+        val shellFlagIndex = plan.arguments.indexOfFirst { it == "-c" || it == "-lc" }
+        val guestShell = plan.arguments.getOrNull(shellFlagIndex - 1) ?: "<backend-defined>"
+        onOutput(
+            "[bootstrap] backend=${plan.backendId.persistedValue} " +
+                "executable=${plan.executable.absolutePath} " +
+                "rootfs=${rootfsArgument ?: "<backend-managed>"} " +
+                "guestShell=$guestShell " +
+                "workingDirectory=${plan.workingDirectory.absolutePath}",
+        )
         val process = try {
             ProcessBuilder(buildList { add(plan.executable.absolutePath); addAll(plan.arguments) })
                 .directory(plan.workingDirectory)
@@ -260,15 +271,29 @@ class RuntimeRootfsBootstrapCoordinator(
                 }
             }
             reader.join(READER_JOIN_MILLIS)
+            if (reader.isAlive) {
+                runCatching { process.inputStream.close() }
+                reader.join(READER_JOIN_MILLIS)
+            }
+            check(!reader.isAlive) {
+                "Rootfs bootstrap output reader did not terminate after the guest process exited"
+            }
             readerFailure.get()?.let { throw IllegalStateException("Unable to read Rootfs bootstrap output", it) }
             val exitCode = process.exitValue()
             if (exitCode != 0) {
                 val detail = synchronized(output) { output.toString().takeLast(MAX_ERROR_CHARS).trim() }
+                val diagnostic = detail.ifBlank {
+                    "The guest process emitted no stdout/stderr before exiting. " +
+                        "Check the selected backend executable, guest shell, mount targets and PRoot tracee startup."
+                }
                 throw IllegalStateException(
-                    "Rootfs bootstrap via ${plan.backendId.persistedValue} failed (exit $exitCode)" +
-                        if (detail.isBlank()) "" else ":\n$detail",
+                    "Rootfs bootstrap via ${plan.backendId.persistedValue} failed (exit $exitCode). " +
+                        "executable=${plan.executable.absolutePath}; " +
+                        "guestShell=$guestShell; rootfs=${rootfsArgument ?: "<backend-managed>"}; " +
+                        "workingDirectory=${plan.workingDirectory.absolutePath}:\n$diagnostic",
                 )
             }
+            onOutput("[bootstrap] guest process exited successfully (exit 0)")
         } catch (interrupted: InterruptedException) {
             process.destroy()
             if (!process.waitFor(TERMINATE_GRACE_MILLIS, TimeUnit.MILLISECONDS)) process.destroyForcibly()
