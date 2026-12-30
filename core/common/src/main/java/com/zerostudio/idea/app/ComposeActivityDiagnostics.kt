@@ -56,7 +56,6 @@ class ComposeActivityDiagnostics(
   private val createdAt = AtomicLong(0L)
   private val hostReadyAt = AtomicLong(0L)
   private val firstFrameAt = AtomicLong(0L)
-  private var firstDrawView: View? = null
   private var firstDrawObserver: ViewTreeObserver? = null
   private var firstDrawListener: ViewTreeObserver.OnDrawListener? = null
 
@@ -123,7 +122,6 @@ class ComposeActivityDiagnostics(
           decorView.post { detachFirstFrameListener() }
         }
       }
-      firstDrawView = decorView
       firstDrawObserver = observer
       firstDrawListener = listener
       observer.addOnDrawListener(listener)
@@ -133,22 +131,29 @@ class ComposeActivityDiagnostics(
   /** Records a task failure without retaining its message, stack or payload. */
   fun recordTaskFailure(failure: Throwable) {
     if (closed.get()) return
-    val count = incrementSaturated(taskFailures)
+    incrementSaturated(taskFailures)
     val failureType = failure.javaClass.name.take(MAX_FAILURE_TYPE_LENGTH)
-    updateSnapshot {
-      it.copy(taskFailureCount = count, lastFailureType = failureType)
+    val accepted = updateSnapshotIfOpen {
+      it.copy(taskFailureCount = taskFailures.get(), lastFailureType = failureType)
     }
-    logger.error("Compose Activity task failed; type={}", failureType)
+    if (accepted) {
+      logger.error("Compose Activity task failed; type={}", failureType)
+    }
   }
 
   /** Records an Activity-owned resource cleanup failure without logging sensitive details. */
   fun recordResourceReleaseFailure(failure: Throwable) {
-    val count = incrementSaturated(releaseFailures)
+    incrementSaturated(releaseFailures)
     val failureType = failure.javaClass.name.take(MAX_FAILURE_TYPE_LENGTH)
-    updateSnapshot {
-      it.copy(resourceReleaseFailureCount = count, lastFailureType = failureType)
+    val accepted = updateSnapshotIfOpen {
+      it.copy(
+        resourceReleaseFailureCount = releaseFailures.get(),
+        lastFailureType = failureType,
+      )
     }
-    logger.error("Compose Activity resource release failed; type={}", failureType)
+    if (accepted) {
+      logger.error("Compose Activity resource release failed; type={}", failureType)
+    }
   }
 
   override fun close() {
@@ -175,6 +180,17 @@ class ComposeActivityDiagnostics(
   ) {
     synchronized(lock) {
       mutableSnapshot.value = transform(mutableSnapshot.value)
+    }
+  }
+
+  private fun updateSnapshotIfOpen(
+    transform: (ComposeActivityDiagnosticsSnapshot) -> ComposeActivityDiagnosticsSnapshot,
+  ): Boolean = synchronized(lock) {
+    if (closed.get()) {
+      false
+    } else {
+      mutableSnapshot.value = transform(mutableSnapshot.value)
+      true
     }
   }
 
