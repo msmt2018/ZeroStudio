@@ -38,10 +38,14 @@ weight, style, letter spacing, line height, decoration and font features without
 Typeface dependencies to Actions Core. Theme colors remain semantic Compose `Color` values and
 can inherit Material 3 theme roles when left null.
 
-The compact Editor App profile now uses a 248 dp preferred popup width, 224–280 dp bounds,
-360 dp maximum height, 48 dp minimum interactive rows/triggers and 16 dp icons. Text and horizontal spacing are compacted without shrinking the 48 dp touch target required by the Actions design system. These are compact fallback
-defaults, not claimed HTML prototype measurements. Product-specific values must be measured from
-the approved HTML/CSS reference before pixel-parity acceptance.
+The compact Editor App profile uses window-relative popup geometry rather than fixed 200+ dp
+sizes. Root and cascading popups default to 40% of the current application window width and
+height, with a hard 50% maximum on either dimension. The current window container is measured at
+composition time, so rotation, split-screen and freeform resizing recalculate the bounds. Explicit
+per-menu dimensions are retained only up to the same 50% boundary. The 48 dp minimum interactive
+rows/triggers and 16 dp icons remain unchanged. These percentages are responsive fallback policy,
+not claimed HTML prototype measurements. Product-specific values must be measured from the
+approved HTML/CSS reference before pixel-parity acceptance.
 
 Long menus scroll inside their popup. Root menus remain anchored below their trigger and are
 clamped to the available window; child menus retain independent cascading placement and flip at
