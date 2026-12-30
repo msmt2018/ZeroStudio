@@ -384,7 +384,6 @@ class RuntimeEmbeddedTerminalClient(
             scope.cancel()
         }
     }
-}
 
     private fun discardQueuedInput(channel: Channel<ByteArray>) {
         while (true) {
