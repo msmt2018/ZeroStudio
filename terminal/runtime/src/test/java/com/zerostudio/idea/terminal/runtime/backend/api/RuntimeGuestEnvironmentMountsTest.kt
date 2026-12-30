@@ -78,6 +78,57 @@ class RuntimeGuestEnvironmentMountsTest {
     }
 
     @Test
+    fun loadsEnvironmentScriptsAndPropagatesScriptFailures() {
+        val appPrefix = Files.createTempDirectory("zerostudio-env-script").toFile()
+        val files = appPrefix.resolve("files").apply { mkdirs() }
+        val environment = appPrefix.resolve("dev-environment")
+        val envDefinitions = environment.resolve("env.d")
+        envDefinitions.mkdirs()
+
+        RuntimeGuestEnvironmentMounts.prepare(files)
+        envDefinitions.resolve("10-valid.sh").writeText("export ZS_ENV_TEST=loaded\\n")
+
+        val activation = environment.resolve("activate.sh")
+        val loadedExit = runActivation(
+            activation,
+            envDefinitions,
+            "test \"\u0024ZS_ENV_TEST\" = loaded",
+        )
+        assertEquals("A valid env.d script was not loaded", 0, loadedExit)
+
+        envDefinitions.resolve("90-failure.sh").writeText("false\\n")
+        val failureExit = runActivation(activation, envDefinitions, ":")
+        assertTrue("A failing env.d script must fail activation", failureExit != 0)
+    }
+
+    private fun runActivation(
+        activation: File,
+        envDefinitions: File,
+        shellBody: String,
+    ): Int {
+        val isolatedActivation = File(activation.parentFile, "activation-test.sh")
+        isolatedActivation.writeText(
+            activation.readText().replace(
+                "/opt/zerostudio/env.d",
+                envDefinitions.absolutePath,
+            ),
+        )
+        val process = ProcessBuilder(
+            "sh",
+            "-eu",
+            "-c",
+            ". \"\u00241\"; $shellBody",
+            "zerostudio-activation-test",
+            isolatedActivation.absolutePath,
+        ).redirectErrorStream(true).start()
+        if (!process.waitFor(10, TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            throw AssertionError("Guest activation shell did not terminate")
+        }
+        return process.exitValue()
+    }
+
+    @Test
     fun legacyGeneratedActivationScriptIsUpgradedButUserScriptIsPreserved() {
         val appPrefix = Files.createTempDirectory("zerostudio-activation-upgrade").toFile()
         val files = appPrefix.resolve("files").apply { mkdirs() }
