@@ -546,7 +546,7 @@ private fun CascadingMenuNodes(
                                             .focusRequester(childPopupFocusRequester)
                                             .focusable()
                                             .focusGroup()
-                                            .widthIn(min = MenuBarPopupMinWidth, max = MenuBarPopupMaxWidth)
+                                            .widthIn(min = style.popupMinWidth, max = style.popupMaxWidth)
                                             .width(IntrinsicSize.Max)
                                             .heightIn(max = popupMaxHeight)
                                             .verticalScroll(rememberScrollState())
