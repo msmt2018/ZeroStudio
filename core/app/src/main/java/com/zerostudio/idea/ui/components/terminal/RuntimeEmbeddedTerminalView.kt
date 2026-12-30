@@ -27,7 +27,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeClient
-import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeBuildSessionFactory
+import com.zerostudio.idea.terminal.runtime.api.RootfsId
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSession
 import com.zerostudio.idea.terminal.runtime.client.TerminalRuntimeEvent
 import com.zerostudio.idea.terminal.runtime.client.TerminalSessionStartRequest
@@ -92,7 +92,7 @@ class RuntimeEmbeddedTerminalClient(
 
     fun createBuildSession(rootfsId: String): RuntimeBuildSession {
         check(!closed.get()) { "RuntimeEmbeddedTerminalClient is closed" }
-        return TerminalRuntimeBuildSessionFactory(appContext).create(rootfsId)
+        return runtime.createBuildSession(RootfsId(rootfsId))
     }
 
     suspend fun startSession(
