@@ -28,12 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
-import com.zerostudio.idea.common.compose.theme.rememberZeroStudioThemeSettings
+import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
 import java.io.Closeable
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -148,7 +149,8 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     observeStartedEvents()
 
     setContent {
-      val settings = rememberZeroStudioThemeSettings()
+      val settings by ZeroStudioThemePreferenceStore.observe(applicationContext)
+        .collectAsStateWithLifecycle()
       val systemDark = isSystemInDarkTheme()
       val darkTheme = when (settings.colorMode) {
         ZeroStudioColorMode.SYSTEM -> systemDark
