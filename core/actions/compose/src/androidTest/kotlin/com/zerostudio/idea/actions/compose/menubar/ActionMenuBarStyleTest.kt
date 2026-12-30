@@ -13,10 +13,11 @@ class ActionMenuBarStyleTest {
     fun compactProfileUsesCompactBoundedPopupGeometry() {
         val style = ActionMenuBarStyle.Compact
 
-        assertEquals(null, style.popupWidth)
-        assertEquals(0.dp, style.popupMinWidth)
-        assertEquals(androidx.compose.ui.unit.Dp.Infinity, style.popupMaxWidth)
-        assertEquals(androidx.compose.ui.unit.Dp.Infinity, style.popupMaxHeight)
+        assertEquals(256.dp, style.popupWidth)
+        assertEquals(224.dp, style.popupMinWidth)
+        assertEquals(320.dp, style.popupMaxWidth)
+        assertEquals(480.dp, style.popupMaxHeight)
+        assertEquals(12.dp, style.popupWindowMargin)
         assertEquals(48.dp, style.itemMinHeight)
         assertEquals(48.dp, style.triggerMinHeight)
         assertEquals(16.dp, style.iconSize)
@@ -27,13 +28,15 @@ class ActionMenuBarStyleTest {
     }
 
     @Test
-    fun defaultProfileLeavesPopupWidthContentAdaptiveButBounded() {
-        val style = ActionMenuBarStyle.Default
+    fun desktopProfileUsesCanonicalPopupDimensions() {
+        val style = ActionMenuBarStyle.Desktop
 
-        assertEquals(null, style.popupWidth)
-        assertEquals(0.dp, style.popupMinWidth)
-        assertEquals(androidx.compose.ui.unit.Dp.Infinity, style.popupMaxWidth)
-        assertEquals(androidx.compose.ui.unit.Dp.Infinity, style.popupMaxHeight)
+        assertEquals(280.dp, style.popupWidth)
+        assertEquals(240.dp, style.popupMinWidth)
+        assertEquals(360.dp, style.popupMaxWidth)
+        assertEquals(560.dp, style.popupMaxHeight)
+        assertEquals(16.dp, style.popupWindowMargin)
+        assertEquals(style, ActionMenuBarStyle.Default)
     }
 
     @Test
@@ -55,6 +58,7 @@ class ActionMenuBarStyleTest {
         assertEquals(host.popupMaxWidth, resolved.popupMaxWidth)
         assertEquals(420.dp, resolved.popupMaxHeight)
         assertEquals(host.popupCornerRadius, resolved.popupCornerRadius)
+        assertEquals(host.popupWindowMargin, resolved.popupWindowMargin)
     }
 
     @Test
@@ -74,25 +78,38 @@ class ActionMenuBarStyleTest {
     }
 
     @Test
-    fun popupGeometryScalesWithWindowAndStaysWithinHalfTheWindow() {
+    fun popupGeometryKeepsCanonicalDimensionsAcrossWindowSizes() {
         val compact = ActionMenuBarStyle.Compact.resolveForWindow(360.dp, 800.dp)
-        assertEquals(144.dp, compact.popupWidth)
-        assertEquals(320.dp, compact.popupMaxHeight)
+        assertEquals(256.dp, compact.popupWidth)
+        assertEquals(320.dp, compact.popupMaxWidth)
+        assertEquals(480.dp, compact.popupMaxHeight)
 
         val large = ActionMenuBarStyle.Compact.resolveForWindow(1200.dp, 1000.dp)
-        assertEquals(480.dp, large.popupWidth)
-        assertEquals(400.dp, large.popupMaxHeight)
+        assertEquals(256.dp, large.popupWidth)
+        assertEquals(320.dp, large.popupMaxWidth)
+        assertEquals(480.dp, large.popupMaxHeight)
     }
 
     @Test
-    fun explicitPopupDimensionsAreClampedToHalfOfTheWindow() {
+    fun popupGeometryShrinksOnlyWhenWindowCannotFitTheStandardSize() {
+        val resolved = ActionMenuBarStyle.Compact.resolveForWindow(200.dp, 300.dp)
+
+        assertEquals(176.dp, resolved.popupWidth)
+        assertEquals(176.dp, resolved.popupMinWidth)
+        assertEquals(176.dp, resolved.popupMaxWidth)
+        assertEquals(276.dp, resolved.popupMaxHeight)
+    }
+
+    @Test
+    fun explicitPopupDimensionsAreClampedToProfileAndWindowBounds() {
         val resolved = ActionMenuBarStyle.Compact.copy(
             popupWidth = 900.dp,
             popupMaxHeight = 900.dp,
         ).resolveForWindow(360.dp, 640.dp)
 
-        assertEquals(180.dp, resolved.popupWidth)
-        assertEquals(320.dp, resolved.popupMaxHeight)
+        assertEquals(320.dp, resolved.popupWidth)
+        assertEquals(320.dp, resolved.popupMaxWidth)
+        assertEquals(480.dp, resolved.popupMaxHeight)
     }
 
     @Test

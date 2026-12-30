@@ -37,10 +37,11 @@ data class ActionMenuBarStyle(
     val menuBarDividerHorizontalSpacing: Dp = 6.dp,
     val menuBarDividerVerticalInset: Dp = 12.dp,
     val groupContentColor: Color? = null,
-    val popupWidth: Dp? = null,
-    val popupMinWidth: Dp = 0.dp,
-    val popupMaxWidth: Dp = Dp.Infinity,
-    val popupMaxHeight: Dp = Dp.Infinity,
+    val popupWidth: Dp? = 280.dp,
+    val popupMinWidth: Dp = 240.dp,
+    val popupMaxWidth: Dp = 360.dp,
+    val popupMaxHeight: Dp = 560.dp,
+    val popupWindowMargin: Dp = 16.dp,
     val popupHorizontalPadding: Dp = 0.dp,
     val popupVerticalPadding: Dp = 4.dp,
     val popupCornerRadius: Dp = 12.dp,
@@ -67,6 +68,7 @@ data class ActionMenuBarStyle(
         require(popupMinWidth >= 0.dp)
         require(popupMaxWidth >= popupMinWidth)
         require(popupMaxHeight > 0.dp)
+        require(popupWindowMargin >= 0.dp)
         require(popupHorizontalPadding >= 0.dp)
         require(popupVerticalPadding >= 0.dp)
         require(popupCornerRadius >= 0.dp)
@@ -87,10 +89,13 @@ data class ActionMenuBarStyle(
     }
 
     companion object {
-        /**
-         * Compact IDE menu profile. These are conservative defaults, not HTML prototype
-         * measurements; a product host should replace them with its measured design tokens.
-         */
+        /** Standard desktop menu geometry: 280 dp preferred width, 240–360 dp bounds and 560 dp maximum height. */
+        val Desktop = ActionMenuBarStyle()
+
+        /** Backwards-compatible alias for the standard desktop profile. */
+        val Default = Desktop
+
+        /** Compact IDE profile with the same bounded sizing policy and denser visual tokens. */
         val Compact = ActionMenuBarStyle(
             triggerHorizontalPadding = 5.5.dp,
             triggerVerticalPadding = 1.dp,
@@ -98,10 +103,11 @@ data class ActionMenuBarStyle(
             triggerCornerRadius = 6.dp,
             menuSpacing = 1.dp,
             triggerTextStyle = TextStyle(fontSize = 13.sp, lineHeight = 17.sp),
-            popupWidth = null,
-            popupMinWidth = 0.dp,
-            popupMaxWidth = Dp.Infinity,
-            popupMaxHeight = Dp.Infinity,
+            popupWidth = 256.dp,
+            popupMinWidth = 224.dp,
+            popupMaxWidth = 320.dp,
+            popupMaxHeight = 480.dp,
+            popupWindowMargin = 12.dp,
             popupVerticalPadding = 3.dp,
             popupCornerRadius = 8.dp,
             popupElevation = 4.dp,
@@ -117,33 +123,29 @@ data class ActionMenuBarStyle(
             groupVerticalPadding = 4.dp,
         )
 
-        val Default = ActionMenuBarStyle()
     }
 
     /**
-     * Resolves popup geometry against the current application window, not the device's
-     * physical display. Defaults use 40% of each window dimension and never exceed 50%.
-     * Explicit per-menu dimensions are retained only when they fit within the 50% boundary.
+     * Resolves a standard popup size against the current application window. The preferred
+     * width is stable across menus; only a window smaller than the standard bounds shrinks it.
+     * Height remains content-driven and is capped by the profile and the available window area.
      */
     fun resolveForWindow(windowWidth: Dp, windowHeight: Dp): ActionMenuBarStyle {
         require(windowWidth > 0.dp)
         require(windowHeight > 0.dp)
 
-        val widthLimit = windowWidth * 0.5f
-        val heightLimit = windowHeight * 0.5f
-        val resolvedWidth = (popupWidth ?: (windowWidth * 0.4f)).coerceAtMost(widthLimit)
-        val resolvedHeight = (if (popupMaxHeight == Dp.Infinity) {
-            windowHeight * 0.4f
-        } else {
-            popupMaxHeight
-        }).coerceAtMost(heightLimit)
-        val resolvedMaxWidth = popupMaxWidth.coerceAtMost(widthLimit)
-        val resolvedMinWidth = popupMinWidth.coerceAtMost(resolvedWidth)
+        val availableWidth = (windowWidth - popupWindowMargin * 2).coerceAtLeast(1.dp)
+        val availableHeight = (windowHeight - popupWindowMargin * 2).coerceAtLeast(1.dp)
+        val resolvedMaxWidth = popupMaxWidth.coerceAtMost(availableWidth)
+        val resolvedMinWidth = popupMinWidth.coerceAtMost(resolvedMaxWidth)
+        val preferredWidth = popupWidth ?: resolvedMaxWidth
+        val resolvedWidth = preferredWidth.coerceIn(resolvedMinWidth, resolvedMaxWidth)
+        val resolvedHeight = popupMaxHeight.coerceAtMost(availableHeight)
 
         return copy(
             popupWidth = resolvedWidth,
             popupMinWidth = resolvedMinWidth,
-            popupMaxWidth = resolvedMaxWidth.coerceAtLeast(resolvedMinWidth),
+            popupMaxWidth = resolvedMaxWidth,
             popupMaxHeight = resolvedHeight,
         )
     }
@@ -183,6 +185,7 @@ data class ActionMenuBarStyleOverride(
     val popupMinWidth: Dp? = null,
     val popupMaxWidth: Dp? = null,
     val popupMaxHeight: Dp? = null,
+    val popupWindowMargin: Dp? = null,
     val popupHorizontalPadding: Dp? = null,
     val popupVerticalPadding: Dp? = null,
     val popupCornerRadius: Dp? = null,
@@ -228,6 +231,7 @@ data class ActionMenuBarStyleOverride(
         popupMinWidth = popupMinWidth ?: base.popupMinWidth,
         popupMaxWidth = popupMaxWidth ?: base.popupMaxWidth,
         popupMaxHeight = popupMaxHeight ?: base.popupMaxHeight,
+        popupWindowMargin = popupWindowMargin ?: base.popupWindowMargin,
         popupHorizontalPadding = popupHorizontalPadding ?: base.popupHorizontalPadding,
         popupVerticalPadding = popupVerticalPadding ?: base.popupVerticalPadding,
         popupCornerRadius = popupCornerRadius ?: base.popupCornerRadius,

@@ -103,7 +103,7 @@ fun ActionMenuBar(
     header: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
     footer: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
     auxiliaryEntries: Map<ActionMenuBarMenuId, List<ActionMenuBarAuxiliaryEntry>> = emptyMap(),
-    style: ActionMenuBarStyle = ActionMenuBarStyle.Default,
+    style: ActionMenuBarStyle = ActionMenuBarStyle.Desktop,
 ) {
     var state by remember { mutableStateOf(CascadingMenuState()) }
     val windowSize = LocalWindowInfo.current.containerSize

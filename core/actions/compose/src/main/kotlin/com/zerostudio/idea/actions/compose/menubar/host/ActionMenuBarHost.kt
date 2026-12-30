@@ -45,7 +45,7 @@ fun ActionMenuBarHost(
     owner: ActionTaskOwner,
     context: ActionContext,
     modifier: Modifier = Modifier,
-    style: ActionMenuBarStyle = ActionMenuBarStyle.Default,
+    style: ActionMenuBarStyle = ActionMenuBarStyle.Desktop,
     auxiliaryEntries: Map<ActionMenuBarMenuId, List<ActionMenuBarAuxiliaryEntry>> = emptyMap(),
     iconContent: ActionIconContent? = null,
     shortcutLabel: ((ActionDefinition) -> String?)? = null,

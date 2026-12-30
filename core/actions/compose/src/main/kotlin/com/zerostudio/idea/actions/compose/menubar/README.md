@@ -37,7 +37,7 @@ Material 3 distinguishes horizontal dividers for items in a column from vertical
 
 - Menu trigger title typography, text color, selected/idle container colors, padding, height,
   corner radius and spacing.
-- Popup width/minimum/maximum width, maximum height, horizontal/vertical content padding,
+- Canonical desktop/compact popup preferred width, minimum/maximum width, maximum height and window margin; horizontal/vertical content padding,
   surface/content colors, corner radius and elevation.
 - Menu item minimum height, horizontal/vertical padding, primary/secondary typography and colors.
 - Group heading typography, color and padding; horizontal popup divider visibility, color, thickness, vertical spacing and horizontal inset.
@@ -50,14 +50,19 @@ weight, style, letter spacing, line height, decoration and font features without
 Typeface dependencies to Actions Core. Theme colors remain semantic Compose `Color` values and
 can inherit Material 3 theme roles when left null.
 
-The compact Editor App profile uses window-relative popup geometry rather than fixed 200+ dp
-sizes. Root and cascading popups default to 40% of the current application window width and
-height, with a hard 50% maximum on either dimension. The current window container is measured at
-composition time, so rotation, split-screen and freeform resizing recalculate the bounds. Explicit
-per-menu dimensions are retained only up to the same 50% boundary. The 48 dp minimum interactive
-rows/triggers and 16 dp icons remain unchanged. These percentages are responsive fallback policy,
-not claimed HTML prototype measurements. Product-specific values must be measured from the
-approved HTML/CSS reference before pixel-parity acceptance.
+All menu surfaces use named, centrally-owned size profiles rather than content-driven or
+viewport-percentage sizing. `ActionMenuBarStyle.Desktop` is the standard desktop profile: 280 dp
+preferred popup width, 240–360 dp width bounds, 560 dp maximum height and 16 dp window margin.
+`ActionMenuBarStyle.Compact` uses 256 dp preferred width, 224–320 dp bounds, 480 dp maximum
+height and 12 dp margin. Both profiles keep popup height content-driven until it reaches the
+configured maximum, at which point the popup scrolls. Root and cascading popups resolve against
+the current application window, preserving the same preferred dimensions across desktop window
+sizes and shrinking only when the available area cannot fit the standard bounds. Rotation,
+split-screen and freeform resizing are handled by re-resolving against the current window. Explicit
+per-menu dimensions are clamped to the selected profile and available window area. The 48 dp
+minimum interactive rows/triggers remain unchanged. `Default` remains a compatibility alias of
+`Desktop`; new hosts should select a named profile and use sparse overrides only for exceptional
+menus.
 
 Long menus scroll inside their popup. Root menus remain anchored below their trigger and are
 clamped to the available window; child menus retain independent cascading placement and flip at
@@ -94,7 +99,7 @@ feature-owned provider lifecycle contract, registry-backed `ActionMenuBarHost`, 
 through `ComposeActionHost`, cascading menu renderer, root/child popup placement, RTL-aware
 positioning, hover-based submenu activation, keyboard activation and navigation, focus traversal
 and restoration, Back/Escape handling, auxiliary text/status/text-field/custom Compose entries,
-complete host style profiles and sparse per-menu style inheritance.
+complete host style profiles, canonical bounded popup geometry and sparse per-menu style inheritance.
 
 The Editor App currently contributes only the View, Run and Help commands that have real
 registered handlers in its prototype. File, Edit, Navigate, Code, Build, Git and Tools menus must
