@@ -9,6 +9,7 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.library)
+    id("com.zerostudio.idea.android-sdk")
 }
 
 abstract class UprootAndroidBinariesTask : DefaultTask() {
@@ -18,7 +19,9 @@ abstract class UprootAndroidBinariesTask : DefaultTask() {
 
 val generatedUprootJniLibs = layout.buildDirectory.dir("generated/uproot/androidJniLibs")
 val uprootAndroidApi = providers.gradleProperty("uproot.androidApi").orElse("21")
-val uprootNdkVersion = providers.gradleProperty("uproot.ndkVersion").orElse("30.0.16248370")
+val uprootNdkVersion = providers.provider {
+    extensions.getByType<LibraryExtension>().ndkVersion
+}
 
 extensions.configure<LibraryExtension> {
     namespace = "com.zerostudio.idea.terminal.uproot"
@@ -139,7 +142,7 @@ fun resolveAndroidNdk(): File {
         ?: throw GradleException(
             "Android NDK was not found. Install an NDK from Android SDK Manager, " +
                 "or set ANDROID_NDK_HOME/ANDROID_NDK_ROOT. " +
-                "Optional version pin: -Puproot.ndkVersion=<NDK revision>."
+                "The version is supplied by com.zerostudio.idea.android-sdk from BuildConfig.ndkVersion."
         )
 }
 
