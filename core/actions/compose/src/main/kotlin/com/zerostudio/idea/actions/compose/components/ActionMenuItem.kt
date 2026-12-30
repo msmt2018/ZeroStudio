@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -51,6 +52,9 @@ fun ActionMenuItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+    textStyle: TextStyle? = null,
+    supportingTextStyle: TextStyle? = null,
+    shortcutTextStyle: TextStyle? = null,
     ancestorsEnabled: Boolean = true,
     surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
     iconContent: ActionIconContent? = null,
@@ -61,6 +65,9 @@ fun ActionMenuItem(
         onClick = onClick,
         modifier = modifier,
         contentPadding = contentPadding,
+        textStyle = textStyle,
+        supportingTextStyle = supportingTextStyle,
+        shortcutTextStyle = shortcutTextStyle,
         ancestorsEnabled = ancestorsEnabled,
         surface = surface,
         iconContent = iconContent,
@@ -163,6 +170,9 @@ private fun ActionMenuItemContent(
     onClick: () -> Unit,
     modifier: Modifier,
     contentPadding: PaddingValues,
+    textStyle: TextStyle?,
+    supportingTextStyle: TextStyle?,
+    shortcutTextStyle: TextStyle?,
     ancestorsEnabled: Boolean,
     surface: ActionSurface,
     iconContent: ActionIconContent?,
@@ -229,7 +239,7 @@ private fun ActionMenuItemContent(
             Column {
                 Text(
                     text = definition.title,
-                    style = style.toTextStyle(),
+                    style = textStyle ?: style.toTextStyle(),
                     maxLines = style.typography.maxLines,
                     overflow = style.typography.overflow.toComposeOverflow(),
                     color = when {
@@ -242,7 +252,7 @@ private fun ActionMenuItemContent(
                 if (!supporting.isNullOrBlank()) {
                     Text(
                         text = supporting,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = supportingTextStyle ?: MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -322,7 +332,7 @@ private fun ActionMenuItemContent(
                     shortcut?.let {
                         Text(
                             text = it,
-                            style = MaterialTheme.typography.labelMedium,
+                            style = shortcutTextStyle ?: MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
