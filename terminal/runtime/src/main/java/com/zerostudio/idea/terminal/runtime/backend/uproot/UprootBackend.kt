@@ -322,9 +322,20 @@ class UprootBackend(
     }
 
     private fun optionValue(options: List<String>, name: String): String? {
-        val index = options.indexOf(name)
-        if (index >= 0) return options.getOrNull(index + 1)
-        return options.firstOrNull { it.startsWith(name + "=") }?.substringAfter('=')
+        var value: String? = null
+        var index = 0
+        while (index < options.size) {
+            val token = options[index]
+            when {
+                token == name && index + 1 < options.size -> {
+                    value = options[index + 1]
+                    index++
+                }
+                token.startsWith(name + "=") -> value = token.substringAfter('=')
+            }
+            index++
+        }
+        return value
     }
 
     private fun gpuGuestMounts(
@@ -703,13 +714,6 @@ internal object UprootArguments {
             }
             if (!outputAdded) output += token
             index++
-        }
-        val uniqueGpuOptions = setOf("--gpu", "--gpu-sock", "--gpu-lib", "--gpu-vk-icd")
-        uniqueGpuOptions.forEach { name ->
-            val occurrences = output.count { it == name || it.startsWith(name + "=") }
-            if (occurrences > 1) {
-                throw TerminalBackendException.InvalidArguments("uProot option may only be specified once: " + name)
-            }
         }
         return output
     }
