@@ -571,6 +571,9 @@ internal object UprootArguments {
                         }
                     }
                     name in optional -> {
+                        if (token.startsWith(name + "=") && token.substringAfter('=').isEmpty()) {
+                            throw TerminalBackendException.InvalidArguments("Missing value for " + name)
+                        }
                         when {
                             name == "--verbose" && token == name &&
                                 index + 1 < input.size && input[index + 1].toIntOrNull() != null -> {
