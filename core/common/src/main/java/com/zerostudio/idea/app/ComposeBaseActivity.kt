@@ -7,9 +7,14 @@ package com.zerostudio.idea.app
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.ActivityResultCallback
+import androidx.activity.result.ActivityResultContract
+import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Surface
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -21,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
@@ -37,7 +41,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
@@ -111,6 +114,27 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 
   @Composable
   protected abstract fun ScreenContent()
+
+  /**
+   * Registers a typed Activity Result callback before the Activity reaches STARTED.
+   * Call from a subclass property initializer, not from a Composable or lifecycle callback.
+   */
+  protected fun <I, O> registerActivityResult(
+    contract: ActivityResultContract<I, O>,
+    callback: ActivityResultCallback<O>,
+  ): ActivityResultLauncher<I> = registerForActivityResult(contract, callback)
+
+  /** Registers a lifecycle-bound Back handler, including predictive Back integration. */
+  protected fun registerBackHandler(
+    enabled: Boolean = true,
+    onBack: () -> Unit,
+  ): OnBackPressedCallback {
+    return object : OnBackPressedCallback(enabled) {
+      override fun handleOnBackPressed() = onBack()
+    }.also { callback ->
+      onBackPressedDispatcher.addCallback(this, callback)
+    }
+  }
 
   final override fun onCreate(savedInstanceState: Bundle?) {
     onBeforeSuperOnCreate(savedInstanceState)
