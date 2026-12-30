@@ -39,8 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.toArgb
-import android.view.KeyEvent as AndroidKeyEvent
-import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -79,32 +78,30 @@ fun TerminalProductScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .onPreviewKeyEvent { event ->
-                val keyEvent = event.nativeKeyEvent
-                if (keyEvent.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
-                val ctrl = keyEvent.isCtrlPressed
-                val shift = keyEvent.isShiftPressed
+                val ctrl = event.isCtrlPressed
+                val shift = event.isShiftPressed
                 when {
-                    ctrl && shift && keyEvent.keyCode == AndroidKeyEvent.KEYCODE_N -> {
+                    ctrl && shift && event.key == Key.N -> {
                         requestNewSession()
                         true
                     }
-                    ctrl && shift && keyEvent.keyCode == AndroidKeyEvent.KEYCODE_W -> {
+                    ctrl && shift && event.key == Key.W -> {
                         selectedSession?.let { controller.closeSession(it.id) }
                         true
                     }
-                    ctrl && keyEvent.keyCode == AndroidKeyEvent.KEYCODE_TAB -> {
+                    ctrl && event.key == Key.Tab -> {
                         controller.selectAdjacentSession(if (shift) -1 else 1)
                         true
                     }
-                    ctrl && keyEvent.keyCode == AndroidKeyEvent.KEYCODE_C && selectedSession != null -> {
+                    ctrl && event.key == Key.C && selectedSession != null -> {
                         sendBytes(selectedSession.attachment.terminalSession, byteArrayOf(0x03))
                         true
                     }
-                    ctrl && keyEvent.keyCode == AndroidKeyEvent.KEYCODE_D && selectedSession != null -> {
+                    ctrl && event.key == Key.D && selectedSession != null -> {
                         sendBytes(selectedSession.attachment.terminalSession, byteArrayOf(0x04))
                         true
                     }
-                    ctrl && keyEvent.keyCode == AndroidKeyEvent.KEYCODE_L && selectedSession != null -> {
+                    ctrl && event.key == Key.L && selectedSession != null -> {
                         sendBytes(selectedSession.attachment.terminalSession, byteArrayOf(0x0c))
                         true
                     }
