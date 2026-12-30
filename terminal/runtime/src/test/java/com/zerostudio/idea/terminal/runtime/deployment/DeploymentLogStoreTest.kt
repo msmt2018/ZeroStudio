@@ -63,11 +63,10 @@ class DeploymentLogStoreTest {
     fun preservesFullProotBootstrapFailureTail() {
         val detail = buildString {
             append("Rootfs bootstrap via proot failed (exit 1):\n")
-            repeat(12 * 1024) { index ->
-                append("bootstrap-output-")
-                append(index)
-                append('\n')
+            repeat(12 * 1024) {
+                append('x')
             }
+            append('\n')
             append("E: Unable to locate package ubuntu-keyring")
         }
 
