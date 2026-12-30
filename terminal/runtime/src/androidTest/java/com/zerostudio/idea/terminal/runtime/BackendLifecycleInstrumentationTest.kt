@@ -46,7 +46,7 @@ class BackendLifecycleInstrumentationTest {
         val proot = File(nativeDir, "libproot.so")
         val loader = File(nativeDir, "libloader.so")
         val diagnostic = "package=${context.packageName}, " +
-            "primaryCpuAbi=${applicationInfo.primaryCpuAbi}, " +
+            "supportedAbis=${Build.SUPPORTED_ABIS.joinToString()}, " +
             "nativeLibraryDir=${nativeDir.absolutePath}, " +
             "nativeEntries=${nativeDir.list()?.sorted()?.joinToString() ?: "<unreadable>"}, " +
             "sourceDir=${applicationInfo.sourceDir}"
@@ -66,7 +66,7 @@ class BackendLifecycleInstrumentationTest {
         assertEquals("Invalid PRoot ELF signature: $diagnostic", 'L'.code, header[2].toInt())
         assertEquals("Invalid PRoot ELF signature: $diagnostic", 'F'.code, header[3].toInt())
 
-        val expectedMachine = when (applicationInfo.primaryCpuAbi ?: Build.SUPPORTED_ABIS.firstOrNull()) {
+        val expectedMachine = when (Build.SUPPORTED_ABIS.firstOrNull()) {
             "arm64-v8a" -> 183
             "armeabi-v7a" -> 40
             "x86_64" -> 62
