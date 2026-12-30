@@ -571,7 +571,7 @@ private fun CascadingMenuNodes(
     }
 
     while (auxiliaryIndex < localEntries.size) {
-        RenderAuxiliaryMenuEntry(localEntries[auxiliaryIndex])
+        RenderAuxiliaryMenuEntry(localEntries[auxiliaryIndex], style)
         auxiliaryIndex += 1
     }
 }
