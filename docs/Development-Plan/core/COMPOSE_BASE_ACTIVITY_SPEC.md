@@ -449,3 +449,23 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 - `MainActivity`、`SettingActivity` 及其它 `ComposeBaseActivity` 子类共享同一套主题状态和策略；页面不得各自缓存主题副本或重复包装 MaterialTheme。
 
 新建 Compose Activity 的验收标准：只继承 `ComposeBaseActivity` 并实现 `ScreenContent`；除非是有明确隔离目的的特殊 UI（例如固定视觉规范的 onboarding 仪表盘），否则不得创建第二层应用主题入口。
+
+
+## 14. core/app UI 主题实现收敛到 core/common
+
+`core/app/src/main/java/com/zerostudio/idea/ui/` 不再维护应用级主题实现、暗色模式状态或第二套 MaterialTheme。主题 API 的唯一实现位置为 `core/common`：
+
+- `common.compose.theme.ZeroStudioTheme`：全局 Material 3 ColorScheme、Typography、Shapes、动态取色、Monet、预设/自定义种子色、AMOLED 和解析后的 `LocalZeroStudioDarkMode`。
+- `common.compose.theme.ZeroStudioThemePreferenceStore`：全局主题设置持久化及 StateFlow 广播。
+- `common.compose.theme.ZeroStudioAppTheme`：非 `ComposeBaseActivity` View/Fragment Compose 宿主使用的共享主题入口。
+- `common.app.ComposeActivityThemeController`：`ComposeBaseActivity` 根环境使用的策略解析、主题安装和 WCAG 对比度审计。
+- `common.compose.theme.deviceconnection`：设备连接功能的语义颜色适配器；`DeviceConnectionTheme` 只从当前 `MaterialTheme.colorScheme` 派生功能色，不覆盖 MaterialTheme、不强制深色。
+
+迁移约束：
+
+1. 删除 app 层 `ZeroStudioIDETheme` 包装，不再保留仅转发 common 主题的空壳。
+2. 删除 app 层基于 `AppCompatDelegate` 的 `LocalDarkMode` / `ProvideDarkMode`。需要判断明暗的组件统一读取 common 的 `LocalZeroStudioDarkMode`。
+3. 编辑器音频、视频、Web 预览等仍由 View/Fragment 托管的 Compose 内容，使用 common `ZeroStudioAppTheme`；不得在宿主中再套默认 `MaterialTheme` 或自建夜间模式状态。
+4. `SettingsScreen`、`PersonalizationScreen` 等 Screen 不负责安装全局主题，只消费父级提供的 `MaterialTheme`；主题设置页面只写入 `ZeroStudioThemePreferenceStore`。
+5. app 中仍需保留的旧 AppCompat 主题兼容实现移至 `core/app/.../legacy/theme`，不得放在 `ui/`，也不得进入新 Compose UI 调用链。
+6. `core/common` 是公共主题和 UI 基础能力的唯一归属；feature 级颜色只允许作为从全局 `MaterialTheme` 派生的语义适配层，不得覆盖应用全局模式。
