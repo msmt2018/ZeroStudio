@@ -1,0 +1,125 @@
+package com.zerostudio.idea.terminal.runtime.backend.uproot
+
+import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
+import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
+import java.io.File
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+class UprootBackendTest {
+    @Test
+    fun registersAsUnprivilegedInteractiveBackend() {
+        val backend = UprootBackend(hostMounts = { emptyList() })
+        assertEquals(TerminalBackendId.UPROOT, backend.id)
+        assertFalse(backend.capabilities.requiresRoot)
+        assertTrue(backend.capabilities.supportsInteractiveSessions)
+        assertTrue(backend.capabilities.supportsRootfsMounts)
+    }
+
+    @Test
+    fun createsDirectStaticElfLaunchPlanAndCleansTemporaryResources() {
+        val fixture = Fixture()
+        val backend = UprootBackend(hostMounts = { emptyList() })
+        val plan = backend.createLaunchPlan(fixture.request(arguments = listOf("--fake-cpus=4", "--cpu-pin=0-3")))
+
+        assertEquals(TerminalBackendId.UPROOT, plan.backendId)
+        assertEquals(fixture.native.resolve("libuproot.so").canonicalFile, plan.executable.canonicalFile)
+        assertTrue(plan.arguments.containsAll(listOf("--rootfs", fixture.rootfs.canonicalPath)))
+        assertTrue(plan.arguments.contains("--workdir"))
+        assertTrue(plan.arguments.contains("--root-id"))
+        assertTrue(plan.arguments.contains("--kill-on-exit"))
+        assertTrue(plan.arguments.contains("--fake-cpus=4"))
+        assertTrue(plan.arguments.contains("--cpu-pin=0-3"))
+        assertEquals("--", plan.arguments[plan.arguments.indexOf("--")])
+        assertEquals("/bin/sh", plan.arguments.lastOrNull()?.let { plan.arguments[plan.arguments.indexOf("--") + 1] })
+        val temp = File(fixture.appFiles, "runtime/tmp/uproot/test-session")
+        assertTrue(temp.isDirectory)
+        plan.cleanupResources()
+        assertFalse(temp.exists())
+    }
+
+    @Test
+    fun preservesEveryDocumentedUprootOptionFamily() {
+        val options = listOf(
+            "-0lLHn", "-p", "80:8080", "-v", "2", "-k", "6.1.0", "-i", "1000:1000",
+            "-e", "FOO=bar", "-b", "/storage/emulated/0:/mnt/shared:ro", "-m", "/data:/host-data",
+            "--root-id", "--change-id=1000:1000", "--kernel-release=6.1.0",
+            "--hostname=zerostudio", "--env=LANG=C.UTF-8", "--keep-env",
+            "--link2symlink", "--no-link2symlink", "--sysvipc", "--no-sysvipc",
+            "--kill-on-exit", "--ashmem-memfd", "--port=8080:80", "--port-offset=10000",
+            "--netcoop", "--no-host-abstract", "--pid1", "--upper=/data/upper",
+            "--lower=/data/lower:/data/base", "--ephemeral", "--diff", "--export-diff=-",
+            "--anti-lmkd", "--oom-adj=500", "--fake-ram=2G", "--hard-ram=1G",
+            "--fake-cpus=4", "--cpu-pin=0-3", "--max-procs=64", "--bg", "--low-prio",
+            "--gpu=auto", "--gpu-sock=/data/local/tmp/uproot.sock",
+            "--gpu-lib=/data/local/tmp/libEGL_uproot.so.0",
+            "--gpu-vk-icd=/data/local/tmp/libvulkan_uproot.so",
+            "--no-recvmsg-trap", "--no-fast-svc", "--verbose=2",
+        )
+        assertEquals(options, UprootArguments.validate(options))
+    }
+
+    @Test
+    fun rejectsRuntimeOwnedRootfsAndWorkdirOverrides() {
+        listOf("--rootfs=/tmp/other", "--workdir=/tmp", "--cwd=/tmp", "--pwd=/tmp", "-r/tmp", "-w/tmp").forEach {
+            try {
+                UprootArguments.validate(listOf(it))
+                fail("Runtime-owned option should be rejected: $it")
+            } catch (expected: TerminalBackendException.InvalidArguments) {
+                assertTrue(expected.message.orEmpty().isNotBlank())
+            }
+        }
+    }
+
+    @Test
+    fun rejectsUnknownOptionsAndOptionDelimiterInjection() {
+        listOf(listOf("--not-a-real-option"), listOf("--"), listOf("guest-command")).forEach { options ->
+            try {
+                UprootArguments.validate(options)
+                fail("Invalid options should be rejected: $options")
+            } catch (expected: TerminalBackendException.InvalidArguments) {
+                assertTrue(expected.message.orEmpty().isNotBlank())
+            }
+        }
+    }
+
+    private class Fixture {
+        val root = Files.createTempDirectory("zerostudio-uproot-test").toFile()
+        val appFiles = File(root, "files").apply { mkdirs() }
+        val rootfs = File(appFiles, "LinuxSystem/ubuntu-arm64").apply { mkdirs() }
+        val native = File(root, "native").apply { mkdirs() }
+
+        init {
+            File(rootfs, "bin").mkdirs()
+            File(rootfs, "bin/sh").writeText("#!/bin/sh\n")
+            File(rootfs, "bin/sh").setExecutable(true)
+            File(native, "libuproot.so").writeBytes(
+                byteArrayOf(
+                    0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(),
+                    2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 183.toByte(), 0,
+                ),
+            )
+            File(native, "libuproot.so").setExecutable(true)
+        }
+
+        fun request(arguments: List<String> = emptyList()) = RootfsBackendLaunchRequest(
+            sessionId = "test-session",
+            rootfsId = "ubuntu-arm64",
+            rootfsDirectory = rootfs,
+            appFilesDirectory = appFiles,
+            nativeLibraryDirectory = native,
+            workingDirectory = appFiles,
+            guestWorkingDirectory = "/",
+            arguments = arguments,
+            environment = listOf("TERM=xterm-256color", "LANG=C.UTF-8"),
+            rows = 24,
+            columns = 80,
+            architecture = "arm64",
+        )
+    }
+}
