@@ -11,6 +11,7 @@ import android.os.Environment
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -168,10 +169,10 @@ class MainActivity : ComposeBaseActivity() {
     }
   }
 
-  @androidx.compose.runtime.Composable
+  @Composable
   override fun ScreenContent() {
     val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
-          StartupRootScreen(
+    StartupRootScreen(
             destination = startup.destination,
             loading = { StartupLoadingScreen() },
             onboarding = {
