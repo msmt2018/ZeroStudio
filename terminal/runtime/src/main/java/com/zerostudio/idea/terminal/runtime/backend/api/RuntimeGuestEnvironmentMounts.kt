@@ -109,11 +109,10 @@ object RuntimeGuestEnvironmentMounts {
 
     private fun isManagedActivationScript(file: File): Boolean =
         runCatching {
-            file.bufferedReader(Charsets.UTF_8).use { it.readLine() == ACTIVATION_MARKER ||
-                it.readLineAfterLegacyMarker() }
+            file.bufferedReader(Charsets.UTF_8).use { reader ->
+                reader.readLine() in setOf(ACTIVATION_MARKER, LEGACY_ACTIVATION_MARKER)
+            }
         }.getOrDefault(false)
-
-    private fun java.io.BufferedReader.readLineAfterLegacyMarker(): Boolean = false
 
     private fun installActivationScript(temporary: File, target: File, replaceExisting: Boolean) {
         val options = if (replaceExisting) {
@@ -166,4 +165,6 @@ object RuntimeGuestEnvironmentMounts {
     }.getOrDefault(false)
 
     private const val ACTIVATION_MARKER = "# ZeroStudio-managed activation script; schema=2"
+    private const val LEGACY_ACTIVATION_MARKER =
+        "# Shared ZeroStudio development environment mounted at /opt/zerostudio."
 }
