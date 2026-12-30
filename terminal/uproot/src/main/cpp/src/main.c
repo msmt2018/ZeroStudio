@@ -1453,6 +1453,17 @@ static int uproot_rootfs_has_glvnd(void) {
 static int  s_gpu_auto_zink = 0;
 static int  s_gpu_auto_vaapi = 0; /* 1 = --gpu (dir /usr/lib/.uproot), 2 = --gpu=drm (system dri) */
 static char s_gpu_vk_icd_env[320];
+static char s_gpu_sock_env[320];
+
+static void uproot_update_gpu_sock_env(void) {
+    s_gpu_sock_env[0] = '\0';
+    if (g_state.gpu_sock[0] != '/' ||
+        u_strlen(g_state.gpu_sock) + 16U >= sizeof(s_gpu_sock_env)) {
+        return;
+    }
+    u_memcpy(s_gpu_sock_env, "UPROOT_GPU_SOCK=", 16U);
+    u_strcpy_safe(s_gpu_sock_env + 16U, sizeof(s_gpu_sock_env) - 16U, g_state.gpu_sock);
+}
 
 static __attribute__((noinline)) int uproot_has_vaapi_driver(const char *bin_dir, int is_musl) {
     char va_path[256];
@@ -1660,6 +1671,7 @@ void uproot_setup_gpu_sidecar(
     s_gpu_auto_zink = 0;
     s_gpu_auto_vaapi = 0;
     s_gpu_vk_icd_env[0] = '\0';
+    s_gpu_sock_env[0] = '\0';
     if (gpu_mode == 0) {
         return;
     }
@@ -1683,8 +1695,10 @@ void uproot_setup_gpu_sidecar(
             char sock_real[256];
             if (uproot_realpath(opt_sock, sock_real, sizeof(sock_real)) == 0) {
                 u_strcpy_safe(g_state.gpu_sock, sizeof(g_state.gpu_sock), sock_real);
+                uproot_update_gpu_sock_env();
             } else if (opt_sock[0] == '/' && u_strlen(opt_sock) < sizeof(g_state.gpu_sock)) {
                 u_strcpy_safe(g_state.gpu_sock, sizeof(g_state.gpu_sock), opt_sock);
+                uproot_update_gpu_sock_env();
             } else {
                 u_log("uproot: --gpu-sock invalid path, using software rendering\n");
                 return;
@@ -1802,6 +1816,7 @@ void uproot_setup_gpu_sidecar(
             g_state.gpu_egl_lib[0] = '\0';
             g_state.gpu_vk_icd[0]  = '\0';
             u_strcpy_safe(g_state.gpu_sock, sizeof(g_state.gpu_sock), sock_path);
+            uproot_update_gpu_sock_env();
             g_state.gpu_enabled    = 4U;
             if (uproot_has_vaapi_driver(bin_dir, uproot_rootfs_is_musl())) {
                 s_gpu_auto_vaapi = 2;
@@ -2115,6 +2130,7 @@ void uproot_setup_gpu_sidecar(
         g_uproot_gpud_pid = gpid;
         u_strcpy_safe(g_state.gpu_egl_lib, sizeof(g_state.gpu_egl_lib), lib_path);
         u_strcpy_safe(g_state.gpu_sock, sizeof(g_state.gpu_sock), sock_path);
+        uproot_update_gpu_sock_env();
         u_strcpy_safe(g_state.gpu_vk_icd, sizeof(g_state.gpu_vk_icd), vk_path);
         g_state.gpu_enabled = gpu_flags;
         if (want_zink && rpos >= 3U && rbuf[2] == 'Z' &&
@@ -3569,6 +3585,11 @@ static void uproot_setup_standalone(
     }
     for (size_t k = 0; k < n_extra_envs; k++) {
         uproot_env_set(s_standalone_envp, &ei, 512, extra_envs[k]);
+    }
+    /* The guest MediaCodec bridge must connect to the exact private socket path
+     * selected by the sidecar, not its generic /tmp fallback. */
+    if (s_gpu_sock_env[0] != '\0') {
+        uproot_env_set(s_standalone_envp, &ei, 512, s_gpu_sock_env);
     }
     if (s_gpu_vk_icd_env[0] != '\0') {
         int vk_override = 0;
