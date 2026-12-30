@@ -401,11 +401,14 @@ abstract class ComposeBaseActivity : ComponentActivity() {
 实现边界：
 
 - 新基类直接继承 AppCompatActivity，以保留现有 AppCompat 应用语言/资源配置兼容；UI 内容由 `activity-compose` 的 `setContent` 托管。
+- `EdgeToEdgeIDEActivity` 已废弃并从仓库删除；Compose Activity 只能由 `ComposeActivityWindowController` 使用 AndroidX `enableEdgeToEdge()` 统一配置 Window，不得继承、调用或复制旧类的 WindowInsets/系统栏实现。
+- 仍采用 View 的旧页面必须独立迁移到 AndroidX Window API，不得重新引入 `EdgeToEdgeIDEActivity`，也不得让 ComposeBaseActivity 继承旧 View Activity 基类。
 - 新基类不继承旧 `BaseIDEActivity`，不提供旧 View 布局绑定，也不自动注册 Greenrobot EventBus。
 - 新基类持有 Activity 级任务调度器；STARTED 收集器、WindowInfoTracker 折叠特征观察均受生命周期约束。
 - Material 3 主题复用现有 `ZeroStudioThemePreferenceStore` 和 `ZeroStudioTheme`，不重复创建主题持久化机制。
 - 窗口尺寸类别通过当前 Compose 根约束计算，并通过 `LocalAdaptiveWindowInfo` 提供给页面；Insets 仍由页面/组件在正确层级消费。
 - Activity Result 与 Back callback 提供统一注册入口，具体业务契约仍由子类声明。
+- `onBeforeSuperOnCreate`、`onComposeHostCreated` 与 `onActivityResumed` 是唯一允许子类接入对应生命周期阶段的受控 Hook；生命周期入口本身保持 final，避免子类绕过统一资源和状态刷新。
 - 新基类当前属于第一阶段基础宿主实现；在构建、测试和设备验证完成前，不应把尚未实现的 Insets/IME 控制器、Locale 策略、权限协调、对比度审计或完整诊断能力视为已交付。
 - MainActivity 和其他现有 Activity 的迁移必须在基类回归验证后逐个进行；不得一次性删除旧基类或破坏仍依赖 View 的 Activity。
 
