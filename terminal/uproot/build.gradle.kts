@@ -131,9 +131,11 @@ val buildUprootAndroidBinaries by tasks.registering {
     group = "build"
     description = "Builds uProot static ELF executables for Android ABIs using the installed NDK and the upstream Makefile."
 
-    inputs.dir(layout.projectDirectory.dir("src/main/cpp"))
-        .withPropertyName("uprootSourceAndMakefiles")
+    inputs.files(fileTree("src/main/cpp") {
+        exclude("uproot", "prebuilt/**", "**/*.o", "**/*.d", "**/*.a")
+    }).withPropertyName("uprootSourceAndMakefiles")
         .withPathSensitivity(org.gradle.api.tasks.PathSensitivity.RELATIVE)
+    inputs.file(providers.provider { resolveAndroidNdk().resolve("source.properties") })
     inputs.property("androidApi", uprootAndroidApi)
     inputs.property("ndkVersion", uprootNdkVersion)
     outputs.dir(generatedUprootJniLibs)
@@ -191,7 +193,12 @@ val buildUprootAndroidBinaries by tasks.registering {
         )
 
         val outputRoot = generatedUprootJniLibs.get().asFile
-        check(outputRoot.exists() || outputRoot.mkdirs()) {
+        if (outputRoot.exists()) {
+            check(outputRoot.deleteRecursively()) {
+                "Unable to clear stale generated uProot ABI outputs: $outputRoot"
+            }
+        }
+        check(outputRoot.mkdirs()) {
             "Unable to create generated JNI library directory: $outputRoot"
         }
 
