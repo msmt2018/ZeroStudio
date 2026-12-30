@@ -61,6 +61,7 @@ class UprootBackendTest {
             "--gpu-lib=/data/local/tmp/libEGL_uproot.so.0",
             "--gpu-vk-icd=/data/local/tmp/libvulkan_uproot.so",
             "--no-recvmsg-trap", "--no-fast-svc", "--verbose=2",
+            "-V", "-h", "--version", "--about", "--help", "--usage",
         )
         val normalized = UprootArguments.validate(options)
         assertTrue(normalized.contains("--port=80:8080"))
