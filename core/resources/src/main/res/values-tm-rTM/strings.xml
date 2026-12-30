@@ -86,7 +86,7 @@
   <string name="msg_need_help">Eger ZeroStudio ulanmakda ýa-da Android programmalary gurmakda meseleler bilen ýüzbe-ýüz bolsaňyz, Telegram toparyna goşulyp, şol ýerde kömek sorap bilersiňiz.\n\nŞeýle hem, emaýil adresimize teklipleriňizi iberip bilersiňiz.</string>
   <string name="title_github" translatable="false">GitHub</string>
   <string name="need_help">Kömek gerekmi?</string>
-  <string name="ide_preferences">IDE sazlamalary</string>
+  <string name="ide_settings">IDE sazlamalary</string>
   <string name="discussions_on_telegram">Telegramda ara alyp maslahatlaşmalar</string>
   <string name="official_tg_channel">QQ Topary</string>
   <string name="msg_empty_view">Maglumat tapylmady</string>
