@@ -5,6 +5,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.GuestMountProvider
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsExecutionBackend
+import com.zerostudio.idea.terminal.runtime.backend.api.RuntimeGuestMountArguments
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendCapabilities
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
@@ -89,12 +90,6 @@ class ProotBackend(
 
             val args = ArrayList<String>()
             args.addAll(listOf("--kill-on-exit", "-w", guestWorkdir))
-            listOf(
-                "/apex", "/odm", "/product", "/system", "/system_ext", "/vendor",
-                "/linkerconfig/ld.config.txt", "/linkerconfig/com.android.art/ld.config.txt",
-                "/plat_property_contexts", "/property_contexts", "/sdcard", "/storage",
-                "/dev", "/proc", "/sys",
-            ).forEach { if (File(it).exists()) args.addAll(listOf("-b", it)) }
             args.addAll(listOf("-b", "/dev/urandom:/dev/random"))
 
             val devEnvironment = File(prefix, "dev-environment")
@@ -102,9 +97,7 @@ class ProotBackend(
             if (mountProvider.mountsDevelopmentEnvironmentRoot && devEnvironment.isDirectory) {
                 args.addAll(listOf("-b", devEnvironment.path + ":/opt/zerostudio"))
             }
-            environmentMounts.forEach { mount ->
-                args.addAll(listOf("-b", "${mount.source.absolutePath}:${mount.guestPath}"))
-            }
+            RuntimeGuestMountArguments.append(rootfs, args, environmentMounts)
 
             val rootfsTmp = File(rootfs, "tmp")
             if (!rootfsTmp.exists() && !rootfsTmp.mkdirs()) {
