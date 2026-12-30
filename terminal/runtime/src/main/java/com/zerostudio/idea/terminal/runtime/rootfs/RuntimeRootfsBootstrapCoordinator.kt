@@ -363,7 +363,8 @@ class RuntimeRootfsBootstrapCoordinator(
             if (primaryFailure is InterruptedException) interruptedDuringCleanup = true
             if (interruptedDuringCleanup) Thread.currentThread().interrupt()
             cleanupFailure?.let { cleanupError ->
-                if (primaryFailure != null) primaryFailure.addSuppressed(cleanupError) else throw cleanupError
+                val originalFailure = primaryFailure
+                if (originalFailure != null) originalFailure.addSuppressed(cleanupError) else throw cleanupError
             }
         }
     }
