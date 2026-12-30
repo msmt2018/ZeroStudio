@@ -259,8 +259,6 @@ class UprootBackend(
                 )
             }
         }
-        if (mode in VDRM_GPU_MODES) return
-
         val customVulkan = optionValue(options, "--gpu-vk-icd")
         if (customVulkan != null && (!resolveHostOptionPath(customVulkan, hostWorkingDirectory).isFile ||
                 !resolveHostOptionPath(customVulkan, hostWorkingDirectory).canRead())
@@ -269,6 +267,8 @@ class UprootBackend(
                 "The requested uProot Vulkan ICD is unavailable: " + customVulkan,
             )
         }
+        if (mode in VDRM_GPU_MODES) return
+
         val customEgl = optionValue(options, "--gpu-lib")
         if (customEgl != null) {
             if (!resolveHostOptionPath(customEgl, hostWorkingDirectory).isFile ||
