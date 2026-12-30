@@ -123,6 +123,35 @@ class TerminalBackendTest {
     }
 
     @Test
+    fun prootEnablesVerboseTraceOnlyForBootstrapSessions() {
+        val fixture = Fixture()
+        val native = fixture.directory("native")
+        fixture.elfExecutable(File(native, "libproot.so"), elfClass = 2)
+        fixture.executable(File(native, "libloader.so"))
+        val linker = fixture.executable(File(fixture.root, "system/linker64"))
+        val backend = ProotBackend(
+            linker64 = linker,
+            linker32 = linker,
+            mountProvider = NoOpGuestMountProvider,
+        )
+
+        val bootstrapPlan = backend.createLaunchPlan(
+            fixture.request(native = native).copy(sessionId = "bootstrap-diagnostic"),
+        )
+        val interactivePlan = backend.createLaunchPlan(
+            fixture.request(native = native).copy(sessionId = "interactive-session"),
+        )
+
+        val verboseIndex = bootstrapPlan.arguments.indexOf("-v")
+        assertTrue("Bootstrap PRoot launch must enable verbose diagnostics", verboseIndex >= 0)
+        assertEquals("3", bootstrapPlan.arguments.getOrNull(verboseIndex + 1))
+        assertFalse("Interactive sessions must not inherit bootstrap trace verbosity", interactivePlan.arguments.contains("-v"))
+
+        bootstrapPlan.cleanupResources()
+        interactivePlan.cleanupResources()
+    }
+
+    @Test
     fun prorootUsesItsOwnRuntimeAndLauncherWithoutProotFallback() {
         val fixture = Fixture()
         val runtime = fixture.executable(File(fixture.directory("files/runtime/proroot/v1.2.8"), "libproroot.so"))
