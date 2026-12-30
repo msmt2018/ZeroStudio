@@ -295,14 +295,22 @@ class UprootBackend(
 
     private fun effectiveGpuMode(options: List<String>): String? {
         var mode: String? = null
-        options.forEach { token ->
+        var index = 0
+        while (index < options.size) {
+            val token = options[index]
             when {
                 token == "--gpu" -> mode = "auto"
                 token.startsWith("--gpu=") -> mode = token.substringAfter('=')
-                token == "--gpu-sock" || token.startsWith("--gpu-sock=") -> {
+                token == "--gpu-sock" -> {
+                    if (mode == null || mode in GPU_OFF_MODES) mode = "auto"
+                    index++
+                }
+                token.startsWith("--gpu-sock=") -> {
                     if (mode == null || mode in GPU_OFF_MODES) mode = "auto"
                 }
+                token == "--gpu-lib" || token == "--gpu-vk-icd" -> index++
             }
+            index++
         }
         return mode
     }
@@ -440,7 +448,10 @@ class UprootBackend(
         const val MAX_BIND_MOUNTS = 64
         const val MAX_EXTRA_ENVIRONMENT = 64
         const val MAX_LOWER_DIRECTORIES = 16
-        val GPU_MODES = setOf("auto", "1", "on", "gles", "uproot", "memfd", "turnip", "panvk", "drm", "vdrm", "virgl", "venus", "off", "0", "none")
+        val GPU_MODES = setOf(
+            "auto", "1", "on", "gles", "uproot", "memfd", "turnip", "panvk",
+            "drm", "vdrm", "virgl", "venus", "off", "0", "none",
+        )
         val GPU_OFF_MODES = setOf("off", "0", "none")
         val VDRM_GPU_MODES = setOf("drm", "vdrm", "virgl", "venus")
         val READ_ONLY_PATHS = setOf(
