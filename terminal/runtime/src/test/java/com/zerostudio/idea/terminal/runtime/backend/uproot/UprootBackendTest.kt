@@ -270,6 +270,18 @@ class UprootBackendTest {
     }
 
     @Test
+    fun rejectsEnvironmentCountBeyondNativeCapacity() {
+        val fixture = Fixture()
+        val environment = List(65) { "UPROOT_TEST_$it=value" }
+        val failure = runCatching {
+            UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+                fixture.request(environment = environment),
+            )
+        }.exceptionOrNull()
+        assertTrue(failure is TerminalBackendException.InvalidArguments)
+    }
+
+    @Test
     fun rejectsBindMountCountBeyondNativeCapacity() {
         val fixture = Fixture()
         val arguments = (0..64).map { "--bind=/host/$it:/guest/$it" }
@@ -330,7 +342,10 @@ class UprootBackendTest {
             File(native, "uproot_drv_video" + suffix + ".so").writeText("vaapi")
         }
 
-        fun request(arguments: List<String> = emptyList()) = RootfsBackendLaunchRequest(
+        fun request(
+            arguments: List<String> = emptyList(),
+            environment: List<String> = listOf("TERM=xterm-256color", "LANG=C.UTF-8"),
+        ) = RootfsBackendLaunchRequest(
             sessionId = "test-session",
             rootfsId = "ubuntu-arm64",
             rootfsDirectory = rootfs,
@@ -339,7 +354,7 @@ class UprootBackendTest {
             workingDirectory = appFiles,
             guestWorkingDirectory = "/",
             arguments = arguments,
-            environment = listOf("TERM=xterm-256color", "LANG=C.UTF-8"),
+            environment = environment,
             rows = 24,
             columns = 80,
             architecture = "arm64",
