@@ -131,9 +131,10 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     try {
       activityResources.close()
     } catch (failure: Throwable) {
-      onActivityTaskFailure(failure)
+      logger.error("Activity resource cleanup failed in {}", javaClass.name, failure)
+    } finally {
+      super.onDestroy()
     }
-    super.onDestroy()
   }
 
   private fun observeStartedEvents() {
