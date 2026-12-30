@@ -25,6 +25,7 @@ data class RuntimeSessionRequest(
     val lifecycle: RuntimeLifecyclePolicy,
     val backendId: String? = null,
     val backendAuthorizationToken: String? = null,
+    val backendArguments: List<String> = emptyList(),
     val command: List<String> = emptyList(),
     val workingDirectory: String = "/",
     val environment: Map<String, String> = emptyMap(),
@@ -35,6 +36,7 @@ data class RuntimeSessionRequest(
     val sessionId: RuntimeSessionId? = null,
 ) {
     init {
+        require(backendArguments.size <= 256 && backendArguments.none { it.isBlank() || '\u0000' in it })
         require(command.size <= 4096 && command.none { '\u0000' in it })
         require(workingDirectory.startsWith("/") && '\u0000' !in workingDirectory)
         require(environment.size <= 512)
