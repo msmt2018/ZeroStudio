@@ -90,7 +90,8 @@ class ProotBackend(
 
             val args = ArrayList<String>()
             args.addAll(listOf("--kill-on-exit", "-w", guestWorkdir))
-            args.addAll(listOf("-b", "/dev/urandom:/dev/random"))
+            // /dev is bound as a directory below. Do not add a second file bind
+            // to /dev/random: minimal Rootfs archives may omit device-node targets.
 
             val devEnvironment = File(prefix, "dev-environment")
             val environmentMounts = mountProvider.prepare(files)
