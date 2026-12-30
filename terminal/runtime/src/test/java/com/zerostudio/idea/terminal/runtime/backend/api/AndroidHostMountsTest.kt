@@ -24,9 +24,9 @@ class AndroidHostMountsTest {
             assertTrue(listOf("/storage", "/sdcard", "/apex", "/product", "/vendor").all {
                 byTarget[it]?.required == false
             })
-            assertFalse(byTarget.containsKey("/proc"))
-            assertFalse(byTarget.containsKey("/sys"))
-            assertFalse(byTarget.containsKey("/dev"))
+            assertTrue(listOf("/proc", "/sys", "/dev").all {
+                byTarget[it]?.required == false
+            })
         } finally {
             appPrefix.deleteRecursively()
         }

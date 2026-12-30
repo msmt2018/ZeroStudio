@@ -20,6 +20,13 @@ object AndroidHostMounts {
         "/vendor" to false,
         "/sdcard" to false,
         "/storage" to false,
+        "/dev" to false,
+        "/proc" to false,
+        "/sys" to false,
+        "/linkerconfig/ld.config.txt" to false,
+        "/linkerconfig/com.android.art/ld.config.txt" to false,
+        "/plat_property_contexts" to false,
+        "/property_contexts" to false,
     )
 
     /**

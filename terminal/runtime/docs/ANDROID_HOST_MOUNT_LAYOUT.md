@@ -23,6 +23,10 @@ SELinux policy, mount flags, filesystem behavior and Android storage permissions
 | `/vendor` | `/vendor` | No | Optional vendor partition. |
 | `/storage` | `/storage` | No | Available only to the extent granted to the app by Android. |
 | `/sdcard` | `/sdcard` | No | Preserve this alias; scoped-storage and runtime permission rules still apply. |
+| `/proc` | `/proc` | No | Optional process pseudo-filesystem bind; Android process visibility restrictions apply. |
+| `/sys` | `/sys` | No | Optional kernel-interface pseudo-filesystem bind; host policy applies. |
+| `/dev` | `/dev` | No | Optional device namespace bind; device-node permissions remain enforced. |
+| Android linker/property config paths | Same absolute paths | No | Optional runtime metadata paths; never required for Rootfs startup. |
 | App data children | Their original absolute paths | No | Expose this app's own data entries, excluding `files/LinuxSystem`. |
 | App data directory | `/opt/zerostudio/app` | No | Compatibility alias; not an alias for all of Android `/data`. |
 
@@ -38,10 +42,12 @@ back into the guest. The compatibility alias at `/opt/zerostudio/app` remains op
 
 ## Pseudo-filesystems
 
-Host `/proc`, `/sys` and `/dev` are not blindly bound by this provider. Each backend
-and its Rootfs layout own the handling of these paths. PRoot/PRORoot-specific process,
-device and descriptor adaptations must remain explicit; they must not be conflated with
-ordinary Android directory mappings.
+Host `/proc`, `/sys` and `/dev` are optional explicit user-space binds to the same
+guest paths. They are not kernel mount operations and do not bypass Android process or
+device-node permissions. Their absence must not block Rootfs startup. PRoot/PRORoot
+process, device and descriptor adaptations remain explicit and may add narrower binds
+such as the random-device compatibility mapping. These pseudo-filesystems must not be
+treated as ordinary writable Android directories.
 
 ## Identity and permissions
 
