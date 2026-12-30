@@ -1,6 +1,7 @@
 package com.zerostudio.idea.actions.compose.menubar.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -170,6 +171,14 @@ fun ActionMenuBar(
                             }
                         }
                         .heightIn(min = menuStyle.triggerMinHeight)
+                        .background(
+                            color = if (state.activeMenuId == menu.id) {
+                                menuStyle.triggerSelectedContainer ?: MaterialTheme.colorScheme.secondaryContainer
+                            } else {
+                                menuStyle.triggerContainer ?: androidx.compose.ui.graphics.Color.Transparent
+                            },
+                            shape = RoundedCornerShape(menuStyle.triggerMinHeight / 2),
+                        )
                         .padding(horizontal = menuStyle.triggerHorizontalPadding, vertical = menuStyle.triggerVerticalPadding),
                     style = menuStyle.triggerTextStyle ?: style.triggerTextStyle ?: MaterialTheme.typography.labelLarge,
                     color = if (state.activeMenuId == menu.id) {
@@ -189,6 +198,8 @@ fun ActionMenuBar(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(menuStyle.popupCornerRadius),
+                                color = menuStyle.popupContainerColor ?: MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = menuStyle.popupContentColor ?: MaterialTheme.colorScheme.onSurface,
                                 tonalElevation = menuStyle.popupElevation,
                                 shadowElevation = menuStyle.popupElevation,
                             ) {
@@ -441,6 +452,8 @@ private fun CascadingMenuNodes(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(style.popupCornerRadius),
+                                    color = style.popupContainerColor ?: MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = style.popupContentColor ?: MaterialTheme.colorScheme.onSurface,
                                     tonalElevation = style.popupElevation,
                                     shadowElevation = style.popupElevation,
                                 ) {
