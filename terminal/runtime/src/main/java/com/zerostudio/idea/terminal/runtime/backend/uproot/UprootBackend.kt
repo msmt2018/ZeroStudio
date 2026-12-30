@@ -280,7 +280,7 @@ class UprootBackend(
         architecture: String,
     ): List<RuntimeGuestEnvironmentMount> {
         val gpuOption = options.firstOrNull { it == "--gpu" || it.startsWith("--gpu=") } ?: return emptyList()
-        if (gpuOption == "--gpu=off") return emptyList()
+        if (gpuOption.substringAfter('=', "auto") in GPU_OFF_MODES) return emptyList()
         val bionic = isBionicRootfs(rootfs)
         val musl = MUSL_INTERPRETERS.any { File(rootfs, it).exists() }
         val mediaCodecName = when {
