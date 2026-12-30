@@ -99,6 +99,7 @@ android {
     jniLibs {
       // uProot is an executable ELF stored under lib/<abi>; force extraction to nativeLibraryDir.
       useLegacyPackaging = true
+      keepDebugSymbols += "**/libuproot.so"
     }
   }
 
