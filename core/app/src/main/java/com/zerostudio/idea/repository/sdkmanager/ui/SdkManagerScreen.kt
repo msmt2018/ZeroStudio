@@ -67,11 +67,13 @@ fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
   var showActionDialog by remember { mutableStateOf(false) }
 
   Scaffold(
+      contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
       topBar = {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(MaterialTheme.colorScheme.surface)
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
           Row(verticalAlignment = Alignment.CenterVertically) {
@@ -110,7 +112,10 @@ fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
             tonalElevation = 2.dp,
         ) {
           Row(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+              modifier = Modifier
+                  .fillMaxWidth()
+                  .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                  .padding(horizontal = 16.dp, vertical = 12.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(8.dp),
           ) {
@@ -136,6 +141,7 @@ fun SdkManagerScreen(onClose: () -> Unit, viewModel: SdkManagerViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .padding(paddingValues)
+            .imePadding()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
