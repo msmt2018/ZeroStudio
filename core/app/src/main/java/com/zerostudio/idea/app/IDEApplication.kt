@@ -44,7 +44,6 @@ import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.resources.localization.LocaleProvider
 import com.zerostudio.idea.utils.RecyclableObjectPool
-import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths
 import com.zerostudio.idea.utils.flashError
 import dagger.hilt.android.HiltAndroidApp
 import kotlin.system.exitProcess
@@ -61,7 +60,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.channels.Channel
@@ -121,7 +119,6 @@ class IDEApplication : BaseApplication() {
 
     instance = this
     super.onCreate()
-    TermuxRuntimePaths.initialize(applicationContext)
 
     // ChatAI's Koin graph and QuickJS native runtime are owned by
     // RikkaHubRuntime and are started when a ChatAI entry point is opened.
@@ -245,7 +242,7 @@ class IDEApplication : BaseApplication() {
     }
   }
 
-  private fun closeFlowEventRuntime() {
+  private suspend fun closeFlowEventRuntime() {
     val runtime = activeFlowEventRuntime.getAndSet(null) ?: return
     try {
       runtime.close()
