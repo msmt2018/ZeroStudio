@@ -75,7 +75,7 @@ jobs:
       - name: Configure Gradle 9.6.0
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.6.0"
+          gradle-version: "9.9.4"
 
       - name: Install Android SDK packages
         run: |
@@ -87,11 +87,12 @@ jobs:
       - name: Grant Gradle wrapper execution permission
         run: chmod +x ./gradlew
 
-      - name: Build terminal module tests and standalone APK
+      - name: Build terminal runtime tests and standalone APK
         shell: bash
         run: |
           set -euo pipefail
           ./gradlew \
+            :terminal:runtime:testDebugUnitTest \
             :terminal:emulator-adapter:testDebugUnitTest \
             :terminal:ui:testDebugUnitTest \
             :terminal:standalone:assembleDebug \
