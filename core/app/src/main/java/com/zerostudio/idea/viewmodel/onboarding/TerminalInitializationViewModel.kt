@@ -488,10 +488,11 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
     val distro = distros.firstOrNull { it.id == state.selectedDistroId } ?: return false
     val label = "${distro.label} ${distro.versionLabel(state.selectedVersion)} · ${state.selectedBackendId}"
     val handedOff = terminalClient.handoffToTerminalUi(label)
-    if (handedOff) {
-      _terminalSession.value = null
-      _terminalPaused.value = false
+    if (!handedOff) {
+      terminalClient.closeAndStopSession()
     }
+    _terminalSession.value = null
+    _terminalPaused.value = false
     return handedOff
   }
 
