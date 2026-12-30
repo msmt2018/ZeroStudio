@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -190,6 +194,9 @@ fun ActionMenuBar(
                                         .focusRequester(popupFocusRequester)
                                         .focusable()
                                         .focusGroup()
+                                        .widthIn(max = MenuBarPopupMaxWidth)
+                                        .heightIn(max = MenuBarPopupMaxHeight)
+                                        .verticalScroll(rememberScrollState())
                                         .onKeyEvent { event ->
                                             if (event.type != KeyEventType.KeyDown) {
                                                 false
@@ -434,6 +441,9 @@ private fun CascadingMenuNodes(
                                             .focusRequester(childPopupFocusRequester)
                                             .focusable()
                                             .focusGroup()
+                                            .widthIn(max = MenuBarPopupMaxWidth)
+                                            .heightIn(max = MenuBarPopupMaxHeight)
+                                            .verticalScroll(rememberScrollState())
                                             .onKeyEvent { event ->
                                                 if (event.type != KeyEventType.KeyDown) {
                                                     return@onKeyEvent false
@@ -591,3 +601,6 @@ private val MenuBarGroupHorizontalPadding = androidx.compose.ui.unit.Dp(16f)
 private val MenuBarGroupVerticalPadding = androidx.compose.ui.unit.Dp(6f)
 private val MenuBarPopupVerticalPadding = androidx.compose.ui.unit.Dp(6f)
 private val MenuBarPopupElevation = androidx.compose.ui.unit.Dp(6f)
+
+private val MenuBarPopupMaxWidth = 70.dp
+private val MenuBarPopupMaxHeight = 70.dp
