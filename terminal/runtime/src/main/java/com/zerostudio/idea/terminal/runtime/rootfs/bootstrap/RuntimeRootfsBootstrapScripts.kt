@@ -55,9 +55,9 @@ class UbuntuBootstrapper : RuntimeRootfsBootstrapper {
           apt-get -f install -y
           dpkg --configure -a
         fi
-        echo "[ZeroStudio] Ubuntu bootstrap: suite=$CODENAME architecture=$ARCH mirror=$MIRROR"
+        echo "[ZeroStudio] Ubuntu bootstrap: suite=${'$'}CODENAME architecture=${'$'}ARCH mirror=${'$'}MIRROR"
         if ! apt-get update -o Acquire::Retries=3; then
-          echo "APT metadata refresh failed for Ubuntu suite $CODENAME ($ARCH). Existing APT sources were preserved; refusing to rewrite an active or development release to old-releases." >&2
+          echo "APT metadata refresh failed for Ubuntu suite ${'$'}CODENAME (${'$'}ARCH). Existing APT sources were preserved; refusing to rewrite an active or development release to old-releases." >&2
           exit 31
         fi
         apt-get -f install -y
@@ -127,7 +127,7 @@ class DebianBootstrapper : RuntimeRootfsBootstrapper {
           apt-get -f install -y
           dpkg --configure -a
         fi
-        echo "[ZeroStudio] Debian bootstrap: suite=$CODENAME architecture=$ARCH"
+        echo "[ZeroStudio] Debian bootstrap: suite=${'$'}CODENAME architecture=${'$'}ARCH"
         apt-get update -o Acquire::Retries=3
         apt-get -f install -y
         apt-get install -y --no-install-recommends debian-archive-keyring apt-utils ca-certificates locales tzdata dialog bash bash-completion sudo passwd coreutils findutils grep sed gawk tar gzip xz-utils bzip2 patch unzip zip file tree less nano vim-tiny curl wget rsync procps psmisc iproute2 iputils-ping dnsutils net-tools python3 libc6 libc-bin libstdc++6 zlib1g
