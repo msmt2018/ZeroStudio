@@ -6,6 +6,7 @@
 package com.zerostudio.idea.app
 
 import android.os.Bundle
+import java.io.Closeable
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultCallback
@@ -37,9 +38,13 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     onFailure = ::onActivityTaskFailure,
   )
 
-  private val windowController = ComposeActivityWindowController(
-    activity = this,
-    taskScheduler = taskScheduler,
+  private val activityResources = ActivityResourceScope()
+
+  private val windowController = activityResources.own(
+    ComposeActivityWindowController(
+      activity = this,
+      taskScheduler = taskScheduler,
+    ),
   )
 
   /** Edge-to-edge is the default for all new Compose Activities. */
@@ -68,6 +73,14 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   /** Activity-owned structured-concurrency entry point. */
   protected val activityTasks: ActivityTaskScheduler
     get() = taskScheduler
+
+  /** Transfers ownership of a listener/observer/handle to this Activity. */
+  protected fun <T : Closeable> ownActivityResource(resource: T): T =
+    activityResources.own(resource)
+
+  /** Registers an idempotent cleanup action for an Activity-bound platform resource. */
+  protected fun registerActivityCleanup(cleanup: () -> Unit): Closeable =
+    activityResources.register(cleanup)
 
   @Composable
   protected abstract fun ScreenContent()
@@ -114,8 +127,12 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   }
 
   final override fun onDestroy() {
-    windowController.close()
     taskScheduler.close()
+    try {
+      activityResources.close()
+    } catch (failure: Throwable) {
+      onActivityTaskFailure(failure)
+    }
     super.onDestroy()
   }
 
