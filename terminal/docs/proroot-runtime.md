@@ -9,7 +9,7 @@
 - Runtime model: rootless userspace translation; it does not grant Android root privileges.
 - The upstream project does not publish its implementation source. ZeroStudio treats these binaries as opaque third-party artifacts.
 
-The five unmodified release artifacts are fetched by \`terminal/app/build.gradle.kts\` during the Android build and SHA-256 checked before entering the generated JNI library source set. No opaque binaries are committed to this repository.
+The five unmodified release artifacts are fetched by \`terminal/runtime/build.gradle.kts\` during the Android build and SHA-256 checked before entering the generated JNI library source set. No opaque binaries are committed to this repository.
 
 | Component | SHA-256 |
 |---|---|
