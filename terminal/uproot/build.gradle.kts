@@ -36,14 +36,6 @@ extensions.configure<LibraryExtension> {
     }
 }
 
-extensions.configure<LibraryAndroidComponentsExtension> {
-    onVariants { variant ->
-        variant.sources.jniLibs?.addGeneratedSourceDirectory(buildUprootAndroidBinaries) { task ->
-            task.outputDirectory
-        }
-    }
-}
-
 fun File.sha256Hex(): String {
     val digest = MessageDigest.getInstance("SHA-256")
     inputStream().buffered().use { input ->
@@ -334,6 +326,14 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                 "Built ${packagedExecutable.relativeTo(outputRoot)} " +
                     "(${packagedExecutable.length()} bytes, SHA-256 ${packagedExecutable.sha256Hex()})"
             )
+        }
+    }
+}
+
+extensions.configure<LibraryAndroidComponentsExtension> {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(buildUprootAndroidBinaries) { task ->
+            task.outputDirectory
         }
     }
 }
