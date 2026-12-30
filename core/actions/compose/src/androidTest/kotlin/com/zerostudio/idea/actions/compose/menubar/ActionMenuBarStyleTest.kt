@@ -14,7 +14,7 @@ class ActionMenuBarStyleTest {
         assertEquals(248.dp, style.popupMinWidth)
         assertEquals(320.dp, style.popupMaxWidth)
         assertEquals(440.dp, style.popupMaxHeight)
-        assertEquals(42.dp, style.itemMinHeight)
+        assertEquals(48.dp, style.itemMinHeight)
         assertEquals(30.dp, style.triggerMinHeight)
     }
 
