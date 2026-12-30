@@ -276,6 +276,20 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
         check(wrapperDirectory.exists() || wrapperDirectory.mkdirs()) {
             "Unable to create NDK wrapper directory: $wrapperDirectory"
         }
+        val ndkVulkanHeaders = ndk.resolve("toolchains/llvm/prebuilt/$hostTag/sysroot/usr/include/vulkan")
+        check(ndkVulkanHeaders.isDirectory) {
+            "The NDK Vulkan headers are missing: $ndkVulkanHeaders"
+        }
+        val zigVulkanIncludeRoot = wrapperDirectory.resolve("zig-vulkan-headers")
+        val copiedVulkanHeaders = zigVulkanIncludeRoot.resolve("vulkan")
+        if (copiedVulkanHeaders.exists()) {
+            check(copiedVulkanHeaders.deleteRecursively()) {
+                "Unable to clear generated Vulkan header directory: $copiedVulkanHeaders"
+            }
+        }
+        check(ndkVulkanHeaders.copyRecursively(copiedVulkanHeaders, overwrite = true)) {
+            "Unable to stage NDK Vulkan headers for Zig guest cross-compilation"
+        }
 
         targets.forEach { target ->
             val androidTriple = "${target.triple}$apiLevel"
