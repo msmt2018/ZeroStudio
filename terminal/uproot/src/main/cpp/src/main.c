@@ -1927,6 +1927,7 @@ void uproot_setup_gpu_sidecar(
             u_log("uproot: --gpu-sock invalid path, using software rendering\n");
             return;
         }
+        uproot_update_gpu_sock_env();
         u_strcpy_safe(g_state.gpu_egl_lib, sizeof(g_state.gpu_egl_lib), lib_path);
         u_strcpy_safe(g_state.gpu_vk_icd, sizeof(g_state.gpu_vk_icd), vk_path);
         g_state.gpu_enabled = gpu_flags;
