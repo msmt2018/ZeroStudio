@@ -1,6 +1,5 @@
 package com.zerostudio.idea.terminal.ui
 
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -39,10 +37,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusable
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.nativeKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -78,32 +80,31 @@ fun TerminalProductScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .onPreviewKeyEvent { event ->
-                val key = event.nativeKeyEvent
-                if (key.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
-                val ctrl = key.isCtrlPressed
-                val shift = key.isShiftPressed
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val ctrl = event.isCtrlPressed
+                val shift = event.isShiftPressed
                 when {
-                    ctrl && shift && key.keyCode == AndroidKeyEvent.KEYCODE_N -> {
+                    ctrl && shift && event.key == Key.N -> {
                         requestNewSession()
                         true
                     }
-                    ctrl && shift && key.keyCode == AndroidKeyEvent.KEYCODE_W -> {
+                    ctrl && shift && event.key == Key.W -> {
                         selectedSession?.let { controller.closeSession(it.id) }
                         true
                     }
-                    ctrl && key.keyCode == AndroidKeyEvent.KEYCODE_TAB -> {
+                    ctrl && event.key == Key.Tab -> {
                         controller.selectAdjacentSession(if (shift) -1 else 1)
                         true
                     }
-                    ctrl && key.keyCode == AndroidKeyEvent.KEYCODE_C && selectedSession != null -> {
+                    ctrl && event.key == Key.C && selectedSession != null -> {
                         sendBytes(selectedSession.attachment.terminalSession, byteArrayOf(0x03))
                         true
                     }
-                    ctrl && key.keyCode == AndroidKeyEvent.KEYCODE_D && selectedSession != null -> {
+                    ctrl && event.key == Key.D && selectedSession != null -> {
                         sendBytes(selectedSession.attachment.terminalSession, byteArrayOf(0x04))
                         true
                     }
-                    ctrl && key.keyCode == AndroidKeyEvent.KEYCODE_L && selectedSession != null -> {
+                    ctrl && event.key == Key.L && selectedSession != null -> {
                         sendBytes(selectedSession.attachment.terminalSession, byteArrayOf(0x0c))
                         true
                     }
@@ -370,6 +371,8 @@ private fun TerminalSetupPanel(
                         Text("$progress%", style = MaterialTheme.typography.labelSmall)
                     } ?: if (deployment.isActive) {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    } else {
+                        Unit
                     }
                     if (deployment.logs.isNotEmpty()) {
                         Text(
