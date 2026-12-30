@@ -184,6 +184,12 @@ private fun ActionMenuItemContent(
     val progressStyle = actionProgressStyle()
     val feedbackColors = actionFeedbackColorsOverride()
     val showTrailingProgress = hasProgress && progressStyle != ActionProgressStyle.LINEAR
+    val supporting = state.progressText ?: state.subtitle ?: definition.subtitle
+    val itemHeight = if (supporting.isNullOrBlank() && !hasProgress) {
+        MENU_ITEM_COMPACT_HEIGHT
+    } else {
+        MENU_ITEM_EXPANDED_HEIGHT
+    }
     val compactTextStyle = style.toTextStyle().let { textStyle ->
         textStyle.copy(
             fontSize = textStyle.fontSize * MENU_ITEM_CONTENT_SCALE,
@@ -192,7 +198,7 @@ private fun ActionMenuItemContent(
     }
 
     DropdownMenuItem(
-        modifier = modifier.height(MENU_ITEM_HEIGHT).semantics {
+        modifier = modifier.height(itemHeight).semantics {
             contentDescription = buildString {
                 append(definition.accessibilityLabel ?: definition.title)
                 shortcut?.let { append(", shortcut ").append(it) }
@@ -237,7 +243,6 @@ private fun ActionMenuItemContent(
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                 )
-                val supporting = state.progressText ?: state.subtitle ?: definition.subtitle
                 if (!supporting.isNullOrBlank()) {
                     Text(
                         text = supporting,
@@ -340,5 +345,6 @@ private fun ActionMenuItemContent(
 }
 
 private const val MENU_ITEM_CONTENT_SCALE = 0.8f
-private val MENU_ITEM_HEIGHT = 38.dp
+private val MENU_ITEM_COMPACT_HEIGHT = 38.dp
+private val MENU_ITEM_EXPANDED_HEIGHT = 46.dp
 private val MENU_ITEM_HORIZONTAL_PADDING = 8.dp
