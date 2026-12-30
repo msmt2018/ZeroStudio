@@ -8,6 +8,9 @@ on:
       - "terminal/uproot/**"
       - "terminal/runtime/build.gradle.kts"
       - "core/app/build.gradle.kts"
+      - "core/actions/**"
+      - "core/chatai/web/**"
+      - "core/chatai/web-ui/**"
       - "settings.gradle.kts"
       - ".github/workflows/uproot-android-ndk.yml"
   pull_request:
