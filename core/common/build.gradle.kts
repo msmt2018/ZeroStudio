@@ -45,9 +45,6 @@ dependencies {
   api(libs.androidx.nav.fragment)
 
   api(libs.androidx.core.ktx)
-  api(libs.androidx.activity.compose)
-  api(libs.androidx.lifecycle.runtime.compose)
-  api(libs.androidx.lifecycle.runtime.ktx)
   api(libs.common.kotlin)
 
 
@@ -75,5 +72,4 @@ dependencies {
   testImplementation(libs.tests.junit)
   testImplementation(libs.tests.google.truth)
   testImplementation(libs.tests.robolectric)
-  testImplementation(libs.tests.kotlinx.coroutines.test)
 }

@@ -20,7 +20,6 @@ package com.zerostudio.idea.preferences
 import androidx.core.content.ContextCompat
 import androidx.preference.Preference
 import com.zerostudio.idea.R
-import com.zerostudio.idea.app.ComposeActivityLocaleController
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.repository.materials.JavaDecompilerRuntime
 import com.zerostudio.idea.resources.R.drawable
@@ -93,13 +92,13 @@ class LocaleSelector(
 
   override fun getEntries(preference: Preference): Array<PreferenceChoices.Entry> {
     val context = preference.context
-    val currentLocaleTag = ComposeActivityLocaleController.locale.value.languageTag
+    val currentLocale = GeneralPreferences.selectedLocale
     val supportedLocales = LocaleProvider.SUPPORTED_LOCALES.keys.toList()
     return Array(supportedLocales.size + 1) { index ->
       if (index == 0) {
         PreferenceChoices.Entry(
             label = ContextCompat.getString(context, R.string.locale_system_default),
-            _isChecked = currentLocaleTag == null,
+            _isChecked = GeneralPreferences.selectedLocale == null,
             data = 0,
         )
       } else {
@@ -107,7 +106,7 @@ class LocaleSelector(
         val locale = LocaleProvider.getLocale(localeKey)!!
         PreferenceChoices.Entry(
             label = locale.getDisplayName(locale),
-            _isChecked = currentLocaleTag == locale.toLanguageTag(),
+            _isChecked = currentLocale == localeKey,
             data = localeKey,
         )
       }
@@ -119,15 +118,8 @@ class LocaleSelector(
       entry: PreferenceChoices.Entry?,
       position: Int,
   ) {
-    val localeKey = entry?.data as? String
-    if (localeKey == null) {
-      ComposeActivityLocaleController.followSystem()
-    } else {
-      val locale = requireNotNull(LocaleProvider.getLocale(localeKey)) {
-        "Unsupported application locale key: $localeKey"
-      }
-      ComposeActivityLocaleController.setLanguageTag(locale.toLanguageTag())
-    }
+    GeneralPreferences.selectedLocale =
+        entry?.data?.let { localeKey -> if (localeKey is Int) null else localeKey as String }
   }
 }
 
