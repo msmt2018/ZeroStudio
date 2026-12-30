@@ -42,6 +42,22 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+          cache: true
+          cache_dependency_path: core/chatai/web-ui/pnpm-lock.yaml
+
+      - name: Install web UI dependencies
+        working-directory: core/chatai/web-ui
+        run: pnpm install --frozen-lockfile
+
       - name: Install Android NDK and GNU Make
         run: |
           sdkmanager --install "ndk;29.0.14206865"
