@@ -48,7 +48,7 @@ import org.slf4j.LoggerFactory
  * AndroidX WindowCompat directly and must not add dependencies on this legacy base.
  */
 @Deprecated(
-  message = "Legacy View edge-to-edge host. Use ComposeBaseActivity for Compose screens.",
+  message = "Legacy edge-to-edge Activity. Migrate new Compose screens to ComposeBaseActivity and new View screens to AndroidX WindowCompat.",
 )
 abstract class EdgeToEdgeIDEActivity : IDEActivity() {
 
