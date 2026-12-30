@@ -23,7 +23,7 @@ The Runtime session API carries uProot options in `backendArguments`, separately
 | `--upper`, `--lower`, `--ephemeral`, `--diff`, `--export-diff` | Passed through for OverlayFS, ephemeral sessions, diff inspection, and diff export. |
 | `--anti-lmkd`, `--oom-adj`, `--fake-ram`, `--hard-ram`, `--fake-cpus`, `--cpu-pin`, `--max-procs`, `--bg`, `--low-prio` | Passed through for resource virtualization and scheduling controls. |
 | `--gpu[=auto|gles|uproot|memfd|turnip|panvk|drm|virgl|venus|off]` | Passed through after ABI/libc asset validation. `off` does not require GPU assets. VDRM modes require the sidecar but do not require the guest EGL ICD. |
-| `--gpu-sock`, `--gpu-lib`, `--gpu-vk-icd` | Passed through. Custom paths are host paths and remain subject to uProot's own file validation. |
+| `--gpu-sock`, `--gpu-lib`, `--gpu-vk-icd` | Passed through. Custom paths are host paths; relative paths resolve against the session working directory and are checked before launch. |
 | `--no-recvmsg-trap`, `--no-fast-svc`, `-v`, `--verbose`, `-V`, `--version`, `--about`, `-h`, `--help`, `--usage` | Passed through. Help/version options intentionally exit the session after printing their output. |
 
 The `--` delimiter and guest command are owned by Runtime. Supply the guest command through the separate `command` field; Runtime appends exactly one delimiter and then the command. Unknown options fail closed before starting the process. Rootfs/workdir overrides that do not match the session are rejected.
