@@ -159,7 +159,7 @@ reading `/etc/os-release`. The shared implementation avoids duplicating
 PRoot hardening while keeping Debian dispatch explicit and testable.
 
 All IDE/toolchain variables originate in `core/common` `Environment.putEnvironment()`.
-`terminal:app` adds only per-session runtime values (session ID, selected
+The Runtime session layer owns per-session runtime values (session ID, selected
 RootFS identity, PRoot temporary directory, linker and terminal settings). It
 writes a shell-escaped snapshot to a session-specific file under
 `dev-environment/env.d/sessions/` and mounts the shared directory at
@@ -185,14 +185,12 @@ The current device validation target is one Debian 12 Bookworm ARM64 Rootfs.
 It exercises both Terminal Host and Root sessions against the same installed
 Rootfs and intentionally does not download archives during the test.
 
-Install Debian 12 Bookworm from Terminal first, then connect an ARM64 Android
-device with USB debugging enabled and run:
+Install Debian 12 Bookworm from the Runtime-owned terminal UI first, then connect
+an ARM64 Android device with USB debugging enabled. The legacy app-owned
+instrumentation test was removed with `:terminal:app`; a Runtime-owned device test
+must be added before this checklist can be considered automated.
 
-```sh
-./gradlew :terminal:app:connectedDebugAndroidTest
-```
-
-The `DebianBookwormEnvironmentInstrumentationTest` verifies:
+The intended device-test assertions are:
 
 1. The Terminal and shared Rootfs catalogs expose only Bookworm as a Debian
    preset (default and cloud profiles).
