@@ -183,6 +183,37 @@ class UprootBackendTest {
     }
 
     @Test
+    fun gpuSocketAloneActivatesAutomaticGpuAndGuestLibraries() {
+        val fixture = Fixture()
+        fixture.createGpuAssets("glibc")
+        File(fixture.appFiles, "external-gpu.sock").writeText("socket placeholder")
+        val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(arguments = listOf("--gpu-sock=external-gpu.sock")),
+        )
+        assertTrue(plan.arguments.contains("--gpu-sock=external-gpu.sock"))
+        assertTrue(plan.arguments.any { it.contains(":/usr/lib/libuproot_mediacodec.so:ro") })
+        plan.cleanupResources()
+    }
+
+    @Test
+    fun gpuSocketActivationFollowsUpstreamOptionOrder() {
+        val fixture = Fixture()
+        fixture.createGpuAssets("glibc")
+        File(fixture.appFiles, "external-gpu.sock").writeText("socket placeholder")
+        val disabledPlan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(arguments = listOf("--gpu-sock=external-gpu.sock", "--gpu=off")),
+        )
+        assertFalse(disabledPlan.arguments.any { it.contains("libuproot_mediacodec.so") })
+        disabledPlan.cleanupResources()
+
+        val enabledPlan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(arguments = listOf("--gpu=off", "--gpu-sock=external-gpu.sock")),
+        )
+        assertTrue(enabledPlan.arguments.any { it.contains("libuproot_mediacodec.so") })
+        enabledPlan.cleanupResources()
+    }
+
+    @Test
     fun gpuNoneAliasDoesNotRequireGpuArtifacts() {
         val fixture = Fixture()
         val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
