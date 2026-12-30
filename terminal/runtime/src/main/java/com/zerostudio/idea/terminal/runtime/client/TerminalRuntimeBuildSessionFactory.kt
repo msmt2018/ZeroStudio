@@ -7,7 +7,12 @@ import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildSnapshot
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildTask
 import com.zerostudio.idea.terminal.runtime.command.RuntimeBuildEvent
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -31,6 +36,7 @@ class TerminalRuntimeBuildSessionFactory(context: Context) {
         private val client: TerminalRuntimeClient,
     ) : RuntimeBuildSession {
         private val closed = AtomicBoolean(false)
+        private val closeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         override val snapshot: StateFlow<RuntimeBuildSnapshot>
             get() = delegate.snapshot
@@ -47,10 +53,17 @@ class TerminalRuntimeBuildSessionFactory(context: Context) {
 
         override fun close() {
             if (!closed.compareAndSet(false, true)) return
-            try {
-                delegate.close()
-            } finally {
-                client.close()
+            closeScope.launch {
+                try {
+                    runCatching { delegate.cancel() }
+                } finally {
+                    try {
+                        delegate.close()
+                    } finally {
+                        client.close()
+                        closeScope.cancel()
+                    }
+                }
             }
         }
     }
