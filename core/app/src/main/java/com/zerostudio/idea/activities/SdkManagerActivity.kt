@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
 import androidx.core.view.WindowCompat
-import androidx.activity.enableEdgeToEdge
 import com.zerostudio.idea.app.IDEActivity
 import com.zerostudio.idea.repository.sdkmanager.SdkHostFragment
 
