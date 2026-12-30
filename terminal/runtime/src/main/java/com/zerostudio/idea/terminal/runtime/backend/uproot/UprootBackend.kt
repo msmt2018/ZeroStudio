@@ -470,7 +470,7 @@ internal object UprootArguments {
                     }
                     name in values -> {
                         if (token == name) {
-                            if (index + 1 >= input.size || input[index + 1].startsWith("-")) {
+                            if (index + 1 >= input.size || input[index + 1].isEmpty()) {
                                 throw TerminalBackendException.InvalidArguments("Missing value for " + name)
                             }
                             output += token
