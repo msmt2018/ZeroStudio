@@ -150,12 +150,20 @@ class TerminalUiController(context: Context) : Closeable {
                 )
                 recoverDeployment()
                 restoreSessions()
-                if (
-                    autoStartSession &&
-                    launchError == null &&
-                    mutableState.value.sessions.isEmpty()
-                ) {
-                    startSession(rootAccessConfirmed = rootAccessConfirmed)
+                if (autoStartSession && launchError == null) {
+                    val existingSession = mutableState.value.sessions.lastOrNull { session ->
+                        (initialRootfsId == null || session.rootfsId == initialRootfsId) &&
+                            (initialBackendId == null || session.backendId == initialBackendId)
+                    }
+                    if (existingSession != null) {
+                        mutableState.value = mutableState.value.copy(
+                            selectedSessionId = existingSession.id,
+                            selectedRootfsId = existingSession.rootfsId,
+                            selectedBackendId = existingSession.backendId,
+                        )
+                    } else {
+                        startSession(rootAccessConfirmed = rootAccessConfirmed)
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
