@@ -60,12 +60,19 @@ class UprootBackendTest {
             "--gpu=auto", "--gpu-sock=/data/local/tmp/uproot.sock",
             "--gpu-lib=/data/local/tmp/libEGL_uproot.so.0",
             "--gpu-vk-icd=/data/local/tmp/libvulkan_uproot.so",
-            "--no-recvmsg-trap", "--no-fast-svc", "--verbose=2",
+            "--no-recvmsg-trap", "--no-fast-svc", "--host-abstract", "--shm-helper", "--verbose=2",
             "-V", "-h", "--version", "--about", "--help", "--usage",
+            "-0b/storage:/storage", "-0eFOO=bar", "-0k6.1.0", "-0i1000:1000",
+            "-0p8080:80", "-0v2",
         )
         val normalized = UprootArguments.validate(options)
         assertTrue(normalized.contains("--port=80:8080"))
         assertTrue(normalized.contains("--verbose=2"))
+        assertTrue(normalized.contains("--bind=/storage:/storage"))
+        assertTrue(normalized.contains("--env=FOO=bar"))
+        assertTrue(normalized.contains("--kernel-release=6.1.0"))
+        assertTrue(normalized.contains("--change-id=1000:1000"))
+        assertTrue(normalized.contains("--port=8080:80"))
         assertTrue(normalized.contains("--bind=/storage:/mnt/storage:ro"))
         assertTrue(normalized.contains("--mount=/data:/host-data"))
         assertFalse(normalized.contains("-p"))
