@@ -27,19 +27,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
 import com.zerostudio.idea.repository.materials.JavaDecompilerRuntime
 import com.zerostudio.idea.resources.localization.LocaleProvider
-import com.zerostudio.idea.common.ui.theme.DynamicColorMode
-import com.zerostudio.idea.common.ui.theme.ZeroStudioThemeMode
-import com.zerostudio.idea.common.ui.theme.ZeroStudioThemeRepository
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 
 /**
  * Native Compose implementation of General settings. Existing GeneralPreferences keys remain the
  * source of truth for non-theme settings so upgrades preserve all user choices.
+ *
+ * Global appearance controls live exclusively in PersonalizationScreen and are applied by the
+ * ComposeBaseActivity root. This screen must not maintain a second theme repository or controls.
  */
 @Composable
 fun GeneralSettingsScreen(
@@ -47,18 +45,6 @@ fun GeneralSettingsScreen(
   onBack: () -> Unit,
 ) {
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
-  val themeRepository = remember(context) { ZeroStudioThemeRepository(context) }
-  var themeMode by remember { mutableStateOf(ZeroStudioThemeMode.SYSTEM) }
-  var dynamicMode by remember { mutableStateOf(DynamicColorMode.FOLLOW_SYSTEM) }
-
-  androidx.compose.runtime.LaunchedEffect(themeRepository) {
-    themeRepository.config.collect {
-      themeMode = it.mode
-      dynamicMode = it.dynamicColor
-    }
-  }
-
   var openLastProject by remember { mutableStateOf(GeneralPreferences.autoOpenProjects) }
   var confirmProjectOpen by remember { mutableStateOf(GeneralPreferences.confirmProjectOpen) }
   var useSystemShell by remember { mutableStateOf(GeneralPreferences.useSystemShell) }
@@ -81,32 +67,6 @@ fun GeneralSettingsScreen(
       TextButton(onClick = onBack) { Text("Back to Settings") }
       Text("General", style = MaterialTheme.typography.headlineMedium)
       Text("Interface", style = MaterialTheme.typography.titleMedium)
-    }
-    item {
-      SettingsChoiceRow(
-        title = "Appearance",
-        value = themeMode.name.lowercase().replaceFirstChar(Char::uppercase),
-        choices = ZeroStudioThemeMode.entries.map { it.name.lowercase().replaceFirstChar(Char::uppercase) },
-        onSelected = { label ->
-          val selected = ZeroStudioThemeMode.entries.first { it.name.equals(label, true) }
-          themeMode = selected
-          scope.launch { themeRepository.setMode(selected) }
-        },
-      )
-    }
-    item {
-      SettingsChoiceRow(
-        title = "Dynamic color",
-        value = dynamicMode.name.lowercase().replace('_', ' '),
-        choices = DynamicColorMode.entries.map { it.name.lowercase().replace('_', ' ') },
-        onSelected = { label ->
-          val selected = DynamicColorMode.entries.first {
-            it.name.replace('_', ' ').equals(label, true)
-          }
-          dynamicMode = selected
-          scope.launch { themeRepository.setDynamicColor(selected) }
-        },
-      )
     }
     item {
       SettingsChoiceRow(
