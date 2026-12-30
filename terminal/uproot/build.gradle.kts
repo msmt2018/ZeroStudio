@@ -19,6 +19,7 @@ extensions.configure<LibraryExtension> {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            keepDebugSymbols += "**/libuproot.so"
         }
     }
 
@@ -216,10 +217,10 @@ val buildUprootAndroidBinaries by tasks.registering {
 
             if (hostTag.startsWith("windows")) {
                 clangWrapper.writeText(
-                    "@echo off\r\n\"\${clang.absolutePath}\" --target=$androidTriple -fuse-ld=lld %*\r\n"
+                    "@echo off\r\n\"\${clang.absolutePath}\" --target=$androidTriple -fuse-ld=lld -no-pie %*\r\n"
                 )
                 clangxxWrapper.writeText(
-                    "@echo off\r\n\"\${clangxx.absolutePath}\" --target=$androidTriple -fuse-ld=lld %*\r\n"
+                    "@echo off\r\n\"\${clangxx.absolutePath}\" --target=$androidTriple -fuse-ld=lld -no-pie %*\r\n"
                 )
             } else {
                 clangWrapper.writeText(
