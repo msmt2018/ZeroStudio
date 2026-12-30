@@ -52,7 +52,6 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,7 +83,7 @@ fun PersonalizationScreen(onPredictiveBackChanged: (Boolean) -> Unit = {}) {
   val haptic = LocalHapticFeedback.current
   val settings by ZeroStudioThemePreferenceStore.observe(context).collectAsStateWithLifecycle()
   var showCreateDialog by rememberSaveable { mutableStateOf(false) }
-  var customName by rememberSaveable { mutableStateOf(settings.customThemeName) }
+  var customName by rememberSaveable(settings.customThemeName) { mutableStateOf(settings.customThemeName) }
   var customHex by rememberSaveable { mutableStateOf("#6750A4") }
 
   fun updateSettings(next: ZeroStudioThemeSettings) {
