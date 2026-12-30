@@ -58,20 +58,26 @@ object RuntimeGuestEnvironmentMounts {
     }
 
     /**
-     * Preserves the legacy init-glibc-host contract: the shared toolchain
-     * directory is activated for login shells, while env.d remains user-owned.
-     * Never replace an existing activation script.
+     * Installs or upgrades only scripts carrying a ZeroStudio-managed marker.
+     * User-owned activate.sh files are never overwritten.
+     *
+     * The generated script must treat an empty env.d directory as a successful
+     * no-op. A failed sourced environment file must still fail the bootstrap.
      */
     private fun ensureActivationScript(directory: File) {
         val target = File(directory, "activate.sh")
         require(!Files.isSymbolicLink(target.toPath())) {
             "Guest environment activation script must not be a symbolic link: $target"
         }
-        if (target.isFile) return
+
+        val existingIsManaged = target.isFile && isManagedActivationScript(target)
+        if (target.exists() && !existingIsManaged) return
+
         val temporary = File.createTempFile("zerostudio-activate-", ".tmp", directory)
         try {
             temporary.writeText(
                 listOf(
+                    ACTIVATION_MARKER,
                     "# Shared ZeroStudio development environment mounted at /opt/zerostudio.",
                     "export ZEROSTUDIO_DEV_HOME=/opt/zerostudio",
                     "export ANDROID_HOME=\"\u0024{ANDROID_HOME:-/opt/zerostudio/android-sdk}\"",
@@ -86,25 +92,51 @@ object RuntimeGuestEnvironmentMounts {
                     "export PATH",
                     "if [ -d /opt/zerostudio/env.d ]; then",
                     "  for env_file in /opt/zerostudio/env.d/*.sh; do",
-                    "    [ -f \"\u0024env_file\" ] && . \"\u0024env_file\"",
+                    "    if [ -f \"\u0024env_file\" ]; then",
+                    "      . \"\u0024env_file\"",
+                    "    fi",
                     "  done",
                     "fi",
                     "",
                 ).joinToString("\n"),
+                Charsets.UTF_8,
             )
-            try {
-                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
-            } catch (_: java.nio.file.FileAlreadyExistsException) {
-                // Another session initialized the same shared environment first.
-            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
-                try {
-                    Files.move(temporary.toPath(), target.toPath())
-                } catch (_: java.nio.file.FileAlreadyExistsException) {
-                    // Another session initialized the same shared environment first.
-                }
-            }
+            installActivationScript(temporary, target, replaceExisting = existingIsManaged)
         } finally {
             temporary.delete()
+        }
+    }
+
+    private fun isManagedActivationScript(file: File): Boolean =
+        runCatching {
+            file.bufferedReader(Charsets.UTF_8).use { reader ->
+                reader.readLine() in setOf(ACTIVATION_MARKER, LEGACY_ACTIVATION_MARKER)
+            }
+        }.getOrDefault(false)
+
+    private fun installActivationScript(temporary: File, target: File, replaceExisting: Boolean) {
+        val options = if (replaceExisting) {
+            arrayOf(
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+        } else {
+            arrayOf(StandardCopyOption.ATOMIC_MOVE)
+        }
+        try {
+            Files.move(temporary.toPath(), target.toPath(), *options)
+        } catch (_: java.nio.file.FileAlreadyExistsException) {
+            // Another session initialized the shared environment first.
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            try {
+                if (replaceExisting) {
+                    Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                } else {
+                    Files.move(temporary.toPath(), target.toPath())
+                }
+            } catch (_: java.nio.file.FileAlreadyExistsException) {
+                // Another session initialized the shared environment first.
+            }
         }
     }
 
@@ -131,4 +163,8 @@ object RuntimeGuestEnvironmentMounts {
         val stat = Os.lstat(absolutePath)
         (stat.st_mode and OsConstants.S_IFMT) == OsConstants.S_IFLNK
     }.getOrDefault(false)
+
+    private const val ACTIVATION_MARKER = "# ZeroStudio-managed activation script; schema=2"
+    private const val LEGACY_ACTIVATION_MARKER =
+        "# Shared ZeroStudio development environment mounted at /opt/zerostudio."
 }

@@ -64,6 +64,10 @@ import java.io.File
  */
 class MainActivity : EdgeToEdgeIDEActivity() {
 
+  // MainActivity uses lifecycle-aware Flow events and has no legacy EventBus subscribers.
+  // Do not register this Activity with EventBus during onStart().
+  override val subscribeToEvents: Boolean = false
+
   private val viewModel by viewModels<MainViewModel>()
   private val startupViewModel by viewModels<StartupViewModel>()
   private val setupViewModel by viewModels<ToolchainInstallViewModel>()
