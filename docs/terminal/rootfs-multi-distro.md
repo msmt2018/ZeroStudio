@@ -87,6 +87,14 @@ The bootstrap does not install or start systemd. PRoot is not a VM and does not
 provide a guest kernel, real init, unrestricted mount operations or kernel
 services.
 
+The deployment wrapper uses a non-login guest shell; it must not load user login
+profiles before running the bootstrap. The requested interactive shell applies
+login behavior only after the environment has been prepared. Ubuntu bootstrap
+must preserve configured APT sources on update failure: active and development
+suites such as Tenacious must never be rewritten to the `old-releases` mirror
+merely because one `apt-get update` attempt failed. The original APT diagnostic
+must remain visible in the deployment log.
+
 ## 5. libc / loader isolation
 
 Android uses Bionic in the host process. Ubuntu and Debian use their own glibc
