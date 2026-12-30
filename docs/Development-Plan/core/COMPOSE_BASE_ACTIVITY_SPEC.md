@@ -393,6 +393,9 @@ abstract class ComposeBaseActivity : ComponentActivity() {
 新基类文件为：
 
 - `core/common/src/main/java/com/zerostudio/idea/app/ComposeBaseActivity.kt`
+- `core/common/src/main/java/com/zerostudio/idea/app/ActivityTaskScheduler.kt`
+- `core/common/src/main/java/com/zerostudio/idea/app/ComposeActivityWindowController.kt`
+- `core/common/src/main/java/com/zerostudio/idea/app/ComposeActivityRoot.kt`
 
 实现边界：
 
