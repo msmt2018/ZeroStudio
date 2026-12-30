@@ -1208,6 +1208,18 @@ static int uproot_probe_gpu_asset(
                     u_strcpy_safe(out, out_sz, real);
                     return 1;
                 }
+                /* Android APK jniLibs extracts *.so names, so also probe the
+                 * .so alias for upstream guest ICDs whose SONAME ends in .so.0. */
+                size_t candidate_len = u_strlen(cand);
+                if (candidate_len > 2U && cand[candidate_len - 2U] == '.' &&
+                    cand[candidate_len - 1U] == '0') {
+                    cand[candidate_len - 2U] = '\0';
+                    if (uproot_realpath(cand, real, sizeof(real)) == 0 &&
+                        uproot_is_reg_file(real, need_exec) && u_strlen(real) < out_sz) {
+                        u_strcpy_safe(out, out_sz, real);
+                        return 1;
+                    }
+                }
             }
         }
     }
@@ -1406,6 +1418,21 @@ static int uproot_rootfs_is_musl(void) {
     return 1;
 }
 
+/* Detect a Bionic guest before Android host /system mappings are added. */
+static int uproot_rootfs_is_bionic(void) {
+    static const char *const markers[] = {
+        "/system/bin/linker64",
+        "/system/bin/linker",
+        "/apex/com.android.runtime/bin/linker64",
+        "/system/lib64/libc.so",
+        "/system/lib/libc.so"
+    };
+    for (size_t i = 0U; i < sizeof(markers) / sizeof(markers[0]); i++) {
+        if (uproot_guest_path_exists(markers[i], 0)) return 1;
+    }
+    return 0;
+}
+
 static int uproot_rootfs_has_glvnd(void) {
     if (uproot_guest_path_exists("/usr/share/glvnd/egl_vendor.d", 1)) {
         return 1;
@@ -1426,10 +1453,31 @@ static int uproot_rootfs_has_glvnd(void) {
 static int  s_gpu_auto_zink = 0;
 static int  s_gpu_auto_vaapi = 0; /* 1 = --gpu (dir /usr/lib/.uproot), 2 = --gpu=drm (system dri) */
 static char s_gpu_vk_icd_env[320];
+static char s_gpu_sock_env[320];
+
+static void uproot_update_gpu_sock_env(void) {
+    s_gpu_sock_env[0] = '\0';
+    if (g_state.gpu_sock[0] != '/' ||
+        u_strlen(g_state.gpu_sock) + 16U >= sizeof(s_gpu_sock_env)) {
+        return;
+    }
+    u_memcpy(s_gpu_sock_env, "UPROOT_GPU_SOCK=", 16U);
+    u_strcpy_safe(s_gpu_sock_env + 16U, sizeof(s_gpu_sock_env) - 16U, g_state.gpu_sock);
+}
 
 static __attribute__((noinline)) int uproot_has_vaapi_driver(const char *bin_dir, int is_musl) {
     char va_path[256];
     va_path[0] = '\0';
+    if (uproot_rootfs_is_bionic()) {
+        return uproot_probe_gpu_asset(
+            NULL, bin_dir,
+            "gpu/uproot_drv_video_bionic.so",
+            "uproot_drv_video_bionic.so",
+            "../lib/uproot/uproot_drv_video_bionic.so",
+            "/data/data/com.termux/files/usr/lib/uproot/uproot_drv_video_bionic.so",
+            "/usr/lib/uproot/uproot_drv_video_bionic.so",
+            0, va_path, sizeof(va_path));
+    }
     if (is_musl) {
         return uproot_probe_gpu_asset(
             NULL, bin_dir,
@@ -1623,6 +1671,7 @@ void uproot_setup_gpu_sidecar(
     s_gpu_auto_zink = 0;
     s_gpu_auto_vaapi = 0;
     s_gpu_vk_icd_env[0] = '\0';
+    s_gpu_sock_env[0] = '\0';
     if (gpu_mode == 0) {
         return;
     }
@@ -1646,8 +1695,10 @@ void uproot_setup_gpu_sidecar(
             char sock_real[256];
             if (uproot_realpath(opt_sock, sock_real, sizeof(sock_real)) == 0) {
                 u_strcpy_safe(g_state.gpu_sock, sizeof(g_state.gpu_sock), sock_real);
+                uproot_update_gpu_sock_env();
             } else if (opt_sock[0] == '/' && u_strlen(opt_sock) < sizeof(g_state.gpu_sock)) {
                 u_strcpy_safe(g_state.gpu_sock, sizeof(g_state.gpu_sock), opt_sock);
+                uproot_update_gpu_sock_env();
             } else {
                 u_log("uproot: --gpu-sock invalid path, using software rendering\n");
                 return;
@@ -1665,9 +1716,9 @@ void uproot_setup_gpu_sidecar(
         gpud_path[0] = '\0';
         if (!uproot_probe_gpu_asset(
                 NULL, bin_dir,
-                "gpu/uproot-gpud",
+                "gpu/libuproot-gpud.so",
+                "libuproot-gpud.so",
                 "uproot-gpud",
-                NULL,
                 "/data/data/com.termux/files/usr/bin/uproot-gpud",
                 "/usr/bin/uproot-gpud",
                 1, gpud_path, sizeof(gpud_path))) {
@@ -1765,6 +1816,7 @@ void uproot_setup_gpu_sidecar(
             g_state.gpu_egl_lib[0] = '\0';
             g_state.gpu_vk_icd[0]  = '\0';
             u_strcpy_safe(g_state.gpu_sock, sizeof(g_state.gpu_sock), sock_path);
+            uproot_update_gpu_sock_env();
             g_state.gpu_enabled    = 4U;
             if (uproot_has_vaapi_driver(bin_dir, uproot_rootfs_is_musl())) {
                 s_gpu_auto_vaapi = 2;
@@ -1779,9 +1831,10 @@ void uproot_setup_gpu_sidecar(
         return;
     }
 
+    int is_bionic = uproot_rootfs_is_bionic();
     int is_musl   = uproot_rootfs_is_musl();
     int has_glvnd = uproot_rootfs_has_glvnd();
-    uint8_t gpu_flags = (is_musl && !has_glvnd) ? 3U : 1U;
+    uint8_t gpu_flags = ((is_musl || is_bionic) && !has_glvnd) ? 3U : 1U;
 
     char lib_path[256];
     lib_path[0] = '\0';
@@ -1797,6 +1850,19 @@ void uproot_setup_gpu_sidecar(
             0, lib_path, sizeof(lib_path));
         if (!found_lib) {
             u_log("uproot: --gpu unavailable for musl guest (libEGL_uproot_musl.so.0 not found), using software rendering\n");
+            return;
+        }
+    } else if (is_bionic) {
+        found_lib = uproot_probe_gpu_asset(
+            opt_lib, bin_dir,
+            "gpu/libEGL_uproot_bionic.so.0",
+            "libEGL_uproot_bionic.so.0",
+            "../lib/uproot/libEGL_uproot_bionic.so.0",
+            "/data/data/com.termux/files/usr/lib/uproot/libEGL_uproot_bionic.so.0",
+            "/usr/lib/uproot/libEGL_uproot_bionic.so.0",
+            0, lib_path, sizeof(lib_path));
+        if (!found_lib) {
+            u_log("uproot: --gpu unavailable for Bionic guest (libEGL_uproot_bionic.so.0 not found), using software rendering\n");
             return;
         }
     } else {
@@ -1827,6 +1893,17 @@ void uproot_setup_gpu_sidecar(
                 0, vk_path, sizeof(vk_path)) && opt_vk && opt_vk[0] != '\0') {
             u_log("uproot: --gpu-vk-icd not found, skipping Vulkan ICD hook\n");
         }
+    } else if (is_bionic) {
+        if (!uproot_probe_gpu_asset(
+                opt_vk, bin_dir,
+                "gpu/libvulkan_uproot_bionic.so",
+                "libvulkan_uproot_bionic.so",
+                "../lib/uproot/libvulkan_uproot_bionic.so",
+                "/data/data/com.termux/files/usr/lib/uproot/libvulkan_uproot_bionic.so",
+                "/usr/lib/uproot/libvulkan_uproot_bionic.so",
+                0, vk_path, sizeof(vk_path)) && opt_vk && opt_vk[0] != '\0') {
+            u_log("uproot: --gpu-vk-icd not found, skipping Bionic Vulkan ICD hook\n");
+        }
     } else {
         if (!uproot_probe_gpu_asset(
                 opt_vk, bin_dir,
@@ -1850,6 +1927,7 @@ void uproot_setup_gpu_sidecar(
             u_log("uproot: --gpu-sock invalid path, using software rendering\n");
             return;
         }
+        uproot_update_gpu_sock_env();
         u_strcpy_safe(g_state.gpu_egl_lib, sizeof(g_state.gpu_egl_lib), lib_path);
         u_strcpy_safe(g_state.gpu_vk_icd, sizeof(g_state.gpu_vk_icd), vk_path);
         g_state.gpu_enabled = gpu_flags;
@@ -1864,9 +1942,9 @@ void uproot_setup_gpu_sidecar(
     gpud_path[0] = '\0';
     if (!uproot_probe_gpu_asset(
             NULL, bin_dir,
-            "gpu/uproot-gpud",
+            "gpu/libuproot-gpud.so",
+            "libuproot-gpud.so",
             "uproot-gpud",
-            NULL,
             "/data/data/com.termux/files/usr/bin/uproot-gpud",
             "/usr/bin/uproot-gpud",
             1, gpud_path, sizeof(gpud_path))) {
@@ -2053,6 +2131,7 @@ void uproot_setup_gpu_sidecar(
         g_uproot_gpud_pid = gpid;
         u_strcpy_safe(g_state.gpu_egl_lib, sizeof(g_state.gpu_egl_lib), lib_path);
         u_strcpy_safe(g_state.gpu_sock, sizeof(g_state.gpu_sock), sock_path);
+        uproot_update_gpu_sock_env();
         u_strcpy_safe(g_state.gpu_vk_icd, sizeof(g_state.gpu_vk_icd), vk_path);
         g_state.gpu_enabled = gpu_flags;
         if (want_zink && rpos >= 3U && rbuf[2] == 'Z' &&
@@ -3507,6 +3586,11 @@ static void uproot_setup_standalone(
     }
     for (size_t k = 0; k < n_extra_envs; k++) {
         uproot_env_set(s_standalone_envp, &ei, 512, extra_envs[k]);
+    }
+    /* The guest MediaCodec bridge must connect to the exact private socket path
+     * selected by the sidecar, not its generic /tmp fallback. */
+    if (s_gpu_sock_env[0] != '\0') {
+        uproot_env_set(s_standalone_envp, &ei, 512, s_gpu_sock_env);
     }
     if (s_gpu_vk_icd_env[0] != '\0') {
         int vk_override = 0;
