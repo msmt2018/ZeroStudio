@@ -40,6 +40,64 @@ class BackendLifecycleInstrumentationTest {
         get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     @Test
+    fun bundledProotIsExtractedAndExecutableThroughAndroidLinker() {
+        val applicationInfo = context.applicationInfo
+        val nativeDir = File(applicationInfo.nativeLibraryDir)
+        val proot = File(nativeDir, "libproot.so")
+        val loader = File(nativeDir, "libloader.so")
+        val diagnostic = "package=${context.packageName}, " +
+            "primaryCpuAbi=${applicationInfo.primaryCpuAbi}, " +
+            "nativeLibraryDir=${nativeDir.absolutePath}, " +
+            "nativeEntries=${nativeDir.list()?.sorted()?.joinToString() ?: "<unreadable>"}, " +
+            "sourceDir=${applicationInfo.sourceDir}"
+
+        assertTrue("Bundled libproot.so was not extracted: $diagnostic", proot.isFile)
+        assertTrue("Bundled libproot.so is not readable: $diagnostic", proot.canRead())
+        assertTrue("Bundled libproot.so is not executable: $diagnostic", proot.canExecute())
+        assertTrue("Bundled libloader.so was not extracted: $diagnostic", loader.isFile)
+        assertTrue("Bundled libloader.so is not executable: $diagnostic", loader.canExecute())
+
+        val header = ByteArray(20)
+        proot.inputStream().use { input ->
+            assertEquals("Incomplete PRoot ELF header: $diagnostic", header.size, input.read(header))
+        }
+        assertEquals("Invalid PRoot ELF magic: $diagnostic", 0x7f, header[0].toInt() and 0xff)
+        assertEquals("Invalid PRoot ELF signature: $diagnostic", 'E'.code, header[1].toInt())
+        assertEquals("Invalid PRoot ELF signature: $diagnostic", 'L'.code, header[2].toInt())
+        assertEquals("Invalid PRoot ELF signature: $diagnostic", 'F'.code, header[3].toInt())
+
+        val expectedMachine = when (applicationInfo.primaryCpuAbi ?: Build.SUPPORTED_ABIS.firstOrNull()) {
+            "arm64-v8a" -> 183
+            "armeabi-v7a" -> 40
+            "x86_64" -> 62
+            "x86" -> 3
+            else -> -1
+        }
+        if (expectedMachine >= 0) {
+            val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
+            assertEquals("PRoot ELF architecture does not match installed ABI: $diagnostic", expectedMachine, machine)
+        }
+
+        val linker = if (Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()) {
+            File("/system/bin/linker64")
+        } else {
+            File("/system/bin/linker")
+        }
+        assertTrue("Android system linker is unavailable: $diagnostic", linker.canExecute())
+        val process = ProcessBuilder(linker.absolutePath, proot.absolutePath, "--version")
+            .redirectErrorStream(true)
+            .start()
+        try {
+            assertTrue("PRoot did not respond to --version: $diagnostic", process.waitFor(10, TimeUnit.SECONDS))
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            assertEquals("PRoot failed when invoked by Android linker: $output; $diagnostic", 0, process.exitValue())
+            assertTrue("PRoot --version returned no output: $diagnostic", output.isNotBlank())
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+        }
+    }
+
+    @Test
     fun prootAndProrootRunSameRootfsAndReleaseLeasesCleanly() {
         val installed = RootfsRegistry(context).listInstalled().firstOrNull()
         assumeTrue("No installed Rootfs registered; install one before running this device test", installed != null)
