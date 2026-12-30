@@ -69,7 +69,7 @@
   <string name="msg_get_package_failed">প্যাকেজের নাম বের করতে ব্যর্থ!</string>
   <string name="msg_need_help">আপনি যদি ZeroStudio ব্যবহার করার সময় বা অ্যান্ড্রয়েড অ্যাপস তৈরি করার সময় সমস্যার সম্মুখীন হন, তাহলে আপনি টেলিগ্রাম গ্রুপে যোগ দিতে পারেন সেখানে সাহায্য চাইতে পারেন।\n\nআপনি আমাদের ইমেলে পরামর্শও পাঠাতে পারেন।</string>
   <string name="need_help">সাহায্য প্রয়োজন?</string>
-  <string name="ide_preferences">IDE-এর পছন্দ</string>
+  <string name="ide_settings">IDE-এর পছন্দ</string>
   <string name="discussions_on_telegram">টেলিগ্রামে আলোচনা</string>
   <string name="official_tg_channel">অফিসিয়াল টেলিগ্রাম চ্যানেল</string>
   <string name="msg_empty_view">কোনো তথ্য নেই</string>
