@@ -277,6 +277,8 @@ class ProotBackend(
         const val PROOT_BINARY_NAME = "libproot.so"
         const val LOADER_64_NAME = "libloader.so"
         const val LOADER_32_NAME = "libloader32.so"
+        const val BOOTSTRAP_SESSION_PREFIX = "bootstrap-"
+        const val BOOTSTRAP_PROOT_VERBOSE_LEVEL = 3
         val RESERVED = setOf(
             "TERMIX_PREFIX", "TERMIX_ROOTFS_ID", "TERMIX_ROOTFS_RUNTIME",
             "LINKER", "NATIVE_LIB_DIR", "PKG_PATH", "LD_LIBRARY_PATH",
