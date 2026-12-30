@@ -75,6 +75,7 @@ fun OnboardingFlowScreen(
     onStepChanged(stepId)
   }
   val rootfsState by terminalViewModel.uiState.collectAsStateWithLifecycle()
+  val sdkmanError by setupViewModel.sdkmanError.collectAsStateWithLifecycle()
   val rootfsDistro = terminalViewModel.distros.firstOrNull { it.id == rootfsState.selectedDistroId }
   val rootfsSummary = rootfsDistro?.let { distro ->
     "${rootfsState.selectedBackendId} · ${distro.label} ${distro.versionLabel(rootfsState.selectedVersion)}"
@@ -195,6 +196,8 @@ fun OnboardingFlowScreen(
                 )
                 3 -> OnboardingToolchainScreen(
                   setupViewModel = setupViewModel,
+                  initialOptions = selectedToolchainOptions,
+                  errorMessage = sdkmanError,
                   onPrevious = { scope.launch { pagerState.animateScrollToPage(2) } },
                   onNext = { options ->
                     selectedToolchainOptions = options
