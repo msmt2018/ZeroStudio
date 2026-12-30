@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.zerostudio.idea.templates.Template
 import com.zerostudio.idea.templates.TemplateCategory
 import com.zerostudio.idea.viewmodel.GridLayoutType
 import com.zerostudio.idea.viewmodel.MainViewModel
