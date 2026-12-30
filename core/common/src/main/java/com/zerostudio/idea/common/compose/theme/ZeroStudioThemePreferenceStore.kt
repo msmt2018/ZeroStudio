@@ -211,20 +211,3 @@ fun ZeroStudioAppTheme(content: @Composable () -> Unit) {
   )
 }
 
-/**
- * Onboarding uses the shared persistent theme mode while intentionally retaining
- * its own fixed purple semantic palette and ambient visual tokens.
- */
-@Composable
-fun ZeroStudioOnboardingTheme(content: @Composable () -> Unit) {
-  val settings = rememberZeroStudioThemeSettings()
-  ZeroStudioTheme(
-    colorMode = settings.colorMode,
-    preset = ZeroStudioPresetTheme.CLAUDE,
-    monet = null,
-    dynamicColor = false,
-    amoledDark = false,
-    seedColor = null,
-    content = content
-  )
-}
