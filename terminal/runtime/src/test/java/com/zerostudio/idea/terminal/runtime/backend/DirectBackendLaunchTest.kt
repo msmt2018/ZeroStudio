@@ -43,6 +43,7 @@ class DirectBackendLaunchTest {
             assertEquals(proot.canonicalFile.path, plan.arguments.first())
             assertFalse(plan.executable.absolutePath.endsWith("/system/bin/sh"))
             assertTrue(plan.arguments.contains("--link2symlink"))
+            assertFalse("PRoot must use the complete /dev directory bind, not a fragile device-node alias", plan.arguments.contains("/dev/urandom:/dev/random"))
             assertFalse(
                 "PRoot must inherit standard streams instead of binding transient /proc/self/fd paths",
                 plan.arguments.any { it.contains("/proc/self/fd") },
