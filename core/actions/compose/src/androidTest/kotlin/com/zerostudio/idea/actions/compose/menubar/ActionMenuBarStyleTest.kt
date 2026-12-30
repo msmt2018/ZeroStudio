@@ -13,10 +13,10 @@ class ActionMenuBarStyleTest {
     fun compactProfileUsesCompactBoundedPopupGeometry() {
         val style = ActionMenuBarStyle.Compact
 
-        assertEquals(248.dp, style.popupWidth)
-        assertEquals(224.dp, style.popupMinWidth)
-        assertEquals(280.dp, style.popupMaxWidth)
-        assertEquals(360.dp, style.popupMaxHeight)
+        assertEquals(null, style.popupWidth)
+        assertEquals(0.dp, style.popupMinWidth)
+        assertEquals(androidx.compose.ui.unit.Dp.Infinity, style.popupMaxWidth)
+        assertEquals(androidx.compose.ui.unit.Dp.Infinity, style.popupMaxHeight)
         assertEquals(48.dp, style.itemMinHeight)
         assertEquals(48.dp, style.triggerMinHeight)
         assertEquals(16.dp, style.iconSize)
@@ -28,9 +28,9 @@ class ActionMenuBarStyleTest {
         val style = ActionMenuBarStyle.Default
 
         assertEquals(null, style.popupWidth)
-        assertEquals(232.dp, style.popupMinWidth)
-        assertEquals(360.dp, style.popupMaxWidth)
-        assertEquals(480.dp, style.popupMaxHeight)
+        assertEquals(0.dp, style.popupMinWidth)
+        assertEquals(androidx.compose.ui.unit.Dp.Infinity, style.popupMaxWidth)
+        assertEquals(androidx.compose.ui.unit.Dp.Infinity, style.popupMaxHeight)
     }
 
     @Test
@@ -68,6 +68,28 @@ class ActionMenuBarStyleTest {
         assertEquals(26.dp, resolved.triggerMinHeight)
         assertEquals(host.itemMinHeight, resolved.itemMinHeight)
         assertEquals(host.itemTextStyle, resolved.itemTextStyle)
+    }
+
+    @Test
+    fun popupGeometryScalesWithWindowAndStaysWithinHalfTheWindow() {
+        val compact = ActionMenuBarStyle.Compact.resolveForWindow(360.dp, 800.dp)
+        assertEquals(144.dp, compact.popupWidth)
+        assertEquals(320.dp, compact.popupMaxHeight)
+
+        val large = ActionMenuBarStyle.Compact.resolveForWindow(1200.dp, 1000.dp)
+        assertEquals(480.dp, large.popupWidth)
+        assertEquals(400.dp, large.popupMaxHeight)
+    }
+
+    @Test
+    fun explicitPopupDimensionsAreClampedToHalfOfTheWindow() {
+        val resolved = ActionMenuBarStyle.Compact.copy(
+            popupWidth = 900.dp,
+            popupMaxHeight = 900.dp,
+        ).resolveForWindow(360.dp, 640.dp)
+
+        assertEquals(180.dp, resolved.popupWidth)
+        assertEquals(320.dp, resolved.popupMaxHeight)
     }
 
     @Test(expected = IllegalArgumentException::class)
