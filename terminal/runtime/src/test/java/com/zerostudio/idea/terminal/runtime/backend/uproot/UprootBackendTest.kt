@@ -61,7 +61,12 @@ class UprootBackendTest {
             "--gpu-vk-icd=/data/local/tmp/libvulkan_uproot.so",
             "--no-recvmsg-trap", "--no-fast-svc", "--verbose=2",
         )
-        assertEquals(options, UprootArguments.validate(options))
+        val normalized = UprootArguments.validate(options)
+        assertTrue(normalized.contains("--port=80:8080"))
+        assertTrue(normalized.contains("--verbose=2"))
+        assertTrue(normalized.contains("--bind=/storage:/mnt/storage:ro"))
+        assertTrue(normalized.contains("--mount=/data:/host-data"))
+        assertFalse(normalized.contains("80:8080"))
     }
 
     @Test
@@ -73,6 +78,29 @@ class UprootBackendTest {
             } catch (expected: TerminalBackendException.InvalidArguments) {
                 assertTrue(expected.message.orEmpty().isNotBlank())
             }
+        }
+    }
+
+    @Test
+    fun acceptsRuntimeOwnedPathsOnlyWhenTheyMatchTheSelectedSession() {
+        val fixture = Fixture()
+        val selectedWorkdir = "/"
+        val accepted = UprootArguments.validate(
+            listOf("--rootfs", fixture.rootfs.canonicalPath, "-w", selectedWorkdir, "-0"),
+            fixture.rootfs,
+            selectedWorkdir,
+        )
+        assertEquals(listOf("-0"), accepted)
+
+        try {
+            UprootArguments.validate(
+                listOf("--rootfs=/tmp/other"),
+                fixture.rootfs,
+                selectedWorkdir,
+            )
+            fail("A different Rootfs must not replace the selected Rootfs")
+        } catch (expected: TerminalBackendException.InvalidArguments) {
+            assertTrue(expected.message.orEmpty().isNotBlank())
         }
     }
 
