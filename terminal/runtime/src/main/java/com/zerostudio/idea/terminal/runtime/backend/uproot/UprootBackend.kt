@@ -13,7 +13,6 @@ import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.backend.api.validateBase
 import java.io.File
 import java.io.RandomAccessFile
-import java.nio.file.Files
 
 /**
  * Starts the freestanding uProot ELF directly. The libuproot.so filename is an
@@ -171,11 +170,6 @@ class UprootBackend(
         if (parent == null || (!parent.exists() && !parent.mkdirs() && !parent.isDirectory)) {
             if (mount.required) throw TerminalBackendException.InvalidRootfs("Cannot prepare bind target: " + guest)
             skipped += RuntimeGuestMountArguments.SkippedMount(source.path, guest, "target parent unavailable")
-            return
-        }
-        if (Files.isSymbolicLink(target.toPath())) {
-            if (mount.required) throw TerminalBackendException.InvalidRootfs("Bind target is a symlink: " + guest)
-            skipped += RuntimeGuestMountArguments.SkippedMount(source.path, guest, "target is a symlink")
             return
         }
         if (source.isDirectory) {
