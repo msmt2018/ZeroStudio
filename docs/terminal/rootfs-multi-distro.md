@@ -138,6 +138,13 @@ PRoot's `-0` identity mapping. Both use a guest `PATH`, `LANG=C.UTF-8`,
 `TERM`, and no inherited Android native-library search path. Do not rely on
 Android host binaries being present in the guest's PATH.
 
+PRoot's Android host integration uses user-space bind translation, not kernel
+mount syscalls. `/dev`, `/proc`, `/sys` and `/system` are required mappings;
+`/storage`, `/sdcard`, `/apex`, `/product` and `/vendor` are optional when the
+device exposes them. App-private data is exposed only through selected
+non-Rootfs child paths; the app data root and `LinuxSystem` Rootfs container
+must never be recursively bind-mounted into the guest.
+
 ## 7. Install transaction and validation
 
 Workspace installation extracts to a staging directory, validates the Linux
