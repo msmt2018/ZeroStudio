@@ -72,6 +72,7 @@ class UprootBackend(
                 ?.substringAfter('=')
             if (!identityOverridden && rootIdentity != "0") args += "--root-id"
 
+            validateGpuRequest(options, native, rootfs)
             val skippedMounts = ArrayList<RuntimeGuestMountArguments.SkippedMount>()
             val seenDestinations = HashSet<String>()
             val bionicGuest = isBionicRootfs(rootfs)
@@ -88,7 +89,6 @@ class UprootBackend(
                 .filterNot { it.startsWith("TERMIX_ROOTFS_ROOT=") || it.startsWith("UPROOT_GPU_") }
                 .forEach { args += listOf("--env", it) }
 
-            validateGpuRequest(options, native, rootfs)
             args += options
             args += "--"
             if (request.guestCommand.isNotEmpty()) {
@@ -207,7 +207,7 @@ class UprootBackend(
         }
         val externalSocket = optionValue(options, "--gpu-sock")
         if (externalSocket != null) {
-            if (!File(externalSocket).exists()) {
+            if (!File(externalSocket).isAbsolute || !File(externalSocket).exists()) {
                 throw TerminalBackendException.RuntimeUnavailable(
                     "The requested uproot-gpud socket does not exist: " + externalSocket,
                 )
@@ -230,12 +230,20 @@ class UprootBackend(
 
         val customEgl = optionValue(options, "--gpu-lib")
         if (customEgl != null) {
-            if (!File(customEgl).isFile || !File(customEgl).canRead()) {
+            if (!File(customEgl).isAbsolute || !File(customEgl).isFile || !File(customEgl).canRead()) {
                 throw TerminalBackendException.RuntimeUnavailable(
                     "The requested uProot EGL ICD is unavailable: " + customEgl,
                 )
             }
             return
+        }
+        val customVulkan = optionValue(options, "--gpu-vk-icd")
+        if (customVulkan != null && (!File(customVulkan).isAbsolute ||
+                !File(customVulkan).isFile || !File(customVulkan).canRead())
+        ) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "The requested uProot Vulkan ICD is unavailable: " + customVulkan,
+            )
         }
         val bionic = isBionicRootfs(rootfs)
         val musl = MUSL_INTERPRETERS.any { File(rootfs, it).exists() }
@@ -368,7 +376,7 @@ class UprootBackend(
     private companion object {
         val INTERNAL_MOUNTS = setOf("/dev", "/proc", "/sys")
         val ANDROID_SYSTEM_MOUNTS = setOf(
-            "/system", "/apex", "/odm", "/product", "/system_ext", "/vendor",
+            "/system", "/apex", "/odm", "/product", "/system_ext", "/vendor", "/linkerconfig",
             "/linkerconfig/ld.config.txt", "/linkerconfig/com.android.art/ld.config.txt",
             "/plat_property_contexts", "/property_contexts",
         )
