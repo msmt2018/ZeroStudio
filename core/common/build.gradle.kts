@@ -50,7 +50,6 @@ dependencies {
   api(libs.androidx.lifecycle.runtime.ktx)
   api(libs.common.kotlin)
 
-
   api(projects.core.resources)
   api(projects.editor.lexers)
   api(projects.event.eventbusAndroid)
@@ -71,6 +70,9 @@ dependencies {
   api(libs.haze)
   api("dev.chrisbanes.haze:haze-blur:2.1.0")
   api(libs.androidx.datastore.preferences)
+
+  api(project(":flow-event:flow-event-runtime"))
+  implementation(libs.hilt.android)
 
   testImplementation(libs.tests.junit)
   testImplementation(libs.tests.google.truth)
