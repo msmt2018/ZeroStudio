@@ -95,7 +95,12 @@ class TerminalUiController(context: Context) : Closeable {
     private var deploymentObserver: Job? = null
     private val sessionClients = LinkedHashMap<String, RuntimeTerminalViewClient>()
 
-    fun load() {
+    fun load(
+        initialRootfsId: String? = null,
+        initialBackendId: String? = null,
+        autoStartSession: Boolean = false,
+        rootAccessConfirmed: Boolean = false,
+    ) {
         if (closed || mutableState.value.isLoading.not()) return
         scope.launch {
             try {
@@ -121,14 +126,20 @@ class TerminalUiController(context: Context) : Closeable {
                     installedRootfs = data.first,
                     installOptions = data.second,
                     backends = backends,
-                    selectedRootfsId = data.first.firstOrNull()?.rootfsId,
+                    selectedRootfsId = initialRootfsId?.takeIf { id ->
+                        data.first.any { it.rootfsId == id }
+                    } ?: data.first.firstOrNull()?.rootfsId,
                     selectedInstallRootfsId = data.second.firstOrNull()?.rootfsId,
-                    selectedBackendId = data.first.firstOrNull()?.backendId?.takeIf { it in backends }
+                    selectedBackendId = initialBackendId?.takeIf { it in backends }
+                        ?: data.first.firstOrNull()?.backendId?.takeIf { it in backends }
                         ?: backends.firstOrNull()
                         ?: "proot",
                 )
                 recoverDeployment()
                 restoreSessions()
+                if (autoStartSession && mutableState.value.sessions.isEmpty()) {
+                    startSession(rootAccessConfirmed = rootAccessConfirmed)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Throwable) {
