@@ -72,7 +72,7 @@ jobs:
           java-version: "21"
           cache: gradle
 
-      - name: Configure Gradle 9.6.0
+      - name: Configure Gradle 9.9.4
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.9.4"
