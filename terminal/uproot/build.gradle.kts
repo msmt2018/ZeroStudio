@@ -285,6 +285,9 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
             "The NDK Vulkan headers are missing: $ndkVulkanHeaders"
         }
         val zigVulkanIncludeRoot = wrapperDirectory.resolve("zig-vulkan-headers")
+        check(zigVulkanIncludeRoot.exists() || zigVulkanIncludeRoot.mkdirs()) {
+            "Unable to create Zig Vulkan include directory: $zigVulkanIncludeRoot"
+        }
         val copiedVulkanHeaders = zigVulkanIncludeRoot.resolve("vulkan")
         if (copiedVulkanHeaders.exists()) {
             check(copiedVulkanHeaders.deleteRecursively()) {
