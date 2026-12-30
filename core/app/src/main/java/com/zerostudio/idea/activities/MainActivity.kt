@@ -70,9 +70,13 @@ class MainActivity : EdgeToEdgeIDEActivity() {
   private val setupViewModel by viewModels<ToolchainInstallViewModel>()
   private val terminalViewModel by viewModels<TerminalInitializationViewModel>()
   private val onboardingHostViewModel by viewModels<OnboardingHostViewModel>()
-  private val specialAccessCoordinator by lazy(LazyThreadSafetyMode.NONE) {
-    ComposeActivitySpecialAccessCoordinator(this)
-  }
+  private val specialAccessCoordinatorDelegate =
+    lazy(LazyThreadSafetyMode.NONE) {
+      ComposeActivitySpecialAccessCoordinator(this)
+    }
+
+  private val specialAccessCoordinator: ComposeActivitySpecialAccessCoordinator
+    get() = specialAccessCoordinatorDelegate.value
 
   private var directoryCallback: ((File) -> Unit)? = null
   private var didStartIdeHome = false
@@ -279,7 +283,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
   override fun onResume() {
     super.onResume()
-    if (this::class.java.isInstance(this) && specialAccessCoordinatorInitialized()) {
+    if (specialAccessCoordinatorDelegate.isInitialized()) {
       specialAccessCoordinator.refresh()
     }
     if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
@@ -287,11 +291,8 @@ class MainActivity : EdgeToEdgeIDEActivity() {
     }
   }
 
-  private fun specialAccessCoordinatorInitialized(): Boolean =
-    runCatching { specialAccessCoordinator }.isSuccess
-
   override fun onDestroy() {
-    if (specialAccessCoordinatorInitialized()) {
+    if (specialAccessCoordinatorDelegate.isInitialized()) {
       specialAccessCoordinator.close()
     }
     super.onDestroy()
