@@ -10,7 +10,7 @@ class RootfsCatalogTest {
         assertEquals("arm64", RootfsCatalog.archiveArchitecture("arm64-v8a"))
         assertEquals("armhf", RootfsCatalog.archiveArchitecture("armeabi-v7a"))
         assertEquals("amd64", RootfsCatalog.archiveArchitecture("x86_64"))
-        assertEquals(null, RootfsCatalog.archiveArchitecture("x86"))
+        assertEquals("i386", RootfsCatalog.archiveArchitecture("x86"))
     }
 
     @Test
