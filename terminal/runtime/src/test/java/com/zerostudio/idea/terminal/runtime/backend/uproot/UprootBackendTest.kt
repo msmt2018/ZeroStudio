@@ -36,7 +36,7 @@ class UprootBackendTest {
         assertTrue(plan.arguments.contains("--fake-cpus=4"))
         assertTrue(plan.arguments.contains("--cpu-pin=0-3"))
         assertEquals("--", plan.arguments[plan.arguments.indexOf("--")])
-        assertEquals("/bin/sh", plan.arguments.lastOrNull()?.let { plan.arguments[plan.arguments.indexOf("--") + 1] })
+        assertEquals(listOf("/bin/sh", "-l"), plan.arguments.drop(plan.arguments.indexOf("--") + 1))
         val temp = File(fixture.appFiles, "runtime/tmp/uproot/test-session")
         assertTrue(temp.isDirectory)
         plan.cleanupResources()
@@ -48,7 +48,7 @@ class UprootBackendTest {
         val options = listOf(
             "-0lLHn", "-p", "80:8080", "-v", "2", "-k", "6.1.0", "-i", "1000:1000",
             "-e", "FOO=bar", "-b", "/storage/emulated/0:/mnt/shared:ro", "-m", "/data:/host-data",
-            "--root-id", "--change-id=1000:1000", "--kernel-release=6.1.0",
+            "--root-id", "--change-id=1000:1000", "--kernel-release=6.1.0", "--bind=/storage:/mnt/storage:ro", "--mount=/data:/host-data",
             "--hostname=zerostudio", "--env=LANG=C.UTF-8", "--keep-env",
             "--link2symlink", "--no-link2symlink", "--sysvipc", "--no-sysvipc",
             "--kill-on-exit", "--ashmem-memfd", "--port=8080:80", "--port-offset=10000",
