@@ -86,6 +86,17 @@ jobs:
           "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
           test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
 
+      - name: Install NDK and uProot GPU cross-build toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --install "ndk;29.0.14206865"
+          python3 -m pip install --user ziglang==0.13.0
+          python3 -m ziglang version
+          test -d "$ANDROID_HOME/ndk/29.0.14206865"
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+
       - name: Grant Gradle wrapper execution permission
         run: chmod +x ./gradlew
 
