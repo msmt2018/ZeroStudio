@@ -50,6 +50,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -99,6 +101,10 @@ fun ActionMenuBar(
     style: ActionMenuBarStyle = ActionMenuBarStyle.Default,
 ) {
     var state by remember { mutableStateOf(CascadingMenuState()) }
+    val windowSize = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val windowWidth = with(density) { windowSize.width.toDp() }.coerceAtLeast(1.dp)
+    val windowHeight = with(density) { windowSize.height.toDp() }.coerceAtLeast(1.dp)
     val orderedMenus = remember(menus) { menus.sortedBy(ActionMenuBarMenuDefinition::order) }
 
     BackHandler(enabled = state.isOpen) {
@@ -107,7 +113,7 @@ fun ActionMenuBar(
 
     Row(modifier = modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(style.menuSpacing)) {
         orderedMenus.forEach { menu ->
-            val menuStyle = menu.resolveStyle(style)
+            val menuStyle = menu.resolveStyle(style).resolveForWindow(windowWidth, windowHeight)
             val interaction = remember(menu.id) { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
             LaunchedEffect(hovered, state.activeMenuId, menu.id) {
