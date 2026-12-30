@@ -33,7 +33,6 @@ import me.zerostudio.rootfscatalog.RootfsCatalog
 import me.zerostudio.rootfscatalog.catalog.RootfsArchiveResolver
 import com.zerostudio.idea.terminal.shared.android.PackageUtils
 import com.zerostudio.idea.terminal.shared.markdown.MarkdownUtils
-import com.zerostudio.idea.terminal.shared.termux.TermuxRuntimePaths
 import com.zerostudio.idea.utils.Environment
 import com.zerostudio.idea.domain.usecase.toolchain.SdkmanJavaCatalog
 import kotlinx.coroutines.CancellationException
@@ -350,15 +349,15 @@ class OnboardingHostViewModel(application: Application) : AndroidViewModel(appli
         title = appContext.getString(R.string.title_unsupported_user),
         message = appContext.getString(
           com.zerostudio.idea.resources.R.string.bootstrap_error_not_primary_user_message,
-          MarkdownUtils.getMarkdownCodeForString(TermuxRuntimePaths.getPrefixDirPath(appContext), false)
+          MarkdownUtils.getMarkdownCodeForString(java.io.File(appContext.filesDir, "usr").absolutePath, false)
         )
       )
     }
 
-    val runtimeFilesDir = TermuxRuntimePaths.getFilesDirectory(appContext)
+    val runtimeFilesDir = appContext.filesDir
     if (!runtimeFilesDir.isDirectory || !runtimeFilesDir.canRead() || !runtimeFilesDir.canWrite()) {
       return OnboardingBlockingError(
-        title = appContext.getString(R.string.title_unsupported_install_location),
+        title = appContext.getString(com.zerostudio.idea.resources.R.string.title_install_location_error),
         message = appContext.getString(
           com.zerostudio.idea.resources.R.string.bootstrap_error_installed_on_portable_sd,
           MarkdownUtils.getMarkdownCodeForString(runtimeFilesDir.absolutePath, false)

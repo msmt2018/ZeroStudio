@@ -296,6 +296,7 @@ class ToolchainInstallWorker(
     const val KEY_LOGS = "onboarding.toolchain.logs"
     const val KEY_ERROR = "onboarding.toolchain.error"
     const val KEY_REQUESTED_AT = "onboarding.toolchain.requestedAt"
+    const val REQUESTED_AT_TAG_PREFIX = "onboarding.toolchain.requestedAt."
 
     private const val KEY_TASKS_JSON = "onboarding.toolchain.tasks"
     private const val KEY_OPTIONS_JSON = "onboarding.toolchain.options"
@@ -326,6 +327,7 @@ class ToolchainInstallWorker(
           componentType = node.componentType,
         )
       }
+      val requestedAt = System.currentTimeMillis()
       val data = workDataOf(
         KEY_TASKS_JSON to gson.toJson(taskSpecs),
         KEY_OPTIONS_JSON to gson.toJson(options),
@@ -334,7 +336,7 @@ class ToolchainInstallWorker(
         KEY_ROOTFS_URL to selection.versionUrl,
         KEY_ROOT_MODE to selection.rootMode,
         KEY_ROOT_ACCESS_CONFIRMED to selection.rootAccessConfirmed,
-        KEY_REQUESTED_AT to System.currentTimeMillis(),
+        KEY_REQUESTED_AT to requestedAt,
       )
       val request = OneTimeWorkRequestBuilder<ToolchainInstallWorker>()
         .setInputData(data)
@@ -345,6 +347,7 @@ class ToolchainInstallWorker(
         )
         .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30L, TimeUnit.SECONDS)
         .addTag(UNIQUE_WORK_NAME)
+        .addTag("$REQUESTED_AT_TAG_PREFIX$requestedAt")
         .build()
       WorkManager.getInstance(context.applicationContext)
         .enqueueUniqueWork(UNIQUE_WORK_NAME, ExistingWorkPolicy.KEEP, request)

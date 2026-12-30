@@ -612,24 +612,24 @@ class TerminalInitializationViewModel(application: Application) : AndroidViewMod
       val ready = withContext(Dispatchers.IO) {
         RootfsRegistry(applicationContext).findInstalled(artifact.rootfsId.value) != null
       }
-      if (generation != refreshGeneration) return
+      if (generation != refreshGeneration) return@runCatchingCancellable
       val latest = _uiState.value
       if (latest.selectedDistroId != current.selectedDistroId ||
         latest.selectedVersion != current.selectedVersion ||
         latest.rootMode != current.rootMode ||
         latest.selectedBackendId != current.selectedBackendId
-      ) return
+      ) return@runCatchingCancellable
       _uiState.update {
         it.copy(runtimeReady = true, rootfsReady = ready, isChecking = false, error = null)
       }
     }.onFailure { failure ->
-      if (generation != refreshGeneration) return
+      if (generation != refreshGeneration) return@onFailure
       val latest = _uiState.value
       if (latest.selectedDistroId != current.selectedDistroId ||
         latest.selectedVersion != current.selectedVersion ||
         latest.rootMode != current.rootMode ||
         latest.selectedBackendId != current.selectedBackendId
-      ) return
+      ) return@onFailure
       _uiState.update {
         it.copy(rootfsReady = false, isChecking = false, error = failure.message ?: "Runtime Rootfs 状态检查失败")
       }

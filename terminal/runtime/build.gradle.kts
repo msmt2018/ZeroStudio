@@ -101,6 +101,7 @@ dependencies {
     implementation(libs.common.org.tukaani.tarxzip)
 
     testImplementation(libs.tests.junit)
+    androidTestImplementation(libs.tests.junit)
     testImplementation(libs.tests.kotlinx.coroutines.test)
     testImplementation(libs.tests.robolectric)
     testImplementation(libs.tests.mockito.kotlin)
