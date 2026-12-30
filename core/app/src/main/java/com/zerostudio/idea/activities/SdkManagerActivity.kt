@@ -17,8 +17,8 @@ class SdkManagerActivity : IDEActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    WindowCompat.enableEdgeToEdge(window)
     super.onCreate(savedInstanceState)
+    WindowCompat.enableEdgeToEdge(window)
 
     if (savedInstanceState == null) {
       supportFragmentManager
