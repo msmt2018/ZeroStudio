@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
+        android:extractNativeLibs="true"
         android:allowBackup="false"
         android:label="ZeroStudio Terminal"
         android:icon="@android:drawable/sym_def_app_icon"
