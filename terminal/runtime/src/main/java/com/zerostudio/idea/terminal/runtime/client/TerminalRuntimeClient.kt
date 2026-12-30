@@ -290,7 +290,11 @@ class TerminalRuntimeClient(
         require(sessionRequest.backendId == null || sessionRequest.backendId in setOf("proot", "proroot", "uproot", "chroot")) {
             "Unsupported terminal backend: ${sessionRequest.backendId}"
         }
-        require(sessionRequest.backendId.equals("uproot", ignoreCase = true) || sessionRequest.arguments.isEmpty()) {
+        require(
+            sessionRequest.backendId == null ||
+                sessionRequest.backendId.equals("uproot", ignoreCase = true) ||
+                sessionRequest.arguments.isEmpty(),
+        ) {
             "Only the uProot backend accepts native backend options"
         }
         if (sessionRequest.backendId == "chroot") {
