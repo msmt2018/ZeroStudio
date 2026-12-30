@@ -204,6 +204,7 @@ class MainActivity : ComposeBaseActivity() {
         }
         startActivity(
           Intent(this@MainActivity, TerminalRuntimeActivity::class.java)
+            .putExtra(TerminalRuntimeActivity.EXTRA_START_SESSION_AFTER_ONBOARDING, true)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         )
         didLaunchTerminalAfterOnboarding = true
