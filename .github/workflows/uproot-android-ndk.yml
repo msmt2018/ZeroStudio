@@ -71,10 +71,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="$(find core/app/build/outputs/apk -type f -name '*.apk' | head -n 1)"
-          test -n "$apk"
+          mapfile -t apks < <(find core/app/build/outputs/apk -type f -name '*.apk' | sort)
+          test "${#apks[@]}" -gt 0
           for abi in arm64-v8a armeabi-v7a x86_64; do
             entry="lib/$abi/libuproot.so"
-            unzip -Z1 "$apk" | grep -Fx "$entry"
+            found=false
+            for apk in "${apks[@]}"; do
+              if unzip -Z1 "$apk" | grep -Fxq "$entry"; then
+                echo "Verified $entry in $apk"
+                found=true
+                break
+              fi
+            done
+            test "$found" = true
           done
-          echo "Verified uProot ABI entries in $apk"
