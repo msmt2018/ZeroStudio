@@ -66,7 +66,7 @@ class UprootBackendTest {
         assertTrue(normalized.contains("--verbose=2"))
         assertTrue(normalized.contains("--bind=/storage:/mnt/storage:ro"))
         assertTrue(normalized.contains("--mount=/data:/host-data"))
-        assertFalse(normalized.contains("80:8080"))
+        assertFalse(normalized.contains("-p"))
     }
 
     @Test
