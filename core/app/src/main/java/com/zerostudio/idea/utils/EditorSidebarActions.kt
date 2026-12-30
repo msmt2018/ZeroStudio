@@ -47,7 +47,7 @@ import com.zerostudio.idea.actions.sidebar.CloseProjectSidebarAction
 import com.zerostudio.idea.actions.sidebar.DataFileTreeSidebarAction
 import com.zerostudio.idea.actions.sidebar.EditorToolboxSidebarAction
 import com.zerostudio.idea.actions.sidebar.FileTreeSidebarAction
-import com.zerostudio.idea.actions.sidebar.PreferencesSidebarAction
+import com.zerostudio.idea.actions.sidebar.SettingsSidebarAction
 import com.zerostudio.idea.fragments.sidebar.EditorSidebarFragment
 import java.lang.ref.WeakReference
 
@@ -71,7 +71,7 @@ internal object EditorSidebarActions {
     registry.registerAction(BuildVariantsSidebarAction(context, ++order))
     EditorToolboxActions.registerActions(context)
     registry.registerAction(EditorToolboxSidebarAction(context, ++order))
-    registry.registerAction(PreferencesSidebarAction(context, ++order))
+    registry.registerAction(SettingsSidebarAction(context, ++order))
     registry.registerAction(CloseProjectSidebarAction(context, ++order))
   }
 
