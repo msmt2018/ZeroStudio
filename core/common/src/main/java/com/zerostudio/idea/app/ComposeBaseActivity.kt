@@ -45,6 +45,8 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 
   private val activityResources = ActivityResourceScope()
 
+  private val diagnostics = ComposeActivityDiagnostics()
+
   private val windowController = activityResources.own(
     ComposeActivityWindowController(
       activity = this,
@@ -70,6 +72,10 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   /** Activity-scoped permission state and request API. */
   protected val activityPermissions: ComposeActivityPermissionCoordinator
     get() = permissionCoordinatorDelegate.value
+
+  /** Privacy-safe Activity-local startup, frame and cleanup diagnostics. */
+  protected val activityDiagnosticsSnapshot: StateFlow<ComposeActivityDiagnosticsSnapshot>
+    get() = diagnostics.snapshot
 
   /** StateFlow exposing the process Application event domain owned by ApplicationEventRuntime. */
   protected val applicationEventDomain: StateFlow<EventDomain?>
@@ -97,7 +103,12 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 
   /** Receives uncaught failures from ActivityTaskScheduler on the main thread. */
   protected open fun onActivityTaskFailure(failure: Throwable) {
-    logger.error("Uncaught Activity task failure in {}", javaClass.name, failure)
+    diagnostics.recordTaskFailure(failure)
+    logger.error(
+      "Uncaught Activity task failure in {}; type={}",
+      javaClass.name,
+      failure.javaClass.name,
+    )
   }
 
   /** Activity-owned structured-concurrency entry point. */
@@ -172,6 +183,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   }
 
   final override fun onCreate(savedInstanceState: Bundle?) {
+    diagnostics.start()
     onBeforeSuperOnCreate(savedInstanceState)
     windowController.install(edgeToEdgeEnabled)
     super.onCreate(savedInstanceState)
@@ -192,6 +204,8 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
         ScreenContent()
       }
     }
+    diagnostics.markHostReady()
+    diagnostics.observeFirstFrame(window.decorView)
   }
 
   final override fun onResume() {
@@ -206,8 +220,9 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     try {
       activityResources.close()
     } catch (failure: Throwable) {
-      logger.error("Activity resource cleanup failed in {}", javaClass.name, failure)
+      diagnostics.recordResourceReleaseFailure(failure)
     } finally {
+      diagnostics.close()
       super.onDestroy()
     }
   }
