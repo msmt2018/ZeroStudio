@@ -2,7 +2,7 @@
 
 ## Product definition
 
-`:terminal:runtime` is the implementation foundation of ZeroStudio's next-generation independent terminal product. It is not a helper library whose purpose is to extend the legacy `:terminal:app`. Its end state is to own the complete terminal experience and replace the legacy terminal application's unsuitable PTY, session, deployment and Rootfs runtime paths.
+`:terminal:runtime` is the implementation foundation of ZeroStudio's independent terminal product. The legacy `:terminal:app` module and its PTY, session, deployment and Rootfs runtime paths have been removed; maintained terminal UI and host modules consume Runtime contracts.
 
 The module must be independently usable by ZeroStudio features and Activities without requiring the legacy terminal session service to create, own or execute a Linux session.
 
@@ -116,7 +116,7 @@ The new runtime owns:
 - Terminal emulator integration
 - Onboarding and regular terminal Compose UI
 
-The legacy `:terminal:app` may temporarily provide migration adapters or reuse audited low-level components, but it must not remain the owner of the new runtime's PTY descriptors, Linux processes, Rootfs deployment, session state or backend selection. Reuse of the terminal emulator's rendering code is acceptable only behind a stable runtime-owned transport boundary.
+There is no legacy application module available for migration adapters. Terminal UI and host modules must use the Runtime-owned PTY transport, process/session lifecycle, Rootfs deployment, state and backend-selection contracts. Reuse of terminal emulator rendering is permitted only behind the stable Runtime-owned transport boundary.
 
 ## Non-goals and safety boundaries
 
