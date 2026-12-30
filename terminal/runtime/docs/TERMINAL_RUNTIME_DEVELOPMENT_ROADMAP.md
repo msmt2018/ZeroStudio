@@ -2,7 +2,7 @@
 
 ## Delivery principles
 
-- The target is a complete independent terminal product, not an incremental feature extension of the legacy `:terminal:app`.
+- The target is a complete independent terminal product; the legacy `:terminal:app` module has been removed.
 - Work proceeds in vertical slices that compile and have focused tests.
 - Existing code is reused only behind runtime-owned interfaces and only after ownership/lifecycle semantics are verified.
 - No milestone is marked complete from source presence alone. Each milestone records code review, CI, instrumentation and device evidence separately.
@@ -15,7 +15,7 @@ Deliver:
 - Product overview, architecture, module responsibility and development roadmap documents.
 - Explicit ownership model for UI, deployment process, session process, PTY, backend resources and Rootfs leases.
 - Dependency graph and target Gradle module map.
-- Replacement boundary from legacy `:terminal:app`.
+- Removal boundary for the legacy `:terminal:app` module; all active ownership belongs to Runtime and maintained terminal UI/host modules.
 
 Acceptance:
 - A clean app flow can be described without relying on legacy SessionService or Downloader.
@@ -147,7 +147,7 @@ Acceptance:
 
 PR #674 is an open Draft pull request on `feat/terminal-runtime-core-module`. The current branch contains early deployment, Rootfs, backend, session state and resource ownership code. It is not yet a complete independent terminal product.
 
-The PR's current integration description still identifies the legacy `:terminal:app` SessionService as owner of live Termux TerminalSession objects. The separate session service is not yet a complete PTY streaming implementation. The onboarding and regular terminal UI have not been fully migrated. The current Workspace-based installer adapter still uses a bundled PRoot shell runner for guest bootstrap; this is not an acceptable final Android-host-shell-free deployment architecture and must be replaced or constrained behind a separately verified initializer contract.
+The legacy `:terminal:app` module and its Termux SessionService have been removed. The Runtime-owned PTY/session service is now the only supported terminal session path. Remaining work is to complete and device-validate the Runtime-owned onboarding and regular terminal UI, and to ensure the Workspace installer adapter uses a verified deployment-owned initializer rather than an Android host shell.
 
 The immediate implementation sequence after this documentation phase is:
 
