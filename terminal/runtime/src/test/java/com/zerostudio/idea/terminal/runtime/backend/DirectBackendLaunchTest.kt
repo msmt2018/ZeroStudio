@@ -21,13 +21,18 @@ class DirectBackendLaunchTest {
             File(rootfs, "bin/sh").apply { parentFile?.mkdirs(); writeText("#!/bin/sh"); setExecutable(true) }
             File(rootfs, "tmp").mkdirs()
             val native = File(root, "native").apply { mkdirs() }
-            val proot = File(native, "libproot.so").apply { writeBytes(byteArrayOf(1)); setReadable(true) }
+            val proot = File(native, "libproot.so").apply {
+                writeBytes(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(), 2))
+                setReadable(true)
+                setExecutable(true)
+            }
             File(native, "libloader.so").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
             val linker = File(root, "linker64").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
+            val linker32 = File(root, "linker32").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
 
             val plan = ProotBackend(
                 linker64 = linker,
-                linker32 = linker,
+                linker32 = linker32,
                 mountProvider = NoOpGuestMountProvider,
             ).createLaunchPlan(
                 request(files, rootfs, native, guestCommand = listOf("/bin/sh", "-c", "printf ok")),
@@ -43,6 +48,38 @@ class DirectBackendLaunchTest {
             val script = plan.arguments[flagIndex + 1]
             assertInlineShellSyntax(script)
             assertFalse("Bootstrap script must not contain literal \${'$'}", script.contains("\${'$'}"))
+            plan.cleanupResources()
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun prootSelectsThe32BitLinkerForA32BitElfPayload() {
+        val root = Files.createTempDirectory("zerostudio-proot-32-test").toFile()
+        try {
+            val files = File(root, "app/files").apply { mkdirs() }
+            val rootfs = File(files, "LinuxSystem/test-rootfs").apply { mkdirs() }
+            File(rootfs, "bin/sh").apply { parentFile?.mkdirs(); writeText("#!/bin/sh"); setExecutable(true) }
+            File(rootfs, "tmp").mkdirs()
+            val native = File(root, "native").apply { mkdirs() }
+            val proot = File(native, "libproot.so").apply {
+                writeBytes(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(), 1))
+                setReadable(true)
+                setExecutable(true)
+            }
+            File(native, "libloader.so").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
+            val linker64 = File(root, "linker64").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
+            val linker32 = File(root, "linker32").apply { writeBytes(byteArrayOf(1)); setExecutable(true) }
+
+            val plan = ProotBackend(
+                linker64 = linker64,
+                linker32 = linker32,
+                mountProvider = NoOpGuestMountProvider,
+            ).createLaunchPlan(request(files, rootfs, native, guestCommand = listOf("/bin/sh", "-c", "printf ok")))
+
+            assertEquals(linker32.canonicalFile, plan.executable.canonicalFile)
+            assertEquals(proot.canonicalFile.path, plan.arguments.first())
             plan.cleanupResources()
         } finally {
             root.deleteRecursively()
