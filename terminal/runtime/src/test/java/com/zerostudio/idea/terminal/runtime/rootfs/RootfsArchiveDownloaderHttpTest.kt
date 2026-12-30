@@ -73,6 +73,8 @@ class RootfsArchiveDownloaderHttpTest {
         val server = LocalHttpServer { request ->
             if (request.path == "/SHA256SUMS") {
                 HttpResponse(404)
+            } else if (request.method == "HEAD") {
+                HttpResponse(200, mapOf("ETag" to "\"rootfs-v1\""), ByteArray(0), bytes.size.toLong())
             } else {
                 val etag = mapOf("ETag" to "\"rootfs-v1\"")
                 val range = request.headers["range"]
@@ -105,7 +107,7 @@ class RootfsArchiveDownloaderHttpTest {
         }
     }
 
-    private data class HttpRequest(val path: String, val headers: Map<String, String>)
+    private data class HttpRequest(val method: String, val path: String, val headers: Map<String, String>)
     private data class HttpResponse(
         val status: Int,
         val headers: Map<String, String> = emptyMap(),
@@ -159,7 +161,7 @@ class RootfsArchiveDownloaderHttpTest {
                 if (index > 0) headers[line.substring(0, index).trim().lowercase(Locale.ROOT)] =
                     line.substring(index + 1).trim()
             }
-            val response = handler(HttpRequest(parts[1].substringBefore('?'), headers))
+            val response = handler(HttpRequest(parts[0], parts[1].substringBefore('?'), headers))
             val reason = when (response.status) {
                 200 -> "OK"
                 206 -> "Partial Content"
