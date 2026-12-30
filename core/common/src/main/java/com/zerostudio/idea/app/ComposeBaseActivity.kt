@@ -44,8 +44,17 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     ),
   )
 
+  private val permissionCoordinatorDelegate =
+    lazy(LazyThreadSafetyMode.NONE) {
+      activityResources.own(ComposeActivityPermissionCoordinator(this))
+    }
+
   /** Edge-to-edge is the default for all new Compose Activities. */
   protected open val edgeToEdgeEnabled: Boolean = true
+
+  /** Activity-scoped permission state and request API. */
+  protected val activityPermissions: ComposeActivityPermissionCoordinator
+    get() = permissionCoordinatorDelegate.value
 
   /**
    * Called before super.onCreate. Use only for APIs that explicitly require this timing,
@@ -109,6 +118,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     super.onCreate(savedInstanceState)
 
     ComposeActivityLocaleController.refreshFromPlatform()
+    permissionCoordinatorDelegate.value.refresh()
     onComposeHostCreated(savedInstanceState)
     windowController.startObserving()
     observeStartedEvents()
@@ -121,6 +131,13 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
       ) {
         ScreenContent()
       }
+    }
+  }
+
+  final override fun onResume() {
+    super.onResume()
+    if (permissionCoordinatorDelegate.isInitialized()) {
+      permissionCoordinatorDelegate.value.refresh()
     }
   }
 
