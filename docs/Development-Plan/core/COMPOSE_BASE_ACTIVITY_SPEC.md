@@ -414,3 +414,38 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 - MainActivity 与 SdkManagerActivity 已迁移到 ComposeBaseActivity；其他现有 Activity 仍须在逐项审计其 View/Compose、Window、Insets、主题和生命周期职责后迁移。迁移期间保留 Deprecated 的 EdgeToEdgeIDEActivity，确保未迁移 View Activity 可继续构建。
 
 **变更规则：** 新增或调整 BaseActivity 的公共职责、主题优先级、窗口策略和状态来源时，必须同步更新本文。不得通过在各个 Activity 复制逻辑绕过公共架构。
+
+
+## 13. MainActivity 与 PreferencesActivity 的统一主题契约
+
+`ComposeBaseActivity` 是新 Compose Activity 的唯一全局 UI 根入口。其内部 `ComposeActivityRoot` 只订阅一次 `ZeroStudioThemePreferenceStore`，并将最终主题策略应用到 Material 3、系统栏外观和全局 CompositionLocal。主题持久化仍由 `ZeroStudioThemePreferenceStore` 管理，不得在 Activity 或页面中创建第二套主题存储。
+
+| 责任 | 唯一所有者 | 页面侧约束 |
+| --- | --- | --- |
+| Activity 生命周期、Window、Insets/IME、Activity 级资源 | `ComposeBaseActivity` 及其控制器 | Activity 不得重复调用 `enableEdgeToEdge()` 或自行安装公共 Window 监听 |
+| 全局主题设置观察 | `ComposeActivityRoot` | 页面通过主题 CompositionLocal / `MaterialTheme` 消费，不再套 `ZeroStudioTheme` |
+| Light / Dark / System 解析 | `ComposeActivityThemeController` | 页面不得自行解析系统主题并应用另一套主题 |
+| Android 12+ 动态取色及静态回退 | `ComposeActivityThemeController` + `ZeroStudioTheme` | 页面只修改 `ZeroStudioThemePreferenceStore` 的设置 |
+| AMOLED 暗色表面策略 | `ComposeActivityThemeController` + `ZeroStudioTheme` | 页面不得覆盖全局 Surface/ColorScheme |
+| 字体、Shapes、Material 3 ColorScheme | `ZeroStudioTheme` | 页面只使用 `MaterialTheme` 和 ZeroStudio 扩展 CompositionLocal |
+| 页面导航与业务状态 | 对应 Screen / ViewModel | 不持有全局主题控制器，不重复持久化主题 |
+
+### 13.1 MainActivity
+
+`MainActivity` 直接继承 `ComposeBaseActivity`，只实现启动/主页面的 `ScreenContent` 与必要生命周期 Hook。它不再承担主题初始化、动态取色、全局模式解析或 edge-to-edge 安装；这些行为均由 Compose 根环境统一提供。
+
+### 13.2 PreferencesActivity
+
+`PreferencesActivity` 直接继承 `ComposeBaseActivity`。`onComposeHostCreated` 只负责确保 `IDEPreferences` 根分组初始化，`ScreenContent` 只呈现 `SettingsNavigationHost`。不再直接继承 `ComponentActivity`，也不再调用 `enableEdgeToEdge`、`setContent` 或 `ZeroStudioIDETheme`。
+
+### 13.3 PersonalizationScreen
+
+个性化页是全局主题设置的编辑器，而不是第二个主题宿主：
+
+- 使用 `ZeroStudioThemePreferenceStore.observe(context)` 与 `collectAsStateWithLifecycle()` 观察唯一的主题状态。
+- 用户操作只调用 `ZeroStudioThemePreferenceStore.write(context, next)`；StateFlow 更新后，`ComposeActivityRoot` 与当前页面同时收到新状态。
+- 不在页面内部嵌套 `ZeroStudioTheme`，预览直接读取当前全局 `MaterialTheme.colorScheme`。
+- 系统模式、动态取色、AMOLED、预设主题、Monet 和自定义种子色均由全局主题控制器统一应用。
+- `MainActivity`、`PreferencesActivity` 及其它 `ComposeBaseActivity` 子类共享同一套主题状态和策略；页面不得各自缓存主题副本或重复包装 MaterialTheme。
+
+新建 Compose Activity 的验收标准：只继承 `ComposeBaseActivity` 并实现 `ScreenContent`；除非是有明确隔离目的的特殊 UI（例如固定视觉规范的 onboarding 仪表盘），否则不得创建第二层应用主题入口。
