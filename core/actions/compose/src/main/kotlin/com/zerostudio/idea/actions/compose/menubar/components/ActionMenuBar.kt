@@ -107,7 +107,7 @@ fun ActionMenuBar(
 
     Row(modifier = modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(style.menuSpacing)) {
         orderedMenus.forEach { menu ->
-            val menuStyle = menu.style ?: style
+            val menuStyle = menu.resolveStyle(style)
             val interaction = remember(menu.id) { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
             LaunchedEffect(hovered, state.activeMenuId, menu.id) {
