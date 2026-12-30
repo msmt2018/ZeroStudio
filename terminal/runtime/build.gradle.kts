@@ -93,6 +93,8 @@ dependencies {
     implementation(projects.terminal.emulator)
     // Package the in-tree PRoot executable and its static loader into every host APK.
     implementation(projects.terminal.proot)
+    // Package the NDK-built uProot static ELF executables into the host APK ABI directories.
+    implementation(projects.terminal.uproot)
     implementation(projects.terminal.shared)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.common.kotlin.coroutines.android)
