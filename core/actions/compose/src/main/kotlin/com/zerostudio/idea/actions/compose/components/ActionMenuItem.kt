@@ -2,6 +2,7 @@ package com.zerostudio.idea.actions.compose.components
 import com.zerostudio.idea.actions.compose.interaction.rememberActionSelectionHaptics
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -49,6 +50,7 @@ fun ActionMenuItem(
     node: ResolvedActionTreeNode.Action,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
     ancestorsEnabled: Boolean = true,
     surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
     iconContent: ActionIconContent? = null,
@@ -58,6 +60,7 @@ fun ActionMenuItem(
         node = node,
         onClick = onClick,
         modifier = modifier,
+        contentPadding = contentPadding,
         ancestorsEnabled = ancestorsEnabled,
         surface = surface,
         iconContent = iconContent,
@@ -153,6 +156,7 @@ private fun ActionMenuItemContent(
     node: ResolvedActionTreeNode.Action,
     onClick: () -> Unit,
     modifier: Modifier,
+    contentPadding: PaddingValues,
     ancestorsEnabled: Boolean,
     surface: ActionSurface,
     iconContent: ActionIconContent?,
@@ -249,6 +253,7 @@ private fun ActionMenuItemContent(
         },
         onClick = onClick,
         enabled = enabled,
+        contentPadding = contentPadding,
         leadingIcon = if (actionIcon != null && iconContent != null) {
             {
                 iconContent.Content(
