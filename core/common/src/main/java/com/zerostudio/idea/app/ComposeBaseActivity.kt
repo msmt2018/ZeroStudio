@@ -32,6 +32,11 @@ import org.slf4j.LoggerFactory
  * are delegated to dedicated components so this class does not become a page or application
  * service.
  *
+ * AppCompatActivity is intentional: it is a ComponentActivity Compose host and also supplies
+ * AppCompatDelegate integration for the application's language and resource configuration.
+ * Compose content is installed with activity-compose; Jetpack Compose has no separate platform
+ * ComposeActivity base class.
+ *
  * New Compose Activities must not inherit BaseIDEActivity and must not auto-register with
  * Greenrobot EventBus. Activity-visible Flow collection belongs in collectStartedEvents;
  * application-wide event infrastructure remains owned by the Application runtime.
