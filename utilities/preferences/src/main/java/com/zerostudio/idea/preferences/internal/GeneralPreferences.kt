@@ -18,7 +18,6 @@
 package com.zerostudio.idea.preferences.internal
 
 import androidx.appcompat.app.AppCompatDelegate
-import com.zerostudio.idea.resources.localization.LocaleProvider
 
 /** @author Akash Yadav */
 @Suppress("MemberVisibilityCanBePrivate")
@@ -63,22 +62,6 @@ object GeneralPreferences {
     get() = prefManager.getString(SELECTED_THEME, null)
     set(value) {
       prefManager.putString(SELECTED_THEME, value)
-    }
-
-  var selectedLocale: String?
-    get() =
-        prefManager.getString(SELECTED_LOCALE, null).let { locale ->
-
-          // if the locale is set to a locale key that is not supported,
-          // fall back to 'System default'
-          if (LocaleProvider.getLocale(locale) == null) {
-            null
-          } else {
-            locale
-          }
-        }
-    set(value) {
-      prefManager.putString(SELECTED_LOCALE, value)
     }
 
   var isFirstBuild: Boolean

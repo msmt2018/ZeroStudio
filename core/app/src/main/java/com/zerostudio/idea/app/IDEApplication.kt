@@ -21,8 +21,6 @@ package com.zerostudio.idea.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Trace
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import com.zerostudio.idea.BuildConfig
 import com.zerostudio.idea.activities.editor.IDELogcatReader
 import com.zerostudio.idea.ai.agent.IdeAgentRuntimeSessionManager
@@ -42,7 +40,6 @@ import com.zerostudio.idea.flow.event.network.ConnectivityEventBridge
 import com.zerostudio.idea.flow.event.settings.SettingsEventBridge
 import com.zerostudio.idea.preferences.internal.DevOpsPreferences
 import com.zerostudio.idea.preferences.internal.GeneralPreferences
-import com.zerostudio.idea.resources.localization.LocaleProvider
 import com.zerostudio.idea.utils.RecyclableObjectPool
 import com.zerostudio.idea.utils.flashError
 import dagger.hilt.android.HiltAndroidApp
@@ -344,7 +341,6 @@ class IDEApplication : BaseApplication() {
               listOf(
                   DevOpsPreferences.KEY_DEVOPTS_DEBUGGING_DUMPLOGS,
                   GeneralPreferences.UI_MODE,
-                  GeneralPreferences.SELECTED_LOCALE,
               )
           else -> return
         }
@@ -363,14 +359,6 @@ class IDEApplication : BaseApplication() {
         }
       }
       GeneralPreferences.UI_MODE -> Unit // Compose appearance is driven by ZeroStudioThemePreferenceStore.
-      GeneralPreferences.SELECTED_LOCALE -> {
-        val selectedLocale = GeneralPreferences.selectedLocale
-        val localeListCompat =
-            selectedLocale?.let { locale ->
-              LocaleProvider.getLocale(locale)?.let { LocaleListCompat.create(it) }
-            } ?: LocaleListCompat.getEmptyLocaleList()
-        AppCompatDelegate.setApplicationLocales(localeListCompat)
-      }
     }
   }
 
@@ -388,21 +376,6 @@ class IDEApplication : BaseApplication() {
     log.info("Stopping logcat reader...")
     ideLogcatReader?.stop()
     ideLogcatReader = null
-  }
-
-  override fun attachBaseContext(base: android.content.Context?) {
-    traceStartupSection("App.attachBaseContext") {
-      if (base != null) {
-        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(base)
-        val selectedLocaleKey = prefs.getString(GeneralPreferences.SELECTED_LOCALE, null)
-        val localeListCompat =
-            selectedLocaleKey?.let { key ->
-              LocaleProvider.getLocale(key)?.let { LocaleListCompat.create(it) }
-            } ?: LocaleListCompat.getEmptyLocaleList()
-        AppCompatDelegate.setApplicationLocales(localeListCompat)
-      }
-      super.attachBaseContext(base)
-    }
   }
 
   companion object {
