@@ -197,8 +197,8 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   final override fun onCreate(savedInstanceState: Bundle?) {
     diagnostics.start()
     onBeforeSuperOnCreate(savedInstanceState)
-    windowController.install(edgeToEdgeEnabled)
     super.onCreate(savedInstanceState)
+    windowController.install(edgeToEdgeEnabled)
 
     ComposeActivityLocaleController.refreshFromPlatform()
     permissionCoordinatorDelegate.value.refresh()
