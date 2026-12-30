@@ -76,6 +76,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
   private var directoryCallback: ((File) -> Unit)? = null
   private var didStartIdeHome = false
+  private var didLaunchTerminalAfterOnboarding = false
 
   private val directoryPicker =
     registerForActivityResult(StartActivityForResult()) { result ->
@@ -173,8 +174,36 @@ class MainActivity : EdgeToEdgeIDEActivity() {
 
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
 
+    didLaunchTerminalAfterOnboarding =
+      savedInstanceState?.getBoolean(STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING) == true
+
     setContent {
       val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
+      val onboardingHost by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
+
+      LaunchedEffect(onboardingHost.navigateToMain) {
+        if (onboardingHost.navigateToMain && !didLaunchTerminalAfterOnboarding) {
+          val rootfsId = terminalViewModel.selectedRootfsId()
+          if (!rootfsId.isNullOrBlank()) {
+            didLaunchTerminalAfterOnboarding = true
+            startActivity(
+              Intent(this@MainActivity, TerminalRuntimeActivity::class.java).apply {
+                putExtra(TerminalRuntimeActivity.EXTRA_ROOTFS_ID, rootfsId)
+                putExtra(
+                  TerminalRuntimeActivity.EXTRA_BACKEND_ID,
+                  terminalViewModel.selectedBackendId(),
+                )
+                putExtra(TerminalRuntimeActivity.EXTRA_AUTO_START_SESSION, true)
+                putExtra(
+                  TerminalRuntimeActivity.EXTRA_ROOT_ACCESS_CONFIRMED,
+                  terminalViewModel.isChrootRootAccessConfirmed(),
+                )
+              },
+            )
+          }
+        }
+      }
+
       MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
           StartupRootScreen(
@@ -276,6 +305,14 @@ class MainActivity : EdgeToEdgeIDEActivity() {
     }
   }
 
+  override fun onSaveInstanceState(outState: Bundle) {
+    outState.putBoolean(
+      STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING,
+      didLaunchTerminalAfterOnboarding,
+    )
+    super.onSaveInstanceState(outState)
+  }
+
   override fun onResume() {
     super.onResume()
     if (startupViewModel.uiState.value.destination == StartupDestination.ONBOARDING) {
@@ -310,5 +347,7 @@ class MainActivity : EdgeToEdgeIDEActivity() {
   private companion object {
     const val ANDROID_DOCUMENTS_AUTHORITY = "com.android.externalstorage.documents"
     const val ANDROIDIDE_DOCUMENTS_AUTHORITY = "com.zerostudio.idea.documents"
+    const val STATE_TERMINAL_LAUNCHED_AFTER_ONBOARDING =
+      "main_activity.terminal_launched_after_onboarding"
   }
 }
