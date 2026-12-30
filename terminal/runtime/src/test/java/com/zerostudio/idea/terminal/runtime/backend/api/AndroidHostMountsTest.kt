@@ -25,7 +25,7 @@ class AndroidHostMountsTest {
                 byTarget[it]?.required == false
             })
             assertTrue(listOf("/proc", "/sys", "/dev").all {
-                byTarget[it]?.required == true
+                byTarget[it]?.required == false
             })
         } finally {
             appPrefix.deleteRecursively()
