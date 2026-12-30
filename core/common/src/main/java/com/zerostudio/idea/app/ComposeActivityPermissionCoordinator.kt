@@ -140,7 +140,14 @@ class ComposeActivityPermissionCoordinator(
         val deferred = CompletableDeferred<Map<String, Boolean>>()
         pendingResult = deferred
         publish(before, requestInProgress = true)
-        launcher.launch(toRequest.toTypedArray())
+        try {
+          launcher.launch(toRequest.toTypedArray())
+        } catch (failure: Throwable) {
+          pendingResult = null
+          publish(before, requestInProgress = false)
+          deferred.completeExceptionally(failure)
+          throw failure
+        }
 
         val platformResults = deferred.await()
         val after = requested.associateWith { permission ->
