@@ -39,7 +39,7 @@ Typeface dependencies to Actions Core. Theme colors remain semantic Compose `Col
 can inherit Material 3 theme roles when left null.
 
 The compact Editor App profile now uses a 248 dp preferred popup width, 224–280 dp bounds,
-360 dp maximum height, 36 dp rows, 28 dp triggers and 16 dp icons. These are compact fallback
+360 dp maximum height, 48 dp minimum interactive rows/triggers and 16 dp icons. Text and horizontal spacing are compacted without shrinking the 48 dp touch target required by the Actions design system. These are compact fallback
 defaults, not claimed HTML prototype measurements. Product-specific values must be measured from
 the approved HTML/CSS reference before pixel-parity acceptance.
 
