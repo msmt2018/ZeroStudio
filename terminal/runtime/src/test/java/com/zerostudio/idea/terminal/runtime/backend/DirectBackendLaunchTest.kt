@@ -91,7 +91,7 @@ class DirectBackendLaunchTest {
             assertEquals("/bin/sh", plan.arguments[flagIndex - 1])
             assertFalse(plan.arguments.contains("-lc"))
             assertTrue(plan.environment.contains("TERMIX_GUEST_SHELL=/bin/bash"))
-            assertTrue(plan.arguments[flagIndex + 1].contains("exec \"\\$TERMIX_GUEST_SHELL\" -l"))
+            assertTrue(plan.arguments[flagIndex + 1].contains("exec \"\$TERMIX_GUEST_SHELL\" -l"))
             plan.cleanupResources()
         } finally {
             root.deleteRecursively()
