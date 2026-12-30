@@ -50,10 +50,15 @@ class UbuntuBootstrapper : RuntimeRootfsBootstrapper {
           printf 'deb %s %s-updates main restricted universe multiverse\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
           printf 'deb %s %s-security main restricted universe multiverse\n' "${'$'}MIRROR" "${'$'}CODENAME" >> /etc/apt/sources.list
         fi
-        dpkg --configure -a || true
+        if ! dpkg --configure -a; then
+          echo "dpkg configuration is incomplete; attempting dependency repair" >&2
+          apt-get -f install -y
+          dpkg --configure -a
+        fi
+        echo "[ZeroStudio] Ubuntu bootstrap: suite=$CODENAME architecture=$ARCH mirror=$MIRROR"
         if ! apt-get update -o Acquire::Retries=3; then
-          sed -i 's|ports.ubuntu.com/ubuntu-ports|old-releases.ubuntu.com/ubuntu|g; s|archive.ubuntu.com/ubuntu|old-releases.ubuntu.com/ubuntu|g; s|security.ubuntu.com/ubuntu|old-releases.ubuntu.com/ubuntu|g' /etc/apt/sources.list /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list 2>/dev/null || true
-          apt-get update -o Acquire::Retries=3
+          echo "APT metadata refresh failed for Ubuntu suite $CODENAME ($ARCH). Existing APT sources were preserved; refusing to rewrite an active or development release to old-releases." >&2
+          exit 31
         fi
         apt-get -f install -y
         apt-get install -y --no-install-recommends ubuntu-keyring apt-utils ca-certificates locales tzdata dialog bash bash-completion sudo passwd coreutils findutils grep sed gawk tar gzip xz-utils bzip2 patch unzip zip file tree less nano vim-tiny curl wget rsync procps psmisc iproute2 iputils-ping dnsutils net-tools python3 libc6 libc-bin libstdc++6 zlib1g
@@ -117,7 +122,12 @@ class DebianBootstrapper : RuntimeRootfsBootstrapper {
         Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
         EOF
         fi
-        dpkg --configure -a || true
+        if ! dpkg --configure -a; then
+          echo "dpkg configuration is incomplete; attempting dependency repair" >&2
+          apt-get -f install -y
+          dpkg --configure -a
+        fi
+        echo "[ZeroStudio] Debian bootstrap: suite=$CODENAME architecture=$ARCH"
         apt-get update -o Acquire::Retries=3
         apt-get -f install -y
         apt-get install -y --no-install-recommends debian-archive-keyring apt-utils ca-certificates locales tzdata dialog bash bash-completion sudo passwd coreutils findutils grep sed gawk tar gzip xz-utils bzip2 patch unzip zip file tree less nano vim-tiny curl wget rsync procps psmisc iproute2 iputils-ping dnsutils net-tools python3 libc6 libc-bin libstdc++6 zlib1g
