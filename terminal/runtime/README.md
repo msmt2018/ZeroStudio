@@ -1,6 +1,6 @@
 # ZeroStudio Independent Terminal Runtime
 
-`:terminal:runtime` is the foundation of ZeroStudio's next-generation independent terminal product. Its target is to replace the legacy `:terminal:app` terminal execution stack, not merely to provide helper services to it.
+`:terminal:runtime` is the canonical execution and lifecycle foundation of ZeroStudio's terminal product. The legacy `:terminal:app` module has been removed; host UI and standalone packaging are composed from the maintained terminal modules.
 
 The runtime is responsible for the complete Linux terminal lifecycle: distribution and Rootfs artifact resolution, download, integrity verification, safe extraction, guest initialization, Rootfs catalog and leases, execution backends, PTY, process supervision, persistent sessions, IPC, terminal emulator integration, onboarding UI and regular terminal UI.
 
@@ -47,7 +47,7 @@ A backend change normally replaces the underlying Linux session while retaining 
 
 The current PR branch contains deployment coordination, Rootfs registry/leases, PRoot/PRORoot/Chroot backend implementations, a dedicated session supervisor, PTY controller, Messenger session IPC and a separate pipe-based command execution path. The session service owns the runtime-created Linux processes, PTY handles, command process leases and their cleanup. The command client exposes start/cancel and receives stdout/stderr/result events without allocating a PTY.
 
-The product migration is still incomplete. The legacy `:terminal:app` UI and `:terminal:shell` consumer have not yet been migrated to these APIs, so the old Termux session stack remains in the application. A sequential Build Session orchestrator now executes ordered build tasks through the command executor, stops on first failure and records task/build states. A Shell Provider facade now opens PTY-backed login shells, forwards input/resize/signals and stops service-owned sessions; it owns no process or PTY descriptors. Independent Compose onboarding/regular terminal UI remains pending. The existing Workspace installer adapter also still uses a bundled PRoot shell runner for installation bootstrap; it must be replaced or constrained behind a verified deployment-owned initializer that does not use Android host shell.
+The legacy `:terminal:app` module and its Termux application/session stack have been removed from the repository. The Runtime now exposes serialized deployment, PTY-backed shell sessions, build-session orchestration, session state and resource-scope contracts. Remaining integration work is limited to completing and validating the Runtime-owned Compose onboarding/regular terminal UI and ensuring the Workspace installer adapter uses a verified deployment-owned initializer rather than an Android host shell.
 
 Do not expose unfinished backend choices in the legacy UI. Do not report a feature as complete until its CI, instrumentation and relevant real-device evidence are recorded.
 
