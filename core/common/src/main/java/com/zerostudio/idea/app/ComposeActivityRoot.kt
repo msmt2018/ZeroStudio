@@ -6,21 +6,17 @@
 package com.zerostudio.idea.app
 
 import android.content.Context
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowLayoutInfo
-import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
-import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
 import com.zerostudio.idea.common.ui.adaptive.AdaptiveWindowInfo
 import com.zerostudio.idea.common.ui.adaptive.calculateWindowHeightClass
@@ -57,29 +53,15 @@ internal fun ComposeActivityRoot(
   val settings by ZeroStudioThemePreferenceStore.observe(applicationContext)
     .collectAsStateWithLifecycle()
   val appLocale by ComposeActivityLocaleController.locale.collectAsStateWithLifecycle()
-  val systemDark = isSystemInDarkTheme()
-  val darkTheme = when (settings.colorMode) {
-    ZeroStudioColorMode.SYSTEM -> systemDark
-    ZeroStudioColorMode.LIGHT -> false
-    ZeroStudioColorMode.DARK -> true
-  }
   val currentWindowLayoutInfo by windowLayoutInfo.collectAsStateWithLifecycle()
   val hasSeparatingHinge = currentWindowLayoutInfo?.displayFeatures?.any { feature ->
     feature is FoldingFeature && feature.isSeparating
   } == true
 
-  SideEffect {
-    onSystemBarAppearanceChanged(darkTheme)
-  }
-
   ComposeActivityInsetsController.Provide {
-    ZeroStudioTheme(
-      colorMode = settings.colorMode,
-      preset = settings.preset,
-      monet = settings.monet,
-      dynamicColor = settings.dynamicColor,
-      amoledDark = settings.amoledDark,
-      seedColor = settings.customSeedColor,
+    ComposeActivityThemeController.Provide(
+      settings = settings,
+      onDarkThemeChanged = onSystemBarAppearanceChanged,
     ) {
       BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val adaptiveInfo = AdaptiveWindowInfo(
