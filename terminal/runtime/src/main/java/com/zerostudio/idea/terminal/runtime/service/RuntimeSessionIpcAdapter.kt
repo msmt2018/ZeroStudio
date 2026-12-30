@@ -127,7 +127,7 @@ class RuntimeSessionIpcAdapter(
 
     private fun listBackends(replyTo: Messenger?, request: Bundle) {
         sendResult(replyTo, request) {
-            putStringArrayList(RuntimeIpcProtocol.KEY_BACKEND_IDS, arrayListOf("proot", "proroot", "chroot"))
+            putStringArrayList(RuntimeIpcProtocol.KEY_BACKEND_IDS, arrayListOf("proot", "proroot", "uproot", "chroot"))
             putStringArrayList(RuntimeIpcProtocol.KEY_BACKEND_ROOT_IDS, arrayListOf("chroot"))
             putBoolean(RuntimeIpcProtocol.KEY_ACCEPTED, true)
         }
@@ -212,6 +212,13 @@ class RuntimeSessionIpcAdapter(
             require(separator > 0) { "Environment entries must use KEY=value syntax" }
             entry.substring(0, separator) to entry.substring(separator + 1)
         }
+        val backendArguments = request.getStringArrayList(RuntimeIpcProtocol.KEY_ARGUMENTS)?.toList().orEmpty()
+        require(backendArguments.size <= 256) {
+            "Backend argument list exceeds the 256-token limit"
+        }
+        require(backendId.equals("uproot", ignoreCase = true) || backendArguments.isEmpty()) {
+            "Only the uProot backend accepts native backend options"
+        }
         val command = request.getStringArrayList(RuntimeIpcProtocol.KEY_GUEST_COMMAND)?.toList().orEmpty()
         val size = PtySize(
             rows = request.getInt(RuntimeIpcProtocol.KEY_ROWS, 24).coerceIn(2, 300),
@@ -222,6 +229,7 @@ class RuntimeSessionIpcAdapter(
             purpose = RuntimeSessionPurpose.INTERACTIVE,
             lifecycle = RuntimeLifecyclePolicy.ServiceOwned,
             backendId = backendId,
+            backendArguments = backendArguments,
             command = command,
             workingDirectory = request.getString(RuntimeIpcProtocol.KEY_WORKING_DIRECTORY)
                 ?.takeIf(String::isNotBlank) ?: "/",
