@@ -299,7 +299,7 @@ private fun CascadingMenuNodes(
         while (auxiliaryIndex < localEntries.size &&
             localEntries[auxiliaryIndex].order <= node.order
         ) {
-            RenderAuxiliaryMenuEntry(localEntries[auxiliaryIndex])
+            RenderAuxiliaryMenuEntry(localEntries[auxiliaryIndex], style)
             auxiliaryIndex += 1
         }
         when (node) {
@@ -552,17 +552,17 @@ private fun CascadingMenuNodes(
 }
 
 @Composable
-private fun RenderAuxiliaryMenuEntry(entry: ActionMenuBarAuxiliaryEntry) {
+private fun RenderAuxiliaryMenuEntry(entry: ActionMenuBarAuxiliaryEntry, style: ActionMenuBarStyle) {
     when (entry) {
         is ActionMenuBarAuxiliaryEntry.Text -> Text(
             text = entry.text,
-            modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = style.groupHorizontalPadding, vertical = 4.dp),
+            style = style.secondaryTextStyle ?: MaterialTheme.typography.bodyMedium,
         )
         is ActionMenuBarAuxiliaryEntry.Status -> Text(
             text = entry.text,
-            modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = style.groupHorizontalPadding, vertical = 4.dp),
+            style = style.secondaryTextStyle ?: MaterialTheme.typography.labelMedium,
             color = when (entry.tone) {
                 ActionMenuBarAuxiliaryEntry.Status.Tone.NEUTRAL ->
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -579,7 +579,7 @@ private fun RenderAuxiliaryMenuEntry(entry: ActionMenuBarAuxiliaryEntry) {
         is ActionMenuBarAuxiliaryEntry.TextField -> OutlinedTextField(
             value = entry.value,
             onValueChange = entry.onValueChange,
-            modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = style.groupHorizontalPadding, vertical = 4.dp),
             enabled = entry.enabled,
             singleLine = entry.singleLine,
             label = entry.label?.let { value -> { Text(value) } },
