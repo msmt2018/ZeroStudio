@@ -3,6 +3,7 @@ package com.zerostudio.idea.activities
 import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
+import androidx.core.view.WindowCompat
 import androidx.activity.enableEdgeToEdge
 import com.zerostudio.idea.app.IDEActivity
 import com.zerostudio.idea.repository.sdkmanager.SdkHostFragment
@@ -17,7 +18,7 @@ class SdkManagerActivity : IDEActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
-    enableEdgeToEdge()
+    WindowCompat.enableEdgeToEdge(window)
     super.onCreate(savedInstanceState)
 
     if (savedInstanceState == null) {
