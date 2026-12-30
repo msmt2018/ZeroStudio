@@ -1,6 +1,5 @@
 package com.zerostudio.idea.actions.compose.menubar.model
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -14,6 +13,8 @@ data class ActionMenuBarStyle(
     val triggerHorizontalPadding: Dp = 8.dp,
     val triggerVerticalPadding: Dp = 3.dp,
     val triggerMinHeight: Dp = 32.dp,
+    val triggerCornerRadius: Dp = 8.dp,
+    val menuSpacing: Dp = 2.dp,
     val triggerTextStyle: TextStyle? = null,
     val triggerSelectedContainer: Color? = null,
     val triggerSelectedContent: Color? = null,
@@ -38,11 +39,15 @@ data class ActionMenuBarStyle(
     val dividerThickness: Dp = 1.dp,
     val iconSize: Dp = 18.dp,
     val iconTextSpacing: Dp = 10.dp,
+    val groupHorizontalPadding: Dp = 16.dp,
+    val groupVerticalPadding: Dp = 6.dp,
 ) {
     init {
         require(triggerHorizontalPadding >= 0.dp)
         require(triggerVerticalPadding >= 0.dp)
         require(triggerMinHeight > 0.dp)
+        require(triggerCornerRadius >= 0.dp)
+        require(menuSpacing >= 0.dp)
         require(popupWidth == null || popupWidth > 0.dp)
         require(popupMinWidth >= 0.dp)
         require(popupMaxWidth >= popupMinWidth)
@@ -57,6 +62,8 @@ data class ActionMenuBarStyle(
         require(dividerThickness > 0.dp)
         require(iconSize > 0.dp)
         require(iconTextSpacing >= 0.dp)
+        require(groupHorizontalPadding >= 0.dp)
+        require(groupVerticalPadding >= 0.dp)
     }
 
     companion object {
@@ -64,12 +71,14 @@ data class ActionMenuBarStyle(
             triggerHorizontalPadding = 8.dp,
             triggerVerticalPadding = 2.dp,
             triggerMinHeight = 30.dp,
+            triggerCornerRadius = 8.dp,
+            menuSpacing = 2.dp,
             popupWidth = 292.dp,
             popupMinWidth = 248.dp,
             popupMaxWidth = 320.dp,
             popupMaxHeight = 440.dp,
             popupCornerRadius = 12.dp,
-            itemMinHeight = 42.dp,
+            itemMinHeight = 48.dp,
             itemHorizontalPadding = 16.dp,
         )
 
