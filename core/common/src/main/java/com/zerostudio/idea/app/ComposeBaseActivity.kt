@@ -16,6 +16,7 @@ import androidx.activity.result.ActivityResultContract
 import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -35,6 +36,9 @@ import androidx.window.layout.WindowInfoTracker
 import com.zerostudio.idea.common.compose.theme.ZeroStudioColorMode
 import com.zerostudio.idea.common.compose.theme.ZeroStudioTheme
 import com.zerostudio.idea.common.compose.theme.ZeroStudioThemePreferenceStore
+import com.zerostudio.idea.common.ui.adaptive.AdaptiveWindowInfo
+import com.zerostudio.idea.common.ui.adaptive.calculateWindowHeightClass
+import com.zerostudio.idea.common.ui.adaptive.calculateWindowWidthClass
 import java.io.Closeable
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -56,6 +60,11 @@ import org.slf4j.LoggerFactory
  * deciding how to use the hinge and for consuming their own WindowInsets.
  */
 val LocalHasSeparatingHinge = staticCompositionLocalOf { false }
+
+/** Shared window-size and fold posture snapshot for all descendants of ComposeBaseActivity. */
+val LocalAdaptiveWindowInfo = staticCompositionLocalOf<AdaptiveWindowInfo> {
+  error("LocalAdaptiveWindowInfo is available only inside ComposeBaseActivity content")
+}
 
 /**
  * Compose and Material 3 host for ZeroStudio Activities.
@@ -163,19 +172,28 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
         updateSystemBarAppearance(darkTheme)
       }
 
-      CompositionLocalProvider(
-        LocalHasSeparatingHinge provides hasSeparatingHinge,
+      ZeroStudioTheme(
+        colorMode = settings.colorMode,
+        preset = settings.preset,
+        monet = settings.monet,
+        dynamicColor = settings.dynamicColor,
+        amoledDark = settings.amoledDark,
+        seedColor = settings.customSeedColor,
       ) {
-        ZeroStudioTheme(
-          colorMode = settings.colorMode,
-          preset = settings.preset,
-          monet = settings.monet,
-          dynamicColor = settings.dynamicColor,
-          amoledDark = settings.amoledDark,
-          seedColor = settings.customSeedColor,
-        ) {
-          Surface(modifier = Modifier.fillMaxSize()) {
-            ScreenContent()
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+          val adaptiveInfo = AdaptiveWindowInfo(
+            widthClass = calculateWindowWidthClass(maxWidth),
+            heightClass = calculateWindowHeightClass(maxHeight),
+            isLandscape = maxWidth > maxHeight,
+            hasSeparatingHinge = hasSeparatingHinge,
+          )
+          CompositionLocalProvider(
+            LocalHasSeparatingHinge provides hasSeparatingHinge,
+            LocalAdaptiveWindowInfo provides adaptiveInfo,
+          ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+              ScreenContent()
+            }
           }
         }
       }
