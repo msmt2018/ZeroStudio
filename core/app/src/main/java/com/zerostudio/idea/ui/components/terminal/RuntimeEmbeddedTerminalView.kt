@@ -52,6 +52,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
@@ -308,23 +309,25 @@ class RuntimeEmbeddedTerminalClient(
         }
         if (!persisted || !closed.compareAndSet(false, true)) return false
 
-        withContext(Dispatchers.Main.immediate) {
-            session?.takeIf { it.isRunning }?.finishExternalSession(0)
-        }
-        withContext(Dispatchers.IO) {
-            inputChannel?.close()
-            withTimeoutOrNull(INPUT_DRAIN_TIMEOUT_MILLIS) { inputWriterJob?.join() }
-            inputWriterJob?.cancelAndJoin()
-            inputChannel?.let(::discardQueuedInput)
-            inputChannel = null
-            inputWriterJob = null
-            runCatching { outputWriter?.close() }
-            runCatching { outputReader?.close() }
-            eventJob?.cancelAndJoin()
-            runCatching { runtime.unsubscribe(id) }
-            runtime.releaseSessionEvents(id)
-            runtime.close()
-            scope.cancel()
+        withContext(NonCancellable) {
+            withContext(Dispatchers.Main.immediate) {
+                session?.takeIf { it.isRunning }?.finishExternalSession(0)
+            }
+            withContext(Dispatchers.IO) {
+                inputChannel?.close()
+                withTimeoutOrNull(INPUT_DRAIN_TIMEOUT_MILLIS) { inputWriterJob?.join() }
+                inputWriterJob?.cancelAndJoin()
+                inputChannel?.let(::discardQueuedInput)
+                inputChannel = null
+                inputWriterJob = null
+                runCatching { outputWriter?.close() }
+                runCatching { outputReader?.close() }
+                eventJob?.cancelAndJoin()
+                runCatching { runtime.unsubscribe(id) }
+                runtime.releaseSessionEvents(id)
+                runtime.close()
+                scope.cancel()
+            }
         }
         session = null
         sessionId = null
@@ -341,7 +344,7 @@ class RuntimeEmbeddedTerminalClient(
     suspend fun closeAndStopSession() {
         if (!closed.compareAndSet(false, true)) return
         val id = sessionId
-        withContext(Dispatchers.IO) {
+        withContext(NonCancellable + Dispatchers.IO) {
             inputChannel?.close()
             withTimeoutOrNull(INPUT_DRAIN_TIMEOUT_MILLIS) { inputWriterJob?.join() }
             inputWriterJob?.cancelAndJoin()
