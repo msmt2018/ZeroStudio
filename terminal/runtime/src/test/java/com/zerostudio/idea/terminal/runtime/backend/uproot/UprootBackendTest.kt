@@ -270,6 +270,18 @@ class UprootBackendTest {
     }
 
     @Test
+    fun rejectsBindMountCountBeyondNativeCapacity() {
+        val fixture = Fixture()
+        val arguments = (0..64).map { "--bind=/host/$it:/guest/$it" }
+        val failure = runCatching {
+            UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+                fixture.request(arguments = arguments),
+            )
+        }.exceptionOrNull()
+        assertTrue(failure is TerminalBackendException.InvalidArguments)
+    }
+
+    @Test
     fun rejectsUnknownOptionsAndOptionDelimiterInjection() {
         listOf(listOf("--not-a-real-option"), listOf("--"), listOf("guest-command")).forEach { options ->
             try {
