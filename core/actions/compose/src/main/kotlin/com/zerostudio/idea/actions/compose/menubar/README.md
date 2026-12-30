@@ -22,7 +22,7 @@ Each menu can override `ActionMenuBarStyle`; otherwise the host-level style is i
 The style controls trigger spacing, minimum height, typography and colors, popup width bounds,
 maximum height, corner radius, elevation, content padding, item sizing and icon metrics. Null
 colors and text styles inherit from Material 3. The compact Editor App profile uses a fixed
-292 dp popup width (248–320 dp bounds), a 440 dp maximum height, 42 dp menu rows and a 30 dp
+292 dp popup width (248–320 dp bounds), a 440 dp maximum height, 48 dp menu rows and a 30 dp
 trigger height. Long menus scroll inside the popup instead of expanding beyond the available
 viewport. Root menus remain anchored below their trigger and are clamped to the available window;
 child menus retain independent cascading placement and flip at the window edge.
