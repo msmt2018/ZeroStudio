@@ -32,7 +32,6 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.view.Gravity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +47,7 @@ import androidx.collection.MutableIntIntMap
 import androidx.core.graphics.Insets
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -252,7 +252,7 @@ abstract class BaseEditorActivity :
    *
    * 【关键】必须用这个值作为基线手动调整 contentCard.height, 而不是依赖
    * `windowSoftInputMode="adjustResize"`. BaseEditorActivity 在 onCreate 中调用
-   * AndroidX `enableEdgeToEdge()`, 也就是 edge-to-edge
+   * AndroidX `WindowCompat.enableEdgeToEdge(window)`, 也就是 edge-to-edge
    * 模式. 在 edge-to-edge 模式下, `adjustResize` **不会自动 resize activity
    * 内容视图** 来给 IME 让位 (这是 Android 11+ 官方行为, 见
    * https://developer.android.com/develop/ui/views/layout/edge-to-edge#resize).
