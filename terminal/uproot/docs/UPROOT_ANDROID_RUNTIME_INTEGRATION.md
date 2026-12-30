@@ -60,7 +60,7 @@ The `.so.0` EGL SONAMEs are stored in APK as `.so` files because Android's JNI l
 
 Runtime identifies musl guests from their `ld-musl-*.so.1` interpreter and Bionic guests from their guest linker/system markers; other Linux Rootfs images use the glibc variant. The selected MediaCodec library is bound under its canonical guest loader name (`/usr/lib/libuproot_mediacodec.so`, or the Bionic system library directory). The selected VA-API driver is bound at `/usr/lib/.uproot/uproot_drv_video.so`, matching the environment path exported by uProot.
 
-The uProot core starts `uproot-gpud` itself, passes the readiness and parent-watch descriptors, and reaps the sidecar on exit. Runtime's existing PTY process-group cleanup and uProot's `--kill-on-exit` policy own session termination; no independent sidecar service or process pool is created.
+The uProot core starts `uproot-gpud` itself, passes the readiness and parent-watch descriptors, and reaps the sidecar on exit. It also exports the exact private socket path as guest `UPROOT_GPU_SOCK`; the MediaCodec bridge, EGL/Vulkan ICDs and VA-API driver therefore connect to the same sidecar socket that VFS redirects. Runtime's existing PTY process-group cleanup and uProot's `--kill-on-exit` policy own session termination; no independent sidecar service or process pool is created.
 
 ## Build and verification
 
