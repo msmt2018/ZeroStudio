@@ -14,10 +14,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
 import java.io.Closeable
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 
 /**
@@ -138,10 +135,8 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
   }
 
   private fun observeStartedEvents() {
-    activityTasks.launchMain {
-      lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-        collectStartedEvents(this)
-      }
+    activityTasks.launchStarted {
+      collectStartedEvents(this)
     }
   }
 
