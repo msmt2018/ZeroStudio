@@ -155,7 +155,7 @@ core/app/src/main/java/com/zerostudio/idea/
 ├── activities/
 │   ├── MainActivity.kt                 # Android 入口、生命周期、setContent
 │   ├── OnboardingActivity.kt            # 生命周期、setContent、完成后 finish
-│   ├── PreferencesActivity.kt           # 生命周期、setContent
+│   ├── SettingActivity.kt           # 生命周期、setContent
 │   └── AboutActivity.kt                 # 生命周期、setContent
 ├── feature/onboarding/
 │   ├── presentation/
@@ -240,7 +240,7 @@ core/app/src/main/java/com/zerostudio/idea/
 - 检查 MainActivity 启动门禁、StartupStateStore，完成标记只在全部必需步骤成功后写入。
 
 ### Settings / About
-- 盘点 `PreferencesActivity`、`IDEPreferencesFragment`、`IPreference*`、`*PrefExts.kt`、旧 XML preference 布局、`AboutActivity` 和相关 adapter。
+- 盘点 `SettingActivity`、`IDEPreferencesFragment`、`IPreference*`、`*PrefExts.kt`、旧 XML preference 布局、`AboutActivity` 和相关 adapter。
 - 每个 key 做迁移登记；新 Compose UI 先接旧 Repository/存储，确认等价后再移除旧 Preference Fragment 体系。
 - 终端设置以 terminal:app 为唯一来源；删除 core/app 重复项。
 - 关于页面旧 Activity 的数据/Intent/复制逻辑迁移到 About ViewModel/Action，再移除旧 ViewBinding/RecyclerView。
