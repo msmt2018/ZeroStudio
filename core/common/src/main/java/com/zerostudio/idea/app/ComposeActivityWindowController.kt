@@ -11,6 +11,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import androidx.window.layout.WindowLayoutInfo
 import java.io.Closeable
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Job
@@ -31,10 +32,10 @@ class ComposeActivityWindowController internal constructor(
 ) : Closeable {
 
   private val closed = AtomicBoolean(false)
-  private val mutableSeparatingHinge = MutableStateFlow(false)
+  private val mutableWindowLayoutInfo = MutableStateFlow<WindowLayoutInfo?>(null)
   private var windowLayoutJob: Job? = null
 
-  val separatingHinge: StateFlow<Boolean> = mutableSeparatingHinge.asStateFlow()
+  val windowLayoutInfo: StateFlow<WindowLayoutInfo?> = mutableWindowLayoutInfo.asStateFlow()
 
   fun install(edgeToEdgeEnabled: Boolean) {
     check(!closed.get()) { "Window controller is already closed" }
@@ -53,9 +54,7 @@ class ComposeActivityWindowController internal constructor(
       WindowInfoTracker.getOrCreate(activity)
         .windowLayoutInfo(activity)
         .collect { layoutInfo ->
-          mutableSeparatingHinge.value = layoutInfo.displayFeatures.any { feature ->
-            feature is FoldingFeature && feature.isSeparating
-          }
+          mutableWindowLayoutInfo.value = layoutInfo
         }
     }
   }
@@ -71,7 +70,7 @@ class ComposeActivityWindowController internal constructor(
     if (closed.compareAndSet(false, true)) {
       windowLayoutJob?.cancel()
       windowLayoutJob = null
-      mutableSeparatingHinge.value = false
+      mutableWindowLayoutInfo.value = null
     }
   }
 }
