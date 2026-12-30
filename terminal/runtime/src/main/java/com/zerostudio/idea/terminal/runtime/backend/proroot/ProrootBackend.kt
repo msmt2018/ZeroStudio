@@ -5,6 +5,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.BackendLaunchPlan
 import com.zerostudio.idea.terminal.runtime.backend.api.GuestMountProvider
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchRequest
 import com.zerostudio.idea.terminal.runtime.backend.api.RootfsExecutionBackend
+import com.zerostudio.idea.terminal.runtime.backend.api.RuntimeGuestMountArguments
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendCapabilities
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
@@ -75,17 +76,13 @@ class ProrootBackend(
                 args.add("-0")
             }
             args.add("--link2symlink")
-            listOf("/dev", "/proc", "/sys", "/sdcard", "/storage").forEach {
-                if (File(it).exists()) args.addAll(listOf("-b", it))
-            }
+
             val devEnvironment = File(prefix, "dev-environment")
             val environmentMounts = mountProvider.prepare(files)
             if (mountProvider.mountsDevelopmentEnvironmentRoot && devEnvironment.isDirectory) {
                 args.addAll(listOf("-b", devEnvironment.path + ":/opt/zerostudio"))
             }
-            environmentMounts.forEach { mount ->
-                args.addAll(listOf("-b", "${mount.source.absolutePath}:${mount.guestPath}"))
-            }
+            RuntimeGuestMountArguments.append(rootfs, args, environmentMounts)
             val rootfsTmp = File(rootfs, "tmp")
             if (!rootfsTmp.exists() && !rootfsTmp.mkdirs()) {
                 throw TerminalBackendException.InvalidRootfs("Unable to create Rootfs tmp")

@@ -74,7 +74,7 @@ class TerminalBackendTest {
     fun prootUsesOnlyItsBundledRuntimeAndTrustedLauncher() {
         val fixture = Fixture()
         val native = fixture.directory("native")
-        fixture.executable(File(native, "libproot.so"))
+        fixture.elfExecutable(File(native, "libproot.so"), elfClass = 2)
         fixture.executable(File(native, "libloader.so"))
         val shell = fixture.executable(File(fixture.root, "system/sh"))
         val linker = fixture.executable(File(fixture.root, "system/linker64"))
@@ -215,6 +215,14 @@ class TerminalBackendTest {
 
         fun directory(relative: String): File =
             File(root, relative).apply { mkdirs() }
+
+        fun elfExecutable(file: File, elfClass: Int): File {
+            file.parentFile?.mkdirs()
+            file.writeBytes(byteArrayOf(0x7f, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte(), elfClass.toByte()))
+            file.setReadable(true, true)
+            file.setExecutable(true, true)
+            return file
+        }
 
         fun executable(file: File): File {
             file.parentFile?.mkdirs()

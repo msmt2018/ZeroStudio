@@ -10,8 +10,14 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -38,6 +44,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
@@ -81,7 +88,6 @@ fun ActionMenuBar(
     iconContent: ActionIconContent? = null,
     onLoadMore: ((ActionMenuBarMenuDefinition, ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
-    header: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
     footer: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
     auxiliaryEntries: Map<ActionMenuBarMenuId, List<ActionMenuBarAuxiliaryEntry>> = emptyMap(),
 ) {
@@ -159,7 +165,10 @@ fun ActionMenuBar(
                             }
                         }
                         .padding(horizontal = MenuBarHorizontalPadding, vertical = MenuBarVerticalPadding),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = MaterialTheme.typography.labelLarge.fontSize * MenuBarContentScale,
+                        lineHeight = MaterialTheme.typography.labelLarge.lineHeight * MenuBarContentScale,
+                    ),
                     color = if (state.activeMenuId == menu.id) {
                         MaterialTheme.colorScheme.onSecondaryContainer
                     } else {
@@ -181,6 +190,7 @@ fun ActionMenuBar(
                                 shadowElevation = MenuBarPopupElevation,
                             ) {
                                 val focusManager = LocalFocusManager.current
+                                val popupMaxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.72f
                                 LaunchedEffect(menu.id) {
                                     popupFocusRequester.requestFocus()
                                     focusManager.moveFocus(FocusDirection.Down)
@@ -190,6 +200,10 @@ fun ActionMenuBar(
                                         .focusRequester(popupFocusRequester)
                                         .focusable()
                                         .focusGroup()
+                                        .widthIn(min = MenuBarPopupMinWidth, max = MenuBarPopupMaxWidth)
+                                        .width(IntrinsicSize.Max)
+                                        .heightIn(max = popupMaxHeight)
+                                        .verticalScroll(rememberScrollState())
                                         .onKeyEvent { event ->
                                             if (event.type != KeyEventType.KeyDown) {
                                                 false
@@ -207,7 +221,6 @@ fun ActionMenuBar(
                                         }
                                         .padding(vertical = MenuBarPopupVerticalPadding),
                                 ) {
-                                    header?.invoke(this, menu)
                                     CascadingMenuNodes(
                                         nodes = snapshot.nodes,
                                         path = emptyList(),
@@ -311,17 +324,6 @@ private fun CascadingMenuNodes(
                 }
             }
             is ResolvedActionTreeNode.Group -> {
-                node.title?.let { groupTitle ->
-                    Text(
-                        text = groupTitle,
-                        modifier = Modifier.padding(
-                            horizontal = MenuBarGroupHorizontalPadding,
-                            vertical = MenuBarGroupVerticalPadding,
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
                 CascadingMenuNodes(
                     nodes = node.children,
                     path = path,
@@ -336,7 +338,16 @@ private fun CascadingMenuNodes(
                 )
                 node.continuation?.let { continuation ->
                     androidx.compose.material3.DropdownMenuItem(
-                        text = { Text("Load more") },
+                        modifier = Modifier.heightIn(min = 34.dp),
+                        text = {
+                            Text(
+                                "Load more",
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * MenuBarContentScale,
+                                    lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * MenuBarContentScale,
+                                ),
+                            )
+                        },
                         onClick = { onLoadMore?.invoke(node.id, continuation) },
                         enabled = ancestorsEnabled && node.enabled && onLoadMore != null,
                     )
@@ -425,6 +436,7 @@ private fun CascadingMenuNodes(
                                     shadowElevation = MenuBarPopupElevation,
                                 ) {
                                     val focusManager = LocalFocusManager.current
+                                    val popupMaxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.72f
                                     LaunchedEffect(expanded) {
                                         childPopupFocusRequester.requestFocus()
                                         focusManager.moveFocus(FocusDirection.Down)
@@ -434,6 +446,10 @@ private fun CascadingMenuNodes(
                                             .focusRequester(childPopupFocusRequester)
                                             .focusable()
                                             .focusGroup()
+                                            .widthIn(min = MenuBarPopupMinWidth, max = MenuBarPopupMaxWidth)
+                                            .width(IntrinsicSize.Max)
+                                            .heightIn(max = popupMaxHeight)
+                                            .verticalScroll(rememberScrollState())
                                             .onKeyEvent { event ->
                                                 if (event.type != KeyEventType.KeyDown) {
                                                     return@onKeyEvent false
@@ -471,16 +487,7 @@ private fun CascadingMenuNodes(
             }
             is ResolvedActionTreeNode.Separator ->
                 androidx.compose.material3.HorizontalDivider()
-            is ResolvedActionTreeNode.Header ->
-                Text(
-                    text = node.title,
-                    modifier = Modifier.padding(
-                        horizontal = MenuBarGroupHorizontalPadding,
-                        vertical = MenuBarGroupVerticalPadding,
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+            is ResolvedActionTreeNode.Header -> Unit
         }
     }
 
@@ -496,12 +503,18 @@ private fun RenderAuxiliaryMenuEntry(entry: ActionMenuBarAuxiliaryEntry) {
         is ActionMenuBarAuxiliaryEntry.Text -> Text(
             text = entry.text,
             modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = MaterialTheme.typography.bodyMedium.fontSize * MenuBarContentScale,
+                lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * MenuBarContentScale,
+            ),
         )
         is ActionMenuBarAuxiliaryEntry.Status -> Text(
             text = entry.text,
             modifier = Modifier.padding(horizontal = MenuBarGroupHorizontalPadding, vertical = 4.dp),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontSize = MaterialTheme.typography.labelMedium.fontSize * MenuBarContentScale,
+                lineHeight = MaterialTheme.typography.labelMedium.lineHeight * MenuBarContentScale,
+            ),
             color = when (entry.tone) {
                 ActionMenuBarAuxiliaryEntry.Status.Tone.NEUTRAL ->
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -585,9 +598,13 @@ internal object CascadingPopupPositionProvider : PopupPositionProvider {
     }
 }
 
-private val MenuBarHorizontalPadding = androidx.compose.ui.unit.Dp(12f)
-private val MenuBarVerticalPadding = androidx.compose.ui.unit.Dp(8f)
-private val MenuBarGroupHorizontalPadding = androidx.compose.ui.unit.Dp(16f)
-private val MenuBarGroupVerticalPadding = androidx.compose.ui.unit.Dp(6f)
-private val MenuBarPopupVerticalPadding = androidx.compose.ui.unit.Dp(6f)
-private val MenuBarPopupElevation = androidx.compose.ui.unit.Dp(6f)
+private val MenuBarHorizontalPadding = androidx.compose.ui.unit.Dp(9f)
+private val MenuBarVerticalPadding = androidx.compose.ui.unit.Dp(6f)
+private val MenuBarGroupHorizontalPadding = androidx.compose.ui.unit.Dp(11f)
+private val MenuBarGroupVerticalPadding = androidx.compose.ui.unit.Dp(4f)
+private val MenuBarPopupVerticalPadding = androidx.compose.ui.unit.Dp(3f)
+private val MenuBarPopupElevation = androidx.compose.ui.unit.Dp(5f)
+
+private const val MenuBarContentScale = 0.8f
+private val MenuBarPopupMinWidth = 140.dp
+private val MenuBarPopupMaxWidth = 170.dp

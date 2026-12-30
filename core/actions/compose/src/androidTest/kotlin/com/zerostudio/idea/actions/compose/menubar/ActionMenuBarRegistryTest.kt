@@ -1,21 +1,18 @@
 package com.zerostudio.idea.actions.compose.menubar
 
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.runtime.Composable
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.zerostudio.idea.actions.compose.menubar.interaction.MenuBarInteractionState
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuId
 import com.zerostudio.idea.actions.compose.menubar.registry.DefaultActionMenuBarRegistry
+import com.zerostudio.idea.actions.core.model.ActionTreeId
+import com.zerostudio.idea.actions.core.tree.ActionTreeDefinition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
 
-@RunWith(AndroidJUnit4::class)
 class ActionMenuBarRegistryTest {
     @Test
     fun registrationPublishesStableOrder() {
@@ -37,7 +34,7 @@ class ActionMenuBarRegistryTest {
         val id = ActionMenuBarMenuId("test.menu")
         val oldHandle = registry.register(definition(id.value))
         assertTrue(registry.unregister(id))
-        val newDefinition = definition(id.value, label = "Replacement")
+        val newDefinition = definition(id.value, title = "Replacement")
         registry.register(newDefinition)
 
         oldHandle.close()
@@ -51,7 +48,7 @@ class ActionMenuBarRegistryTest {
         val registry = DefaultActionMenuBarRegistry()
         registry.register(definition("same"))
         assertThrows(IllegalStateException::class.java) {
-            registry.register(definition("same", label = "Duplicate"))
+            registry.register(definition("same", title = "Duplicate"))
         }
 
         registry.close()
@@ -89,20 +86,20 @@ class ActionMenuBarRegistryTest {
         )
 
         assertEquals(listOf("new"), reconciled.entryPath)
-        assertEquals(
-            MenuBarInteractionState.Closed,
-            state.reconcile(emptySet()),
-        )
+        assertEquals(MenuBarInteractionState.Closed, state.reconcile(emptySet()))
     }
 
     private fun definition(
         id: String,
         order: Int = 0,
-        label: String = id,
+        title: String = id,
     ) = ActionMenuBarMenuDefinition(
         id = ActionMenuBarMenuId(id),
-        label = label,
+        title = title,
         order = order,
-        content = {},
+        tree = ActionTreeDefinition(
+            id = ActionTreeId("menu.tree.$id"),
+            children = emptyList(),
+        ),
     )
 }

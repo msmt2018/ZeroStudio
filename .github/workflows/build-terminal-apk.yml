@@ -1,0 +1,151 @@
+name: Build Standalone Terminal APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "terminal/emulator-adapter/**"
+      - "terminal/runtime/**"
+      - "terminal/ui/**"
+      - "terminal/view/**"
+      - "terminal/emulator/**"
+      - "terminal/shared/**"
+      - "terminal/shell/**"
+      - "terminal/proot/**"
+      - "core/rootfs-catalog/**"
+      - "editor-core/editor-api/**"
+      - "terminal/standalone/**"
+      - "gradle/**"
+      - "build-logic/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/build-terminal-apk.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "terminal/emulator-adapter/**"
+      - "terminal/runtime/**"
+      - "terminal/ui/**"
+      - "terminal/view/**"
+      - "terminal/emulator/**"
+      - "terminal/shared/**"
+      - "terminal/shell/**"
+      - "terminal/proot/**"
+      - "core/rootfs-catalog/**"
+      - "terminal/standalone/**"
+      - "gradle/**"
+      - "build-logic/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/build-terminal-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standalone-terminal-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-terminal-apk:
+    name: Build standalone Terminal APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      ZEROSTUDIO_SKIP_NYX: "true"
+      GRADLE_OPTS: "-Dorg.gradle.jvmargs='-Xmx5g -XX:MaxMetaspaceSize=1g' -Dorg.gradle.daemon=false"
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+
+      - name: Configure JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+          cache: gradle
+
+      - name: Configure Gradle 9.6.0
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
+
+      - name: Install Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
+          test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
+
+      - name: Grant Gradle wrapper execution permission
+        run: chmod +x ./gradlew
+
+      - name: Build terminal module tests and standalone APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew \
+            :terminal:emulator-adapter:testDebugUnitTest \
+            :terminal:ui:testDebugUnitTest \
+            :terminal:standalone:assembleDebug \
+            --build-cache \
+            --max-workers=2 \
+            --stacktrace \
+            --console=plain 2>&1 | tee terminal-apk-build.log
+
+      - name: Verify extracted PRoot runtime payload in APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find terminal/standalone/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          python3 - "$APK" <<'PY'
+          import sys
+          import zipfile
+
+          apk = sys.argv[1]
+          required = (
+              "lib/arm64-v8a/libproot.so",
+              "lib/arm64-v8a/libloader.so",
+          )
+          with zipfile.ZipFile(apk) as archive:
+              entries = set(archive.namelist())
+              missing = [name for name in required if name not in entries]
+              if missing:
+                  raise SystemExit("Missing bundled PRoot payload: " + ", ".join(missing))
+              for name in required:
+                  item = archive.getinfo(name)
+                  if item.compress_type == zipfile.ZIP_STORED:
+                      raise SystemExit(
+                          f"{name} is stored uncompressed; PackageManager may not extract "
+                          "it into ApplicationInfo.nativeLibraryDir"
+                      )
+                  if item.file_size == 0:
+                      raise SystemExit(f"{name} is empty")
+                  print(f"Verified extracted native payload: {name} ({item.file_size} bytes)")
+          PY
+
+      - name: Upload standalone Terminal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-terminal-debug-apk
+          path: terminal/standalone/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Upload terminal build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zerostudio-terminal-build-log
+          path: terminal-apk-build.log
+          if-no-files-found: warn
+          retention-days: 14
