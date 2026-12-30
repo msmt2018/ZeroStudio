@@ -58,8 +58,8 @@ class BackendLifecycleInstrumentationTest {
         assertTrue("Bundled libloader.so is not executable: $diagnostic", loader.canExecute())
 
         val header = ByteArray(20)
-        proot.inputStream().use { input ->
-            assertEquals("Incomplete PRoot ELF header: $diagnostic", header.size, input.read(header))
+        java.io.DataInputStream(proot.inputStream()).use { input ->
+            input.readFully(header)
         }
         assertEquals("Invalid PRoot ELF magic: $diagnostic", 0x7f, header[0].toInt() and 0xff)
         assertEquals("Invalid PRoot ELF signature: $diagnostic", 'E'.code, header[1].toInt())
