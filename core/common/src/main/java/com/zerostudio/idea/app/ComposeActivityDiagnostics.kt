@@ -143,6 +143,7 @@ class ComposeActivityDiagnostics(
 
   /** Records an Activity-owned resource cleanup failure without logging sensitive details. */
   fun recordResourceReleaseFailure(failure: Throwable) {
+    if (closed.get()) return
     incrementSaturated(releaseFailures)
     val failureType = failure.javaClass.name.take(MAX_FAILURE_TYPE_LENGTH)
     val accepted = updateSnapshotIfOpen {
@@ -169,7 +170,6 @@ class ComposeActivityDiagnostics(
       if (observer != null && listener != null && observer.isAlive) {
         runCatching { observer.removeOnDrawListener(listener) }
       }
-      firstDrawView = null
       firstDrawObserver = null
       firstDrawListener = null
     }
