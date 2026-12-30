@@ -42,6 +42,10 @@ class DirectBackendLaunchTest {
             assertEquals(proot.canonicalFile.path, plan.arguments.first())
             assertFalse(plan.executable.absolutePath.endsWith("/system/bin/sh"))
             assertTrue(plan.arguments.contains("--link2symlink"))
+            assertFalse(
+                "PRoot must inherit standard streams instead of binding transient /proc/self/fd paths",
+                plan.arguments.any { it.contains("/proc/self/fd") },
+            )
 
             val flagIndex = plan.arguments.indexOf("-c")
             assertTrue("Expected -c flag for /bin/sh", flagIndex >= 0)
