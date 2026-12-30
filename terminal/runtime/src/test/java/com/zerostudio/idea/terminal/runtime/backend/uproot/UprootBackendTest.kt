@@ -170,9 +170,9 @@ class UprootBackendTest {
             fixture.request(
                 arguments = listOf(
                     "--gpu=auto",
-                    "--gpu-sock=external-gpu.sock",
-                    "--gpu-lib=custom-egl.so",
-                    "--gpu-vk-icd=custom-vulkan.so",
+                    "--gpu-sock", "external-gpu.sock",
+                    "--gpu-lib", "custom-egl.so",
+                    "--gpu-vk-icd", "custom-vulkan.so",
                 ),
             ),
         )
@@ -188,9 +188,10 @@ class UprootBackendTest {
         fixture.createGpuAssets("glibc")
         File(fixture.appFiles, "external-gpu.sock").writeText("socket placeholder")
         val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
-            fixture.request(arguments = listOf("--gpu-sock=external-gpu.sock")),
+            fixture.request(arguments = listOf("--gpu-sock", "external-gpu.sock")),
         )
-        assertTrue(plan.arguments.contains("--gpu-sock=external-gpu.sock"))
+        assertTrue(plan.arguments.contains("--gpu-sock"))
+        assertTrue(plan.arguments.contains("external-gpu.sock"))
         assertTrue(plan.arguments.any { it.contains(":/usr/lib/libuproot_mediacodec.so:ro") })
         plan.cleanupResources()
     }
