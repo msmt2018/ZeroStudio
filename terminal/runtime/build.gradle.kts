@@ -91,6 +91,8 @@ tasks.withType<KotlinCompile>().configureEach {
 dependencies {
     api(project(":flow-event:flow-event-core"))
     implementation(projects.terminal.emulator)
+    // Package the in-tree PRoot executable and its static loader into every host APK.
+    implementation(projects.terminal.proot)
     implementation(projects.terminal.shared)
     api(libs.kotlinx.coroutines.core)
     implementation(libs.common.kotlin.coroutines.android)
