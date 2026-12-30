@@ -126,7 +126,7 @@ class DeploymentLogStore(context: Context) {
     private companion object {
         const val SCHEMA_VERSION = 1
         const val MAX_EVENTS = 200
-        const val MAX_MESSAGE_LENGTH = 2_048
+        const val MAX_MESSAGE_LENGTH = 16 * 1024
         val processLock = Any()
     }
 }
