@@ -95,19 +95,20 @@ fun verifyNdkRevision(directory: File, expectedVersion: String): File {
 
 fun resolveAndroidNdk(): File {
     val requestedVersion = uprootNdkVersion.get()
-    val explicitNdk = sequenceOf(
+    val explicitNdkDirectories = sequenceOf(
         System.getenv("ANDROID_NDK_HOME"),
         System.getenv("ANDROID_NDK_ROOT"),
         System.getenv("NDK_HOME"),
-    ).filterNotNull().map(::File).firstOrNull { it.isDirectory }
+    ).filterNotNull()
+        .map(::File)
+        .filter(File::isDirectory)
+        .distinctBy { it.canonicalPath }
 
-    if (explicitNdk != null) return verifyNdkRevision(explicitNdk, requestedVersion)
-
-    val sdkCandidates = mutableListOf<File>()
+    val sdkDirectories = mutableListOf<File>()
     sequenceOf(
         System.getenv("ANDROID_SDK_ROOT"),
         System.getenv("ANDROID_HOME"),
-    ).filterNotNull().map(::File).forEach(sdkCandidates::add)
+    ).filterNotNull().map(::File).forEach(sdkDirectories::add)
 
     val localPropertiesFile = rootProject.file("local.properties")
     if (localPropertiesFile.isFile) {
@@ -116,33 +117,62 @@ fun resolveAndroidNdk(): File {
         properties.getProperty("sdk.dir")
             ?.takeIf(String::isNotBlank)
             ?.let(::File)
-            ?.let(sdkCandidates::add)
+            ?.let(sdkDirectories::add)
     }
 
-    val home = File(System.getProperty("user.home"))
-    sdkCandidates += File(home, "Android/Sdk")
+    sdkDirectories += File(System.getProperty("user.home"), "Android/Sdk")
     System.getenv("LOCALAPPDATA")
         ?.takeIf(String::isNotBlank)
-        ?.let { sdkCandidates += File(it, "Android/Sdk") }
+        ?.let { sdkDirectories += File(it, "Android/Sdk") }
 
-    val ndkVersion = uprootNdkVersion.get()
-    val ndkCandidates = sdkCandidates
+    val installedSdkNdkDirectories = sdkDirectories
         .distinctBy { it.absolutePath }
-        .map { sdk -> File(sdk, "ndk") }
+        .map { File(it, "ndk") }
         .filter(File::isDirectory)
         .flatMap { ndkDirectory ->
-            ndkDirectory.listFiles()
-                ?.filter(File::isDirectory)
-                .orEmpty()
+            ndkDirectory.listFiles()?.filter(File::isDirectory).orEmpty()
         }
-        .filter { ndkVersion == "latest-installed" || it.name == ndkVersion }
-        .sortedByDescending(File::getName)
 
-    return ndkCandidates.firstOrNull()?.let { verifyNdkRevision(it, requestedVersion) }
+    val candidates = (explicitNdkDirectories + installedSdkNdkDirectories)
+        .distinctBy { it.canonicalPath }
+
+    if (requestedVersion == "latest-installed") {
+        return (explicitNdkDirectories + installedSdkNdkDirectories.sortedByDescending(File::getName))
+            .firstOrNull()
+            ?.canonicalFile
+            ?: throw GradleException(
+                "Android NDK was not found. Install an NDK from Android SDK Manager, " +
+                    "or set ANDROID_NDK_HOME/ANDROID_NDK_ROOT.",
+            )
+    }
+
+    val matchingNdk = candidates.firstOrNull { directory ->
+        val sourceProperties = directory.resolve("source.properties")
+        if (!sourceProperties.isFile) return@firstOrNull false
+        runCatching {
+            val properties = Properties()
+            sourceProperties.inputStream().use { input -> properties.load(input) }
+            properties.getProperty("Pkg.Revision") == requestedVersion
+        }.getOrDefault(false)
+    }
+
+    return matchingNdk?.let { verifyNdkRevision(it, requestedVersion) }
         ?: throw GradleException(
-            "Android NDK was not found. Install an NDK from Android SDK Manager, " +
-                "or set ANDROID_NDK_HOME/ANDROID_NDK_ROOT. " +
-                "The version is supplied by com.zerostudio.idea.android-sdk from BuildConfig.ndkVersion."
+            "Android NDK $requestedVersion was not found. Checked: " +
+                candidates.joinToString { directory ->
+                    val sourceProperties = directory.resolve("source.properties")
+                    val actualVersion = if (sourceProperties.isFile) {
+                        runCatching {
+                            val properties = Properties()
+                            sourceProperties.inputStream().use { input -> properties.load(input) }
+                            properties.getProperty("Pkg.Revision").orEmpty()
+                        }.getOrDefault("unknown")
+                    } else {
+                        "missing source.properties"
+                    }
+                    "${directory.absolutePath} ($actualVersion)"
+                }.ifBlank { "<no installed NDK directories>" } +
+                ". Install NDK $requestedVersion or set -Puproot.ndkVersion=<installed revision>.",
         )
 }
 
