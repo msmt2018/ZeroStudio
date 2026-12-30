@@ -61,7 +61,7 @@ fun runUprootBuildCommand(
         logger.lifecycle(output.trimEnd())
     }
     check(exitCode == 0) {
-        "uProot Android build command failed (exit=$exitCode): \${command.joinToString(" ")}"
+        "uProot Android build command failed (exit=$exitCode): ${command.joinToString(" ")}"
     }
     return output
 }
@@ -209,7 +209,7 @@ val buildUprootAndroidBinaries by tasks.registering {
         }
 
         targets.forEach { target ->
-            val androidTriple = "\${target.triple}$apiLevel"
+            val androidTriple = "${target.triple}$apiLevel"
             val clangWrapperName = if (hostTag.startsWith("windows")) "clang.cmd" else "clang"
             val clangxxWrapperName = if (hostTag.startsWith("windows")) "clang++.cmd" else "clang++"
             val clangWrapper = wrapperDirectory.resolve(clangWrapperName)
@@ -217,17 +217,17 @@ val buildUprootAndroidBinaries by tasks.registering {
 
             if (hostTag.startsWith("windows")) {
                 clangWrapper.writeText(
-                    "@echo off\r\n\"\${clang.absolutePath}\" --target=$androidTriple -fuse-ld=lld -no-pie %*\r\n"
+                    "@echo off\r\n\"${clang.absolutePath}\" --target=$androidTriple -fuse-ld=lld -no-pie %*\r\n"
                 )
                 clangxxWrapper.writeText(
-                    "@echo off\r\n\"\${clangxx.absolutePath}\" --target=$androidTriple -fuse-ld=lld -no-pie %*\r\n"
+                    "@echo off\r\n\"${clangxx.absolutePath}\" --target=$androidTriple -fuse-ld=lld -no-pie %*\r\n"
                 )
             } else {
                 clangWrapper.writeText(
-                    "#!/bin/sh\nexec \${shellQuote(clang.absolutePath)} --target=$androidTriple -fuse-ld=lld \"\$@\"\n"
+                    "#!/bin/sh\nexec ${shellQuote(clang.absolutePath)} --target=$androidTriple -fuse-ld=lld \"\$@\"\n"
                 )
                 clangxxWrapper.writeText(
-                    "#!/bin/sh\nexec \${shellQuote(clangxx.absolutePath)} --target=$androidTriple -fuse-ld=lld \"\$@\"\n"
+                    "#!/bin/sh\nexec ${shellQuote(clangxx.absolutePath)} --target=$androidTriple -fuse-ld=lld \"\$@\"\n"
                 )
                 check(clangWrapper.setExecutable(true, false) && clangxxWrapper.setExecutable(true, false)) {
                     "Unable to mark NDK compiler wrappers executable"
@@ -241,14 +241,14 @@ val buildUprootAndroidBinaries by tasks.registering {
                     .joinToString(File.pathSeparator),
             )
 
-            logger.lifecycle("Building uProot for \${target.abi} using NDK target $androidTriple")
+            logger.lifecycle("Building uProot for ${target.abi} using NDK target $androidTriple")
             runUprootBuildCommand(listOf(makeCommand, "clean"), sourceRoot, buildEnvironment)
             runUprootBuildCommand(
                 listOf(
                     makeCommand,
-                    "ARCH=\${target.upstreamArch}",
-                    "CC=\${clangWrapperName.removeSuffix(".cmd")}",
-                    "LD=\${clangWrapperName.removeSuffix(".cmd")}",
+                    "ARCH=${target.upstreamArch}",
+                    "CC=${clangWrapperName.removeSuffix(".cmd")}",
+                    "LD=${clangWrapperName.removeSuffix(".cmd")}",
                 ),
                 sourceRoot,
                 buildEnvironment,
@@ -264,10 +264,10 @@ val buildUprootAndroidBinaries by tasks.registering {
                 sourceRoot,
             )
             check(header.contains("Type:") && header.contains("EXEC")) {
-                "uProot \${target.abi} must be a static ET_EXEC binary, not a shared object or PIE: $header"
+                "uProot ${target.abi} must be a static ET_EXEC binary, not a shared object or PIE: $header"
             }
             check(header.contains("Machine:") && header.contains(target.expectedMachine)) {
-                "uProot \${target.abi} has the wrong ELF machine. Expected \${target.expectedMachine}: $header"
+                "uProot ${target.abi} has the wrong ELF machine. Expected ${target.expectedMachine}: $header"
             }
 
             val programHeaders = runUprootBuildCommand(
@@ -275,7 +275,7 @@ val buildUprootAndroidBinaries by tasks.registering {
                 sourceRoot,
             )
             check(!programHeaders.contains("INTERP")) {
-                "uProot \${target.abi} unexpectedly contains PT_INTERP and is not a freestanding static executable"
+                "uProot ${target.abi} unexpectedly contains PT_INTERP and is not a freestanding static executable"
             }
 
             val dynamicInfo = runUprootBuildCommand(
@@ -283,7 +283,7 @@ val buildUprootAndroidBinaries by tasks.registering {
                 sourceRoot,
             )
             check(!dynamicInfo.contains("(NEEDED)")) {
-                "uProot \${target.abi} unexpectedly depends on dynamic shared libraries"
+                "uProot ${target.abi} unexpectedly depends on dynamic shared libraries"
             }
 
             val abiDirectory = outputRoot.resolve(target.abi)
@@ -294,12 +294,12 @@ val buildUprootAndroidBinaries by tasks.registering {
             val packagedExecutable = abiDirectory.resolve("libuproot.so")
             builtExecutable.copyTo(packagedExecutable, overwrite = true)
             check(packagedExecutable.setExecutable(true, false)) {
-                "Unable to mark packaged uProot executable for \${target.abi}"
+                "Unable to mark packaged uProot executable for ${target.abi}"
             }
 
             logger.lifecycle(
-                "Built \${packagedExecutable.relativeTo(outputRoot)} " +
-                    "(\${packagedExecutable.length()} bytes, SHA-256 \${packagedExecutable.sha256Hex()})"
+                "Built ${packagedExecutable.relativeTo(outputRoot)} " +
+                    "(${packagedExecutable.length()} bytes, SHA-256 ${packagedExecutable.sha256Hex()})"
             )
         }
     }
