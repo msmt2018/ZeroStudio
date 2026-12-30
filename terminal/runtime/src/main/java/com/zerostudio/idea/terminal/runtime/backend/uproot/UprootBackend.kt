@@ -201,7 +201,7 @@ class UprootBackend(
         hostWorkingDirectory: File,
     ) {
         val gpuOption = options.firstOrNull { it == "--gpu" || it.startsWith("--gpu=") } ?: return
-        if (gpuOption == "--gpu=off") return
+        if (gpuOption.substringAfter('=', "auto") in GPU_OFF_MODES) return
         val mode = gpuOption.substringAfter('=', "auto")
         if (mode !in GPU_MODES) {
             throw TerminalBackendException.InvalidArguments("Unsupported uProot GPU mode: " + mode)
@@ -392,8 +392,9 @@ class UprootBackend(
             "apex/com.android.runtime/bin/linker64",
             "system/lib64/libc.so", "system/lib/libc.so",
         )
-        val GPU_MODES = setOf("auto", "gles", "uproot", "memfd", "turnip", "panvk", "drm", "virgl", "venus", "off")
-        val VDRM_GPU_MODES = setOf("drm", "virgl", "venus")
+        val GPU_MODES = setOf("auto", "1", "on", "gles", "uproot", "memfd", "turnip", "panvk", "drm", "vdrm", "virgl", "venus", "off", "0", "none")
+        val GPU_OFF_MODES = setOf("off", "0", "none")
+        val VDRM_GPU_MODES = setOf("drm", "vdrm", "virgl", "venus")
         val READ_ONLY_PATHS = setOf(
             "/system", "/apex", "/odm", "/product", "/system_ext", "/vendor",
             "/linkerconfig", "/plat_property_contexts", "/property_contexts",
@@ -412,8 +413,8 @@ class UprootBackend(
 internal object UprootArguments {
     private val flags = setOf(
         "--root-id", "--link2symlink", "--no-link2symlink", "--sysvipc", "--no-sysvipc",
-        "--ashmem-memfd", "--kill-on-exit", "--pid1", "--no-recvmsg-trap", "--no-fast-svc",
-        "--keep-env", "--no-host-abstract", "--netcoop", "--ephemeral", "--diff",
+        "--ashmem-memfd", "--shm-helper", "--kill-on-exit", "--pid1", "--no-recvmsg-trap", "--no-fast-svc",
+        "--keep-env", "--host-abstract", "--no-host-abstract", "--netcoop", "--ephemeral", "--diff",
         "--anti-lmkd", "--bg", "--low-prio", "--version", "--about", "--help", "--usage",
     )
     private val values = setOf(
