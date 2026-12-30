@@ -84,6 +84,30 @@ class UprootBackend(
                 appendMount(rootfs, args, mount, seenDestinations, skippedMounts)
             }
 
+            val bindCount = args.count { it == "--bind" } +
+                UprootArguments.countOptions(options, setOf("--bind", "--mount"))
+            if (bindCount > MAX_BIND_MOUNTS) {
+                throw TerminalBackendException.InvalidArguments(
+                    "uProot supports at most " + MAX_BIND_MOUNTS + " bind mounts per session",
+                )
+            }
+            val runtimeEnvironmentCount = request.environment.count {
+                !it.startsWith("TERMIX_ROOTFS_ROOT=") && !it.startsWith("UPROOT_GPU_")
+            }
+            val environmentCount = runtimeEnvironmentCount +
+                UprootArguments.countOptions(options, setOf("--env"))
+            if (environmentCount > MAX_EXTRA_ENVIRONMENT) {
+                throw TerminalBackendException.InvalidArguments(
+                    "uProot supports at most " + MAX_EXTRA_ENVIRONMENT + " extra environment entries",
+                )
+            }
+            val lowerCount = UprootArguments.countOptions(options, setOf("--lower"))
+            if (lowerCount > MAX_LOWER_DIRECTORIES) {
+                throw TerminalBackendException.InvalidArguments(
+                    "uProot supports at most " + MAX_LOWER_DIRECTORIES + " lower directories",
+                )
+            }
+
             request.environment
                 .filterNot { it.startsWith("TERMIX_ROOTFS_ROOT=") || it.startsWith("UPROOT_GPU_") }
                 .forEach { args += listOf("--env", it) }
@@ -413,6 +437,9 @@ class UprootBackend(
             "apex/com.android.runtime/bin/linker64",
             "system/lib64/libc.so", "system/lib/libc.so",
         )
+        const val MAX_BIND_MOUNTS = 64
+        const val MAX_EXTRA_ENVIRONMENT = 64
+        const val MAX_LOWER_DIRECTORIES = 16
         val GPU_MODES = setOf("auto", "1", "on", "gles", "uproot", "memfd", "turnip", "panvk", "drm", "vdrm", "virgl", "venus", "off", "0", "none")
         val GPU_OFF_MODES = setOf("off", "0", "none")
         val VDRM_GPU_MODES = setOf("drm", "vdrm", "virgl", "venus")
@@ -445,6 +472,21 @@ internal object UprootArguments {
     )
     private val optional = setOf("--port", "--verbose", "--gpu")
     private val shortValues = setOf('b', 'm', 'k', 'i', 'e')
+
+    fun countOptions(options: List<String>, names: Set<String>): Int {
+        var count = 0
+        var index = 0
+        while (index < options.size) {
+            val token = options[index]
+            val name = token.substringBefore('=')
+            if (name in names) {
+                count++
+                if (token == name && index + 1 < options.size) index++
+            }
+            index++
+        }
+        return count
+    }
 
     fun validate(
         input: List<String>,
