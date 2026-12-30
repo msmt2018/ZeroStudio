@@ -44,6 +44,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
@@ -189,6 +190,7 @@ fun ActionMenuBar(
                                 shadowElevation = MenuBarPopupElevation,
                             ) {
                                 val focusManager = LocalFocusManager.current
+                                val popupMaxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.72f
                                 LaunchedEffect(menu.id) {
                                     popupFocusRequester.requestFocus()
                                     focusManager.moveFocus(FocusDirection.Down)
@@ -198,9 +200,9 @@ fun ActionMenuBar(
                                         .focusRequester(popupFocusRequester)
                                         .focusable()
                                         .focusGroup()
-                                        .width(IntrinsicSize.Max)
                                         .widthIn(min = MenuBarPopupMinWidth, max = MenuBarPopupMaxWidth)
-                                        .heightIn(max = MenuBarPopupMaxHeight)
+                                        .width(IntrinsicSize.Max)
+                                        .heightIn(max = popupMaxHeight)
                                         .verticalScroll(rememberScrollState())
                                         .onKeyEvent { event ->
                                             if (event.type != KeyEventType.KeyDown) {
@@ -425,6 +427,7 @@ private fun CascadingMenuNodes(
                                     shadowElevation = MenuBarPopupElevation,
                                 ) {
                                     val focusManager = LocalFocusManager.current
+                                    val popupMaxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.72f
                                     LaunchedEffect(expanded) {
                                         childPopupFocusRequester.requestFocus()
                                         focusManager.moveFocus(FocusDirection.Down)
@@ -434,9 +437,9 @@ private fun CascadingMenuNodes(
                                             .focusRequester(childPopupFocusRequester)
                                             .focusable()
                                             .focusGroup()
-                                            .width(IntrinsicSize.Max)
                                             .widthIn(min = MenuBarPopupMinWidth, max = MenuBarPopupMaxWidth)
-                                            .heightIn(max = MenuBarPopupMaxHeight)
+                                            .width(IntrinsicSize.Max)
+                                            .heightIn(max = popupMaxHeight)
                                             .verticalScroll(rememberScrollState())
                                             .onKeyEvent { event ->
                                                 if (event.type != KeyEventType.KeyDown) {
@@ -590,4 +593,3 @@ private val MenuBarPopupElevation = androidx.compose.ui.unit.Dp(5f)
 private const val MenuBarContentScale = 0.8f
 private val MenuBarPopupMinWidth = 140.dp
 private val MenuBarPopupMaxWidth = 170.dp
-private val MenuBarPopupMaxHeight = 480.dp
