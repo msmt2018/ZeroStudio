@@ -201,24 +201,42 @@ class UprootBackend(
     private fun validateGpuRequest(options: List<String>, native: File, rootfs: File) {
         val gpuOption = options.firstOrNull { it == "--gpu" || it.startsWith("--gpu=") } ?: return
         if (gpuOption == "--gpu=off") return
-        val gpuDir = File(native, "gpu")
-        val sidecar = sequenceOf(
-            File(gpuDir, "libuproot-gpud.so"),
-            File(native, "libuproot-gpud.so"),
-            File(gpuDir, "uproot-gpud"),
-            File(native, "uproot-gpud"),
-        ).firstOrNull { it.isFile && it.canRead() && it.canExecute() }
-        if (sidecar == null) {
-            throw TerminalBackendException.RuntimeUnavailable(
-                "GPU was requested but uproot-gpud is not packaged for this ABI",
-            )
-        }
         val mode = gpuOption.substringAfter('=', "auto")
         if (mode !in GPU_MODES) {
             throw TerminalBackendException.InvalidArguments("Unsupported uProot GPU mode: " + mode)
         }
+        val externalSocket = optionValue(options, "--gpu-sock")
+        if (externalSocket != null) {
+            if (!File(externalSocket).exists()) {
+                throw TerminalBackendException.RuntimeUnavailable(
+                    "The requested uproot-gpud socket does not exist: " + externalSocket,
+                )
+            }
+        } else {
+            val gpuDir = File(native, "gpu")
+            val sidecar = sequenceOf(
+                File(gpuDir, "libuproot-gpud.so"),
+                File(native, "libuproot-gpud.so"),
+                File(gpuDir, "uproot-gpud"),
+                File(native, "uproot-gpud"),
+            ).firstOrNull { it.isFile && it.canRead() && it.canExecute() }
+            if (sidecar == null) {
+                throw TerminalBackendException.RuntimeUnavailable(
+                    "GPU was requested but uproot-gpud is not packaged for this ABI",
+                )
+            }
+        }
         if (mode in VDRM_GPU_MODES) return
 
+        val customEgl = optionValue(options, "--gpu-lib")
+        if (customEgl != null) {
+            if (!File(customEgl).isFile || !File(customEgl).canRead()) {
+                throw TerminalBackendException.RuntimeUnavailable(
+                    "The requested uProot EGL ICD is unavailable: " + customEgl,
+                )
+            }
+            return
+        }
         val bionic = isBionicRootfs(rootfs)
         val musl = MUSL_INTERPRETERS.any { File(rootfs, it).exists() }
         val eglName = when {
@@ -231,6 +249,12 @@ class UprootBackend(
                 "GPU was requested but the matching guest EGL ICD is missing: " + eglName,
             )
         }
+    }
+
+    private fun optionValue(options: List<String>, name: String): String? {
+        val index = options.indexOf(name)
+        if (index >= 0) return options.getOrNull(index + 1)
+        return options.firstOrNull { it.startsWith(name + "=") }?.substringAfter('=')
     }
 
     private fun gpuGuestMounts(
