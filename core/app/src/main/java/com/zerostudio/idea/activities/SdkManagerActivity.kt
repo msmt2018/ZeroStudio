@@ -1,30 +1,31 @@
+/*
+ * This file is part of ZeroStudio.
+ * Copyright (C) 2026 android_zero
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
 package com.zerostudio.idea.activities
 
-import android.os.Bundle
-import android.view.View
-import android.widget.FrameLayout
-import androidx.core.view.WindowCompat
-import com.zerostudio.idea.app.IDEActivity
-import com.zerostudio.idea.repository.sdkmanager.SdkHostFragment
+import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
+import com.zerostudio.idea.app.ComposeBaseActivity
+import com.zerostudio.idea.repository.sdkmanager.ui.SdkManagerScreen
+import com.zerostudio.idea.repository.sdkmanager.viewmodel.SdkManagerViewModel
 
-/** @author android_zero */
-class SdkManagerActivity : IDEActivity() {
+/**
+ * Compose-native SDK manager host.
+ *
+ * Window, edge-to-edge, theme, insets, locale and Activity lifecycle are owned by
+ * ComposeBaseActivity. The screen contains no Fragment or legacy View host.
+ */
+class SdkManagerActivity : ComposeBaseActivity() {
 
-  override var enableSystemBarTheming: Boolean = false
+  private val sdkManagerViewModel by viewModels<SdkManagerViewModel>()
 
-  override fun bindLayout(): View {
-    return FrameLayout(this).apply { id = android.R.id.content }
-  }
-
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    WindowCompat.enableEdgeToEdge(window)
-
-    if (savedInstanceState == null) {
-      supportFragmentManager
-          .beginTransaction()
-          .replace(android.R.id.content, SdkHostFragment())
-          .commit()
-    }
+  @Composable
+  override fun ScreenContent() {
+    SdkManagerScreen(
+      onClose = ::finish,
+      viewModel = sdkManagerViewModel,
+    )
   }
 }
