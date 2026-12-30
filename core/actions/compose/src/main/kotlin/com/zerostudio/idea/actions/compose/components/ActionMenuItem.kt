@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
@@ -24,7 +25,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.zerostudio.idea.actions.compose.ActionIconContent
 import com.zerostudio.idea.actions.compose.theme.actionStyle
 import com.zerostudio.idea.actions.compose.theme.actionProgressStyle
@@ -311,13 +311,13 @@ private fun ActionMenuItemContent(
                     if (showTrailingProgress && selectionKind != null) {
                         ActionProgressIndicator(
                             progress = state.progress,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(16.dp),
                             style = progressStyle,
                             status = ActionFeedbackStatus.RUNNING,
                             feedbackColors = feedbackColors,
                             showPercentage = false,
-                            indicatorSize = 20.dp,
-                            strokeWidth = 2.dp,
+                            indicatorSize = 16.dp,
+                            strokeWidth = 1.6.dp,
                         )
                     }
                     shortcut?.let {
