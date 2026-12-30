@@ -153,6 +153,29 @@ class UprootBackendTest {
     }
 
     @Test
+    fun resolvesRelativeCustomGpuPathsAgainstTheSessionWorkingDirectory() {
+        val fixture = Fixture()
+        fixture.createGpuAssets("glibc")
+        File(fixture.appFiles, "external-gpu.sock").writeText("socket placeholder")
+        File(fixture.appFiles, "custom-egl.so").writeText("egl")
+        File(fixture.appFiles, "custom-vulkan.so").writeText("vulkan")
+        val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(
+                arguments = listOf(
+                    "--gpu=auto",
+                    "--gpu-sock=external-gpu.sock",
+                    "--gpu-lib=custom-egl.so",
+                    "--gpu-vk-icd=custom-vulkan.so",
+                ),
+            ),
+        )
+        assertTrue(plan.arguments.contains("--gpu-sock=external-gpu.sock"))
+        assertTrue(plan.arguments.contains("--gpu-lib=custom-egl.so"))
+        assertTrue(plan.arguments.contains("--gpu-vk-icd=custom-vulkan.so"))
+        plan.cleanupResources()
+    }
+
+    @Test
     fun drmGpuModeDoesNotRequireGuestEglIcd() {
         val fixture = Fixture()
         fixture.createGpuAssets("glibc", includeEgl = false)
