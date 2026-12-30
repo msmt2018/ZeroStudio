@@ -15,6 +15,7 @@ data class ActionMenuBarMenuDefinition(
     val tree: ActionTreeDefinition,
     val order: Int = 0,
     val accessibilityLabel: String? = null,
+    val style: ActionMenuBarStyle = ActionMenuBarStyle.Default,
 ) {
     init {
         require(title.isNotBlank()) { "Menu title cannot be blank" }
