@@ -353,8 +353,9 @@ class DomainTopicSubscriptionTest {
     ancestorType: EventScopeType,
     leafType: EventScopeType,
   ) = coroutineScope {
-    val parent = EventScope(ScopeId("contracts:parent:${topic.id}"), ancestorType)
-    val leaf = EventScope(ScopeId("contracts:leaf:${topic.id}"), leafType, parent)
+    val scopeSuffix = "${topic.id}:${ancestorType.name}:${leafType.name}"
+    val parent = EventScope(ScopeId("contracts:parent:$scopeSuffix"), ancestorType)
+    val leaf = EventScope(ScopeId("contracts:leaf:$scopeSuffix"), leafType, parent)
     val collector = async(start = CoroutineStart.UNDISPATCHED) {
       bus.eventsScoped(topic, parent, EventScopeMatcher.Mode.SELF_AND_DESCENDANTS).first()
     }
