@@ -498,6 +498,11 @@ internal object UprootArguments {
                     break
                 }
                 if (option in shortValues) {
+                    if (cursor != 1) {
+                        throw TerminalBackendException.InvalidArguments(
+                            "Short value options must be supplied as separate tokens: " + token,
+                        )
+                    }
                     if (cursor == token.lastIndex) {
                         if (index + 1 >= input.size || input[index + 1].isEmpty()) {
                             throw TerminalBackendException.InvalidArguments("Missing value for -" + option)
@@ -511,6 +516,9 @@ internal object UprootArguments {
                     break
                 }
                 if (option == 'p') {
+                    if (cursor != 1) {
+                        throw TerminalBackendException.InvalidArguments("-p must be supplied as a separate token")
+                    }
                     val attached = token.substring(cursor + 1).removePrefix("=")
                     when {
                         attached.isNotEmpty() -> {
@@ -528,6 +536,9 @@ internal object UprootArguments {
                     break
                 }
                 if (option == 'v') {
+                    if (cursor != 1) {
+                        throw TerminalBackendException.InvalidArguments("-v must be supplied as a separate token")
+                    }
                     val attached = token.substring(cursor + 1).removePrefix("=")
                     when {
                         attached.isNotEmpty() -> {
