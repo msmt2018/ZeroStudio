@@ -17,8 +17,19 @@ import com.zerostudio.idea.terminal.ui.TerminalProductScreen
  */
 class TerminalRuntimeActivity : ComposeBaseActivity() {
 
+  private val startSessionAfterOnboarding: Boolean
+    get() = intent.getBooleanExtra(EXTRA_START_SESSION_AFTER_ONBOARDING, false)
+
   @Composable
   override fun ScreenContent() {
-    TerminalProductScreen(onBack = { finish() })
+    TerminalProductScreen(
+      onBack = { finish() },
+      autoStartSession = startSessionAfterOnboarding,
+    )
+  }
+
+  companion object {
+    const val EXTRA_START_SESSION_AFTER_ONBOARDING =
+      "com.zerostudio.idea.extra.START_SESSION_AFTER_ONBOARDING"
   }
 }
