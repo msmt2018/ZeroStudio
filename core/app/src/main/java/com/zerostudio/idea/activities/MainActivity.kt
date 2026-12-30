@@ -66,6 +66,7 @@ class MainActivity : ComposeBaseActivity() {
   private val onboardingHostViewModel by viewModels<OnboardingHostViewModel>()
   private var directoryCallback: ((File) -> Unit)? = null
   private var didStartIdeHome = false
+  private var didLaunchTerminalAfterOnboarding = false
 
   private val directoryPicker =
     registerForActivityResult(StartActivityForResult()) { result ->
@@ -161,6 +162,13 @@ class MainActivity : ComposeBaseActivity() {
       startupViewModel.uiState.value.destination == StartupDestination.BOOTSTRAPPING
     }
     onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
+    didLaunchTerminalAfterOnboarding =
+      savedInstanceState?.getBoolean(KEY_TERMINAL_NAVIGATION_DISPATCHED) ?: false
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    outState.putBoolean(KEY_TERMINAL_NAVIGATION_DISPATCHED, didLaunchTerminalAfterOnboarding)
+    super.onSaveInstanceState(outState)
   }
 
   override fun onActivityResumed() {
@@ -172,21 +180,39 @@ class MainActivity : ComposeBaseActivity() {
   @Composable
   override fun ScreenContent() {
     val startup by startupViewModel.uiState.collectAsStateWithLifecycle()
+    val onboardingHostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(onboardingHostState.navigateToMain) {
+      if (onboardingHostState.navigateToMain && !didLaunchTerminalAfterOnboarding) {
+        didLaunchTerminalAfterOnboarding = true
+        runCatching { terminalViewModel.handoffTerminalSessionToProduct() }
+          .onFailure { failure ->
+            flashError(
+              failure.message?.takeIf(String::isNotBlank)
+                ?: "Unable to transfer the onboarding Linux session."
+            )
+          }
+        startActivity(
+          Intent(this@MainActivity, TerminalRuntimeActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        )
+      }
+    }
+
     StartupRootScreen(
       destination = startup.destination,
       loading = { StartupLoadingScreen() },
       onboarding = {
-        val hostState by onboardingHostViewModel.uiState.collectAsStateWithLifecycle()
         OnboardingFlowScreen(
           setupViewModel = setupViewModel,
           terminalViewModel = terminalViewModel,
-          hostState = hostState,
+          hostState = onboardingHostState,
           onFinish = onboardingHostViewModel::completeSetup,
           onExit = { finish() },
           onClearCompletionError = onboardingHostViewModel::clearCompletionError,
           onStepChanged = { step -> onboardingHostViewModel.updateStepProgress(step) },
           onStepCompleted = { step ->
-            onboardingHostViewModel.updateStepProgress(hostState.currentStepId ?: step, step)
+            onboardingHostViewModel.updateStepProgress(onboardingHostState.currentStepId ?: step, step)
           },
           onToolchainOptionsConfirmed = onboardingHostViewModel::confirmToolchainSelection,
           specialAccess = activitySpecialAccess,
@@ -295,6 +321,7 @@ class MainActivity : ComposeBaseActivity() {
   }
 
   private companion object {
+    const val KEY_TERMINAL_NAVIGATION_DISPATCHED = "terminal_navigation_dispatched"
     const val ANDROID_DOCUMENTS_AUTHORITY = "com.android.externalstorage.documents"
     const val ANDROIDIDE_DOCUMENTS_AUTHORITY = "com.zerostudio.idea.documents"
   }
