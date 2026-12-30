@@ -6,6 +6,8 @@
 package com.zerostudio.idea.app
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.OnBackPressedCallback
@@ -236,8 +238,17 @@ class ActivityTaskScheduler internal constructor(
 
   private val closed = AtomicBoolean(false)
   private val rootJob = SupervisorJob()
+  private val mainHandler = Handler(Looper.getMainLooper())
   private val exceptionHandler = CoroutineExceptionHandler { _, failure ->
-    onFailure(failure)
+    if (!closed.get()) {
+      if (Looper.myLooper() == Looper.getMainLooper()) {
+        onFailure(failure)
+      } else {
+        mainHandler.post {
+          if (!closed.get()) onFailure(failure)
+        }
+      }
+    }
   }
   private val scope = CoroutineScope(
     rootJob + Dispatchers.Main.immediate + exceptionHandler,
