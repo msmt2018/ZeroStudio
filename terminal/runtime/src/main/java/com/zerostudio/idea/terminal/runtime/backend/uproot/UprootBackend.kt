@@ -44,7 +44,7 @@ class UprootBackend(
         }
         verifyElfArchitecture(executable, request.architecture)
         val workdir = validateGuestWorkingDirectory(rootfs, request.guestWorkingDirectory)
-        val options = UprootArguments.validate(request.arguments)
+        val options = UprootArguments.validate(request.arguments, rootfs, workdir)
         val temp = File(files, "runtime/tmp/uproot/" + request.sessionId).canonicalFile
         if (temp.exists() && !temp.deleteRecursively()) {
             throw TerminalBackendException.RuntimeUnavailable("Unable to reset uProot temp directory: " + temp)
@@ -354,9 +354,9 @@ class UprootBackend(
 internal object UprootArguments {
     private val flags = setOf(
         "--root-id", "--link2symlink", "--no-link2symlink", "--sysvipc", "--no-sysvipc",
-        "--ashmem-memfd", "--shm-helper", "--kill-on-exit", "--pid1", "--no-recvmsg-trap",
-        "--no-fast-svc", "--keep-env", "--no-host-abstract", "--host-abstract", "--netcoop",
-        "--ephemeral", "--diff", "--anti-lmkd", "--bg", "--low-prio", "--version", "--about", "--help", "--usage",
+        "--ashmem-memfd", "--kill-on-exit", "--pid1", "--no-recvmsg-trap", "--no-fast-svc",
+        "--keep-env", "--no-host-abstract", "--netcoop", "--ephemeral", "--diff",
+        "--anti-lmkd", "--bg", "--low-prio", "--version", "--about", "--help", "--usage",
     )
     private val values = setOf(
         "--change-id", "--kernel-release", "--hostname", "--env", "--port-offset", "--upper",
@@ -366,82 +366,188 @@ internal object UprootArguments {
     private val optional = setOf("--port", "--verbose", "--gpu")
     private val shortValues = setOf('b', 'm', 'k', 'i', 'e')
     private val shortFlags = setOf('0', 'l', 'L', 'H', 'n', 'p', 'v', 'V', 'h')
+    private val rootfsOptions = setOf("--rootfs")
+    private val workdirOptions = setOf("--workdir", "--cwd", "--pwd")
 
-    fun validate(input: List<String>): List<String> {
-        require(input.size <= 256 && input.none { it.isBlank() || '\u0000' in it }) {
-            "uProot options must contain at most 256 non-empty, NUL-free tokens"
+    fun validate(
+        input: List<String>,
+        selectedRootfs: File? = null,
+        selectedWorkdir: String? = null,
+    ): List<String> {
+        if (input.size > 256 || input.any { it.isBlank() || '\u0000' in it }) {
+            throw TerminalBackendException.InvalidArguments(
+                "uProot options must contain at most 256 non-empty, NUL-free tokens",
+            )
         }
+        val output = ArrayList<String>(input.size)
         var index = 0
         while (index < input.size) {
             val token = input[index]
-            require(token != "--") { "The '--' delimiter is managed by Terminal Runtime" }
+            if (token == "--") {
+                throw TerminalBackendException.InvalidArguments(
+                    "The '--' delimiter is managed by Terminal Runtime; pass guest commands separately",
+                )
+            }
             if (token.startsWith("--")) {
                 val name = token.substringBefore('=')
-                require(name !in setOf("--rootfs", "--workdir", "--cwd", "--pwd")) {
-                    name + " is managed by Terminal Runtime"
+                if (name in rootfsOptions || name in workdirOptions) {
+                    val supplied = if (token == name) {
+                        if (index + 1 >= input.size) {
+                            throw TerminalBackendException.InvalidArguments("Missing value for " + name)
+                        }
+                        input[++index]
+                    } else {
+                        token.substringAfter('=').takeIf(String::isNotEmpty)
+                            ?: throw TerminalBackendException.InvalidArguments("Missing value for " + name)
+                    }
+                    val matches = if (name in rootfsOptions) {
+                        selectedRootfs != null && runCatching {
+                            File(supplied).canonicalFile == selectedRootfs.canonicalFile
+                        }.getOrDefault(false)
+                    } else {
+                        selectedRootfs != null && selectedWorkdir != null && runCatching {
+                            File(selectedRootfs, supplied.removePrefix("/")).canonicalFile ==
+                                File(selectedRootfs, selectedWorkdir.removePrefix("/")).canonicalFile
+                        }.getOrDefault(false)
+                    }
+                    if (!matches) {
+                        throw TerminalBackendException.InvalidArguments(
+                            name + " cannot replace the Rootfs or working directory selected by Runtime",
+                        )
+                    }
+                    index++
+                    continue
                 }
                 when {
-                    name in flags -> require(token == name) { name + " does not accept a value" }
+                    name in flags -> {
+                        if (token != name) throw TerminalBackendException.InvalidArguments(name + " does not accept a value")
+                    }
                     name in values -> {
                         if (token == name) {
-                            require(index + 1 < input.size && !input[index + 1].startsWith("-")) {
-                                "Missing value for " + name
+                            if (index + 1 >= input.size || input[index + 1].startsWith("-")) {
+                                throw TerminalBackendException.InvalidArguments("Missing value for " + name)
                             }
+                            output += token
+                            output += input[++index]
                             index++
-                        } else require(token.substringAfter('=').isNotEmpty()) { "Missing value for " + name }
+                            continue
+                        }
+                        if (token.substringAfter('=').isEmpty()) {
+                            throw TerminalBackendException.InvalidArguments("Missing value for " + name)
+                        }
                     }
                     name in optional -> {
                         if (token == "--verbose" && index + 1 < input.size &&
                             input[index + 1].toIntOrNull() != null
-                        ) index++
-                        if (token == "--port" && index + 1 < input.size &&
+                        ) output += token + "=" + input[++index]
+                        else if (token == "--port" && index + 1 < input.size &&
                             input[index + 1].matches(Regex("[0-9]+:[0-9]+"))
-                        ) index++
+                        ) output += token + "=" + input[++index]
+                        else output += token
+                        index++
+                        continue
                     }
                     else -> throw TerminalBackendException.InvalidArguments("Unsupported uProot option: " + token)
                 }
+                output += token
                 index++
                 continue
             }
 
-            require(token.startsWith("-") && token.length > 1) {
-                "Expected a uProot option token, received: " + token
+            if (!token.startsWith("-") || token.length <= 1) {
+                throw TerminalBackendException.InvalidArguments(
+                    "Expected a uProot option token, received: " + token,
+                )
             }
             var cursor = 1
+            var consumedFollowingValue = false
             while (cursor < token.length) {
                 val option = token[cursor]
-                require(option != 'r' && option != 'w') { "-r/-w are managed by Terminal Runtime" }
+                if (option == 'r' || option == 'w') {
+                    if (cursor != 1) {
+                        throw TerminalBackendException.InvalidArguments(
+                            "Place -r/-w in a separate token so Runtime can verify their values",
+                        )
+                    }
+                    val attached = token.substring(cursor + 1)
+                    val supplied = if (attached.isNotEmpty()) attached else {
+                        if (index + 1 >= input.size) {
+                            throw TerminalBackendException.InvalidArguments("Missing value for -" + option)
+                        }
+                        consumedFollowingValue = true
+                        input[index + 1]
+                    }
+                    val matches = if (option == 'r') {
+                        selectedRootfs != null && runCatching {
+                            File(supplied).canonicalFile == selectedRootfs.canonicalFile
+                        }.getOrDefault(false)
+                    } else {
+                        selectedRootfs != null && selectedWorkdir != null && runCatching {
+                            File(selectedRootfs, supplied.removePrefix("/")).canonicalFile ==
+                                File(selectedRootfs, selectedWorkdir.removePrefix("/")).canonicalFile
+                        }.getOrDefault(false)
+                    }
+                    if (!matches) {
+                        throw TerminalBackendException.InvalidArguments(
+                            "-$option cannot replace the Rootfs or working directory selected by Runtime",
+                        )
+                    }
+                    break
+                }
                 if (option in shortValues) {
                     if (cursor == token.lastIndex) {
-                        require(index + 1 < input.size && input[index + 1].isNotEmpty()) {
-                            "Missing value for -" + option
+                        if (index + 1 >= input.size || input[index + 1].isEmpty()) {
+                            throw TerminalBackendException.InvalidArguments("Missing value for -" + option)
                         }
-                        index++
+                        output += token
+                        output += input[++index]
+                        consumedFollowingValue = true
+                    } else {
+                        output += token
                     }
                     break
                 }
                 if (option == 'p') {
-                    if (cursor == token.lastIndex && index + 1 < input.size &&
+                    val attached = token.substring(cursor + 1)
+                    if (attached.isNotEmpty()) {
+                        if (!attached.matches(Regex("[0-9]+:[0-9]+"))) {
+                            throw TerminalBackendException.InvalidArguments("Invalid -p port mapping: " + attached)
+                        }
+                        output += token
+                    } else if (index + 1 < input.size &&
                         input[index + 1].matches(Regex("[0-9]+:[0-9]+"))
-                    ) index++
+                    ) {
+                        output += token + "=" + input[++index]
+                        consumedFollowingValue = true
+                    } else output += token
                     break
                 }
                 if (option == 'v') {
                     val attached = token.substring(cursor + 1)
                     if (attached.isNotEmpty()) {
-                        require(attached.toIntOrNull() != null) { "Invalid -v verbosity level: " + attached }
-                        break
-                    }
-                    if (cursor == token.lastIndex && index + 1 < input.size &&
-                        input[index + 1].toIntOrNull() != null
-                    ) index++
+                        if (attached.toIntOrNull() == null) {
+                            throw TerminalBackendException.InvalidArguments("Invalid -v verbosity level: " + attached)
+                        }
+                        output += token
+                    } else if (index + 1 < input.size && input[index + 1].toIntOrNull() != null) {
+                        output += token + input[++index]
+                        consumedFollowingValue = true
+                    } else output += token
                     break
                 }
-                require(option in shortFlags) { "Unsupported uProot short option: -" + option }
+                if (option !in shortFlags) {
+                    throw TerminalBackendException.InvalidArguments("Unsupported uProot short option: -" + option)
+                }
                 cursor++
+            }
+            if (!consumedFollowingValue && output.lastOrNull() != token &&
+                (token.startsWith("-r") || token.startsWith("-w"))
+            ) {
+                index++
+                continue
             }
             index++
         }
-        return input.toList()
+        return output
     }
 }
