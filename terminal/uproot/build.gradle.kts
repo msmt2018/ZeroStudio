@@ -9,7 +9,7 @@ plugins {
 
 val generatedUprootJniLibs = layout.buildDirectory.dir("generated/uproot/androidJniLibs")
 val uprootAndroidApi = providers.gradleProperty("uproot.androidApi").orElse("21")
-val uprootNdkVersion = providers.gradleProperty("uproot.ndkVersion").orElse("latest-installed")
+val uprootNdkVersion = providers.gradleProperty("uproot.ndkVersion").orElse("30.0.16248370")
 
 extensions.configure<LibraryExtension> {
     namespace = "com.zerostudio.idea.terminal.uproot"
