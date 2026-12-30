@@ -49,6 +49,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends make python3-pip libvulkan-dev
           python3 -m pip install --user ziglang==0.13.0
 
+      - name: Run upstream GPU transport tests on the CI host
+        run: |
+          make -C terminal/uproot/src/main/cpp/gpu test HOST_CC=gcc
+
       - name: Build uProot static ELF and every GPU ABI artifact
         run: |
           ./gradlew :terminal:uproot:buildUprootAndroidBinaries \
