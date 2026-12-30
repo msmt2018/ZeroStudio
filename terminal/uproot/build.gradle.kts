@@ -224,10 +224,10 @@ val buildUprootAndroidBinaries by tasks.registering {
                 )
             } else {
                 clangWrapper.writeText(
-                    "#!/bin/sh\nexec ${shellQuote(clang.absolutePath)} --target=$androidTriple -fuse-ld=lld \"\$@\"\n"
+                    "#!/bin/sh\nexec ${shellQuote(clang.absolutePath)} --target=$androidTriple -fuse-ld=lld -no-pie \"\$@\"\n"
                 )
                 clangxxWrapper.writeText(
-                    "#!/bin/sh\nexec ${shellQuote(clangxx.absolutePath)} --target=$androidTriple -fuse-ld=lld \"\$@\"\n"
+                    "#!/bin/sh\nexec ${shellQuote(clangxx.absolutePath)} --target=$androidTriple -fuse-ld=lld -no-pie \"\$@\"\n"
                 )
                 check(clangWrapper.setExecutable(true, false) && clangxxWrapper.setExecutable(true, false)) {
                     "Unable to mark NDK compiler wrappers executable"
