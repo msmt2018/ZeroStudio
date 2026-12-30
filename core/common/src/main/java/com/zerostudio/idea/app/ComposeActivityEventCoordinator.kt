@@ -22,6 +22,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -77,6 +79,7 @@ class ComposeActivityEventCoordinator(
   private val cleanupScope = entryPoint.applicationScope()
   private val closed = AtomicBoolean(false)
   private val started = AtomicBoolean(false)
+  private val stateLock = Any()
   private val domainReady = CompletableDeferred<EventDomain?>()
   private val mutableState = MutableStateFlow<ComposeActivityEventState>(
     ComposeActivityEventState.Pending,
@@ -90,25 +93,38 @@ class ComposeActivityEventCoordinator(
   fun start() {
     if (!started.compareAndSet(false, true) || closed.get()) return
     taskScheduler.launchDefault {
+      var createdDomain: EventDomain? = null
       try {
         val applicationDomain = entryPoint.applicationEventRuntime().applicationDomain()
-        val domain = applicationDomain.createChild(
+        createdDomain = applicationDomain.createChild(
           id = activityScopeId,
           type = EventScopeType.ACTIVITY,
         )
-        if (closed.get()) {
-          releaseDomain(domain)
-          domainReady.complete(null)
-          return@launchDefault
+        currentCoroutineContext().ensureActive()
+        val accepted = synchronized(stateLock) {
+          if (closed.get()) {
+            false
+          } else {
+            mutableState.value = ComposeActivityEventState.Ready(createdDomain)
+            domainReady.complete(createdDomain)
+            true
+          }
         }
-        mutableState.value = ComposeActivityEventState.Ready(domain)
-        domainReady.complete(domain)
+        if (!accepted) {
+          releaseDomain(createdDomain)
+          domainReady.complete(null)
+        }
       } catch (cancelled: CancellationException) {
+        createdDomain?.let(::releaseDomain)
         domainReady.cancel(cancelled)
         throw cancelled
       } catch (failure: Throwable) {
-        mutableState.value = ComposeActivityEventState.Failed(failure)
-        domainReady.completeExceptionally(failure)
+        synchronized(stateLock) {
+          if (!closed.get()) {
+            mutableState.value = ComposeActivityEventState.Failed(failure)
+          }
+          domainReady.completeExceptionally(failure)
+        }
         throw failure
       }
     }
@@ -183,9 +199,11 @@ class ComposeActivityEventCoordinator(
 
   override fun close() {
     if (!closed.compareAndSet(false, true)) return
-    val current = mutableState.value
-    mutableState.value = ComposeActivityEventState.Closed
-    val domain = (current as? ComposeActivityEventState.Ready)?.domain
+    val domain = synchronized(stateLock) {
+      val current = mutableState.value
+      mutableState.value = ComposeActivityEventState.Closed
+      (current as? ComposeActivityEventState.Ready)?.domain
+    }
     if (domain != null) {
       releaseDomain(domain)
     } else if (!domainReady.isCompleted) {
