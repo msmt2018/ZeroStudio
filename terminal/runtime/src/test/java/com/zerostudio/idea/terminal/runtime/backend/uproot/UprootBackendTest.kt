@@ -82,6 +82,77 @@ class UprootBackendTest {
     }
 
     @Test
+    fun bindsGlibcGpuMediaCodecAndVaapiLibrariesIntoGuest() {
+        val fixture = Fixture()
+        fixture.createGpuAssets("glibc")
+        val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(arguments = listOf("--gpu=auto")),
+        )
+
+        assertTrue(plan.arguments.contains("--gpu=auto"))
+        assertTrue(plan.arguments.contains(
+            fixture.native.resolve("libuproot_mediacodec.so").canonicalPath +
+                ":/usr/lib/libuproot_mediacodec.so",
+        ))
+        assertTrue(plan.arguments.contains(
+            fixture.native.resolve("uproot_drv_video.so").canonicalPath +
+                ":/usr/lib/.uproot/uproot_drv_video.so",
+        ))
+        plan.cleanupResources()
+    }
+
+    @Test
+    fun selectsMuslGpuArtifactsForMuslRootfs() {
+        val fixture = Fixture()
+        File(fixture.rootfs, "lib/ld-musl-aarch64.so.1").apply {
+            parentFile?.mkdirs()
+            writeText("musl")
+        }
+        fixture.createGpuAssets("musl")
+        val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(arguments = listOf("--gpu=gles")),
+        )
+        assertTrue(plan.arguments.contains(
+            fixture.native.resolve("libuproot_mediacodec_musl.so").canonicalPath +
+                ":/usr/lib/libuproot_mediacodec.so",
+        ))
+        assertTrue(plan.arguments.contains(
+            fixture.native.resolve("uproot_drv_video_musl.so").canonicalPath +
+                ":/usr/lib/.uproot/uproot_drv_video.so",
+        ))
+        plan.cleanupResources()
+    }
+
+    @Test
+    fun selectsBionicGpuArtifactsWithoutOvermountingGuestSystem() {
+        val fixture = Fixture()
+        File(fixture.rootfs, "system/bin/linker64").apply {
+            parentFile?.mkdirs()
+            writeText("linker")
+        }
+        fixture.createGpuAssets("bionic")
+        val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(arguments = listOf("--gpu=auto")),
+        )
+        assertTrue(plan.arguments.contains(
+            fixture.native.resolve("libuproot_mediacodec_bionic.so").canonicalPath +
+                ":/system/lib64/libuproot_mediacodec.so",
+        ))
+        plan.cleanupResources()
+    }
+
+    @Test
+    fun drmGpuModeDoesNotRequireGuestEglIcd() {
+        val fixture = Fixture()
+        fixture.createGpuAssets("glibc", includeEgl = false)
+        val plan = UprootBackend(hostMounts = { emptyList() }).createLaunchPlan(
+            fixture.request(arguments = listOf("--gpu=drm")),
+        )
+        assertTrue(plan.arguments.contains("--gpu=drm"))
+        plan.cleanupResources()
+    }
+
+    @Test
     fun acceptsRuntimeOwnedPathsOnlyWhenTheyMatchTheSelectedSession() {
         val fixture = Fixture()
         val selectedWorkdir = "/"
@@ -133,6 +204,19 @@ class UprootBackendTest {
                 ),
             )
             File(native, "libuproot.so").setExecutable(true)
+        }
+
+        fun createGpuAssets(libc: String, includeEgl: Boolean = true) {
+            executable(File(native, "libuproot-gpud.so"))
+            val suffix = when (libc) {
+                "musl" -> "_musl"
+                "bionic" -> "_bionic"
+                else -> ""
+            }
+            if (includeEgl) File(native, "libEGL_uproot" + suffix + ".so").writeText("egl")
+            File(native, "libvulkan_uproot" + suffix + ".so").writeText("vulkan")
+            File(native, "libuproot_mediacodec" + suffix + ".so").writeText("mediacodec")
+            File(native, "uproot_drv_video" + suffix + ".so").writeText("vaapi")
         }
 
         fun request(arguments: List<String> = emptyList()) = RootfsBackendLaunchRequest(
