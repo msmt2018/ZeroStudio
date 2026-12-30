@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
@@ -102,6 +101,7 @@ fun ActionMenuBar(
     iconContent: ActionIconContent? = null,
     onLoadMore: ((ActionMenuBarMenuDefinition, ActionNodeId, DynamicGroupContinuation) -> Unit)? = null,
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
+    header: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
     footer: (@Composable ColumnScope.(ActionMenuBarMenuDefinition) -> Unit)? = null,
     auxiliaryEntries: Map<ActionMenuBarMenuId, List<ActionMenuBarAuxiliaryEntry>> = emptyMap(),
     style: ActionMenuBarStyle = ActionMenuBarStyle.Desktop,
@@ -240,7 +240,7 @@ fun ActionMenuBar(
                                         .focusRequester(popupFocusRequester)
                                         .focusable()
                                         .focusGroup()
-                                        .widthIn(min = MenuBarPopupMinWidth, max = MenuBarPopupMaxWidth)
+                                        .widthIn(min = menuStyle.popupMinWidth, max = menuStyle.popupMaxWidth)
                                         .width(IntrinsicSize.Max)
                                         .heightIn(max = popupMaxHeight)
                                         .verticalScroll(rememberScrollState())
@@ -259,7 +259,7 @@ fun ActionMenuBar(
                                                 }
                                             }
                                         }
-                                        .then(if (menuStyle.popupWidth != null) Modifier.width(menuStyle.popupWidth) else Modifier.widthIn(min = menuStyle.popupMinWidth, max = menuStyle.popupMaxWidth))
+                                        .then(if (menuStyle.popupWidth != null) Modifier.width(menuStyle.popupWidth) else Modifier.widthIn(min = style.popupMinWidth, max = style.popupMaxWidth))
                                         .heightIn(max = menuStyle.popupMaxHeight)
                                         .verticalScroll(rememberScrollState())
                                         .padding(horizontal = menuStyle.popupHorizontalPadding, vertical = menuStyle.popupVerticalPadding),
@@ -439,8 +439,8 @@ private fun CascadingMenuNodes(
                             Text(
                                 "Load more",
                                 style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * MenuBarContentScale,
-                                    lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * MenuBarContentScale,
+                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * 0.8f,
+                                    lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * 0.8f,
                                 ),
                             )
                         },
