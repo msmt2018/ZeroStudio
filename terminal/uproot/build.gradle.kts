@@ -212,8 +212,9 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
         val clang = toolchainBin.resolve(if (hostTag.startsWith("windows")) "clang.exe" else "clang")
         val clangxx = toolchainBin.resolve(if (hostTag.startsWith("windows")) "clang++.exe" else "clang++")
         val llvmReadelf = toolchainBin.resolve(if (hostTag.startsWith("windows")) "llvm-readelf.exe" else "llvm-readelf")
-        check(clang.isFile && clangxx.isFile && llvmReadelf.isFile) {
-            "Incomplete NDK LLVM toolchain at $toolchainBin"
+        val lld = toolchainBin.resolve(if (hostTag.startsWith("windows")) "ld.lld.exe" else "ld.lld")
+        check(clang.isFile && clangxx.isFile && llvmReadelf.isFile && lld.isFile) {
+            "Incomplete NDK LLVM toolchain at $toolchainBin; clang, clang++, ld.lld, and llvm-readelf are required"
         }
 
         val sourceRoot = layout.projectDirectory.dir("src/main/cpp").asFile
@@ -306,7 +307,7 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                     makeCommand,
                     "ARCH=${target.upstreamArch}",
                     "CC=${clangWrapperName.removeSuffix(".cmd")}",
-                    "LD=${clangWrapperName.removeSuffix(".cmd")}",
+                    "LD=lld",
                 ),
                 sourceRoot,
                 buildEnvironment,
