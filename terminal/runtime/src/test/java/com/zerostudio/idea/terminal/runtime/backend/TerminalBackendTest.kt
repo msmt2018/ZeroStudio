@@ -5,6 +5,7 @@ import com.zerostudio.idea.terminal.runtime.backend.api.RootfsBackendLaunchReque
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendException
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendId
 import com.zerostudio.idea.terminal.runtime.backend.api.TerminalBackendRegistry
+import com.zerostudio.idea.terminal.runtime.backend.api.NoOpGuestMountProvider
 import com.zerostudio.idea.terminal.runtime.backend.chroot.ChrootBackend
 import com.zerostudio.idea.terminal.runtime.backend.chroot.RootAccessRequester
 import com.zerostudio.idea.terminal.runtime.backend.chroot.RootAccessResult
@@ -102,8 +103,11 @@ class TerminalBackendTest {
         val linker = fixture.executable(File(fixture.root, "system/linker64"))
         val launcher = fixture.executable(File(fixture.directory("files/runtime/backend/proot"), "start-rootfs.sh"))
 
-        val plan = ProotBackend(linker64 = linker, linker32 = linker)
-            .createLaunchPlan(fixture.request(native = native, launcher = launcher))
+        val plan = ProotBackend(
+            linker64 = linker,
+            linker32 = linker,
+            mountProvider = NoOpGuestMountProvider,
+        ).createLaunchPlan(fixture.request(native = native, launcher = launcher))
 
         assertEquals(TerminalBackendId.PROOT, plan.backendId)
         assertEquals(linker.canonicalFile, plan.executable.canonicalFile)
@@ -124,7 +128,7 @@ class TerminalBackendTest {
         val runtime = fixture.executable(File(fixture.directory("files/runtime/proroot/v1.2.8"), "libproroot.so"))
         val launcher = fixture.executable(File(fixture.directory("files/runtime/backend/proroot"), "start-rootfs.sh"))
 
-        val plan = ProrootBackend().createLaunchPlan(
+        val plan = ProrootBackend(mountProvider = NoOpGuestMountProvider).createLaunchPlan(
             fixture.request(native = fixture.directory("native"), launcher = launcher),
         )
 
