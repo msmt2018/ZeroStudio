@@ -66,12 +66,12 @@ object ZeroStudioThemePreferenceStore {
   private var migrationScheduled = false
 
   fun observe(context: Context): StateFlow<ZeroStudioThemeSettings> = synchronized(lock) {
+    val applicationContext = context.applicationContext
     if (!initialized) {
-      val applicationContext = context.applicationContext
       mutableSettings.value = readFromPreferences(applicationContext)
       initialized = true
-      scheduleLegacyMigration(applicationContext)
     }
+    scheduleLegacyMigration(applicationContext)
     mutableSettings.asStateFlow()
   }
 
