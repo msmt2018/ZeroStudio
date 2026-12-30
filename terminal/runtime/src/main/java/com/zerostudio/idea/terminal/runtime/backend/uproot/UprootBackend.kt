@@ -167,7 +167,9 @@ class UprootBackend(
             throw TerminalBackendException.InvalidRootfs("uProot bind destination escapes Rootfs: " + guest)
         }
         val parent = if (source.isDirectory) target else target.parentFile
-        if (parent == null || (!parent.exists() && !parent.mkdirs() && !parent.isDirectory)) {
+        val parentReady = parent != null &&
+            (parent.isDirectory || (!parent.exists() && parent.mkdirs() && parent.isDirectory))
+        if (!parentReady) {
             if (mount.required) throw TerminalBackendException.InvalidRootfs("Cannot prepare bind target: " + guest)
             skipped += RuntimeGuestMountArguments.SkippedMount(source.path, guest, "target parent unavailable")
             return
