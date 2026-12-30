@@ -63,7 +63,6 @@ jobs:
       - name: Assemble application APK with uProot packaged
         run: |
           ./gradlew :core:app:assembleDebug \
-            -Puproot.ndkVersion=30.0.16248370 \
             --no-daemon --stacktrace
 
       - name: Verify APK contains uProot for each supported ABI
