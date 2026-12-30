@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -58,6 +59,8 @@ fun ActionMenuItem(
     shortcutTextStyle: TextStyle? = null,
     iconSizeOverride: Dp? = null,
     iconTextSpacing: Dp = 8.dp,
+    contentColorOverride: Color? = null,
+    secondaryContentColorOverride: Color? = null,
     ancestorsEnabled: Boolean = true,
     surface: ActionSurface = ActionSurface.DROPDOWN_MENU,
     iconContent: ActionIconContent? = null,
@@ -73,6 +76,8 @@ fun ActionMenuItem(
         shortcutTextStyle = shortcutTextStyle,
         iconSizeOverride = iconSizeOverride,
         iconTextSpacing = iconTextSpacing,
+        contentColorOverride = contentColorOverride,
+        secondaryContentColorOverride = secondaryContentColorOverride,
         ancestorsEnabled = ancestorsEnabled,
         surface = surface,
         iconContent = iconContent,
@@ -210,6 +215,8 @@ private fun ActionMenuItemContent(
     shortcutTextStyle: TextStyle?,
     iconSizeOverride: Dp?,
     iconTextSpacing: Dp,
+    contentColorOverride: Color?,
+    secondaryContentColorOverride: Color?,
     ancestorsEnabled: Boolean,
     surface: ActionSurface,
     iconContent: ActionIconContent?,
@@ -282,7 +289,7 @@ private fun ActionMenuItemContent(
                     color = when {
                         !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                         definition.destructive -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurface
+                        else -> contentColorOverride ?: MaterialTheme.colorScheme.onSurface
                     },
                 )
                 val supporting = state.progressText ?: state.subtitle ?: definition.subtitle
@@ -290,7 +297,7 @@ private fun ActionMenuItemContent(
                     Text(
                         text = supporting,
                         style = supportingTextStyle ?: MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = secondaryContentColorOverride ?: MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (hasProgress && progressStyle == ActionProgressStyle.LINEAR) {
@@ -370,7 +377,7 @@ private fun ActionMenuItemContent(
                         Text(
                             text = it,
                             style = shortcutTextStyle ?: MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = secondaryContentColorOverride ?: MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
