@@ -73,13 +73,18 @@ class DeploymentCoordinator(
                         }
 
                         is DeploymentEngineEvent.ProgressChanged -> {
+                            val previousMessage = stateMachine.snapshot.value.message
                             val updated = stateMachine.updateProgress(
                                 taskId = request.taskId,
                                 progress = event.progress,
                                 message = event.message,
                             )
                             taskStore.write(updated)
-                            event.message?.let { emitLog(updated, DeploymentLogLevel.INFO, it) }
+                            // A stage transition already logged its message. Do not
+                            // persist the identical message again as a progress event.
+                            event.message
+                                ?.takeIf { it != previousMessage }
+                                ?.let { emitLog(updated, DeploymentLogLevel.INFO, it) }
                         }
 
                         is DeploymentEngineEvent.Log -> {
