@@ -319,6 +319,8 @@ private fun CascadingMenuNodes(
                         ActionPresentationKind.RADIO_MENU_ITEM -> ActionRadioMenuItem(
                             node = node,
                             onClick = dispatch,
+                            modifier = Modifier.heightIn(min = style.itemMinHeight),
+                            contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -327,6 +329,8 @@ private fun CascadingMenuNodes(
                         ActionPresentationKind.SWITCH_MENU_ITEM -> ActionSwitchMenuItem(
                             node = node,
                             onClick = dispatch,
+                            modifier = Modifier.heightIn(min = style.itemMinHeight),
+                            contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -335,6 +339,8 @@ private fun CascadingMenuNodes(
                         else -> ActionMenuItem(
                             node = node,
                             onClick = dispatch,
+                            modifier = Modifier.heightIn(min = style.itemMinHeight),
+                            contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
