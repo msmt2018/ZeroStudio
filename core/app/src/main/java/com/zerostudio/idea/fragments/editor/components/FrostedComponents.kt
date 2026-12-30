@@ -41,7 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import com.zerostudio.idea.ui.compose.LocalDarkMode
+import com.zerostudio.idea.common.compose.theme.LocalZeroStudioDarkMode
 
 /**
  * 磨砂玻璃控件主题颜色。
@@ -52,19 +52,19 @@ import com.zerostudio.idea.ui.compose.LocalDarkMode
  */
 @Composable
 private fun frostedTint(): Color =
-    if (LocalDarkMode.current) Color.Black.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.55f)
+    if (LocalZeroStudioDarkMode.current) Color.Black.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.55f)
 
 @Composable
 private fun frostedBorderColor(): Color =
-    if (LocalDarkMode.current) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.3f)
+    if (LocalZeroStudioDarkMode.current) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.3f)
 
 @Composable
 private fun frostedIconColor(): Color =
-    if (LocalDarkMode.current) Color.White.copy(alpha = 0.95f) else Color.Black.copy(alpha = 0.85f)
+    if (LocalZeroStudioDarkMode.current) Color.White.copy(alpha = 0.95f) else Color.Black.copy(alpha = 0.85f)
 
 @Composable
 private fun frostedTextColor(): Color =
-    if (LocalDarkMode.current) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.9f)
+    if (LocalZeroStudioDarkMode.current) Color.White.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.9f)
 
 /**
  * 磨砂玻璃容器 (Frosted glass container)。
@@ -110,7 +110,7 @@ fun FrostedGlass(
 /**
  * 磨砂玻璃图标按钮。
  *
- * 图标颜色随 [LocalDarkMode] 切换黑白, 保证两个全局主题下都清晰。
+ * 图标颜色随 [LocalZeroStudioDarkMode] 切换黑白, 保证两个全局主题下都清晰。
  *
  * @param icon Material Icons 图标 (来自 material-icons-extended)
  * @param contentDescription 无障碍描述
@@ -163,7 +163,7 @@ fun FrostedToggleIconButton(
     active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    activeColor: Color = if (LocalDarkMode.current) Color(0xFF82B1FF) else Color(0xFF2979FF),
+    activeColor: Color = if (LocalZeroStudioDarkMode.current) Color(0xFF82B1FF) else Color(0xFF2979FF),
     size: Dp = 40.dp,
 ) {
     val iconColor = if (active) activeColor else frostedIconColor()
