@@ -287,7 +287,8 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                 "Unable to clear generated Vulkan header directory: $copiedVulkanHeaders"
             }
         }
-        check(ndkVulkanHeaders.copyRecursively(copiedVulkanHeaders, overwrite = true)) {
+        ndkVulkanHeaders.copyRecursively(copiedVulkanHeaders, overwrite = true)
+        check(copiedVulkanHeaders.isDirectory) {
             "Unable to stage NDK Vulkan headers for Zig guest cross-compilation"
         }
 
