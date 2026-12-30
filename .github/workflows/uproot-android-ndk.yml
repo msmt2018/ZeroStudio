@@ -1,0 +1,80 @@
+name: uProot Android NDK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "terminal/uproot/**"
+      - "terminal/runtime/build.gradle.kts"
+      - "core/app/build.gradle.kts"
+      - "settings.gradle.kts"
+      - ".github/workflows/uproot-android-ndk.yml"
+  pull_request:
+    paths:
+      - "terminal/uproot/**"
+      - "terminal/runtime/build.gradle.kts"
+      - "core/app/build.gradle.kts"
+      - "settings.gradle.kts"
+      - ".github/workflows/uproot-android-ndk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android-elf:
+    name: Build uProot Android ELF and APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and GNU Make
+        run: |
+          sdkmanager --install "ndk;30.0.16248370"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends make
+
+      - name: Build and verify all uProot Android ABI executables
+        run: |
+          ./gradlew :terminal:uproot:buildUprootAndroidBinaries \
+            -Puproot.ndkVersion=30.0.16248370 \
+            --no-daemon --stacktrace
+
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            binary="terminal/uproot/build/generated/uproot/androidJniLibs/$abi/libuproot.so"
+            test -s "$binary"
+            test -x "$binary"
+            echo "Verified $binary"
+          done
+
+      - name: Assemble application APK with uProot packaged
+        run: |
+          ./gradlew :core:app:assembleDebug \
+            -Puproot.ndkVersion=30.0.16248370 \
+            --no-daemon --stacktrace
+
+      - name: Verify APK contains uProot for each supported ABI
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$(find core/app/build/outputs/apk -type f -name '*.apk' | head -n 1)"
+          test -n "$apk"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            entry="lib/$abi/libuproot.so"
+            unzip -Z1 "$apk" | grep -Fx "$entry"
+          done
+          echo "Verified uProot ABI entries in $apk"
