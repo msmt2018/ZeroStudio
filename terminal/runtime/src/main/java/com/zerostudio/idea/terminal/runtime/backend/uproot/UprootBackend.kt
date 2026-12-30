@@ -67,7 +67,12 @@ class UprootBackend(
 
             val skippedMounts = ArrayList<RuntimeGuestMountArguments.SkippedMount>()
             val seenDestinations = HashSet<String>()
-            hostMounts(request.appFilesDirectory).forEach { mount ->
+            val bionicGuest = isBionicRootfs(rootfs)
+            val mountDefinitions = hostMounts(request.appFilesDirectory)
+                .filterNot { bionicGuest && it.guestPath in ANDROID_SYSTEM_MOUNTS }
+                .toMutableList()
+            mountDefinitions += gpuGuestMounts(options, native, rootfs, request.architecture)
+            mountDefinitions.forEach { mount ->
                 if (mount.guestPath in INTERNAL_MOUNTS) return@forEach
                 appendMount(rootfs, args, mount, seenDestinations, skippedMounts)
             }
@@ -186,20 +191,92 @@ class UprootBackend(
         val gpuOption = options.firstOrNull { it == "--gpu" || it.startsWith("--gpu=") } ?: return
         if (gpuOption == "--gpu=off") return
         val gpuDir = File(native, "gpu")
-        val sidecar = sequenceOf(File(gpuDir, "uproot-gpud"), File(native, "uproot-gpud"))
-            .firstOrNull { it.isFile && it.canRead() && it.canExecute() }
+        val sidecar = sequenceOf(
+            File(gpuDir, "libuproot-gpud.so"),
+            File(native, "libuproot-gpud.so"),
+            File(gpuDir, "uproot-gpud"),
+            File(native, "uproot-gpud"),
+        ).firstOrNull { it.isFile && it.canRead() && it.canExecute() }
         if (sidecar == null) {
             throw TerminalBackendException.RuntimeUnavailable(
                 "GPU was requested but uproot-gpud is not packaged for this ABI",
             )
         }
+        val mode = gpuOption.substringAfter('=', "auto")
+        if (mode !in GPU_MODES) {
+            throw TerminalBackendException.InvalidArguments("Unsupported uProot GPU mode: " + mode)
+        }
+        if (mode in VDRM_GPU_MODES) return
+
+        val bionic = isBionicRootfs(rootfs)
         val musl = MUSL_INTERPRETERS.any { File(rootfs, it).exists() }
-        val eglName = if (musl) "libEGL_uproot_musl.so.0" else "libEGL_uproot.so.0"
-        if (!File(gpuDir, eglName).isFile) {
+        val eglName = when {
+            bionic -> "libEGL_uproot_bionic.so"
+            musl -> "libEGL_uproot_musl.so"
+            else -> "libEGL_uproot.so"
+        }
+        if (!File(native, eglName).isFile) {
             throw TerminalBackendException.RuntimeUnavailable(
                 "GPU was requested but the matching guest EGL ICD is missing: " + eglName,
             )
         }
+    }
+
+    private fun gpuGuestMounts(
+        options: List<String>,
+        native: File,
+        rootfs: File,
+        architecture: String,
+    ): List<RuntimeGuestEnvironmentMount> {
+        val gpuOption = options.firstOrNull { it == "--gpu" || it.startsWith("--gpu=") } ?: return emptyList()
+        if (gpuOption == "--gpu=off") return emptyList()
+        val bionic = isBionicRootfs(rootfs)
+        val musl = MUSL_INTERPRETERS.any { File(rootfs, it).exists() }
+        val mediaCodecName = when {
+            bionic -> "libuproot_mediacodec_bionic.so"
+            musl -> "libuproot_mediacodec_musl.so"
+            else -> "libuproot_mediacodec.so"
+        }
+        val mediaCodec = File(native, mediaCodecName)
+        if (!mediaCodec.isFile || !mediaCodec.canRead()) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "GPU video acceleration library is missing for this guest libc: " + mediaCodecName,
+            )
+        }
+
+        val driverName = when {
+            bionic -> "uproot_drv_video_bionic.so"
+            musl -> "uproot_drv_video_musl.so"
+            else -> "uproot_drv_video.so"
+        }
+        val driver = File(native, driverName)
+        if (!driver.isFile || !driver.canRead()) {
+            throw TerminalBackendException.RuntimeUnavailable(
+                "GPU VA-API driver is missing for this guest libc: " + driverName,
+            )
+        }
+
+        val mediaCodecPath = if (bionic) {
+            if (architecture.contains("64") || architecture.contains("aarch64", ignoreCase = true)) {
+                "/system/lib64/libuproot_mediacodec.so"
+            } else {
+                "/system/lib/libuproot_mediacodec.so"
+            }
+        } else {
+            "/usr/lib/libuproot_mediacodec.so"
+        }
+        return listOf(
+            RuntimeGuestEnvironmentMount(mediaCodec, mediaCodecPath),
+            RuntimeGuestEnvironmentMount(
+                driver,
+                "/usr/lib/.uproot/uproot_drv_video.so",
+                required = false,
+            ),
+        )
+    }
+
+    private fun isBionicRootfs(rootfs: File): Boolean = BIONIC_MARKERS.any {
+        File(rootfs, it).isFile
     }
 
     private fun verifyElfArchitecture(file: File, architecture: String) {
@@ -250,6 +327,18 @@ class UprootBackend(
 
     private companion object {
         val INTERNAL_MOUNTS = setOf("/dev", "/proc", "/sys")
+        val ANDROID_SYSTEM_MOUNTS = setOf(
+            "/system", "/apex", "/odm", "/product", "/system_ext", "/vendor",
+            "/linkerconfig/ld.config.txt", "/linkerconfig/com.android.art/ld.config.txt",
+            "/plat_property_contexts", "/property_contexts",
+        )
+        val BIONIC_MARKERS = listOf(
+            "system/bin/linker64", "system/bin/linker",
+            "apex/com.android.runtime/bin/linker64",
+            "system/lib64/libc.so", "system/lib/libc.so",
+        )
+        val GPU_MODES = setOf("auto", "gles", "uproot", "memfd", "turnip", "panvk", "drm", "virgl", "venus", "off")
+        val VDRM_GPU_MODES = setOf("drm", "virgl", "venus")
         val READ_ONLY_PATHS = setOf(
             "/system", "/apex", "/odm", "/product", "/system_ext", "/vendor",
             "/linkerconfig", "/plat_property_contexts", "/property_contexts",
