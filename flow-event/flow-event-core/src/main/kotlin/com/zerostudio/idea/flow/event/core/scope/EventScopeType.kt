@@ -8,6 +8,7 @@ package com.zerostudio.idea.flow.event.core.scope
  */
 public enum class EventScopeType {
   APPLICATION,
+  ACTIVITY,
   WORKSPACE,
   PROJECT,
   DOCUMENT,
