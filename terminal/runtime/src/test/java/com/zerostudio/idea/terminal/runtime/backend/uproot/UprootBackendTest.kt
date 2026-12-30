@@ -92,11 +92,11 @@ class UprootBackendTest {
         assertTrue(plan.arguments.contains("--gpu=auto"))
         assertTrue(plan.arguments.contains(
             fixture.native.resolve("libuproot_mediacodec.so").canonicalPath +
-                ":/usr/lib/libuproot_mediacodec.so",
+                ":/usr/lib/libuproot_mediacodec.so:ro",
         ))
         assertTrue(plan.arguments.contains(
             fixture.native.resolve("uproot_drv_video.so").canonicalPath +
-                ":/usr/lib/.uproot/uproot_drv_video.so",
+                ":/usr/lib/.uproot/uproot_drv_video.so:ro",
         ))
         plan.cleanupResources()
     }
@@ -136,7 +136,7 @@ class UprootBackendTest {
         )
         assertTrue(plan.arguments.contains(
             fixture.native.resolve("libuproot_mediacodec_bionic.so").canonicalPath +
-                ":/system/lib64/libuproot_mediacodec.so",
+                ":/system/lib64/libuproot_mediacodec.so:ro",
         ))
         plan.cleanupResources()
     }
