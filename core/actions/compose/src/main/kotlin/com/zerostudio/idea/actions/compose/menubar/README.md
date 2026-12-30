@@ -10,7 +10,7 @@ It does not define a second action registry, handler system, or execution lifecy
 - `ActionMenuBarRegistry` aggregates independent feature-owned contributions.
 - Registration handles remove only the contribution that created them.
 - Ordering is deterministic by explicit order and then registration sequence.
-- Definitions contain no Composable lambdas, Activity references, callbacks or runtime objects.
+- Definitions contain no Activity references, callbacks, runtime objects or business handlers.
 - `ActionMenuBarMenuScope` and `actionMenuBarMenu` provide a recursive DSL over the existing
   ActionTree node model; no parallel action or submenu node hierarchy is introduced.
 - Compose-only auxiliary entries provide text, status, editable text fields and custom content
@@ -18,17 +18,34 @@ It does not define a second action registry, handler system, or execution lifecy
 
 ## Presentation contract
 
-Each menu can override `ActionMenuBarStyle`; otherwise the host-level style is inherited.
-The style controls trigger spacing, minimum height, typography and colors, popup width bounds,
-maximum height, corner radius, elevation, content padding, item sizing and icon metrics. Null
-colors and text styles inherit from Material 3. The compact Editor App profile uses a fixed
-292 dp popup width (248–320 dp bounds), a 440 dp maximum height, 48 dp menu rows and a 30 dp
-trigger height. Long menus scroll inside the popup instead of expanding beyond the available
-viewport. Root menus remain anchored below their trigger and are clamped to the available window;
-child menus retain independent cascading placement and flip at the window edge.
+A host supplies one `ActionMenuBarStyle` profile. Each menu can either replace that profile
+through `style`, or sparsely override individual tokens through `styleOverride`. Sparse
+overrides inherit every unspecified token from the host profile. This avoids requiring a menu
+provider to duplicate the entire theme just to change one width, font, or color.
 
-These values are defaults, not global hard-coded component constants: a host can provide a
-different profile and an individual menu can override it without changing other menu providers.
+The style contract includes:
+
+- Menu trigger title typography, text color, selected/idle container colors, padding, height,
+  corner radius and spacing.
+- Popup width/minimum/maximum width, maximum height, horizontal/vertical content padding,
+  surface/content colors, corner radius and elevation.
+- Menu item minimum height, horizontal/vertical padding, primary/secondary typography and colors.
+- Group heading typography, color and padding; divider color and thickness.
+- Icon size and icon-to-label spacing.
+
+Typography is expressed as Compose `TextStyle`, so providers can configure font family, size,
+weight, style, letter spacing, line height, decoration and font features without adding Android
+Typeface dependencies to Actions Core. Theme colors remain semantic Compose `Color` values and
+can inherit Material 3 theme roles when left null.
+
+The compact Editor App profile now uses a 248 dp preferred popup width, 224–280 dp bounds,
+360 dp maximum height, 36 dp rows, 28 dp triggers and 16 dp icons. These are compact fallback
+defaults, not claimed HTML prototype measurements. Product-specific values must be measured from
+the approved HTML/CSS reference before pixel-parity acceptance.
+
+Long menus scroll inside their popup. Root menus remain anchored below their trigger and are
+clamped to the available window; child menus retain independent cascading placement and flip at
+the window edge. LTR/RTL positioning is supported.
 
 ## Runtime boundary
 
@@ -59,17 +76,13 @@ is closed automatically when that scope ends. This avoids central menu registrat
 Implemented: immutable menu contribution model, thread-safe registry, recursive ActionTree DSL,
 feature-owned provider lifecycle contract, registry-backed `ActionMenuBarHost`, action dispatch
 through `ComposeActionHost`, cascading menu renderer, root/child popup placement, RTL-aware
-positioning, hover-based submenu activation, root-menu keyboard activation and horizontal navigation, Up/Down focus traversal in root and child
-popups, child submenu keyboard activation and reverse navigation, automatic focus entry into opened root/child popups, focus restoration to closed submenu/root triggers,
-Back/Escape path handling, and text/status/text-field/custom Compose auxiliary entries. The Editor
-Edit menu is the first feature-owned contribution and reuses canonical Editor Action IDs. The
-existing history, selection and clipboard handlers now declare dropdown-menu surface support.
-Registry, DSL, state, popup-position, provider, root/child vertical focus traversal and initial UI instrumentation tests are present.
+positioning, hover-based submenu activation, keyboard activation and navigation, focus traversal
+and restoration, Back/Escape handling, auxiliary text/status/text-field/custom Compose entries,
+complete host style profiles and sparse per-menu style inheritance.
 
-Pending: File/View/Navigate/Code/Build/Run/Git/Tools feature providers, editor-app migration, and
-end-to-end CI verification. The current Editor app
-prototype hosts Sora directly and does not yet expose an EditorSession to the existing
-EditorActionRuntime; migration must wait for that live session binding rather than fabricate a
-parallel editor state or runtime.
+The Editor App currently contributes only the View, Run and Help commands that have real
+registered handlers in its prototype. File, Edit, Navigate, Code, Build, Git and Tools menus must
+be connected to real project/editor/build/Git services before being exposed; empty or fake menu
+entries are not accepted as completed integration.
 
 No compile or instrumentation result is claimed until CI verifies the exact branch head.
