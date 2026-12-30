@@ -52,7 +52,7 @@ data class ComposeThemeContrastReport(
     get() = pairs.filterNot(ComposeThemeContrastPair::passesAa)
 
   val passesAa: Boolean
-    get() = failures.isEmpty()
+    get() = pairs.isNotEmpty() && failures.isEmpty()
 }
 
 val LocalComposeThemeContrastReport = staticCompositionLocalOf<ComposeThemeContrastReport> {
