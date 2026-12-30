@@ -1,10 +1,12 @@
 package com.zerostudio.idea.actions.compose.components
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -51,7 +53,7 @@ fun ActionSubmenuItem(
     }
 
     DropdownMenuItem(
-        modifier = modifier
+        modifier = modifier.height(SUBMENU_ITEM_HEIGHT)
             .semantics {
                 role = Role.Button
                 contentDescription = openSubmenuLabel(node.title)
@@ -80,11 +82,29 @@ fun ActionSubmenuItem(
                     else -> false
                 }
             },
-        text = { Text(node.title, style = MaterialTheme.typography.bodyLarge) },
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+        text = {
+            Text(
+                node.title,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = MaterialTheme.typography.bodyLarge.fontSize * SUBMENU_CONTENT_SCALE,
+                    lineHeight = MaterialTheme.typography.bodyLarge.lineHeight * SUBMENU_CONTENT_SCALE,
+                ),
+            )
+        },
         onClick = onOpen,
         enabled = enabled,
         trailingIcon = trailingContent ?: {
-            Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                "›",
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontSize = MaterialTheme.typography.titleLarge.fontSize * SUBMENU_CONTENT_SCALE,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         },
     )
 }
+
+private const val SUBMENU_CONTENT_SCALE = 0.8f
+private val SUBMENU_ITEM_HEIGHT = 38.dp
