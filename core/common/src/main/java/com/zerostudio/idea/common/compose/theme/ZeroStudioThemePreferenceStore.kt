@@ -11,9 +11,20 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+
+private val Context.legacyZeroStudioThemeDataStore by preferencesDataStore(
+  name = "zerostudio_compose_theme"
+)
 
 data class ZeroStudioThemeSettings(
   val colorMode: ZeroStudioColorMode = ZeroStudioColorMode.SYSTEM,
@@ -43,15 +54,23 @@ object ZeroStudioThemePreferenceStore {
   private const val KEY_AMOLED = "amoled_dark"
   private const val KEY_CUSTOM_NAME = "custom_theme_name"
   private const val KEY_CUSTOM_SEED = "custom_theme_seed"
+  private const val KEY_LEGACY_MIGRATION_DONE = "legacy_datastore_migration_done"
+
+  private val legacyModeKey = stringPreferencesKey("theme_mode")
+  private val legacyDynamicColorKey = stringPreferencesKey("dynamic_color")
+  private val migrationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   private val lock = Any()
   private val mutableSettings = MutableStateFlow(ZeroStudioThemeSettings())
   private var initialized = false
+  private var migrationScheduled = false
 
   fun observe(context: Context): StateFlow<ZeroStudioThemeSettings> = synchronized(lock) {
     if (!initialized) {
-      mutableSettings.value = readFromPreferences(context.applicationContext)
+      val applicationContext = context.applicationContext
+      mutableSettings.value = readFromPreferences(applicationContext)
       initialized = true
+      scheduleLegacyMigration(applicationContext)
     }
     mutableSettings.asStateFlow()
   }
@@ -60,6 +79,7 @@ object ZeroStudioThemePreferenceStore {
     readFromPreferences(context.applicationContext).also {
       mutableSettings.value = it
       initialized = true
+      scheduleLegacyMigration(context.applicationContext)
     }
   }
 
@@ -80,6 +100,64 @@ object ZeroStudioThemePreferenceStore {
         .apply()
       mutableSettings.value = settings
       initialized = true
+    }
+  }
+
+  /**
+   * Imports the earlier DataStore-backed theme mode and dynamic-color preference exactly once.
+   *
+   * The current SharedPreferences store remains the sole live source. Existing values in the
+   * current store always win; legacy values are used only when their current equivalents are
+   * absent. This keeps upgrades from silently resetting the user's appearance choice.
+   */
+  private fun scheduleLegacyMigration(context: Context) {
+    if (migrationScheduled) return
+    val currentPreferences = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+    if (currentPreferences.getBoolean(KEY_LEGACY_MIGRATION_DONE, false)) return
+    migrationScheduled = true
+
+    migrationScope.launch {
+      try {
+        val legacy = context.legacyZeroStudioThemeDataStore.data.first()
+        synchronized(lock) {
+          val preferences = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+          if (preferences.getBoolean(KEY_LEGACY_MIGRATION_DONE, false)) return@synchronized
+
+          val legacyModeName = legacy[legacyModeKey]
+          val legacyDynamicName = legacy[legacyDynamicColorKey]
+          val hasLegacyValues = legacyModeName != null || legacyDynamicName != null
+          val current = readFromPreferences(context)
+          val legacyMode = when (legacyModeName) {
+            "LIGHT" -> ZeroStudioColorMode.LIGHT
+            "DARK" -> ZeroStudioColorMode.DARK
+            else -> ZeroStudioColorMode.SYSTEM
+          }
+          val migrated = current.copy(
+            colorMode = if (preferences.contains(KEY_COLOR_MODE)) current.colorMode else legacyMode,
+            dynamicColor = if (preferences.contains(KEY_DYNAMIC)) {
+              current.dynamicColor
+            } else {
+              when (legacyDynamicName) {
+                "ENABLED" -> true
+                "DISABLED" -> false
+                "FOLLOW_SYSTEM" -> legacyMode == ZeroStudioColorMode.SYSTEM
+                else -> current.dynamicColor
+              }
+            },
+          )
+
+          if (hasLegacyValues) {
+            preferences.edit()
+              .putString(KEY_COLOR_MODE, migrated.colorMode.name)
+              .putBoolean(KEY_DYNAMIC, migrated.dynamicColor)
+              .apply()
+            mutableSettings.value = migrated
+          }
+          preferences.edit().putBoolean(KEY_LEGACY_MIGRATION_DONE, true).apply()
+        }
+      } catch (failure: Exception) {
+        synchronized(lock) { migrationScheduled = false }
+      }
     }
   }
 
