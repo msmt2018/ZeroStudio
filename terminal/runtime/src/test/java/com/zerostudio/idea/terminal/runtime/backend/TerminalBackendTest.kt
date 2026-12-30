@@ -203,6 +203,8 @@ class TerminalBackendTest {
         assertTrue(script.contains("-t tmpfs -o nosuid,nodev,mode=1777,size=128m"))
         assertTrue(script.contains("-t tmpfs -o nosuid,nodev,mode=1777,size=64m"))
         assertTrue(script.contains("CHROOT_BIN") && script.contains("\"\$ROOTFS\""))
+        assertTrue(script.contains("'/bin/sh' '-c'"))
+        assertFalse(script.contains("'/bin/bash' '-lc'"))
         assertTrue(script.contains("trap cleanup EXIT"))
         assertTrue(script.contains("terminate_namespace_processes"))
         assertTrue(script.contains("--make-rprivate /"))
