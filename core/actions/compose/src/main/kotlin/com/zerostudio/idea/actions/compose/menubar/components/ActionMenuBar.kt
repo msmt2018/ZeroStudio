@@ -311,6 +311,9 @@ private fun CascadingMenuNodes(
                             onClick = dispatch,
                             modifier = Modifier.heightIn(min = style.itemMinHeight),
                             contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
+                            textStyle = style.itemTextStyle,
+                            supportingTextStyle = style.secondaryTextStyle,
+                            shortcutTextStyle = style.secondaryTextStyle,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -321,6 +324,9 @@ private fun CascadingMenuNodes(
                             onClick = dispatch,
                             modifier = Modifier.heightIn(min = style.itemMinHeight),
                             contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
+                            textStyle = style.itemTextStyle,
+                            supportingTextStyle = style.secondaryTextStyle,
+                            shortcutTextStyle = style.secondaryTextStyle,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -331,6 +337,9 @@ private fun CascadingMenuNodes(
                             onClick = dispatch,
                             modifier = Modifier.heightIn(min = style.itemMinHeight),
                             contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
+                            textStyle = style.itemTextStyle,
+                            supportingTextStyle = style.secondaryTextStyle,
+                            shortcutTextStyle = style.secondaryTextStyle,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -341,6 +350,9 @@ private fun CascadingMenuNodes(
                             onClick = dispatch,
                             modifier = Modifier.heightIn(min = style.itemMinHeight),
                             contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
+                            textStyle = style.itemTextStyle,
+                            supportingTextStyle = style.secondaryTextStyle,
+                            shortcutTextStyle = style.secondaryTextStyle,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -357,7 +369,7 @@ private fun CascadingMenuNodes(
                             horizontal = MenuBarGroupHorizontalPadding,
                             vertical = MenuBarGroupVerticalPadding,
                         ),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = style.groupTextStyle ?: MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -435,6 +447,7 @@ private fun CascadingMenuNodes(
                             node = node,
                             modifier = Modifier.focusRequester(submenuFocusRequester).heightIn(min = style.itemMinHeight),
                             contentPadding = PaddingValues(horizontal = style.itemHorizontalPadding, vertical = style.itemVerticalPadding),
+                            textStyle = style.itemTextStyle,
                             onOpen = {
                                 onStateChange(
                                     if (expanded) state.closeSubmenu(node.id)
@@ -525,7 +538,7 @@ private fun CascadingMenuNodes(
                         horizontal = MenuBarGroupHorizontalPadding,
                         vertical = MenuBarGroupVerticalPadding,
                     ),
-                    style = MaterialTheme.typography.labelMedium,
+                    style = style.groupTextStyle ?: MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
         }
