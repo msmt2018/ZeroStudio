@@ -25,12 +25,24 @@ provider to duplicate the entire theme just to change one width, font, or color.
 
 The style contract includes:
 
+### Divider policy
+
+- Use a horizontal divider only when an explicit `ActionTree` separator marks a meaningful boundary between related groups of menu commands. The renderer never inserts a line between every adjacent menu item.
+- Keep popup dividers enabled by default so explicit semantic separators are honored. Set `popupDividerEnabled = false` when spacing, headings or item hierarchy already distinguish the groups.
+- Do not add vertical lines between every top-level menu by default. Enable `menuBarDividerEnabled` only when the menu bar contains distinct command domains that need a visible boundary; the line is inserted between menu triggers, not around each trigger.
+- Do not use dividers as decoration, row borders, or substitutes for adequate spacing and alignment. Avoid a divider when adjacent content is already visually distinct or when it would fragment a short, cohesive command list.
+- Both orientations expose thickness, semantic theme color, and independent spacing/insets. `ActionMenuBarStyleOverride` can override these tokens per menu without replacing the host profile.
+
+Material 3 distinguishes horizontal dividers for items in a column from vertical dividers for items in a row. The implementation uses `HorizontalDivider` and `VerticalDivider` rather than the deprecated `Divider` API.
+
 - Menu trigger title typography, text color, selected/idle container colors, padding, height,
   corner radius and spacing.
 - Popup width/minimum/maximum width, maximum height, horizontal/vertical content padding,
   surface/content colors, corner radius and elevation.
 - Menu item minimum height, horizontal/vertical padding, primary/secondary typography and colors.
-- Group heading typography, color and padding; divider color and thickness.
+- Group heading typography, color and padding; horizontal popup divider visibility, color, thickness, vertical spacing and horizontal inset.
+- Optional vertical separators between top-level menu triggers, including independent color, thickness, horizontal spacing and vertical inset.
+- Trigger horizontal padding is reduced from the previous 8 dp default to 6.5 dp, and from 7 dp to 5.5 dp in the compact profile (about 19%–21% narrower).
 - Icon size and icon-to-label spacing.
 
 Typography is expressed as Compose `TextStyle`, so providers can configure font family, size,

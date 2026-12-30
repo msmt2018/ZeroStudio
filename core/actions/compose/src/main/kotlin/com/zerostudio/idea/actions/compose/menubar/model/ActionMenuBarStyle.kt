@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.sp
  * or provide [ActionMenuBarStyleOverride] to override only selected tokens.
  */
 data class ActionMenuBarStyle(
-    val triggerHorizontalPadding: Dp = 8.dp,
+    val triggerHorizontalPadding: Dp = 6.5.dp,
     val triggerVerticalPadding: Dp = 3.dp,
     val triggerMinHeight: Dp = 48.dp,
     val triggerCornerRadius: Dp = 8.dp,
@@ -28,6 +28,14 @@ data class ActionMenuBarStyle(
     val itemContentColor: Color? = null,
     val secondaryContentColor: Color? = null,
     val dividerColor: Color? = null,
+    val popupDividerEnabled: Boolean = true,
+    val popupDividerVerticalSpacing: Dp = 4.dp,
+    val popupDividerHorizontalInset: Dp = 0.dp,
+    val menuBarDividerEnabled: Boolean = false,
+    val menuBarDividerColor: Color? = null,
+    val menuBarDividerThickness: Dp = 1.dp,
+    val menuBarDividerHorizontalSpacing: Dp = 6.dp,
+    val menuBarDividerVerticalInset: Dp = 12.dp,
     val groupContentColor: Color? = null,
     val popupWidth: Dp? = null,
     val popupMinWidth: Dp = 0.dp,
@@ -67,6 +75,11 @@ data class ActionMenuBarStyle(
         require(itemHorizontalPadding >= 0.dp)
         require(itemVerticalPadding >= 0.dp)
         require(dividerThickness > 0.dp)
+        require(popupDividerVerticalSpacing >= 0.dp)
+        require(popupDividerHorizontalInset >= 0.dp)
+        require(menuBarDividerThickness > 0.dp)
+        require(menuBarDividerHorizontalSpacing >= 0.dp)
+        require(menuBarDividerVerticalInset >= 0.dp)
         require(iconSize > 0.dp)
         require(iconTextSpacing >= 0.dp)
         require(groupHorizontalPadding >= 0.dp)
@@ -79,7 +92,7 @@ data class ActionMenuBarStyle(
          * measurements; a product host should replace them with its measured design tokens.
          */
         val Compact = ActionMenuBarStyle(
-            triggerHorizontalPadding = 7.dp,
+            triggerHorizontalPadding = 5.5.dp,
             triggerVerticalPadding = 1.dp,
             triggerMinHeight = 48.dp,
             triggerCornerRadius = 6.dp,
@@ -157,6 +170,14 @@ data class ActionMenuBarStyleOverride(
     val itemContentColor: Color? = null,
     val secondaryContentColor: Color? = null,
     val dividerColor: Color? = null,
+    val popupDividerEnabled: Boolean? = null,
+    val popupDividerVerticalSpacing: Dp? = null,
+    val popupDividerHorizontalInset: Dp? = null,
+    val menuBarDividerEnabled: Boolean? = null,
+    val menuBarDividerColor: Color? = null,
+    val menuBarDividerThickness: Dp? = null,
+    val menuBarDividerHorizontalSpacing: Dp? = null,
+    val menuBarDividerVerticalInset: Dp? = null,
     val groupContentColor: Color? = null,
     val popupWidth: Dp? = null,
     val popupMinWidth: Dp? = null,
@@ -194,6 +215,14 @@ data class ActionMenuBarStyleOverride(
         itemContentColor = itemContentColor ?: base.itemContentColor,
         secondaryContentColor = secondaryContentColor ?: base.secondaryContentColor,
         dividerColor = dividerColor ?: base.dividerColor,
+        popupDividerEnabled = popupDividerEnabled ?: base.popupDividerEnabled,
+        popupDividerVerticalSpacing = popupDividerVerticalSpacing ?: base.popupDividerVerticalSpacing,
+        popupDividerHorizontalInset = popupDividerHorizontalInset ?: base.popupDividerHorizontalInset,
+        menuBarDividerEnabled = menuBarDividerEnabled ?: base.menuBarDividerEnabled,
+        menuBarDividerColor = menuBarDividerColor ?: base.menuBarDividerColor,
+        menuBarDividerThickness = menuBarDividerThickness ?: base.menuBarDividerThickness,
+        menuBarDividerHorizontalSpacing = menuBarDividerHorizontalSpacing ?: base.menuBarDividerHorizontalSpacing,
+        menuBarDividerVerticalInset = menuBarDividerVerticalInset ?: base.menuBarDividerVerticalInset,
         groupContentColor = groupContentColor ?: base.groupContentColor,
         popupWidth = popupWidth ?: base.popupWidth,
         popupMinWidth = popupMinWidth ?: base.popupMinWidth,

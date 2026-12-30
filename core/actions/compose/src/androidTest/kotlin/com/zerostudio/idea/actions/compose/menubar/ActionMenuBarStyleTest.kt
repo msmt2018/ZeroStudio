@@ -21,6 +21,9 @@ class ActionMenuBarStyleTest {
         assertEquals(48.dp, style.triggerMinHeight)
         assertEquals(16.dp, style.iconSize)
         assertEquals(13.sp, style.itemTextStyle?.fontSize)
+        assertEquals(5.5.dp, style.triggerHorizontalPadding)
+        assertEquals(true, style.popupDividerEnabled)
+        assertEquals(false, style.menuBarDividerEnabled)
     }
 
     @Test
@@ -90,6 +93,36 @@ class ActionMenuBarStyleTest {
 
         assertEquals(180.dp, resolved.popupWidth)
         assertEquals(320.dp, resolved.popupMaxHeight)
+    }
+
+    @Test
+    fun dividerOverridesAreIndependentAndInheritByDefault() {
+        val base = ActionMenuBarStyle.Compact.copy(
+            popupDividerEnabled = false,
+            popupDividerVerticalSpacing = 7.dp,
+            popupDividerHorizontalInset = 10.dp,
+            menuBarDividerEnabled = true,
+            menuBarDividerThickness = 2.dp,
+            menuBarDividerHorizontalSpacing = 8.dp,
+        )
+        val resolved = ActionMenuBarStyleOverride(
+            popupDividerEnabled = true,
+            menuBarDividerEnabled = false,
+            menuBarDividerVerticalInset = 5.dp,
+        ).applyTo(base)
+
+        assertEquals(true, resolved.popupDividerEnabled)
+        assertEquals(7.dp, resolved.popupDividerVerticalSpacing)
+        assertEquals(10.dp, resolved.popupDividerHorizontalInset)
+        assertEquals(false, resolved.menuBarDividerEnabled)
+        assertEquals(2.dp, resolved.menuBarDividerThickness)
+        assertEquals(8.dp, resolved.menuBarDividerHorizontalSpacing)
+        assertEquals(5.dp, resolved.menuBarDividerVerticalInset)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNegativePopupDividerSpacing() {
+        ActionMenuBarStyle(popupDividerVerticalSpacing = (-1).dp)
     }
 
     @Test(expected = IllegalArgumentException::class)

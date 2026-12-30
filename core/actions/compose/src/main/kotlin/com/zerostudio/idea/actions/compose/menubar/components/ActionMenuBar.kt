@@ -13,11 +13,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -111,8 +116,20 @@ fun ActionMenuBar(
         state = state.closeDeepestOrMenu()
     }
 
-    Row(modifier = modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(style.menuSpacing)) {
-        orderedMenus.forEach { menu ->
+    Row(modifier = modifier.focusGroup().height(IntrinsicSize.Min)) {
+        orderedMenus.forEachIndexed { menuIndex, menu ->
+            if (menuIndex > 0) {
+                Spacer(Modifier.width(style.menuSpacing))
+            }
+            if (menuIndex > 0 && style.menuBarDividerEnabled) {
+                Spacer(Modifier.width(style.menuBarDividerHorizontalSpacing))
+                VerticalDivider(
+                    modifier = Modifier.padding(vertical = style.menuBarDividerVerticalInset),
+                    thickness = style.menuBarDividerThickness,
+                    color = style.menuBarDividerColor ?: MaterialTheme.colorScheme.outlineVariant,
+                )
+                Spacer(Modifier.width(style.menuBarDividerHorizontalSpacing))
+            }
             val menuStyle = menu.resolveStyle(style).resolveForWindow(windowWidth, windowHeight)
             val interaction = remember(menu.id) { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
@@ -552,11 +569,18 @@ private fun CascadingMenuNodes(
                     }
                 }
             }
-            is ResolvedActionTreeNode.Separator ->
-                androidx.compose.material3.HorizontalDivider(
-                    thickness = style.dividerThickness,
-                    color = style.dividerColor ?: MaterialTheme.colorScheme.outlineVariant,
-                )
+            is ResolvedActionTreeNode.Separator -> {
+                if (style.popupDividerEnabled) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(
+                            horizontal = style.popupDividerHorizontalInset,
+                            vertical = style.popupDividerVerticalSpacing,
+                        ),
+                        thickness = style.dividerThickness,
+                        color = style.dividerColor ?: MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+            }
             is ResolvedActionTreeNode.Header ->
                 Text(
                     text = node.title,
