@@ -339,7 +339,7 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
                     makeCommand,
                     "ARCH=${target.upstreamArch}",
                     "CC=${clangWrapperName.removeSuffix(".cmd")}",
-                    "LD=${clangWrapperName.removeSuffix(".cmd")}",
+                    "LD=lld",
                 ),
                 sourceRoot,
                 buildEnvironment,
