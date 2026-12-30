@@ -66,12 +66,21 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
       activityResources.own(ComposeActivityPermissionCoordinator(this))
     }
 
+  private val specialAccessCoordinatorDelegate =
+    lazy(LazyThreadSafetyMode.NONE) {
+      activityResources.own(ComposeActivitySpecialAccessCoordinator(this))
+    }
+
   /** Edge-to-edge is the default for all new Compose Activities. */
   protected open val edgeToEdgeEnabled: Boolean = true
 
   /** Activity-scoped permission state and request API. */
   protected val activityPermissions: ComposeActivityPermissionCoordinator
     get() = permissionCoordinatorDelegate.value
+
+  /** Activity-scoped overlay, exact-alarm and all-files special access state/navigation. */
+  protected val activitySpecialAccess: ComposeActivitySpecialAccessCoordinator
+    get() = specialAccessCoordinatorDelegate.value
 
   /** Privacy-safe Activity-local startup, frame and cleanup diagnostics. */
   protected val activityDiagnosticsSnapshot: StateFlow<ComposeActivityDiagnosticsSnapshot>
@@ -190,6 +199,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 
     ComposeActivityLocaleController.refreshFromPlatform()
     permissionCoordinatorDelegate.value.refresh()
+    specialAccessCoordinatorDelegate.value.refresh()
     onComposeHostCreated(savedInstanceState)
     windowController.startObserving()
     eventCoordinator.start()
@@ -212,6 +222,9 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     super.onResume()
     if (permissionCoordinatorDelegate.isInitialized()) {
       permissionCoordinatorDelegate.value.refresh()
+    }
+    if (specialAccessCoordinatorDelegate.isInitialized()) {
+      specialAccessCoordinatorDelegate.value.refresh()
     }
   }
 
