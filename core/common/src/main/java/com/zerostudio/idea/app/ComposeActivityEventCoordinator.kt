@@ -6,14 +6,14 @@
 package com.zerostudio.idea.app
 
 import android.app.Activity
-import androidx.hilt.work.HiltWorker
-import dagger.hilt.android.EntryPointAccessors
 import com.zerostudio.idea.flow.event.core.api.Event
 import com.zerostudio.idea.flow.event.core.api.EventTopic
 import com.zerostudio.idea.flow.event.core.model.EventEnvelope
 import com.zerostudio.idea.flow.event.core.scope.EventScopeMatcher
+import com.zerostudio.idea.flow.event.core.scope.EventScopeType
 import com.zerostudio.idea.flow.event.core.subscription.SubscriptionOptions
 import com.zerostudio.idea.flow.event.runtime.domain.EventDomain
+import dagger.hilt.android.EntryPointAccessors
 import java.io.Closeable
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -24,7 +24,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
@@ -87,7 +86,7 @@ class ComposeActivityEventCoordinator(
 
   val state: StateFlow<ComposeActivityEventState> = mutableState
 
-  /** Starts domain creation once. The Application runtime must already be available. */
+  /** Starts domain creation once. The Application event runtime is a process singleton. */
   fun start() {
     if (!started.compareAndSet(false, true) || closed.get()) return
     taskScheduler.launchDefault {
@@ -95,7 +94,7 @@ class ComposeActivityEventCoordinator(
         val applicationDomain = entryPoint.applicationEventRuntime().applicationDomain()
         val domain = applicationDomain.createChild(
           id = activityScopeId,
-          type = com.zerostudio.idea.flow.event.core.scope.EventScopeType.ACTIVITY,
+          type = EventScopeType.ACTIVITY,
         )
         if (closed.get()) {
           releaseDomain(domain)
