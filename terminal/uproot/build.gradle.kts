@@ -308,17 +308,17 @@ val buildUprootAndroidBinaries = tasks.register<UprootAndroidBinariesTask>("buil
 
             if (hostTag.startsWith("windows")) {
                 clangWrapper.writeText(
-                    "@echo off\r\n\"${clang.absolutePath}\" --target=$androidTriple %*\r\n"
+                    "@echo off\r\n\"${clang.absolutePath}\" %* --target=$androidTriple\r\n"
                 )
                 clangxxWrapper.writeText(
-                    "@echo off\r\n\"${clangxx.absolutePath}\" --target=$androidTriple %*\r\n"
+                    "@echo off\r\n\"${clangxx.absolutePath}\" %* --target=$androidTriple\r\n"
                 )
             } else {
                 clangWrapper.writeText(
-                    "#!/bin/sh\nexec ${shellQuote(clang.absolutePath)} --target=$androidTriple \"\$@\"\n"
+                    "#!/bin/sh\nexec ${shellQuote(clang.absolutePath)} \"\$@\" --target=$androidTriple\n"
                 )
                 clangxxWrapper.writeText(
-                    "#!/bin/sh\nexec ${shellQuote(clangxx.absolutePath)} --target=$androidTriple \"\$@\"\n"
+                    "#!/bin/sh\nexec ${shellQuote(clangxx.absolutePath)} \"\$@\" --target=$androidTriple\n"
                 )
                 check(clangWrapper.setExecutable(true, false) && clangxxWrapper.setExecutable(true, false)) {
                     "Unable to mark NDK compiler wrappers executable"
