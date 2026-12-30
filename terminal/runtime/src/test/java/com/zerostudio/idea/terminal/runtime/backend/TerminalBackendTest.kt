@@ -59,6 +59,28 @@ class TerminalBackendTest {
     }
 
     @Test
+    fun chrootRunsExplicitBootstrapCommandWithoutLoginProfiles() {
+        val fixture = Fixture()
+        val su = fixture.executable(File(fixture.root, "system/su"))
+        val requester = RootAccessRequester { confirmed, _ ->
+            assertTrue(confirmed)
+            RootAccessResult(RootAccessStatus.GRANTED, su, 0, "uid=0")
+        }
+        val request = fixture.request(
+            native = fixture.directory("native"),
+            rootConfirmed = true,
+        ).copy(guestCommand = listOf("/bin/sh", "-c", "printf bootstrap"))
+        val plan = ChrootBackend(requester, deviceArchitectures = listOf("aarch64"))
+            .createLaunchPlan(request)
+        val helper = File(plan.arguments[1].removePrefix("exec '").removeSuffix("'"))
+        val script = helper.readText()
+
+        assertTrue(script.contains("'/bin/sh' '-c'"))
+        assertFalse(script.contains("'/bin/bash' '-lc'"))
+        plan.cleanupResources()
+    }
+
+    @Test
     fun chrootDetectsUnrecoveredNamespaceMarkers() {
         val fixture = Fixture()
         val backend = ChrootBackend(
