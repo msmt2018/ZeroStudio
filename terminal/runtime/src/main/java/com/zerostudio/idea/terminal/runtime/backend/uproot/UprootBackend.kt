@@ -365,9 +365,6 @@ internal object UprootArguments {
     )
     private val optional = setOf("--port", "--verbose", "--gpu")
     private val shortValues = setOf('b', 'm', 'k', 'i', 'e')
-    private val shortFlags = setOf('0', 'l', 'L', 'H', 'n', 'p', 'v', 'V', 'h')
-    private val rootfsOptions = setOf("--rootfs")
-    private val workdirOptions = setOf("--workdir", "--cwd", "--pwd")
 
     fun validate(
         input: List<String>,
@@ -390,7 +387,7 @@ internal object UprootArguments {
             }
             if (token.startsWith("--")) {
                 val name = token.substringBefore('=')
-                if (name in rootfsOptions || name in workdirOptions) {
+                if (name == "--rootfs" || name == "--workdir" || name == "--cwd" || name == "--pwd") {
                     val supplied = if (token == name) {
                         if (index + 1 >= input.size) {
                             throw TerminalBackendException.InvalidArguments("Missing value for " + name)
@@ -400,15 +397,14 @@ internal object UprootArguments {
                         token.substringAfter('=').takeIf(String::isNotEmpty)
                             ?: throw TerminalBackendException.InvalidArguments("Missing value for " + name)
                     }
-                    val matches = if (name in rootfsOptions) {
-                        selectedRootfs != null && runCatching {
-                            File(supplied).canonicalFile == selectedRootfs.canonicalFile
-                        }.getOrDefault(false)
-                    } else {
-                        selectedRootfs != null && selectedWorkdir != null && runCatching {
-                            File(selectedRootfs, supplied.removePrefix("/")).canonicalFile ==
-                                File(selectedRootfs, selectedWorkdir.removePrefix("/")).canonicalFile
-                        }.getOrDefault(false)
+                    val matches = when (name) {
+                        "--rootfs" -> supplied.startsWith("/") && selectedRootfs != null &&
+                            runCatching { File(supplied).canonicalFile == selectedRootfs.canonicalFile }.getOrDefault(false)
+                        else -> supplied.startsWith("/") && selectedRootfs != null && selectedWorkdir != null &&
+                            runCatching {
+                                File(selectedRootfs, supplied.removePrefix("/")).canonicalFile ==
+                                    File(selectedRootfs, selectedWorkdir.removePrefix("/")).canonicalFile
+                            }.getOrDefault(false)
                     }
                     if (!matches) {
                         throw TerminalBackendException.InvalidArguments(
@@ -418,9 +414,13 @@ internal object UprootArguments {
                     index++
                     continue
                 }
+
                 when {
                     name in flags -> {
-                        if (token != name) throw TerminalBackendException.InvalidArguments(name + " does not accept a value")
+                        if (token != name) {
+                            throw TerminalBackendException.InvalidArguments(name + " does not accept a value")
+                        }
+                        output += token
                     }
                     name in values -> {
                         if (token == name) {
@@ -429,27 +429,29 @@ internal object UprootArguments {
                             }
                             output += token
                             output += input[++index]
-                            index++
-                            continue
-                        }
-                        if (token.substringAfter('=').isEmpty()) {
-                            throw TerminalBackendException.InvalidArguments("Missing value for " + name)
+                        } else {
+                            if (token.substringAfter('=').isEmpty()) {
+                                throw TerminalBackendException.InvalidArguments("Missing value for " + name)
+                            }
+                            output += token
                         }
                     }
                     name in optional -> {
-                        if (token == "--verbose" && index + 1 < input.size &&
-                            input[index + 1].toIntOrNull() != null
-                        ) output += token + "=" + input[++index]
-                        else if (token == "--port" && index + 1 < input.size &&
-                            input[index + 1].matches(Regex("[0-9]+:[0-9]+"))
-                        ) output += token + "=" + input[++index]
-                        else output += token
-                        index++
-                        continue
+                        when {
+                            name == "--verbose" && token == name &&
+                                index + 1 < input.size && input[index + 1].toIntOrNull() != null -> {
+                                output += token + "=" + input[++index]
+                            }
+                            name == "--port" && token == name &&
+                                index + 1 < input.size && input[index + 1].matches(Regex("[0-9]+:[0-9]+")) -> {
+                                output += token + "=" + input[++index]
+                            }
+                            name == "--gpu" && token == name -> output += token
+                            else -> output += token
+                        }
                     }
                     else -> throw TerminalBackendException.InvalidArguments("Unsupported uProot option: " + token)
                 }
-                output += token
                 index++
                 continue
             }
@@ -460,7 +462,8 @@ internal object UprootArguments {
                 )
             }
             var cursor = 1
-            var consumedFollowingValue = false
+            var outputAdded = false
+            var runtimePathOption = false
             while (cursor < token.length) {
                 val option = token[cursor]
                 if (option == 'r' || option == 'w') {
@@ -474,24 +477,24 @@ internal object UprootArguments {
                         if (index + 1 >= input.size) {
                             throw TerminalBackendException.InvalidArguments("Missing value for -" + option)
                         }
-                        consumedFollowingValue = true
-                        input[index + 1]
+                        input[++index]
                     }
                     val matches = if (option == 'r') {
-                        selectedRootfs != null && runCatching {
-                            File(supplied).canonicalFile == selectedRootfs.canonicalFile
-                        }.getOrDefault(false)
+                        supplied.startsWith("/") && selectedRootfs != null &&
+                            runCatching { File(supplied).canonicalFile == selectedRootfs.canonicalFile }.getOrDefault(false)
                     } else {
-                        selectedRootfs != null && selectedWorkdir != null && runCatching {
-                            File(selectedRootfs, supplied.removePrefix("/")).canonicalFile ==
-                                File(selectedRootfs, selectedWorkdir.removePrefix("/")).canonicalFile
-                        }.getOrDefault(false)
+                        supplied.startsWith("/") && selectedRootfs != null && selectedWorkdir != null &&
+                            runCatching {
+                                File(selectedRootfs, supplied.removePrefix("/")).canonicalFile ==
+                                    File(selectedRootfs, selectedWorkdir.removePrefix("/")).canonicalFile
+                            }.getOrDefault(false)
                     }
                     if (!matches) {
                         throw TerminalBackendException.InvalidArguments(
                             "-$option cannot replace the Rootfs or working directory selected by Runtime",
                         )
                     }
+                    runtimePathOption = true
                     break
                 }
                 if (option in shortValues) {
@@ -501,51 +504,56 @@ internal object UprootArguments {
                         }
                         output += token
                         output += input[++index]
-                        consumedFollowingValue = true
                     } else {
                         output += token
                     }
+                    outputAdded = true
                     break
                 }
                 if (option == 'p') {
-                    val attached = token.substring(cursor + 1)
-                    if (attached.isNotEmpty()) {
-                        if (!attached.matches(Regex("[0-9]+:[0-9]+"))) {
-                            throw TerminalBackendException.InvalidArguments("Invalid -p port mapping: " + attached)
+                    val attached = token.substring(cursor + 1).removePrefix("=")
+                    when {
+                        attached.isNotEmpty() -> {
+                            if (!attached.matches(Regex("[0-9]+:[0-9]+"))) {
+                                throw TerminalBackendException.InvalidArguments("Invalid -p port mapping: " + attached)
+                            }
+                            output += "--port=" + attached
                         }
-                        output += token
-                    } else if (index + 1 < input.size &&
-                        input[index + 1].matches(Regex("[0-9]+:[0-9]+"))
-                    ) {
-                        output += token + "=" + input[++index]
-                        consumedFollowingValue = true
-                    } else output += token
+                        index + 1 < input.size && input[index + 1].matches(Regex("[0-9]+:[0-9]+")) -> {
+                            output += "--port=" + input[++index]
+                        }
+                        else -> output += "-p"
+                    }
+                    outputAdded = true
                     break
                 }
                 if (option == 'v') {
-                    val attached = token.substring(cursor + 1)
-                    if (attached.isNotEmpty()) {
-                        if (attached.toIntOrNull() == null) {
-                            throw TerminalBackendException.InvalidArguments("Invalid -v verbosity level: " + attached)
+                    val attached = token.substring(cursor + 1).removePrefix("=")
+                    when {
+                        attached.isNotEmpty() -> {
+                            if (attached.toIntOrNull() == null) {
+                                throw TerminalBackendException.InvalidArguments("Invalid -v verbosity level: " + attached)
+                            }
+                            output += "--verbose=" + attached
                         }
-                        output += token
-                    } else if (index + 1 < input.size && input[index + 1].toIntOrNull() != null) {
-                        output += token + input[++index]
-                        consumedFollowingValue = true
-                    } else output += token
+                        index + 1 < input.size && input[index + 1].toIntOrNull() != null -> {
+                            output += "--verbose=" + input[++index]
+                        }
+                        else -> output += "-v"
+                    }
+                    outputAdded = true
                     break
                 }
-                if (option !in shortFlags) {
+                if (option !in setOf('0', 'l', 'L', 'H', 'n', 'V', 'h')) {
                     throw TerminalBackendException.InvalidArguments("Unsupported uProot short option: -" + option)
                 }
                 cursor++
             }
-            if (!consumedFollowingValue && output.lastOrNull() != token &&
-                (token.startsWith("-r") || token.startsWith("-w"))
-            ) {
+            if (runtimePathOption) {
                 index++
                 continue
             }
+            if (!outputAdded) output += token
             index++
         }
         return output
