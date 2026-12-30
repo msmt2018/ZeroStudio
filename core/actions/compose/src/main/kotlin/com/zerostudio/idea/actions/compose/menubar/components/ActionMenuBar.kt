@@ -315,6 +315,8 @@ private fun CascadingMenuNodes(
                             textStyle = style.itemTextStyle,
                             supportingTextStyle = style.secondaryTextStyle,
                             shortcutTextStyle = style.secondaryTextStyle,
+                            iconSizeOverride = style.iconSize,
+                            iconTextSpacing = style.iconTextSpacing,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -328,6 +330,8 @@ private fun CascadingMenuNodes(
                             textStyle = style.itemTextStyle,
                             supportingTextStyle = style.secondaryTextStyle,
                             shortcutTextStyle = style.secondaryTextStyle,
+                            iconSizeOverride = style.iconSize,
+                            iconTextSpacing = style.iconTextSpacing,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -341,6 +345,8 @@ private fun CascadingMenuNodes(
                             textStyle = style.itemTextStyle,
                             supportingTextStyle = style.secondaryTextStyle,
                             shortcutTextStyle = style.secondaryTextStyle,
+                            iconSizeOverride = style.iconSize,
+                            iconTextSpacing = style.iconTextSpacing,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -354,6 +360,8 @@ private fun CascadingMenuNodes(
                             textStyle = style.itemTextStyle,
                             supportingTextStyle = style.secondaryTextStyle,
                             shortcutTextStyle = style.secondaryTextStyle,
+                            iconSizeOverride = style.iconSize,
+                            iconTextSpacing = style.iconTextSpacing,
                             ancestorsEnabled = ancestorsEnabled,
                             surface = ActionSurface.DROPDOWN_MENU,
                             iconContent = iconContent,
@@ -371,7 +379,7 @@ private fun CascadingMenuNodes(
                             vertical = style.groupVerticalPadding,
                         ),
                         style = style.groupTextStyle ?: MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = style.groupContentColor ?: MaterialTheme.colorScheme.primary,
                     )
                 }
                 CascadingMenuNodes(
@@ -531,7 +539,10 @@ private fun CascadingMenuNodes(
                 }
             }
             is ResolvedActionTreeNode.Separator ->
-                androidx.compose.material3.HorizontalDivider()
+                androidx.compose.material3.HorizontalDivider(
+                    thickness = style.dividerThickness,
+                    color = style.dividerColor ?: MaterialTheme.colorScheme.outlineVariant,
+                )
             is ResolvedActionTreeNode.Header ->
                 Text(
                     text = node.title,
@@ -540,7 +551,7 @@ private fun CascadingMenuNodes(
                         vertical = style.groupVerticalPadding,
                     ),
                     style = style.groupTextStyle ?: MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = style.groupContentColor ?: MaterialTheme.colorScheme.primary,
                 )
         }
     }
