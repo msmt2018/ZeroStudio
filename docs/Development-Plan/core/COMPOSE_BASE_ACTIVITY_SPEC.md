@@ -469,3 +469,11 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
 4. `SettingsScreen`、`PersonalizationScreen` 等 Screen 不负责安装全局主题，只消费父级提供的 `MaterialTheme`；主题设置页面只写入 `ZeroStudioThemePreferenceStore`。
 5. app 中仍需保留的旧 AppCompat 主题兼容实现移至 `core/app/.../legacy/theme`，不得放在 `ui/`，也不得进入新 Compose UI 调用链。
 6. `core/common` 是公共主题和 UI 基础能力的唯一归属；feature 级颜色只允许作为从全局 `MaterialTheme` 派生的语义适配层，不得覆盖应用全局模式。
+
+
+### 14.1 Activity 与设置页面落实情况
+
+- `MainActivity`、`SettingActivity`、`TerminalRuntimeActivity` 均直接继承 `ComposeBaseActivity`；页面不再自行安装根主题。
+- `GeneralSettingsScreen` 不再提供 Appearance / Dynamic color 的第二套入口；全局外观仅由 `PersonalizationScreen` 修改 `ZeroStudioThemePreferenceStore`。
+- 旧 `common.ui.theme.ZeroStudioThemeRepository` 数据源已从活动代码路径移除；首次观察主题时由 common 唯一主题 Store 将旧 DataStore 的模式/动态取色值迁移到当前存储，现有当前存储值优先。
+- `ZeroStudioAppTheme` 使用 `collectAsStateWithLifecycle()`，用于仍由 View/Fragment 托管的 Compose 预览内容。
