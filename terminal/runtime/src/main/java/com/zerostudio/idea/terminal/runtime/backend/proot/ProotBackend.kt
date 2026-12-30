@@ -97,7 +97,7 @@ class ProotBackend(
             if (mountProvider.mountsDevelopmentEnvironmentRoot && devEnvironment.isDirectory) {
                 args.addAll(listOf("-b", devEnvironment.path + ":/opt/zerostudio"))
             }
-            RuntimeGuestMountArguments.append(rootfs, args, environmentMounts)
+            val mountReport = RuntimeGuestMountArguments.append(rootfs, args, environmentMounts)
 
             val rootfsTmp = File(rootfs, "tmp")
             if (!rootfsTmp.exists() && !rootfsTmp.mkdirs()) {
@@ -157,6 +157,7 @@ class ProotBackend(
                 arguments = command,
                 environment = env,
                 workingDirectory = files,
+                mountDiagnostics = mountReport.skippedMounts,
                 cleanupAction = {
                     if (temp.exists() && !temp.deleteRecursively()) {
                         throw TerminalBackendException.RuntimeUnavailable("Unable to remove PRoot temporary directory")

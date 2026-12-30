@@ -6,16 +6,24 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 
+/**
+ * A user-space bind mapping from an Android-host path to a path inside the Linux guest.
+ *
+ * [required] controls startup policy only. It does not grant permissions or change
+ * ownership: the PRoot/PRORoot process continues to run with the Android app UID,
+ * primary GID and supplementary groups supplied by the operating system.
+ */
 data class RuntimeGuestEnvironmentMount(
     val source: File,
     val guestPath: String,
+    val required: Boolean = true,
 )
 
 /**
  * Maps only the IDE toolchain directories into a guest-visible shared prefix.
  *
- * Never bind the whole app data directory: LinuxSystem contains the selected
- * Rootfs itself, so doing so would expose a recursively nested copy of the guest.
+ * Never bind the whole app data directory here: LinuxSystem contains the selected
+ * Rootfs itself, so doing so would expose a nested copy of the guest Rootfs.
  */
 object RuntimeGuestEnvironmentMounts {
     fun prepare(appFilesDirectory: File): List<RuntimeGuestEnvironmentMount> {
@@ -85,9 +93,15 @@ object RuntimeGuestEnvironmentMounts {
                 ).joinToString("\n"),
             )
             try {
-                Files.move(temporary.toPath(), target.toPath())
+                Files.move(temporary.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
             } catch (_: java.nio.file.FileAlreadyExistsException) {
                 // Another session initialized the same shared environment first.
+            } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+                try {
+                    Files.move(temporary.toPath(), target.toPath())
+                } catch (_: java.nio.file.FileAlreadyExistsException) {
+                    // Another session initialized the same shared environment first.
+                }
             }
         } finally {
             temporary.delete()

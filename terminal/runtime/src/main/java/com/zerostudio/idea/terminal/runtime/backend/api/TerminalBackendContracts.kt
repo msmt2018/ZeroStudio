@@ -41,6 +41,7 @@ data class BackendLaunchPlan(
     val arguments: List<String>,
     val environment: List<String>,
     val workingDirectory: File,
+    val mountDiagnostics: List<RuntimeGuestMountArguments.SkippedMount> = emptyList(),
     private val cleanupAction: () -> Unit = {},
 ) {
     private val cleanupInvoked = AtomicBoolean(false)
