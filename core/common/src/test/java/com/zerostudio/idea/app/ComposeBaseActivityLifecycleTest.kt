@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
 import com.google.common.truth.Truth.assertThat
 import java.io.Closeable
 import org.junit.Before
@@ -35,7 +36,10 @@ class ComposeBaseActivityLifecycleTest {
     val activity = controller.setup().get()
     activity.registerCleanupProbe()
 
+    assertThat(LifecycleProbe.hostCreatedCount).isEqualTo(1)
+    assertThat(LifecycleProbe.hostCreatedLifecycleState).isEqualTo(Lifecycle.State.CREATED)
     assertThat(LifecycleProbe.resumeCount).isEqualTo(1)
+    assertThat(LifecycleProbe.resumeObservedResumedState).isTrue()
 
     controller.pause().stop().destroy()
     assertThat(LifecycleProbe.cleanupCount).isEqualTo(1)
@@ -79,8 +83,14 @@ class ComposeBaseActivityLifecycleTest {
       setTheme(AppCompatR.style.Theme_AppCompat)
     }
 
+    override fun onComposeHostCreated(savedInstanceState: Bundle?) {
+      LifecycleProbe.hostCreatedCount += 1
+      LifecycleProbe.hostCreatedLifecycleState = lifecycle.currentState
+    }
+
     override fun onActivityResumed() {
       LifecycleProbe.resumeCount += 1
+      LifecycleProbe.resumeObservedResumedState = lifecycle.currentState == Lifecycle.State.RESUMED
     }
 
     fun registerCleanupProbe() {
@@ -100,10 +110,16 @@ class ComposeBaseActivityLifecycleTest {
   private object LifecycleProbe {
     var resumeCount = 0
     var cleanupCount = 0
+    var hostCreatedCount = 0
+    var hostCreatedLifecycleState: Lifecycle.State? = null
+    var resumeObservedResumedState = false
 
     fun reset() {
       resumeCount = 0
       cleanupCount = 0
+      hostCreatedCount = 0
+      hostCreatedLifecycleState = null
+      resumeObservedResumedState = false
     }
   }
 }
