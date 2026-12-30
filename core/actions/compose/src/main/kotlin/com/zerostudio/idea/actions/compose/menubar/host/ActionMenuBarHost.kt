@@ -16,6 +16,7 @@ import com.zerostudio.idea.actions.compose.menubar.components.ActionMenuBar
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarAuxiliaryEntry
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuDefinition
 import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarMenuId
+import com.zerostudio.idea.actions.compose.menubar.model.ActionMenuBarStyle
 import com.zerostudio.idea.actions.compose.menubar.registry.ActionMenuBarRegistry
 import com.zerostudio.idea.actions.core.context.ActionContext
 import com.zerostudio.idea.actions.core.execution.ActionConcurrencyPolicy
@@ -44,6 +45,7 @@ fun ActionMenuBarHost(
     owner: ActionTaskOwner,
     context: ActionContext,
     modifier: Modifier = Modifier,
+    style: ActionMenuBarStyle = ActionMenuBarStyle.Default,
     auxiliaryEntries: Map<ActionMenuBarMenuId, List<ActionMenuBarAuxiliaryEntry>> = emptyMap(),
     iconContent: ActionIconContent? = null,
     shortcutLabel: ((ActionDefinition) -> String?)? = null,
@@ -77,6 +79,7 @@ fun ActionMenuBarHost(
             iconContent = iconContent,
             shortcutLabel = shortcutLabel,
             onLoadMore = onLoadMore,
+            style = style,
             onAction = { menu, action ->
                 dispatchers[menu.id]?.invoke(action.definition.id, ActionSource.MENU)
             },
