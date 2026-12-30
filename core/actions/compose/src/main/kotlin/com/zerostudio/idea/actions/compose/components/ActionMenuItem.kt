@@ -304,7 +304,6 @@ private fun ActionMenuItemContent(
                 disabledReason != null -> stateDescription = disabledReason
             }
         },
-        contentPadding = PaddingValues(horizontal = MENU_ITEM_HORIZONTAL_PADDING, vertical = 0.dp),
         text = {
             Column {
                 Text(
@@ -417,4 +416,3 @@ private fun ActionMenuItemContent(
 private const val MENU_ITEM_CONTENT_SCALE = 0.8f
 private val MENU_ITEM_COMPACT_HEIGHT = 38.dp
 private val MENU_ITEM_EXPANDED_HEIGHT = 46.dp
-private val MENU_ITEM_HORIZONTAL_PADDING = 8.dp
