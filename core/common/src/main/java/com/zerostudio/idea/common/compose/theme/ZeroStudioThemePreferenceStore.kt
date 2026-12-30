@@ -7,7 +7,7 @@ package com.zerostudio.idea.common.compose.theme
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -193,7 +193,7 @@ object ZeroStudioThemePreferenceStore {
 fun rememberZeroStudioThemeSettings(): ZeroStudioThemeSettings {
   val context = LocalContext.current
   val settings by ZeroStudioThemePreferenceStore.observe(context)
-    .collectAsState()
+    .collectAsStateWithLifecycle()
   return settings
 }
 
