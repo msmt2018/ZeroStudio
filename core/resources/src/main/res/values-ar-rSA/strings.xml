@@ -70,7 +70,7 @@
   <string name="msg_get_package_failed">فشل في استخراج اسم الحزمة!</string>
   <string name="msg_need_help">إذا كنت تواجه مشكلات أثناء استخدام ZeroStudio أو مع بناء التطبيقات ، يمكنك الانضمام إلى مجموعة التيليغرام وطلب المساعدة هناك.\n\nيمكنك أيضًا إرسال ملاحظات متضمنة على بريدنا الإلكتروني.</string>
   <string name="need_help">تحتاج للمساعدة؟</string>
-  <string name="ide_preferences">إعدادات IDE</string>
+  <string name="ide_settings">إعدادات IDE</string>
   <string name="discussions_on_telegram">المناقشات على التيليغرام</string>
   <string name="official_tg_channel">قناة التيليغرام الرسمية</string>
   <string name="msg_empty_view">لا يوجد بيانات</string>
