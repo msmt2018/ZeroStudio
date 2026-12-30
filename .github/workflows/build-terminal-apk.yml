@@ -100,6 +100,38 @@ jobs:
             --stacktrace \
             --console=plain 2>&1 | tee terminal-apk-build.log
 
+      - name: Verify extracted PRoot runtime payload in APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find terminal/standalone/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          python3 - "$APK" <<'PY'
+          import sys
+          import zipfile
+
+          apk = sys.argv[1]
+          required = (
+              "lib/arm64-v8a/libproot.so",
+              "lib/arm64-v8a/libloader.so",
+          )
+          with zipfile.ZipFile(apk) as archive:
+              entries = set(archive.namelist())
+              missing = [name for name in required if name not in entries]
+              if missing:
+                  raise SystemExit("Missing bundled PRoot payload: " + ", ".join(missing))
+              for name in required:
+                  item = archive.getinfo(name)
+                  if item.compress_type == zipfile.ZIP_STORED:
+                      raise SystemExit(
+                          f"{name} is stored uncompressed; PackageManager may not extract "
+                          "it into ApplicationInfo.nativeLibraryDir"
+                      )
+                  if item.file_size == 0:
+                      raise SystemExit(f"{name} is empty")
+                  print(f"Verified extracted native payload: {name} ({item.file_size} bytes)")
+          PY
+
       - name: Upload standalone Terminal APK
         uses: actions/upload-artifact@v4
         with:
