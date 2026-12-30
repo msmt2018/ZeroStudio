@@ -31,6 +31,12 @@ A backend receives a validated Rootfs ID and canonical Rootfs directory, app-pri
 
 Backend IDs are persisted values. The installed Rootfs backend ID is the default only; a session may explicitly select another registered backend. Unknown IDs fail closed. Each backend independently validates Rootfs compatibility and never falls back to another backend.
 
+### Bootstrap and interactive shell boundary
+
+Every backend must start its environment-preparation wrapper with a non-login POSIX shell (`/bin/sh -c`, falling back to another available POSIX-compatible shell only when necessary). The wrapper prepares guest variables, working directory and environment snapshots, then executes the requested guest command. It must not source `/etc/profile`, `.profile`, `.bash_profile` or other user login configuration before deployment bootstrap. Interactive login semantics belong to the final guest shell itself (for example, `/bin/bash -l`) and must be applied exactly once. This keeps first-install bootstrap deterministic while preserving normal interactive sessions.
+
+A deployment bootstrap is a one-shot guest command, not a PTY session. It must return the guest command's exact exit code, preserve bounded stdout/stderr diagnostics, enforce a timeout, terminate the backend process on cancellation, close all process streams and release backend temporary resources only after process termination is confirmed.
+
 ## PRoot
 
 - Use only the packaged `libproot.so` from the app native library directory.
