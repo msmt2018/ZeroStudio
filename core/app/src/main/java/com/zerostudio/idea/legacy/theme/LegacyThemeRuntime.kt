@@ -15,7 +15,7 @@ import com.zerostudio.idea.ui.themes.old.IThemeManager
 /**
  * Compatibility boundary for AppCompat's process-wide night-mode runtime.
  *
- * Compose screens must read/write ZeroStudioThemeRepository instead. This bridge exists only
+ * Compose screens must read/write ZeroStudioThemePreferenceStore instead. This bridge exists only
  * while legacy AppCompat Activities and preference screens remain in the application.
  */
 object LegacyThemeRuntime {
