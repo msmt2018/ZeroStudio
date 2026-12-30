@@ -108,6 +108,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     windowController.install(edgeToEdgeEnabled)
     super.onCreate(savedInstanceState)
 
+    ComposeActivityLocaleController.refreshFromPlatform()
     onComposeHostCreated(savedInstanceState)
     windowController.startObserving()
     observeStartedEvents()

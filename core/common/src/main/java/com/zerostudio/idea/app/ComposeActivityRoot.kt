@@ -38,9 +38,14 @@ val LocalAdaptiveWindowInfo = staticCompositionLocalOf<AdaptiveWindowInfo> {
   error("LocalAdaptiveWindowInfo is available only inside ComposeBaseActivity content")
 }
 
+/** Current app locale selection; null languageTag means follow the system locale. */
+val LocalComposeAppLocale = staticCompositionLocalOf<ComposeAppLocale> {
+  error("LocalComposeAppLocale is available only inside ComposeBaseActivity content")
+}
+
 /**
- * Common Compose root. Theme and window state are observed here once, then provided to
- * descendants. The supplied context is always the Application context, not an Activity.
+ * Common Compose root. Theme, locale, insets and window state are observed here once, then
+ * provided to descendants. The supplied context is always the Application context.
  */
 @Composable
 internal fun ComposeActivityRoot(
@@ -51,6 +56,7 @@ internal fun ComposeActivityRoot(
 ) {
   val settings by ZeroStudioThemePreferenceStore.observe(applicationContext)
     .collectAsStateWithLifecycle()
+  val appLocale by ComposeActivityLocaleController.locale.collectAsStateWithLifecycle()
   val systemDark = isSystemInDarkTheme()
   val darkTheme = when (settings.colorMode) {
     ZeroStudioColorMode.SYSTEM -> systemDark
@@ -66,28 +72,31 @@ internal fun ComposeActivityRoot(
     onSystemBarAppearanceChanged(darkTheme)
   }
 
-  ZeroStudioTheme(
-    colorMode = settings.colorMode,
-    preset = settings.preset,
-    monet = settings.monet,
-    dynamicColor = settings.dynamicColor,
-    amoledDark = settings.amoledDark,
-    seedColor = settings.customSeedColor,
-  ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-      val adaptiveInfo = AdaptiveWindowInfo(
-        widthClass = calculateWindowWidthClass(maxWidth),
-        heightClass = calculateWindowHeightClass(maxHeight),
-        isLandscape = maxWidth > maxHeight,
-        hasSeparatingHinge = hasSeparatingHinge,
-      )
-      CompositionLocalProvider(
-        LocalHasSeparatingHinge provides hasSeparatingHinge,
-        LocalWindowLayoutInfo provides currentWindowLayoutInfo,
-        LocalAdaptiveWindowInfo provides adaptiveInfo,
-      ) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-          content()
+  ComposeActivityInsetsController.Provide {
+    ZeroStudioTheme(
+      colorMode = settings.colorMode,
+      preset = settings.preset,
+      monet = settings.monet,
+      dynamicColor = settings.dynamicColor,
+      amoledDark = settings.amoledDark,
+      seedColor = settings.customSeedColor,
+    ) {
+      BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val adaptiveInfo = AdaptiveWindowInfo(
+          widthClass = calculateWindowWidthClass(maxWidth),
+          heightClass = calculateWindowHeightClass(maxHeight),
+          isLandscape = maxWidth > maxHeight,
+          hasSeparatingHinge = hasSeparatingHinge,
+        )
+        CompositionLocalProvider(
+          LocalHasSeparatingHinge provides hasSeparatingHinge,
+          LocalWindowLayoutInfo provides currentWindowLayoutInfo,
+          LocalAdaptiveWindowInfo provides adaptiveInfo,
+          LocalComposeAppLocale provides appLocale,
+        ) {
+          Surface(modifier = Modifier.fillMaxSize()) {
+            content()
+          }
         }
       }
     }
