@@ -193,7 +193,7 @@ class ProotBackend(
             }
         }
         if (
-            header[0].toInt() and 0xff != 0x7f ||
+            (header[0].toInt() and 0xff) != 0x7f ||
             header[1].toInt() != 'E'.code ||
             header[2].toInt() != 'L'.code ||
             header[3].toInt() != 'F'.code
