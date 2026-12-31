@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.FileTime
 import java.nio.file.attribute.PosixFilePermission
 import java.util.ArrayDeque
 import java.util.EnumSet
@@ -34,7 +35,7 @@ internal class RuntimeRootfsArchiveExtractor {
             "Unable to create Rootfs extraction directory: ${root.absolutePath}"
         }
 
-        val directoryModes = linkedMapOf<File, Int>()
+        val directoryModes = linkedMapOf<File, DirectoryMetadata>()
         val pendingHardLinks = mutableListOf<PendingHardLink>()
 
         openDecodedStream(archive, format).use { decoded ->
@@ -73,7 +74,10 @@ internal class RuntimeRootfsArchiveExtractor {
                                 target.setWritable(true, true)
                                 target.setExecutable(true, true)
                             }
-                            directoryModes[target] = entry.mode
+                            directoryModes[target] = DirectoryMetadata(
+                                mode = entry.mode,
+                                modifiedTimeMillis = entry.lastModifiedDate.time,
+                            )
                         }
                         entry.isSymbolicLink -> createGuestSymlink(root, target, entry.linkName)
                         entry.isLink -> {
@@ -97,6 +101,7 @@ internal class RuntimeRootfsArchiveExtractor {
                             }
                             target.outputStream().use { output -> copyCurrentEntry(tar, output) }
                             applyMode(target, entry.mode)
+                            Files.setLastModifiedTime(target.toPath(), FileTime.fromMillis(entry.lastModifiedDate.time))
                         }
                         else -> drainEntry(tar)
                     }
@@ -110,8 +115,14 @@ internal class RuntimeRootfsArchiveExtractor {
         // Apply directory modes deepest-first so read-only parents never block child chmod.
         directoryModes.entries
             .sortedByDescending { it.key.path.length }
-            .forEach { (directory, mode) ->
-                applyMode(directory, mode)
+            .forEach { (directory, metadata) ->
+                if (!Files.isSymbolicLink(directory.toPath()) && directory.isDirectory) {
+                    applyMode(directory, metadata.mode)
+                    Files.setLastModifiedTime(
+                        directory.toPath(),
+                        FileTime.fromMillis(metadata.modifiedTimeMillis),
+                    )
+                }
             }
 
         listOf("dev/pts", "dev/shm", "proc", "sys", "run", "tmp", "var/tmp", "root", "etc/profile.d").forEach { relative ->
@@ -209,11 +220,7 @@ internal class RuntimeRootfsArchiveExtractor {
             val source = safeResolve(root, sourcePath)
             dependents.forEach { hardLink ->
                 checkInterrupted()
-                hardLink.target.parentFile?.let { parent ->
-                    check(parent.isDirectory || parent.mkdirs()) {
-                        "Unable to create Rootfs hard-link parent: ${parent.absolutePath}"
-                    }
-                }
+                ensureSafeParent(root, hardLink.target.parentFile)
                 Files.deleteIfExists(hardLink.target.toPath())
                 try {
                     Files.createLink(hardLink.target.toPath(), source.toPath())
@@ -331,6 +338,11 @@ internal class RuntimeRootfsArchiveExtractor {
     }
 
     private data class PendingHardLink(val target: File, val sourcePath: String)
+
+    private data class DirectoryMetadata(
+        val mode: Int,
+        val modifiedTimeMillis: Long,
+    )
 
     private companion object {
         const val COPY_BUFFER_SIZE = 128 * 1024
