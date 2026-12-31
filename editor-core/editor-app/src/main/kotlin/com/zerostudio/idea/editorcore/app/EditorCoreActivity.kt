@@ -128,7 +128,10 @@ internal class EditorAppDocumentIoHost(context: Context) {
     loader = loader,
   )
 
-  suspend fun openUri(uri: Uri): DocumentOpenResult {
+  suspend fun openUri(
+    uri: Uri,
+    onProgress: ((com.zerostudio.idea.editor.document.io.load.DocumentLoadProgress) -> Unit)? = null,
+  ): DocumentOpenResult {
     val source = AndroidUriDocumentSourceMapper.toDocumentSource(uri)
     return openCoordinator.open(
       source = source,
@@ -137,6 +140,7 @@ internal class EditorAppDocumentIoHost(context: Context) {
         preserveMixedLineEndings = true,
         readOnly = false,
       ),
+      onProgress = onProgress,
     )
   }
 
