@@ -199,7 +199,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     }
   }
 
-  final override fun onCreate(savedInstanceState: Bundle?) {
+  override fun onCreate(savedInstanceState: Bundle?) {
     diagnostics.start()
     onBeforeSuperOnCreate(savedInstanceState)
     super.onCreate(savedInstanceState)
@@ -237,7 +237,7 @@ abstract class ComposeBaseActivity : AppCompatActivity() {
     onActivityResumed()
   }
 
-  final override fun onDestroy() {
+  override fun onDestroy() {
     taskScheduler.close()
     try {
       activityResources.close()
