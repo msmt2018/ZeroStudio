@@ -72,8 +72,11 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.31.1"
           test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+          grep -F "Pkg.Revision = 29.0.14206865" "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+          cmake --version
 
       - name: Install pinned Zig for native runtime dependencies
         run: |

@@ -73,8 +73,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends make python3-pip libvulkan-dev
           ZIG_PYTHON_DIR="$RUNNER_TEMP/ziglang-python"
           python3 -m pip install --no-warn-script-location --target "$ZIG_PYTHON_DIR" ziglang==0.13.0
+          echo "ZEROSTUDIO_ZIG_PYTHONPATH=$ZIG_PYTHON_DIR" >> "$GITHUB_ENV"
           echo "PYTHONPATH=$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}" >> "$GITHUB_ENV"
+          export ZEROSTUDIO_ZIG_PYTHONPATH="$ZIG_PYTHON_DIR"
           export PYTHONPATH="$ZIG_PYTHON_DIR${PYTHONPATH:+:$PYTHONPATH}"
+          test -d "$ZIG_PYTHON_DIR/ziglang"
           python3 -m ziglang version | grep -Fx "0.13.0"
 
       - name: Configure JDK 21
@@ -93,8 +96,11 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses
-          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0"
+          "$SDKMANAGER" --install "platforms;android-37.1" "build-tools;37.0.0" "ndk;29.0.14206865" "cmake;3.31.1"
           test -f "$ANDROID_HOME/platforms/android-37.1/android.jar"
+          test -f "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+          grep -F "Pkg.Revision = 29.0.14206865" "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
+          cmake --version
 
       - name: Grant Gradle wrapper execution permission
         run: chmod +x ./gradlew
